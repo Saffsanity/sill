@@ -639,7 +639,8 @@ rows a finger in the middle would land on, `turn <W>x<H> [laptop|book]` the pane
 screen that size, folded or not, at the corner of this one; Favorites' own: `add` Add a Favorite tapped, `type <words>` typed in
 its search, `pick <setting>` that line tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…), `shut` its Done, `edit` Edit and
 Done, `minus <setting>` that row's minus, so Delete shows, `carry <setting> <pt>` that row held by its handle so far from its
-place; with `-SillSlowMotion 20` a photo at a wait shows one frame
+place, `finger <setting> <pt>[ <pt>…]` a finger on that row's handle, by the handle's own code, moved so far in turn and left there, `up`
+it lifts: "finger:" on the console says where it and the row are; with `-SillSlowMotion 20` a photo at a wait shows one frame
 of a move), `-SillFavorites none|three|many|<setting>[,<setting>…]` (since 2026-12-25, Settings' Favorites
 for this run, nothing kept; without it the list this device keeps, `Sill.settingsFavorites`), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
 and all, in the mock too), `-SillMoveFrames 1` (the frames each of Sill's own moves draws a

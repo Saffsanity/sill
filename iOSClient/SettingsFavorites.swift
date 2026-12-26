@@ -279,9 +279,8 @@ struct FavoriteDrag: Equatable {
     /// an end, up and down. The heading stands over the first `top` points.
     ///
     /// `taken`: where the finger took the row. Near an end already, it goes along only once the finger has gone on toward that end:
-    /// the newest favorite stands at the page's foot, where adding it left the page, and a page that ran on as its handle was
-    /// touched took the row down while the finger took it up (Noah, 2026-12-25: "you have to move your finger a lot to just move an
-    /// element up one or two levels").
+    /// on the Duo's cover most of the rows stand near one, and a page that ran on as a handle was touched took the row down while
+    /// the finger took it up (Noah, 2026-12-25: "you have to move your finger a lot to just move an element up one or two levels").
     static func scroll(at y: CGFloat, taken: CGFloat, room: CGFloat, top: CGFloat = heading) -> CGFloat {
         let near = min(edge, max(0, (room - top) / 3))
         guard near > 0 else { return 0 }

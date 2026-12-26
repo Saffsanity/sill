@@ -208,7 +208,7 @@ struct FavoritesSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { asked = nil }
-            FavoriteGrip(taken: { take(setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } },
+            FavoriteGrip(setting: setting, taken: { take(setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } },
                          goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 },
                          dropped: { if taken == setting { drop($0) } })
                 .frame(width: 54, height: 44)
@@ -321,7 +321,9 @@ struct FavoritesSection: View {
 /// A row's handle: the drag begins as the finger lands, so the page under it never scrolls with that finger, and goes on while the
 /// finger rests near the page's top or foot, which then scrolls along (FavoriteDrag's sums). `moved` says how far the finger has gone
 /// among the rows from where it took one, down positive, whatever the page has scrolled in the meantime.
-private struct FavoriteGrip: UIViewRepresentable {
+struct FavoriteGrip: UIViewRepresentable {
+    /// Whose row it is, for the harness.
+    let setting: SettingsMenus.Setting
     let taken: () -> Void
     let moved: (CGFloat) -> Void
     /// How much of a step the page may go (FavoriteDrag.page).
@@ -340,6 +342,10 @@ private struct FavoriteGrip: UIViewRepresentable {
         press.allowableMovement = .greatestFiniteMagnitude
         press.delegate = context.coordinator
         view.addGestureRecognizer(press)
+        #if DEBUG
+        context.coordinator.view = view
+        Coordinator.all.add(context.coordinator)
+        #endif
         return view
     }
 
@@ -365,10 +371,16 @@ private struct FavoriteGrip: UIViewRepresentable {
         }
 
         @objc func pressed(_ press: UILongPressGestureRecognizer) {
-            finger = press.location(in: nil)
-            switch press.state {
+            guard let view = press.view else { return }
+            touched(press.state, at: press.location(in: nil), on: view)
+        }
+
+        /// The finger at `at` in the window.
+        private func touched(_ state: UIGestureRecognizer.State, at: CGPoint, on view: UIView) {
+            finger = at
+            switch state {
             case .began:
-                var up = press.view?.superview
+                var up = view.superview
                 while let view = up, !(view is UIScrollView) { up = view.superview }
                 page = up as? UIScrollView
                 // The page's own scroll has had this finger, by UIKit's own way of ending one: off and on.
@@ -376,7 +388,7 @@ private struct FavoriteGrip: UIViewRepresentable {
                 page?.panGestureRecognizer.isEnabled = true
                 start = among
                 taken = high
-                grab = press.view.map { press.location(in: $0).y - $0.bounds.midY } ?? 0
+                grab = view.convert(at, from: nil).y - view.bounds.midY
                 parent.taken()
             case .changed:
                 follow()
@@ -433,6 +445,43 @@ private struct FavoriteGrip: UIViewRepresentable {
             link?.invalidate()
             link = nil
         }
+
+        #if DEBUG
+        /// `-SillSettingsGo`'s `finger` and `up` (SettingsHarness): this handle's own code under a finger that nobody has, put on it,
+        /// moved 3 pt a refresh by each of `ways` and left to rest half a second after each; and what it did, on the console.
+        static let all = NSHashTable<Coordinator>.weakObjects()
+        weak var view: UIView?
+
+        static func finger(on setting: SettingsMenus.Setting, _ ways: [CGFloat]) async {
+            guard let one = all.allObjects.first(where: { $0.parent.setting == setting && $0.view?.window != nil }), let view = one.view else {
+                print("finger: no handle of \(setting)")
+                return
+            }
+            var at = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+            one.touched(.began, at: at, on: view)
+            func say() {
+                let row = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil).y
+                print(String(format: "finger: %@: finger %.1f, its row %.1f, %.1f apart; its place %@", setting.rawValue, at.y, row, row - at.y,
+                             one.page.map { String(format: "%.1f with the page at %.1f", $0.convert(at, from: nil).y - one.start, $0.contentOffset.y) } ?? "on a page that stands"))
+            }
+            for way in ways {
+                for i in 1...max(1, Int(abs(way) / 3)) {
+                    at.y += i == max(1, Int(abs(way) / 3)) ? way - CGFloat(i - 1) * (way < 0 ? -3 : 3) : way < 0 ? -3 : 3
+                    one.touched(.changed, at: at, on: view)
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
+                say()
+                try? await Task.sleep(for: .milliseconds(500))
+                say()
+            }
+        }
+
+        static func up() {
+            for one in all.allObjects where one.view?.window != nil {
+                if let view = one.view { one.touched(.ended, at: one.finger, on: view) }
+            }
+        }
+        #endif
     }
 }
 

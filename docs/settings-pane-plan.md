@@ -385,4 +385,6 @@ the menu opens). Before: "a section under full screen that holds favorites"; no 
 - **Edit**: a minus, which asks with Delete before it deletes, and a handle. "Favorites" and Done stay at the page's top for as long
   as any of the list is in view. The handle is UIKit's long press, begun as the finger lands, and not a `List`'s own reordering: a
   List scrolls itself, so inside the pane's page it could neither scroll the page at its ends nor leave the heading in sight.
-  VoiceOver has Delete, Move Up and Move Down on each row.
+  VoiceOver has Delete, Move Up and Move Down on each row. The row stays under the finger to the point, among the rows as they scroll.
+  The page goes along near its ends only for a finger that has gone on toward that end since it took the row, and only as far as the
+  row has places left: a row taken near an end does not set the page running (Noah, 2026-12-25: "it doesn't follow your finger").

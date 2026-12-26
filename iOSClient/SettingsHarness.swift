@@ -21,7 +21,9 @@ import UIKit
 ///   simulator;
 /// * Favorites (SettingsFavorites): `add` — Add a Favorite; `type <words>` — typed in its search; `pick <setting>` — a line of it
 ///   tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…); `shut` — its Done; `edit` — Edit, and Done again; `minus <setting>` —
-///   that row's minus, so Delete shows; `carry <setting> <pt>` — that row held by its handle so far from its place.
+///   that row's minus, so Delete shows; `carry <setting> <pt>` — that row held by its handle so far from its place;
+///   `finger <setting> <pt>[ <pt>…]` — a finger on that row's handle, by the handle's own code: down, so far in turn (up negative),
+///   half a second's rest after each, and it stays; the console says where it and the row are; `up` — it lifts.
 enum SettingsHarness {
     /// `-SillFavorites none|three|many|<names>`: Favorites for this run alone, nothing kept; a setting's name each, a comma between.
     static let favorites: String? = UserDefaults.standard.string(forKey: "SillFavorites").map {
@@ -48,6 +50,8 @@ enum SettingsHarness {
         case pick(SettingsMenus.Setting)
         case minus(SettingsMenus.Setting)
         case carry(SettingsMenus.Setting, CGFloat)
+        case finger(SettingsMenus.Setting, [CGFloat])
+        case up
     }
 
     struct Timed: Equatable {
@@ -79,6 +83,8 @@ enum SettingsHarness {
         case "pick": return setting.map(Step.pick)
         case "minus": return setting.map(Step.minus)
         case "carry": return setting.map { .carry($0, CGFloat(rest.count > 1 ? Double(rest[1]) ?? 0 : 0)) }
+        case "finger": return setting.map { .finger($0, rest.dropFirst().compactMap { Double($0) }.map { CGFloat($0) }) }
+        case "up": return .up
         case "open": return what.flatMap(SettingsMenus.Page.init(rawValue:)).map(Step.open)
         case "back": return .back
         case "scroll":
