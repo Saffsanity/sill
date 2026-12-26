@@ -305,6 +305,10 @@ extension StreamClient {
     /// its end the moves it held.
     func fileSnapshot(_ s: OutgoingFiles) {
         let was = fileOut
+        if was?.serial != s.serial {
+            filePathCopied = nil
+            filePathCollapsedSerial = nil
+        }
         fileOut = s
         fileOutExpiry?.cancel()
         fileOutExpiry = nil
@@ -317,13 +321,10 @@ extension StreamClient {
             if newPhase, UIDevice.current.userInterfaceIdiom == .phone {
                 UINotificationFeedbackGenerator().notificationOccurred(DeviceFilesCopy.warns(s) ? .warning : .success)
             }
-            let serial = s.serial
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, self.fileOut?.serial == serial, self.fileOut?.isOver == true else { return }
-                self.fileOut = nil
+            let hasCopyAction = copyButtonShown(s)
+            if !(hasCopyAction && HostSettingsPanel.voiceOverRunning) {
+                scheduleFileOutExpiry(serial: s.serial, after: DeviceFilesCopy.resultLifetime(copyable: hasCopyAction))
             }
-            fileOutExpiry = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + DeviceFilesCopy.resultLifetime, execute: work)
             if OutgoingFiles.holdsMoves(was), !IncomingFiles.holdsMoves(fileIn) { filesMovesResume() }
             #if DEBUG
             print("files: \(DeviceFilesCopy.title(s, mac: "the Mac", device: Self.deviceWord))")
@@ -333,6 +334,106 @@ extension StreamClient {
             lastFileProgressAt = ProcessInfo.processInfo.systemUptime
             if was?.acked != s.acked || newPhase { DeviceIdleTimer.shared.used() }
         }
+    }
+
+    func copyButtonShown(_ out: OutgoingFiles) -> Bool {
+        DeviceFilesCopy.copyButtonShown(out, collapsedSerial: filePathCollapsedSerial, copiedSerial: filePathCopied?.serial)
+    }
+
+    /// The first interaction elsewhere gives the picture its touches back.
+    func collapseFileResult() {
+        guard let out = fileOut, copyButtonShown(out) else { return }
+        filePathCollapsedSerial = out.serial
+        let remaining = DeviceFilesCopy.plainResultRemaining(out, now: ProcessInfo.processInfo.systemUptime)
+        scheduleFileOutExpiry(serial: out.serial, after: remaining)
+    }
+
+    private func clearFileResult() {
+        fileOutExpiry?.cancel()
+        fileOutExpiry = nil
+        fileOut = nil
+        filePathCopied = nil
+        filePathCollapsedSerial = nil
+    }
+
+    private func scheduleFileOutExpiry(serial: Int, after seconds: Double) {
+        guard seconds > 0 else { clearFileResult(); return }
+        fileOutExpiry?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.fileOut?.serial == serial, self.fileOut?.isOver == true else { return }
+            self.clearFileResult()
+        }
+        fileOutExpiry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+    }
+
+    func observeFilesAccessibility() {
+        NotificationCenter.default.addObserver(forName: UIAccessibility.voiceOverStatusDidChangeNotification,
+                                               object: nil, queue: .main) { [weak self] _ in
+            guard let self, let out = self.fileOut, self.copyButtonShown(out) else { return }
+            if HostSettingsPanel.voiceOverRunning {
+                self.fileOutExpiry?.cancel()
+                self.fileOutExpiry = nil
+            } else if self.fileOutExpiry == nil {
+                self.scheduleFileOutExpiry(serial: out.serial, after: DeviceFilesCopy.copyableResultLifetime)
+            }
+        }
+    }
+
+    /// Copies the Mac's saved file path(s) to both this device's pasteboard and the Mac's pasteboard (`kind 32`),
+    /// then relays directly into Sill's native `ClipboardChip` ("Paste on ‹Mac›") so one tap on `Paste` sends `⌘V`
+    /// once the person focuses their target input field.
+    func copySavedFilePaths() {
+        guard let out = fileOut, let text = DeviceFilesCopy.copyablePaths(out) else { return }
+        let pasteWaiting = clipboardReceipt.map { !$0.late } ?? false
+        let macPayload = (!pasteWaiting && connected && ClipboardPolicy.hostTakes(hostClipboard) && Self.clipboardOn)
+            ? ClipboardPolicy.payload(text: text)
+            : nil
+        let sentToMac = (macPayload != nil)
+
+        let board = Self.pasteboard
+        var pasteboardOpts: [UIPasteboard.OptionsKey: Any] = [
+            .expirationDate: Date().addingTimeInterval(ClipboardPolicy.deviceExpiry),
+        ]
+        if sentToMac {
+            pasteboardOpts[.localOnly] = true
+            // Even on the first look, the copy we are about to make is new.
+            clipboardHandled = board.changeCount
+        }
+        board.setItems([[UTType.utf8PlainText.identifier: text]], options: pasteboardOpts)
+
+        if let payload = macPayload {
+            send(.clipboard, payload: payload)
+            clipboardSent = ClipboardPolicy.Sent(text: text, changeCount: board.changeCount)
+            lookAtClipboard(why: "copied saved file path")
+        }
+
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
+
+        if sentToMac, clipboardChip, clipboardChipChange == board.changeCount {
+            clearFileResult()
+            clipboardNoteExpiry?.cancel()
+            clipboardNoteExpiry = nil
+            clipboardNote = nil
+        } else {
+            if sentToMac {
+                clipboardHandled = board.changeCount
+            }
+            let line = DeviceFilesCopy.pathCopiedLine(count: out.names.count, mac: sentToMac ? macWord : nil)
+            filePathCopied = (serial: out.serial, text: line)
+            UIAccessibility.post(notification: .announcement, argument: line)
+            scheduleFileOutExpiry(serial: out.serial, after: DeviceFilesCopy.copiedFlashLifetime)
+        }
+        noteAction()
+    }
+
+    /// Dismisses the completed transfer chip right away.
+    func dismissFileResult() {
+        guard fileOut?.isOver == true else { return }
+        clearFileResult()
+        noteAction()
     }
 
     private static func samePhase(_ a: OutgoingFiles.Phase?, _ b: OutgoingFiles.Phase) -> Bool {
@@ -376,6 +477,9 @@ extension StreamClient {
         updateFilesContext()
         tellSyncBoard { board, _ in board.clear() }
         lastFileProgressAt = nil
+        if let out = fileOut, out.isOver, DeviceFilesCopy.copyablePaths(out) != nil {
+            clearFileResult()
+        }
     }
 
     // MARK: A file shared into Sill

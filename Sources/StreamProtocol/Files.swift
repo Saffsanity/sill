@@ -151,6 +151,7 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     /// folder under its name only as its `base` allows. Sent only to a peer that syncs (SyncPolicy, SyncPlanner.swift).
     public var sync: Bool?
     /// `syncList`: the token of the device's folder (SyncDisk.token): a new one means a folder made anew.
+    /// Mac → device (`done`): absolute POSIX path of the destination folder holding `kept`.
     public var folder: String?
     /// `syncList`: the device's files.
     public var entries: [SyncEntry]?
@@ -173,11 +174,13 @@ public struct FileTransfer: Codable, Hashable, Sendable {
 
     public init(op: String, transfer: UInt32? = nil, files: [File]? = nil, drop: Point? = nil, asked: Bool? = nil,
                 accept: Bool? = nil, file: UInt32? = nil, offset: UInt64? = nil, sha256: String? = nil,
-                kept: [String]? = nil, place: String? = nil, droppedInto: String? = nil, dropRefused: String? = nil,
+                kept: [String]? = nil, place: String? = nil, folder: String? = nil,
+                droppedInto: String? = nil, dropRefused: String? = nil,
                 reason: String? = nil, message: String? = nil) {
         self.op = op; self.transfer = transfer; self.files = files; self.drop = drop; self.asked = asked
         self.accept = accept; self.file = file; self.offset = offset; self.sha256 = sha256
-        self.kept = kept; self.place = place; self.droppedInto = droppedInto; self.dropRefused = dropRefused
+        self.kept = kept; self.place = place; self.folder = folder
+        self.droppedInto = droppedInto; self.dropRefused = dropRefused
         self.reason = reason; self.message = message
     }
 
@@ -236,9 +239,9 @@ public struct FileTransfer: Codable, Hashable, Sendable {
     public static func end(transfer: UInt32, file: UInt32, sha256: String) -> FileTransfer {
         FileTransfer(op: FileOp.end.rawValue, transfer: transfer, file: file, sha256: sha256)
     }
-    public static func done(transfer: UInt32, kept: [String], place: String, droppedInto: String? = nil,
-                            dropRefused: String? = nil) -> FileTransfer {
-        FileTransfer(op: FileOp.done.rawValue, transfer: transfer, kept: kept, place: place,
+    public static func done(transfer: UInt32, kept: [String], place: String, folder: String? = nil,
+                            droppedInto: String? = nil, dropRefused: String? = nil) -> FileTransfer {
+        FileTransfer(op: FileOp.done.rawValue, transfer: transfer, kept: kept, place: place, folder: folder,
                      droppedInto: droppedInto, dropRefused: dropRefused)
     }
     public static func cancel(transfer: UInt32, reason: FileReason, message: String? = nil) -> FileTransfer {

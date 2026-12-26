@@ -218,5 +218,18 @@ M = [
      "let title = names[i]"),
     ("the .zip not named as the document", P, "public static func zipName(_ name: String) -> String { name + \".zip\" }",
      "public static func zipName(_ name: String) -> String { (name as NSString).deletingPathExtension + \".zip\" }"),
+    # Copy Path formatting and chip offer.
+    ("shell path missing leading slash accepted", P, 'guard !path.isEmpty, path.hasPrefix("/"),', 'guard !path.isEmpty,'),
+    ("embedded single quote not escaped in shell path", P, 'out.append(contentsOf: "\'\\\\\'\'".unicodeScalars)', 'out.append(scalar)'),
+    ("copyablePaths offered after app drop", DW, "t.droppedInto == nil,", "true,"),
+    ("copyablePaths fabricates path without folder", DW, 'let dir = t.folder, dir.hasPrefix("/"),', 'let dir = Optional(t.folder ?? "/tmp"), dir.hasPrefix("/"),'),
+    ("copyablePaths allows slash in kept filename", DW, 'kept.allSatisfy({ !$0.isEmpty && !$0.contains("/") })', 'kept.allSatisfy({ !$0.isEmpty })'),
+    ("plain chip lasts twelve seconds", DW, "copyable ? copyableResultLifetime : resultLifetime", "copyableResultLifetime"),
+    ("Copy Path lasts only six seconds", DW, "copyable ? copyableResultLifetime : resultLifetime", "resultLifetime"),
+    ("a tap elsewhere leaves Copy Path up", DW, "out.serial != collapsedSerial && ", ""),
+    ("a tap hides the next transfer's button too", DW, "out.serial != collapsedSerial", "collapsedSerial == nil"),
+    ("a copied confirmation can still collapse", DW, "out.serial != copiedSerial && ", ""),
+    ("a tap restarts the plain chip's six seconds", DW, "max(0, out.since + resultLifetime - now)", "resultLifetime"),
+    ("a late tap leaves a negative delay", DW, "max(0, out.since + resultLifetime - now)", "out.since + resultLifetime - now"),
 ]
 sys.exit(0 if module.mutate("files", M, sys.argv[1]) else 1)

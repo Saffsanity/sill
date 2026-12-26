@@ -977,6 +977,14 @@ struct StreamScreen: View {
     @ViewBuilder private var cornerChip: some View {
         if fileChipShows {
             FileChip(client: client)
+                // Watch the window without taking a touch. Exclude the chip itself before
+                // its frame grows to fill the panel, so Copy Path gets its tap.
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
+                    touches.onTouchBegan = { [weak client = client] point in
+                        if !frame.contains(point) { client?.collapseFileResult() }
+                    }
+                }
+                .onDisappear { touches.onTouchBegan = nil }
         } else if recordingNoteShows, let note = client.recordingNote {
             RecordingNoteView(note: note)
         } else if clipboardChipShows {
