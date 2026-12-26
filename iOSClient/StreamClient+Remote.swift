@@ -683,6 +683,7 @@ extension StreamClient {
         let s = session
         let watched = active
         let goodbye = self.goodbye
+        let ready = firstListDeadline != nil     // set at `.ready` over TLS, gone with the first window list
         firstListDeadline?.cancel()
         firstListDeadline = nil
         let saved = s?.macID.flatMap { savedMac($0) }
@@ -705,6 +706,8 @@ extension StreamClient {
         // At home over TLS: removed, pairing now required, or another key as the saved Mac
         // (StreamClient+Home). Every other end goes on below.
         if homeSessionEnded(s, error: error, goodbye: goodbye?.reason) { return }
+        // Perhaps removed all the same, the Mac's refusal lost in a reset: asked beside the reconnect below.
+        askWhyReset(s, error: error, goodbye: goodbye?.reason, ready: ready)
         // The automatic reconnect's own dial of a row ended before it connected, without a goodbye
         // (it waited 5 s, failed, or brought no window list): one dial of the listing that did not
         // connect, not a session's end. The reconnect keeps what it was (its loss, its remote dials'
