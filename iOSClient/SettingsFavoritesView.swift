@@ -54,6 +54,9 @@ struct FavoritesSection: View {
     @State private var taken: Setting?
     @State private var drag: FavoriteDrag?
     @State private var lands = false
+    /// The list the row was taken from, and what waits for it to have landed.
+    @State private var takenFrom: [Setting] = []
+    @State private var landing: Task<Void, Never>?
     @State private var heights = Heights()
 
     /// How tall each row stands now; an object, so that nothing is drawn again for it.
@@ -72,8 +75,12 @@ struct FavoritesSection: View {
         }
         .coordinateSpace(.named(Self.space))
         .animation(motion, value: Look(shown: shown, editing: editing))
-        .onChange(of: editing) { letGo() }
-        .onChange(of: shown) { if drag != nil, !lands { letGo() } }
+        .onChange(of: editing) {
+            // Done tapped as a row lands: it is in its new place.
+            landed()
+            letGo()
+        }
+        .onChange(of: shown) { _, now in if drag != nil, !lands, now != takenFrom { letGo() } }
         #if DEBUG
         .onChange(of: held) { _, held in hold(held) }
         #endif
@@ -201,8 +208,9 @@ struct FavoritesSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { asked = nil }
-            FavoriteGrip(taken: { take(i, setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } },
-                         goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 }, dropped: drop)
+            FavoriteGrip(taken: { take(setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } },
+                         goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 },
+                         dropped: { if taken == setting { drop($0) } })
                 .frame(width: 54, height: 44)
                 .overlay {
                     Image(systemName: "line.3.horizontal").foregroundStyle(Palette.muted).allowsHitTesting(false)
@@ -248,10 +256,15 @@ struct FavoritesSection: View {
     /// How long a row takes to make room, and to land.
     private static let lands = 0.2
 
-    private func take(_ i: Int, _ setting: Setting) {
-        guard drag == nil else { return }
+    /// The handle has the finger. A row still landing is in its place at once, so one moved a place at a time, quickly, is taken
+    /// each time; while a finger carries one, a second takes none.
+    private func take(_ setting: Setting) {
+        guard drag == nil || lands else { return }
+        let shown = landed()
+        guard let i = shown.firstIndex(of: setting) else { return }
         asked = nil
         taken = setting
+        takenFrom = shown
         drag = FavoriteDrag(from: i, heights: shown.map { heights.of[$0] ?? 44 })
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
@@ -259,24 +272,33 @@ struct FavoritesSection: View {
     /// Let go (`kept`), or the touch taken away: the row goes to the place it is over, or back, and once there the list has the new
     /// order, in which nothing stands anywhere else than it was drawn.
     private func drop(_ kept: Bool) {
-        guard var last = drag, let setting = taken, !lands else { return }
+        guard var last = drag, !lands else { return }
         if !kept { last.by = 0 }
         drag = last
         lands = true
-        let list = SettingsFavorites.moved(shown, from: last.from, to: last.to), before = shown
-        Task { @MainActor in
+        landing = Task { @MainActor in
             if motion != nil { try? await Task.sleep(for: .seconds(Self.lands)) }
-            guard taken == setting else { return }
-            var still = Transaction()
-            still.disablesAnimations = true
-            withTransaction(still) {
-                if shown == before, list != before { order(list) }
-                letGo()
-            }
+            guard !Task.isCancelled else { return }
+            landed()
         }
     }
 
+    /// The row that lands, if one does, is in its place in the list; the list as it is then.
+    @discardableResult private func landed() -> [Setting] {
+        guard lands, let last = drag else { return shown }
+        let list = SettingsFavorites.moved(takenFrom, from: last.from, to: last.to)
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) {
+            if list != takenFrom { order(list) }
+            letGo()
+        }
+        return list
+    }
+
     private func letGo() {
+        landing?.cancel()
+        landing = nil
         asked = nil
         taken = nil
         drag = nil
@@ -288,7 +310,7 @@ struct FavoritesSection: View {
         switch held {
         case .asked(let setting): asked = setting
         case .carried(let setting, let by):
-            if let i = shown.firstIndex(of: setting) { take(i, setting) }
+            take(setting)
             drag?.by = by
         case nil: letGo()
         }
