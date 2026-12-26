@@ -94,12 +94,11 @@ static float standing(float2 p, float kind, float side) {
     if (kind > 2.5) {
         // The cat, in the other corner, looking out.
         float2 q = p - float2(31 - side * 17.5, 77.5);
-        float cat = oval(q, float2(0, -6.2), float2(5.2, 7.4));
-        cat = min(cat, oval(q, float2(0, -15.4), float2(4.1, 3.6)));
-        cat = min(cat, max(max(abs(q.x + 2.6) * 1.25 + (q.y + 21.6) * 0.62 - 1.0, q.y + 16.0), -(q.y + 21.4)));
-        cat = min(cat, max(max(abs(q.x - 2.6) * 1.25 + (q.y + 21.6) * 0.62 - 1.0, q.y + 16.0), -(q.y + 21.4)));
-        cat = min(cat, capsule(q, float2(4.0, -1.2), float2(9.2, -1.6), 1.0));
-        cat = min(cat, capsule(q, float2(9.2, -1.6), float2(11.2, -4.6), 0.95));
+        float cat = min(oval(q, float2(0, -5.9), float2(5.5, 7.0)), capsule(q, float2(0, -6.0), float2(0, -13.0), 3.3));          // sitting: haunches and chest
+        cat = min(cat, oval(q, float2(0, -15.3), float2(4.6, 3.9)));
+        float2 e = float2(abs(q.x), q.y);                                                                                     // the ears: points up, their feet inside the head
+        cat = min(cat, max(max(dot(e - float2(3.3, -21.7), float2(0.985, -0.174)), dot(e - float2(3.3, -21.7), float2(-0.800, -0.600))), e.y + 17.0));
+        cat = min(cat, min(capsule(q, float2(3.6, -1.1), float2(8.2, -1.1), 1.0), min(capsule(q, float2(8.2, -1.1), float2(10.4, -2.2), 1.0), capsule(q, float2(10.4, -2.2), float2(11.3, -5.0), 0.95))));
         d = min(d, cat);
     }
     return d;
