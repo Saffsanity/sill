@@ -1,6 +1,6 @@
 # Compiled as one module by ../module.py, each file's `import StreamProtocol` and `import SillHostCore` dropped, with main.swift.
 # HostConfig, VirtualDesktopSize and VirtualDesktopBudget (with CaptureScale, its budget's) for the values the CLI's table takes from them.
-flags: -package-name sill
+flags: -package-name sill -Onone
 Sources/StreamProtocol/*.swift
 Sources/SillHost/CommandLineArguments.swift
 Sources/SillHost/HostConfig.swift
