@@ -791,6 +791,8 @@ package final class StreamCoordinator {
     let nativeTouch: NativeTouchHub
     /// What the window list says of it: nil while it is not turned on.
     private var nativeTouchSaid: Int?
+    /// Counts landings and lifts, so a pointer move that waits for a lift (`pointerFollowsFinger`) knows it is still the last.
+    private var nativeLift = 0
     /// The lock's reading at the last push to NativeTouchHub (`pushNativeTouch`).
     private var nativeTouchLock: LockPolicy.Reading = .unlocked
     /// The devices with a finger down as a finger, and where a touch that may be a tap landed.
@@ -9277,7 +9279,7 @@ package final class StreamCoordinator {
                 let covered = !synthetic && anotherAppCovers(press)
                 if !synthetic { raiseIfInteracting(press) }
                 if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
-                else { pointerFollowsFinger(x: f.x, y: f.y, from: id) }
+                nativeLift += 1         // a move still waiting for an earlier lift is not made under this finger
             }
         } else if let f = first {
             if fingers.count > 1 { touching[id]?.one = false }
@@ -9285,7 +9287,7 @@ package final class StreamCoordinator {
         } else if let was = touching.removeValue(forKey: id) {
             let last = fingers.first
             _ = displayWake.pass(.pointer(.leftUp, x: last?.x ?? was.x, y: last?.y ?? was.y), from: id, at: now, asleep: { false })
-            pointerFollowsFinger(x: last?.x ?? was.x, y: last?.y ?? was.y, from: id)
+            pointerFollowsFinger(x: last?.x ?? was.x, y: last?.y ?? was.y, from: id)        // a moment later
             // A tap, for Keyboard for Text Fields, which asks where a device clicked.
             if let last, last.end == TouchFrame.Finger.up, was.one, now - was.at < 0.5, hypot(last.x - was.x, last.y - was.y) < 0.02, let rect = nativeTouchRect() {
                 for action in [PointerAction.leftDown, .leftUp] { textFocusInput(.pointer(action, x: last.x, y: last.y), in: rect, from: id) }
@@ -9295,13 +9297,23 @@ package final class StreamCoordinator {
         nativeTouch.took(fingers, from: id, in: nativeTouchRect() ?? .null)
     }
 
-    /// The Mac's pointer goes where a finger lands and where the last one lifts, as a plain move (kind 8's, no button): a
-    /// touchscreen's touches leave the pointer where it was, and an app that reads the pointer once the touch is over finds it
-    /// on whatever display it was left on. Noah, 2026-12-25, in a card game on the Virtual Desktop with the pointer on the
-    /// screen to its right: "pick up a card and decide not to use it, the arrow goes to the right side."
+    /// The Mac's pointer goes where the last finger lifted, as a plain move (kind 8's, no button): a touchscreen's touches
+    /// leave the pointer where it was, and an app that reads the pointer once the touch is over finds it on whatever display
+    /// it was left on. Noah, 2026-12-25, in a card game on the Virtual Desktop with the pointer on the screen to its right:
+    /// "pick up a card and decide not to use it, the arrow goes to the right side."
+    ///
+    /// Only after the touch, `NativeTouchPolicy.pointerAfterLift` later, and not if a finger has landed again meanwhile: an
+    /// app that is not made for touches gets its click from macOS, which makes one of a tap, and a pointer that moves while
+    /// the finger is down, or as it lifts, takes that click away. The first build moved it at the landing and at the lift,
+    /// and nothing in such an app could be clicked (the same evening: "Can't click anything inside of Claude").
     private func pointerFollowsFinger(x: Double, y: Double, from id: ObjectIdentifier) {
-        guard let rect = nativeTouchRect(), !rect.isNull else { return }
-        deliver(.pointer(.move, x: x, y: y), in: rect, from: id)
+        nativeLift += 1
+        let lift = nativeLift
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(NativeTouchPolicy.pointerAfterLift * 1_000_000_000))
+            guard let self, self.nativeLift == lift, self.touching[id] == nil, let rect = self.nativeTouchRect(), !rect.isNull else { return }
+            self.deliver(.pointer(.move, x: x, y: y), in: rect, from: id)
+        }
     }
 
     private func pushFilesContext() {

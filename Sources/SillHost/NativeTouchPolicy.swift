@@ -82,6 +82,10 @@ struct NativeTouchPolicy {
     /// where they are aimed" keeps this false; "OFF" by the ratio of the two sizes makes it true.
     static let spansBacking = false
 
+    /// How long after the last finger lifts the Mac's pointer goes to where it lifted, in seconds: after macOS has made its
+    /// click of a tap for an app that takes none of the touches itself (StreamCoordinator.pointerFollowsFinger).
+    static let pointerAfterLift = 0.3
+
     /// Why there is no touchscreen now, or nil where one can be.
     static func why(_ mac: Mac, shown: Bool, target: Target?, refused: Set<String>) -> No? {
         if !mac.on { return .off }

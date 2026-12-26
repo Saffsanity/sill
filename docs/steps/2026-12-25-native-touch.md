@@ -41,7 +41,9 @@ it takes touches, which it never does: his first try in Sill, 2026-12-25, was tu
 - **A first touch on a window that is covered or away only brings it forward**, since a touch lands on whatever is in front.
 - **The same device as the controllers'** (IOHIDUserDevice), and the test app was moved to it, so its trials hold for Sill.
 
-- **The pointer follows the finger**, at its landing and at the last lift, as a plain move with no button (the same day,
+- **The pointer follows the finger, 0.3 s after its last lift** (the first build also moved it at the landing and at
+  the lift itself, and an app that is not made for touches, which gets its click from macOS, could no longer be clicked:
+  Noah, the same evening, in the Claude app), as a plain move with no button (the same day,
   after his try in a card game on the Virtual Desktop: with the pointer left on the screen beside it, the game's aim went
   to that side once the touch was over). So the pointer rests where the last touch was, as with Direct Touch; between the
   two it does not move. Not checked by a pure check or the gate: the coordinator's own code.
