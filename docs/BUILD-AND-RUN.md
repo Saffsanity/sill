@@ -239,6 +239,28 @@ updateLatestURL; do defaults delete me.saffer.sill.mac $k; done`. Render preview
 bundle's copy records the real SDK (make-app.sh sets it with vtool; see Current
 step), and the bare binary draws the pre-26 look. `--encoder-selftest` and
 `--virtual-display-selftest` work in the app too.
+
+## Sill.log on a capture and on text focus
+docs/steps/2026-12-26-log-lines.md; `Tests/checks/log-lines`. None of these goes to the CLI's stdout, and none names a
+window's title, an app, or what a field holds.
+
+| Line | What it says |
+| --- | --- |
+| `Capture ask 12: start the picture of a window on Sill's display 163.` | Written right before macOS's capture service is asked: `start`, `restart` (what streamed a moment ago, after its stop) or `stop`; `the picture of a window on …`, `the picture of the Desktop, …`, `the sound of one app, …` or `the sound of the whole Mac, …`. The number is this ask's in all its lines, from 1 at each launch. |
+| `Capture ask 12: answered after 0.085 s.` | macOS did it. Also when Sill had given up waiting (5 s for a picture's start, 3 s for its stop, 2 s for the sound's). |
+| `Capture ask 12: failed after 0.020 s, com.apple.ScreenCaptureKit.SCStreamErrorDomain -3805 (…).` | macOS's error by its domain and code, and what was asked. |
+| `Capture ask 12: no answer yet after 1.000 s (…).` | It still stands: said after 1, 5 and 30 s. An ask with neither an answer nor a failure after that never had one. |
+| `Capture asks: 17 before this one not written (at most 30 a minute are).` | A busy minute. An ask that was left out is still written once it stands or fails; trouble has 30 lines a minute of its own. |
+| `Text focus: none: what has the keyboard takes no text (AXGroup, its value can't be set); so for 130 ms` | What a device was told (kind 64), then why: the role of what has the keyboard, whether its value can be set, and how long it had been so. |
+| `Text focus: none: the app in front names nothing that has the keyboard (macOS answered no value, -25212); …` | Accessibility named no element. `macOS names nothing …, though the app in front does`: the two did not agree (for the Desktop both are asked). |
+| `Text focus: none: …` | Or `the app that streams is not in front`, `no app is in front`, `Accessibility is not allowed`, `Sill does not know whose window streams`, `nothing streams`, `a locked Mac's still streams`, `this Mac is locked`. |
+| `Text focus: editable: …` | `what has the keyboard takes text (AXTextArea, its value can be set)`, `a terminal is in front (…)`, or `the app in front names nothing that has the keyboard, and the last tap in it was on text`. |
+| `Text focus: a tap in a text field: …; the tap is on it` | The same, and how the tap was known: `the tap is on it`, `the tap is inside its frame` or `the Mac shows its text cursor at the tap`. |
+| `…; 2 looks before it had no answer in time` | So many looks since the last word that the app did not answer. |
+| `Text focus: none: a device begins to ask; last found: …` | Told to one device as it begins. |
+| `Text focus: 12 words before this one not written (at most 60 a minute are).` | A busy minute. |
+
+## The iOS side and the wire's tests
 iOS side: open `iOSClient/Sill.xcodeproj`, set your team, run on a real
 device on the same Wi-Fi (or with the Mac's Direct Wireless Connection on).
 The app's main thread has a 16 MB stack (the Sill target's `OTHER_LDFLAGS` `-Wl,-stack_size,0x1000000`
