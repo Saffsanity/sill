@@ -345,6 +345,13 @@ _ = s.took([F(id: 2, x: 0.1, y: 0.1)], from: A, in: there.bounds, at: 1.05)
 check(reports(s.made(there, taken: true, at: 1.1)) == [[R(id: 1, x: 0.5, y: 0.5)], [R(id: 1, x: 0.7, y: 0.5)], [R(id: 1, x: 0.7, y: 0.5, state: .lifted)], [R(id: 2, x: 0.1, y: 0.1)]],
       "all of it in its order: where it landed, where it went, its lift, the next finger")
 check(s.waiting == nil && s.down.count == 1, "and nothing waits any more")
+// A pinch: the second finger lands a moment after the first, and moves before the touchscreen is there.
+s = making()
+_ = s.took([F(id: 1, x: 0.5, y: 0.5), F(id: 2, x: 0.2, y: 0.2)], from: A, in: there.bounds, at: 1.01)
+_ = s.took([F(id: 1, x: 0.6, y: 0.5), F(id: 2, x: 0.3, y: 0.2)], from: A, in: there.bounds, at: 1.02)
+_ = s.took([F(id: 1, x: 0.7, y: 0.5), F(id: 2, x: 0.4, y: 0.2)], from: A, in: there.bounds, at: 1.03)
+check(reports(s.made(there, taken: true, at: 1.05)) == [[R(id: 1, x: 0.5, y: 0.5)], [R(id: 1, x: 0.5, y: 0.5), R(id: 2, x: 0.2, y: 0.2)], [R(id: 1, x: 0.7, y: 0.5), R(id: 2, x: 0.4, y: 0.2)]],
+      "each finger lands where it landed, and of moves the newest alone")
 s = making()
 check(reports(s.made(there, taken: true, at: 1 + NativeTouchState.patience + 0.01)).isEmpty && s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1.6).isEmpty, "too long: none, nor what is left of it")
 _ = s.took([F(id: 1, x: 0.5, y: 0.5, end: F.up)], from: A, in: there.bounds, at: 1.7)

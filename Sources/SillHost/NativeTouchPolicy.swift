@@ -355,8 +355,9 @@ struct NativeTouchState {
         }
         guard w.session == session else { return false }
         guard now - w.since <= Self.patience else { waiting = nil; return false }
-        // A move after a move replaces it; the landing itself, a finger more and a lift stay.
-        if w.frames.count > 1, let last = w.frames.last?.fingers, (last + fingers).allSatisfy({ $0.end == nil }), last.map(\.id) == fingers.map(\.id) {
+        // A move after a move replaces it; a landing, the first or a finger more, and a lift stay.
+        let two = w.frames.suffix(2).map(\.fingers)
+        if two.count == 2, (two + [fingers]).allSatisfy({ $0.allSatisfy { $0.end == nil } && $0.map(\.id) == fingers.map(\.id) }) {
             w.frames.removeLast()
         }
         w.frames.append((fingers, rect))
