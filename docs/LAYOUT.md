@@ -1052,7 +1052,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `TouchscreenReports` (pure: its descriptor and reports, byte for byte the test app's), both `Tests/checks/native-touch`;
   `VirtualTouchscreen` (one IOHIDUserDevice, made only by Sill.app with the controllers' entitlement; a synthetic host never
   makes one: SILL_TEST_NATIVE_TOUCH=log prints each report) and `NativeTouchHub` (its queue, `sill.touch`).
-  `Scripts/touch-check/live.py` is the loopback gate.
+  `Scripts/touch-check/live.py` is the loopback gate; `Scripts/touch-check/macos.py` reads macOS's own log for what became of
+  each touch, and names a window drag that began with no finger down (docs/steps/2026-12-26-native-touch-stops.md).
   The Apple Pencil as a pen (docs/pencil-pressure-plan.md §4): `PenTablet`
   (kind 45's messages as what the Mac posts: the pen entering range before its
   first point and leaving at a device's leave, 1 s after an up with no hover
