@@ -1105,14 +1105,15 @@ func checkPad(_ s: T.Shape, _ cs: [L.Control], _ what: String) {
     let counted = stride(from: b.minY + 1, to: b.maxY, by: 2).reduce(0) { n, y in n + stride(from: b.minX + 1, to: b.maxX, by: 2).filter { s.contains(CGPoint(x: $0, y: y)) }.count }
     check(abs(CGFloat(counted) * 4 - s.area) < s.area * 0.04, "\(what): the area (\(s.area), counted \(counted * 4))")
 }
-/// How long the pad among `cs` takes to find, in milliseconds: the best of three.
+/// How long the pad among `cs` takes to find, in milliseconds of this thread's own running: the best of three. Not by the clock, which
+/// goes on while a busy machine runs something else, and would fail this on a loaded Mac with nothing wrong.
 var slowest = 0.0
 func timed(_ cs: [L.Control]) -> T.Shape? {
     var best = Double.infinity, found: T.Shape?
     for _ in 0..<3 {
-        let from = DispatchTime.now().uptimeNanoseconds
+        let from = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
         found = T.shape(controls: cs)
-        best = min(best, Double(DispatchTime.now().uptimeNanoseconds - from) / 1e6)
+        best = min(best, Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - from) / 1e6)
     }
     slowest = max(slowest, best)
     return found
