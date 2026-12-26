@@ -1048,15 +1048,18 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `sill.pad`, user-interactive, never `onMessage`; the main actor pushes the switch, the lock and the sessions),
   `GamepadHostPolicy` (pure: taken or refused, players 1–4 by paired key and slot, taps, the 1 s watchdog, the
   10 s grace, the lock, rates; `PadCopy`, the log's words), `PadIdentity` (pure: which controller the
-  Mac makes, an Xbox Wireless Controller called "Sill controller" unless the defaults key `SillControllerIdentity` says
-  `plain`; `XboxReports`, that controller's own descriptor and 17-byte report), `PadReports` (pure: the plain controller of
+  Mac makes, an Xbox Wireless Controller called "Sill controller" unless the defaults key `SillControllerIdentity` names
+  another; `PadChoice`, that key's word or Sill's own choice, and what is made instead where macOS does not call the connection
+  Bluetooth; `XboxReports`, that controller's own descriptor and 17-byte report; `XboxCableReports`, its states as on a
+  cable beside them, which Steam reads; `DualShockReports`, a DualShock 4's on a cable), `PadReports` (pure: the plain controller of
   Sill's own, its descriptor and report, the buttons and axes in the places a reader without a map for the
-  controller takes them by; all three `Tests/checks/gamepad-host`), `PadWatch` (pure: each element in the log as it changes, while
+  controller takes them by; all of them `Tests/checks/gamepad-host`), `PadWatch` (pure: each element in the log as it changes, while
   the defaults key `SillControllerLog` is set) and `VirtualPads` (one
   IOHIDUserDevice per player, made only by a build whose signature carries
   `com.apple.developer.hid.virtual.device`, `PadEntitlement`; a synthetic host never makes one: SILL_TEST_PADS=log
   prints each report instead). `HostConfig.deviceControllers`, off. `Scripts/pad-check/`: `live.py` (the loopback
-  gate) and `see.html` (a page that lights each button, trigger and stick a browser on this Mac reads: every one seen
+  gate), `gc-listen.swift` and `sdl-listen.c` (what macOS's framework and what Steam's library read of the controllers,
+  as they are pressed) and `see.html` (a page that lights each button, trigger and stick a browser on this Mac reads: every one seen
   without a game).
   Native touch (kind 57, `Sources/StreamProtocol/NativeTouch.swift`; docs/steps/2026-12-25-native-touch.md), nothing unless
   the hidden default `SillNativeTouch` is set, and unproven until Noah's trials with Tests/touchprobe (pull request #565):

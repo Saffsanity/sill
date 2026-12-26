@@ -80,13 +80,81 @@ do {
     check(made(fifth).isEmpty && p.players.count == 4, "a fifth controller is turned away")
     check(p.status(phone)?.why == .full && p.status(ipad)?.why == .on, "its device hears full; the other on")
     let gone = p.took(list([1]), from: ipad, now: 3)
-    check(removed(gone) == [1], "a slot missing from a later list goes: \(removed(gone))")
-    check(lines(gone) == ["Controllers: player 1 (iPad) removed."], "with its line")
+    check(removed(gone).isEmpty && p.players.count == 4, "a slot missing from a later list stays, while its device is connected: \(removed(gone))")
+    check(lines(gone) == ["Controllers: player 1 (iPad) has no controller now; let go, and kept while the device is connected."], "with its line: \(lines(gone))")
+    check(p.status(ipad)?.players == [PadStatus.Player(slot: 1, player: 2)] && p.playing.map(\.number) == [2, 3, 4], "its device and Settings hear of the others alone")
     let back = p.took(list([0, 1, 2]), from: phone, now: 3)
-    check(made(back) == [1], "the turned-away controller takes the free number 1: \(made(back))")
+    check(removed(back) == [1] && made(back) == [1], "the turned-away controller takes the unused player's place: \(removed(back)), \(made(back))")
     check(p.status(phone)?.why == .on, "and its device hears on")
     check(Set(p.players.map(\.number)) == [1, 2, 3, 4], "four players, numbered 1–4")
     check(made(p.took(list([0, 1, 2]), from: phone, now: 4)).isEmpty, "the same list again makes nothing")
+}
+
+// MARK: The controller stays (Noah, 2026-12-24: "First it says in Xbox one controller is connected, and then it says it's disconnected")
+
+do {
+    var p = ready()
+    _ = p.took(list([0], names: ["Touch Controller"]), from: ipad, now: 0)
+    _ = p.took(states(PadState(slot: 0, held: [.south])), from: ipad, now: 0.1)
+    // Touch Controller off, then on again: the game's controller is let go and is the same one all along.
+    var e = p.took(list([]), from: ipad, now: 0.2)
+    check(removed(e).isEmpty && reports(e).map(\.0) == [1] && reports(e)[0].1.isNeutral, "off: let go, not removed")
+    check(p.took(list([]), from: ipad, now: 0.3).isEmpty, "the same list again: nothing")
+    var t = 0.3
+    while t < 600 { t += 0.4; if !p.tick(now: t).isEmpty { check(false, "kept however long: gone at \(t)"); break } }
+    check(p.players.count == 1 && p.playing.isEmpty && p.status(ipad)?.players?.isEmpty != false, "kept for ten minutes, and nobody's meanwhile")
+    e = p.took(list([0], names: ["Xbox Wireless Controller"]), from: ipad, now: t)
+    check(made(e).isEmpty && removed(e).isEmpty && lines(e) == ["Controllers: iPad’s Xbox Wireless Controller is player 1."], "another controller in its place: the same player: \(lines(e))")
+    check(p.playing.map(PadCopy.playerWords) == ["1: iPad (Xbox Wireless Controller)"], "with its own name")
+    // Off, then the device moves to another connection and still has none: kept with the device, not with the connection.
+    _ = p.took(list([]), from: ipad, now: t)
+    _ = p.update(peers: [ipadAgain: peer("iPad", key: "K1")], now: t)
+    _ = p.took(list([]), from: ipadAgain, now: t + 1)
+    check(removed(p.tick(now: t + 60)).isEmpty, "a move without a controller keeps it")
+    // The device really goes: 10 s, then it goes.
+    _ = p.update(peers: [:], now: t + 60)
+    check(removed(p.tick(now: t + 69.9)).isEmpty && removed(p.tick(now: t + 70)) == [1] && p.players.isEmpty, "its device gone: 10 s, then removed")
+    // A device whose switches are both off says nothing on a new connection (the app's GamepadPolicy.ListLedger.owed has no list for
+    // it then): the player it has no controller for is kept all the same. Over a move, both connections there for a moment:
+    p = ready()
+    _ = p.took(list([0], names: ["Touch Controller"]), from: ipad, now: 0)
+    _ = p.took(list([]), from: ipad, now: 1)
+    e = p.update(peers: [ipad: peer("iPad", key: "K1"), ipadAgain: peer("iPad", key: "K1")], now: 2)
+    e += p.update(peers: [ipadAgain: peer("iPad", key: "K1")], now: 3)
+    check(e.isEmpty, "a move with its switches off: nothing let go, nothing said of leaving: \(lines(e))")
+    t = 3
+    while t < 600 { t += 0.4; if !p.tick(now: t).isEmpty { check(false, "kept over a move without a word: gone at \(t)"); break } }
+    check(p.players.count == 1 && p.players.first?.session == ipadAgain, "kept over a move on which the device says nothing, with the connection it moved to")
+    t = 700
+    e = p.took(list([0], names: ["Touch Controller"]), from: ipadAgain, now: t)
+    check(made(e).isEmpty && lines(e) == ["Controllers: iPad’s Touch Controller is player 1."], "turned on again after it: the same player: \(lines(e))")
+    // And over a return within the 10 s, as silent.
+    _ = p.took(list([]), from: ipadAgain, now: t)
+    e = p.update(peers: [:], now: t + 1)
+    check(lines(e) == ["Controllers: iPad left; player 1 goes in 10 s."], "its device gone: said: \(lines(e))")
+    _ = p.update(peers: [ipad: peer("iPad", key: "K1")], now: t + 6)
+    check(removed(p.tick(now: t + 60)).isEmpty && p.players.first?.session == ipad, "back within 10 s without a word: kept, with the connection it came back on")
+    // Another device's connection keeps nothing of it.
+    _ = p.update(peers: [phone: peer("iPhone", key: "K2")], now: t + 60)
+    check(removed(p.tick(now: t + 69.9)).isEmpty && removed(p.tick(now: t + 70)) == [1], "another device's connection keeps nothing of it")
+    // A player with its controller still waits for its device's word on the new connection: its list within the 10 s, or it goes.
+    p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.update(peers: [ipadAgain: peer("iPad", key: "K1")], now: 1)
+    check(removed(p.tick(now: 10.9)).isEmpty && removed(p.tick(now: 11)) == [1], "a player with its controller, moved without a word: 10 s, as ever")
+    // Its controller gone while its device was between two connections: the list without it on the new one keeps it.
+    p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.update(peers: [:], now: 1)
+    _ = p.update(peers: [ipadAgain: peer("iPad", key: "K1")], now: 2)
+    e = p.took(list([]), from: ipadAgain, now: 3)
+    check(removed(e).isEmpty && removed(p.tick(now: 60)).isEmpty && p.players.count == 1, "a list without it on the new connection keeps it")
+    // The Mac's switch off: at once, away or not.
+    p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.took(list([]), from: ipad, now: 1)
+    e = p.update(Policy.Mac(on: false, canMake: true, lock: .unlocked), now: 2)
+    check(removed(e) == [1], "the Mac's switch off removes it")
 }
 
 // MARK: Reports and taps
@@ -120,10 +188,105 @@ do {
     check(reports(e).map(\.0) == [1] && reports(e).first?.1.isNeutral == true, "a second of silence: the holding player let go: \(reports(e).map(\.0))")
     check(lines(e) == ["Controllers: player 1 (iPad) heard nothing for 1 s; every button let go."], "with one line")
     check(p.tick(now: 5).isEmpty, "once only")
+    _ = p.tick(now: 5.9)
     _ = p.took(states(PadState(slot: 0, ly: 30000)), from: ipad, now: 6)
-    check(reports(p.tick(now: 7)).count == 1, "a stick held counts; a new state rearms it")
+    check((1...9).allSatisfy { p.tick(now: 6 + Double($0) / 10).isEmpty } && reports(p.tick(now: 7)).count == 1, "a stick held counts; a new state rearms it")
     _ = p.took(states(PadState(slot: 0, ly: 3000)), from: ipad, now: 8)
-    check(p.tick(now: 9.5).isEmpty, "a stick at rest (under 10 %) is left alone")
+    check((0...15).allSatisfy { p.tick(now: 8 + Double($0) / 10).isEmpty }, "a stick at rest (under 10 %) is left alone")
+}
+// Sill itself stood still (Noah's Mac, 2026-12-24 04:37:13 to 04:37:14.5, a game starting; its sound's clock says the same 1.2 s):
+// the D-pad he held was let go by the watchdog, though the device had never stopped saying it.
+do {
+    var p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    let held = PadState(slot: 0, held: [.up])
+    for k in 0...3 { _ = p.tick(now: Double(k) / 10) }
+    _ = p.took(states(held), from: ipad, now: 0.28)
+    check(p.tick(now: 1.48).isEmpty && p.players[0].state == held, "a clock that stood still for 1.2 s: a held button stays held")
+    for k in 1...4 { check(p.took(states(held), from: ipad, now: 1.48 + Double(k) / 1000).isEmpty, "the states that waited say the same") }
+    var t = 1.5
+    while t < 2.4 { check(p.tick(now: t).isEmpty, "and none is let go after it"); t += 0.1 }
+    check(reports(p.tick(now: 2.5)).count == 1, "silence it listens to for a second counts again")
+}
+// And when no state was waiting (the device went silent in that very time), the silence is only put off by the time nobody listened: the
+// button goes a second later, not many. The last state heard before the clock stood still, then one read as it moved again, before its first tick.
+for heard in [0.28, 1.47] {
+    var p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    for k in 0...(heard < 0.3 ? 2 : 3) { _ = p.tick(now: Double(k) / 10) }
+    _ = p.took(states(PadState(slot: 0, held: [.up])), from: ipad, now: heard)
+    if heard < 0.3 { _ = p.tick(now: 0.3) }
+    check(p.tick(now: 1.48).isEmpty, "the clock moves again: a button heard at \(heard) stays held")
+    var t = 1.5
+    while t < 2.4 { check(p.tick(now: t).isEmpty, "heard at \(heard): held at \(t), under a second of silence listened to"); t += 0.1 }
+    let e = p.tick(now: 2.5)
+    check(reports(e).count == 1 && reports(e)[0].1.isNeutral, "heard at \(heard), then nothing: let go a second after the clock moved again")
+}
+// A Mac so busy that every look comes late: the time nobody listened was put off whole each time, so a device that went silent kept its
+// button held for as long as its connection stood. Ten looks, late or not, are a second of listening.
+for gap in [0.55, 0.6, 1.0, 3.0] {
+    var p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.tick(now: 0)
+    _ = p.took(states(PadState(slot: 0, held: [.south])), from: ipad, now: 0)
+    var looks = 0, gone = false
+    while looks < 100, !gone { looks += 1; gone = reports(p.tick(now: Double(looks) * gap)).first?.1.isNeutral == true }
+    check(gone && (9...11).contains(looks), "looks \(gap) s apart, a silent device: let go after ten of them, got \(gone ? "\(looks)" : "never")")
+    // The same looks, and a device that goes on saying it: held throughout.
+    p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.tick(now: 0)
+    var held = true
+    for k in 1...60 {
+        _ = p.took(states(PadState(slot: 0, held: [.south])), from: ipad, now: Double(k) * gap - 0.05)
+        if !p.tick(now: Double(k) * gap).isEmpty { held = false }
+    }
+    check(held, "looks \(gap) s apart, a device that says it: held")
+}
+
+// MARK: Two windows of one device (Sill's windows each have a connection of their own, and the device's one key)
+
+do {
+    let window = ipadAgain
+    let both = [ipad: peer("iPad", key: "K1"), window: peer("iPad", key: "K1")]
+    var p = ready()
+    _ = p.took(list([0], names: ["Touch Controller"]), from: ipad, now: 0)
+    _ = p.took(states(PadState(slot: 0, held: [.south])), from: ipad, now: 0.1)
+    // A second window opens on the same Mac: its first list has no touch controller, which only a window that shows it has.
+    _ = p.update(peers: both, now: 0.2)
+    var e = p.took(list([]), from: window, now: 0.2)
+    check(e.isEmpty && p.playing.map(\.number) == [1] && p.players[0].state.held == [.south], "a second window without it lets nothing go of the first's: \(e)")
+    e = p.took(list([1], names: ["DualSense"]), from: window, now: 0.3)
+    check(made(e) == [2] && p.playing.map(\.number) == [1, 2] && p.players[0].state.held == [.south], "a controller of its own beside it: two players, the first's untouched")
+    // Gone from the last list that had it: let go and kept, as ever.
+    e = p.took(list([]), from: ipad, now: 0.4)
+    check(reports(e).map(\.0) == [1] && reports(e)[0].1.isNeutral && removed(e).isEmpty && p.playing.map(\.number) == [2], "off the first's list too: let go and kept")
+    // The window that spoke last closes, the other still there with the same controller, at rest and so silent.
+    p = ready()
+    _ = p.update(peers: both, now: 0)
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.took(list([0]), from: window, now: 0.1)
+    check(p.players[0].session == window, "the player is the one's that spoke last")
+    e = p.update(peers: [ipad: peer("iPad", key: "K1")], now: 1)
+    check(e.isEmpty && p.players[0].session == ipad && removed(p.tick(now: 60)).isEmpty, "one window closed: the other's player stays, without a word: \(lines(e))")
+    // It closes with a controller that the other does not have: kept as one without a controller, not counted out.
+    p = ready()
+    _ = p.update(peers: both, now: 0)
+    _ = p.took(list([]), from: ipad, now: 0)
+    _ = p.took(list([0], names: ["Touch Controller"]), from: window, now: 0.1)
+    _ = p.took(states(PadState(slot: 0, held: [.south])), from: window, now: 0.2)
+    e = p.update(peers: [ipad: peer("iPad", key: "K1")], now: 1)
+    check(reports(e).map(\.0) == [1] && reports(e)[0].1.isNeutral && removed(p.tick(now: 60)).isEmpty && p.players.count == 1 && p.playing.isEmpty,
+          "the window with the touch controller closed: let go, and kept while the device is connected: \(lines(e))")
+    // Another device's list says nothing of this one's.
+    p = ready()
+    _ = p.update(peers: [ipad: peer("iPad", key: "K1"), phone: peer("iPhone", key: "K2")], now: 0)
+    _ = p.took(list([0]), from: phone, now: 0)
+    _ = p.took(list([0]), from: ipad, now: 0)
+    check(lines(p.took(list([]), from: ipad, now: 1)).count == 1 && p.playing.map(PadCopy.playerWords) == ["1: iPhone (Xbox Wireless Controller)"], "another device's list keeps none of this one's")
+    _ = p.took(list([0]), from: ipad, now: 2)
+    e = p.update(peers: [phone: peer("iPhone", key: "K2")], now: 3)
+    check(lines(e) == ["Controllers: iPad left; player 2 goes in 10 s."], "nor does its connection take one over: \(lines(e))")
 }
 
 // MARK: Leaving, the grace, pairing removed
@@ -216,15 +379,17 @@ do {
         var p = Policy()
         var mac = Policy.Mac(on: true, canMake: true, lock: .unlocked)
         _ = p.update(mac, now: 0)
-        // Three devices (keys), each on one of two connections (a reconnect moves it).
+        // Three devices (keys), each on one of two connections (a reconnect moves it), or on both: two windows.
         var on: [Int: Int] = [:]   // device → connection index
+        var both: Set<Int> = []
+        func one(_ d: Int, _ ci: Int) -> ObjectIdentifier { ids[both.contains(d) && Bool.random(using: &rng) ? ci ^ 1 : ci] }
         var paired = [true, true, Bool.random(using: &rng)]
         var live: Set<Int> = []    // made, not removed
         var lastState: [Int: PadState] = [:]
         var now = 0.0
         func push() -> [Effect] {
             var peers: [ObjectIdentifier: Policy.Peer] = [:]
-            for (d, ci) in on { peers[ids[ci]] = peer("D\(d)", key: "K\(d)", paired: paired[d]) }
+            for (d, ci) in on { for c in both.contains(d) ? [ci, ci ^ 1] : [ci] { peers[ids[c]] = peer("D\(d)", key: "K\(d)", paired: paired[d]) } }
             return p.update(peers: peers, now: now)
         }
         func judge(_ e: [Effect], _ what: String) -> Bool {
@@ -255,7 +420,7 @@ do {
         for _ in 0..<40 where ok {
             now += Double.random(in: 0...1.5, using: &rng)
             let d = Int.random(in: 0..<3, using: &rng)
-            switch Int.random(in: 0..<12, using: &rng) {
+            switch Int.random(in: 0..<13, using: &rng) {
             case 0, 1:
                 if on[d] == nil { on[d] = d * 2 + Int.random(in: 0...1, using: &rng); ok = judge(push(), "join") }
             case 2:
@@ -267,7 +432,7 @@ do {
             case 5:
                 if let ci = on[d] {
                     let slots = (0..<4).filter { _ in Bool.random(using: &rng) }
-                    ok = judge(p.took(list(slots), from: ids[ci], now: now), "list")
+                    ok = judge(p.took(list(slots), from: one(d, ci), now: now), "list")
                 }
             case 6, 7, 8:
                 if let ci = on[d] {
@@ -275,13 +440,16 @@ do {
                     let pads = slots.map { PadState(slot: $0, held: PadButtons(rawValue: UInt32.random(in: 0...0xF, using: &rng)),
                                                     tapped: PadButtons(rawValue: UInt32.random(in: 0...0x3, using: &rng)),
                                                     lx: Int16.random(in: -32767...32767, using: &rng)) }
-                    ok = judge(p.took(PadStates(seq: 1, pads: pads), from: ids[ci], now: now), "states")
+                    ok = judge(p.took(PadStates(seq: 1, pads: pads), from: one(d, ci), now: now), "states")
                 }
             case 9:
                 mac.lock = [.unlocked, .unlocked, .screenLocked, .offConsole].randomElement(using: &rng)!
                 ok = judge(p.update(mac, now: now), "lock")
             case 10:
                 if Int.random(in: 0..<5, using: &rng) == 0 { mac.on.toggle(); ok = judge(p.update(mac, now: now), "switch") }
+            case 11:
+                if both.remove(d) == nil { both.insert(d) }
+                ok = judge(push(), "a second window")
             default:
                 ok = judge(p.tick(now: now), "tick")
             }
@@ -517,18 +685,26 @@ do {
 // MARK: The Xbox controller (Noah, 2026-12-23: "Yes, identify as an Xbox controller (called Sill controller)")
 
 let xbox = PadIdentity.xbox
-check(PadIdentity.key == "SillControllerIdentity" && PadIdentity(setting: nil) == .xbox && PadIdentity(setting: "xbox") == .xbox
-      && PadIdentity(setting: "nonsense") == .xbox && PadIdentity(setting: "plain") == .plain, "an Xbox controller unless the key says plain")
+check(PadIdentity.key == "SillControllerIdentity" && PadChoice(setting: nil) == .sills && PadChoice(setting: "nonsense") == .sills && PadChoice(setting: "") == .sills
+      && PadChoice.sills.first == .xboxbluetooth, "Sill's own choice unless the key names one: the Xbox controller, its connection asked for again (Noah, 2026-12-25)")
+for (word, i) in [("xbox", PadIdentity.xbox), ("xboxboth", .xboxboth), ("xboxbluetooth", .xboxbluetooth), ("playstation", .playstation), ("plain", .plain)] {
+    check(PadChoice(setting: word) == .named(i) && PadChoice.named(i).first == i && PadChoice.named(i) != .sills, "the key's \(word) is that one, by hand")
+}
+check(PadIdentity.allCases.count == 5, "every identity has its row above")
 check(PadIdentity.product == "Sill controller", "Noah's words for its name")
 check(xbox.vendorID == 0x045E && xbox.productID == 0x0B13 && xbox.version == 0x0517, "the Xbox Wireless Controller's vendor, product and a version of its firmware")
 check(PadIdentity.plain.vendorID == 0x1209 && PadIdentity.plain.productID == 0x0001 && PadIdentity.plain.version == 2 && PadIdentity.plain.transport == "Virtual"
       && PadIdentity.plain.descriptor == PadReports.descriptor, "plain: the controller of Sill's own, as it was")
+/// The one report of an identity that sends one a state.
+extension PadIdentity { func report(for s: PadState) -> [UInt8] { var n: UInt8 = 0; return reports(for: s, last: .neutral(slot: s.slot), quiet: false, count: &n)[0] } }
 check(PadIdentity.plain.report(for: PadState(slot: 0, held: [.menu, .up])) == PadReports.report(for: PadState(slot: 0, held: [.menu, .up])), "plain: its own reports")
 
 // macOS 27.3 (AppleGameControllerPersonality.kext): the products it takes from a virtual device (GCIOMatchVirtual), and its reader of
 // them (XboxOneHIDServicePlugin), which turns the transport "USB" away.
-let macTakesVirtual: Set<Int> = [736, 765, 2848, 2835, 2851, 2895, 2818, 2821, 2850, 2876]
-check(macTakesVirtual.contains(xbox.productID) && xbox.transport != "USB", "macOS takes this product from a virtual device")
+let macTakesVirtual: [Int: Set<Int>] = [0x045E: [736, 765, 2848, 2835, 2851, 2895, 2818, 2821, 2850, 2876], 0x054C: [3302, 3570, 2508, 1476], 0x057E: [8201]]
+for i in PadIdentity.allCases where i != .plain {
+    check(macTakesVirtual[i.vendorID]?.contains(i.productID) == true && !(i.vendorID == 0x045E && i.transport == "USB"), "macOS takes \(i.rawValue)'s product from a virtual device")
+}
 check(xbox.transport.hasPrefix("Bluetooth"), "game libraries read this product's Bluetooth reports only where the transport begins so")
 
 // The descriptor is that controller's own, byte for byte (283 bytes; FNV-1a of the published one).
@@ -567,9 +743,9 @@ func macOS(_ r: [UInt8]) -> Named {
     return n
 }
 /// The game library most games and launchers read controllers with, as its driver for this product over Bluetooth does it.
-func library(_ r: [UInt8]) -> Named {
+func library(_ r: [UInt8], connection: String = xbox.transport) -> Named {
     var n = Named()
-    guard xbox.transport.hasPrefix("Bluetooth"), r.count > 16, r[0] == 1 else { return n }
+    guard connection.hasPrefix("Bluetooth"), r.count > 16, r[0] == 1 else { return n }
     for (bit, name) in [(0x01, "A"), (0x02, "B"), (0x08, "X"), (0x10, "Y"), (0x40, "LB"), (0x80, "RB")] where Int(r[14]) & bit != 0 { n.held.insert(name) }
     for (bit, name) in [(0x04, "View"), (0x08, "Menu"), (0x10, "Home"), (0x20, "L3"), (0x40, "R3")] where Int(r[15]) & bit != 0 { n.held.insert(name) }
     if r[16] & 1 != 0 { n.held.insert("Share") }
@@ -618,7 +794,7 @@ func mapped(_ r: [UInt8]) -> Named {
     n.lx = axes[0]; n.ly = -axes[1]; n.rx = axes[2]; n.ry = -axes[3]; n.rt = (axes[4] + 1) / 2; n.lt = (axes[5] + 1) / 2
     return n
 }
-let readers: [(String, ([UInt8]) -> Named)] = [("macOS", macOS), ("a game library", library), ("a browser", browser), ("a map by place", mapped)]
+let readers: [(String, ([UInt8]) -> Named)] = [("macOS", macOS), ("a game library called Bluetooth", { library($0) }), ("a browser", browser), ("a map by place", mapped)]
 func near(_ a: Named, _ b: Named) -> Bool {
     a.held == b.held && zip([a.lx, a.ly, a.rx, a.ry, a.lt, a.rt], [b.lx, b.ly, b.rx, b.ry, b.lt, b.rt]).allSatisfy { abs($0 - $1) < 0.0011 }
 }
@@ -670,6 +846,230 @@ for b in [PadButtons.paddle1, .paddle2, .paddle3, .paddle4, .touchpad, .mute] {
     check(xbox.report(for: PadState(slot: 0, held: b)) == xbox.report(for: .neutral(slot: 0)) && xbox.place(b) == nil && PadIdentity.plain.place(b) != nil, "\(b.rawValue): not on an Xbox controller")
 }
 check(xbox.place(.menu) == "button 12" && xbox.place(.share) == "Record" && PadIdentity.plain.place(.menu) == "button 7", "the places the log says")
+
+// MARK: Steam, and what macOS calls the connection (Noah, 2026-12-24: "The touch controller doesn't seem to be working at all")
+
+/// What macOS says the connection of a controller made by an app is, whatever it was asked for (the IO registry on Noah's Mac,
+/// 2026-12-24, 27.3.1). Every reader below goes by this, not by what PadIdentity asks; the readers above passed the evening before because
+/// they went by what it asks.
+let shown = "Virtual"
+
+/// Steam's reader, as its own library does it: SDL-release-3.4.0-2139-gc53ff74f2 (the libSDL3.dylib in Steam.app, 2026-12-21, read
+/// from its code, and the public source of that commit): src/hidapi/mac/hid.c gives a connection that is neither "USB" nor begins with "Bluetooth"
+/// no bus; SDL_hidapijoystick.c is_bluetooth = (bus == Bluetooth); SDL_hidapi_xboxone.c UpdateDevice then reads Bluetooth's reports
+/// or the cable's packets; SDL_hidapi_ps4.c likewise.
+struct Steam {
+    let vendor: Int, product: Int, bluetooth: Bool
+    /// The versions that pass over the first cable state after they open the controller.
+    var dropsFirst = false
+    var now: Named? = nil
+    /// Packets it made of a report that were not meant as one: read as a state, answered, or kept as a part of a longer one.
+    var strayed = 0
+
+    init(_ i: PadIdentity, connection: String, dropsFirst: Bool = false) {
+        vendor = i.vendorID; product = i.productID; bluetooth = connection.hasPrefix("Bluetooth"); self.dropsFirst = dropsFirst
+    }
+    mutating func read(_ r: [UInt8]) {
+        if vendor == 0x054C { return dualShock(r) }
+        guard vendor == 0x045E else { return }
+        if bluetooth { if r[0] == 1, r.count >= 16 { now = library(r, connection: "Bluetooth") } } else { packets(r) }
+    }
+    private mutating func dualShock(_ r: [UInt8]) {
+        guard r[0] == 1, !bluetooth, r.count >= 64, r[31] & 4 == 0 else { return }
+        now = sony(r, triggerDigital: true)
+    }
+    private mutating func packets(_ r: [UInt8]) {
+        var at = 0
+        while r.count - at > 3 {
+            let command = r[at], options = r[at + 1]
+            var i = at + 3, length = 0, shift = 0
+            func varint(_ i: inout Int) -> Int {
+                var v = 0; shift = 0
+                for _ in 0..<4 where i < r.count { let b = r[i]; i += 1; v |= Int(b & 0x7F) << shift; shift += 7; if b & 0x80 == 0 { break } }
+                return v
+            }
+            length = varint(&i)
+            if options & 0x80 != 0 { _ = varint(&i) }
+            if i - at + length > r.count - at { length = max(0, r.count - i) }
+            if options & 0xD0 != 0 { strayed += 1 }
+            dispatch(command, options, Array(r[min(i, r.count)..<min(i + length, r.count)]), whole: at == 0)
+            at = i + length
+        }
+    }
+    private mutating func dispatch(_ command: UInt8, _ options: UInt8, _ p: [UInt8], whole: Bool) {
+        if options & 0x0F != 0 { return }
+        if !whole { strayed += 1 }
+        if options & 0x20 != 0 {
+            if command == 7 { var n = now ?? Named(); if p[0] & 1 != 0 { n.held.insert("Home") } else { n.held.remove("Home") }; now = n }
+            return
+        }
+        guard command == 0x20 else { return }
+        if dropsFirst { dropsFirst = false; return }
+        guard p.count >= 15 else { strayed += 1; return }
+        var n = Named()
+        if now?.held.contains("Home") == true { n.held.insert("Home") }
+        for (bit, name) in [(0x04, "Menu"), (0x08, "View"), (0x10, "A"), (0x20, "B"), (0x40, "X"), (0x80, "Y")] where Int(p[0]) & bit != 0 { n.held.insert(name) }
+        for (bit, name) in [(1, "up"), (2, "down"), (4, "left"), (8, "right"), (0x10, "LB"), (0x20, "RB"), (0x40, "L3"), (0x80, "R3")] where Int(p[1]) & bit != 0 { n.held.insert(name) }
+        if p.count < 44, p[14] & 1 != 0 { n.held.insert("Share") }
+        func trigger(_ i: Int) -> Double { Double(min(65535, u16(p, i) * 64 + (u16(p, i) == 1023 ? 63 : 0))) / 65535 }
+        func axis(_ i: Int) -> Double { Double(Int16(bitPattern: UInt16(u16(p, i)))) / 32767 }
+        n.lt = trigger(2); n.rt = trigger(4); n.lx = axis(6); n.ly = axis(8); n.rx = axis(10); n.ry = axis(12)
+        now = n
+    }
+}
+/// A DualShock 4's report on a cable, as Steam's library and macOS's own reader (DualShock4HIDServicePlugin, 27.3) both take it apart.
+func sony(_ r: [UInt8], triggerDigital: Bool) -> Named {
+    var n = Named()
+    for (bit, name) in [(0x10, "X"), (0x20, "A"), (0x40, "B"), (0x80, "Y")] where Int(r[5]) & bit != 0 { n.held.insert(name) }
+    for (bit, name) in [(0x01, "LB"), (0x02, "RB"), (0x10, "View"), (0x20, "Menu"), (0x40, "L3"), (0x80, "R3")] where Int(r[6]) & bit != 0 { n.held.insert(name) }
+    if r[7] & 1 != 0 { n.held.insert("Home") }
+    if r[7] & 2 != 0 { n.held.insert("Touchpad") }
+    n.held.formUnion(ways(Int(r[5] & 15) == 8 ? 0 : Int(r[5] & 15) + 1))
+    func stick(_ v: UInt8) -> Double { (Double(v) - 127.5) / 127.5 }
+    n.lx = stick(r[1]); n.ly = -stick(r[2]); n.rx = stick(r[3]); n.ry = -stick(r[4])
+    // Pressed at 0 is all the way.
+    n.lt = triggerDigital && r[8] == 0 && r[6] & 4 != 0 ? 1 : Double(r[8]) / 255
+    n.rt = triggerDigital && r[9] == 0 && r[6] & 8 != 0 ? 1 : Double(r[9]) / 255
+    return n
+}
+/// macOS's readers by the product, as it hands on each report: the Xbox one looks at report 1 (2 and 4 are its older firmwares' Home
+/// and its battery) and drops every other; the DualShock 4's takes report 1 of 64 bytes unless the connection is "Bluetooth".
+func macReads(_ i: PadIdentity, _ all: [[UInt8]]) -> Named? {
+    var n: Named?
+    for r in all {
+        if i.vendorID == 0x045E, r[0] == 1 { n = macOS(r) }
+        if i.vendorID == 0x045E, r[0] == 2 || r[0] == 4 { check(false, "\(i.rawValue): macOS would read report \(r[0]) as something else") }
+        if i.vendorID == 0x054C, r[0] == 1, shown != "Bluetooth", r.count == 64 { n = sony(r, triggerDigital: false) }
+    }
+    return n
+}
+// The failure of 2026-12-24, as it was: macOS reads `xbox`, the default then, Steam nothing at all of it, and all of it were its connection Bluetooth's.
+do {
+    let press = PadState(slot: 0, held: [.south, .up], lx: 20000)
+    var steam = Steam(.xbox, connection: shown), other = Steam(.xbox, connection: "Bluetooth Low Energy"), n: UInt8 = 0
+    for r in PadIdentity.xbox.reports(for: press, last: .neutral(slot: 0), quiet: true, count: &n) { steam.read(r); other.read(r) }
+    check(steam.now == nil, "xbox, called Virtual: Steam reads nothing (2026-12-24)")
+    check(other.now?.held == ["A", "up"], "xbox, called Bluetooth: Steam reads it")
+    check(PadIdentity.allCases.filter(\.asksAgain) == [.xboxbluetooth] && PadIdentity.xboxbluetooth.descriptor == xbox.descriptor
+          && PadIdentity.xboxbluetooth.report(for: press) == xbox.report(for: press) && PadIdentity.xboxbluetooth.transport == xbox.transport, "xboxbluetooth: the same controller, its connection asked for again")
+}
+// Sill's own choice and its net: whatever macOS calls the connection after it was asked again, both readers read the controller there is in the end.
+for (connection, stays) in [("Bluetooth Low Energy", true), ("Bluetooth", true), ("Virtual", false), ("USB", false), ("", false), ("bluetooth", false), (nil, false)] as [(String?, Bool)] {
+    let choice = PadChoice.sills, other = choice.instead(connection: connection), called = connection ?? "nothing"
+    check(other == (stays ? nil : .xboxboth), "called \(called): \(stays ? "it stays" : "both ways instead"): \(String(describing: other))")
+    // The one made instead was asked for once, so its connection is what macOS calls every such controller.
+    let i = other ?? choice.first
+    var steam = Steam(i, connection: other == nil ? called : shown), n: UInt8 = 0, last = PadState.neutral(slot: 0)
+    for s in [PadState(slot: 0, held: [.south, .up], rx: 32767, lt: 65535), PadState(slot: 0, held: [.home, .menu], ly: -32767), .neutral(slot: 0)] {
+        let all = i.reports(for: s, last: last, quiet: true, count: &n)
+        last = s
+        for r in all { steam.read(r) }
+        check(close(steam.now, said(s), 0.0075) && close(macReads(i, all), said(s), 0.0075), "called \(called), \(i.rawValue): Steam \(String(describing: steam.now)), macOS \(String(describing: macReads(i, all))), want \(said(s))")
+    }
+    check(PadIdentity.allCases.allSatisfy { PadChoice.named($0).instead(connection: connection) == nil }, "called \(called): a word set by hand is obeyed as it is")
+}
+check(PadCopy.insteadLine(player: 2, connection: "Virtual", form: .xboxboth)
+      == "Controllers: macOS calls player 2’s connection Virtual, not Bluetooth, though asked again; made as xboxboth instead, so that Steam reads it too.", "the net's line: which form, and why")
+/// The identities whose reports both readers take whatever macOS calls the connection: every state said to both, and read as `want`.
+let both: [(PadIdentity, Double)] = [(.xboxboth, 0.0075), (.playstation, 0.0085)]     // the most a stick or trigger is off, each its own steps
+func close(_ a: Named?, _ b: Named, _ by: Double) -> Bool {
+    guard let a else { return false }
+    return a.held == b.held && zip([a.lx, a.ly, a.rx, a.ry, a.lt, a.rt], [b.lx, b.ly, b.rx, b.ry, b.lt, b.rt]).allSatisfy { abs($0 - $1) <= by }
+}
+func said(_ s: PadState) -> Named {
+    var n = Named()
+    for (b, name) in [(PadButtons.south, "A"), (.east, "B"), (.west, "X"), (.north, "Y"), (.leftShoulder, "LB"), (.rightShoulder, "RB"), (.leftStick, "L3"),
+                      (.rightStick, "R3"), (.menu, "Menu"), (.view, "View"), (.home, "Home"), (.share, "Share"), (.touchpad, "Touchpad")] where s.held.contains(b) { n.held.insert(name) }
+    n.held.formUnion(ways(Int(XboxReports.hat(s.held))))
+    n.lx = Double(max(-32767, s.lx)) / 32767; n.ly = Double(max(-32767, s.ly)) / 32767
+    n.rx = Double(max(-32767, s.rx)) / 32767; n.ry = Double(max(-32767, s.ry)) / 32767
+    n.lt = Double(s.lt) / 65535; n.rt = Double(s.rt) / 65535
+    return n
+}
+for (i, by) in both {
+    let lacks: Set<String> = i == .playstation ? ["Share"] : ["Touchpad"]
+    var steam = Steam(i, connection: shown), count: UInt8 = 250, last = PadState.neutral(slot: 0)
+    func say(_ s: PadState, quiet: Bool = false, line: Int = #line) {
+        let all = i.reports(for: s, last: last, quiet: quiet, count: &count)
+        last = s
+        for r in all { steam.read(r) }
+        var want = said(s); want.held.subtract(lacks)
+        let mac = macReads(i, all)
+        check(close(mac, want, by), "\(i.rawValue), to macOS: \(String(describing: mac)), want \(want)", line: line)
+        check(close(steam.now, want, by), "\(i.rawValue), to Steam: \(String(describing: steam.now)), want \(want)", line: line)
+        for r in all {
+            let d = readDescriptor(i.descriptor, report: Int(r[0]))
+            check(d.balanced && d.reportBits == (r.count - 1) * 8, "\(i.rawValue): report \(r[0]) as long as the descriptor says: \(d.reportBits) bits", line: line)
+        }
+    }
+    say(.neutral(slot: 0), quiet: true)
+    for b in xboxButtons.map(\.0) + [.touchpad] { say(PadState(slot: 0, held: b)); say(.neutral(slot: 0)) }
+    for way in [.up, [.up, .right], .right, [.down, .right], .down, [.down, .left], .left, [.up, .left]] as [PadButtons] { say(PadState(slot: 0, held: way)) }
+    say(PadState(slot: 0, held: [.up, .down, .left]))
+    for step in -100...100 {
+        let v = Double(step) / 100
+        say(PadState(slot: 0, lx: PadState.axis(v))); say(PadState(slot: 0, ly: PadState.axis(v)))
+        say(PadState(slot: 0, rx: PadState.axis(v))); say(PadState(slot: 0, ry: PadState.axis(v)))
+        if v >= 0 { say(PadState(slot: 0, lt: PadState.trigger(v))); say(PadState(slot: 0, rt: PadState.trigger(v))) }
+    }
+    var rng = SystemRandomNumberGenerator()
+    for _ in 0..<4000 {
+        say(PadState(slot: 0, held: PadButtons(rawValue: UInt32.random(in: 0...0x3FFFF, using: &rng)), lx: .random(in: -32768...32767, using: &rng), ly: .random(in: -32768...32767, using: &rng),
+                     rx: .random(in: -32768...32767, using: &rng), ry: .random(in: -32768...32767, using: &rng), lt: .random(in: 0...65535, using: &rng), rt: .random(in: 0...65535, using: &rng)))
+    }
+    check(steam.strayed == 0, "\(i.rawValue): nothing Steam makes of a report that was not meant for it: \(steam.strayed)")
+}
+// Every place of the left stick, x and y: the Bluetooth report is one packet that a reader of cable packets passes over, and at rest it is at rest.
+do {
+    var steam = Steam(.xboxboth, connection: shown), most = 0.0
+    for v in stride(from: -32768, through: 32767, by: 1) {
+        let r = XboxCableReports.bluetooth(for: PadState(slot: 0, lx: Int16(v), ly: Int16(truncatingIfNeeded: v &* 31)))
+        steam.read(r)
+        most = max(most, abs(macOS(r).lx - Double(max(-32767, v)) / 32767))
+    }
+    check(steam.strayed == 0 && steam.now == nil, "every left stick: passed over (\(steam.strayed) strayed)")
+    check(most < 0.0075, "and moved by less than 1 %: \(most)")
+    let rest = macOS(XboxCableReports.bluetooth(for: .neutral(slot: 0)))
+    check(rest.held.isEmpty && abs(rest.lx) < 0.004 && abs(rest.ly) < 0.004 && rest.rx == 0 && rest.ry == 0, "at rest: \(rest)")
+    // Without that, the same report is read as something: the check sees what the move is for.
+    var plain = Steam(.xboxboth, connection: shown)
+    for v in stride(from: -32768, through: 32767, by: 7) { plain.read(XboxReports.report(for: PadState(slot: 0, lx: Int16(v), ly: Int16(truncatingIfNeeded: v &* 31)))) }
+    check(plain.strayed > 0, "the report as it is would stray")
+}
+// A reader that opens the controller while it is at rest and passes over the first state it gets still has the first press.
+do {
+    var steam = Steam(.xboxboth, connection: shown, dropsFirst: true), n: UInt8 = 255
+    for r in PadIdentity.xboxboth.reports(for: PadState(slot: 0, held: .south), last: .neutral(slot: 0), quiet: true, count: &n) { steam.read(r) }
+    check(steam.now?.held == ["A"] && n == 2, "the first press after a rest, to a reader that passes over one state; the counter never 0: \(n)")
+    n = 0
+    let busy = PadIdentity.xboxboth.reports(for: PadState(slot: 0, held: .south), last: .neutral(slot: 0), quiet: false, count: &n)
+    check(busy.map { $0[0] } == [1, 0x20] && XboxCableReports.quiet == 0.25, "one of each while states follow each other: \(busy.map { $0[0] })")
+    let home = PadIdentity.xboxboth.reports(for: PadState(slot: 0, held: .home), last: .neutral(slot: 0), quiet: false, count: &n)
+    check(home.last == [0x07, 0x20, 3, 2, 1, 0x5B], "the Xbox button's own packet: \(home.last ?? [])")
+    check(readDescriptor(PadIdentity.xboxboth.descriptor).reportBits == 128 && Array(PadIdentity.xboxboth.descriptor.prefix(282)) == Array(xbox.descriptor.prefix(282)), "the Bluetooth descriptor first, as it was")
+}
+// The DualShock 4: what it is, and what Steam asks it for as it opens it.
+do {
+    let ps = PadIdentity.playstation
+    check(ps.vendorID == 0x054C && ps.productID == 0x09CC && ps.version == 0x0100 && ps.transport == "USB" && PadIdentity.product == "Sill controller", "a DualShock 4 on a cable")
+    let rest = ps.report(for: .neutral(slot: 0))
+    check(rest.count == 64 && Array(rest[0...6]) == [1, 128, 128, 128, 128, 8, 0] && rest[7] & 3 == 0 && Array(rest[8...9]) == [0, 0] && rest[31] & 4 == 0, "at rest: \(rest[0...9])")
+    check(rest[33] == 1 && rest[35] & 0x80 != 0 && rest[39] & 0x80 != 0, "no finger on its touchpad")
+    let full = ps.report(for: PadState(slot: 0, lx: -32768, ly: 32767, rx: 32767, ry: -32768, lt: 65535, rt: 65535))
+    check(Array(full[1...4]) == [0, 0, 255, 255] && Array(full[8...9]) == [255, 255] && full[6] & 0x0C == 0x0C, "all the way: \(full[1...9])")
+    var n: UInt8 = 0
+    let a = ps.reports(for: .neutral(slot: 0), last: .neutral(slot: 0), quiet: false, count: &n)[0], b = ps.reports(for: .neutral(slot: 0), last: .neutral(slot: 0), quiet: false, count: &n)[0]
+    check(a[7] >> 2 == 1 && b[7] >> 2 == 2, "its counter goes up")
+    let address = ps.feature(0x12, number: 2) ?? [], motion = ps.feature(0x02, number: 2) ?? []
+    check(address.count == 16 && address[0] == 0x12 && Array(address[1...6].reversed()) == DualShockReports.address(2), "its address, 16 bytes, the last byte first")
+    check(DualShockReports.address(1) != DualShockReports.address(2) && DualShockReports.address(1)[0] & 3 == 2, "each player's its own, of those anybody may make up")
+    check(ps.serial(2) == "02:53:69:6c:6c:02" && xbox.serial(2) == "Sill-2", "and its serial number")
+    func i16(_ i: Int) -> Int { Int(Int16(bitPattern: UInt16(u16(motion, i)))) }
+    check(motion.count == 37 && motion[0] == 2 && [1, 3, 5].allSatisfy { i16($0) == 0 } && [7, 11, 15].allSatisfy { i16($0) == 8640 && i16($0 + 2) == -8640 }
+          && i16(19) == 540 && i16(21) == 540 && [23, 27, 31].allSatisfy { i16($0) == 8192 && i16($0 + 2) == -8192 }, "how its sensors are set, 37 bytes")
+    check(ps.feature(0xA3, number: 1) == nil && PadIdentity.allCases.allSatisfy { $0 == ps || $0.feature(0x12, number: 1) == nil }, "nothing else, and none of another controller")
+    check(ps.place(.south) == "button 2" && ps.place(.view) == "button 9" && ps.place(.share) == nil && ps.hat([.up]) == 0, "the places the log says")
+}
 
 // MARK: PadWatch: each element in the log as it changes
 do {
