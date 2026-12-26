@@ -37,6 +37,6 @@ On main since Keyboard for Text Fields (off by default); upright the picture doe
 
 ## Verified, and not
 
-- `Tests/checks/text-field-keyboard`: 126 checks (20 new: the rows, Noah's Duo, whose move counts, the wiring of the three views).
+- `Tests/checks/text-field-keyboard`: 126 checks (18 new: the rows, Noah's Duo, whose move counts, the wiring of the three views).
 - Scripts/harness-photos/lifted-touches-duo.cases: the hit test a tap runs (`-SillHitTest`), at Apps, Keyboard and Settings in the
   bar, the margin and the picture, with the picture up and not, in Direct Touch, Trackpad mode and under the touch controller.
