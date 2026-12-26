@@ -15,6 +15,18 @@
             "state" : "needs_review",
             "value" : "Sillは、Macに表示されたコードをスキャンしてペアリングします。「カメラを共有」がオンのときは、MacのAppがSillを通じてこのカメラを使えます。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会扫描你 Mac 上的配对码以与它配对。打开“共享相机”后，你 Mac 上的 App 可以通过 Sill 使用这个相机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 會掃描你 Mac 上的配對碼以與它配對。打開「共享相機」後，你 Mac 上的 App 可以透過 Sill 使用這個相機。"
+          }
         }
       }
     },
@@ -31,6 +43,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Face IDのあとに、保存したパスワードを入力して、このデバイスからMacのロックを解除します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通过面容 ID 验证后，输入已保存的密码，从这台设备解锁你的 Mac。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "透過 Face ID 驗證後，輸入已儲存的密碼，從這台裝置解鎖你的 Mac。"
           }
         }
       }
@@ -78,6 +102,18 @@
             "state" : "needs_review",
             "value" : "Sillの設定で「マイクを共有」がオンのあいだ、Sillはマイクの音をMacに送り、MacのAppがマイクとして使えるようにします。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Sill 的设置中打开“共享麦克风”期间，Sill 会把麦克风听到的声音发送到你的 Mac，让那里的 App 可以把它当作麦克风使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Sill 的設定中打開「共享麥克風」期間，Sill 會把麥克風聽到的聲音傳送到你的 Mac，讓那裡的 App 可以把它當作麥克風使用。"
+          }
         }
       }
     },
@@ -94,6 +130,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillは、Macからの写真とビデオをライブラリに保存します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会将来自你 Mac 的照片和视频存储到你的图库。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 會將來自你 Mac 的照片和影片儲存到你的圖庫。"
           }
         }
       }

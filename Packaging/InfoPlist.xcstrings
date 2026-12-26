@@ -15,6 +15,18 @@
             "state" : "translated",
             "value" : "Sillは、「このMacのスピーカーも消音する」がオンのとき、画面が暗いあいだこのMacのスピーカーを消音します。何も録音・保存されません。"
           }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会在“同时让这台 Mac 的扬声器静音”打开时，在屏幕变暗期间将这台 Mac 的扬声器静音。不会录制或保存任何内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 會在「同時讓這部 Mac 的揚聲器靜音」打開時，在螢幕變暗期間將這部 Mac 的揚聲器靜音。不會錄製或儲存任何內容。"
+          }
         }
       }
     },
@@ -89,6 +101,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Sillは、外部ドライブにあるAppをiPhoneやiPadの「App」の一覧に表示し、選んだフォルダが外部ドライブにある場合は、デバイスから送られたファイルをそこに保存します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会在你 iPhone 和 iPad 的“App”列表中列出外置驱动器上的 App；如果你选的文件夹位于这些驱动器上，还会把设备发来的文件存储到其中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 會在你 iPhone 和 iPad 的「App」列表中列出外接磁碟上的 App；如果你選的檔案夾位於這些磁碟上，還會把裝置傳來的檔案儲存到其中。"
           }
         }
       }
