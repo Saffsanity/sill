@@ -20,6 +20,8 @@ What it does now:
 What changed for a run that used to start (each was ignored, some with a line):
 - a wrong value of `--lock-after-session`, `--lock-wait`, `--darken…` or `--virtual-desktop-wait`; `--hdr` or `--name` with no value;
 - a second word (`SillHost Google Chrome` streamed the first window that matched "Google"): it says to use quotes;
+- an argument that starts with one long dash (`—help`, what Notes, Mail and Messages make of two), which was read as a window's name
+  and started a host: found by an independent review the same day, refused by both programs since;
 - an argument with one dash, which was read as a window's name. `-NSDocumentRevisionsDebugMode YES`, which Xcode adds to a
   program it runs, is dropped (not tried from Xcode here).
 The refusals of `--virtual-desktop=`, `--hdr=` and `--remote=` went from stdout to stderr, and name the argument first.
@@ -32,10 +34,19 @@ Xcode or a test may add has one dash (`-AppleLanguages`, `-requirePairing NO`), 
 
 The gates: every argument the scripts pass was read out of them and is in the check; none is refused but `--lock-wait=7` in
 Scripts/privacy-check/live.py (`choicedefault`), which was there to be ignored, and Scripts/desktop-check/live.py's size over
-the ceiling, which read the refusal from stdout. Both now expect the refusal. The branch `vd-stays` adds an argument by
-reading `CommandLine` itself: after a merge the check fails until it is a case of `HostArgument`.
+the ceiling, which read the refusal from stdout. Both now expect the refusal.
 
-Verified (2026-12-26): `cli-arguments` 343 cases, 50 of 50 mutants; run-all, all 197 checks. Built, always with `--synthetic`
+What the drafts beside it need (each tried as a merge on 2026-12-26; the check fails until it is done):
+- `vd-stays` (#638): two conflicts, main.swift and docs/BUILD-AND-RUN.md. In main.swift take this branch's reading and #638's comments;
+  `--virtual-desktop-only-while-shown` becomes a case of `HostArgument` (`virtualDesktopOnlyWhileShown`, no value, help "with
+  --virtual-desktop: it goes once no device shows it, though its device stays connected"), read as
+  `let virtualDesktopOnlyWhileShown = arguments.has(.virtualDesktopOnlyWhileShown)`; `virtualDesktopWait`'s help and words say "once its
+  devices are gone". In the page take #638's lines with "is refused before anything starts", and paste the new `--help-text`.
+- `mcp-server` (#698): merges without a conflict, and `Sill --mcp` is then refused. `--mcp` becomes a case of `AppArgument` that ends by
+  itself; AgentHost.swift's line that takes `CommandLine.arguments` goes into the check's `own`; the page gets the new list.
+- `fps-90` (#635): nothing; it adds no argument, and 90 was a rate `--virtual-desktop` already took.
+
+Verified (2026-12-26): `cli-arguments` 343 cases, 50 of 50 mutants (353 and 53 since the review); run-all, all 197 checks. Built, always with `--synthetic`
 and the five test variables: nine wrong command lines end in 5 to 6 ms (210 ms the first) with one line on stderr and nothing
 on stdout, `--help` and `-h` print the list; ten right ones, 26 of the 28 arguments a host starts with, print the same lines
 as main's build at 8ac07f8 (numbers, codes and links masked). Gates: `privacy-check choicedefault` 3 of 3, `door-check idle` 3 of 3.

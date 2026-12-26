@@ -70,13 +70,19 @@ check(twice?.value(.lockWait) == "5" && twice?.has(.synthetic) == true, "one giv
 // MARK: What it does not know
 
 for typed in ["--hlep", "--version", "--synthetics", "--Synthetic", "--synth", "-synthetic", "-v", "-H", "-", "--", "---help", "--remote-port", "--darken-foo=1", "--helpful",
-              "-requirePairing", "-AppleLanguages", "--pair-code", "--no-sound", "=", "--=x", "—help"].filter({ $0.hasPrefix("-") }) {
+              "-requirePairing", "-AppleLanguages", "--pair-code", "--no-sound", "--=x"] {
     let l = line(host(typed))
     check(l == "\(typed): SillHost has no such argument (SillHost --help lists them).", "\(typed): refused, \(l ?? "TAKEN")")
     check(line(host("--synthetic", typed)) == l && line(host("Safari", typed)) == l, "\(typed): refused beside ones it knows")
 }
 check(line(host("--no\nway\u{1B}[2J")) == "--no way[2J: SillHost has no such argument (SillHost --help lists them).", "a line break or an escape in it: still one plain line")
 check((line(host("--" + String(repeating: "x", count: 5000))) ?? "").count < 200, "a very long one: cut")
+// What a page or a message makes of two dashes: one long one. Taken for a window's name, it started a real host.
+for typed in ["—help", "–help", "―help", "−−help", "‐‐help", "‑‑help", "‒help", "—synthetic", "—"] {
+    check([line(host(typed)), line(host("--synthetic", typed)), line(host("Safari", typed))].allSatisfy { $0 == "\(typed): that is one long dash; SillHost's arguments start with two plain ones (SillHost --help lists them)." }
+          && line(app(typed)) == "\(typed): that is one long dash; Sill's arguments start with two plain ones (Sill --help lists them).", "\(typed): refused by both, \(line(host(typed)) ?? "TAKEN")")
+}
+check(given(host("Notes — Groceries"))?.words == ["Notes — Groceries"], "a long dash inside a window's name is part of it")
 check(ArgumentsRead<H>.refusedStatus == 2, "a refusal's exit status is 2, as --internet's always was")
 
 check(given(host("-NSDocumentRevisionsDebugMode", "YES"))?.words == [] && given(host("--synthetic", "-NSDocumentRevisionsDebugMode", "YES", "Safari"))?.words == ["Safari"]
@@ -216,18 +222,24 @@ check(mac.filter { $0.contains("CommandLine") }.count == 2, "Sill.app's main rea
 let used = cli.joined(separator: "\n")
 let unused = H.allCases.filter { n in !["has", "value"].contains { used.contains("arguments.\($0)(.\(n))") } }
 check(unused.isEmpty, "every argument in the table is one main.swift uses\(unused.isEmpty ? "" : ", but not " + unused.map(\.rawValue).joined(separator: ", "))")
+/// The three that read them another way: pairing's command, whose two are in the table (checked above); a test host's own
+/// command line, for its copy; and the program's path.
+let own = [(file: "TerminalPairingLink.swift", line: "static func runIfAsked(_ arguments: [String] = CommandLine.arguments) {"),
+           (file: "Reopener.swift", line: "command = [me] + CommandLine.arguments.dropFirst()"),
+           (file: "FirewallCheck.swift", line: "Bundle.main.executablePath ?? CommandLine.arguments.first")]
 var strays: [String] = [], looks = 0
 for folder in ["Sources/SillMenuBar", "Sources/SillHost"] {
     for f in (try? FileManager.default.contentsOfDirectory(atPath: root + "/" + folder)) ?? [] where f.hasSuffix(".swift") {
-        for l in code(folder + "/" + f) where l.contains("CommandLine.arguments.") {
-            for part in l.components(separatedBy: "arguments.contains(\"").dropFirst() {
-                looks += 1
-                if A(rawValue: String(part.prefix { $0 != "\"" })) == nil { strays.append("\(f): \(l)") }
-            }
+        for l in code(folder + "/" + f) where l.contains("CommandLine.arguments") || l.contains("processInfo.arguments") {
+            if folder + "/" + f == "Sources/SillMenuBar/main.swift" { continue }        // read above
+            let parts = l.components(separatedBy: "arguments.contains(\"").dropFirst()
+            looks += parts.count
+            let known = !parts.isEmpty && parts.allSatisfy { A(rawValue: String($0.prefix { $0 != "\"" })) != nil }
+            if !known, !own.contains(where: { $0.file == f && l.contains($0.line) }) { strays.append("\(f): \(l)") }
         }
     }
 }
-check(strays.isEmpty && looks >= 3, "every argument Sill.app reads elsewhere is in its table (\(looks) places)\(strays.isEmpty ? "" : ": " + strays.joined(separator: "; "))")
+check(strays.isEmpty && looks >= 3, "every argument Sill.app reads elsewhere is in its table, AppArgument (\(looks) places)\(strays.isEmpty ? "" : ": " + strays.joined(separator: "; "))")
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

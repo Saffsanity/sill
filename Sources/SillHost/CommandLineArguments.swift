@@ -89,6 +89,10 @@ extension ArgumentName {
         if given.contains("--help") || given.contains("-h") { return .help(list) }
         var named: [(name: Self, value: String?)] = [], words: [String] = []
         for argument in given {
+            // `—help`: what Notes, Mail and Messages make of `--help`. It would name a window, and start a host.
+            if let first = argument.first, longDashes.contains(first) {
+                return .refused("\(shown(argument)): that is one long dash; \(program)'s arguments start with two plain ones (\(program) --help lists them).")
+            }
             guard argument.hasPrefix("-") else { words.append(argument); continue }
             if leavesSingleDash, !argument.hasPrefix("--") { continue }
             let parts = argument.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
@@ -108,6 +112,9 @@ extension ArgumentName {
     }
 
     package static var xcodeAdds: String { "-NSDocumentRevisionsDebugMode" }
+
+    /// Every dash that is not the keyboard's own: hyphen, non-breaking hyphen, figure, en, em, bar, minus.
+    private static var longDashes: Set<Character> { ["\u{2010}", "\u{2011}", "\u{2012}", "\u{2013}", "\u{2014}", "\u{2015}", "\u{2212}"] }
 
     /// Why this value cannot be (nil: none was given); nil when it can.
     private func refusal(_ given: String?) -> String? {
