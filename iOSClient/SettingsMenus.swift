@@ -232,6 +232,8 @@ enum SettingsMenus {
         var macKeyCommands = false
         /// Touch Mode (not on a Mac).
         var touchMode = true
+        /// Set Up Sill Again, in the tour's group (not on a Mac that runs the iPad app, which has no first-time setup).
+        var setup = false
         var clipboard = false
         var sendFiles = false
         var getFiles = false
@@ -241,8 +243,6 @@ enum SettingsMenus {
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
-        /// Set Up Sill Again, in the tour's group (not on a Mac that runs the iPad app, which has no first-time setup).
-        var setup = false
         /// An iPhone Duo (Around the Camera, Hinge Down When Sideways).
         var duo = false
 

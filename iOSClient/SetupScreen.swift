@@ -65,6 +65,15 @@ extension DuoEnvironment {
     var offersAroundCamera: Bool { hinge != .unknown }
 }
 
+private struct UnderSetupKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    /// The setup covers the stream screen, whose own style round the camera rests meanwhile.
+    var underSetup: Bool {
+        get { self[UnderSetupKey.self] }
+        set { self[UnderSetupKey.self] = newValue }
+    }
+}
+
 // MARK: - The look
 
 /// The page's own colours. Sill's screens are dark, and so is the setup (`follows` false: Noah saw it drawn in both); the light
@@ -162,14 +171,6 @@ struct SetupScreen: View {
                 }
                 column(l)
                     .placed(l.column, in: size)
-                if run.page == .camera {
-                    // The style itself round the real camera, as the stream screen draws it.
-                    CameraCornerLayer(battery: SetupHarness.battery, front: moves && !SetupHarness.still,
-                                      freeTo: run.picks.camera == .macBattery ? 200 : nil, preview: run.picks.camera)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                        .opacity(hidden ? 0 : 1)
-                }
                 top(l)
                     .placed(l.top, in: size)
             }
@@ -184,6 +185,17 @@ struct SetupScreen: View {
                 #if DEBUG
                 print("setup: layout \(line)")
                 #endif
+            }
+        }
+        // The style itself round the real camera, as the stream screen draws it: beside the page, so that it reads the window's
+        // edges as it does there.
+        .overlay {
+            if run.page == .camera {
+                CameraCornerLayer(battery: SetupHarness.battery, front: moves && !SetupHarness.still,
+                                  preview: run.picks.camera, freeTo: run.picks.camera == .macBattery ? 200 : nil)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .opacity(hidden ? 0 : 1)
             }
         }
         .ignoresSafeArea(.keyboard)

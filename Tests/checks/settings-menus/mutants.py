@@ -64,9 +64,6 @@ MUTANTS = [
     ("C12 Hide Aa first on Look", M, "[.appIcon, .cameraCorner, .hingeDown, .hideAa]", "[.hideAa, .appIcon, .cameraCorner, .hingeDown]"),
     ("F8 the aa key dropped", M, '        case "aa": return .hideAa\n', ""),
     ("G13 Hide Aa without its words", P, "        Footnote(text: AaButton.Copy.footnote)\n", ""),
-    ("D17 the setup not in About and Help's summary", M, '            add("setup", h.setup)\n', ""),
-    ("D18 the setup in it on a Mac too", M, 'add("setup", h.setup)', 'add("setup")'),
-    ("D19 the setup's key lands nowhere", M, 'case "tour", "setup": return .tour', 'case "tour": return .tour'),
     ("D12 turning sideways not in Look's summary", M, '            add("turning sideways", h.duo)\n', ""),
     ("D13 the row's key lands on Around the Camera", M, 'case "hinge": return .hingeDown', 'case "hinge": return .cameraCorner'),
     ("D3 Files' menu without its rows", M, "case .syncFolder: return h.syncFolder", "case .syncFolder: return true"),
@@ -142,6 +139,10 @@ MUTANTS = [
     ("T2 the test runs on behind another page", P, "            if top == .test { client.connectionTester.stop() }\n", ""),
     ("T3 All Figures goes back to Connection", M, "self == .test ? \"Connection\" : \"Test\"", "\"Connection\""),
     ("H1 the 16 MB stack gone from one build", X, '"-Wl,-stack_size,0x1000000",', '"-Wl,-dead_strip",'),
+    # Set Up Sill Again.
+    ("D17 the setup not in About and Help's summary", M, '            add("setup", h.setup)\n', ""),
+    ("D18 the setup in it on a Mac too", M, 'add("setup", h.setup)', 'add("setup")'),
+    ("D19 the setup's key lands nowhere", M, 'case "tour", "setup": return .tour', 'case "tour": return .tour'),
 ]
 originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}
 exe = os.path.join(OUT, "mutant")

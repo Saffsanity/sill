@@ -555,7 +555,7 @@ struct StreamScreen: View {
                 // device or pose.
                 if duoEnvironment.hinge == .closed {
                     let ends = cornerEnds(geo, hidden: hidden, cover: cover, largerKeyboard: largerKeyboard)
-                    CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen && !setupAgain,
+                    CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen,
                                       bottom: ends.bottom, freeTo: ends.freeTo, fullScreen: hidden)
                 }
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
@@ -689,6 +689,7 @@ struct StreamScreen: View {
                 }
             }
             .coordinateSpace(.named(TourSpace.name))
+            .environment(\.underSetup, setupAgain)
             .onPreferenceChange(TourTargetsKey.self) { tourTargets = $0 }
             #if DEBUG
             // Every place the picture's panel is laid out at while Camera is tapped (`-SillCameraTapAt`), on the whole screen.

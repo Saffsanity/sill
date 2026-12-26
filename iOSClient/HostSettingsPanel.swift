@@ -1263,6 +1263,7 @@ struct HostSettingsPanel: View {
         h.arrowKeys = PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement)
         h.macKeyCommands = MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac)
         h.touchMode = TouchMode.offered(isiOSAppOnMac: Self.onAMac)
+        h.setup = !Self.onAMac
         h.clipboard = ClipboardPolicy.hostTakes(client.hostClipboard)
         h.sendFiles = DeviceFilesCopy.rows(client.filesOffering).shown
         h.getFiles = client.filesGetting != .hidden
@@ -1272,7 +1273,6 @@ struct HostSettingsPanel: View {
         h.fullScreen = fullScreen != nil
         h.appIcon = AppIconPicker.offered
         h.duo = duoEnvironment.hinge != .unknown
-        h.setup = !Self.onAMac
         return h
     }
 

@@ -18,6 +18,8 @@ struct CameraCornerLayer: View {
     let battery: MacBattery?
     /// The stream screen is in front: no Settings, tour or pairing overlay over it.
     let front: Bool
+    /// The first-time setup's page (SetupScreen): this style, whatever is stored, over that page's own colour, taking no swipe.
+    var preview: CameraCorner.Style? = nil
     /// Measured down from the screen's top (StreamScreen's `cornerEnds`): on its side where the area ends (the bar's
     /// bottom edge; in Full Screen the picture's top beside the camera), upright the bottom of what is beside the column
     /// (the picture's bottom edge; Full Screen's room's), where the style ends. Nil: the box iOS reports; upright the
@@ -26,11 +28,11 @@ struct CameraCornerLayer: View {
     var freeTo: CGFloat? = nil
     /// Full Screen: nothing is drawn round the camera and a swipe there changes nothing (CameraCorner.placement).
     var fullScreen = false
-    /// The first-time setup's page (SetupScreen): this style, whatever is stored, over that page's own colour, taking no swipe.
-    var preview: CameraCorner.Style? = nil
 
     @Environment(\.duoEnvironment) private var duoEnvironment
     @Environment(\.scenePhase) private var scenePhase
+    /// The setup is over the stream screen (Set Up Sill Again): its own layer moves, not the one under it.
+    @Environment(\.underSetup) private var covered
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(CameraCorner.key) private var storedRaw = CameraCorner.defaultStyle.rawValue
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -116,7 +118,7 @@ struct CameraCornerLayer: View {
     }
 
     @ViewBuilder private func corner(_ style: CameraCorner.Style, _ place: CameraCorner.Placement) -> some View {
-        let animates = CameraCorner.animates(style, front: front && scenePhase == .active, reduceMotion: reduceMotion,
+        let animates = CameraCorner.animates(style, front: front && (preview != nil || !covered) && scenePhase == .active, reduceMotion: reduceMotion,
                                              lowPower: lowPower)
         ZStack(alignment: .topLeading) {
             if preview == nil { Color.black }
