@@ -76,12 +76,12 @@ struct LiveCard: View {
                     Text(words.title).font(.system(size: 16.5, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.8)
                     Text(words.detail).font(.system(size: 14)).foregroundStyle(.secondary).lineLimit(2).minimumScaleFactor(0.8)
                 }
-                Spacer(minLength: 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if let clock = face.clock(stale: stale) {
                     LiveClock(range: clock)
                         .font(.system(size: 27, weight: .semibold, design: .rounded))
                         .foregroundStyle(paint.ink)
-                        .frame(maxWidth: 96, alignment: .trailing)
+                        .frame(maxWidth: 78, alignment: .trailing)      // 59:59 whole; an hour's is smaller, so that "MacBook Pro hears you" keeps one line
                 } else if let ring = face.ring(stale: stale) {
                     LiveRing(range: ring, ink: paint.ink, counts: true).frame(width: 42, height: 42)
                 } else if face.held, stale || face.what == .ended {
