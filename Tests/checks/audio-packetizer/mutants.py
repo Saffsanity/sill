@@ -61,7 +61,7 @@ MUTANTS = [
     ("a start with no answer counts as any other (#706)", "if !answered { leftOff = true }", "if false { leftOff = true }"),
     ("a refused start leaves the sound off too (#706)", "if !answered { leftOff = true }", "leftOff = true"),
     ("a later failure lifts it (#706)", "if !answered { leftOff = true }", "leftOff = !answered"),
-    ("no connection lifts it (#706)", "        leftOff = false\n        return true\n", "        return true\n"),
+    ("no connection lifts it (#706)", "guard count > devices, leftOff else { return false }\n        leftOff = false\n", "guard count > devices, leftOff else { return false }\n"),
     ("a device that leaves lifts it (#706)", "guard count > devices, leftOff else { return false }", "guard count != devices, leftOff else { return false }"),
     ("any word of the devices lifts it (#706)", "guard count > devices, leftOff else { return false }", "guard leftOff else { return false }"),
     ("only the first device lifts it (#706)", "guard count > devices, leftOff else { return false }", "guard devices == 0, count > 0, leftOff else { return false }"),
