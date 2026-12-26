@@ -15,17 +15,14 @@ import SillAudio
 /// sound never goes out (`excludesCurrentProcessAudio`). Each buffer's layout is read from its own
 /// description, never assumed (`PCMLayout`), and becomes interleaved stereo for the pipeline; its
 /// time stamp is on the host clock, as the picture's frames are. Starting and stopping are bounded (2
-/// s each), as every other ScreenCaptureKit call of the host is.
+/// s each, `AudioStart` and `AnswerWithin`), as every other ScreenCaptureKit call of the host is.
 ///
 /// Not run by any test here: the tests never capture a person's sound (the test tone, SyntheticAudio,
 /// stands in for it). The device tests P1–P16 are Noah's.
 final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     var onPCM: ((PCMChunk) -> Void)?
     var onStopped: ((String) -> Void)?
-
-    struct Failure: AudioSourceFailure {
-        let description: String
-    }
+    var onAnsweredLate: ((TimeInterval) -> Void)?
 
     private let filter: SCContentFilter
     /// The pipeline's `sill.audio`: the buffers, and the thrown-away picture.
@@ -44,7 +41,7 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
     private var clockWarned = false
     private var layoutWarned = false
 
-    static let startStopTimeout: TimeInterval = 2
+    static let stopAnswer: TimeInterval = 2
 
     init(filter: SCContentFilter, queue: DispatchQueue) {
         self.filter = filter
@@ -68,10 +65,7 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         streamLock.withLock { current = stream }
         do {
-            try await Self.bounded("start", after: Self.startStopTimeout, { done in stream.startCapture(completionHandler: done) }) {
-                // Started after all, once the start was given up on: stopped again, never left running.
-                stream.stopCapture { _ in }
-            }
+            try await AudioStart.ask(late: onAnsweredLate) { answer in stream.startCapture { answer($0) } } stopLate: { stream.stopCapture { _ in } }
         } catch {
             _ = take(stream)
             throw error
@@ -80,34 +74,11 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
 
     func stop() async {
         guard let stream = take() else { return }
-        try? await Self.bounded("stop", after: Self.startStopTimeout, { done in stream.stopCapture(completionHandler: done) }) {}
+        try? await AnswerWithin.wait(seconds: Self.stopAnswer, what: "a sound stop") { (answer: @escaping (Result<Void, Error>) -> Void) in
+            stream.stopCapture { _ in answer(.success(())) }
+        }
         // stopCapture returning does not mean the handler queue has drained.
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { c.resume() } }
-    }
-
-    /// One of SCStream's completion-handler calls, given up on after `seconds` (a failure then); `late`
-    /// runs when it succeeds after that.
-    private static func bounded(_ what: String, after seconds: TimeInterval,
-                                _ call: @escaping (@escaping @Sendable (Error?) -> Void) -> Void,
-                                late: @escaping @Sendable () -> Void) async throws {
-        final class Once: @unchecked Sendable {
-            private let lock = NSLock()
-            private var done = false
-            func first() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
-        }
-        let once = Once()
-        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-            call { error in
-                if once.first() {
-                    if let error { c.resume(throwing: error) } else { c.resume() }
-                } else if error == nil {
-                    late()
-                }
-            }
-            DispatchQueue.global().asyncAfter(deadline: .now() + seconds) {
-                if once.first() { c.resume(throwing: Failure(description: "the stream did not \(what) within \(Int(seconds)) s")) }
-            }
-        }
     }
 
     // MARK: SCStreamOutput, SCStreamDelegate (on `queue`, and ScreenCaptureKit's own queue)
