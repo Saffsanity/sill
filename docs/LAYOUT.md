@@ -2353,6 +2353,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   with `DeviceKeyPolicy`, the device key's rules: when the launch clears the saved
   Macs, when a key is made, when a key made is used; `Tests/checks/remote-rules`'
   `launch.swift`, #140),
+  `StoredList` (pure: a list this device keeps, with several of Sill's windows open: what one window stores
+  every other has at once, so no window's older copy is stored over it; the saved Macs, their groups, names and
+  favorites and the Macs with Direct Wireless go through it, `SavedLists` in `StreamClient+Remote`;
+  `Tests/checks/stored-list`; pbxproj A712/F712),
   `RemoteDialPolicy` (pure: the dial order, a remembered address's second group,
   what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
   `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,

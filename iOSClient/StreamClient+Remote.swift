@@ -211,9 +211,7 @@ extension StreamClient {
     private func storeNicknames(_ next: [String: String]) {
         guard next != macNicknames else { return }
         macNicknames = next
-        if !macNicknamesSeeded {
-            UserDefaults.standard.set(MacTitles.encode(macNicknames), forKey: MacTitles.nicknamesKey)
-        }
+        if !macNicknamesSeeded { SavedLists.nicknames.store(next, from: self) }
         retitleSession()
     }
 
@@ -225,9 +223,42 @@ extension StreamClient {
         updateDiscovery()
     }
 
-    /// Writes the list only (`recomputeMacs` itself writes what it learns of a Mac's door).
+    /// This window opens (`init`): its copies of the lists every window of Sill shares (SavedLists), as stored, but for those
+    /// a launch argument seeded for this run; and from here on what another window stores, as it stores it.
+    func joinSavedLists() {
+        if !savedMacsSeeded { savedMacs = SavedLists.macs.join(self) { [weak self] in self?.takeSavedMacs($0) } }
+        if !macGroupsSeeded { macGroups = SavedLists.groups.join(self) { [weak self] in self?.macGroups = $0 } }
+        if !macNicknamesSeeded {
+            macNicknames = SavedLists.nicknames.join(self) { [weak self] in
+                self?.macNicknames = $0
+                self?.retitleSession()
+            }
+        }
+        favoriteApps = SavedLists.favorites.join(self) { [weak self] in self?.favoriteApps = $0 }
+        directWirelessMacs = SavedLists.directWireless.join(self) { [weak self] in self?.directWirelessMacs = $0 }
+    }
+
+    /// Another window stored the saved Macs (paired, forgot, learned something of one): this window's copy from here on, its
+    /// rows a moment later, since the other window may be in the middle of its own. A Mac forgotten there is not waited for
+    /// or dialed again here, and its picture goes.
+    private func takeSavedMacs(_ list: [SavedMac]) {
+        let had = Set(savedMacs.map(\.macID)), kept = Set(list.map(\.macID))
+        savedMacs = list
+        for macID in had.subtracting(kept) { macPreviews.removeValue(forKey: macID) }
+        if let id = reconnect?.macID, had.contains(id), !kept.contains(id) {
+            reconnect = nil
+            if !connected, connection == nil { status = Self.lookingOnNetwork }
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.browsing else { return }
+            self.recomputeMacs()
+            self.updateDiscovery()
+        }
+    }
+
+    /// Writes the list only (`recomputeMacs` itself writes what it learns of a Mac's door), and every other window has it.
     func storeSavedMacs() {
-        if !savedMacsSeeded { UserDefaults.standard.set(SavedMacs.encode(savedMacs), forKey: SavedMacs.defaultsKey) }
+        if !savedMacsSeeded { SavedLists.macs.store(savedMacs, from: self) }
         pruneSavedPreviews()
         guard !savedMacsSeeded else { return }
         let kept = Set(savedMacs.map(\.macID))
@@ -271,9 +302,7 @@ extension StreamClient {
     private func storeGroups(_ next: [String: String]) {
         guard next != macGroups else { return }
         macGroups = next
-        if !macGroupsSeeded {
-            UserDefaults.standard.set(ConnectionList.encodeGroups(macGroups), forKey: ConnectionList.groupsKey)
-        }
+        if !macGroupsSeeded { SavedLists.groups.store(next, from: self) }
     }
 
     /// The connect screen's arrangement (`Sill.connectionStyle`, which ConnectScreen's switch and a saved
@@ -1375,4 +1404,24 @@ extension RemoteDialPolicy {
         if case .tls(let s) = error { return s == -9825 || s == -9829 }
         return false
     }
+}
+
+/// The lists of this device that Sill's windows each hold a copy of, and the one place that reads and writes them
+/// (StoredList), under the keys and in the forms they have always had.
+enum SavedLists {
+    static let macs = StoredList<[SavedMac]>(
+        read: { SavedMacs.decode(UserDefaults.standard.string(forKey: SavedMacs.defaultsKey)) },
+        write: { UserDefaults.standard.set(SavedMacs.encode($0), forKey: SavedMacs.defaultsKey) })
+    static let groups = StoredList<[String: String]>(
+        read: { ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey)) },
+        write: { UserDefaults.standard.set(ConnectionList.encodeGroups($0), forKey: ConnectionList.groupsKey) })
+    static let nicknames = StoredList<[String: String]>(
+        read: { MacTitles.decode(UserDefaults.standard.string(forKey: MacTitles.nicknamesKey)) },
+        write: { UserDefaults.standard.set(MacTitles.encode($0), forKey: MacTitles.nicknamesKey) })
+    static let favorites = StoredList<[String: [String]]>(
+        read: { FavoriteApps.decode(UserDefaults.standard.dictionary(forKey: FavoriteApps.key)) },
+        write: { UserDefaults.standard.set($0, forKey: FavoriteApps.key) })
+    static let directWireless = StoredList<[String]>(
+        read: { UserDefaults.standard.stringArray(forKey: StreamClient.directWirelessMacsKey) ?? [] },
+        write: { UserDefaults.standard.set($0, forKey: StreamClient.directWirelessMacsKey) })
 }
