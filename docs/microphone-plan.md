@@ -788,6 +788,14 @@ start, 3 recordings in 26 s, with rests of 5, 15 and 60 s that the log names.
 try, two minutes: QuickTime Player, New Audio Recording, Sill Microphone, Share Microphone on: the level moves as you speak, and
 the log has one "is Sill Microphone’s input now" and one "sound goes into Sill Microphone" line.
 
+## 17. An output that did not start is tried again (2026-12-25)
+
+The review of 2026-12-21 (host finding 9): the receiver started Sill Microphone's output once for each recording. When that
+one start failed (the feed refused, the engine did not start) the device went on recording and said so, and the app heard
+silence until the microphone was turned off and on. Now it is tried again after 1, 2, 5 and 15 s, then once a minute, for
+as long as a device records (`MicrophoneFeedPolicy.StartAgain`); each failure is its line in the log. What is said on the
+way is lost, as before; from the start on the playout begins on the new timeline.
+
 ## Progress
 
 **The first part (branch `microphone`, pull request #415, 2026-11-19): everything that needs nothing installed.**
