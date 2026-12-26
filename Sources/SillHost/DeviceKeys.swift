@@ -13,6 +13,8 @@ import StreamProtocol
 //     (DarkenPolicy.eventTag). A person's keyboard carries none: every command of Sill's works at the Mac as before.
 //     Judged where it arrives and not where it is posted, so what macOS takes for itself first (⌘Tab, ⌘Space, a
 //     shortcut) still works from a device with Sill in front, and no window coming forward in between is missed.
+//     One window of Sill's own is in the devices' picture and is theirs to type in: the Open panel of a device's Get Files
+//     (PickPanel). Its keys go to it, a name, the arrows, Return and Escape, but for Sill's own commands (`own`).
 //  2. While a menu of Sill's own is open (its menu bar menu, whose Quit Sill is ⌘Q too), the menu reads the keyboard in
 //     a loop of its own, where no monitor is asked: InputInjector posts no key and no text then. The up of a key that is
 //     down still goes, and a locked Mac's keys do (they are the lock screen's, never the menu's).
@@ -21,7 +23,15 @@ import StreamProtocol
 
 package enum DeviceKeys {
     /// Rule 1: a key event on its way to Sill, by the `kCGEventSourceUserData` it carries: true for one a device sent.
-    package static func turnsAway(userData: Int64) -> Bool { userData == DarkenPolicy.eventTag }
+    /// `inPickPanel`: the Open panel of a device's Get Files has the keys; `command`: ⌘ is held; `key`: what the key says, with
+    /// the modifiers and without them (another keyboard's letters say the Latin one only with ⌘).
+    package static func turnsAway(userData: Int64, inPickPanel: Bool, command: Bool, key: [String?]) -> Bool {
+        guard userData == DarkenPolicy.eventTag else { return false }
+        return !inPickPanel || (command && key.contains { own.contains($0?.lowercased() ?? "") })
+    }
+
+    /// Sill's own commands, by their keys with ⌘: what MainMenu's menus Sill and Window have. Its Edit menu's are the panel's too.
+    static let own: Set<String> = [",", "q", "m", "w"]
 
     /// The main run loop's mode while Sill follows a menu of its own (AppKit's NSEventTrackingRunLoopMode; a drag of one
     /// of Sill's own windows or sliders reads the same, and Sill is in front then too).

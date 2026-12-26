@@ -1186,7 +1186,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
   `LogWindow`, `MainMenu` (key
   equivalents), `DeviceKeyGuard` (NSEvent's local monitor that turns a device's keys away before Sill's own
-  windows and menus get them, DeviceKeys; `Tests/checks/device-keys`), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
+  windows and menus get them, but for the Open panel of a device's Get Files, DeviceKeys; `Tests/checks/device-keys`), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane`
   (Settings › Devices: Require pairing, Show the pairing window to screen
   sharing, Pair from the terminal, Darken this Mac's screen with its two switches, Accessibility's
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock

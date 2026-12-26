@@ -7,8 +7,9 @@ final class Stats {
     func bump(_ key: String, by n: Int = 1) { counts[key, default: 0] += n }
 }
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate {
-    var quits = 0, settings = 0
+    var quits = 0, settings = 0, selected = 0
     @objc func showSettings(_ sender: Any?) { settings += 1 }
+    @objc func selectAll(_ sender: Any?) { selected += 1 }      // the panel's stand-in: what an Edit command reaches
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply { quits += 1; return .terminateCancel }
 }
 var printed: [String] = []
@@ -50,6 +51,13 @@ func check(_ ok: Bool, _ what: String) {
 
     DeviceKeyGuard.start()
     DeviceKeyGuard.start()                          // once only: a second start adds no second look
+    // In the Open panel a device is shown, ⌘Q is still not Sill's, and no line is said about a window nobody sees.
+    let panel = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 10, height: 10), styleMask: .borderless, backing: .buffered, defer: true)     // never shown
+    panel.isReleasedWhenClosed = false
+    DeviceKeyGuard.picks.add(panel)
+    arrives(key(q, tag: device))
+    check(delegate.quits == 1 && printed.isEmpty && Stats.shared.counts == [DeviceKeys.counter: 1], "⌘Q in the panel: counted, no more: \(delegate.quits), \(printed)")
+    DeviceKeyGuard.picks.remove(panel); Stats.shared.counts = [:]
     for code in [q, w, m, comma] {
         arrives(key(code, tag: device)); arrives(key(code, tag: device, down: false))
     }
@@ -64,9 +72,33 @@ func check(_ ok: Bool, _ what: String) {
     arrives(key(q, tag: 0x1234)); check(delegate.quits == 3, "another app's key is not a device's: \(delegate.quits)")
     check(Stats.shared.counts == [DeviceKeys.counter: 4] && printed.count == 1, "the Mac's own keys are neither counted nor said")
 
+    // The Open panel of a device's Get Files is in the devices' picture, so their keys are its own; Sill's commands are not.
+    let a: CGKeyCode = 0
+    arrives(key(a, tag: device)); check(delegate.selected == 0, "with no such panel a device's ⌘A goes nowhere")
+    DeviceKeyGuard.picks.add(panel)
+    arrives(key(a, tag: device)); check(delegate.selected == 1, "a device's ⌘A reaches the panel it is shown: \(delegate.selected)")
+    let before = Stats.shared.counts[DeviceKeys.counter] ?? 0
+    for code in [q, w, m, comma] { arrives(key(code, tag: device)); arrives(key(code, tag: device, down: false)) }
+    check(delegate.quits == 3 && delegate.settings == 2, "and ⌘Q and ⌘, there are still not Sill's: \(delegate.quits), \(delegate.settings)")
+    check(Stats.shared.counts[DeviceKeys.counter] == before + 4, "each counted")
+    arrives(key(q, tag: 0)); check(delegate.quits == 4, "⌘Q at the Mac quits Sill with the panel up too")
+    DeviceKeyGuard.picks.remove(panel)
+    arrives(key(a, tag: device)); check(delegate.selected == 1, "the panel gone: a device's keys go nowhere again")
+
     // Rule 1 alone.
-    check(DeviceKeys.turnsAway(userData: device), "the tag is a device's")
-    check(!DeviceKeys.turnsAway(userData: 0) && !DeviceKeys.turnsAway(userData: device &+ 1), "no tag, or another, is not")
+    func away(_ tag: Int64, pick: Bool = false, command: Bool = false, _ key: String?...) -> Bool {
+        DeviceKeys.turnsAway(userData: tag, inPickPanel: pick, command: command, key: key)
+    }
+    check(away(device, "a") && away(device) && away(device, command: true, "a"), "the tag is a device's")
+    check(!away(0, command: true, "q") && !away(device &+ 1, "a"), "no tag, or another, is not")
+    check(!away(device, pick: true, "q", "q") && !away(device, pick: true) && !away(device, pick: true, command: true, "a", "a"), "to the panel: a letter, a modifier, ⌘A")
+    check(!away(device, pick: true, command: true, "\u{1B}") && !away(device, pick: true, "\r") && !away(device, pick: true, command: true, nil), "Escape, Return, a key with no letter")
+    check(away(device, pick: true, command: true, "q", "й") && away(device, pick: true, command: true, "Q"), "⌘Q by either of its names, a capital too")
+    // The commands that are Sill's own are its menus' as they stand; what the Edit menu has is the panel's.
+    let menus = app.mainMenu!.items.compactMap(\.submenu)
+    func keys(_ titles: [String]) -> Set<String> { Set(menus.filter { titles.contains($0.title) }.flatMap(\.items).map { $0.keyEquivalent.lowercased() }.filter { !$0.isEmpty }) }
+    check(menus.map(\.title) == ["Sill", "Edit", "Window"] && keys(["Sill", "Window"]) == DeviceKeys.own, "Sill's own commands are its menus': \(keys(["Sill", "Window"]))")
+    check(keys(["Edit"]).isDisjoint(with: DeviceKeys.own), "none of them is an Edit command")
 
     // Rule 2: an open menu of Sill's own.
     check(DeviceKeys.trackingMode == RunLoop.Mode.eventTracking.rawValue, "AppKit's name of the mode")
@@ -119,6 +151,10 @@ func check(_ ok: Bool, _ what: String) {
     // Ups and modifiers move no menu, so only their being asked for can be read here.
     check(source("Sources/SillMenuBar/DeviceKeyGuard.swift").contains("matching: [.keyDown, .keyUp, .flagsChanged])"),
           "the guard looks at every kind of key event")
+    let panels = source("Sources/SillMenuBar/FilePanels.swift")
+    check(inOrder(panels, ["func pick(device id:", "DeviceKeyGuard.picks.add(panel)", "panel.begin {", "DeviceKeyGuard.picks.remove(panel)",
+                           "private func end(", "DeviceKeyGuard.picks.remove(panel)", "panel.cancel(nil)"])
+          && panels.components(separatedBy: "picks.add").count == 2, "a device's Open panel is put in as it opens and taken out as it goes, and the Mac's own never is")
     check(source("Sources/SillHost/TextFocusReader.swift").contains("owner != getpid() else { return look }"),
           "a field of Sill's own brings up no device's keyboard")
 
