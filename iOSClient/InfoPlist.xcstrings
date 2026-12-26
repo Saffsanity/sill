@@ -55,7 +55,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 會掃描你 Mac 上的配對碼以與它配對。打開「共享相機」後，你 Mac 上的 App 可以透過 Sill 使用這個相機。"
+            "value" : "Sill 需要使用相機掃描你 Mac 上的配對碼，以便與它配對。開啟「共享相機」後，你 Mac 上的 App 可以透過 Sill 使用這個相機。"
           }
         }
       }
@@ -232,7 +232,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 Sill 的設定中打開「共享麥克風」期間，Sill 會把麥克風聽到的聲音傳送到你的 Mac，讓那裡的 App 可以把它當作麥克風使用。"
+            "value" : "在 Sill 的設定中開啟「共享麥克風」期間，Sill 會把麥克風聽到的聲音傳送到你的 Mac，讓那裡的 App 可以把它當作麥克風使用。"
           }
         }
       }

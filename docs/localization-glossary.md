@@ -152,25 +152,33 @@ From the 721 sentences of zkkzkk (#308; 12 are Wangnov's from #238), which stay 
 
 ## Traditional Chinese (zh-Hant)
 
-From the 462 sentences of Wangnov and Ternence Fan (#238), which stay as written. The drafts were made from the
-Simplified Chinese ones: characters by ICU's Hans-Hant, then Taiwan's words and #238's choices (a list of about 330 pairs), then read through sentence by sentence.
+From the 462 sentences of Wangnov and Ternence Fan (#238) and the 77 of Raymond Hou, who uses Sill in Taiwan and went over
+#238's (Wangnov/sill#2). Where he changed one of theirs, his stands. He marked his "needs review" himself, for a native
+reading, so they keep that mark until he says he has read them. The drafts were made from the Simplified Chinese ones:
+characters by ICU's Hans-Hant, then Taiwan's words and #238's choices (a list of about 330 pairs), then read through
+sentence by sentence, and once more in Raymond Hou's words.
 
 - Tone 你; 「」 round a switch's or button's name; ⋯ (not …) at the end of a menu item or a progress line, as #238
-  writes; Wi-Fi with a plain hyphen; a space between Chinese and Latin letters, digits and placeholders.
+  writes; Wi‑Fi with the English's own hyphen (no-break); a space between Chinese and Latin letters, digits and placeholders.
 - Mac 這部 Mac; an iPhone or iPad named by kind 這台 %@; device 裝置 (一部裝置, 8 台裝置); pair 配對, code 配對碼;
   window 視窗, Desktop 桌面, Menus 選單, the bar 工具列, the key row 按鍵列, controls 控制項; picture 畫面, stream 串流,
   quality 畫質, resolution 解析度, frame rate 影格率; Settings 設定, Permissions 權限, Remote Access 遠端存取,
   Direct Wireless Connection 無線直接連線, Send Audio 傳送音訊, clipboard 剪貼板, copy 拷貝, paste 貼上; network 網路,
-  internet 網際網路, address 位址, port 連接埠, keychain 鑰匙圈, key 金鑰; tap 點一下, click 按一下, swipe 滑動, scroll 捲動,
-  trackpad 觸控式軌跡板, pointer 游標; away from home 在外; quit 結束, save 儲存, file 檔案, folder 檔案夾, video 影片;
-  nightly build 每夜建置版, release 發行版本; Beta stays Beta.
-- #238 leaves the names of the qualities in English (Low, Efficient, Balanced, High, Pro, Extreme, Ultra), so the drafts
-  do too. Picture Smoothing's choices are not qualities and are Chinese: 無, 低, 中, 高.
+  internet 網際網路, address 位址, port 連接埠, keychain 鑰匙圈, key 金鑰; tap 點一下 ("Tap it to …" 點一下即可…), click
+  按一下, swipe 滑動, scroll 捲動, trackpad 觸控式軌跡板, pointer 指標 (the text cursor 游標), with two fingers 兩指, USB cable
+  USB 連接線; away from home 在外, or 遠端連線時 where it opens a sentence on what a device asks for; quit 結束, save 儲存,
+  file 檔案, folder 檔案夾, video 影片; nightly build 每夜建置版, release 發行版本; Beta stays Beta, and is （測試版） where
+  VoiceOver reads it after a name.
+- Open is 打開, turn on and "is on" 開啟, as macOS has it (Ternence Fan). "Update Sill on %@ to …" 請先更新 %@ 上的 Sill，才能…;
+  upright 直拿時, sideways 橫向; hover 懸停; Fair 普通; bring the controls back 再次顯示控制項.
+- The qualities are Chinese since Raymond Hou's: 低, 省流量, 平衡, 高, 專業, 超高, 極致, in the order of the menu (#238 had left them
+  English because the device's panel was). Picture Smoothing's choices: 無, 低, 中, 高.
+- A row of System Settings is written exactly as macOS writes it, spaces too: 「從其他App貼上」, 「AirPlay接收器」.
 - Apple's words from this Mac's macOS: 輔助使用, 螢幕錄影, 隱私權與安全性, 區域網路, 登入項目與延伸功能, 相機延伸功能,
   螢幕與系統錄音, 低耗電模式, 勿擾模式, 聽寫, 輸入方式, 功能鍵, 方向鍵, 變更鍵, 行動網路 / 行動數據, 主畫面, 鎖定畫面, 子母畫面,
   可卸除式卷宗, 指揮中心, Dock, Finder, 垃圾桶, Face ID, Touch ID, AirDrop, Caps Lock, Spotlight.
-- For a reviewer: a converted draft can keep a mainland turn of phrase that the list did not know; the qualities in
-  English; 工具列 for Sill's bar.
+- For a reviewer: a converted draft can keep a mainland turn of phrase that nobody has caught; 工具列 for Sill's bar; five of #238's
+  sentences still say "點一下它以…" or 傳輸線, where Raymond Hou's say 點一下即可 and 連接線.
 
 
 ## German (de)

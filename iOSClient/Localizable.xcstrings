@@ -257,7 +257,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "請在 %@ 上更新 Sill，然後重試。"
+            "value" : "請更新 %@ 上的 Sill，然後重試。"
           }
         }
       }
@@ -517,7 +517,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "有這些操作：關閉、縮到最小、全螢幕、左移或右移。向上或向下滑動即可聽到。"
+            "value" : "有這些操作：關閉、縮到最小、全螢幕、向左移動或向右移動。向上或向下滑動即可聽到。"
           }
         }
       }
@@ -777,7 +777,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已打開：%1$@ 可透過「%2$@」操作鎖定。"
+            "value" : "已開啟：%1$@ 可透過「%2$@」操作鎖定。"
           }
         }
       }
@@ -829,7 +829,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已打開：按住 %@ 一秒即可讓它保持按下。"
+            "value" : "已開啟：按住 %@ 一秒即可讓它保持按下。"
           }
         }
       }
@@ -887,7 +887,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已打開：滑動%1$@即可看到 %2$@。"
+            "value" : "已開啟：滑動%1$@即可看到 %2$@。"
           }
         }
       }
@@ -939,7 +939,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已打開：在%@中，方向鍵排在 shift 之後。"
+            "value" : "已開啟：在%@中，方向鍵排在 shift 之後。"
           }
         }
       }
@@ -2043,7 +2043,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "即可點按游標所在位置。"
+            "value" : "即可點按指標所在位置。"
           }
         }
       }
@@ -2199,7 +2199,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "可移動游標，"
+            "value" : "可移動指標，"
           }
         }
       }
@@ -2858,7 +2858,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ GHz Wi-Fi"
+            "value" : "%@ GHz Wi‑Fi"
           }
         }
       }
@@ -3160,7 +3160,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ 用另一把金鑰回應，所以這台 %2$@ 沒有重新連線。點一下它來連線。"
+            "value" : "%1$@ 用另一把金鑰回應，所以這台 %2$@ 沒有重新連線。點一下即可連線。"
           }
         }
       }
@@ -3591,8 +3591,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 已關閉連線。點一下它以重試。"
+            "state" : "needs_review",
+            "value" : "%@ 已關閉連線。點一下即可重試。"
           }
         }
       }
@@ -4818,7 +4818,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ 現在不接收檔案。請在 %2$@ 上 Sill 的設定中打開「與裝置共享檔案」。"
+            "value" : "%1$@ 現在不接收檔案。請在 %2$@ 上 Sill 的設定中開啟「與裝置共享檔案」。"
           }
         }
       }
@@ -4998,7 +4998,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ 把這台 %2$@ 的麥克風當作 Sill Microphone 來收聽。打開期間，來自 %3$@ 的聲音會像通話時那樣播放。"
+            "value" : "%1$@ 把這台 %2$@ 的麥克風當作 Sill Microphone 來收聽。開啟期間，來自 %3$@ 的聲音會像通話時那樣播放。"
           }
         }
       }
@@ -5160,7 +5160,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "現在 %1$@ 是 %2$@ 的相機。要改用這台 %3$@，請將「共享相機」關閉再打開。"
+            "value" : "現在 %1$@ 是 %2$@ 的相機。要改用這台 %3$@，請將「共享相機」關閉再開啟。"
           }
         }
       }
@@ -5658,7 +5658,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "「%@」已打開，所以你在這裡選的視窗會改為出現在桌面上。"
+            "value" : "「%@」已開啟，所以你在這裡選的視窗會改為出現在桌面上。"
           }
         }
       }
@@ -5710,7 +5710,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "「%@」已打開，所以視窗會出現在桌面上，此選項不起任何作用。"
+            "value" : "「%@」已開啟，所以視窗會出現在桌面上，此選項沒有任何作用。"
           }
         }
       }
@@ -5762,7 +5762,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "「%1$@」已打開：按住 %2$@ 一秒即可讓它保持按下。"
+            "value" : "「%1$@」已開啟：按住 %2$@ 一秒即可讓它保持按下。"
           }
         }
       }
@@ -5820,7 +5820,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "「%1$@」已打開：滑動%2$@即可看到方向鍵。"
+            "value" : "「%1$@」已開啟：滑動%2$@即可看到方向鍵。"
           }
         }
       }
@@ -6145,7 +6145,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ 正在使用 %2$@ 的麥克風。要改用這一個，請將此選項關閉再打開。"
+            "value" : "%1$@ 正在使用 %2$@ 的麥克風。要改用這一個，請將此選項關閉再開啟。"
           }
         }
       }
@@ -6705,7 +6705,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ 會把 ⌘空白鍵、⌘Tab 和其他幾個快速鍵留給自己，所以它們到不了 %2$@。"
+            "value" : "%1$@ 會把 ⌘空白鍵、⌘Tab 和其他幾個快速鍵留給自己，所以它們不會傳到 %2$@。"
           }
         }
       }
@@ -6809,7 +6809,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 一再停止這個麥克風，所以它會休息一分鐘。要立即重試，請關閉此選項再打開。"
+            "value" : "%@ 一再停止這個麥克風，所以它會休息一分鐘。要立即重試，請關閉此選項再開啟。"
           }
         }
       }
@@ -6867,8 +6867,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 允許裝置不經配對直接連線。將這台 %2$@ 配對一次，之後即使該設定改變，也能繼續連線；開啟「遠端存取」後，還能在外連上 %3$@。%4$@ 會顯示配對碼，請用這台 %5$@ 掃描。"
+            "state" : "needs_review",
+            "value" : "%1$@ 允許裝置免配對連線。將這台 %2$@ 配對一次，之後即使該設定改變，也能繼續連線；開啟「遠端存取」後，還能在外連上 %3$@。%4$@ 會顯示配對碼，請用這台 %5$@ 掃描。"
           }
         }
       }
@@ -7082,7 +7082,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 選單"
+            "value" : "%@ 的選單"
           }
         }
       }
@@ -8442,7 +8442,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 視窗"
+            "value" : "%@ 的視窗"
           }
         }
       }
@@ -8494,7 +8494,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 視窗操作"
+            "value" : "%@ 的視窗操作"
           }
         }
       }
@@ -8553,7 +8553,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ 視窗：%2$@"
+            "value" : "%1$@ 的視窗：%2$@"
           }
         }
       }
@@ -8849,7 +8849,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@，Beta"
+            "value" : "%@（測試版）"
           }
         }
       }
@@ -9126,7 +9126,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@，已鎖定。點一下以鬆開。"
+            "value" : "%@，已鎖定。點一下即可鬆開。"
           }
         }
       }
@@ -9667,7 +9667,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 的防火牆把裝置擋在了外面。"
+            "value" : "%@ 的防火牆擋住了裝置。"
           }
         }
       }
@@ -9719,7 +9719,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 的硬體編碼器繁忙或未回應，所以目前串流最高 60 fps，解析度為「標準」。"
+            "value" : "%@ 的硬體編碼器忙碌或未回應，所以目前串流最高 60 fps，解析度為「標準」。"
           }
         }
       }
@@ -11092,7 +11092,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "，%@連線"
+            "value" : "，已連線（%@）"
           }
         }
       }
@@ -11150,7 +11150,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "，%1$@連線，往返 %2$lld 毫秒"
+            "value" : "，已連線（%1$@），往返 %2$lld 毫秒"
           }
         }
       }
@@ -12478,7 +12478,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "：在 %1$@ 上更新 Sill，即可讓這台 %2$@ 成為它的另一個螢幕。"
+            "value" : "：更新 %1$@ 上的 Sill，即可讓這台 %2$@ 成為它的另一個螢幕。"
           }
         }
       }
@@ -12689,7 +12689,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "為你的裝置提供一個專屬桌面，排在 %@ 的螢幕之後。打開後會顯示它。"
+            "value" : "為你的裝置提供一個專屬桌面，排在 %@ 的螢幕之後。開啟後會顯示它。"
           }
         }
       }
@@ -12800,7 +12800,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打開了「將視窗帶到桌面」（在裝置自己的設定中）的裝置，會把它選的視窗帶到它正在顯示的桌面上（這部 Mac 的螢幕或虛擬桌面）；如果還打開了「填滿桌面」，視窗會填滿桌面。帶到虛擬桌面的視窗會在虛擬桌面消失時回到原處。"
+            "value" : "開啟了「將視窗帶到桌面」（在裝置自己的設定中）的裝置，會把它選的視窗帶到它正在顯示的桌面上（這部 Mac 的螢幕或虛擬桌面）；如果還開啟了「填滿桌面」，視窗會填滿桌面。帶到虛擬桌面的視窗會在虛擬桌面消失時回到原處。"
           }
         }
       }
@@ -12961,7 +12961,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "更新的 Mac 版 Sill 能在這裡顯示更多資訊。"
+            "value" : "更新 Mac 版 Sill 後，可以在這裡看到更多資訊。"
           }
         }
       }
@@ -13014,7 +13014,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "更新的 Mac 版 Sill 能在這裡測試更多項目。"
+            "value" : "更新 Mac 版 Sill 後，可以在這裡測試更多項目。"
           }
         }
       }
@@ -13067,7 +13067,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打開後，儲存了這部 Mac 密碼的已配對 iPhone 或 iPad 可以在透過 Face ID 或 Touch ID 驗證後，在鎖定畫面上輸入密碼。"
+            "value" : "開啟後，儲存了這部 Mac 密碼的已配對 iPhone 或 iPad 可以在透過 Face ID 或 Touch ID 驗證後，在鎖定畫面上輸入密碼。"
           }
         }
       }
@@ -15815,7 +15815,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在支援繪圖板的 Mac App 中，Apple Pencil 可帶壓力和傾斜地繪畫。"
+            "value" : "在支援繪圖板的 Mac App 中，用 Apple Pencil 繪圖時會帶有壓力和傾斜。"
           }
         }
       }
@@ -15919,7 +15919,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "對所有從 %@ 串流的裝置生效。串流會短暫重新開始。"
+            "value" : "這些設定會套用到所有正在接收 %@ 串流的裝置。串流會短暫中斷後重新開始。"
           }
         }
       }
@@ -16921,7 +16921,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在外時線路較長。「Low」和「Efficient」畫質能讓它盡可能短。"
+            "value" : "在外時線路較長。「低」和「省流量」畫質能讓它盡可能短。"
           }
         }
       }
@@ -17321,7 +17321,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在外時，這台 %1$@ 請求 %2$lld fps，這會讓你的 Mac 傳送的數據減半；「連線與安全」中的「在外時使用高影格率」會請求更高的影格率。"
+            "value" : "遠端連線時，這台 %1$@ 會要求使用 %2$lld fps，讓 Mac 傳送的資料量減半；「連線與安全」中的「在外時使用高影格率」會要求更高的影格率。"
           }
         }
       }
@@ -17373,7 +17373,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在外時，這台 %@ 最高請求 120 fps 而不是 60 fps。仍受你 Mac 的「影格率」設定和低耗電模式的限制。"
+            "value" : "遠端連線時，這台 %@ 最高會要求使用 120 fps，而不是 60 fps。仍受 Mac 的「影格率」設定和裝置的低耗電模式限制。"
           }
         }
       }
@@ -17529,8 +17529,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Balanced"
+            "state" : "needs_review",
+            "value" : "平衡"
           }
         }
       }
@@ -17634,7 +17634,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Beta 版"
+            "value" : "Beta"
           }
         }
       }
@@ -17738,7 +17738,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Beta 版。打開後，所有已連線的裝置都能聽到正在串流的聲音；%@ 也會繼續播放。"
+            "value" : "Beta 版。開啟後，所有已連線的裝置都能聽到正在串流的聲音；%@ 也會繼續播放。"
           }
         }
       }
@@ -17796,7 +17796,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Beta 版。在 %1$@ 上更新 Sill，就能在這台 %2$@ 上聽到它的聲音。"
+            "value" : "Beta 版。更新 %1$@ 上的 Sill，就能在這台 %2$@ 上聽到它的聲音。"
           }
         }
       }
@@ -17848,7 +17848,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "影格間隔更均勻。延遲略有增加。可避免卡頓。建議打開。"
+            "value" : "影格間隔更均勻。延遲會稍微增加。可避免畫面不順。建議開啟。"
           }
         }
       }
@@ -17900,7 +17900,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "影格間隔更均勻。延遲略有增加。可避免卡頓。建議打開。"
+            "value" : "影格間隔更均勻。延遲會稍微增加。可避免畫面不順。建議開啟。"
           }
         }
       }
@@ -18373,7 +18373,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "懸浮時顯示筆刷輪廓"
+            "value" : "懸停時顯示筆刷輪廓"
           }
         }
       }
@@ -18795,7 +18795,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "看不到 %1$@ 的螢幕？用傳輸線把這台 %2$@ 連到它，或在 Mac 上 Sill 的「設定 › 裝置」中打開「在螢幕共享中顯示配對視窗」。"
+            "value" : "看不到 %1$@ 的螢幕？用連接線把這台 %2$@ 連到它，或在 Mac 上 Sill 的「設定 › 裝置」中開啟「在螢幕共享中顯示配對視窗」。"
           }
         }
       }
@@ -18899,7 +18899,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 上的 Caps Lock 已打開。沒有輸入任何內容。"
+            "value" : "%@ 上的 Caps Lock 已開啟。沒有輸入任何內容。"
           }
         }
       }
@@ -19015,7 +19015,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Caps Lock 鍵只在這台 %1$@ 上起作用，%2$@ 的輸入方式保持不變。"
+            "value" : "Caps Lock 鍵只在這台 %1$@ 上有作用，%2$@ 的輸入方式保持不變。"
           }
         }
       }
@@ -19873,8 +19873,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的內容仍會送達。"
+            "state" : "needs_review",
+            "value" : "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他App貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的內容仍會送達。"
           }
         }
       }
@@ -20812,7 +20812,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已%@連線。"
+            "value" : "已連線（%@）。"
           }
         }
       }
@@ -20870,7 +20870,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "已%1$@連線 · %2$@"
+            "value" : "已連線（%1$@） · %2$@"
           }
         }
       }
@@ -22916,7 +22916,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "直接觸控：點一下你想點按的內容。觸控式軌跡板：整個畫面當作 %@ 的觸控式軌跡板使用。拖移以移動游標，點一下即可點按，雙指點一下為按右鍵，按住再拖移即可拖移，雙指拖移即可捲動。"
+            "value" : "直接觸控：點一下你想點按的內容。觸控式軌跡板：整個畫面當作 %@ 的觸控式軌跡板使用。拖移以移動指標，點一下即可點按，兩指點一下為按右鍵，按住再拖移即可拖移，兩指拖移即可捲動。"
           }
         }
       }
@@ -23570,7 +23570,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "不傳送 %@"
+            "value" : "不要傳送 %@"
           }
         }
       }
@@ -23831,7 +23831,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "拖移以移動游標。點一下即可點按，雙指可捲動。"
+            "value" : "拖移可移動指標，輕點可模擬按一下滑鼠，用兩指滑動可捲動畫面。"
           }
         }
       }
@@ -23987,8 +23987,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Efficient"
+            "state" : "needs_review",
+            "value" : "省流量"
           }
         }
       }
@@ -24092,7 +24092,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "結束導覽。在設定裡點「查看導覽」可以再看一遍。"
+            "value" : "結束導覽。在設定中點一下「查看導覽」可以再看一遍。"
           }
         }
       }
@@ -24727,8 +24727,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Extreme"
+            "state" : "needs_review",
+            "value" : "極致"
           }
         }
       }
@@ -24782,7 +24782,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "一般"
+            "value" : "普通"
           }
         }
       }
@@ -24842,7 +24842,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "一般"
+            "value" : "普通"
           }
         }
       }
@@ -24902,7 +24902,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "一般"
+            "value" : "普通"
           }
         }
       }
@@ -24962,7 +24962,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "一般"
+            "value" : "普通"
           }
         }
       }
@@ -25800,7 +25800,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "跟隨游標"
+            "value" : "跟隨指標"
           }
         }
       }
@@ -26379,7 +26379,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 佔滿螢幕時才能使用全螢幕。"
+            "value" : "Sill 佔滿整個螢幕時才能使用全螢幕模式。"
           }
         }
       }
@@ -26848,7 +26848,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "暫時回到主畫面或切到其他 App，回來時會立即看到同一個視窗。你離開期間，%@ 會保留你的工作階段，最長約 30 秒。之後工作階段結束，你回來時 Sill 會重新連線。這會消耗一些電量，不在 Wi-Fi 下時還會使用行動數據。"
+            "value" : "暫時回到主畫面或切到其他 App，回來時會立即看到同一個視窗。你離開期間，%@ 會保留你的工作階段，最長約 30 秒。之後工作階段結束，你回來時 Sill 會重新連線。這會消耗一些電量，不在 Wi‑Fi 下時還會使用行動數據。"
           }
         }
       }
@@ -27712,7 +27712,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "豎著拿時，視窗的畫面會佔據視窗縮覽圖的位置，並向下延伸到鍵盤彈出的地方。桌面仍保留縮覽圖。"
+            "value" : "直拿時，視窗的畫面會佔據視窗縮覽圖的位置，並向下延伸到鍵盤彈出的地方。桌面仍保留縮覽圖。"
           }
         }
       }
@@ -27764,7 +27764,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "豎著拿時，鍵盤彈出期間，視窗縮覽圖和旁邊的「選單」按鈕會讓開，按鍵緊挨在按鈕下方，觸控式軌跡板也能露出更多。收起鍵盤後它們會回來。"
+            "value" : "直拿時，鍵盤彈出期間，視窗縮覽圖和旁邊的「選單」按鈕會讓開，按鍵緊挨在按鈕下方，觸控式軌跡板也能露出更多。收起鍵盤後，它們就會再次顯示。"
           }
         }
       }
@@ -28077,7 +28077,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "隱藏 Sill 的控制項，只顯示畫面。從左邊緣向內滑動可讓它們回來。"
+            "value" : "隱藏 Sill 的控制項，只保留串流畫面。從螢幕左側邊緣向右滑動即可再次顯示控制項。"
           }
         }
       }
@@ -28182,8 +28182,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "High"
+            "state" : "needs_review",
+            "value" : "高"
           }
         }
       }
@@ -28660,7 +28660,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "把 %@ 豎過來"
+            "value" : "將 %@ 轉為直向"
           }
         }
       }
@@ -28981,7 +28981,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在觸控式軌跡板上以及在觸控式軌跡板模式的畫面上拖移時，游標移動的距離。"
+            "value" : "在觸控式軌跡板上以及在觸控式軌跡板模式的畫面上拖移時，指標移動的距離。"
           }
         }
       }
@@ -29033,7 +29033,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在觸控式軌跡板上拖移時，游標移動的距離。"
+            "value" : "在觸控式軌跡板上拖移時，指標移動的距離。"
           }
         }
       }
@@ -29404,8 +29404,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。裝置用「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
+            "state" : "needs_review",
+            "value" : "在這裡拷貝的影像會傳至允許接收的 iPhone 和 iPad。每張上限為 8 MB，遠端連線時為 2 MB，較大的影像會縮小。從裝置按「貼上」傳來的影像會存入這部 Mac 的剪貼板。"
           }
         }
       }
@@ -29981,7 +29981,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "包括影像"
+            "value" : "包含影像"
           }
         }
       }
@@ -30744,7 +30744,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "讓你個人專屬檔案夾中的 Sill Folder 在這部 Mac 和每台打開了「同步 Sill Folder」的 iPhone 或 iPad 上保持一致（裝置連線期間）。一側刪除或替換的內容，在 Mac 上會移到垃圾桶，在裝置上會移到「Removed from Sill Folder」。兩側都改動了同一個檔案時，兩份都會保留。"
+            "value" : "讓你個人專屬檔案夾中的 Sill Folder 在這部 Mac 和每台開啟了「同步 Sill Folder」的 iPhone 或 iPad 上保持一致（裝置連線期間）。一側刪除或替換的內容，在 Mac 上會移到垃圾桶，在裝置上會移到「Removed from Sill Folder」。兩側都更改了同一個檔案時，兩份都會保留。"
           }
         }
       }
@@ -31387,7 +31387,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "更大的畫面"
+            "value" : "放大畫面"
           }
         }
       }
@@ -31543,7 +31543,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在顯示 %@ 的畫面時離開 Sill，畫面會在其他 App 上方的小視窗中繼續播放；「傳送音訊」打開時還帶有聲音。那個視窗只顯示畫面：點一下它即可回到 Sill。只有 iOS 自己的「自動開始子母畫面」設定打開時，iOS 才會啟動它。"
+            "value" : "在顯示 %@ 的畫面時離開 Sill，畫面會在其他 App 上方的小視窗中繼續播放；「傳送音訊」開啟時還帶有聲音。那個視窗只顯示畫面：點一下它即可回到 Sill。只有 iOS 自己的「自動開始子母畫面」設定開啟時，iOS 才會啟動它。"
           }
         }
       }
@@ -31974,7 +31974,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "讓裝置無需共用的 Wi-Fi 網路即可連接 %1$@，方式與 AirDrop 相同。打開期間，%2$@ 的 Wi-Fi 可能會變慢。"
+            "value" : "讓裝置無需共用的 Wi‑Fi 網路即可連接 %1$@，方式與 AirDrop 相同。開啟期間，%2$@ 的 Wi‑Fi 可能會變慢。"
           }
         }
       }
@@ -32504,8 +32504,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Low"
+            "state" : "needs_review",
+            "value" : "低"
           }
         }
       }
@@ -32675,7 +32675,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "低耗電模式將這台 %1$@ 限制在 %2$lld fps。"
+            "value" : "低耗電模式會將這台 %1$@ 的影格率限制在 %2$lld fps。"
           }
         }
       }
@@ -32727,7 +32727,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 繁忙時延遲更低，但畫面更柔和。"
+            "value" : "當 %@ 忙碌時，可降低延遲，但畫面會稍微模糊。"
           }
         }
       }
@@ -33092,7 +33092,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你配對過的 Mac 會以這個名稱列出這台 %@；其他 Mac 不會得到它。Mac 也可以在那裡的 Sill 設定中給它另起名稱。"
+            "value" : "你配對過的 Mac 會以這個名稱列出這台 %@；其他 Mac 不會得到它。Mac 也可以在那裡的 Sill 設定中給它另取名稱。"
           }
         }
       }
@@ -33839,7 +33839,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "下移"
+            "value" : "向下移動"
           }
         }
       }
@@ -33891,7 +33891,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "上移"
+            "value" : "向上移動"
           }
         }
       }
@@ -33943,7 +33943,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "左移"
+            "value" : "向左移動"
           }
         }
       }
@@ -33995,7 +33995,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "右移"
+            "value" : "向右移動"
           }
         }
       }
@@ -36522,7 +36522,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在緩慢或不穩定的連線上，畫面可能比 60 fps 時更卡頓或更延遲。"
+            "value" : "在緩慢或不穩定的連線上，畫面可能比 60 fps 時更不順暢，延遲也更多。"
           }
         }
       }
@@ -36574,7 +36574,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "橫過來時，Sill 會加上按鍵和觸控式軌跡板。"
+            "value" : "轉為橫向時，Sill 會加上按鍵和觸控式軌跡板。"
           }
         }
       }
@@ -36678,7 +36678,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "合上時，Sill 會在外螢幕的相機周圍繪製圖案。在那裡左右滑動可以更換。"
+            "value" : "闔上時，Sill 會在外螢幕的相機周圍繪製圖案。在那裡左右滑動可以更換。"
           }
         }
       }
@@ -38119,7 +38119,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "將這台 %1$@ 與 %2$@ 配對，才能收到你在那裡拷貝的內容。要貼上到 %3$@，在這裡拷貝文字並點一下「貼上」。"
+            "value" : "將這台 %1$@ 與 %2$@ 配對，才能收到你在那裡拷貝的內容。要貼到 %3$@，在這裡拷貝文字並點一下「貼上」。"
           }
         }
       }
@@ -38560,8 +38560,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "已透過傳輸線與 %@ 配對。"
+            "state" : "needs_review",
+            "value" : "已透過連接線與 %@ 配對。"
           }
         }
       }
@@ -38716,8 +38716,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "配對未完成：%@ 無法證明它持有配對碼。點一下它以重試。"
+            "state" : "needs_review",
+            "value" : "配對未完成：%@ 無法證明它持有配對碼。點一下即可重試。"
           }
         }
       }
@@ -38768,8 +38768,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "配對未完成：%@ 上的 Mac 無法證明它持有配對碼。請連接與 Mac 相同的網路進行配對，或改為掃描配對碼。"
+            "state" : "needs_review",
+            "value" : "配對未完成：%@ 上的 Mac 無法證明它持有配對碼。請連上與 Mac 相同的網路進行配對，或改為掃描配對碼。"
           }
         }
       }
@@ -38820,8 +38820,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在透過傳輸線與 %@ 配對⋯"
+            "state" : "needs_review",
+            "value" : "正在透過連接線與 %@ 配對⋯"
           }
         }
       }
@@ -39293,7 +39293,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %1$@ 上貼上。把你在這台 %2$@ 上拷貝的文字或影像貼上到 %3$@ 的游標處。"
+            "value" : "在 %1$@ 上貼上。把你在這台 %2$@ 上拷貝的文字或影像貼到 %3$@ 的游標處。"
           }
         }
       }
@@ -39352,7 +39352,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %1$@ 上貼上。把你在這台 %2$@ 上拷貝的文字貼上到 %3$@ 的游標處。"
+            "value" : "在 %1$@ 上貼上。把你在這台 %2$@ 上拷貝的文字貼到 %3$@ 的游標處。"
           }
         }
       }
@@ -39570,7 +39570,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "把你在這台 %1$@ 上拷貝的文字或影像貼上到 %2$@ 的游標處。"
+            "value" : "把你在這台 %1$@ 上拷貝的文字或影像貼到 %2$@ 的游標處。"
           }
         }
       }
@@ -39629,7 +39629,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "把你在這台 %1$@ 上拷貝的文字貼上到 %2$@ 的游標處。"
+            "value" : "把你在這台 %1$@ 上拷貝的文字貼到 %2$@ 的游標處。"
           }
         }
       }
@@ -40156,7 +40156,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "用透過藍牙或傳輸線連接到這台 %2$@ 的控制器，在 %1$@ 上玩遊戲。"
+            "value" : "用透過藍牙或連接線連接到這台 %2$@ 的控制器，在 %1$@ 上玩遊戲。"
           }
         }
       }
@@ -40755,7 +40755,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "優先編碼速度"
+            "value" : "優先考量編碼速度"
           }
         }
       }
@@ -40859,8 +40859,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pro"
+            "state" : "needs_review",
+            "value" : "專業"
           }
         }
       }
@@ -40964,7 +40964,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "畫質按 60 fps 計算；120 fps 的串流會得到兩倍。"
+            "value" : "畫質以 60 fps 為基準。使用 120 fps 串流時，位元率會加倍。"
           }
         }
       }
@@ -42661,7 +42661,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "重新啟動路由器。如果沒有改善，請使用 USB 傳輸線。"
+            "value" : "重新啟動路由器。如果沒有改善，請使用 USB 連接線。"
           }
         }
       }
@@ -43189,7 +43189,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "往返時間在 %1$@ 和 %2$@ 之間跳動，因此動態畫面可能卡頓。"
+            "value" : "往返時間在 %1$@ 和 %2$@ 之間跳動，因此動態畫面可能不順暢。"
           }
         }
       }
@@ -43878,7 +43878,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "將 %1$@ 顯示的內容儲存為影片，位於「檔案 › 我的 %2$@ › Sill › Sill Recordings」，不含 Sill 的控制項和 %3$@ 的游標；影片會一直保留，直到你刪除它或刪除 Sill。螢幕上的一切都會被錄製，包括鎖定畫面和你輸入的內容。"
+            "value" : "將 %1$@ 顯示的內容儲存為影片，位於「檔案 › 我的 %2$@ › Sill › Sill Recordings」，不含 Sill 的控制項和 %3$@ 的指標；影片會一直保留，直到你刪除它或刪除 Sill。螢幕上的一切都會被錄製，包括鎖定畫面和你輸入的內容。"
           }
         }
       }
@@ -44250,7 +44250,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上搜尋 App"
+            "value" : "搜尋 %@ 上的 App"
           }
         }
       }
@@ -44302,7 +44302,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在這部 Mac 上搜尋 App"
+            "value" : "搜尋這部 Mac 上的 App"
           }
         }
       }
@@ -44511,7 +44511,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "傳送音訊，Beta"
+            "value" : "傳送音訊（測試版）"
           }
         }
       }
@@ -45618,8 +45618,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "請在「隱私權與安全性」的「從其他App貼上」中將 Sill 設為「允許」。裝置用「貼上」傳來的內容仍會送達。"
+            "state" : "needs_review",
+            "value" : "請在「隱私權與安全性」的「從其他App貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的內容仍會送達。"
           }
         }
       }
@@ -46042,7 +46042,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "搖動你的 %@ 也能讓控制項回來。"
+            "value" : "搖動 %@ 也能再次顯示控制項。"
           }
         }
       }
@@ -48565,7 +48565,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 未獲准使用相機。請打開「設定」，為 Sill 打開「相機」。"
+            "value" : "Sill 未獲准使用相機。請打開「設定」，為 Sill 開啟「相機」。"
           }
         }
       }
@@ -48827,7 +48827,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 的控制項已隱藏。使用「顯示控制項」操作或退出手勢可讓它們回來。"
+            "value" : "Sill 的控制項已隱藏。使用「顯示控制項」操作或退出手勢即可再次顯示。"
           }
         }
       }
@@ -50661,7 +50661,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "用搖桿和按鈕代替觸控式軌跡板（橫拿時顯示在畫面上），不用控制器也能在 %@ 上玩遊戲。打開期間，畫面和觸控式軌跡板不回應觸控；要再次使用它們，請在這裡關閉此選項。"
+            "value" : "用搖桿和按鈕代替觸控式軌跡板（橫拿時顯示在畫面上），不用控制器也能在 %@ 上玩遊戲。開啟期間，畫面和觸控式軌跡板不回應觸控；要再次使用它們，請在這裡關閉此選項。"
           }
         }
       }
@@ -51186,8 +51186,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "已停止嘗試連接 %@。點一下它以重試。"
+            "state" : "needs_review",
+            "value" : "已停止嘗試連接 %@。點一下即可重試。"
           }
         }
       }
@@ -51667,7 +51667,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "從左邊緣向內滑動可讓它們回來。"
+            "value" : "從螢幕左側邊緣向右滑動即可再次顯示控制項。"
           }
         }
       }
@@ -51719,7 +51719,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "從左邊緣向內滑動即可返回。"
+            "value" : "從螢幕左側邊緣向右滑動即可返回。"
           }
         }
       }
@@ -52407,7 +52407,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "大約需要 20 秒；其間畫面會暫停。在外時最多使用 %lld MB 數據用量。"
+            "value" : "大約需要 20 秒；期間畫面會暫停。在外時最多使用 %lld MB 數據用量。"
           }
         }
       }
@@ -52460,7 +52460,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "大約需要 20 秒；其間畫面會暫停。最多在你自己的網路中傳送 %lld MB，不經過網際網路。"
+            "value" : "大約需要 20 秒；期間畫面會暫停。最多在你自己的網路中傳送 %lld MB，不經過網際網路。"
           }
         }
       }
@@ -52880,7 +52880,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "雙指點一下"
+            "value" : "兩指點一下"
           }
         }
       }
@@ -53415,8 +53415,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "在這裡拷貝的文字可以貼到已連線的 iPhone 或 iPad，裝置用「貼上」傳來的文字會放進這部 Mac 的剪貼板。"
+            "state" : "needs_review",
+            "value" : "在這裡拷貝的文字可以貼到已連線的 iPhone 或 iPad，從裝置按「貼上」傳來的文字會放進這部 Mac 的剪貼板。"
           }
         }
       }
@@ -53475,7 +53475,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你在 %1$@ 上拷貝的文字可以直接貼上到這台 %2$@ 上。要貼上到 %3$@，在這裡拷貝文字並點一下「貼上」：文字會出現在 %4$@ 的游標處。如果關閉「立即在 %5$@ 上貼上」，「貼上」只會把文字放到 %6$@ 的剪貼板。"
+            "value" : "你在 %1$@ 上拷貝的文字可以直接貼到這台 %2$@ 上。要貼到 %3$@，在這裡拷貝文字並點一下「貼上」：文字會出現在 %4$@ 的游標處。如果關閉「立即在 %5$@ 上貼上」，「貼上」只會把文字放到 %6$@ 的剪貼板。"
           }
         }
       }
@@ -53534,7 +53534,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你在 %1$@ 上拷貝的文字可以直接貼上到這台 %2$@ 上。要貼上到 %3$@，在這裡拷貝文字，點一下「貼上」，然後在那裡按 ⌘V。"
+            "value" : "你在 %1$@ 上拷貝的文字可以直接貼到這台 %2$@ 上。要貼到 %3$@，在這裡拷貝文字，點一下「貼上」，然後在那裡按 ⌘V。"
           }
         }
       }
@@ -54106,7 +54106,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "無法儲存這個密碼：它為空、太長，或包含換行。"
+            "value" : "無法儲存這個密碼：密碼是空的、太長，或包含換行。"
           }
         }
       }
@@ -54422,7 +54422,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "使用「%@」操作或退出手勢可讓它們回來。"
+            "value" : "使用「%@」操作或退出手勢即可再次顯示。"
           }
         }
       }
@@ -55956,7 +55956,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "到 %@ 的連線太慢，即使用「Low」畫質畫面也不穩定。"
+            "value" : "到 %@ 的連線太慢，即使用「低」畫質畫面也不穩定。"
           }
         }
       }
@@ -56165,7 +56165,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "來自 %@ 的畫面到達得很慢。請選擇「Low」畫質或「標準」解析度。"
+            "value" : "來自 %@ 的畫面到達得很慢。請選擇「低」畫質或「標準」解析度。"
           }
         }
       }
@@ -57068,7 +57068,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你選的視窗在串流時會移到 %@ 上一個看不見的顯示器，這樣被擋住時也會繼續更新。"
+            "value" : "串流時，選取的視窗會移到 %@ 上看不見的虛擬顯示器。即使視窗被遮住，畫面也會持續更新。"
           }
         }
       }
@@ -57495,7 +57495,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill 之前，它們只按下普通的 F 鍵。"
+            "value" : "更新 %@ 上的 Sill 之前，它們只按下普通的 F 鍵。"
           }
         }
       }
@@ -57884,7 +57884,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "這台 %1$@ 沒有在外時連接 %2$@ 的位址。請在 Mac 上 Sill 的設定中打開「遠端存取」，然後在家裡連線一次。"
+            "value" : "這台 %1$@ 沒有在外時連接 %2$@ 的位址。請在 Mac 上 Sill 的設定中開啟「遠端存取」，然後在家裡連線一次。"
           }
         }
       }
@@ -58209,7 +58209,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "這台 %1$@ 最高顯示 %2$lld fps。"
+            "value" : "這台 %1$@ 最高可顯示 %2$lld fps。"
           }
         }
       }
@@ -58261,7 +58261,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "其間這台 %@ 會保持喚醒。"
+            "value" : "這段期間，這台 %@ 會保持喚醒。"
           }
         }
       }
@@ -58948,7 +58948,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "關閉時，三指操作不起作用。"
+            "value" : "關閉時，三指操作沒有作用。"
           }
         }
       }
@@ -59103,8 +59103,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "若要連接 %@，請在「設定」中允許 Sill 存取區域網路。"
+            "state" : "needs_review",
+            "value" : "若要連上 %@，請在「設定」中允許 Sill 存取區域網路。"
           }
         }
       }
@@ -59156,7 +59156,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "要錄製 %@ 的聲音，請在「聲音、相機和麥克風」中打開「傳送音訊」。"
+            "value" : "要錄製 %@ 的聲音，請在「聲音、相機和麥克風」中開啟「傳送音訊」。"
           }
         }
       }
@@ -59208,7 +59208,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "要傳送檔案，請在 %@ 上更新 Sill。"
+            "value" : "要傳送檔案，請更新 %@ 上的 Sill。"
           }
         }
       }
@@ -59266,7 +59266,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "要從這裡解鎖 %1$@，請在 %2$@ 上 Sill 設定的「裝置」中打開「允許裝置解鎖這部 Mac」。如果沒有此選項，請更新那裡的 Sill。"
+            "value" : "要從這裡解鎖 %1$@，請在 %2$@ 上 Sill 設定的「裝置」中開啟「允許裝置解鎖這部 Mac」。如果沒有此選項，請更新那裡的 Sill。"
           }
         }
       }
@@ -60162,7 +60162,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "請關閉「無線直接連線」。它會讓 %@ 不時短暫離開 Wi-Fi。"
+            "value" : "請關閉「無線直接連線」。它會讓 %@ 不時短暫離開 Wi‑Fi。"
           }
         }
       }
@@ -60274,7 +60274,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "請在 %2$@ 上 Sill 的設定中打開「%1$@」。"
+            "value" : "請在 %2$@ 上 Sill 的設定中開啟「%1$@」。"
           }
         }
       }
@@ -60326,7 +60326,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打開「共享相機」才能切換相機。"
+            "value" : "開啟「共享相機」才能切換相機。"
           }
         }
       }
@@ -60384,7 +60384,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "請在 %1$@ 上 Sill 的設定中打開「使用 iPhone 和 iPad 的相機」，才能與它共享這台 %2$@ 的相機。"
+            "value" : "請在 %1$@ 上 Sill 的設定中開啟「使用 iPhone 和 iPad 的相機」，才能與它共享這台 %2$@ 的相機。"
           }
         }
       }
@@ -60436,7 +60436,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "請在 %@ 上 Sill 的設定中打開「使用 iPhone 和 iPad 的控制器」。"
+            "value" : "請在 %@ 上 Sill 的設定中開啟「使用 iPhone 和 iPad 的控制器」。"
           }
         }
       }
@@ -60489,7 +60489,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "要使用此功能，請在 %@ 上 Sill 的設定中打開「使用 iPhone 和 iPad 的麥克風」。"
+            "value" : "要使用此功能，請在 %@ 上 Sill 的設定中開啟「使用 iPhone 和 iPad 的麥克風」。"
           }
         }
       }
@@ -60652,7 +60652,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "把 %@ 橫過來"
+            "value" : "將 %@ 轉為橫向"
           }
         }
       }
@@ -60704,7 +60704,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "關閉此選項會中斷這台 %@ 的連線。"
+            "value" : "關閉後，這台 %@ 會中斷連線。"
           }
         }
       }
@@ -60756,7 +60756,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "讓手指拖移和觸控式軌跡板的雙指捲動反向。"
+            "value" : "讓手指拖移和觸控式軌跡板的兩指捲動反向。"
           }
         }
       }
@@ -61017,7 +61017,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "USB 傳輸線"
+            "value" : "USB 連接線"
           }
         }
       }
@@ -61069,8 +61069,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ultra"
+            "state" : "needs_review",
+            "value" : "超高"
           }
         }
       }
@@ -61812,7 +61812,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "拔下 USB 傳輸線再重新插上。"
+            "value" : "拔下 USB 連接線再重新插上。"
           }
         }
       }
@@ -62020,7 +62020,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill"
+            "value" : "更新 %@ 上的 Sill"
           }
         }
       }
@@ -62072,7 +62072,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill 後才能從這裡更改這些設定。"
+            "value" : "請先更新 %@ 上的 Sill，才能在這裡更改這些設定。"
           }
         }
       }
@@ -62124,7 +62124,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill，才能將捏合傳送到它的 App。"
+            "value" : "請先更新 %@ 上的 Sill，才能將捏合傳送到它的 App。"
           }
         }
       }
@@ -62182,7 +62182,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %1$@ 上更新 Sill，才能與它共享這台 %2$@ 的相機。"
+            "value" : "請先更新 %1$@ 上的 Sill，才能與它共享這台 %2$@ 的相機。"
           }
         }
       }
@@ -62235,7 +62235,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill 後才能同步檔案夾。"
+            "value" : "請先更新 %@ 上的 Sill，才能同步檔案夾。"
           }
         }
       }
@@ -62288,7 +62288,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill，才能測試它那一側。"
+            "value" : "請先更新 %@ 上的 Sill，才能測試它那一側。"
           }
         }
       }
@@ -62340,7 +62340,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill 後才能在那裡使用它。"
+            "value" : "請先更新 %@ 上的 Sill，才能在那裡使用它。"
           }
         }
       }
@@ -62392,7 +62392,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill 後才能使用這些功能。"
+            "value" : "請先更新 %@ 上的 Sill，才能使用這些功能。"
           }
         }
       }
@@ -62445,7 +62445,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "在 %@ 上更新 Sill 後才能使用此功能。"
+            "value" : "請先更新 %@ 上的 Sill，才能使用此功能。"
           }
         }
       }
@@ -62672,7 +62672,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "豎著拿時，Sill 會加上按鍵和觸控式軌跡板。"
+            "value" : "直拿時，Sill 會加上按鍵和觸控式軌跡板。"
           }
         }
       }
@@ -63946,7 +63946,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "貼上到游標處。"
+            "value" : "貼到游標處。"
           }
         }
       }
@@ -63998,7 +63998,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Apple Pencil 懸浮時，在它下方顯示繪圖 App 自己的筆刷輪廓。"
+            "value" : "Apple Pencil 懸停時，在它下方顯示繪圖 App 自己的筆刷輪廓。"
           }
         }
       }
@@ -64155,7 +64155,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "串流視窗時，手勢會先顯示桌面，反方向的手勢會關閉前一個手勢打開的內容。%@ 用它自己的鍵盤快速鍵來執行這些操作：在它的鍵盤設定中關閉的快速鍵不會起作用。"
+            "value" : "串流視窗時，手勢會先顯示桌面，反方向的手勢會關閉前一個手勢打開的內容。%@ 用它自己的鍵盤快速鍵來執行這些操作：在它的鍵盤設定中關閉的快速鍵不會有作用。"
           }
         }
       }
@@ -64259,7 +64259,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "畫面放大時，游標靠近邊緣時畫面會跟著移動，讓游標保持可見；放得越大，觸控式軌跡板移動游標的速度越慢。"
+            "value" : "畫面放大時，指標靠近邊緣時畫面會跟著移動，讓指標保持可見；放得越大，觸控式軌跡板移動指標的速度越慢。"
           }
         }
       }
@@ -64528,7 +64528,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打開「包括影像」後，你在 %1$@ 上拷貝的影像也會傳到這台 %2$@，「貼上」也可以傳送你在這裡拷貝的影像。"
+            "value" : "開啟「包含影像」後，你在 %1$@ 上拷貝的影像也會傳到這台 %2$@，「貼上」也可以傳送你在這裡拷貝的影像。"
           }
         }
       }
@@ -64581,7 +64581,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打開虛擬桌面後，你在它上面時從「App」列表打開的 App 會在那裡打開。"
+            "value" : "開啟虛擬桌面後，你在它上面時從「App」列表打開的 App 會在那裡打開。"
           }
         }
       }
@@ -64634,7 +64634,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打開虛擬桌面後，連線時可以直接進入它，而不是 %@ 的主顯示器。"
+            "value" : "開啟虛擬桌面後，連線時可以直接進入它，而不是 %@ 的主顯示器。"
           }
         }
       }
@@ -64949,7 +64949,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Wi-Fi %lld"
+            "value" : "Wi‑Fi %lld"
           }
         }
       }
@@ -65052,8 +65052,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac 必須與這台 %@ 連接同一個 Wi-Fi 網路，或在 Sill 中開啟「無線直接連線」。若要在外存取，請使用 Mac 上的配對碼加入一次。"
+            "state" : "needs_review",
+            "value" : "Mac 必須與這台 %@ 連上同一個 Wi‑Fi 網路，或在 Sill 中開啟「無線直接連線」。若要在外存取，請使用 Mac 上的配對碼加入一次。"
           }
         }
       }
@@ -65211,7 +65211,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "你的 iPhone 或 iPad 會得到一個專屬桌面，排在這部 Mac 的螢幕之後：在裝置上點一下「桌面」即可切換到它。除非你另選大小，它與顯示它的裝置一樣大，並且只有裝置顯示它時才存在。你留在上面的視窗，會在沒有裝置顯示它 %@後移到主顯示器，它回來時再移回去。你的裝置也可以在它們的設定中打開它。"
+            "value" : "你的 iPhone 或 iPad 會得到一個專屬桌面，排在這部 Mac 的螢幕之後：在裝置上點一下「桌面」即可切換到它。除非你另選大小，它與顯示它的裝置一樣大，並且只有裝置顯示它時才存在。你留在上面的視窗，會在沒有裝置顯示它 %@後移到主顯示器，它回來時再移回去。你的裝置也可以在它們的設定中開啟它。"
           }
         }
       }
@@ -65524,7 +65524,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "「縮放畫面」會在這台 %1$@ 上放大畫面，最高 5 倍，不傳送任何操作。「在 %2$@ 上縮放」會把捏合傳送到你手指下方的 App，就像使用 %3$@ 的觸控式軌跡板一樣，這樣地圖、Safari 或「預覽程式」會縮放它們自己的內容。在觸控式軌跡板上，捏合會作用於游標所在位置。"
+            "value" : "「縮放畫面」會在這台 %1$@ 上放大畫面，最高 5 倍，不傳送任何操作。「在 %2$@ 上縮放」會把捏合傳送到你手指下方的 App，就像使用 %3$@ 的觸控式軌跡板一樣，這樣地圖、Safari 或「預覽程式」會縮放它們自己的內容。在觸控式軌跡板上，捏合會作用於指標所在位置。"
           }
         }
       }
@@ -66423,7 +66423,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "透過傳輸線連線"
+            "value" : "透過連接線連線"
           }
         }
       }
@@ -66735,7 +66735,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "雙指拖移"
+            "value" : "兩指拖移"
           }
         }
       }
@@ -66840,7 +66840,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "連線一般"
+            "value" : "連線普通"
           }
         }
       }
@@ -66893,7 +66893,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "訊號一般"
+            "value" : "訊號普通"
           }
         }
       }

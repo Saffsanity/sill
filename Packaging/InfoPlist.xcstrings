@@ -55,7 +55,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Sill 會在「同時讓這部 Mac 的揚聲器靜音」打開時，在螢幕變暗期間將這部 Mac 的揚聲器靜音。不會錄製或儲存任何內容。"
+            "value" : "Sill 會在「同時讓這部 Mac 的揚聲器靜音」開啟時，在螢幕變暗期間將這部 Mac 的揚聲器靜音。不會錄製或儲存任何內容。"
           }
         }
       }
