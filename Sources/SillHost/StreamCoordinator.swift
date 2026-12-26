@@ -851,11 +851,11 @@ package final class StreamCoordinator {
     /// the menus do, so the picture always starts first, and nothing of it waits on the picture or the
     /// other way round.
     let audio = AudioPipeline()
-    /// Connected devices that play the sound (the server's count, from their hellos).
-    private var audioListeners = 0
-    /// Whether any of them hears it now: its capture stops while none does (`audioHeard`).
+    /// Whether any device hears it now: its capture stops while none does (`audioHeard`).
     private var audioIdle = AudioIdle()
     private var audioIdleTask: Task<Void, Never>?
+    /// Connected devices that play the sound (the server's count, from their hellos).
+    private var audioListeners = 0
     /// TEST ONLY. `SILL_TEST_MENU_PID=<pid>` on a --synthetic host: the test pattern's menus are that
     /// process's (the gates' fixture, Scripts/menufixture.swift), read and pressed through the same
     /// code, never activated (the Desktop's rule). Nil otherwise; `testMenuLine` is what `start`
