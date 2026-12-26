@@ -1,29 +1,22 @@
+import CryptoKit
 import Foundation
 import StreamProtocol
+import UIKit
+import WidgetKit
 
-// Quick launch on the app's side (QuickOpen, QuickOpenPolicy): a request taken from a link or an App Intent, carried out by
-// the taps the person would make themselves, and the shelf the widgets will read. Main thread.
+// Quick launch on the app's side (QuickOpen, QuickOpenPolicy): a request taken from a widget's link or from the Control Center
+// button's action, carried out by the taps the person would make themselves; and the shelf the widgets read, written here,
+// with the word to them that it changed. Main thread.
 //
-// Asleep until Sill has its App Group: without the entitlement `QuickOpenShelf.file` is nil, so no shelf and no pass are made,
-// no link counts, and nothing is remembered of what is watched.
+// Asleep without the App Group: `QuickOpen.file` is nil then, so no shelf and no pass are made, no link counts, and nothing is
+// remembered of what is watched.
 
-/// Where the shelf is, in the App Group's container, and this device's own memory of the Macs, in the app's.
+/// This device's own memory of the Macs, in the app's folder, and how both files are written.
 enum QuickOpenShelf {
-    static let group = "group.me.saffer.sill"
-
-    /// Nil without the App Group.
-    static let file: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
-        .appendingPathComponent("QuickOpen", isDirectory: true).appendingPathComponent("shelf.json")
     /// The apps watched, with their windows' titles: the app's own folder, unreadable while the device is locked.
     static let memoryFile = SillDocuments.support.appendingPathComponent("Sill/QuickOpen", isDirectory: true).appendingPathComponent("memory.json")
-
-    enum Read { case none, unreadable, data(Data) }
-
-    /// A file that is there and cannot be read (the device is locked) is not one that is missing: nothing is written over it.
-    static func read(_ file: URL) -> Read {
-        guard FileManager.default.fileExists(atPath: file.path) else { return .none }
-        return (try? Data(contentsOf: file)).map(Read.data) ?? .unreadable
-    }
+    /// What the widgets were last told of (QuickOpen.face), in UserDefaults.
+    static let toldKey = "Sill.widgetsTold"
 
     /// Never in a backup: the pass is this device's alone, and the rest is made again.
     static func write(_ data: Data, to file: URL, protection: FileProtectionType) {
@@ -47,7 +40,7 @@ extension StreamClient {
 
     /// A `sill://open` link. Only one of this device's own widgets' counts (QuickOpen.request); any other does nothing.
     func quickOpen(link url: URL) {
-        guard let file = QuickOpenShelf.file, case .data(let data) = QuickOpenShelf.read(file),
+        guard let file = QuickOpen.file, case .data(let data) = QuickOpen.read(file),
               let request = QuickOpen.request(from: url, pass: QuickOpen.decode(data)?.pass) else {
             #if DEBUG
             print("quick open: a link that is not this device's own: ignored")
@@ -55,6 +48,11 @@ extension StreamClient {
             return
         }
         quickOpen(request)
+    }
+
+    /// This window takes what the Control Center button asks for from now on: the one the person used last.
+    @MainActor func takeQuickOpens() {
+        QuickOpenDoor.taker = { [weak self] request in self?.quickOpen(request) }
     }
 
     /// Goes to the request's Mac as a tap on its row would, and opens what it names there.
@@ -159,9 +157,9 @@ extension StreamClient {
 
     /// Each saved Mac's memory; nil while there is no App Group, or while the file cannot be read.
     private func quickMemory() -> [String: QuickOpenPolicy.Memory]? {
-        guard QuickOpenShelf.file != nil, !savedMacsSeeded else { return nil }
+        guard QuickOpen.file != nil, !savedMacsSeeded else { return nil }
         if let kept = quickMemories { return kept }
-        switch QuickOpenShelf.read(QuickOpenShelf.memoryFile) {
+        switch QuickOpen.read(QuickOpenShelf.memoryFile) {
         case .unreadable: return nil
         case .none: quickMemories = [:]
         case .data(let data): quickMemories = (try? JSONDecoder().decode([String: QuickOpenPolicy.Memory].self, from: data)) ?? [:]
@@ -202,11 +200,11 @@ extension StreamClient {
     }
 
     /// The shelf written when it changed: the saved Macs, a name or a favorite changed, another app watched, a Mac used. Macs
-    /// no longer saved leave the shelf and the memory. (The widgets, once there are any, are told to read it again here.)
+    /// no longer saved leave the shelf and the memory. The widgets are told when Sill leaves the front (`tellWidgets`).
     func publishQuickOpenShelf() {
-        guard let file = QuickOpenShelf.file, let all = quickMemory() else { return }
+        guard let file = QuickOpen.file, let all = quickMemory() else { return }
         let old: QuickOpen.Shelf?
-        switch QuickOpenShelf.read(file) {
+        switch QuickOpen.read(file) {
         case .unreadable: return
         case .none: old = nil
         case .data(let data): old = QuickOpen.decode(data)
@@ -215,14 +213,66 @@ extension StreamClient {
         let kept = all.filter { saved.contains($0.key) }
         if kept.count != all.count { storeQuickMemory(kept) }
         let macs = savedMacs.map { mac in
-            QuickOpen.Mac(id: mac.macID, name: displayName(mac.macID),
-                          apps: QuickOpenPolicy.apps(favorites: FavoriteApps.list(favoriteApps, id: mac.macID, name: mac.name), memory: kept[mac.macID] ?? .init()))
+            let memory = kept[mac.macID] ?? .init(), here = session?.macID == mac.macID
+            func pictured(_ apps: [QuickOpen.App]) -> [QuickOpen.App] {
+                apps.map { app in
+                    var app = app
+                    app.icon = QuickOpenPolicy.icon(of: app.id, on: mac.macID, now: here ? quickIcon(of: app.id) : nil, before: old)
+                    return app
+                }
+            }
+            return QuickOpen.Mac(id: mac.macID, name: displayName(mac.macID), kind: mac.kind,
+                                 favorites: pictured(QuickOpenPolicy.favorites(FavoriteApps.list(favoriteApps, id: mac.macID, name: mac.name), memory: memory)),
+                                 recent: pictured(QuickOpenPolicy.recent(memory)))
         }
         let last = savedMacs.filter { $0.lastConnectedAt != nil }.max { $0.lastConnectedAt! < $1.lastConnectedAt! }?.macID
         guard let shelf = QuickOpen.shelf(pass: old?.pass ?? QuickOpen.newPass(), macs: macs, last: last), shelf != old,
               let data = QuickOpen.encode(shelf) else { return }
         // Readable after the first unlock: widgets are drawn on a locked device.
         QuickOpenShelf.write(data, to: file, protection: .completeUntilFirstUserAuthentication)
+        // The icons no app on it has any more.
+        let used = Set(shelf.macs.flatMap { $0.favorites + $0.recent }.compactMap(\.icon))
+        let folder = file.deletingLastPathComponent().appendingPathComponent("icons", isDirectory: true)
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where !used.contains(String(name.dropLast(4))) {
+            try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+        }
+    }
+
+    /// The connected Mac's icon of an app, as a file beside the shelf: its name there. Made a file once for each picture, and
+    /// again when the app comes back to the shelf after its icon went with it.
+    private func quickIcon(of app: String) -> String? {
+        guard let image = icons[app] else { return nil }
+        if let kept = quickIcons[app], kept.image === image, let file = QuickOpen.iconFile(kept.name),
+           FileManager.default.fileExists(atPath: file.path) { return kept.name }
+        guard let png = image.pngData() else { return nil }
+        let name = SHA256.hash(data: png).prefix(16).map { String(format: "%02x", $0) }.joined()
+        guard let file = QuickOpen.iconFile(name) else { return nil }
+        QuickOpenShelf.write(png, to: file, protection: .completeUntilFirstUserAuthentication)
+        quickIcons[app] = (image, name)
+        return name
+    }
+
+    /// The connected Mac's apps on the widgets' shelf whose icons are still the small ones, for this second's report; nil for
+    /// none, always while there is no shelf or the Mac is not paired.
+    func iconsToSharpen() -> [String]? {
+        guard QuickOpen.file != nil, let id = session?.macID, let memory = quickMemory()?[id], let mac = savedMac(id) else { return nil }
+        let apps = QuickOpenPolicy.favorites(FavoriteApps.list(favoriteApps, id: id, name: mac.name), memory: memory) + QuickOpenPolicy.recent(memory)
+        return sharpAsks.next(apps.map(\.id)) { app in icons[app].map { Int($0.size.width * $0.scale) } }
+    }
+
+    /// Sill leaves the front, and what the widgets show may be seen again: the shelf as it is now, and iOS told to draw them
+    /// again only when what they draw from has changed since it was last told. So a widget costs nothing while Sill streams,
+    /// and nothing at rest.
+    func tellWidgets() {
+        publishQuickOpenShelf()
+        guard let file = QuickOpen.file, case .data(let data) = QuickOpen.read(file), let shelf = QuickOpen.decode(data),
+              let face = QuickOpen.face(shelf), UserDefaults.standard.data(forKey: QuickOpenShelf.toldKey) != face else { return }
+        UserDefaults.standard.set(face, forKey: QuickOpenShelf.toldKey)
+        WidgetCenter.shared.reloadAllTimelines()
+        if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+        #if DEBUG
+        print("widgets: told to draw again")
+        #endif
     }
 
     #if DEBUG
@@ -230,7 +280,7 @@ extension StreamClient {
     /// `-SillQuickOpenAgain 1` it waits for the word `notifyutil -p me.saffer.sill.quickopen` inside the simulator instead, each
     /// time: a tap while Sill runs, on whatever it shows then (`simctl openurl` stops at iOS's own question).
     func quickOpenFromLaunchArgument() {
-        guard UserDefaults.standard.bool(forKey: "SillQuickOpenAgain") else { quickOpenAsArgument(); return }
+        guard UserDefaults.standard.string(forKey: "SillQuickOpenAgain") != nil else { quickOpenAsArgument(); return }
         Self.quickOpenAgain = { [weak self] in self?.quickOpenAsArgument() }
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
             DispatchQueue.main.async { StreamClient.quickOpenAgain?() }
@@ -251,7 +301,14 @@ extension StreamClient {
         case let app where app.hasPrefix("app:"): target = .app(String(app.dropFirst(4)))
         default: return
         }
-        quickOpen(.init(macID: macID, target: target))
+        let request = QuickOpen.Request(macID: macID, target: target)
+        // `-SillQuickOpenAgain link`: by the very link a widget has, through iOS and `onOpenURL`.
+        if UserDefaults.standard.string(forKey: "SillQuickOpenAgain") == "link", let file = QuickOpen.file, case .data(let data) = QuickOpen.read(file),
+           let pass = QuickOpen.decode(data)?.pass, let url = QuickOpen.link(request, pass: pass) {
+            UIApplication.shared.open(url) { print("quick open: the link \($0 ? "opened" : "refused by iOS")") }
+            return
+        }
+        quickOpen(request)
     }
     #endif
 }

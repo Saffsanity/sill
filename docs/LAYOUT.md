@@ -63,7 +63,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QualityPreset` (Low, Efficient, Balanced, High, Pro, Ultra, Extreme). `StreamRate.swift` — the rate a Mac
   streams at from every device's request and its own Frame Rate (`stream`), and the bits a rate costs (`bitrate`),
   which the coordinator runs by and a device words its warning from; pure, `Tests/checks/away-rate`. Remote access:
-  `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
+  `SharpIcons.swift` (larger icons of the few apps a paired device's widgets show: what it asks in its stats, what the Mac
+  sends; pure, `Tests/checks/quick-widget`), `MacKind.swift` (what kind of Mac a Mac is, as it says in kind 18: the words, how a Mac knows its own, what a device
+  keeps; pure, `Tests/checks/mac-kind`), `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
   `SignedMacInfo`, `PairRequest` (with pairing at home's methods `ask` and
   `cancel`, `cable` and `v`), `PairResult` (its `method`, the ask's reasons
   `shown`, `openOnMac` and `locked`, and `message`), `Goodbye` (with
@@ -860,7 +862,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   starting "Recording · ", the bare app's preview samples `recording` and
   `recording-two`), `DeviceIconWatch` (issue #495: what one connection says of its device's app icon, in its hello and
   in each second's stats, handed to Sill.app when it is new, `StreamCoordinator.onDeviceIcon`, from a paired key
-  alone; pure, `Tests/checks/menu-bar-icon`), `ConnectionTestMac` (the Mac's own side of a Connection Test, read once while one runs,
+  alone; pure, `Tests/checks/menu-bar-icon`), `ThisMac` (what kind of Mac this is, for kind 18, from macOS's own table of
+  Apple's devices, else the firmware's product name; `Tests/checks/mac-kind`), `ConnectionTestMac` (the Mac's own side of a Connection Test, read once while one runs,
   and `ConnectionTestPicture`, the moving page the running encoder is fed in the capture's place), `StillCapture` (SyntheticCapture.swift:
   a locked Mac's placeholder, one black frame, no ScreenCaptureKit), `TestHooks` (the door and pairing hooks a host that
   is not a test host ignores, one line each), `AskLimits` (PairingWindow.swift:
@@ -1835,9 +1838,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; its sections, its sort
   and this device's favorites are `AppsList`, `AppSort` and `FavoriteApps` (AppsList.swift, pure,
   `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; quick launch, for the widgets and the
-  Control Center button to come, is `QuickOpen` (QuickOpen.swift: the `sill://open` link with its pass, the shelf in the
-  App Group; Foundation alone, for an extension too), `QuickOpenPolicy` (pure: which Mac, what it asks there, what is
-  remembered; both `Tests/checks/quick-open`) and StreamClient+QuickOpen.swift, asleep without the App Group; layout
+  Control Center button, is `QuickOpen` (QuickOpen.swift: the `sill://open` link with its pass, the shelf in the
+  App Group and its icons; Foundation alone, for the extension too), `QuickOpenPolicy` (pure: which Mac, what it asks there, what is
+  remembered; both `Tests/checks/quick-open`) and StreamClient+QuickOpen.swift (also what tells the widgets to draw again, as
+  Sill leaves the front and only when what they show changed), asleep without the App Group. Compiled into the app and the
+  extension: `QuickWidget` (pure: which Mac and which apps each widget shows, what each tap opens; `Tests/checks/quick-widget`),
+  QuickWidgetViews.swift (how they are drawn, and `QuickWidgetGallery`, DEBUG), OpenMacIntent.swift (the button's action, run
+  inside Sill, and `QuickOpenDoor`, which hands it to the window used last). The extension alone, target SillWidgets
+  (`iOSClient/SillWidgets/`, me.saffer.sill.widgets, embedded in Sill.app): SillWidgets.swift (the bundle), Choices.swift (what
+  the forms offer), Widgets.swift (one Mac; a Mac and its apps; places first; several Macs), OpenMacControl.swift (iOS 18), its
+  Info.plist, privacy manifest and entitlements (the App Group alone, as Sill.entitlements); layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`
@@ -2345,7 +2355,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   addresses a later list lacks, `remembering` and `remembered`, 90 days, four;
   with `DeviceKeyPolicy`, the device key's rules: when the launch clears the saved
   Macs, when a key is made, when a key made is used; `Tests/checks/remote-rules`'
-  `launch.swift`, #140),
+  `launch.swift`, #140; and its `kind`, what kind of Mac it is, from its verified kind 18),
+  `MacIcon` (the shape that stands for a Mac everywhere the app draws one: the connect screen's rows and tiles, Connection
+  Test; Foundation alone; pure, `Tests/checks/mac-kind`; pbxproj A4C1/F4C1),
   `RemoteDialPolicy` (pure: the dial order, a remembered address's second group,
   what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
   `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,

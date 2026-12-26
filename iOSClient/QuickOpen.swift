@@ -1,9 +1,9 @@
 import Foundation
 
-/// Quick launch, the part Sill's widgets and its Control Center button will share with the app (Noah, 2026-12-15: "Widgets:
-/// yes for quick launch", "As well as control center button"; docs/steps/2026-12-25-widgets-groundwork.md): what a tap asks
+/// Quick launch, the part Sill's widgets and its Control Center button share with the app (Noah, 2026-12-15: "Widgets:
+/// yes for quick launch", "As well as control center button"; docs/steps/2026-12-25-widgets-build.md): what a tap asks
 /// for (`Request`), the one link that carries it (`link`, `request(from:pass:)`), and the shelf the app writes for them
-/// (`Shelf`). There is no widget yet, so nothing makes a link and nothing is written (QuickOpenShelf.file).
+/// (`Shelf`). What the widgets make of the shelf is QuickWidget's.
 ///
 /// Who may ask. Any app, and any web page, can open a `sill://` link, so a link by itself is worth nothing: it counts only
 /// with the shelf's `pass`, 32 random bytes the app makes, which stand in the App Group's container and nowhere else. A
@@ -11,10 +11,11 @@ import Foundation
 /// link does nothing at all: no question, no word about whether that Mac is known. A control asks through an App Intent that
 /// runs inside Sill, with a `Request` and no link.
 ///
-/// What the shelf holds: the pass, and each saved Mac's ID, the name the connect screen shows, and the IDs and names of a few
-/// of its apps. Never a key, a pin, an address, a password, a window's title or a picture.
+/// What the shelf holds: the pass, and each saved Mac's ID, the name the connect screen shows, what kind of Mac it is, and
+/// the IDs, names and icons of a few of its apps. Never a key, a pin, an address, a password, a window's title or a picture
+/// of the Mac's screen.
 ///
-/// Pure Foundation, for an extension to compile too; checked by Tests/checks/quick-open.
+/// Pure Foundation, for the extension to compile too; checked by Tests/checks/quick-open.
 enum QuickOpen {
     /// What a tap opens on its Mac.
     enum Target: Hashable {
@@ -116,12 +117,18 @@ enum QuickOpen {
     struct App: Codable, Hashable {
         var id: String
         var name: String
+        /// Its icon's file beside the shelf, named by what is in it (`isIcon`), so another icon is another name.
+        var icon: String?
     }
 
     struct Mac: Codable, Hashable {
         var id: String
         var name: String
-        var apps: [App]
+        /// What kind of Mac it is, in MacKind's words (SavedMac.kind): the shape drawn for it (MacIcon).
+        var kind: String?
+        /// The apps starred on it, in the person's order, and the ones watched there, the latest first.
+        var favorites: [App] = []
+        var recent: [App] = []
     }
 
     struct Shelf: Codable, Equatable {
@@ -140,13 +147,27 @@ enum QuickOpen {
         guard isPass(pass) else { return nil }
         var seen = Set<String>(), out: [Mac] = []
         for mac in macs where out.count < macCap && isMacID(mac.id) && seen.insert(mac.id).inserted {
-            var ids = Set<String>(), apps: [App] = []
-            for app in mac.apps where apps.count < appCap && isAppID(app.id) && ids.insert(app.id).inserted {
-                apps.append(App(id: app.id, name: line(app.name) ?? app.id))
-            }
-            out.append(Mac(id: mac.id, name: line(mac.name) ?? "Mac", apps: apps))
+            out.append(Mac(id: mac.id, name: line(mac.name) ?? "Mac", kind: mac.kind.flatMap { isKind($0) ? $0 : nil },
+                           favorites: held(mac.favorites), recent: held(mac.recent)))
         }
         return Shelf(pass: pass, macs: out, last: last.flatMap { id in out.contains { $0.id == id } ? id : nil })
+    }
+
+    /// One of a Mac's lists of apps: each once, at most `appCap`.
+    private static func held(_ apps: [App]) -> [App] {
+        var ids = Set<String>(), out: [App] = []
+        for app in apps where out.count < appCap && isAppID(app.id) && ids.insert(app.id).inserted {
+            out.append(App(id: app.id, name: line(app.name) ?? app.id, icon: app.icon.flatMap { isIcon($0) ? $0 : nil }))
+        }
+        return out
+    }
+
+    /// An icon's name: 32 lower-case hexadecimal digits, so it is never a path out of its folder.
+    static func isIcon(_ name: String) -> Bool { name.utf8.count == 32 && name.utf8.allSatisfy(Set("0123456789abcdef".utf8).contains) }
+
+    /// MacKind.clean's shape, without StreamProtocol.
+    static func isKind(_ word: String) -> Bool {
+        (1...24).contains(word.utf8.count) && word.utf8.allSatisfy(Set("abcdefghijklmnopqrstuvwxyz0123456789".utf8).contains)
     }
 
     /// One line, trimmed, at most `nameLimit` characters; nil when nothing is left.
@@ -164,5 +185,33 @@ enum QuickOpen {
     static func decode(_ data: Data?) -> Shelf? {
         guard let data, let read = try? JSONDecoder().decode(Shelf.self, from: data) else { return nil }
         return shelf(pass: read.pass, macs: read.macs, last: read.last)
+    }
+
+    /// Everything the widgets draw from, and nothing else (not the pass): they are told to draw again only when it changed.
+    static func face(_ shelf: Shelf) -> Data? {
+        var shown = shelf
+        shown.pass = ""
+        return encode(shown)
+    }
+
+    // MARK: - Where it is
+
+    static let group = "group.me.saffer.sill"
+
+    /// The shelf's folder in the App Group's container; nil without the App Group.
+    static let folder: URL? = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
+        .appendingPathComponent("QuickOpen", isDirectory: true)
+    static let file: URL? = folder?.appendingPathComponent("shelf.json")
+    static func iconFile(_ icon: String) -> URL? {
+        isIcon(icon) ? folder?.appendingPathComponent("icons", isDirectory: true).appendingPathComponent(icon + ".png") : nil
+    }
+
+    enum Read { case none, unreadable, data(Data) }
+
+    /// A file that is there and cannot be read (the device was not unlocked yet since it started) is not one that is missing:
+    /// nothing is written over it, and no widget says that there is no Mac.
+    static func read(_ file: URL) -> Read {
+        guard FileManager.default.fileExists(atPath: file.path) else { return .none }
+        return (try? Data(contentsOf: file)).map(Read.data) ?? .unreadable
     }
 }

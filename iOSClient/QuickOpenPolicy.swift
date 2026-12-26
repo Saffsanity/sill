@@ -220,10 +220,21 @@ enum QuickOpenPolicy {
         return next
     }
 
-    /// A Mac's apps for the shelf: the favorites in the person's order, then the ones watched last. Without the titles.
-    static func apps(favorites: [String], memory: Memory) -> [QuickOpen.App] {
-        let chosen = favorites.compactMap { id in memory.names[id].map { QuickOpen.App(id: id, name: $0) } }
-        let rest = memory.recent.filter { !favorites.contains($0.app) }.map { QuickOpen.App(id: $0.app, name: $0.name) }
-        return Array((chosen + rest).prefix(QuickOpen.appCap))
+    /// A Mac's apps for the shelf, each list whole, for the person to choose between: the favorites in their own order (one
+    /// whose name is not known yet waits), and the ones watched last. Without the titles.
+    static func favorites(_ ids: [String], memory: Memory) -> [QuickOpen.App] {
+        Array(ids.compactMap { id in memory.names[id].map { QuickOpen.App(id: id, name: $0) } }.prefix(QuickOpen.appCap))
+    }
+
+    static func recent(_ memory: Memory) -> [QuickOpen.App] {
+        memory.recent.prefix(QuickOpen.appCap).map { QuickOpen.App(id: $0.app, name: $0.name) }
+    }
+
+    /// The icon an app keeps on the shelf: the one its Mac shows now, else the one it had there (that Mac is not connected,
+    /// or has not sent it yet).
+    static func icon(of app: String, on macID: String, now: String?, before: QuickOpen.Shelf?) -> String? {
+        if let now { return now }
+        guard let mac = before?.macs.first(where: { $0.id == macID }) else { return nil }
+        return (mac.favorites + mac.recent).first { $0.id == app && $0.icon != nil }?.icon
     }
 }

@@ -29,6 +29,8 @@ struct ContentView: View {
             HDRTestView(client: client)     // -SillHDRTest: whether this device's screen goes over white for Sill, with no Mac
         } else if let right = HDRCompare.alone {
             HDRCompareView(right: right)    // -SillHDRCompare 2: one picture in two halves that say another brightness, with no Mac
+        } else if let gallery = QuickWidgetGallery.asked {
+            gallery                         // -SillWidgetGallery light|dark|tinted|clear: Sill's widgets on one page, with no Mac
         } else if let spec = LayoutHarness.Spec.fromLaunchArguments {
             // The harness gets the app's own client so `-SillLive 1` can put a real session inside
             // the fake screen; without that argument it never touches it.
@@ -60,6 +62,7 @@ struct ContentView: View {
             #endif
             client.startBrowsing()
             client.startRemote()                 // saved Macs without a key are cleared; DEBUG pairing arguments
+            client.takeQuickOpens()              // the Control Center button's, one from before this window was there included
             #if DEBUG
             client.connectFromLaunchArgument()   // -SillConnect host:port, for the off-Bonjour test hosts
             client.quickOpenFromLaunchArgument() // -SillQuickOpen <Mac ID>|first,<what>
@@ -68,6 +71,7 @@ struct ContentView: View {
         }
         // sill://pair from the Camera, Messages or `xcrun simctl openurl`: a confirmation first.
         .onOpenURL { client.handleOpenURL($0) }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { client.takeQuickOpens() } }
     }
 
     #if DEBUG
@@ -1994,7 +1998,7 @@ struct ConnectScreen: View {
                   action: { client.connect(to: mac) }) {
             ZStack {
                 RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.iconFallback)
-                Image(systemName: "desktopcomputer")
+                Image(systemName: client.macSymbol(mac))
                     .font(.system(size: 16))
                     .foregroundStyle(.white)
             }
@@ -2048,7 +2052,7 @@ struct ConnectScreen: View {
                                 .resizable()
                                 .scaledToFill()
                         } else {
-                            Image(systemName: "desktopcomputer")
+                            Image(systemName: client.macSymbol(mac))
                                 .font(.system(size: 24))
                                 .foregroundStyle(.white.opacity(0.85))
                         }

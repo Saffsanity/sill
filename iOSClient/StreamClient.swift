@@ -202,6 +202,9 @@ final class StreamClient: ObservableObject {
     var quickOpening: QuickOpenPolicy.Pending?
     var quickOpenActs = false
     var quickMemories: [String: QuickOpenPolicy.Memory]?
+    /// The connected Mac's icons already beside the widgets' shelf, by app.
+    var quickIcons: [String: (image: UIImage, name: String)] = [:]
+    var sharpAsks = SharpIcons.Asks()
     /// The home door's pairing dial in flight (an ask, or a proof): one at a time.
     var homeDialer: HomeDialer?
     /// The Cancel of an ask the Mac answered "shown", on its way to the Mac (`withdrawAsk`): kept
@@ -1707,6 +1710,7 @@ final class StreamClient: ObservableObject {
                 self.keyframeRecovery.leftForeground()
                 self.keyframeAskWork?.cancel(); self.keyframeAskWork = nil
                 self.gamepadActive = false           // game controllers go neutral before Sill leaves (GamepadPolicy)
+                self.tellWidgets()                   // what they show changed: drawn again, once
             }
         }
     }
@@ -4799,6 +4803,7 @@ final class StreamClient: ObservableObject {
         }
         firstListDeadline?.cancel()
         firstListDeadline = nil
+        publishQuickOpenShelf()     // the widgets' icons of this Mac's apps, while there are any
         quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)     // the next session's, unless the person left
         session = nil
         sessionKeyForgotten()
@@ -4888,6 +4893,8 @@ final class StreamClient: ObservableObject {
         thumbnailData = [:]
         waitingThumbnails = [:]
         icons = [:]
+        quickIcons = [:]
+        sharpAsks = SharpIcons.Asks()
         apps = []
         videoSize = .zero
         displayView.clear()
@@ -5984,7 +5991,11 @@ final class StreamClient: ObservableObject {
         case .appIcon:
             guard let (bundleID, png) = ImageBlob.decodeIcon(data),
                   let image = UIImage(data: png) else { return }
-            DispatchQueue.main.async { self.icons[bundleID] = image }
+            DispatchQueue.main.async {
+                // A larger one asked for stays (SharpIcons).
+                let had = self.icons[bundleID].map { Int($0.size.width * $0.scale) }
+                if SharpIcons.replaces(had, with: Int(image.size.width * image.scale)) { self.icons[bundleID] = image }
+            }
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }
             DispatchQueue.main.async { self.apps = apps; self.rememberForQuickOpen() }

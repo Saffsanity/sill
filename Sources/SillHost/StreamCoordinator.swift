@@ -703,6 +703,8 @@ package final class StreamCoordinator {
     /// The connections whose catalog brought the icons and the installed apps (`sendCatalog` while
     /// unlocked): one that connected while this Mac was locked gets all of them at the unlock.
     private var appsAndIconsSent: Set<ObjectIdentifier> = []
+    /// The apps whose larger icons each connection got (SharpIcons).
+    private var sharpIconsSent: [ObjectIdentifier: Set<String>] = [:]
     /// The requests the lock refused: one line a minute at most for each kind, the first at once.
     private lazy var lockRefusals: [LockPolicy.Refusal: RefusalSummary] = Dictionary(uniqueKeysWithValues:
         LockPolicy.Refusal.allCases.map { kind in
@@ -1255,6 +1257,7 @@ package final class StreamCoordinator {
                 self.routes[id] = nil
                 self.lastPairingWanted[id] = nil
                 self.connections[id] = nil
+                self.sharpIconsSent[id] = nil
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
                 self.linkReports[id] = nil
@@ -1581,8 +1584,9 @@ package final class StreamCoordinator {
             let model = SafeText.label(stats.device)
             // Whether it records the stream (#284): shown in the menu and the log, never acted on.
             let recording = stats.recording == true
-            let icon = stats.appIcon
+            let icon = stats.appIcon, sharp = stats.sharpIcons
             Task { @MainActor in
+                if sharp != nil { self?.sharpIconsAsked(sharp, by: connection) }
                 self?.deviceNamed(id, model: model.isEmpty ? nil : model, name: stats.name, firstOnly: false)
                 self?.deviceIconSaid(id, icon)
                 self?.status.update {
@@ -9592,6 +9596,25 @@ package final class StreamCoordinator {
         guard let onDeviceIcon, let key = routes[id]?.fingerprint, remote?.isPaired(key) == true,
               let icon = deviceIcons[id, default: DeviceIconWatch()].said(name, now: ProcessInfo.processInfo.systemUptime) else { return }
         onDeviceIcon(RemoteIdentity.shortName(key), icon)
+    }
+
+    /// A paired device's widgets show a few of this Mac's apps: their icons once more, larger (SharpIcons), to it alone. Not
+    /// while this Mac is locked, when no icon goes out; the device asks again.
+    private func sharpIconsAsked(_ asked: [String]?, by connection: NWConnection) {
+        let id = ObjectIdentifier(connection)
+        guard connections[id] != nil, appsAndIconsSent.contains(id), !catalog.locked,
+              let key = routes[id]?.fingerprint, remote?.isPaired(key) == true else { return }
+        let apps = SharpIcons.taken(asked, sent: sharpIconsSent[id] ?? [])
+        guard !apps.isEmpty else { return }
+        sharpIconsSent[id, default: []].formUnion(apps)
+        catalog.renderIcons(of: apps, size: SharpIcons.pixels) { [weak self] rendered in
+            guard let self, self.connections[id] != nil else { return }
+            let now = Date().timeIntervalSince1970
+            for (app, png) in rendered {
+                self.server.send(StreamMessage(kind: .appIcon, timestamp: now, isKeyframe: false,
+                                               payload: ImageBlob.encodeIcon(bundleID: app, png: png)), to: connection)
+            }
+        }
     }
 
     /// A device's report of whether it records the stream (`ClientStats.recording`, #284): its line in the

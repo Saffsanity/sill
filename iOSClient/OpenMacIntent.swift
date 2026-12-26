@@ -1,0 +1,58 @@
+import AppIntents
+import Foundation
+
+// What the Control Center button does (iOS 18 and later). In both targets, as iOS asks of a control that opens its app: the
+// button is drawn in the extension, and iOS runs the action inside Sill, which it opens for it. So nothing travels in a link
+// that another app could open, and no pass is needed (QuickOpen).
+
+/// Hands a request to the Sill window the person sees. The app sets `taker`; in the extension there is none and nothing runs.
+@MainActor
+enum QuickOpenDoor {
+    /// The window used last (`StreamClient.takeQuickOpens`).
+    static var taker: ((QuickOpen.Request) -> Void)? {
+        didSet {
+            guard let request = waiting, let taker else { return }
+            waiting = nil
+            taker(request)
+        }
+    }
+    /// One asked for while Sill was starting, before it had a window.
+    private static var waiting: QuickOpen.Request?
+
+    static func open(_ request: QuickOpen.Request) {
+        if let taker { taker(request) } else { waiting = request }
+    }
+}
+
+/// The Mac and what to open on it, as one thing iOS can hand on (QuickWidget.word).
+@available(iOS 18.0, *)
+struct QuickOpenTarget: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Mac"
+    static let defaultQuery = Query()
+
+    var id: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "Mac") }
+
+    struct Query: EntityQuery {
+        func entities(for identifiers: [String]) async throws -> [QuickOpenTarget] { identifiers.map(QuickOpenTarget.init) }
+    }
+}
+
+@available(iOS 18.0, *)
+struct OpenMacIntent: OpenIntent {
+    static let title: LocalizedStringResource = "Open a Mac"
+    /// The button's own: not an action of its own in Shortcuts or Spotlight.
+    static let isDiscoverable = false
+
+    @Parameter(title: "Mac") var target: QuickOpenTarget
+
+    init() {}
+    init(word: String) { target = QuickOpenTarget(id: word) }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        // No Mac chosen or none paired: Sill is in front, on its first screen, and that is all.
+        if let request = QuickWidget.request(word: target.id) { QuickOpenDoor.open(request) }
+        return .result()
+    }
+}

@@ -1,0 +1,11 @@
+# Sill's widgets on one page (QuickWidgetGallery), the four looks
+light-wide     -SillLayout device -SillWidgetGallery light
+light-square   -SillLayout device -SillWidgetGallery light,square
+light-low      -SillLayout device -SillWidgetGallery light,low
+dark-wide      -SillLayout device -SillWidgetGallery dark
+dark-square    -SillLayout device -SillWidgetGallery dark,square
+dark-low       -SillLayout device -SillWidgetGallery dark,low
+tinted-wide    -SillLayout device -SillWidgetGallery tinted
+tinted-square  -SillLayout device -SillWidgetGallery tinted,square
+clear-wide     -SillLayout device -SillWidgetGallery clear
+clear-square   -SillLayout device -SillWidgetGallery clear,square
