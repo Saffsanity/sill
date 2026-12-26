@@ -115,6 +115,10 @@ struct SetupLayout: Equatable {
 
     // MARK: Sizes
 
+    /// How far past the column's sides what scrolls still shows: the cards' rings and the picture's light, and on a wide screen that
+    /// stands the picture itself, which reaches past the column (an iPad's; the 13-inch one's by 188 points).
+    var spills: CGFloat { 60 + pictureOver }
+
     var titleSize: CGFloat {
         switch kind {
         case .phone, .cover: return short ? 30 : 34

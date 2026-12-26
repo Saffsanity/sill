@@ -239,6 +239,7 @@ for s in screens {
     if let fold = s.fold, s.pose != .flatPortrait { check("\(s.name): nothing on the fold", parts.allSatisfy { !$0.intersects(fold) }, "\(parts)") }
     check("\(s.name): a split where it stands flat and wide alone, at the middle, with the picture's own half as wide as before", (l.split != nil) == (l.kind == .tall && s.pose != .laptop)
           && l.split.map { abs(l.column.minY + $0 - 28 - s.size.height / 2) < 0.5 && abs(l.column.width + 2 * l.pictureOver - (s.size.width - 96)) < 0.5 } ?? (l.pictureOver == 0))
+    if l.picture == nil { check("\(s.name): nothing of the picture is cut at the sides of what scrolls", l.column.minX - l.spills <= min(48, l.column.minX + l.pictureLeading - l.pictureOver) - 12 && l.column.maxX + l.spills >= s.size.width - 48 + 12) }
     if s.kind != .cover { check("\(s.name): the words clear of the sides iOS keeps", l.column.minX >= s.safe.leading && l.column.maxX <= s.size.width - s.safe.trailing && l.top.maxX <= s.size.width - s.safe.trailing) }
 }
 let cover = L(size: CGSize(width: 466, height: 678), safe: .init(bottom: 34, trailing: 84), pose: .closedUpright)
