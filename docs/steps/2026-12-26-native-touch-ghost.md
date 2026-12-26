@@ -23,6 +23,14 @@ pressed outside that app's windows.
   A second finger before anything is pressed makes both touches; under a drag it lets the button go and both count for nothing until
   they have left. Where the app has to come forward first, the click waits for it as Direct Touch's does (a touch is lost there).
   Another picture, a lock, the device gone, the switch off: the button goes up.
+- **The window's own buttons stay touches** (Noah, the same day: will the stoplight buttons still grow under a finger? macOS makes them grow
+  for a touch alone). With `click`, a finger that lands on the close, minimize, zoom or full-screen button, or up to 4 points beside it, goes to the
+  touchscreen as with `touch`; the nearer one where two margins meet. `WindowLights` reads where they are by Accessibility, the permission Sill has
+  already, before the finger goes on, and only for one within 120 points of the window's left or right side: 20 to 40 ms on Noah's Mac, given up
+  at the first question left a tenth of a second without an answer, or after 0.2 s. Not read: the finger goes as the mouse, and the line says
+  "went as a click; where the window's buttons are could not be read." The line after the lift names the button: "Native Touch: after a tap 20 pt under
+  Google Chrome's top, on its close button: macOS says buttons down: none (session), none (HID), none (AppKit); the window is gone."
+  So the log shows whether a tap on a button can begin a stray drag. The cure follows such a tap as any that went as a touch.
 - **The cure `click`**: 60 ms after the lift, once no finger is down, one click just right of the menus of the app in front (`EmptyMenuBar`). It is sure
   only where a menu bar is on that display, every menu's place was read and lies in it, it is clear of the camera, no menu is
   open, and macOS itself, asked what is at the place and 16 points each side, says the bar and not an item. Else no click, and
@@ -36,15 +44,21 @@ pressed outside that app's windows.
 
 ## Verified, and not
 
-`native-touch` 360 cases (48 new); all 137 mutants' patterns match (32 new); the three host files typecheck; fourteen checks that read the coordinator's
+`native-touch` 377 cases (65 new); all 151 mutants' patterns match (46 new); the changed host files typecheck; fourteen checks that read the coordinator's
 source or share its rules pass. The menu bar's rule was tried by reading alone on this Mac: Accessibility names the bar itself right of the menus, an item on each item.
+The buttons, by reading alone on this Mac (macOS 27.3.1): Claude, Chrome, Finder and Sill each have three, 16 points wide and 23 apart, the first 8 to 20
+points in and the last ending 82 in at most; the zoom and the full-screen button are one and the same where a window can go full screen.
 
-Not run, for a quiet Mac (a device was connected): the release build, the loopback gate (nine verdicts more), the 137 mutants, run-all.
-Not verified, Noah's to see: whether either mend works. `activate` was never tried by anybody, and that a posted click ends a ghost rests on
+Not run, for a quiet Mac (a device was connected): the release build, the loopback gate (thirteen verdicts more), the 151 mutants, run-all.
+Not verified, Noah's to see: that the buttons grow with `click` on, whether a tap on one can begin a stray drag, a window in the Mac's full screen (its bar is a window of its own; the buttons are
+then looked up in the app's full-screen window), Sill's own windows, and whether either mend works. `activate` was never tried by anybody, and that a posted click ends a ghost rests on
 seven clicks that did, three of them in the menu bar.
 
 ## Known, of the trial
 
 - The cure `click` runs after every tap at a window's top, ghost or not, and a menu or a popover that tap opened may close.
 - The cure `activate` may leave Finder's windows in front of other apps' (never of the tapped one's), and the menu bar blinks.
+- With `click`, a tap on one of a window's three buttons is a touch, so if such a tap can begin a stray drag, it still can.
+- With `click`, a finger on a button of a window that has to come forward first only brings it, as with `touch`: tap again.
+- The cure `activate` after the green button makes Finder active while the window goes to full screen, which may leave that Space.
 - With `click`, a list or a page that begins less than 52 points below a window's top does not scroll with a finger that lands there: it drags.

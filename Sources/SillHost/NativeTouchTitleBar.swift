@@ -56,6 +56,55 @@ enum NativeTouchTitleBar {
         return d < points ? d : nil
     }
 
+    // MARK: The window's own buttons
+
+    /// A window's standard buttons. macOS makes them grow under a touch, not under the mouse, so a finger on one stays a
+    /// touch with `Way.click` too (Noah, 2026-12-26).
+    enum Light: String, CaseIterable { case close, minimize, zoom, fullScreen = "full-screen" }
+
+    /// What a finger at a window's top landed on.
+    enum On: Equatable {
+        case light(Light)
+        case nothing
+        /// Where the window's buttons are could not be read: it goes as if it had none there.
+        case unread
+
+        var isLight: Bool { if case .light = self { return true }; return false }
+    }
+
+    /// How far beside a button still counts as on it, in points.
+    static let lightMargin = 4.0
+    /// How far from the window's left or right side the buttons can be: further in, nobody is asked where they are. The
+    /// widest seen on 2026-12-26 ended 82 points in; they are at the right in a right-to-left language.
+    static let lightReach = 120.0
+
+    /// What is under `point` at the top of `window`. `lights`: the window's buttons, nil where they could not be read
+    /// (WindowLights), asked only where one can be. Two whose margins meet: the nearer one.
+    static func on(_ point: CGPoint, in window: CGRect, lights: () -> [Light: CGRect]?) -> On {
+        guard min(point.x - window.minX, window.maxX - point.x) < lightReach else { return .nothing }
+        guard let lights = lights() else { return .unread }
+        var found: (light: Light, away: Double)?
+        for light in Light.allCases {      // the zoom button before the full-screen one, which is mostly the same button
+            guard let f = lights[light], f.width > 0, f.height > 0, f.insetBy(dx: -lightMargin, dy: -lightMargin).contains(point) else { continue }
+            let away = hypot(point.x - f.midX, point.y - f.midY)
+            if away < found?.away ?? .infinity { found = (light, away) }
+        }
+        return found.map { .light($0.light) } ?? .nothing
+    }
+
+    /// Whether a finger there goes as the mouse.
+    static func clicks(_ way: Way, on: On) -> Bool { way == .click && !on.isLight }
+
+    /// Whether the window list's frame and Accessibility's are one window's (WindowSizer's own 4 points).
+    static func same(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) <= 4 && abs(a.minY - b.minY) <= 4 && abs(a.width - b.width) <= 4 && abs(a.height - b.height) <= 4
+    }
+
+    /// The line for a finger that went as the mouse.
+    static func went(_ was: Was, depth: Double, app: String, on: On) -> String {
+        "Native Touch: a finger \(whole(depth)) pt under \(app)'s top went as a \(was.rawValue)" + (on == .unread ? "; where the window's buttons are could not be read." : ".")
+    }
+
     static func whole(_ v: Double) -> Int { v.isFinite ? Int(max(-100_000, min(100_000, v)).rounded()) : 0 }
 
     // MARK: What macOS says after a lift
@@ -75,7 +124,7 @@ enum NativeTouchTitleBar {
 
     /// The line `after` seconds after the lift. `before` and `now`: the window's frame at the lift and then, nil where it is
     /// not on a screen.
-    static func line(_ was: Was, depth: Double, app: String, buttons: Buttons, before: CGRect?, now: CGRect?) -> String {
+    static func line(_ was: Was, depth: Double, app: String, on: On = .nothing, buttons: Buttons, before: CGRect?, now: CGRect?) -> String {
         let window: String
         switch (before, now) {
         case (nil, _): window = "where the window was is not known"
@@ -84,7 +133,9 @@ enum NativeTouchTitleBar {
             window = a == b ? "the window stays"
                 : "the window moved \(whole(Double(b.minX - a.minX))),\(whole(Double(b.minY - a.minY)))" + (a.size == b.size ? "" : " and changed its size")
         }
-        return "Native Touch: after a \(was.rawValue) \(whole(depth)) pt under \(app)'s top: macOS says buttons down: \(buttons.words); \(window)."
+        var place = ""
+        if case .light(let light) = on { place = ", on its \(light.rawValue) button" }
+        return "Native Touch: after a \(was.rawValue) \(whole(depth)) pt under \(app)'s top\(place): macOS says buttons down: \(buttons.words); \(window)."
     }
 
     // MARK: An empty stretch of the menu bar
@@ -134,12 +185,17 @@ extension NativeTouchSettings {
         return .read(way: d.string(forKey: titleBarKey), points: d.double(forKey: titleBarPointsKey), cure: d.string(forKey: ghostCureKey))
     }
 
-    /// TEST ONLY: SILL_TEST_TITLE_BAR=WAY[,POINTS[,CURE]] on a synthetic host, in the hidden choices' place; nil anywhere else.
-    static func testTitleBar(synthetic: Bool, environment env: [String: String]) -> (choice: NativeTouchTitleBar.Choice?, line: String?) {
-        guard synthetic, let v = env["SILL_TEST_TITLE_BAR"] else { return (nil, nil) }
+    /// TEST ONLY: SILL_TEST_TITLE_BAR=WAY[,POINTS[,CURE[,LIGHTS]]] on a synthetic host, in the hidden choices' place; nil
+    /// anywhere else. LIGHTS: `buttons`, the test pattern has the three where Chrome's are; `unread`, they cannot be read;
+    /// else it has none.
+    static func testTitleBar(synthetic: Bool, environment env: [String: String]) -> (choice: NativeTouchTitleBar.Choice?, lights: [NativeTouchTitleBar.Light: CGRect]?, line: String?) {
+        guard synthetic, let v = env["SILL_TEST_TITLE_BAR"] else { return (nil, [:], nil) }
         let parts = v.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
         let choice = NativeTouchTitleBar.Choice.read(way: parts[0], points: parts.count > 1 ? Double(parts[1]) ?? 0 : 0, cure: parts.count > 2 ? parts[2] : nil)
-        return (choice, "Test touch: title bars \(choice.way.rawValue), the top \(NativeTouchTitleBar.whole(choice.points)) pt, then \(choice.cure.rawValue)")
+        func light(_ x: Double) -> CGRect { CGRect(x: x, y: 12.5, width: 16, height: 16) }
+        let named = parts.count > 3 ? parts[3] : ""
+        let lights: [NativeTouchTitleBar.Light: CGRect]? = named == "unread" ? nil : named == "buttons" ? [.close: light(12), .minimize: light(35), .zoom: light(58)] : [:]
+        return (choice, lights, "Test touch: title bars \(choice.way.rawValue), the top \(NativeTouchTitleBar.whole(choice.points)) pt, then \(choice.cure.rawValue)")
     }
 }
 

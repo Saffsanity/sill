@@ -807,6 +807,8 @@ package final class StreamCoordinator {
         var depth: Double
         var place: CGPoint
         var choice: NativeTouchTitleBar.Choice
+        /// One of the window's own buttons, which stays a touch: looked up with `Way.click` alone.
+        var on: NativeTouchTitleBar.On
         /// The left button of a mouse at the Mac was down as it landed.
         var mouseHeld: Bool
         var stroke: TitleBarStroke?
@@ -819,6 +821,7 @@ package final class StreamCoordinator {
     private var titleBarSaid: NativeTouchTitleBar.Choice?
     /// TEST ONLY: SILL_TEST_TITLE_BAR (NativeTouchSettings.testTitleBar).
     private let testTitleBar: NativeTouchTitleBar.Choice?
+    private let testTitleLights: [NativeTouchTitleBar.Light: CGRect]?
     /// The devices whose hello says they send their controllers and read the Mac's answer (Hello.gamepads).
     private var padTakers = Set<ObjectIdentifier>()
     /// TEST ONLY (a test host): SILL_TEST_SYNC_FLAT=1, the list says `sync` 1 and every round is the top level alone, as
@@ -989,6 +992,7 @@ package final class StreamCoordinator {
         nativeTouch = NativeTouchHub(synthetic: synthetic, testHook: touchHook.value)
         let titleBarHook = NativeTouchSettings.testTitleBar(synthetic: synthetic, environment: env)
         testTitleBar = titleBarHook.choice
+        testTitleLights = titleBarHook.lights
         let focusHook = TextFocusTestApp.read(synthetic: synthetic, picture: Self.testPatternRect, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
@@ -9341,7 +9345,7 @@ package final class StreamCoordinator {
                     // As a click it waits for a window on its way forward, as Direct Touch's does (`deliver`).
                     if choice.way == .click, titleBarLanded(choice, at: top?.at ?? .zero, from: id, stroke: TitleBarStroke(f, at: now)) { return }
                 }
-                if away || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id); top = nil }
+                if away || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id); top = nil; titleBarTouches[id] = nil }
             }
         } else if let f = first {
             if fingers.count > 1 { touching[id]?.one = false }
@@ -9373,13 +9377,16 @@ package final class StreamCoordinator {
         return choice
     }
 
-    /// Notes a finger that landed alone at the top of the window under it. A test host's window is its test pattern.
+    /// Notes a finger that landed alone at the top of the window under it; whether it goes as a click. On one of the window's
+    /// own buttons it never does. A test host's window is its test pattern.
     private func titleBarLanded(_ choice: NativeTouchTitleBar.Choice, at place: CGPoint, from id: ObjectIdentifier, stroke: TitleBarStroke?) -> Bool {
         guard let window = synthetic ? .init(id: 1, pid: 0, app: "Test App", frame: Self.testPatternRect) : Self.topmostWindow(at: place),
               let depth = NativeTouchTitleBar.depth(place, in: window.frame, points: choice.points) else { return false }
-        titleBarTouches[id] = TitleBarTouch(window: window, depth: depth, place: place, choice: choice,
-                                            mouseHeld: !synthetic && CGEventSource.buttonState(.hidSystemState, button: .left), stroke: stroke)
-        return true
+        let on = choice.way == .touch ? .nothing : NativeTouchTitleBar.on(place, in: window.frame) { synthetic ? testTitleLights : WindowLights.read(window, at: place) }
+        let clicks = NativeTouchTitleBar.clicks(choice.way, on: on)
+        titleBarTouches[id] = TitleBarTouch(window: window, depth: depth, place: place, choice: choice, on: on,
+                                            mouseHeld: !synthetic && CGEventSource.buttonState(.hidSystemState, button: .left), stroke: clicks ? stroke : nil)
+        return clicks
     }
 
     /// The next message of a finger that goes as a click (`Way.click`). False where the fingers go on as touches, or are
@@ -9411,7 +9418,7 @@ package final class StreamCoordinator {
             _ = displayWake.pass(.pointer(.leftUp, x: last?.x ?? 0, y: last?.y ?? 0), from: id, at: now, asleep: { false })
             if let was {
                 Stats.shared.bump("touch.titleClick")
-                print("Native Touch: a finger \(about) went as a \(was.rawValue).")
+                print(NativeTouchTitleBar.went(was, depth: title.depth, app: title.window.app, on: title.on))
             }
             titleBarLeft(title, was: was ?? .touch, lifted: was != nil, from: id)
             return true
@@ -9452,7 +9459,7 @@ package final class StreamCoordinator {
             try? await Task.sleep(nanoseconds: UInt64(NativeTouchTitleBar.after * 1_000_000_000))
             guard let self else { return }
             if let said {
-                print(NativeTouchTitleBar.line(was, depth: said.depth, app: said.window.app, buttons: self.buttonsDown(), before: before, now: self.frame(of: said.window)))
+                print(NativeTouchTitleBar.line(was, depth: said.depth, app: said.window.app, on: said.on, buttons: self.buttonsDown(), before: before, now: self.frame(of: said.window)))
             }
             guard let owed = self.ghostOwed, self.nativeLift == lift, self.touching.isEmpty else { return }      // the next lift does it
             self.ghostOwed = nil

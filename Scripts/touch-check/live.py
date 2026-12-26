@@ -16,9 +16,10 @@ cannot: a build that can't: 0 and why.
 off: without the hook, as every Mac today: the list says nothing, and kind 57 changes nothing.
 locked: at the lock screen native touch stays (Noah, 2026-12-25): the lists still say it, and the finger down as the lock
 comes is taken back.
-top, topclick, topcure, topactivate: a finger at a window's top (SILL_TEST_TITLE_BAR; the test pattern is the window), for each
+top, topclick, toplights, topunread, topcure, topactivate: a finger at a window's top (SILL_TEST_TITLE_BAR; the test pattern is the window), for each
 hidden choice: a touch as any other and a line of what macOS says after it; a mouse's press, drag, right click and release
-instead (posted nowhere: SILL_TEST_INPUT_LOG prints them), and two fingers still touches; a click in the menu bar after the
+instead (posted nowhere: SILL_TEST_INPUT_LOG prints them), and two fingers still touches; the window's own three buttons still
+touches with that choice, and clicks where they could not be read; a click in the menu bar after the
 tap; another app made active, which is only printed."""
 import json, os, re, signal, subprocess, sys, threading, time
 
@@ -155,6 +156,20 @@ def main():
     verdict(mouse(lines) == want, "topclick: a tap, a drag and a hold are the mouse's" + ("" if mouse(lines) == want else f": {mouse(lines)}"))
     went = [l.split("went as a ")[1] for l in lines_of(lines, "went as a ")]
     verdict(went == ["click.", "drag.", "right click."], f"topclick: a line for each: {went}")
+
+    # The test pattern's three buttons are Chrome's: 16 points wide at 12, 35 and 58 across and 12.5 down.
+    spots = [round(x / 1512, 4) for x in (20, 43, 66, 100)]
+    taps = [t for i, x in enumerate(spots) for t in [(3.0 + .5 * i, {"touches": [f(i + 1, x, .02)]}), (3.08 + .5 * i, {"touches": [f(i + 1, x, .02, "up")]})]]
+    lines, text, said = play(out, "toplights", 7, [(2.0, {"on": True})] + taps, {**keys, "SILL_TEST_TITLE_BAR": "click,52,off,buttons"})
+    want = [f"{i + 1} {w} {x:.4f},0.0200" for i, x in enumerate(spots[:3]) for w in ("down", "lifted")]
+    verdict(reports(lines) == want, f"toplights: a tap on each of the three buttons is a touch, the one beside them is not: {reports(lines)}")
+    verdict(mouse(lines) == ["left mouse down (none) at 100,19", "left mouse up (none) at 100,19"], f"toplights: which is a click, the only one: {mouse(lines)}")
+    named = [m.group(1) for l in lines for m in [re.search(r"after a tap 19 pt under Test App's top, on its (\S+) button: macOS says", l)] if m]
+    verdict(named == ["close", "minimize", "zoom"], f"toplights: the line after each says which: {named}")
+
+    lines, text, said = play(out, "topunread", 5, [(2.0, {"on": True})] + taps[:2], {**keys, "SILL_TEST_TITLE_BAR": "click,52,off,unread"})
+    verdict(reports(lines) == [] and mouse(lines) == ["left mouse down (none) at 20,19", "left mouse up (none) at 20,19"] and
+            len(lines_of(lines, "went as a click; where the window's buttons are could not be read.")) == 1, f"topunread: buttons that could not be read: a click, and the log says so: {mouse(lines)}")
 
     lines, text, said = play(out, "topcure", 6, [(2.0, {"on": True})] + top + below, {**keys, "SILL_TEST_TITLE_BAR": "touch,52,click"})
     verdict(reports(lines) == touched + under and mouse(lines) == ["left mouse down (none) at 380,17", "left mouse up (none) at 380,17"],

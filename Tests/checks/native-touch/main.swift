@@ -483,6 +483,29 @@ check(depth(700, 56) == 23 && depth(700, 33) == 0 && depth(100, 84.9) != nil, "i
 check(depth(700, 85) == nil && depth(700, 32) == nil && depth(99, 40) == nil && depth(1300, 40) == nil, "below it, above it, beside it: none")
 check(depth(700, 63, 30) == nil && depth(700, 62, 30) == 29, "as deep as the choice says")
 
+// The window's own buttons stay touches: Chrome's, as Accessibility said them on Noah's Mac (2026-12-26), 7 points apart.
+func light(_ x: Double) -> CGRect { CGRect(x: chrome.minX + x, y: chrome.minY + 12.5, width: 16, height: 16) }
+let lights: [Top.Light: CGRect] = [.close: light(12), .minimize: light(35), .zoom: light(58), .fullScreen: light(58)]
+func on(_ x: Double, _ y: Double = 20, _ l: [Top.Light: CGRect]? = lights) -> Top.On { Top.on(CGPoint(x: chrome.minX + x, y: chrome.minY + y), in: chrome) { l } }
+check(on(20) == .light(.close) && on(43) == .light(.minimize) && on(66) == .light(.zoom), "on each button; the green one is the zoom button where both are the same")
+check(on(8.5) == .light(.close) && on(20, 9) == .light(.close) && on(20, 32) == .light(.close) && on(77.5) == .light(.zoom), "at its edge, 4 points beside it")
+check(on(7.5) == .nothing && on(20, 8) == .nothing && on(20, 33) == .nothing && on(78.5) == .nothing && on(100) == .nothing, "further beside it: not on it")
+check(on(31.2) == .light(.close) && on(31.8) == .light(.minimize) && on(54.8) == .light(.zoom), "between two: the nearer one")
+check(on(66, 20, [.close: light(12), .fullScreen: light(58)]) == .light(.fullScreen) && on(43, 20, [.close: light(12)]) == .nothing && on(20, 20, [:]) == .nothing, "only the buttons a window has")
+check(on(5, 14, [.close: CGRect(x: chrome.minX + 5, y: chrome.minY + 14, width: 0, height: 0)]) == .nothing, "one without a size is none")
+check(on(1180, 20, [.close: light(1172)]) == .light(.close), "at the right, in a right-to-left language")
+check(on(20, 20, nil) == .unread, "not read: said so")
+var asks = 0
+for x in [600.0, 120, 1080] { _ = Top.on(CGPoint(x: chrome.minX + x, y: 53), in: chrome) { asks += 1; return lights } }
+check(asks == 0 && on(119, 20, nil) == .unread && on(1081, 20, nil) == .unread && on(600, 20, nil) == .nothing, "nobody is asked for a finger where no button can be")
+check(Top.clicks(.click, on: .nothing) && Top.clicks(.click, on: .unread) && Top.Light.allCases.allSatisfy { !Top.clicks(.click, on: .light($0)) }, "with click: the strip is the mouse's, also where the buttons were not read, but never a button")
+check(!Top.clicks(.touch, on: .nothing) && !Top.clicks(.touch, on: .light(.close)), "with touch: all touches")
+check(Top.same(chrome, chrome.offsetBy(dx: 4, dy: -4)) && !Top.same(chrome, chrome.offsetBy(dx: 5, dy: 0)) && !Top.same(chrome, chrome.offsetBy(dx: 0, dy: 5)) && !Top.same(chrome, chrome.insetBy(dx: 2.5, dy: 0)) && !Top.same(chrome, CGRect(x: 100, y: 33, width: 1200, height: 805)), "the window list's window and Accessibility's")
+check(Top.went(.click, depth: 23.4, app: "Google Chrome", on: .nothing) == "Native Touch: a finger 23 pt under Google Chrome's top went as a click.", "the line of one that went as the mouse")
+check(Top.went(.drag, depth: 5, app: "A", on: .unread) == "Native Touch: a finger 5 pt under A's top went as a drag; where the window's buttons are could not be read.", "and where the buttons were not read")
+func hook(_ v: String) -> [Top.Light: CGRect]? { S.testTitleBar(synthetic: true, environment: ["SILL_TEST_TITLE_BAR": v]).lights }
+check(hook("click") == [:] && hook("click,52,off,buttons")?.count == 3 && hook("click,52,off,unread") == nil && S.testTitleBar(synthetic: true, environment: ["SILL_TEST_TITLE_BAR": "click,52,off,buttons"]).choice == Top.Choice(way: .click), "the test host's buttons")
+
 // The finger as Direct Touch's press.
 let pic = CGSize(width: 1512, height: 949)
 func ev(_ a: PointerAction, _ x: Double, _ y: Double) -> InputEvent { .pointer(a, x: x, y: y) }
@@ -530,6 +553,9 @@ check(TitleBarStroke.slopOnMac(picture: pic, panel: CGSize(width: 3024, height: 
 // What macOS says after the lift.
 check(Top.line(.tap, depth: 23.4, app: "Google Chrome", buttons: Top.Buttons(session: [0]), before: chrome, now: chrome)
       == "Native Touch: after a tap 23 pt under Google Chrome's top: macOS says buttons down: left (session), none (HID), none (AppKit); the window stays.", "the line")
+check(Top.line(.tap, depth: 20, app: "Google Chrome", on: .light(.close), buttons: .init(), before: chrome, now: nil)
+      == "Native Touch: after a tap 20 pt under Google Chrome's top, on its close button: macOS says buttons down: none (session), none (HID), none (AppKit); the window is gone.", "a tap on a button says which")
+check(Top.line(.tap, depth: 20, app: "A", on: .light(.fullScreen), buttons: .init(), before: chrome, now: chrome).contains("A's top, on its full-screen button: ") && !Top.line(.tap, depth: 20, app: "A", on: .unread, buttons: .init(), before: chrome, now: chrome).contains("button:"), "or none")
 check(Top.Buttons(session: [2, 0], hid: [1], appKit: [4]).words == "left and middle (session), right (HID), button 4 (AppKit)", "each reading by itself")
 check(Top.line(.rightClick, depth: 5, app: "A", buttons: .init(), before: chrome, now: chrome.offsetBy(dx: 12, dy: -3)).contains("after a right click 5 pt") && Top.line(.tap, depth: 5, app: "A", buttons: .init(), before: chrome, now: chrome.offsetBy(dx: 12, dy: -3)).hasSuffix("the window moved 12,-3."), "a window that moves with no finger")
 check(Top.line(.tap, depth: 5, app: "A", buttons: .init(), before: chrome, now: chrome.insetBy(dx: 0, dy: 10)).hasSuffix("the window moved 0,10 and changed its size."), "or changes its size")
