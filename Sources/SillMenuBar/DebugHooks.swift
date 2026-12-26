@@ -501,10 +501,11 @@ enum DebugHooks {
             }
         }
         // The card a click on a connected device's line opens (ConnectionCard), its popover's content: connection-card-{safe,
-        // olddevice,oldmac}. Always dark.
+        // olddevice,oldmac,identity,waiting,missing}. Always dark.
         for (name, facts, kind, system) in connectionCardSamples() {
             let side = KeyExchange.Side.mac(device: kind == "iPad" ? "Kitchen iPad" : "iPhone 17 Pro", kind: kind)
-            render(ConnectionCard(details: ConnectionDetails(facts, side: side, ownSystem: system, now: previewNow), corner: 0)
+            guard let details = ConnectionDetails(facts, side: side, ownSystem: system, now: previewNow) else { continue }
+            render(ConnectionCard(details: details, corner: 0)
                     .frame(width: ConnectionCard.width),
                    appearance: appearances[0].1, to: out.appendingPathComponent("connection-card-\(name).png"))
         }
@@ -1606,16 +1607,19 @@ extension DebugHooks {
     }
 
     /// A made-up connection, 41 minutes old.
-    private static func connection(_ offered: Bool, _ chosen: Bool, route: String = "Wi\u{2011}Fi") -> ConnectionFacts {
-        ConnectionFacts(exchange: .sample(offered: offered, chosen: chosen), route: route, since: previewNow.addingTimeInterval(-41 * 60),
+    private static func connection(_ offered: Bool, _ chosen: Bool, _ standing: ConnectionFacts.Standing = .none,
+                                   route: String = "Wi\u{2011}Fi") -> ConnectionFacts {
+        ConnectionFacts(exchange: .sample(offered: offered, chosen: chosen), standing: standing, route: route, since: previewNow.addingTimeInterval(-41 * 60),
                         pairedAt: previewNow.addingTimeInterval(-22 * 86_400))
     }
 
     static func connectionCardSamples() -> [(String, ConnectionFacts, String, Int)] {
         [("safe", connection(true, true), "iPhone", 27), ("olddevice", connection(false, false), "iPad", 27),
-         ("oldmac", connection(false, false), "iPad", 15)]
+         ("oldmac", connection(false, false), "iPad", 15), ("identity", connection(true, true, .proved), "iPhone", 27),
+         ("waiting", connection(true, true, .waiting), "iPhone", 27), ("missing", connection(true, true, .missing), "iPhone", 27)]
     }
 
+    /// pane-devices-quantumidentity: a device whose post-quantum identity was proved, and one that did not show it.
     /// pane-devices-{quantumsafe,quantumsafeoldmac}: the key exchange's line under devices connected now (KeyExchange).
     /// pane-devices-{required,off,empty,screensharing,unavailable}: three devices, one paired over
     /// the USB cable and seen over Wi-Fi at home, one by QR code and seen through Tailscale
@@ -1638,6 +1642,8 @@ extension DebugHooks {
             // Two connected, one quantum-safe and one with an older iOS; then a Mac that is itself the older one.
             DevicesPaneSample(name: "quantumsafe", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired),
                               connections: ["ipad": connection(true, true), "iphone": connection(false, false, route: "through Tailscale")]),
+            DevicesPaneSample(name: "quantumidentity", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired),
+                              connections: ["ipad": connection(true, true, .proved), "iphone": connection(true, true, .missing)]),
             DevicesPaneSample(name: "quantumsafeoldmac", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired),
                               connections: ["ipad": connection(true, false), "iphone": connection(false, false, route: "through Tailscale")],
                               system: 15),

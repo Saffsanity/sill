@@ -280,6 +280,11 @@ public struct WindowList: Codable {
     /// before it: a device sends it no kind 65, and gets both all the time. Set after the initializer, as `keyRepeat`.
     public var deviceTakes: Int?
 
+    /// Whether this host proves a post-quantum identity on each connection and reads a device's proof (kind 66,
+    /// QuantumIdentity.swift): 1; 0 on a macOS without ML-DSA (before 26). In every list, a locked Mac's too. Nil from every
+    /// host before it. A device sends kind 66 only to one that says 1 or more. Set after the initializer, as `keyRepeat`.
+    public var pqIdentity: Int?
+
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
     /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says

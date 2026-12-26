@@ -18,9 +18,12 @@ struct ConnectionLine: View {
             Image(systemName: ConnectionDetails.Mark.safe.symbol).hidden()
                 .overlay { Image(systemName: details.mark.symbol) }
             // The chevron stays with the last word, and "quantum-safe" is never cut at its hyphen.
-            Text("\(details.line.unbroken)\u{00A0}\(Text(Image(systemName: "chevron.right")).font(.system(size: Self.chevron, weight: .semibold)))")
-                .fixedSize(horizontal: false, vertical: true)
-                .multilineTextAlignment(.leading)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("\(details.line.unbroken)\u{00A0}\(Text(Image(systemName: "chevron.right")).font(.system(size: Self.chevron, weight: .semibold)))")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.leading)
+                if let more = details.more { Text(more).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading) }
+            }
         }
     }
 
@@ -38,6 +41,7 @@ extension ConnectionDetails.Mark {
         switch self {
         case .lock: return "lock"
         case .safe: return "checkmark.shield"
+        case .both: return "checkmark.shield.fill"          // filled once the other side proved its identity too
         }
     }
 }
@@ -103,7 +107,7 @@ struct ConnectionCard: View {
     static let ground = Ink.card
 }
 
-/// Seven points of a lattice where the connection is quantum-safe; a plain lock where it is not.
+/// Seven points of a lattice where the connection is quantum-safe, joined by lines once the identity is too; a plain lock where it is not.
 struct LatticeMark: View {
     let mark: ConnectionDetails.Mark
 
@@ -166,6 +170,12 @@ private enum Lattice {
         switch mark {
         case .lock: lock(in: c, y: -1, scale: 1, width: 1.5, color: Color(rgb: 0xC4C9D1))
         case .safe: for p in [.zero] + corners { c.fill(dot(p.x * 8, p.y * 8, 1.9 * points), with: tint) }
+        case .both:
+            var lines = hexagon(0, 0, 8)
+            for p in corners { lines.move(to: .zero); lines.addLine(to: CGPoint(x: p.x * 8, y: p.y * 8)) }
+            c.stroke(lines, with: tint, style: StrokeStyle(lineWidth: 1.25 * points, lineJoin: .round))
+            for p in corners { c.fill(dot(p.x * 8, p.y * 8, 1.75 * points), with: tint) }
+            c.fill(dot(0, 0, 2 * points), with: tint)
         }
     }
 
@@ -212,6 +222,11 @@ private enum Lattice {
         let own = hexagon(x0 - step, y0, 2 * step)
         c.fill(own, with: .color(Ink.accent.opacity(0.07)))
         c.stroke(own, with: .color(Ink.accent.opacity(0.55)), style: line)
+        if mark == .both {          // the other side's edge: only once it has proved its identity
+            let theirs = hexagon(x0 + step, y0, 2 * step)
+            c.fill(theirs, with: .color(Ink.text.opacity(0.05)))
+            c.stroke(theirs, with: .color(Ink.text.opacity(0.6)), style: line)
+        }
         c.fill(dot(x0, y0, 52), with: .radialGradient(Gradient(colors: [Ink.accent.opacity(0.34), Ink.accent.opacity(0)]),
                                                       center: CGPoint(x: x0, y: y0), startRadius: 0, endRadius: 52))
         var middle = c

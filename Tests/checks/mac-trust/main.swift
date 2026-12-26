@@ -43,9 +43,9 @@ check(MacTrust.proven(connectionKey: Data(), paired: [.init(macID: "X", key: Dat
 
 // Out: with any Mac, only with a proven one; every other number never.
 let outAny: Set<UInt8> = [6, 7, 8, 9, 10, 12, 15, 17, 21, 23, 25, 27, 28, 32, 44, 45, 47, 54, 55, 56, 58, 62, 63, 64, 65]
-let outProven: Set<UInt8> = [34, 46, 48, 49, 51]
+let outProven: Set<UInt8> = [34, 46, 48, 49, 51, 66]
 // In.
-let inAny: Set<UInt8> = [0, 1, 2, 3, 4, 5, 11, 13, 14, 16, 18, 22, 24, 26, 43, 50, 55, 56, 58, 62, 63, 64]
+let inAny: Set<UInt8> = [0, 1, 2, 3, 4, 5, 11, 13, 14, 16, 18, 22, 24, 26, 43, 50, 55, 56, 58, 62, 63, 64, 66]
 let inProven: Set<UInt8> = [32, 34, 46, 49, 51]
 for raw in UInt8.min...UInt8.max {
     for proven in [false, true] {
@@ -429,6 +429,10 @@ do {   // The paired Mac, saying the very same.
     _ = d.link.hold(c2)           // what waits for a move, of this device's own and not
     d.link.send(message(.unlockTyping, Wire.encode(UnlockRequest(password: "correct horse", token: 2))))
     d.link.send(message(.input, Data([0xB1])))
+    // The post-quantum identity's proof is for one connection: it goes on it at once, whatever waits, and to no other Mac.
+    d.link.sendProof(message(.identityProof, Data("{}".utf8)), on: c2)
+    d.link.sendProof(message(.identityProof, Data("{}".utf8)), on: c3)
+    check(waitFor(5) { mac.got.contains { $0.kind == 66 } }, "the identity's proof goes on its own connection though the session waits")
     _ = d.link.adopt(c3)
     check(!d.link.proven, "a connection that showed another key is not")
     check(waitFor(5) { other.got.contains { $0.kind == 8 && $0.payload == Data([0xB1]) } }, "what waited goes on it")

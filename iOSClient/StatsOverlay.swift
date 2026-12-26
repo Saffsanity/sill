@@ -210,7 +210,7 @@ final class StatsSampler: ObservableObject {
             f.macSide = StatsForNerds.MacSide(cameInOn: client.settings.host?.cameInOn)
         }
         f.keyExchange = client.keyExchange?.statsLine
-        f.keyMark = client.keyExchange.map { $0.quantumSafe ? .safe : .lock }
+        f.keyMark = client.keyExchange.map { !$0.quantumSafe ? .lock : client.quantumStanding == .proved ? .both : .safe }
         f.roundTrip = s?.rtt.map { StatsForNerds.Spread(typical: $0.median, worst: $0.max) }
         f.jitter = s?.jitterMs
         f.received = s?.received ?? 0
@@ -305,7 +305,7 @@ final class StatsSampler: ObservableObject {
         f.route = "Wi\u{2011}Fi"; f.roundTrip = .init(typical: 7, worst: 31); f.jitter = 2; f.received = 412_300_000
         let exchange = MockCatalog.keyExchange() ?? .sample(offered: true, chosen: true)
         f.keyExchange = exchange.statsLine
-        f.keyMark = exchange.quantumSafe ? .safe : .lock
+        f.keyMark = !exchange.quantumSafe ? .lock : UserDefaults.standard.string(forKey: "SillMockQuantumIdentity") == "proved" ? .both : .safe
         f.macName = UserDefaults.standard.string(forKey: "SillMockMacName") ?? "Mac mini"
         f.macModel = "Mac16,10"; f.macOS = "27.2.1"; f.macSill = "0.7.1"
         f.streaming = .virtualDesktop(width: 979, height: 594, scale: 2, hz: 120)
@@ -579,6 +579,7 @@ struct StatsOverlay: View {
         switch mark {
         case .lock: return .lock
         case .safe: return .safe
+        case .both: return .both
         }
     }
 

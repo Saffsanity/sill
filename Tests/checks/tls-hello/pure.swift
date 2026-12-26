@@ -257,14 +257,14 @@ let noon = calendar.date(from: DateComponents(year: 2026, month: 12, day: 25, ho
 func plain(_ s: String) -> String { s.replacingOccurrences(of: "\u{202F}", with: " ") }
 func card(_ e: KeyExchange, _ side: KeyExchange.Side, own: Int = 27, route: String? = "Wi\u{2011}Fi", ago: Double? = 78 * 60, pairedDays: Double? = 22) -> ConnectionDetails {
     ConnectionDetails(ConnectionFacts(exchange: e, route: route, since: ago.map { noon.addingTimeInterval(-$0) }, pairedAt: pairedDays.map { noon.addingTimeInterval(-$0 * 86_400) }),
-                      side: side, ownSystem: own, now: noon, calendar: calendar, locale: us)
+                      side: side, ownSystem: own, now: noon, calendar: calendar, locale: us)!
 }
 func rows(_ d: ConnectionDetails) -> [String] { d.rows.map { plain("\($0.name): \($0.value)") } }
 let good = card(hybrid, onDevice)
 eq(good.mark, .safe, "the card, quantum-safe: its mark")
 eq(good.line, "Quantum-safe connection", "\u{2026}its line"); eq(good.title, "Quantum-safe connection", "\u{2026}its title")
 eq([good.me, good.other], ["This iPhone", "Studio"], "\u{2026}its two sides, this one first")
-eq(good.sentences, ["A recording of this connection should stay closed, even to a quantum computer."], "\u{2026}what it means")
+eq(good.sentences, ["A recording of this connection should stay closed, even to a quantum computer.", "The Sill on Studio has no newer key of its own yet."], "\u{2026}what it means")
 eq(rows(good), ["Key exchange: X25519MLKEM768", "Identity: From pairing", "Connected: Wi\u{2011}Fi, since 10:42 AM", "Paired: Dec 3"], "\u{2026}its rows")
 let old = card(oldDevice, onMac)
 eq(old.mark, .lock, "the card, classical: a plain lock")
@@ -276,6 +276,8 @@ eq(rows(old).first, "Key exchange: X25519", "\u{2026}the group that was used")
 eq(card(oldMac, onMac).sentences.count, 1, "both new enough and still classical: nothing it needs is said")
 eq(card(hybrid, .device(mac: "the Mac", device: "iPad")).other, "The Mac", "a Mac that said no name")
 eq(rows(card(hybrid, onDevice, pairedDays: nil)), ["Key exchange: X25519MLKEM768", "Connected: Wi\u{2011}Fi, since 10:42 AM"], "not paired: no identity and no date claimed")
+eq(card(hybrid, onDevice, pairedDays: nil).sentences.count, 1, "\u{2026}nor a word on its key")
+eq(good.more, nil, "one line alone")
 eq(rows(card(hybrid, onDevice, route: "through Tailscale", ago: 59))[2], "Connected: Through Tailscale, just now", "a route in words begins the row; the first minute is just now")
 eq(rows(card(hybrid, onDevice, ago: 60))[2], "Connected: Wi\u{2011}Fi, since 11:59 AM", "\u{2026}and no longer")
 eq(rows(card(hybrid, onDevice, ago: 86_400))[2], "Connected: Wi\u{2011}Fi, since Dec 24, 12:00 PM", "since another day: with its day")

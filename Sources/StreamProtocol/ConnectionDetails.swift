@@ -1,9 +1,24 @@
 import Foundation
 
 /// What one side knows of one connection of its own, for the line about its protection and the card a tap on that line opens
-/// (docs/post-quantum-plan.md, step 2). Read as the connection begins; nothing here changes by itself.
+/// (docs/post-quantum-plan.md, steps 2 and 3). Read as the connection begins, the standing once more as its proof comes or the
+/// wait for one ends; nothing here changes by itself.
 public struct ConnectionFacts: Equatable, Sendable {
-    public var exchange: KeyExchange
+    /// Where a connection stands with the other side's post-quantum identity (QuantumIdentity).
+    public enum Standing: Equatable, Sendable {
+        /// The other side says nothing of having one: an older Sill, or a system without ML-DSA.
+        case none
+        /// It says it proves one, and has not on this connection: for a moment at each one's beginning.
+        case waiting
+        case proved
+        /// It has shown one before and not this time, the wait for it over (an older Sill put back, a key that could not be
+        /// read, or somebody who took the field out): shown and logged, never refused (the plan's step 6 is that).
+        case missing
+    }
+
+    /// Nil where the hellos were not read: nothing is said of them.
+    public var exchange: KeyExchange?
+    public var standing: Standing
     /// How it runs, in the app's words: "Wi‑Fi", "Wired", "through Tailscale". Nil where nobody can say.
     public var route: String?
     /// When this connection began: a session that moves to another route begins another.
@@ -11,8 +26,8 @@ public struct ConnectionFacts: Equatable, Sendable {
     /// When the two paired; nil for a peer that is not paired, whose identity nothing vouches for.
     public var pairedAt: Date?
 
-    public init(exchange: KeyExchange, route: String? = nil, since: Date? = nil, pairedAt: Date? = nil) {
-        self.exchange = exchange; self.route = route; self.since = since; self.pairedAt = pairedAt
+    public init(exchange: KeyExchange?, standing: Standing = .none, route: String? = nil, since: Date? = nil, pairedAt: Date? = nil) {
+        self.exchange = exchange; self.standing = standing; self.route = route; self.since = since; self.pairedAt = pairedAt
     }
 }
 
@@ -27,6 +42,8 @@ public struct ConnectionDetails: Equatable, Sendable {
         case lock
         /// The connection is quantum-safe.
         case safe
+        /// It is, and the other side proved an identity that is.
+        case both
     }
 
     public struct Row: Equatable, Sendable, Identifiable {
@@ -39,6 +56,10 @@ public struct ConnectionDetails: Equatable, Sendable {
     public let mark: Mark
     /// The line, whole.
     public let line: String
+    /// One more under it: a newer key the other side has shown before and not this time.
+    public let more: String?
+    /// Both, for VoiceOver.
+    public var spoken: String { [line, more].compactMap { $0 }.joined(separator: ". ") }
     /// The card: the two sides under its picture, its title, its sentences, its rows.
     public let me: String
     public let other: String
@@ -46,22 +67,46 @@ public struct ConnectionDetails: Equatable, Sendable {
     public let sentences: [String]
     public let rows: [Row]
 
-    /// `now`, `calendar` and `locale` for the two dates alone.
-    public init(_ facts: ConnectionFacts, side: KeyExchange.Side, ownSystem: Int, now: Date,
+    /// Nil where there is nothing to say: hellos that were not read, and no key missing. `now`, `calendar` and `locale` for the
+    /// two dates alone.
+    public init?(_ facts: ConnectionFacts, side: KeyExchange.Side, ownSystem: Int, now: Date,
                 calendar: Calendar = .current, locale: Locale = .current) {
-        let exchange = facts.exchange, needs = exchange.needs(side, ownSystem: ownSystem)
-        mark = exchange.quantumSafe ? .safe : .lock
-        line = exchange.line(side, ownSystem: ownSystem)
-        title = exchange.quantumSafe ? KeyExchange.safe : KeyExchange.classical
+        let peer: String        // inside a sentence; `other` begins one
         switch side {
-        case .mac(let device, _): me = "This Mac"; other = device
-        case .device(let mac, let device): me = "This \(device)"; other = mac == "the Mac" ? "The Mac" : mac
+        case .mac(let device, _): me = "This Mac"; other = device; peer = device
+        case .device(let mac, let device): me = "This \(device)"; other = mac == "the Mac" ? "The Mac" : mac; peer = mac
         }
-        var said = [exchange.quantumSafe ? Self.safeSentence : Self.classicalSentence]
-        if let needs { said.append("Needs \(needs).") }
+        let standing = facts.standing, missing = standing == .missing ? "\(other) didn\u{2019}t show its newer key this time" : nil
+        var said: [String] = []
+        if let exchange = facts.exchange {
+            let safe = exchange.quantumSafe
+            mark = !safe ? .lock : standing == .proved ? .both : .safe
+            line = mark == .both ? Self.safeBoth : exchange.line(side, ownSystem: ownSystem)
+            title = mark == .both ? Self.safeBoth : safe ? KeyExchange.safe : KeyExchange.classical
+            more = missing
+            said.append(safe ? Self.safeSentence : Self.classicalSentence)
+        } else {
+            guard let missing else { return nil }
+            (mark, line, title, more) = (.lock, missing, "Encrypted connection", nil)
+        }
+        // The other side's identity: a paired one's alone, and beside a classical connection only a key that is missing.
+        switch standing {
+        case .proved where mark == .both: said.append("\(other) proved who it is with a key made for that too.")
+        case .waiting where mark == .safe: said.append("\(other) hasn\u{2019}t proved its newer key on this connection yet.")
+        case .none where mark == .safe && facts.pairedAt != nil: said.append("The Sill on \(peer) has no newer key of its own yet.")
+        case .missing: said.append("\(other) showed the key from pairing, but not its newer one. An older Sill on it can be the reason.")
+        default: break
+        }
+        if let needs = facts.exchange?.needs(side, ownSystem: ownSystem) { said.append("Needs \(needs).") }
         sentences = said
-        var rows = [Row("Key exchange", exchange.group)]
-        if facts.pairedAt != nil { rows.append(Row("Identity", "From pairing")) }
+        var rows: [Row] = []
+        if let exchange = facts.exchange { rows.append(Row("Key exchange", exchange.group)) }
+        switch standing {
+        case .proved: rows.append(Row("Identity", "ML-DSA-65, proved"))
+        case .waiting: rows.append(Row("Identity", "Not proved yet"))
+        case .missing: rows.append(Row("Identity", "Newer key not shown"))
+        case .none: if facts.pairedAt != nil { rows.append(Row("Identity", "From pairing")) }
+        }
         if let connected = Self.connected(facts.route, since: facts.since, now: now, calendar: calendar, locale: locale) {
             rows.append(Row("Connected", connected))
         }
@@ -69,6 +114,7 @@ public struct ConnectionDetails: Equatable, Sendable {
         self.rows = rows
     }
 
+    public static let safeBoth = "Quantum-safe connection and identity"
     static let safeSentence = "A recording of this connection should stay closed, even to a quantum computer."
     static let classicalSentence = "Computers today can\u{2019}t open it. A recording might be opened one day, with a large enough quantum computer."
 

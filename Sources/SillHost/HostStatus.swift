@@ -71,6 +71,8 @@ package struct HostStatusSnapshot: Equatable {
         /// docs/post-quantum-plan.md, step 2): Settings › Devices says it. Nil where the hellos were not read, and on a
         /// plain door. Shown, never acted on.
         package var keyExchange: KeyExchange?
+        /// Whether it proved its post-quantum identity on this connection (QuantumDesk; step 3).
+        package var quantumStanding = QuantumIdentity.Standing.none
         /// When this connection began.
         package var since: Date?
 
@@ -137,7 +139,7 @@ package struct HostStatusSnapshot: Equatable {
     /// connections of one device (a move under way): the later one's. `word`: a route's, as the menu's card says it.
     package func connections(word: (Device) -> String?) -> [String: ConnectionFacts] {
         devices.reduce(into: [:]) { out, d in
-            if let id = d.pairedID, let k = d.keyExchange { out[id] = ConnectionFacts(exchange: k, route: word(d), since: d.since) }
+            if let id = d.pairedID { out[id] = ConnectionFacts(exchange: d.keyExchange, standing: d.quantumStanding, route: word(d), since: d.since) }
         }
     }
     package var stream: Stream?

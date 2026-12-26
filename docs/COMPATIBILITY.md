@@ -338,6 +338,18 @@ device keeps working with Macs from the first public build on, or each says why
   whose window list says `deviceTakes` 1 or more, whole each time: `{}` everything, as each connection starts, `sound` false no
   kind 43, `picture` false no kind 1, each until a message leaves it out. A later field that stops something else goes only to a
   host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
+- The post-quantum identity (kind 66 `identityProof`, QuantumIdentity.swift, docs/post-quantum-plan.md, step 3), once a public build
+  carries it: the hello's and the window list's `pqIdentity`, 1 from a side that proves an ML-DSA-65 key on each connection and reads
+  the other's proof, 0 from one whose system has no ML-DSA (before macOS 26 and iOS 26), left out by every build before. Kind 66, both
+  ways, once a connection, at most 16 KB, JSON `v` 1, `alg` "ML-DSA-65", `key` (the 1952-byte public key) and `sig` (3309 bytes), both
+  base64url: only to a side that said 1 or more, only on a session of a paired key. What is signed never changes under `v` 1: the bytes
+  "sill-pq-identity-v1", "mac" or "device" (the signer's side), 32 bytes of this TLS connection's exporter under the label
+  "EXPORTER-sill-pq-identity-v1" (no context), the signer's P-256 fingerprint, the reader's. Another algorithm or form comes with another
+  `alg` or `v`, which a reader that does not know it takes as no proof, never as a wrong one. The first good proof is pinned beside the
+  P-256 key (`quantumPin`, the SHA-256 of the key, in each side's own record, optional; an older build drops it and enrolls again later);
+  a new pairing clears it, and only after one does a side show another key than before (QuantumKeyPolicy). With a pin, a wrong proof or another key ends the session: the Mac says goodbye "removed" with its words in `message`, the device marks the
+  Mac as one with a new key. A missing proof is never refused, only shown: an older Sill put back on either side stays usable. Kinds 19
+  and 20 are untouched. Nothing about the key exchange itself (KeyExchange, step 2) is on the wire: each side reads its own hellos.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,
@@ -382,7 +394,7 @@ has said which): **a kind that carries something of this device's own, or that a
 Pairing during a session opens both doors at once, and Forget or a removal by the Mac shuts them. `Tests/checks/mac-trust` holds
 the table, and a Mac on loopback that lies.
 
-Kept back from, and not heard from, any other Mac: kinds 34 and 49 (files, and the Sill Folder with them: no listing, no step, no
+Kept back from any other Mac: kind 66 (the proof of this device's post-quantum identity, which names it). Kept back from, and not heard from, any other Mac: kinds 34 and 49 (files, and the Sill Folder with them: no listing, no step, no
 file either way), 46 (the camera, and a Mac's wish for it), 48 (the microphone), 51 (the unlock's password, and its answer); and
 heard from no other, 32 (a Mac's copies, which would replace this device's clipboard). Its kind 16 is read as an unpaired
 session's: `sessionPaired` false, `camera` and `microphone` `unpaired`. So a person's Settings show the words written for a Mac
@@ -401,6 +413,7 @@ What a Mac that is not verified can still make a device do, which is what the pe
 | 22 | end the session, with a reason, and up to 300 characters of its own words as the connect screen's status line | plain text on one line, cleaned, nothing to tap; a reconnect goes to that same key alone; only a paired Mac's `removed` touches a saved Mac |
 | 55, 56, 58 | answer about controllers and dictated line breaks, and send the figures asked for | states and figures, shown; one too large to count with reads "–" |
 | 62 | answer a Connection Test's steps, send padding while one runs | figures held to what can be counted with (`cleaned`), shown; the padding is counted and dropped; nothing without a test the person started; the last result is kept on this device |
+| 66 | send a proof of a post-quantum identity | checked, then judged by which Mac this is: from any but a paired one nothing is pinned, shown or ended |
 | 11, 13 | answer pings, keep the radio awake | nothing is stored |
 
 And what goes to it: what the person picks, presses, types, draws or pastes there with their own hand (also with a game

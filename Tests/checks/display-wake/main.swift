@@ -125,7 +125,8 @@ for raw in 0...255 {
 // 63, the Apps list's dates (#627): not one, the open list's own ask for its sort; the app picked in it is a kind 7.
 // 65, whether a device takes the picture and the sound now (#628): not one, a device says it by itself, above all as
 // its person leaves.
-eq(kinds, 49, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+// 66, the post-quantum identity's proof (branch pqc-identity): not one, each side sends it by itself once a connection.
+eq(kinds, 50, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),

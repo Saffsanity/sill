@@ -7,6 +7,10 @@ iOSClient/FramePace.swift
 iOSClient/FrameCushion.swift
 Sources/StreamProtocol/AddressParser.swift
 Sources/StreamProtocol/Pairing.swift
+Sources/StreamProtocol/QuantumIdentity.swift
+Sources/StreamProtocol/ConnectionDetails.swift
+Sources/StreamProtocol/KeyExchange.swift
+Sources/StreamProtocol/TLSHello.swift
 Sources/StreamProtocol/Remote.swift
 Sources/StreamProtocol/RemoteIdentity.swift
 Sources/StreamProtocol/SafeText.swift

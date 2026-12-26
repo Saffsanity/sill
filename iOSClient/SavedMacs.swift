@@ -64,6 +64,11 @@ struct SavedMac: Codable, Hashable, Identifiable {
     /// it back into `addresses`. Never trusted for being remembered: the dial is pinned to this record's
     /// key, and goes with the record (Forget, a pairing with another key in its place). Optional.
     var rememberedAddresses: [RememberedAddress]?
+    /// The pin of the Mac's post-quantum key (docs/post-quantum-plan.md, step 3; QuantumIdentity): base64url of the SHA-256 of
+    /// its ML-DSA-65 public key, from its first good proof on a session of this record's P-256 key. From then on a wrong proof
+    /// ends the session. A new pairing's record has none, so a Mac whose key was made again pairs again. Optional, so a record
+    /// from before it decodes; an older build drops it.
+    var quantumPin: String?
 
     var id: String { macID }
     var fingerprintData: Data? { Base64URL.decode(fingerprint).flatMap { $0.count == 32 ? $0 : nil } }
@@ -353,6 +358,14 @@ enum SavedMacs {
             next.revoked = true
             return next
         }
+    }
+
+    /// `key` (its fingerprint) pinned as the post-quantum key of `id`: only where there is none yet. Nil when nothing changes.
+    static func pinningQuantum(_ key: Data, on id: String, in list: [SavedMac]) -> [SavedMac]? {
+        guard key.count == 32, let i = list.firstIndex(where: { $0.macID == id }), QuantumIdentity.pin(list[i].quantumPin) == nil else { return nil }
+        var next = list
+        next[i].quantumPin = Base64URL.encode(key)
+        return next
     }
 
     /// `newKey` set on `id` (SavedMac.newKey). Nil when `id` is not saved or is marked already.

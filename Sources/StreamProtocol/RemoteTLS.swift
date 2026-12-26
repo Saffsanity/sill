@@ -156,6 +156,17 @@ public enum RemoteTLS {
         }
     }
 
+    /// A secret only the two ends of this very TLS connection have (the exporter, RFC 8446 §7.5; public in Security since
+    /// macOS 10.14 and iOS 12), `length` bytes for `label`: the same on both ends, another on every other connection. Nil
+    /// before the connection is ready, and on one that is not TLS. What a proof is tied to its connection with
+    /// (QuantumIdentity).
+    public static func exporter(_ connection: NWConnection, label: String, length: Int) -> Data? {
+        guard let m = connection.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata,
+              let secret = label.withCString({ sec_protocol_metadata_create_secret(m.securityProtocolMetadata, strlen($0), $0, length) }) else { return nil }
+        let data = Data(secret as DispatchData)
+        return data.count == length ? data : nil
+    }
+
     /// The OSStatus inside a TLS error (-9808 bad certificate, -9825 the peer refused ours, -9829
     /// no certificate, -9836 not TLS or too old…), for the device's failure copy and the tests.
     public static func status(of error: NWError) -> OSStatus? {

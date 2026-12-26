@@ -180,6 +180,11 @@ public struct Hello: Codable, Sendable, Equatable {
     /// the Mac, and a host before it skips the key. Set after the initializer.
     public var appIcon: String?
 
+    /// 1 from a device that proves a post-quantum identity on each connection and reads the Mac's proof (kind 66,
+    /// QuantumIdentity.swift); 0 from one whose system has no ML-DSA (before iOS 26), which so says it is the system. Nil from
+    /// every device before. A host sends kind 66 only to one that says 1 or more. Set after the initializer.
+    public var pqIdentity: Int?
+
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil,
                 textFocus: Int? = nil) {

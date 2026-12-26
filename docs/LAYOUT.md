@@ -81,7 +81,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   what its own ready connection agreed on, `keyExchange(of:dialed:)`), `KeyExchange.swift` (step 2: whether a
   connection is quantum-safe, only from its two hellos, and the line either side shows for it, "Quantum-safe
   connection" or what it needs; pure, `tls-hello`), `ConnectionDetails.swift` (that line's symbol and the card a tap on
-  it opens, in words: `ConnectionFacts` in, the two sides, the sentences and the rows out; pure, `tls-hello`), `Pairing.swift` (`PairingCode`, `PairingProof`,
+  it opens, in words: `ConnectionFacts` in, the two sides, the sentences and the rows out, the identity's among them; pure, `tls-hello`, `quantum-identity`), `QuantumIdentity.swift` (step 3: kind 66
+  `IdentityProof`, what is signed, what a proof changes with and without a pin, where a session stands; pure) and
+  `QuantumKeys.swift` (the ML-DSA-65 key, in the Secure Enclave or software, used only once the store gives it back; `QuantumKeyPolicy`: a
+  connection makes one only where there never was one, and one that cannot be used is replaced only as a person pairs), both checked by `quantum-identity`, `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
   `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
@@ -756,7 +759,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (who may use which door; pure), `RefusalSummary` (one refusal line a minute),
   `HostIdentity` (the `IdentityStore` protocol, `MemoryIdentityStore`, the TEST
   ONLY `FileIdentityStore`, `PairedDevice`, the lock-protected trust snapshot
-  the door reads on the network queue), `KeychainIdentityStore` (Sill.app's),
+  the door reads on the network queue), `QuantumDesk` (docs/post-quantum-plan.md, step 3: this Mac's
+  proof on each paired session, its verdict on the device's, and a new key as a person pairs where this Mac's cannot be used), `KeychainIdentityStore` (Sill.app's),
   `PairingWindow` (pure), `RemoteServer` (the remote door), `Reachability`,
   `AddressList` (pure) and `RouterAddress` (read-only NAT-PMP/PCP),
   `RemoteAccess` (main actor; ties them together, signs kind 18; owns
@@ -1563,7 +1567,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hellos and times them, dials it with RemoteTLS's client as the device does and with `openssl
   s_client` (3.5 or later, when there is one) offering other groups, and times CryptoKit's
   ML-KEM-768 beside X25519; `live.py OUT [N]` runs it against one synthetic test host (under a
-  minute) and checks the host's own "key exchange" lines against the wire. `Scripts/desktop-check/live.py OUT` (TEST ONLY; docs/virtual-desktop-plan.md): the Desktop's
+  minute) and checks the host's own "key exchange" lines against the wire. `Scripts/identity-check/` (TEST ONLY;
+  docs/post-quantum-plan.md, step 3): `gate.swift` (`build.sh`: with StreamProtocol, into `.build/identity-check/gate`) is
+  the devices of a synthetic host that prove themselves, wrongly, twice, or not at all; `live.py OUT` runs it and reads the
+  host's trust list and log; `device.swift` (`old.sh COMMIT OUT`: with that commit's StreamProtocol) is a device of any version and
+  `matrix.py OUT BIN` every version of the Mac against every version of the device, over time, over the roads and with a side whose
+  system has no hybrid. `Scripts/desktop-check/live.py OUT` (TEST ONLY; docs/virtual-desktop-plan.md): the Desktop's
   stops on a test host (SILL_TEST_DISPLAYS: steps, taps, rates, the lock, the span), and from phase 2b the Virtual
   Desktop on five more (SILL_TEST_VIRTUAL_DESKTOP, said and never made: the stop, a step onto it at the device's space, its
   turn followed in place as the probes measured a display, its grace, locked and off console, the span; a paired
@@ -2351,7 +2360,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   string of away from home and the link on the device, which callout shows (60 fps first where High Frame Rate
   Away made the stream fast),
   and `LinkLine`, the stream screen's line over time; pure,
-  `Tests/checks/away-copy`; pbxproj A801/F801). Remote access: `DeviceIdentity`
+  `Tests/checks/away-copy`; pbxproj A801/F801). Remote access: `DeviceQuantumIdentity` (this device's
+  ML-DSA-65 key in its Keychain, AFFE/FFFE) and `StreamClient+QuantumIdentity` (its proof on each connection and its verdict on the
+  Mac's, AFFD/FFFD), `DeviceIdentity`
   (the device key in the Keychain, carrying out `DeviceKeyPolicy`),
   `Names` (pure: `CustomDeviceName`, this device's own name, #199's `Sill.customDeviceName`, sent only on a
   session pinned to a saved Mac's key; and `MacTitles`, this device's names for its saved Macs,

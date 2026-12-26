@@ -694,7 +694,6 @@ struct HostSettingsPanel: View {
 
     /// What the header's line and its card say about this connection; nil where its hellos were not read.
     private var connectionDetails: ConnectionDetails? {
-        guard let exchange = client.keyExchange else { return nil }
         var system = KeyExchange.thisSystem, pairedAt = client.provenMacID.flatMap(client.savedMac)?.pairedAt
         #if DEBUG
         if let mock = UserDefaults.standard.string(forKey: "SillMockKeyExchange") {
@@ -702,12 +701,12 @@ struct HostSettingsPanel: View {
             pairedAt = pairedAt ?? MockCatalog.pairedAt
         }
         #endif
-        let facts = ConnectionFacts(exchange: exchange, route: remoteRoute?.phrase ?? client.route?.word, since: client.connectedAt, pairedAt: pairedAt)
+        let facts = ConnectionFacts(exchange: client.keyExchange, standing: client.quantumStanding, route: remoteRoute?.phrase ?? client.route?.word, since: client.connectedAt, pairedAt: pairedAt)
         return ConnectionDetails(facts, side: .device(mac: mac, device: device), ownSystem: system, now: Date())
     }
 
-    /// Whether this connection is quantum-safe, and what it needs when it is not (KeyExchange, docs/post-quantum-plan.md, step
-    /// 2): a line under the readout, which a tap opens. Its 44 pt lie over the lines beside it, which take no tap.
+    /// Whether this connection is quantum-safe, and what it needs when it is not, and the Mac's identity (docs/post-quantum-plan.md, steps
+    /// 2 and 3): a line under the readout, which a tap opens. Its 44 pt lie over the lines beside it, which take no tap.
     private func connectionLine(_ details: ConnectionDetails) -> some View {
         Button {
             client.noteAction()
@@ -723,7 +722,7 @@ struct HostSettingsPanel: View {
         .padding(.trailing, -12)
         .font(.footnote)
         .foregroundStyle(Palette.muted)
-        .accessibilityLabel(details.line)
+        .accessibilityLabel(details.spoken)
         .accessibilityHint(ConnectionDetails.hint)
         .accessibilityFocused($headerFocus, equals: .connection)
     }

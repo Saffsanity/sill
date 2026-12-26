@@ -152,6 +152,15 @@ final class StreamClient: ObservableObject {
     /// session's (`macTrustChanged`); nil between sessions, on a plain connection and where the hellos were not read. Never
     /// acted on.
     @Published var keyExchange: KeyExchange?
+    /// Whether the session's Mac proved its post-quantum identity on this connection (StreamClient+QuantumIdentity; step 3).
+    @Published var quantumStanding = QuantumIdentity.Standing.none
+    /// The connection this device's own proof and wait are for, and the one whose Mac's proof was judged (main thread); the one
+    /// whose Mac's proof came (the network queue).
+    weak var quantumAsked: NWConnection?
+    /// Whether that connection's Mac says it proves an identity.
+    var quantumTakes = false
+    weak var quantumJudged: NWConnection?
+    weak var quantumHeard: NWConnection?
 
     // Remote access (StreamClient+Remote.swift). Published on main; the DEBUG harness seeds them.
     /// The Macs this device paired with (SavedMacs), persisted in `SavedMacs.defaultsKey`.
@@ -3089,6 +3098,8 @@ final class StreamClient: ObservableObject {
         hello.soundRests = AudioRest.generation
         // Keyboard for Text Fields: this device takes kind 64, whatever its own switch says (TextFocusAsk).
         hello.textFocus = TextFocus.generation
+        // Its post-quantum identity (kind 66): 1 from iOS 26 on, 0 before, where iOS has no ML-DSA.
+        hello.pqIdentity = QuantumIdentity.said
         return hello
     }()
 
@@ -3765,7 +3776,7 @@ final class StreamClient: ObservableObject {
         #endif
         queue.async {
             self.startMeasuring(c, remote: false)
-            for m in kept { self.handle(m.header, m.payload) }
+            for m in kept { self.handle(m.header, m.payload, from: c) }
             self.startReading(c)
         }
         // The Mac keeps a frame rate per connection: this one's viewport is the first thing the new
@@ -5717,14 +5728,14 @@ final class StreamClient: ObservableObject {
     /// Mac has read everything sent there; the network connection brings all the rest.
     private func deliver(_ header: StreamHeader, _ data: Data, from c: NWConnection) {
         if c === connection {
-            handle(header, data)
+            handle(header, data, from: c)
         } else if header.kind == .pong, let released = link.fenceReturned(data, on: c) {
             fenceEnded(c, released, why: "the Mac has read all the direct connection carried")
         }
     }
 
-    /// On the network queue.
-    private func handle(_ header: StreamHeader, _ data: Data) {
+    /// On the network queue; `c` is the connection it came on (the session's, a moment ago: a move may take it over meanwhile).
+    private func handle(_ header: StreamHeader, _ data: Data, from c: NWConnection) {
         receivedBytes += Int64(StreamMessage.headerLength + data.count)
         // What only a Mac this device paired with may say (its files, its copies, its wish for the camera…) is dropped
         // here from any other, whatever it says of itself (MacTrust.into).
@@ -5778,6 +5789,8 @@ final class StreamClient: ObservableObject {
             // pause, a flushed layer, a locked Mac's blank): docs/recording-plan.md, rule 5.
             recordingTap?.frame(data, stamp: header.timestamp, isKeyframe: header.isKeyframe, arrival: arrival)
             onFrame?(data, header.isKeyframe, header.timestamp)
+        case .identityProof:
+            quantumProofArrived(data, on: c)
         case .windowList:
             guard let list = Wire.decode(WindowList.self, from: data) else { return }
             let from = connection
@@ -5820,6 +5833,7 @@ final class StreamClient: ObservableObject {
                 self.updateStatsAsk()
                 self.hostTakes = list.deviceTakes
                 self.updateTakes()
+                self.quantumListed(list.pqIdentity, on: from)
                 self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
                 if self.hostGestures != list.gestures { self.hostGestures = list.gestures }

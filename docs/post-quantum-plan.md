@@ -290,6 +290,49 @@ when both run macOS 26 and iOS 26 or later", only once step 1 has shown it.
 
 ### Step 3: a post-quantum identity beside P-256
 
+**Built (2026-12-25, branch `pqc-identity`).** As written here, with what the work settled:
+
+- **Kind 66**, `identityProof` (57 and 59 had been held; 66 was the lowest nobody ever had). `pqIdentity` in the hello and the
+  window list says 1, or 0 on a system without ML-DSA, so an older system says plainly that it is the system.
+- **The binding is the TLS exporter**, `sec_protocol_metadata_create_secret`, public since macOS 10.14 and iOS 12. Measured on
+  loopback on macOS 27.3: the same 32 bytes at both ends of a session, others on every other session and for every other label.
+  A proof passed on by somebody in the middle who holds both P-256 keys does not hold on the second connection.
+- **The Secure Enclave holds the key where it can.** SecureEnclave.MLDSA65 works on this Mac (12 ms a signature; software 0.95 ms,
+  a check 0.80 ms, in unoptimised code). The key is tried once before it is kept; where the Enclave refuses, or has none, and in a
+  store that a restore could carry to another machine (the login keychain of a development build), it is a software seed. Which
+  iPhones and iPads have it: still not measured; each says so in its log.
+- **When each side sends.** The Mac on a paired device's hello; the device at the first window list, not right after its hello, since
+  only the list says that the Mac takes it. Neither waits for the other, and the session waits for neither. A proof goes straight to the
+  connection it was made for, never into what waits for a move (SessionLink.sendProof): on the next connection it would be a wrong one.
+- **A lost key** (Noah, 2026-12-26: yes to "When a person pairs again and the device's stored newer key can no longer be used, may Sill
+  make a new one?"; the rule is `QuantumKeyPolicy`, the same on both sides).
+  - *A connection* makes a key only where there never was one, used only once the store gives it back (#140). Any other key it cannot use is
+    left as it is and nothing is proved that time; the other side serves it and says that the newer key was not shown.
+  - *A pairing a person made* (a code or a QR code; on the device also its tap that pairs over the cable), once it has succeeded, puts a new
+    key in the place of one that **cannot be used**: the Secure Enclave refuses it, the record is damaged, or it is gone while a note says
+    that there was one. Kept even then: one that works, one of a form this build does not know (a later Sill's), one the store cannot read
+    just now.
+  - "Refuses" is a signature that fails, not a key that fails to open: measured on macOS 27.3, the Enclave opens a sealed key it cannot use
+    and only the signature fails (CryptoTokenKit -3, the same code for every reason). So a refusal is believed only when the same Enclave has
+    just made another key and signed with it, and refuses the old one a second time. A busy or locked Enclave refuses everything.
+  - The note is the fingerprint of the P-256 key it was made beside: on the Mac an item of its own beside the key, on the device in its
+    settings, outside the Keychain. With another P-256 key the side is somebody new whose newer key nobody knows, so the note counts for nothing.
+  - What follows: every other Mac that knew the device's old key ends the next session with "This device has a new key since it paired with
+    ‹Mac›. Tap it to pair again.", and every other device that knew the Mac's says "‹Mac› has a new key since this iPhone paired. Tap it to
+    pair again." Pairing once more clears the pin on both sides, over the cable too. Away from home a tap connects and never pairs, so both
+    end there with "Pair it again from Sill’s Settings on the Mac."
+  - A Mac's key is not made anew by a pairing over the cable: that one needs nobody at the Mac.
+- **A wrong proof** on the Mac ends that one connection (goodbye "removed", with the words "This device has a new key since it paired with
+  ‹Mac›. Tap it to pair again."), not the device's others, and the device stays on the list:
+  the real one may be connected at the same time. On the device, it is as when a Mac answers with a new P-256 key ("‹Mac› has a new key
+  since this iPhone paired. Tap it to pair again."). Without a pin, a wrong proof changes nothing.
+- **Shown** where step 2's line is: "Quantum-safe connection and identity" once both hold (these words are new: the plan had none), and
+  "‹name› didn’t show its newer key this time" ten seconds into a session whose peer has a pin and sent no proof (Noah, 2026-12-25;
+  it was "didn’t prove its new identity", which sounds like a fault where an older Sill can be all it is). The shield in front is
+  filled, the lattice's seven points joined and the other side's edge drawn only once the identity is proved. The card also tells an
+  older Sill ("has no newer key of its own yet") from a proof still to come ("hasn’t proved its newer key on this connection yet").
+- **Not here:** the QR link's `q=`, kind 18's `pqSig`, lanes. None is needed for the rest.
+
 **What.** Each Mac and each device on OS 26+ gets an **ML-DSA-65** key (seed, 32 bytes) in the Keychain
 next to its P-256 key, under the same protection (Mac: the data-protection keychain,
 `AfterFirstUnlockThisDeviceOnly`, KeychainIdentityStore; device: `WhenUnlockedThisDeviceOnly`, never
@@ -323,8 +366,8 @@ field in the Mac's trust list (`TrustedDevice`, HostIdentity.swift) and the devi
   would need `v` 2). Optional, later: the QR link gains `q=<ML-DSA fingerprint>` (PairLink ignores
   unknown parameters), so a device scanning it pins the Mac's ML-DSA key from the screen itself.
 - **Once pinned:** a proof that's present but wrong is always refused (the goodbye "removed" path).
-  A **missing** proof from a peer that has a pin is logged and shown ("‹Mac› didn't prove its new
-  identity") but not refused until step 6. That keeps an older Sill for Mac, reinstalled by hand, usable.
+  A **missing** proof from a peer that has a pin is logged and shown ("‹Mac› didn't show its newer
+  key this time") but not refused until step 6. That keeps an older Sill for Mac, reinstalled by hand, usable.
 
 **Kind 18.** `SignedMacInfo` gains an optional `pqSig` (ML-DSA over the same `info` bytes) once a device
 stores or forwards it outside a pinned session; until then it rides the session's proof. Not needed in 0.8.
@@ -337,7 +380,8 @@ the main session's exporter. That's decided in whichever of the two lands second
 **An older peer** sees nothing: no `pqIdentity` in its hello or list, so no kind ‹n›; a 1.0 reader skips
 unknown kinds anyway.
 **Test on real devices.** Enrollment of an already-paired iPhone and iPad without pairing again; a second
-connection proving against the pin; a device restored from a backup (no key: pairs again, as today);
+connection proving against the pin; a device restored from a backup (no key: pairs again, as today; the same device erased first may get
+its P-256 key back and a newer key its Enclave refuses: it pairs again and makes another);
 the Mac's trust list after Remove; a Mac on 15 with a device on 26 (nothing sent); the time from dial to
 first picture, before and after.
 
@@ -359,6 +403,11 @@ wrong; with it off: nothing. **Test on real devices:** the refusal's words on an
 exists; the switch on with a 26+ pair changes nothing.
 
 ### Step 5: the update key (Sill for Mac only, independent, can go first)
+
+**Written (2026-12-25, branch `pqc-update-key`, from main, on its own), and inert: no key was made.** The design as built is
+docs/one-click-update-plan.md's last section there. Two things differ from the text below. A stop gets no post-quantum file: a stop
+only ever refuses, one that does not check out refuses too, and whoever could forge one could delete the genuine one. Nightlies get
+none either: their key is GitHub's to use, and a second one held in the same place would guard against nothing the first does not.
 
 **What.** A second release key, **ML-DSA-65**, made by Noah on his Mac (macOS 27.2 has CryptoKit's
 MLDSA65) with the signer (Scripts/sign-update.sh `--new-pq-key`), its seed kept like the Ed25519 key:
@@ -456,6 +505,8 @@ Items 1 to 5 were measured by step 1 on 2026-12-20 (macOS 27.2.1, loopback); the
    0.74 ms against 0.68 ms; CryptoKit's ML-KEM-768 work is about 0.2 ms per handshake for both ends.
    The observer adds 0.07 ms (6.16 against 6.23 ms) and nothing to a 32 MB transfer.
 6. Secure Enclave ML-DSA/ML-KEM: which Macs (T2 Intel on macOS 26) and which iPhones and iPads support it.
+   **ML-DSA-65: yes on this M-series Mac** (step 3's check, 2026-12-25); the others not measured, and none is needed: the key is then
+   a software one.
 7. Whether Developer ID code signing will carry a post-quantum signature that the updater can check (2.4).
 8. What `tls_ciphersuite_group_ats_fcp_v2_1` (macOS 26.5) changes.
 9. When a quantum computer able to do this will exist: nobody knows; public estimates run from about

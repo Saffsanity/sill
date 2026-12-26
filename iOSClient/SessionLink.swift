@@ -234,6 +234,15 @@ final class SessionLink {
         if current != nil, Self.isInput(data) { inputs += 1 }
     }
 
+    /// The proof of this device's post-quantum identity (kind 66, StreamClient+QuantumIdentity), straight to the connection it was
+    /// made for, as the hello goes: never kept in `waiting`, for what waits goes out on the session's next connection, where the
+    /// proof is a wrong one. Only to a proven Mac, as everything of this device's own.
+    func sendProof(_ data: Data, on c: NWConnection) {
+        lock.lock(); defer { lock.unlock() }
+        guard MacTrust.sends(data.first, proven: provenOn.contains { $0 === c }) else { return }
+        c.send(content: data, completion: .contentProcessed { _ in })
+    }
+
     /// A game controller's message (kind 55, GamepadLink) with input's priority: handed to the session's connection at
     /// once, only while no fence or hold stands, and never kept in `waiting`: a newer state replaces it, so it waits
     /// aside in GamepadLink instead. `taken` runs once the connection took it (or failed with it). False: nothing was

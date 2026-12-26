@@ -300,7 +300,7 @@ struct DevicesPane: View {
 /// One paired device: its name (double-click to rename: Return saves, Esc cancels), how it paired,
 /// when and how it last connected (at home or from away), while it is connected whether its connection is
 /// quantum-safe (ConnectionLine; a click opens the card that says what protects it, ConnectionCard;
-/// docs/post-quantum-plan.md, step 2), and Remove, with no confirmation since it only takes access away.
+/// docs/post-quantum-plan.md, steps 2 and 3), and Remove, with no confirmation since it only takes access away.
 struct PairedDeviceRow: View {
     let device: PairedDeviceSummary
     let now: Date?
@@ -344,7 +344,7 @@ struct PairedDeviceRow: View {
                 .buttonStyle(.plain)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(details.line)
+                .accessibilityLabel(details.spoken)
                 .accessibilityHint(ConnectionDetails.hint)
                 .popover(isPresented: $showsConnection, arrowEdge: .bottom) {
                     ConnectionCard(details: details, corner: 0)
