@@ -1994,7 +1994,7 @@ struct ConnectScreen: View {
                   action: { client.connect(to: mac) }) {
             ZStack {
                 RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.iconFallback)
-                Image(systemName: "desktopcomputer")
+                Image(systemName: client.macSymbol(mac))
                     .font(.system(size: 16))
                     .foregroundStyle(.white)
             }
@@ -2048,7 +2048,7 @@ struct ConnectScreen: View {
                                 .resizable()
                                 .scaledToFill()
                         } else {
-                            Image(systemName: "desktopcomputer")
+                            Image(systemName: client.macSymbol(mac))
                                 .font(.system(size: 24))
                                 .foregroundStyle(.white.opacity(0.85))
                         }
