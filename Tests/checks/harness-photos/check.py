@@ -78,6 +78,28 @@ p.devices = lambda: [dict(d, state="Booted") for d in ours if d["udid"] == "ipho
 ok("its own booted simulator is no other", p.others_booted("iphone") == [])
 
 
+# The shared source folder, from one commit to another of the same second.
+with tempfile.TemporaryDirectory() as t:
+    def tree(name, files):
+        for f, text in files.items():
+            path = os.path.join(t, name, f)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, "w").write(text)
+            os.utime(path, (1_700_000_000, 1_700_000_000))
+        return os.path.join(t, name)
+    src = os.path.join(t, "src")
+    os.makedirs(src)
+    p.lay(tree("one", {"same.swift": "a", "in/other.swift": "one", "gone.swift": "g"}), src)
+    for f in ("same.swift", "in/other.swift"):
+        os.utime(os.path.join(src, f), (1_700_000_000, 1_700_000_000))
+    p.lay(tree("two", {"same.swift": "a", "in/other.swift": "two", "new.swift": "n"}), src)
+    date = lambda f: os.path.getmtime(os.path.join(src, f))
+    ok("the next commit's tree: its files and no others", sorted(os.path.relpath(os.path.join(d, f), src) for d, _, fs in os.walk(src) for f in fs)
+       == ["in/other.swift", "new.swift", "same.swift"] and open(os.path.join(src, "in/other.swift")).read() == "two")
+    ok("a changed file has a new date, also between two commits of the same second", date("in/other.swift") > 1_700_000_000)
+    ok("an unchanged one keeps its own", date("same.swift") == 1_700_000_000)
+
+
 # The cases.
 def read(text, device):
     with tempfile.NamedTemporaryFile("w", suffix=".cases") as f:
