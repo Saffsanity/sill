@@ -15,3 +15,8 @@ device already, name both, or are no sentence for people.
 becomes a second %@. Its translations keep their meaning and their state; "iOS" in them becomes %2$@ and the Mac's name
 %1$@. At the merge the conflict in `PictureInPicturePolicy.swift` is settled as one `String(localized:)` with the system's
 name in a `let` before it. Stats for Nerds' figures are in no catalog.
+
+**Verified (2026-12-26).** picture-in-picture 385 of 385 and stats-for-nerds 313 of 313, the mutants of the old words
+caught in both; device-words 4 of 4 rules, 16 of 16 mutants; the three changed files typecheck, Debug and Release.
+The take-over above was tried on a throwaway merge into languages-2 at bc1b01f8: its `localization` holds 18 of 18 rules,
+`device-words` 4 of 4. **Not verified.** No photo of Settings or of Stats for Nerds on an iPad.
