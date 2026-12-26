@@ -4,6 +4,12 @@
     "NSAudioCaptureUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill schaltet die Lautsprecher dieses Mac stumm, solange sein Bildschirm dunkel ist und „Auch die Lautsprecher dieses Mac stummschalten“ an ist. Nichts wird aufgenommen oder gesichert."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -33,6 +39,12 @@
     "NSHumanReadableCopyright" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill ist kostenlos und Open Source."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -62,6 +74,12 @@
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill macht diesen Mac für dein iPhone und iPad im selben Netzwerk sichtbar, damit sie seine Fenster streamen können."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
@@ -91,6 +109,12 @@
     "NSRemovableVolumesUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill führt die Apps auf deinen externen Laufwerken in der App-Liste auf deinem iPhone und iPad auf und sichert die Dateien, die sie senden, im gewählten Ordner, wenn er auf einem dieser Laufwerke liegt."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",

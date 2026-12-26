@@ -647,6 +647,7 @@
 				ja,
 				"zh-Hans",
 				"zh-Hant",
+				de,
 			);
 			mainGroup = A1000001000000000000C001;
 			packageReferences = (
