@@ -1,0 +1,169 @@
+# The ways out of the input’s way where nothing is lost, each with why (scan.py). "@ file @ function", then a line each:
+# the way out as the source has it, two spaces, ## and why; "2× " in front where it stands there twice.
+
+@ StreamServer.swift @ private func receiveLoop(
+guard let self else { return }  ## the server is gone
+if isComplete || error != nil { c.cancel() } | return  ## the connection ended
+c.cancel() | return  ## an oversized message, said in its own line, and the connection closed
+self.receiveLoop(client) | return  ## a revoked device: what it may not do is counted above, in.revoked
+if client.filesQueued > Self.fileBacklog { client.readPaused = true; return }  ## handed on; the next message waits until the files are written
+if header.payloadLength == 0 { deliver(Data()); return }  ## handed on
+
+@ StreamCoordinator.swift @ private func handle(
+} | return  ## a revoked device: counted in the branch above, in.revoked, or let go of what it held
+if let pen { deliver(pen: pen, in: .null, from: sender) } | return  ## let go of what it held, all the lock lets through
+if await startOnVirtualDesktop(ObjectIdentifier(connection)) { return }  ## done
+guard !synthetic || catalog.testDisplays != nil else { return }  ## TEST ONLY: a test pattern has no next display
+if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }  ## done
+deliver(event, in: .null, from: device) | return  ## delivered: the up of what the Mac has down
+deliver(pen: pen, in: .null, from: device) | return  ## delivered: what lets the pen go
+keyframeRequestDrops.count("keyframes") | return  ## not input; a line a minute
+print("Test keyframes: ignored a keyframe request from \(deviceName(connection)) (\(keyframeRequestsToIgnore) more to ignore).") | return  ## TEST ONLY, not input
+guard active != .none, let encoder else { return }  ## not input: a keyframe asked with nothing streaming
+refuseViewport("it does not decode as a viewport", from: connection) | return  ## not input; its own line
+refuseViewport(why, from: connection) | return  ## not input; its own line
+viewportSizeChangedWhileSwitching = viewportSizeChangedWhileSwitching || panelChanged | return  ## not input: taken when the switch is over
+guard let remote, case .home(let origin, let peer)? = routes[id], [.loopback, .lan, .direct].contains(origin) else { return }  ## not input: a pairing code asked from where none is shown
+if server.homeTLS, peer.map({ remote.isPaired($0.fingerprint) }) ?? true { return }  ## not input: a paired device asks for no code
+if let last = lastPairingWanted[id], now - last < 30 { return }  ## not input: a code asked twice in 30 s
+guard let change = Wire.decode(HostSettingsChange.self, from: message.payload) else { return }  ## not input: settings that do not decode
+server.send(settingsMessage(settingsState(for: id, answering: change.token)), to: connection) | return  ## not input: answered with the settings as they stand, and its own line
+guard let r = Wire.decode(FetchMenu.self, from: message.payload) else { return }  ## not input: a menu to show, whose device asks again
+guard let ask = AppDatesAsk.read(message.payload), !lockReading.locked, !arrived.locked else { return }  ## not input: the Apps list’s dates
+
+@ StreamCoordinator.swift @ private func dictatedBreak(
+for event in b.events { deliver(event, in: rect, from: device) } | return  ## delivered
+
+@ StreamCoordinator.swift @ private func refusedWhileLocked(
+default: | break  ## counted at its top, in.locked or lock.refused
+
+@ StreamCoordinator.swift @ private func deliver(_ event: InputEvent
+if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }  ## held until the app is in front, then releaseHeldInput
+
+@ StreamCoordinator.swift @ private func deliver(pen: PenInput
+if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.pen(pen, rect, device)); return }  ## held until the app is in front, then releaseHeldInput
+
+@ StreamCoordinator.swift @ private func releaseHeldInput(
+2× else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") } | continue  ## counted there
+
+@ StreamCoordinator.swift @ private func raiseIfInteracting(
+guard !switching, case .window(let id) = active else { return }  ## nothing to bring forward: the Desktop, or a switch under way; the input goes on
+case .pointer(let action, _, _): guard action == .leftDown || action == .rightDown else { return }; needsFocus = true  ## a move or an up brings nothing forward; it goes on
+case .scrollGesture(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false  ## brings nothing forward; it goes on
+case .magnify(let phase, _, _, _), .rotate(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false  ## brings nothing forward; it goes on
+case .key(_, let down, _): guard down else { return }; needsFocus = true  ## an up brings nothing forward; it goes on
+case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.needsFocus) == true else { return }; needsFocus = true  ## the key is macOS’s own; it goes on
+if case .pointer = event { LostInputs.count(.forwardUnlooked, from: device) } | return  ## a burst’s later keys and scroll ticks, which go on; a click is counted there, win.forwardUnlooked
+if !staged, isAway(id), let w = catalog.window(id: id) { comesBack(w, at: now); return }  ## comesBack: held until its Space is back, or counted as in.away
+guard notActive || covered else { return }  ## in front already
+if active && onTop { came = true; break }  ## it came forward
+
+@ StreamCoordinator.swift @ private func queueGesture(
+guard gestureDrain == nil else { return }  ## queued: the drain under way takes it
+guard let self else { return }  ## Sill is going
+
+@ StreamCoordinator.swift @ private func performGesture(
+guard !shuttingDown else { return }  ## Sill is going
+heldInput.append(.chord(keyCode: keyCode, flags: flags, device: id)) | return  ## held behind the input before it
+
+@ StreamCoordinator.swift @ private func tookTouches(
+guard let fingers = frame.touches else { return }  ## a message that only says the device’s Touch Mode
+
+@ InputInjector.swift @ private func post(_ event: CGEvent)
+event.post(tap: .cghidEventTap) | return true  ## posted
+
+@ InputInjector.swift @ private func type(
+post([KeyStroke(virtualKey: event.virtualKey, down: event.down, flags: event.flags)]) | continue  ## posted
+
+@ InputInjector.swift @ func typeUnlock(
+return count  ## posted
+
+@ InputInjector.swift @ private func post(_ strokes: [KeyStroke]
+guard let check else { continue }  ## posted; no check of its up is due
+if !dryRun { checkKeyModifiersLeft(check.id, key: stroke.virtualKey); continue }  ## posted
+
+@ InputInjector.swift @ func chord(
+guard posted else { return }  ## a dry run, counted by post, in.dry
+
+@ InputInjector.swift @ private func remindAboutAccessibilityIfNeeded(
+guard !AXIsProcessTrusted() else { return }  ## Accessibility is on: nothing is lost
+guard now - Self.lastReminder > 30 else { return }  ## counted just above; its line every 30 s
+
+@ NativeTouchPolicy.swift @ mutating func took(_ fingers: [TouchFrame.Finger]
+if !off { lose(.touchSame, session) } | return []  ## counted just above, touch.same or touch.outside
+return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : [])  ## reported
+
+@ NativeTouchPolicy.swift @ mutating func bar(
+return back  ## the caller counts why (touch.covered, touch.held, in.away, disp.heldPress)
+
+@ NativeTouchPolicy.swift @ mutating func tick(
+guard !down.isEmpty, now - heardAt >= NativeTouch.silence else { return [] }  ## no finger down, or heard lately
+return takeBack() + [.line("Native Touch: a device went quiet with a finger down, so the touch was taken back.")]  ## its own line, and touch.takenBack
+
+@ NativeTouchPolicy.swift @ private mutating func takeBack(
+guard !down.isEmpty else { return [] }  ## no finger was down
+let held = down.values.sorted { $0.id < $1.id }.map { r in var r = r; r.state = .cancelled; return r }  ## the closure’s own value
+return [.report(held), .report(held.map(lifted))]  ## counted at its top, touch.takenBack
+
+@ VirtualTouchscreen.swift @ func report(
+case .unable: return  ## a build that can make none has none ready, so nothing is reported to it
+
+@ VirtualPads.swift @ func report(
+case .unable: return  ## a build that can make none has none ready, so nothing is reported to it
+
+@ InputOverlay.swift @ strokes.onGesture = {
+guard let self else { return }  ## the view is gone
+
+@ InputOverlay.swift @ @objc private func handleLongPress(
+default: break  ## a state that says nothing
+
+@ InputOverlay.swift @ @objc private func handlePan(
+guard fingerScroll else { return }  ## the picture’s own: a pinch, or a pan of the zoomed picture
+
+@ InputOverlay.swift @ private func nativeTouch(
+case .moved: break  ## goes on below
+guard strokeIsNative else { return false }  ## Direct Touch’s stroke, which goes on; its beginning said why (nativeTouchBegins)
+guard let self else { timer.invalidate(); return }  ## the view is gone
+} | return true  ## sent
+
+@ InputOverlay.swift @ func scroll(_ state:
+guard scrollGestureOpen else { return }  ## a wheel opened no gesture, or its beginning said why
+
+@ InputOverlay.swift @ private func scrolled(
+guard dx != 0 || dy != 0, let p = normalized(location, clamped: true) else { return }  ## it has not moved
+
+@ InputOverlay.swift @ override func gestureRecognizerShouldBegin(
+return !scrollGestureOpen  ## said just above
+return mine && !scrollGestureOpen  ## said just above; one that is not mine zooms nothing under Zoom Picture, as set
+return super.gestureRecognizerShouldBegin(gestureRecognizer)  ## UIKit’s own
+
+@ InputOverlay.swift @ private func pencilDown(
+guard penStrokes.touchBegan(penMode: pen.asPen(), at: time) == .pen else { return false }  ## the Pencil is the mouse: pointerBegan goes on
+setOwnPointer(CGPoint(x: reading.x, y: reading.y), .pencil) | return true  ## sent
+
+@ InputOverlay.swift @ private func pointerBegan(
+if touch.type == .pencil, pencilDown(reading(of: touch, clamped: false), at: touch.timestamp) { return }  ## sent as a pen
+
+@ TrackpadView.swift @ @objc private func handleLongPress(
+guard dragging else { return }  ## the hold never began, which its beginning said
+default: | break  ## a state that says nothing
+
+@ TrackpadView.swift @ private func sendPadPinch(
+guard !pinchStroke.macSteps.isEmpty else { return }  ## nothing to send
+return (Double(cursor.x), Double(cursor.y))  ## the closure’s own value
+
+@ StreamClient.swift @ private func sendInput(
+default: break  ## every other input: goes on
+guard let self else { return }  ## the client is gone
+self.send(.input, Wire.encode(event)) | return  ## sent
+
+@ StreamClient.swift @ func sendGesture(
+guard let self else { return }  ## the client is gone
+} | return true  ## sent
+
+@ StreamClient.swift @ private func sendTouches(
+guard let self else { return }  ## the client is gone
+
+@ SessionLink.swift @ func send(
+guard mayGoLocked(data) else { return }  ## its own line in a Debug build, "trust: …"
+if Self.isInput(data) { inputs += 1 } | return  ## kept, in order, until the fence or the hold is over

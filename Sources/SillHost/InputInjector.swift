@@ -128,7 +128,7 @@ final class InputInjector {
             }
             pointer(action, at: point(x, y, in: rect), from: device)
         case .scroll(let x, let y, let dx, let dy):
-            scroll(at: point(x, y, in: rect), dx: dx * rect.width, dy: dy * rect.height)
+            scroll(at: point(x, y, in: rect), dx: dx * rect.width, dy: dy * rect.height, from: device)
         case .text(let string):
             type(string, from: device)
         case .scrollGesture(let phase, let x, let y, let reversed):
@@ -136,9 +136,9 @@ final class InputInjector {
         case .key(let hidUsage, let down, let modifiers):
             key(hidUsage: hidUsage, down: down, modifiers: modifiers, from: device)
         case .magnify(let phase, let x, let y, let amount):
-            pinch(.magnify, phase, at: point(x, y, in: rect), value: amount)
+            pinch(.magnify, phase, at: point(x, y, in: rect), value: amount, from: device)
         case .rotate(let phase, let x, let y, let degrees):
-            pinch(.rotate, phase, at: point(x, y, in: rect), value: degrees)
+            pinch(.rotate, phase, at: point(x, y, in: rect), value: degrees, from: device)
         case .inputSource(let language):
             switchInputSource(language)
         case .specialKey(let name, let modifiers):
@@ -310,9 +310,11 @@ final class InputInjector {
 
     /// One event of a device's pinch or turn: the pointer under it first when it begins, then its gesture
     /// event, every event of one gesture where it began (PinchGestures).
-    private func pinch(_ kind: PinchGestures.Kind, _ phase: PinchPhase, at location: CGPoint, value: Double) {
+    private func pinch(_ kind: PinchGestures.Kind, _ phase: PinchPhase, at location: CGPoint, value: Double, from device: KeyStrokes.Device) {
         Stats.shared.bump("in.pinchPhase")
         let step = pinches.apply(kind, phase, value: value, at: location, pointer: pointerNow())
+        // Nothing open takes it (PinchGestures.idleTimeout ended it, or its began never came), or it is no number.
+        if step == .nothing { LostInputs.count(value.isFinite ? .pinchClosed : .notFinite, from: device, person: phase != .ended) }
         for p in step.ending { postGesture(p) }
         if let to = step.movePointerTo { pointer(.move, at: to) }
         for p in step.posts { postGesture(p) }
@@ -320,7 +322,7 @@ final class InputInjector {
     }
 
     private func postGesture(_ p: PinchGestures.Post) {
-        guard let event = CGEvent(source: source) else { return }
+        guard let event = CGEvent(source: source) else { LostInputs.count(.noEvent); return }
         event.type = Self.gestureEventType
         event.location = p.at
         event.setIntegerValueField(Self.gestureSubtypeField, value: Self.subtype(p.kind))
@@ -393,7 +395,7 @@ final class InputInjector {
         }
 
         guard let event = CGEvent(mouseEventSource: source, mouseType: type,
-                                  mouseCursorPosition: location, mouseButton: button) else { return }
+                                  mouseCursorPosition: location, mouseButton: button) else { LostInputs.count(.noEvent, from: device); return }
         event.flags = effectiveMouseFlags()
         if type != .mouseMoved { event.setIntegerValueField(.mouseEventClickState, value: clicks) }
         // The travel of a move or a drag, in the two fields a mouse's motion fills beside its place: an event made at
@@ -432,7 +434,11 @@ final class InputInjector {
     /// one with nowhere to land that still goes (`penStillGoes`).
     func pen(_ input: PenInput, in rect: CGRect, from device: KeyStrokes.Device) {
         if !dryRun { remindAboutAccessibilityIfNeeded() }
-        perform(penTablet.take(input, from: device, now: CFAbsoluteTimeGetCurrent()), in: rect, from: device)
+        let others = penTablet.isAnothers(than: device)
+        let posts = penTablet.take(input, from: device, now: CFAbsoluteTimeGetCurrent())
+        // A leave with no pen in range has nothing to let go of; anything else that posts nothing went nowhere.
+        if posts.isEmpty, input.phase != PenInput.leave { LostInputs.count(others ? .penOther : .penNothing, from: device) }
+        perform(posts, in: rect, from: device)
         armPenIdle()
     }
 
@@ -444,7 +450,7 @@ final class InputInjector {
         for item in posts {
             switch item {
             case .enter, .leave:
-                guard let event = PenEvents.proximity(entering: item == .enter, source: source) else { continue }
+                guard let event = PenEvents.proximity(entering: item == .enter, source: source) else { LostInputs.count(.noEvent, from: device); continue }
                 event.location = pointerNow()
                 if post(event) { Stats.shared.bump("in.penProximity") }
             case .move(let place, let pen):
@@ -532,12 +538,12 @@ final class InputInjector {
     ///
     /// Inside a gesture the delta is stamped with the phase the Mac expects from a trackpad (see
     /// `ScrollState`); outside one it goes out exactly as before, a bare pixel wheel event.
-    private func scroll(at location: CGPoint, dx: Double, dy: Double) {
+    private func scroll(at location: CGPoint, dx: Double, dy: Double, from device: KeyStrokes.Device) {
         // The wheel fields are whole points. Carry the rounding remainder into the next event, or
         // a slow drag (and the end of every momentum tail) made of sub-point steps scrolls nothing.
         // Int(Double) traps on NaN, infinity and anything past Int's range, so a malformed delta
         // from the wire is dropped and a huge one clamped before converting.
-        guard dx.isFinite, dy.isFinite else { return }
+        guard dx.isFinite, dy.isFinite else { LostInputs.count(.notFinite, from: device); return }
         let limit = Double(Int32.max)
         let exact = CGPoint(x: dx + scrollRemainder.x, y: dy + scrollRemainder.y)
         let wheel1 = min(max(exact.y.rounded(), -limit), limit)
@@ -689,7 +695,7 @@ final class InputInjector {
     private func postScroll(at location: CGPoint, wheel1: Int32, wheel2: Int32,
                             phase: CGScrollPhase?, momentum: CGMomentumScrollPhase?) {
         guard let event = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
-                                  wheel1: wheel1, wheel2: wheel2, wheel3: 0) else { return }
+                                  wheel1: wheel1, wheel2: wheel2, wheel3: 0) else { LostInputs.count(.noEvent); return }
         event.flags = effectiveMouseFlags()
         // A scroll event carries its own location; without it the scroll lands wherever the
         // cursor happens to be rather than under the client's finger. Every event, the closing
@@ -733,7 +739,7 @@ final class InputInjector {
                 post([KeyStroke(virtualKey: event.virtualKey, down: event.down, flags: event.flags)])
                 continue
             }
-            guard let posted = CGEvent(keyboardEventSource: source, virtualKey: event.virtualKey, keyDown: event.down) else { continue }
+            guard let posted = CGEvent(keyboardEventSource: source, virtualKey: event.virtualKey, keyDown: event.down) else { LostInputs.count(.noEvent, from: device); continue }
             if !event.units.isEmpty {
                 posted.keyboardSetUnicodeString(stringLength: event.units.count, unicodeString: event.units)
             }
@@ -785,7 +791,7 @@ final class InputInjector {
         defer { quietLog = false }
         var count = 0
         for e in events {
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: e.virtualKey, keyDown: e.down) else { continue }
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: e.virtualKey, keyDown: e.down) else { LostInputs.count(.noEvent, from: device); continue }
             event.flags = CGEventFlags(rawValue: e.flags)
             if let character = e.character {
                 let units = Array(String(character).utf16)
@@ -809,7 +815,7 @@ final class InputInjector {
 
     private func key(hidUsage: UInt16, down: Bool, modifiers: UInt64, from device: KeyStrokes.Device) {
         guard let strokes = keys.key(usage: hidUsage, down: down, modifiers: modifiers, from: device) else {
-            Stats.shared.bump("in.unknownKey")
+            LostInputs.count(.unknownKey, from: device, person: down)
             return
         }
         post(strokes, by: device)
@@ -830,7 +836,7 @@ final class InputInjector {
         for stroke in strokes {
             repeating.posted(virtualKey: stroke.virtualKey, down: stroke.down, flags: stroke.flags, by: device,
                              at: Self.clock(), timing: stroke.down ? Self.macTiming() : nil)
-            guard let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.virtualKey, keyDown: stroke.down) else { continue }
+            guard let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.virtualKey, keyDown: stroke.down) else { LostInputs.count(.noEvent, from: device); continue }
             event.flags = CGEventFlags(rawValue: keyFlags.posting(stroke))
             LeftBehind.key(stroke.virtualKey, down: stroke.down)
             // A dry run reads no table: what it would hold is the last event's flags, none of them the Mac's own.
@@ -1028,7 +1034,7 @@ final class InputInjector {
         let strokes = KeyStrokes.chord(virtualKey: keyCode, flags: flags, before: before)
         // Both made before either is posted, so a key never goes down without its up.
         let events = strokes.compactMap { CGEvent(keyboardEventSource: source, virtualKey: $0.virtualKey, keyDown: $0.down) }
-        guard events.count == strokes.count else { return }
+        guard events.count == strokes.count else { LostInputs.count(.noEvent); return }
         for (event, stroke) in zip(events, strokes) { event.flags = CGEventFlags(rawValue: stroke.flags) }
         let posted = post(events[0])
         _ = post(events[1])
@@ -1081,7 +1087,7 @@ final class InputInjector {
         if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
         var language: String?
         if let said {
-            guard let tag = InputSource.tag(said) else { return }       // no language: never taken for its Caps Lock
+            guard let tag = InputSource.tag(said) else { LostInputs.count(.undecodable); return }       // no language: never taken for its Caps Lock
             language = tag
         }
         let now = Self.clock()
@@ -1091,11 +1097,12 @@ final class InputInjector {
         guard let table = inputSources.table(for: language) else {
             // Only a test host that was given none (MacInputSources): it says what it was told all the same.
             print(InputSourceSwitch.line(language, .nothing("this test host has no input sources")))
+            LostInputs.count(.inputSourceNothing)
             return
         }
         let outcome = InputSourceSwitch.resolve(language, table)
         print(InputSourceSwitch.line(language, outcome))
-        guard case .change(let source, let method) = outcome else { return }
+        guard case .change(let source, let method) = outcome else { LostInputs.count(.inputSourceNothing); return }
         stopRepeating()                 // the switch is a key pressed after the held one
         switch method {
         case .shortcut(let keyCode, let flags):
@@ -1107,6 +1114,7 @@ final class InputInjector {
         case .select:
             guard inputSources.select(source.id) else {
                 print("Input source: macOS did not select \(source.name).")
+                LostInputs.count(.inputSourceNothing)
                 return
             }
         }
@@ -1119,7 +1127,7 @@ final class InputInjector {
     /// Apple keyboard's own. A name this Sill does not know presses nothing. None at a locked Mac, whose lists offer none: its
     /// login screen is not this session's.
     private func specialKey(_ name: String, modifiers: UInt64, from device: KeyStrokes.Device) {
-        guard let key = SpecialKey(rawValue: name) else { Stats.shared.bump("in.unknownKey"); return }
+        guard let key = SpecialKey(rawValue: name) else { LostInputs.count(.unknownKey, from: device); return }
         if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
         switch SpecialKeys.press(key, modifiers: modifiers, held: keys.heldFlags) {
         case .keys(let strokes): post(strokes, by: device)
@@ -1136,7 +1144,7 @@ final class InputInjector {
                                timestamp: Self.clock(), windowNumber: 0, context: nil, subtype: SpecialKeys.Button.subtype,
                                data1: b.data1, data2: -1)?.cgEvent
         }
-        guard events.count == buttons.count else { return }
+        guard events.count == buttons.count else { LostInputs.count(.noEvent); return }
         for event in events {
             event.setIntegerValueField(.eventSourceUserData, value: DarkenPolicy.eventTag)
             if post(event) { Stats.shared.bump("in.specialKey") }
@@ -1166,6 +1174,7 @@ final class InputInjector {
     /// at a dead Mac is visible in the host's log instead of looking like a network problem.
     private func remindAboutAccessibilityIfNeeded() {
         guard !AXIsProcessTrusted() else { return }
+        LostInputs.count(.noAccessibility)      // macOS drops what is posted, whatever the other counters say
         let now = CFAbsoluteTimeGetCurrent()
         guard now - Self.lastReminder > 30 else { return }
         Self.lastReminder = now

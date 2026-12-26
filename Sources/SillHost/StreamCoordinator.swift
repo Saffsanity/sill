@@ -1170,6 +1170,7 @@ package final class StreamCoordinator {
                 guard let self else { return }
                 MainWork.began("a device's arrival")
                 let id = ObjectIdentifier(connection)
+                LostInputs.forget(id)       // its number may have been an earlier connection's
                 self.routes[id] = route
                 if link == .direct { self.onDirectSession?() }
                 // Lock this Mac when the last device leaves, Only after a device away from home: this visit had one
@@ -1274,6 +1275,7 @@ package final class StreamCoordinator {
                 self.connections[id] = nil
                 self.touching[id] = nil
                 self.nativeTouch.gone(id)
+                LostInputs.forget(id)
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
                 self.linkReports[id] = nil
@@ -2822,7 +2824,7 @@ package final class StreamCoordinator {
         deviceActive(waking ? .wakingPress : .message(message.kind, input ?? penEvent), connection, reading: reading)
         switch message.kind {
         case .selectSource:
-            guard let source = Wire.decode(StreamSource.self, from: message.payload) else { return }
+            guard let source = Wire.decode(StreamSource.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
             // A window picked comes forward on the Mac, which closes a view a gesture opened; the
             // Desktop picked (as a device does before a gesture made over a window) leaves it.
             if case .window = source { gestureChords.forget() }
@@ -2845,24 +2847,25 @@ package final class StreamCoordinator {
         case .windowCommand:
             // The bar's long-press menu: the window's own traffic lights, pressed through
             // Accessibility. The staged window's element is already matched; others are looked up.
-            guard let cmd = Wire.decode(WindowCommand.self, from: message.payload) else { return }
+            guard let cmd = Wire.decode(WindowCommand.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
             gestureChords.forget()              // a window's own button: a view a gesture opened is left behind
             let outcome = await press(cmd)
             print("Window \(cmd.id) \(cmd.action.rawValue): \(outcome.words(for: cmd.action))")
             Stats.shared.bump("win.\(cmd.action.rawValue)")
             await catalog.refreshWindows()      // show the result now, not at the next poll
         case .launchApp:
-            guard let req = Wire.decode(LaunchApp.self, from: message.payload) else { return }
+            guard let req = Wire.decode(LaunchApp.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
             // Open Apps on the Virtual Desktop: there, and nothing picked (VirtualDesktopApps.route), for a device without
             // Bring Windows to the Desktop alone (DesktopBring.launchRoute); else as before.
             if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }
             launchAsBefore(req.bundleID)
         case .bringToDesktop:
             // Bring Windows to the Desktop (DesktopBring): a thumbnail's window or an app's, to the Desktop this device shows.
-            guard let req = Wire.decode(BringToDesktop.self, from: message.payload)?.checked() else { return }
+            guard let req = Wire.decode(BringToDesktop.self, from: message.payload)?.checked() else { LostInputs.count(.undecodable, from: sender); return }
             await bringToDesktop(req, asker: ObjectIdentifier(connection))
         case .input:
-            guard let event = passed?.event else { return }     // it does not decode, or a release held back
+            // It does not decode, or a release held back.
+            guard let event = passed?.event else { LostInputs.count(input == nil ? .undecodable : .heldRelease, from: sender); return }
             cursorShapes.used()
             let device = ObjectIdentifier(connection)
             guard let rect = currentSourceRect() else {
@@ -2872,15 +2875,22 @@ package final class StreamCoordinator {
                 // device pressed stays down to make a later click a ⌘-click, and no button to make
                 // every later move a drag. A held key no longer repeats (KeyRepeat).
                 injector.stopRepeating()
-                if injector.isUpOfSomethingDown(event) { deliver(event, in: .null, from: device) }
+                guard injector.isUpOfSomethingDown(event) else {
+                    LostInputs.count(.noPlace, from: device, person: Self.isAnAct(event))
+                    return
+                }
+                deliver(event, in: .null, from: device)
                 return
             }
             // A click, a key or text may close a view a gesture opened; a move or a scroll does not.
             gestureChords.input(Self.gestureInput(event))
             // A synthetic host acts on nothing: it posts no event (InputInjector.dryRun), so it
             // activates and raises nothing either.
-            if !synthetic { raiseIfInteracting(event) }
-            if landsElsewhere(), !injector.isUpOfSomethingDown(event) { Stats.shared.bump("in.away"); return }
+            if !synthetic { raiseIfInteracting(event, from: device) }
+            if landsElsewhere(), !injector.isUpOfSomethingDown(event) {
+                LostInputs.count(.away, from: device, person: Self.isAnAct(event))
+                return
+            }
             deliver(event, in: rect, from: device)
             textFocusInput(event, in: rect, from: device)
             desktopInputMayActivate(event)
@@ -2889,36 +2899,45 @@ package final class StreamCoordinator {
             // 8 with a tablet pen's pressure and tilt, so it goes through kind 8's rules as the
             // pointer event it amounts to (PenTablet.pointerEvent): a down closes a gesture's view
             // and brings the window forward, as a click does.
-            guard let pen = penPassed?.input else { return }     // it does not decode, or a lift held back
+            // It does not decode, or a lift held back.
+            guard let pen = penPassed?.input else { LostInputs.count(pen == nil ? .undecodable : .heldRelease, from: sender); return }
             let device = ObjectIdentifier(connection)
             guard let rect = currentSourceRect() else {
                 // Nowhere to land: the up of a button the Mac has down still goes, where the pointer
                 // is, and the pen's leave (PenTablet.stillGoes), as kind 8's ups do above.
-                if injector.penStillGoes(pen) { deliver(pen: pen, in: .null, from: device) }
+                guard injector.penStillGoes(pen) else {
+                    LostInputs.count(.noPlace, from: device, person: pen.phase == PenInput.down)
+                    return
+                }
+                deliver(pen: pen, in: .null, from: device)
                 return
             }
             let event = PenTablet.pointerEvent(for: pen)
             if let event {
                 gestureChords.input(Self.gestureInput(event))
-                if !synthetic { raiseIfInteracting(event) }
+                if !synthetic { raiseIfInteracting(event, from: device) }
             }
-            if landsElsewhere(), !injector.penStillGoes(pen) { Stats.shared.bump("in.away"); return }
+            if landsElsewhere(), !injector.penStillGoes(pen) {
+                LostInputs.count(.away, from: device, person: pen.phase == PenInput.down)
+                return
+            }
             deliver(pen: pen, in: rect, from: device)
             if let event { textFocusInput(event, in: rect, from: device); desktopInputMayActivate(event) }
         case .touches:
-            guard let frame = Wire.decode(TouchFrame.self, from: message.payload)?.checked() else { Stats.shared.bump("touch.skipped"); return }
+            guard let frame = Wire.decode(TouchFrame.self, from: message.payload)?.checked() else { LostInputs.count(.touchSkipped, from: sender); return }
             tookTouches(frame, from: connection, reading: reading)
         case .gesture:
             // A three- or four-finger gesture (docs/trackpad-gestures-plan.md §7.4), which the Mac
             // turns into its own shortcut. At most `gesturesPerSecond` a second per connection: a
             // stroke makes one, so more is a runaway or hostile client.
-            guard let gesture = Wire.decode(TrackpadGesture.self, from: message.payload) else { return }
+            guard let gesture = Wire.decode(TrackpadGesture.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
             let id = ObjectIdentifier(connection)
             let now = CFAbsoluteTimeGetCurrent()
             var recent = (gestureArrivals[id] ?? []).filter { now - $0 < 1 }
             guard recent.count < Self.gesturesPerSecond else {
                 gestureArrivals[id] = recent
                 gestureDrops.count("gestures")
+                LostInputs.count(.gestureTooMany, from: id)
                 return
             }
             recent.append(now)
@@ -3080,7 +3099,7 @@ package final class StreamCoordinator {
                 refusedWhileLocked(.clipboard, message, from: connection)
             }
         case .pressMenuItem:
-            guard let r = Wire.decode(PressMenuItem.self, from: message.payload) else { return }
+            guard let r = Wire.decode(PressMenuItem.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
             // One of the Mac's menu items chosen from a device acts as a click on it would, and may
             // bring a window forward: a view a gesture opened is left behind, as after a click.
             gestureChords.forget()
@@ -3088,7 +3107,7 @@ package final class StreamCoordinator {
         case .dictatedBreak:
             // A device's Dictated Line Breaks (kind 56, DictatedBreaks.swift): an ask after a ⇧Return it sent,
             // or a correction across one, typed only in the field it is for (LineBreakField).
-            guard let b = Wire.decode(DictatedBreak.self, from: message.payload) else { return }
+            guard let b = Wire.decode(DictatedBreak.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
             dictatedBreak(b, from: connection)
         case .appDates:
             // A device's Apps list, open and sorted by Last Used or Last Updated (kind 63, AppDatesHub): read now, off this
@@ -3100,7 +3119,8 @@ package final class StreamCoordinator {
                                                 payload: Wire.encode(dates)), to: connection)
             }
         default:
-            break
+            // A kind this Sill does not know, which a newer device sends only where an older Mac skips it unharmed.
+            if message.kind == .unknown { LostInputs.count(.unknownKind, from: sender) }
         }
     }
 
@@ -3124,6 +3144,7 @@ package final class StreamCoordinator {
             Stats.shared.bump("in.dictated.dropped")
             reply = DictatedBreak(dropped: field)
         } else {
+            LostInputs.count(.undecodable, from: ObjectIdentifier(connection))
             return
         }
         server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
@@ -4129,13 +4150,15 @@ package final class StreamCoordinator {
             case .input(let event, _, let device):
                 if (gone(device) || lockedOut(device)) ? injector.releasesWhatItHolds(event, from: device) : injector.isUpOfSomethingDown(event) {
                     injector.apply(event, in: .null, from: device)
+                } else {
+                    LostInputs.count(.switched, from: device)
                 }
             case .chord(let keyCode, let flags, let device):
                 if gone(device) { Stats.shared.bump("in.revoked"); continue }
                 if !lockAllowed.gestures { Stats.shared.bump("in.locked"); continue }
                 injector.chord(keyCode: keyCode, flags: flags)
             case .pen(let pen, _, let device):
-                if injector.penStillGoes(pen) { injector.pen(pen, in: .null, from: device) }
+                if injector.penStillGoes(pen) { injector.pen(pen, in: .null, from: device) } else { LostInputs.count(.switched, from: device) }
             }
         }
         releaseKeysOfDevicesThatLeft()
@@ -5101,7 +5124,7 @@ package final class StreamCoordinator {
         return .lands
     }
 
-    private func raiseIfInteracting(_ event: InputEvent) {
+    private func raiseIfInteracting(_ event: InputEvent, from device: ObjectIdentifier) {
         // Nothing mid-switch, pick or restart: `active` names the old source until capture has
         // started, and by then a pick has already raised the new window. Raising or activating
         // the old one here would put it back in front of the pick (a flick's momentum scroll keeps
@@ -5123,10 +5146,16 @@ package final class StreamCoordinator {
         case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.needsFocus) == true else { return }; needsFocus = true
         }
         let now = CFAbsoluteTimeGetCurrent()
-        guard now - lastRaiseCheck > 0.5 else { return }     // a burst of keys or scroll ticks is one check
+        guard now - lastRaiseCheck > 0.5 else {              // a burst of keys or scroll ticks is one check
+            if case .pointer = event { LostInputs.count(.forwardUnlooked, from: device) }
+            return
+        }
         lastRaiseCheck = now
         let staged = virtualDisplay && stage.isStaged
-        guard let pid = staged ? stage.placement?.pid : catalog.window(id: id)?.owningApplication?.processID else { return }
+        guard let pid = staged ? stage.placement?.pid : catalog.window(id: id)?.owningApplication?.processID else {
+            LostInputs.count(.forwardUnlisted, from: device)
+            return
+        }
         // In a Space no screen shows: it comes back first, and what is sent meanwhile waits for it.
         if !staged, isAway(id), let w = catalog.window(id: id) { comesBack(w, at: now); return }
         outOfReach = nil
@@ -5145,7 +5174,7 @@ package final class StreamCoordinator {
         let notActive = needsFocus && Self.activePID(trustAppKit: appKitLoop) != pid
         guard notActive || covered else { return }
         // A failed activation must not stall every later interaction: one attempt per 2 s.
-        guard now - lastActivationAt > 2 else { return }
+        guard now - lastActivationAt > 2 else { LostInputs.count(.forwardSoon, from: device); return }
         lastActivationAt = now
         // An app that let the activation run into its timeout gets no more AX calls, each of which
         // would wait out another second; the hold below still applies.
@@ -5160,20 +5189,28 @@ package final class StreamCoordinator {
                 if covered, WindowSizer.raise(element) { Stats.shared.bump("win.raised") }
             } else if let w = catalog.window(id: id), let element = sizer.element(for: w) {
                 if needsFocus { WindowSizer.makeKey(element) }
-                if covered, WindowSizer.raise(element) { Stats.shared.bump("win.raised") }
+                if covered {
+                    if WindowSizer.raise(element) { Stats.shared.bump("win.raised") } else { LostInputs.count(.forwardCovered, from: device) }
+                }
+            } else if covered {
+                LostInputs.count(.forwardCovered, from: device)
             }
+        } else if covered, !staged {
+            LostInputs.count(.forwardCovered, from: device)
         }
         holdUntil = now + Self.activationTimeout
         Task { @MainActor in
             // Replay as soon as our window is the one under the click (usually 50–200 ms), or at
             // the timeout. On the virtual display nothing can cover it: wait for activation only.
             let deadline = CFAbsoluteTimeGetCurrent() + Self.activationTimeout
+            var came = false
             while CFAbsoluteTimeGetCurrent() < deadline {
                 let active = Self.activePID(trustAppKit: self.appKitLoop) == pid
                 let onTop = staged || point.flatMap { Self.topmostWindow(at: $0) }?.pid == pid
-                if active && onTop { break }
+                if active && onTop { came = true; break }
                 try? await Task.sleep(for: .milliseconds(20))
             }
+            if !came { LostInputs.count(.forwardLate, from: device) }
             self.releaseHeldInput()
         }
     }
@@ -8822,7 +8859,7 @@ package final class StreamCoordinator {
         let outcome = gestureChords.resolve(gesture.gesture, table: hotKeyTable())
         print(GestureChords.line(device: device, gesture: gesture.gesture, fingers: gesture.fingers,
                                  outcome: outcome, dryRun: gesturesDry))
-        guard case .chord(_, _, let keyCode, let flags) = outcome else { return }
+        guard case .chord(_, _, let keyCode, let flags) = outcome else { LostInputs.count(.gestureNothing, from: id); return }
         if gesturesDry {
             Stats.shared.bump("in.gestureDry")
             return
@@ -8832,6 +8869,15 @@ package final class StreamCoordinator {
             return
         }
         injector.chord(keyCode: keyCode, flags: flags)
+    }
+
+    /// Whether someone at the device would miss this input if it went nowhere (LostInputs' line): a press, a key, text; never a
+    /// move, a scroll or a release.
+    private static func isAnAct(_ event: InputEvent) -> Bool {
+        switch gestureInput(event) {
+        case .buttonDown, .keyDown, .text: return true
+        case .pointerMove, .buttonUp, .scroll, .keyUp: return false
+        }
     }
 
     /// A device's input as `GestureChords` weighs it: whether it can close a view a gesture opened.
@@ -9262,7 +9308,7 @@ package final class StreamCoordinator {
     /// or it is on its way from another Space, this touch only brings it: a touchscreen's touches land on whatever is in front.
     private func tookTouches(_ frame: TouchFrame, from connection: NWConnection, reading: LockPolicy.Reading) {
         let id = ObjectIdentifier(connection)
-        guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { Stats.shared.bump("touch.refused"); return }
+        guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { LostInputs.count(.touchRefused, from: id); return }
         if let on = frame.on { nativeTouch.asks(on, id) }
         guard let fingers = frame.touches else { return }
         let now = CFAbsoluteTimeGetCurrent()
@@ -9279,8 +9325,16 @@ package final class StreamCoordinator {
                 pushNativeTouch()       // where the display is now, and whether it is dark
                 gestureChords.input(Self.gestureInput(press))
                 let covered = !synthetic && anotherAppCovers(press)
-                if !synthetic { raiseIfInteracting(press) }
-                if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
+                if !synthetic { raiseIfInteracting(press, from: id) }
+                if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil {
+                    if landsElsewhere() {
+                        LostInputs.count(.away, from: id)
+                    } else {
+                        Stats.shared.bump("in.away")
+                        LostInputs.count(covered ? .touchCovered : .touchHeld, from: id)
+                    }
+                    nativeTouch.bar(id)
+                }
                 nativeLift += 1         // a move still waiting for an earlier lift is not made under this finger
             }
         } else if let f = first {
@@ -9626,7 +9680,10 @@ package final class StreamCoordinator {
     /// alone; one line each, never the password, nor how long it is or how long its typing took, which says the same.
     private func handleUnlock(_ message: StreamMessage, from connection: NWConnection) {
         guard message.payload.count <= UnlockTyping.maxPayload,
-              let request = Wire.decode(UnlockRequest.self, from: message.payload) else { return }
+              let request = Wire.decode(UnlockRequest.self, from: message.payload) else {
+            LostInputs.count(.undecodable, from: ObjectIdentifier(connection))
+            return
+        }
         let id = ObjectIdentifier(connection)
         let key = routes[id]?.fingerprint
         let now = CFAbsoluteTimeGetCurrent()

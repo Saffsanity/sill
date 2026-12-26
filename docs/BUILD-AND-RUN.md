@@ -81,6 +81,7 @@ defaults write me.saffer.sill.mac SillControllerLog -bool true   # Noah, while h
 defaults write me.saffer.sill.mac SillControllerIdentity plain   # Noah, to compare: the controllers Sill.app makes from then on are the plain one of Sill's own (1209:0001) in place of the Xbox Wireless Controller called Sill controller (045E:0B13; docs/game-controller-plan.md §3b); read as each is made, so turn Touch Controller off and on; the log says which ("Controllers: player 1’s is Sill controller (xbox, 045e:0b13)."); `defaults delete me.saffer.sill.mac SillControllerIdentity` goes back
 open -a Safari Scripts/pad-check/see.html   # every button, trigger and stick a browser on this Mac reads of a controller, lit as it is pressed, with the ones still to press named: a controller tried in a minute without a game
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 SILL_TEST_PADS=log .build/release/SillHost --synthetic --pairing   # TEST ONLY (the gate: python3 -I Scripts/pad-check/live.py OUT [intact|rules|rates|all], SILL_PAD_HOST=<another build's SillHost> for a "before"): game controllers on a test host (docs/game-controller-plan.md): no controller is ever made on a synthetic host; `log` prints each report it would hand macOS ("Test pads: player N report <hex> at <wall clock>") with the switch on, `off` the same with the switch off, `cannot` a build without the entitlement (the list says gamepads 0, devices hear notReady). sillclient.py --pads (the hello's gamepads, each type 4 printed "pads: {json}"), --pad=SLOT,HELD,TAPPED,LX,LY,RX,RY,LT,RT@T, --pad-script=FILE, --pad-list=JSON@T and --raw55=HEX@T drive it. python3 -I Scripts/pad-check/live.py OUT all runs the gates (each report as computed and within 50 ms; the watchdog, unpaired, off, unable, locked, older clients, no identity, junk)
+python3 -I Scripts/lost-check/live.py OUT   # what goes nowhere, each way a synthetic host can lose it: its counter and its one line ("Where input goes nowhere", below), after swift build -c release; five loopback hosts, under a minute and a half
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 SILL_TEST_NATIVE_TOUCH=log .build/release/SillHost --synthetic   # TEST ONLY (the gate: python3 -I Scripts/touch-check/live.py OUT): native touch on a test host, which never makes a touchscreen: `log` prints each report it would hand macOS ("Test touch: report [1 down 0.2500,0.5000] 64 bytes"), `refuse` has every touchscreen turned away, `cannot` is a build without the entitlement. sillclient.py PORT S desktop --raw57=HEX@T sends a TouchFrame's JSON
 defaults write me.saffer.sill.mac SillNativeTouch -bool YES   # NOAH ONLY, after his trials (Tests/touchprobe, pull request #565): turns native touch on in a Sill.app that has it, from its next connection; Touch Mode then offers Native Touch. NO, or defaults delete, turns it off
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_SYNC_DIR=$T/mac SILL_TEST_SYNC_FLAT=1 .build/release/SillHost --synthetic --pairing   # TEST ONLY (docs/files-sync-plan.md §11): with SILL_TEST_SYNC_DIR, the list says sync 1 and every round is the top level alone, as a Mac before folders inside the Sill Folder. Without it a test host says sync 2, and with a client whose hello says 2 (Scripts/sillclient.py --sync-dir=DIR; --sync-flat plays a device before folders: sync 1, the top level) the folders inside DIR sync too. python3 Scripts/files-check/live.py OUT syncdeep runs the folders' gate: four runs (folders made, renamed, moved and deleted on both sides between them; the fourth against SILL_TEST_SYNC_FLAT), then a hostile device's paths, 300 folders and offers
@@ -1034,3 +1035,93 @@ moved there first), and the stats count `in.pinchPhase` and `in.pinchTimeout`; `
 `"degrees"`) sends one, to a `--synthetic` host on this Mac only. From the device, `-SillInputScript '<t> pinch 1.5'`
 (the picture's pinch through the stroke rule's own path) sends the Mac's pinch under `-Sill.pinchZoomsMac 1`, with
 `-SillLive 1` against such a host only (not yet run: it needs a live simulator). Photos: `Scripts/harness-photos/pinch-duo.cases` and `pinch-ipad.cases`.
+
+## Where input goes nowhere
+Every way a device's input can be dropped on the Mac has a counter in the log's one line a second (`[1s] …`), and most say it
+once in words, the first time in a session (LostInput). "Nothing happened when I touched it" is read here first: what came,
+then what became of it. `Tests/checks/lost-input` reads the input's way through the source: a new way out that says nothing fails
+it, and so does a counter missing from this table. A Debug build of the app says its own side on its console, each cause once in
+a session, `unsent: …` (UnsentInput: off the picture, a palm, no session, a view over the picture that had the touch).
+
+| Counter | What it counts |
+| --- | --- |
+| `in.pointer` | Moves, clicks and drags posted. |
+| `in.pen` | An Apple Pencil's points posted. |
+| `in.penProximity` | The Pencil coming into range or leaving. |
+| `in.scroll` | Scroll steps posted. |
+| `in.scrollPhase` | A scroll's beginnings and ends, and its coast's. |
+| `in.scrollTimeout` | A scroll ended here because nothing more came. |
+| `in.magnify` | Pinch events posted. |
+| `in.rotate` | Turn events posted. |
+| `in.pinchPhase` | Pinch and turn messages that came. |
+| `in.pinchTimeout` | A pinch or a turn ended here after a second without a move. |
+| `in.text` | Characters typed (never counted at a locked screen, as every key). |
+| `in.key` | Keys down and up posted. |
+| `in.keyRepeat` | A held key's repeats. |
+| `in.keyLetGo` | Keys let go for a device that left. |
+| `in.specialKey` | The function row's keys as their icons say. |
+| `in.gesture` | Three-finger gestures' shortcuts posted. |
+| `in.inputSource` | Switches of the Mac's input source. |
+| `in.dry` | What a test host would have posted. |
+| `in.gestureDry` | A gesture on a host that posts none. |
+| `in.gap>25ms` | Moves that came over 25 ms after the last. |
+| `in.gap>50ms` | Over 50 ms. |
+| `in.gap>100ms` | Over 100 ms. |
+| `in.keyModifiersLeft` | A modifier still read as down after a key came up. |
+| `in.gestureModifiersLeft` | The same after a gesture's shortcut. |
+| `in.undecodable` | A message this Mac could not read: nothing done with it. |
+| `in.unknownKind` | A kind of message this Sill does not know (a newer device's). |
+| `in.revoked` | From a device this Mac no longer serves. |
+| `in.locked` | Refused by the lock: who sent it may not type now. A line a minute. |
+| `lock.refused` | A pick, a launch, a menu item or a gesture refused by the lock. A line a minute. |
+| `in.noPlace` | Nothing streams, so it had nowhere to land. |
+| `in.away` | The window that streams is on no screen now; or, for a touch, it only brought a window forward (with `touch.covered` or `touch.held`). |
+| `in.switched` | Held for an app coming forward when another source was picked. |
+| `in.noAccessibility` | Sill has no Accessibility: macOS drops what it posts, though `in.pointer` still counts it. A line every 30 s. |
+| `in.noEvent` | macOS made no event of it. |
+| `in.unknownKey` | A key this Sill has no Mac key for. |
+| `in.notFinite` | A scroll or a pinch that is no number. |
+| `in.pinchClosed` | The rest of a pinch that had ended here (`in.pinchTimeout`). |
+| `in.gestureTooMany` | More than four gestures in a second. A line a minute. |
+| `in.gestureNothing` | A gesture whose shortcut is off or that is open already; its own line says which. |
+| `in.inputSourceNothing` | The Mac has no input source for the device's keyboard; its own line says so. |
+| `in.inputSourceTooMany` | More switches than a second takes. |
+| `in.penOther` | A Pencil while another device draws. |
+| `in.penNothing` | A Pencil's message that changes nothing (an up without its down). |
+| `in.dictated.dropped` | A dictated correction whose text field was no longer there; the device is told. |
+| `disp.heldPress` | A press that only woke the display. |
+| `disp.heldRelease` | That press's release. |
+| `win.raised` | The window that streams brought in front of another. |
+| `win.forwardUnlisted` | It should have come forward and is not in the window list. |
+| `win.forwardUnlooked` | A click under half a second after the last look at what is in front: it went without one. |
+| `win.forwardSoon` | Not in front, and tried less than 2 s ago: the click went to what is. |
+| `win.forwardCovered` | It could not be brought in front of the one that covers it. |
+| `win.forwardLate` | Its app was not in front after 0.6 s, and what was held went all the same. |
+| `win.fitOff` | Aa set to Off by a device. |
+| `touch.frames` | Native Touch messages with fingers that came. |
+| `touch.skipped` | A Native Touch message that could not be read. |
+| `touch.refused` | From a device not paired, or with Native Touch off on this Mac. |
+| `touch.notReady` | The touchscreen for the display was not there (yet). |
+| `touch.barred` | A message of fingers that count for nothing until all have lifted. What barred them is counted beside it: `touch.notReady`, `touch.otherDevice`, `touch.takenBack`, `touch.covered`, `touch.held`, `in.away`, `disp.heldPress`. |
+| `touch.otherDevice` | Another device had its fingers down. |
+| `touch.outside` | A finger that landed off the display shown. |
+| `touch.same` | A message that changes nothing: fingers at rest, sent again. As it should be. |
+| `touch.takenBack` | The Mac took a touch back: the display, the window, the lock or the device's Touch Mode changed under it, the device left, or it went quiet. |
+| `touch.covered` | Another app's window was over the one that streams: the touch only brought it forward. |
+| `touch.held` | Its app was still coming forward. |
+| `touch.noScreen` | The touchscreen was gone under a finger. |
+| `touch.reportFailed` | macOS did not take a report. |
+| `pad.states` | Controller messages that came. |
+| `pad.lists` | A device's lists of its controllers. |
+| `pad.skipped` | A controller message that could not be read. |
+| `pad.rate` | More of them than a second takes. |
+| `pad.refused.…` | Refused, by why: `off`, `locked`, `offConsole`, `unpaired`, `notReady`. The device is told. |
+| `pad.refused.locked` | Sent while this Mac was locked. |
+| `pad.noHub` | A host without controllers. |
+| `pad.tooMany` | One controller more than the four players. |
+| `pad.noDevice` | A player whose controller was gone. |
+| `pad.reportFailed` | macOS did not take a report. |
+| `menu.refused` | A menu item not chosen; the device is told why. |
+| `unlock.typed` | A device's password typed at the lock screen. |
+| `unlock.refused` | One not typed; its own line says why. |
+| `ptr.mac` | The pointer handed to the Mac: someone moved it there. Nothing is dropped. |

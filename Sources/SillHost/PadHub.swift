@@ -85,6 +85,11 @@ final class PadHub: @unchecked Sendable {
             case .states(let s):
                 Stats.shared.bump("pad.states")
                 apply(policy.took(s, from: id, now: now))
+                // One more than the players there are: the policy turns it away, and tells the device alone.
+                if policy.players.count >= Gamepad.maxPads, policy.refusal(id) == nil, let key = policy.peers[id]?.key,
+                   s.pads.contains(where: { pad in !policy.players.contains { $0.key == key && $0.slot == pad.slot } }) {
+                    LostInputs.count(.padTooMany, from: id)
+                }
             case .list(let l):
                 Stats.shared.bump("pad.lists")
                 apply(policy.took(l, from: id, now: now))

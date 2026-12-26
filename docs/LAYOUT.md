@@ -741,7 +741,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle), `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
-  from `active`'s didSet with `select`'s `why:`; pure, `Tests/checks/source-change`). Remote access: `OriginPolicy` + `InterfaceSnapshot`
+  from `active`'s didSet with `select`'s `why:`; pure, `Tests/checks/source-change`), `LostInput` (2026-12-26: every way a device's input
+  goes nowhere, its counter and its one line a session; docs/BUILD-AND-RUN.md, "Where input goes nowhere") and `LostInputs` (counts
+  and prints, any thread), used wherever the input's way ends early: `Tests/checks/lost-input` fails on an end that says nothing,
+  `Scripts/lost-check/live.py` is the loopback gate; the device's own, `UnsentInput` (iOSClient, A8B3/F8B3), is a Debug build's console
+  line. Remote access: `OriginPolicy` + `InterfaceSnapshot`
   (who may use which door; pure), `RefusalSummary` (one refusal line a minute),
   `HostIdentity` (the `IdentityStore` protocol, `MemoryIdentityStore`, the TEST
   ONLY `FileIdentityStore`, `PairedDevice`, the lock-protected trust snapshot

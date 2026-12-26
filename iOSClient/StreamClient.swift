@@ -1594,6 +1594,8 @@ final class StreamClient: ObservableObject {
         _ = Self.helloBase
         AppIconNow.refresh()                // iOS's own word for the app icon, which the hello carries too
         #if DEBUG
+        // The person's input alone (kinds 8, 28, 45 and 57): the viewport, the settings and the pings wait for nobody.
+        link.onUnsent = { kind in if [8, 28, 45, 57].contains(kind) { UnsentInput.note(.noSession) } }
         // Read from the command line itself: the argument domain drops a value that starts like a
         // property list but is not one, and JSON's "[" is such a start.
         let arguments = CommandLine.arguments
@@ -2998,6 +3000,7 @@ final class StreamClient: ObservableObject {
         // home card never comes back for it with the connect screen.
         cancelHomeAsk(idleStatus: false)
         connected = true
+        UnsentInput.sessionBegan()
         askedNearby = false
         sessionClock.began(at: Date())
         pinRefusedRows = []
@@ -5244,11 +5247,11 @@ final class StreamClient: ObservableObject {
         // A two-finger pinch or turn for the Mac goes only to a Mac whose window list says it takes it
         // (`pinch`, PinchRouting): an older Mac could not decode it. The surfaces ask first; this is the last word.
         switch event {
-        case .magnify, .rotate: guard PinchRouting.macTakes(hostPinch) else { return }
+        case .magnify, .rotate: guard PinchRouting.macTakes(hostPinch) else { UnsentInput.note(.noSuchInput); return }
         // Nor a switch of its input source, but to one that says it takes it (`inputSource`, InputSource).
-        case .inputSource: guard InputSource.macTakes(hostInputSource) else { return }
+        case .inputSource: guard InputSource.macTakes(hostInputSource) else { UnsentInput.note(.noSuchInput); return }
         // Nor a key of the function row as its icon says (`specialKeys`, SpecialKey).
-        case .specialKey: guard SpecialKey.macTakes(hostSpecialKeys) else { return }
+        case .specialKey: guard SpecialKey.macTakes(hostSpecialKeys) else { UnsentInput.note(.noSuchInput); return }
         default: break
         }
         // Every input passes here, a hover and a flick's coast included: the tour's rule counts it
@@ -5356,7 +5359,7 @@ final class StreamClient: ObservableObject {
         if case .window = active { windowStreams = true }
         let plan = TrackpadGestures.sending(switchOn: Self.gesturesOn, connected: connected, hostGestures: hostGestures,
                                             generation: TrackpadGesture.generation, windowStreams: windowStreams)
-        guard plan.send else { return false }
+        guard plan.send else { UnsentInput.note(.noGesture); return false }
         if plan.desktopFirst { select(.desktop) }
         onCaretMayMove?()
         let payload = Wire.encode(TrackpadGesture(gesture: gesture.rawValue, fingers: fingers))
@@ -5442,7 +5445,7 @@ final class StreamClient: ObservableObject {
     /// leaves at once, after a move still waiting. The Mac's pointer follows where a finger lands and lifts, so this device
     /// is the one moving it, as with a finger in Direct Touch: the sprite stays hidden (PointerPresence). Main thread.
     private func sendTouches(_ fingers: [TouchFrame.Finger], latest: Bool) {
-        guard hostNativeTouch != nil else { return }
+        guard hostNativeTouch != nil else { UnsentInput.note(.noTouches); return }
         lastInputAt = ProcessInfo.processInfo.systemUptime
         lastPersonInputAt = lastInputAt
         DeviceIdleTimer.shared.used()
@@ -5470,8 +5473,14 @@ final class StreamClient: ObservableObject {
         }
     }
 
+    /// A stroke begins: whether as fingers. One that does not, though Native Touch is chosen, is said (UnsentInput).
+    private func nativeTouchBegins() -> Bool {
+        if !nativeTouchActs, touchModeNow == .native { UnsentInput.note(.notNative) }
+        return nativeTouchActs
+    }
+
     var nativeTouchLink: NativeTouchLink {
-        NativeTouchLink(begins: { [weak self] in self?.nativeTouchActs ?? false },
+        NativeTouchLink(begins: { [weak self] in self?.nativeTouchBegins() ?? false },
                         send: { [weak self] in self?.sendTouches($0, latest: $1) })
     }
 
