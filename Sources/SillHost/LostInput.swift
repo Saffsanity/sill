@@ -31,6 +31,7 @@ enum LostInput: String, CaseIterable, Sendable {
     case penNothing = "in.penNothing"
     // The streamed window did not come forward: the input goes, and may do nothing but that
     case forwardUnlisted = "win.forwardUnlisted"
+    case forwardUnlooked = "win.forwardUnlooked"
     case forwardSoon = "win.forwardSoon"
     case forwardCovered = "win.forwardCovered"
     case forwardLate = "win.forwardLate"
@@ -79,7 +80,7 @@ enum LostInput: String, CaseIterable, Sendable {
         case .padNoDevice: return "Controllers: a player’s controller was gone while it was used, so a press went nowhere."
         case .padReportFailed: return "Controllers: macOS did not take a controller’s press."
         case .unknownKind, .heldRelease, .switched, .noAccessibility, .notFinite, .gestureTooMany, .gestureNothing, .inputSourceNothing,
-             .penNothing, .forwardUnlisted, .touchSame, .touchTakenBack:
+             .penNothing, .forwardUnlisted, .forwardUnlooked, .touchSame, .touchTakenBack:
             return nil
         }
     }

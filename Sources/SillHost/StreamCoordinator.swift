@@ -5146,7 +5146,10 @@ package final class StreamCoordinator {
         case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.needsFocus) == true else { return }; needsFocus = true
         }
         let now = CFAbsoluteTimeGetCurrent()
-        guard now - lastRaiseCheck > 0.5 else { return }     // a burst of keys or scroll ticks is one check
+        guard now - lastRaiseCheck > 0.5 else {              // a burst of keys or scroll ticks is one check
+            if case .pointer = event { LostInputs.count(.forwardUnlooked, from: device) }
+            return
+        }
         lastRaiseCheck = now
         let staged = virtualDisplay && stage.isStaged
         guard let pid = staged ? stage.placement?.pid : catalog.window(id: id)?.owningApplication?.processID else {

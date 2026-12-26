@@ -4,7 +4,7 @@
 # each with its `import StreamProtocol` stripped. FILE=OVERRIDE (a basename, then a path) compiles OVERRIDE in FILE's place
 # (the mutants'). CHECK_OPT=-Onone compiles in half the time.
 WT=$1; OUT=$2; shift 2; T=$(mktemp -d)
-FILES=(Sources/SillHost/NativeTouchPolicy.swift Sources/SillHost/TouchscreenReports.swift Sources/SillHost/CaptureScale.swift
+FILES=(Sources/SillHost/LostInput.swift Sources/SillHost/NativeTouchPolicy.swift Sources/SillHost/TouchscreenReports.swift Sources/SillHost/CaptureScale.swift
        Sources/SillHost/LockPolicy.swift iOSClient/PointerPresence.swift iOSClient/NativeTouchStroke.swift)
 for f in "$WT"/Sources/StreamProtocol/*.swift; do FILES+=("${f#"$WT"/}"); done
 for rel in "${FILES[@]}"; do
