@@ -161,7 +161,7 @@ struct PortraitStreamScreen: View {
     var cover: PhonePortraitLayout.Column? = nil
     var coverScreen: CGFloat = 0
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178).
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// The picture's pinch zoom (StreamScreen's; StreamZoom): not watched here, only by the picture's
     /// own view, so a pinch redraws nothing else.
     let zoom: StreamZoomModel
@@ -759,7 +759,8 @@ struct PortraitStreamScreen: View {
                          macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          macSwitching: { client.macSwitching },
                          readZoom: { [zoom] in zoom.zoom },
-                         writeZoom: { [zoom] in zoom.set($0) })
+                         writeZoom: { [zoom] in zoom.set($0) },
+                         native: client.nativeTouchLink)
             // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
             // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
             // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this

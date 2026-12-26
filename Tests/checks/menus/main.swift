@@ -411,6 +411,19 @@ check(decide(kept: false, "Rebuilt Leaf", shown: nil) == .refuse(.changed), "fou
 check(decide(kept: false, "", shown: "") == .refuse(.changed), "found again with an empty title: refused")
 check(decide(kept: false, "Level 2", shown: "Level 2", children: true) == .refuse(.changed), "found again with children: refused")
 
+// MARK: - Where System Settings keeps Accessibility
+
+typealias Place = AccessibilityPlace
+for (major, minor, place) in [(14, 0, Place.accessibility), (15, 7, .accessibility), (26, 0, .accessibility), (26, 9, .accessibility),
+                              (27, 0, .deviceControl), (27, 2, .deviceControl), (27, 3, .protectionOverride), (27, 10, .protectionOverride),
+                              (28, 0, .protectionOverride)] {
+    check(Place.on(major: major, minor: minor) == place, "macOS \(major).\(minor): \(place)")
+}
+check(Place.accessibility.rowHint == nil, "Settings › Permissions up to macOS 26: no hint, the row's name is the place's")
+check(Place.deviceControl.rowHint == "On this Mac it’s under Device Control and Data Access.", "…macOS 27.0 to 27.2: the place")
+check(Place.protectionOverride.rowHint == "On this Mac it’s under System & App Protection Override: click +, choose Sill, then Override System Protections.",
+      "…macOS 27.3 on: the place and the way through it")
+
 // MARK: - The refusals' words and the log's path
 
 typealias R = MenuRefusal
@@ -418,7 +431,10 @@ check(R.changed.note(app: "Code") == "The menus changed. Open the menu again.", 
 check(R.disabled.note(app: "Code") == "It isn’t available right now.", "note: disabled")
 check(R.gone.note(app: "Code") == "Code is no longer open.", "note: gone")
 check(R.notAnswering.note(app: "Blender") == "Blender isn’t responding.", "note: not answering")
-check(R.notTrusted.note(app: "Code") == "Allow Accessibility for Sill on the Mac (System Settings › Privacy & Security › Accessibility).", "note: no Accessibility")
+check(R.notTrusted.note(app: "Code") == R.noAccessNote(.current), "note: no Accessibility, at this macOS's place")
+check(R.noAccessNote(.accessibility) == "Allow Accessibility for Sill on the Mac (System Settings › Privacy & Security › Accessibility).", "note: no Accessibility, up to macOS 26")
+check(R.noAccessNote(.deviceControl) == "Allow Accessibility for Sill on the Mac (System Settings › Privacy & Security › Device Control and Data Access).", "…macOS 27.0 to 27.2")
+check(R.noAccessNote(.protectionOverride) == "Allow Accessibility for Sill on the Mac (System Settings › Privacy & Security › System & App Protection Override).", "…macOS 27.3 on")
 check(R.tooMany.note(app: "Code") == "Too many requests. Open the menu again.", "note: too many")
 check(R.failed("failure").note(app: "Code") == "It isn’t available right now.", "note: another AX error")
 check(R.late(4.62).note(app: "Code") == "Too many requests. Open the menu again." && R.late(4.62).logReason(app: "Code") == "it waited 4.6 s behind other requests",
