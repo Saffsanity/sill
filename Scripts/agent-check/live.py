@@ -2,14 +2,14 @@
 """TEST ONLY (docs/mcp-plan.md, issue #479): an AI agent at a test host. Each run starts the bare SillMenuBar as one
 synthetic host on loopback (the software encoder, no router, no screen) that takes agents (SILL_TEST_AGENT_DIR) with
 hands that touch nothing, starts the same program as `--mcp`, as an AI app would, and prints one verdict per rule: the
-steps are done, the question's answers hold, a lock under way ends a step, the picture a device gets goes on meanwhile,
-and nothing listens but on 127.0.0.1. Tests/checks/agent-link has the rest with no host at all.
+steps are done, the question's answers hold, a lock under way ends a step, with a device connected and with none, the
+picture a device gets goes on meanwhile, and nothing listens but on 127.0.0.1. Tests/checks/agent-link has the rest with no host at all.
 
-    /usr/local/bin/python3 -I Scripts/agent-check/live.py OUT [allow|look|no|silent|door|all]
+    /usr/local/bin/python3 -I Scripts/agent-check/live.py OUT [allow|lock|look|no|silent|door|all]
 
 Needs .build/release/SillMenuBar (swift build -c release). Each host lives under a minute. Exits 1 when a verdict fails.
 Never against Sill.app, which takes no agent."""
-import json, os, re, select, shutil, stat, subprocess, sys, tempfile, threading, time
+import ctypes, json, os, re, select, shutil, stat, subprocess, sys, tempfile, threading, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PROGRAM = os.path.join(ROOT, ".build/release/SillMenuBar")
@@ -25,13 +25,13 @@ def verdict(ok, what, got=""):
     print(("ok   " if ok else "FAIL ") + what + ("" if ok else f"  (got {got!r})"), flush=True)
 
 class Host:
-    def __init__(self, out, label, answer):
+    def __init__(self, out, label, answer, **more):
         self.dir = tempfile.mkdtemp(prefix="sill-agent-", dir="/tmp")   # short: a socket's path has 104 bytes
         self.lock = os.path.join(self.dir, "lock")
         open(self.lock, "w").write("0")
         self.agents = os.path.join(self.dir, "a")
         self.env = {**os.environ, **ENV, "SILL_TEST_AGENT_DIR": self.agents, "SILL_TEST_LOCKED_FILE": self.lock,
-                    "SILL_TEST_REMOTE_DIR": os.path.join(self.dir, "remote")}
+                    "SILL_TEST_REMOTE_DIR": os.path.join(self.dir, "remote"), **more}
         if answer: self.env["SILL_TEST_AGENT_ANSWER"] = answer
         self.path = os.path.join(out, label + ".log")
         self.log = open(self.path, "w")
@@ -82,28 +82,56 @@ class Agent:
         try: return self.p.wait(5)
         except subprocess.TimeoutExpired: self.p.kill(); return None
 
+def locked(a, what, lock, unlock):
+    """A step under way as the Mac locks, by `lock`: it ends, no other begins, and after `unlock` the agent goes on."""
+    n = a.start("wait", window=11, seconds=20)
+    time.sleep(0.5)
+    lock()
+    t = time.time()
+    said = a.said(a.answer(n, 6)); took = time.time() - t
+    verdict("locked" in said and took < 1, f"{what} ends a step under way ({took:.2f} s)", said)
+    said = a.call("list_windows")
+    verdict("locked" in said, "and holds", said)
+    unlock()
+    time.sleep(4)
+    said = a.call("list_windows")
+    verdict("com.apple.TextEdit" in said, "unlocked: the agent goes on", said)
+
+def lock(out):
+    """With no device connected, when nothing looks at the lock once a second: the screen's lock as macOS says it (its notify
+    state, under a name of this test's own), and another user's screen."""
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+    name = f"me.saffer.sill.test.agentcheck.{os.getpid()}".encode()
+    token = ctypes.c_int(0)
+    if lib.notify_register_check(name, ctypes.byref(token)): return verdict(False, "a notify name of the test's own")
+    def state(n): lib.notify_set_state(token, ctypes.c_uint64(n)); lib.notify_post(name)
+    state(0)
+    h = Host(out, "lock", "allow", SILL_TEST_LOCK_NOTIFY=name.decode())
+    try:
+        a = Agent(h.env)
+        verdict("com.apple.TextEdit" in a.call("list_windows"), "no device: the windows, once allowed")
+        locked(a, "no device: macOS's word of a lock", lambda: state(1), lambda: state(0))
+        locked(a, "no device: another user's screen", lambda: open(h.lock, "w").write("2"), lambda: open(h.lock, "w").write("0"))
+        verdict("Client connected" not in h.text(), "and no device was there")
+        a.quit()
+    finally:
+        h.end(); lib.notify_cancel(token)
+
 def allow(out):
     h = Host(out, "allow", "allow")
     try:
         verdict(not h.elsewhere and bool(h.ports), "the host listens on 127.0.0.1 alone", h.elsewhere)
-        device = subprocess.Popen([sys.executable, CLIENT, h.ports[0], "12", "desktop", "--fps=30"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) if h.ports else None
-        time.sleep(2)
+        # The home door speaks TLS alone, and this host takes an unpaired device.
+        device = subprocess.Popen([sys.executable, CLIENT, h.ports[0], "12", "desktop", "--fps=30", "--tls", "--pin=none", "--identity=" + os.path.join(h.dir, "device")], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) if h.ports else None
+        verdict(h.until("Client connected", 5), "a device is connected")
+        time.sleep(1)
         a = Agent(h.env)
         verdict(len(a.ask("tools/list").get("tools", [])) == 11, "eleven tools")
         verdict("com.apple.TextEdit" in a.call("list_windows"), "the windows, once allowed")
         verdict(a.call("click", element="11.ok") == "Done.", "a click is done")
         verdict(a.call("type", text="not in the log", element="11.ok") == "Done.", "typing is done")
         verdict("out of reach" in a.call("click", element="13.ok"), "Sill is out of reach")
-        n = a.start("wait", window=11, seconds=20)
-        time.sleep(0.5)
-        open(h.lock, "w").write("1")
-        t = time.time()
-        said = a.said(a.answer(n, 6))
-        verdict("locked" in said, f"a lock ends a step under way ({time.time() - t:.1f} s)", said)
-        verdict("locked" in a.call("list_windows"), "and holds")
-        open(h.lock, "w").write("0")
-        time.sleep(4)
-        verdict("com.apple.TextEdit" in a.call("list_windows"), "unlocked: the agent goes on")
+        locked(a, "a lock", lambda: open(h.lock, "w").write("1"), lambda: open(h.lock, "w").write("0"))
         verdict(a.quit() == 0, "the command ends with its input")
         verdict(h.until("left after", 5), "and Sill lets it go")
         log = h.text()
@@ -111,7 +139,8 @@ def allow(out):
         if device:
             got = device.communicate(timeout=25)[0]
             open(os.path.join(out, "device.txt"), "w").write(got)
-            verdict(device.returncode == 0 and "Traceback" not in got, "a device streamed meanwhile", got[-300:])
+            frames = re.search(r"^TOTAL (\d+) frames", got, re.M)
+            verdict(device.returncode == 0 and "Traceback" not in got and frames and int(frames.group(1)) > 30, "a device streamed meanwhile", got[-300:])
     finally: h.end()
 
 def answered(label, answer, want, seconds=10):
@@ -140,7 +169,7 @@ def door(out):
     r = subprocess.run([PROGRAM, "--mcp"], env=env, input=b"", capture_output=True, timeout=10)
     verdict(r.returncode == 1 and not r.stdout and b"does not take AI agents" in r.stderr, "without the test folder the command says so and ends", r.stderr)
 
-RUNS = {"allow": allow, "look": answered("look", "look", "not click or type"), "no": answered("no", "no", "did not allow"),
+RUNS = {"allow": allow, "lock": lock, "look": answered("look", "look", "not click or type"), "no": answered("no", "no", "did not allow"),
         "silent": answered("silent", None, "Nobody at the Mac answered", 60), "door": door}
 if __name__ == "__main__":
     if len(sys.argv) < 2 or (len(sys.argv) > 2 and sys.argv[2] not in [*RUNS, "all"]): sys.exit(__doc__)

@@ -26,8 +26,8 @@ import os
 /// from whichever thread looked, `gate` has it (the server drops what it withholds from then on) and its
 /// line is printed; the coordinator hears of it through `onChange`.
 ///
-/// Looks: at start, at each witness's change, once a second while a device is connected (`devices`), and
-/// when an unlock's settle ends.
+/// Looks: at start, at each witness's change, once a second while a device is connected (`devices`), at each
+/// of an AI agent's steps and events (`unlockedNow`), and when an unlock's settle ends.
 ///
 /// TEST ONLY, on a test host only (DoorPolicy.isTestHost; TestHooks says elsewhere that each is ignored):
 /// SILL_TEST_LOCKED=1 (this session's screen locked for the run), SILL_TEST_LOCKED_FILE=<path> (read at
@@ -147,6 +147,14 @@ package final class SessionLock: @unchecked Sendable {
 
     /// The ask rule's step 1: this Mac's console is this user's and its screen unlocked, now.
     package var unlocked: Bool { gate.established && gate.reading == .unlocked }
+
+    /// `unlocked` after a look at every witness made now, for who acts on this Mac with no device connected, when nothing
+    /// looks once a second (an AI agent's step, AgentHost). Never called on `queue`.
+    package func unlockedNow() -> Bool {
+        guard state.withLockUnchecked({ $0.started }) else { return false }
+        queue.sync { look(cause: "an agent's step") }
+        return unlocked
+    }
 
     /// This session's lock screen up at this very moment (LockPolicy.lockScreenUpNow): the console's user and
     /// the screen's state read now, on `queue`, not the settled reading the devices and `gate` go by, which an

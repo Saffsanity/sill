@@ -379,7 +379,7 @@ Context Protocol on stdin and stdout and passes an agent's steps to the running 
 no agent (its `--mcp` says so and exits 1, and it opens no socket). The bare binary does on a `--synthetic` host with
 `SILL_TEST_AGENT_DIR=<a short folder path of this user's>` alone, with hands that touch nothing ("(stand-in) would click"
 in the log), and `SILL_TEST_AGENT_ANSWER=allow|look|no` is what the person answers (anything else: no answer, 45 s).
-`/usr/local/bin/python3 -I Scripts/agent-check/live.py OUT [allow|look|no|silent|door|all]` runs the gate against
+`/usr/local/bin/python3 -I Scripts/agent-check/live.py OUT [allow|lock|look|no|silent|door|all]` runs the gate against
 `.build/release/SillMenuBar` (about 2 minutes); `Tests/checks/agent-link/run.sh` runs both ends with no host.
 Pairing at home, headless: `SillHost --synthetic --pairing` (the bare app's
 home door always speaks TLS, as Sill.app's does) with `SILL_TEST_REMOTE_DIR`,
@@ -397,7 +397,7 @@ on the cable, and the simulator's `-SillCableTest 1` for the device's side
 (lo0's `fe80::1%lo0` keeps such a test on this Mac; it needs a listener there,
 which SILL_TEST_LOOPBACK's 127.0.0.1 alone is not); `SILL_TEST_LOCKED=1` makes
 this session's screen locked for the run, and `SILL_TEST_LOCKED_FILE=<path>`
-read at each look (once a second while a device is connected): `1` the screen
+read at each look (once a second while a device is connected, and at an AI agent's steps): `1` the screen
 locked, `2` off console (another user), anything else nothing, so `echo 1 > $F`,
 `echo 2 > $F` and `echo 0 > $F` lock, switch and unlock a running test host
 (docs/locked-mac-plan.md: a black placeholder, no windows, apps, menus, gestures,

@@ -29,3 +29,14 @@ From the specification, where the plan's scratch proof differed: a request witho
 (-32602), an id must be text or a whole number, and an error with no readable id leaves the id out.
 
 Known limit: protocol version 2025-03-26 let several messages share a line; that is refused, as no later version has it.
+
+The gate's first run (2026-12-25, 20:23, ed36888f7): 22 of 24 held, "a lock ends a step under way" and "and holds" did not. Read on
+2026-12-26:
+- The test's own fault: its device spoke no TLS and the door refused it, so no device was ever there, and a test host reads the
+  lock's stand-in file once a second only while one is. The gate now connects over TLS, says that a device is there, and wants
+  its frames ("a device streamed meanwhile" had passed on none).
+- On a real Mac a lock is told by macOS, to SessionLock's gate at once, with or without a device. But the look once a second
+  that backs that up for devices was not there for an agent. Each of an agent's steps and events now makes its own look
+  (`SessionLock.unlockedNow`), whoever is connected.
+- New, `live.py lock`: no device at all; the screen's lock by macOS's own road (a notify name of the test's), then another
+  user's screen, each with a step under way that must end within a second.

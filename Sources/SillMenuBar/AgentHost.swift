@@ -45,13 +45,13 @@ enum AgentHost {
             hands: AgentStandIn(log: log), log: log))
     }
 
-    /// This Mac now. The lock is SessionLock's gate, which has a lock the moment a witness says so; the dark is the
-    /// host's own word, on the main actor. A main thread that does not answer holds the agent up, and nothing is done.
-    /// Never on the main thread.
+    /// This Mac now. The lock is SessionLock's gate, which has a lock the moment a witness says so, after a look of its own
+    /// each time: with no device connected nothing else looks once a second. The dark is the host's own word, on the main
+    /// actor. A main thread that does not answer holds the agent up, and nothing is done. Never on the main thread.
     private static func conditions(_ model: AppModel?) -> AgentPolicy.Conditions {
         let dark: Bool? = DispatchQueue.main.sync { MainActor.assumeIsolated { model?.coordinator?.status.snapshot.privacyDark } }
         guard let dark else { return .nothingAllowed }
         // Read last: nothing waits between it and the step.
-        return .init(switchOn: true, unlocked: SessionLock.shared.unlocked, dark: dark)
+        return .init(switchOn: true, unlocked: SessionLock.shared.unlockedNow(), dark: dark)
     }
 }
