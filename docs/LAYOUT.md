@@ -2748,6 +2748,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   message that shipped, a later case without its gate and a stored key dropped; `run.sh --lines` prints the lines a change
   needs; `mutants.py` changes the source and the registry in memory. A new kind, field, case, generation or stored key adds
   its line there first, in the same pull request (docs/COMPATIBILITY.md, "The registry").
+- `Tests/checks/wire-floor/` — the first public build's readers against everything this build can say (2026-12-26):
+  `floor.swift`, Sill 0.3.0's Codable types exactly as the tag v0.3.0 has them, frozen and never edited; `main.swift` gives
+  them each message that build had as this build writes it with every registered field set at once, and gives this build
+  the messages of 0.3.0, then the enums 0.3.0 decoded, case by case. The samples are made from the registry
+  (`wire-registry/check.py --samples`), so a new field is in them from the day it has its line.
 - `Tests/update-harness/` — Update Now's mechanism end to end (docs/one-click-update-plan.md
   §11, G2): `run.sh` compiles UpdateInstaller and the pure update files with `main.swift`,
   makes ad hoc test apps (`me.saffer.sill.updater-test`) and their zips (ditto's, and

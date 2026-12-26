@@ -9,6 +9,7 @@
 #   Tests/checks/wire-registry/run.sh             check the source against the registry
 #   Tests/checks/wire-registry/run.sh --lines     the lines the source would need and the registry lacks, to paste and edit
 #   Tests/checks/wire-registry/run.sh --mutants   one change each to the source or the registry; each must fail the check
+# (check.py --samples makes the samples of Tests/checks/wire-floor from the same lines.)
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi

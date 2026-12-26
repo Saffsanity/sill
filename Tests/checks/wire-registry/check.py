@@ -6,6 +6,8 @@ lost. Python only; reads files, writes nothing.
 
     python3 Tests/checks/wire-registry/check.py ROOT            judge ROOT's source against ROOT's registry
     python3 Tests/checks/wire-registry/check.py ROOT --lines    print the lines the source would need (to paste, then edit)
+    python3 Tests/checks/wire-registry/check.py ROOT --samples  JSON for Tests/checks/wire-floor: the first public build's
+                                                                messages with every registered field set, and with its own alone
 
 What it reads of the source (all of it text: nothing is compiled):
   kind     StreamMessageKind's cases, Sources/StreamProtocol/StreamMessage.swift
@@ -214,6 +216,7 @@ def facts(tree):
             types[name] = (old[0] if old and keyword == 'extension' else keyword, ((old[1] + ', ') if old else '') + conforms)
     codable = {name for name, (_, conforms) in types.items() if CODABLE.search(conforms)}
     out = {'kind': {}, 'field': {}, 'case': {}, 'number': {}, 'key': {}, 'mackey': {}}
+    out['raw enums'] = sorted(n for n in codable if types[n][0] == 'enum' and re.search(r'\b(String|Int|UInt8|UInt16|UInt32|Int32)\b', types[n][1]))
     for s in proto.values():
         for k, v in s.cases.items():
             enum = k.rsplit('.', 1)[0]
@@ -385,6 +388,54 @@ def lines_for(found, lines):
     return out
 
 
+# ---------------------------------------------------------------- samples for the first public build's readers
+
+FLOOR_MESSAGES = ['Hello', 'WindowList', 'AppInfo', 'LaunchApp', 'WindowCommand', 'Viewport', 'ClientStats', 'HostSettingsState',
+                  'HostSettingsChange', 'MacInfo', 'SignedMacInfo', 'PairRequest', 'PairResult', 'Goodbye']
+SCALARS = {'Int': 1, 'Int32': 1, 'Int64': 1, 'UInt8': 1, 'UInt16': 1, 'UInt32': 1, 'UInt64': 1, 'Double': 1.5, 'Float': 1.5, 'CGFloat': 1.5,
+           'Bool': True, 'String': 's', 'Data': 'AA=='}
+
+
+def samples(lines, found):
+    """For Tests/checks/wire-floor: each message the first public build had, once with every registered field set (`full`: what
+    this build and the claimed work can say at most) and once with the fields of 0.3.0 alone (`floor`), and the cases of the
+    enums it decoded. Values by type; a type the maker does not know stops it, which fails that check."""
+    fields, cases = {}, {}
+    for l in lines:
+        if l.since == 'never': continue
+        if l.what == 'field': fields.setdefault(l.name.rsplit('.', 1)[0], []).append(l)
+        if l.what == 'case': cases.setdefault(l.name.rsplit('.', 1)[0], []).append(l)
+    raw = set(found['raw enums'])
+
+    def value(swift, inside, floor):
+        t = swift.strip()
+        if t.endswith('?'): t = t[:-1].strip()
+        if t in SCALARS: return SCALARS[t]
+        if t.startswith('[') and t.endswith(']'):
+            parts = split_top(t[1:-1], ':')
+            return {'s': value(parts[1], inside, floor)} if len(parts) == 2 else [value(t[1:-1], inside, floor)]
+        name = next((n for n in (inside + '.' + t, t) if n in fields or n in cases), None)
+        if name is None: raise SystemExit(f'wire-registry: the sample maker does not know the type `{swift}` (in {inside}): teach it in check.py')
+        if name in fields: return whole(name, floor)
+        plain = [l for l in cases[name] if not l.what_is.startswith('(') and (not floor or l.since == '0.3.0')]
+        if not plain: raise SystemExit(f'wire-registry: the sample maker finds no case without a payload in {name}')
+        word = plain[0].name.rsplit('.', 1)[1]
+        if name in raw:
+            return plain[0].what_is.strip('"') if plain[0].what_is.startswith('"') else word
+        return {word: {}}
+
+    def whole(name, floor):
+        return {l.name.rsplit('.', 1)[1]: value(l.what_is, name, floor) for l in fields.get(name, []) if not floor or l.since == '0.3.0'}
+
+    out = {'types': {}, 'cases': {}}
+    for name in FLOOR_MESSAGES:
+        out['types'][name] = {'full': whole(name, False), 'floor': whole(name, True),
+                              'fields': sorted(l.name.rsplit('.', 1)[1] for l in fields.get(name, []) if l.since != 'claimed')}
+    for enum, ls in cases.items():
+        out['cases'][enum] = {l.name.rsplit('.', 1)[1]: {'since': l.since, 'older': l.older, 'is': l.what_is} for l in ls}
+    return out
+
+
 # ---------------------------------------------------------------- the reader proves itself
 
 SAMPLE = '''
@@ -471,6 +522,9 @@ def main(argv):
     lines, shape = read_registry(registry)
     if '--lines' in argv:
         print('\n'.join(lines_for(found, lines))); return 0
+    if '--samples' in argv:
+        import json
+        print(json.dumps(samples(lines, found), indent=1, sort_keys=True)); return 0
     bad = shape + judge(lines, found)
     for b in bad: print('FAIL ' + b)
     counts = ', '.join(f'{len(found[s])} {s}s' for s in ('kind', 'field', 'case', 'number', 'key', 'mackey'))
