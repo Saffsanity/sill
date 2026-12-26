@@ -21,3 +21,7 @@ Decisions:
   screen. That's totally fine."); before, it had a count. 24 characters of a name: iOS cuts a title at its end, where the Mac is.
 
 For a branch that adds a kind: a case in `LiveActivities.Kind`, its rule in `Board`, its face in `LiveFace`, its words.
+
+Added 2026-12-26 08:05: GitHub's run of every pure check failed on one line of `mac-kind` ("no other file names a Mac's picture
+itself"): the DEBUG gallery's made-up Macs gave their kinds as bare words. They are `(name:, kind:)` now, which the rule reads as kinds.
+Nothing a person sees changed; the cards always drew the Mac through `MacIcon`.
