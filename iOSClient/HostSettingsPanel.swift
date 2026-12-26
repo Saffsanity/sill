@@ -1650,21 +1650,9 @@ struct HostSettingsPanel: View {
     /// too, Extreme's did not fit beside the title on an iPhone on its side and the row stacked (Noah,
     /// 2026-11-12: "just showing the Mbps in the menu itself would work to solve this"). A menu's own label can
     /// differ from its choices from iOS 18 on; before that the row shows the whole title, as it did.
-    @ViewBuilder private func qualityPicker(_ shown: StreamSettings) -> some View {
-        let selection = binding(shown.bitrate) { HostSettingsChange(bitrate: $0) }
-        if #available(iOS 18.0, *) {
-            Picker("Quality", selection: selection) {
-                qualityChoices(shown)
-            } currentValueLabel: {
-                Text(QualityPreset.name(forBitrate: shown.bitrate))
-            }
-            .pickerStyle(.menu)
-            .fixedSize()     // one line; the row stacks instead when it does not fit beside the title
-        } else {
-            Picker("Quality", selection: selection) { qualityChoices(shown) }
-                .pickerStyle(.menu)
-                .fixedSize()
-        }
+    private func qualityPicker(_ shown: StreamSettings) -> some View {
+        MenuPicker(title: "Quality", value: QualityPreset.name(forBitrate: shown.bitrate),
+                   selection: binding(shown.bitrate) { HostSettingsChange(bitrate: $0) }) { qualityChoices(shown) }
     }
 
     @ViewBuilder private func qualityChoices(_ shown: StreamSettings) -> some View {
@@ -1967,7 +1955,7 @@ struct HostSettingsPanel: View {
                     #endif
                 }
             }
-            Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac))
+            Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac, device: device))
         }
     }
 
@@ -2036,12 +2024,10 @@ struct HostSettingsPanel: View {
         // unknown is Automatic); a choice is stored and every window told (`store`).
         Rows {
             AdaptiveRow(title: PictureSmoothing.title, since: nil) {
-                Picker(PictureSmoothing.title, selection: Binding(get: { PictureSmoothing.stored(smoothingRaw) },
-                                                                  set: { PictureSmoothing.store($0) })) {
+                MenuPicker(title: PictureSmoothing.title, value: PictureSmoothing.stored(smoothingRaw).title,
+                           selection: Binding(get: { PictureSmoothing.stored(smoothingRaw) }, set: { PictureSmoothing.store($0) })) {
                     ForEach(PictureSmoothing.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.menu)
-                .fixedSize()
             }
         }
         Footnote(text: PictureSmoothing.footnote)
@@ -2546,7 +2532,16 @@ struct HostSettingsPanel: View {
 
     private func filesButton(_ title: String, systemImage: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: systemImage)
+            // Every symbol in a box as wide as the widest of them, Send Photos', at every text size, so that the words
+            // of these rows begin on one line.
+            Label {
+                Text(title)
+            } icon: {
+                ZStack(alignment: .centerFirstTextBaseline) {
+                    Image(systemName: "photo.on.rectangle").hidden()
+                    Image(systemName: systemImage)
+                }
+            }
                 .foregroundStyle(enabled ? Palette.accent : Palette.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -3092,7 +3087,7 @@ private struct AdaptiveRow<Control: View>: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 label
-                control
+                control.environment(\.underItsTitle, true)
             }
             .padding(.vertical, 8)
         }
@@ -3101,6 +3096,58 @@ private struct AdaptiveRow<Control: View>: View {
     }
     /// The control carries the same title for VoiceOver, so this one is not read twice.
     private var label: some View { RowTitle(title: title, since: since).accessibilityHidden(true) }
+}
+
+private struct UnderItsTitleKey: EnvironmentKey { static let defaultValue = false }
+private extension EnvironmentValues {
+    /// An `AdaptiveRow`'s control under its title, not beside it.
+    var underItsTitle: Bool {
+        get { self[UnderItsTitleKey.self] }
+        set { self[UnderItsTitleKey.self] = newValue }
+    }
+}
+
+/// An `AdaptiveRow`'s menu: the system's menu picker, showing `value`. The system keeps room at both sides of that
+/// picker's words, so under the title, where larger text puts it, its value stood 19 pt further in than everything
+/// else in the card. There it is the same system menu with the value written as the row's own words, in line.
+private struct MenuPicker<Value: Hashable, Choices: View>: View {
+    let title: String
+    let value: String
+    let selection: Binding<Value>
+    let choices: Choices
+    @Environment(\.underItsTitle) private var underItsTitle
+    init(title: String, value: String, selection: Binding<Value>, @ViewBuilder choices: () -> Choices) {
+        self.title = title; self.value = value; self.selection = selection; self.choices = choices()
+    }
+    var body: some View {
+        if underItsTitle {
+            Menu {
+                Picker(title, selection: selection) { choices }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+            } label: {
+                HStack(spacing: 8) {
+                    Text(value).multilineTextAlignment(.leading)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                }
+                .foregroundStyle(Palette.accent)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
+        } else if #available(iOS 18.0, *) {
+            Picker(title, selection: selection) { choices } currentValueLabel: { Text(value) }
+                .pickerStyle(.menu)
+                .fixedSize()     // one line; the row stacks instead when it does not fit beside the title
+        } else {
+            Picker(title, selection: selection) { choices }
+                .pickerStyle(.menu)
+                .fixedSize()
+        }
+    }
 }
 
 /// One gesture and what it does on the Mac: the words side by side when they fit and stacked when
@@ -3303,22 +3350,20 @@ private struct HardwareKeyRows: View {
             if keyboards.attached || option != .standard || capsLock != .standard {
                 Rows {
                     AdaptiveRow(title: OptionAsCommand.Copy.title, since: nil) {
-                        Picker(OptionAsCommand.Copy.title, selection: Binding(get: { option }, set: { storedOption = $0.rawValue })) {
+                        MenuPicker(title: OptionAsCommand.Copy.title, value: OptionAsCommand.Copy.choice(option),
+                                   selection: Binding(get: { option }, set: { storedOption = $0.rawValue })) {
                             ForEach(OptionAsCommand.allCases, id: \.self) { Text(OptionAsCommand.Copy.choice($0)).tag($0) }
                         }
-                        .pickerStyle(.menu)
-                        .fixedSize()
                     }
                 }
                 Footnote(text: OptionAsCommand.Copy.footnote(option, mac: mac, keeper: onAMac ? "This Mac" : "This \(device)"))
                 if !onAMac {
                     Rows {
                         AdaptiveRow(title: CapsLockUse.Copy.title, since: nil) {
-                            Picker(CapsLockUse.Copy.title, selection: Binding(get: { capsLock }, set: { storedCapsLock = $0.rawValue })) {
+                            MenuPicker(title: CapsLockUse.Copy.title, value: CapsLockUse.Copy.choice(capsLock, device: device),
+                                       selection: Binding(get: { capsLock }, set: { storedCapsLock = $0.rawValue })) {
                                 ForEach(CapsLockUse.allCases, id: \.self) { Text(CapsLockUse.Copy.choice($0, device: device)).tag($0) }
                             }
-                            .pickerStyle(.menu)
-                            .fixedSize()
                         }
                     }
                     Footnote(text: CapsLockUse.Copy.footnote(capsLock, mac: mac, device: device, macSwitches: macSwitches))

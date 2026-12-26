@@ -139,6 +139,8 @@ MUTANTS = [
     ("LR7 the age without its worst", "let worst = f.macAgeMaxMs.map { \", worst \\(number($0))\" } ?? \"\"", "let worst = \"\""),
     ("LR8 an age of 0 when the Mac says none", "            if let ms = f.macAgeMs {\n", "            if let ms = Optional(f.macAgeMs ?? 0) {\n"),
     # Between arriving and the screen (docs/frame-pace-plan.md)
+    ("OS1 an iPad's system called iOS", "f.deviceKind == \"iPad\" ? \"iPadOS\" : \"iOS\"", "\"iOS\""),
+    ("OS2 an iPhone's system called iPadOS", "f.deviceKind == \"iPad\" ? \"iPadOS\" : \"iOS\"", "\"iPadOS\""),
     ("FP1 the reason never said", "            let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }\n", "            let why: String? = nil\n"),
     ("FP2 the screen's rate never said", "        if let hz = f.screenRate {\n", "        if let hz = f.screenRate, hz < 0 {\n"),
     ("N15 what the screen was asked for never said", "f.screenAsked.map { \" (asked for \\($0))\" } ?? \"\"", "\"\""),

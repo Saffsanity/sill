@@ -279,4 +279,28 @@ enum ConnectionList {
     static func columns(forWidth width: CGFloat, accessibleText: Bool) -> Int {
         (!accessibleText && width >= twoColumnMinWidth) ? 2 : 1
     }
+
+    /// The room between two tiles, beside and under each other.
+    static let tileSpacing: CGFloat = 10
+
+    /// A tile's width with `columns` of them across `width`.
+    static func tileWidth(width: CGFloat, columns: Int, spacing: CGFloat = tileSpacing) -> CGFloat {
+        let n = CGFloat(max(1, columns))
+        return max(0, (width - (n - 1) * spacing) / n)
+    }
+
+    /// Where each tile goes: `columns` of them across `width`, in order, every tile of a row as tall as the tallest of
+    /// that row wants to be (`heights`, each tile's own), so their tops and their bottoms are in line whatever words
+    /// they hold.
+    static func tileFrames(heights: [CGFloat], width: CGFloat, columns: Int, spacing: CGFloat = tileSpacing) -> [CGRect] {
+        let n = max(1, columns), w = tileWidth(width: width, columns: n, spacing: spacing)
+        var frames: [CGRect] = [], y: CGFloat = 0
+        for start in stride(from: 0, to: heights.count, by: n) {
+            let row = heights[start..<min(start + n, heights.count)]
+            let height = row.max() ?? 0
+            for i in 0..<row.count { frames.append(CGRect(x: CGFloat(i) * (w + spacing), y: y, width: w, height: height)) }
+            y += height + spacing
+        }
+        return frames
+    }
 }

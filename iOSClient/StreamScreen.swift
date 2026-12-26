@@ -2076,14 +2076,14 @@ struct StreamScreen: View {
     @ViewBuilder
     private func layouts(_ duo: DuoLayout, size: CGSize, posture: DuoPosture, largerKeyboard: CGFloat?, hidden: Bool,
                          room: CGRect, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil,
-                         side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
+                         side: CoverSide? = nil, discTop: CGFloat = 0, beside: EdgeInsets = EdgeInsets()) -> some View {
         switch duo {
         case .innerLandscape:
             landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
-                      room: room, preview: preview)
+                      room: room, preview: preview, beside: beside)
         case .outerLandscape:
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
-                      room: room, preview: preview, side: side, discTop: discTop)
+                      room: room, preview: preview, side: side, discTop: discTop, beside: beside)
         case .innerPortrait:
             portrait(metrics: .regular, hidden: hidden, room: room, preview: preview)
         case .outerPortrait:
@@ -2109,7 +2109,9 @@ struct StreamScreen: View {
             ? PhonePortraitLayout.keyboard(for: shown.size, largerPicture: largerPictureNow, foldable: posture.hinge != .unknown) : nil
         // The Duo's cover upright: the rows over the camera's column past the safe area, as when shown.
         return layouts(duo, size: shown.size, posture: posture, largerKeyboard: keyboard, hidden: false, room: .zero, preview: true,
-                       cover: duo == .outerPortrait ? cover.map { ($0, shown.width + $0.width) } : nil)
+                       cover: duo == .outerPortrait ? cover.map { ($0, shown.width + $0.width) } : nil,
+                       // The sides the bar's colour reaches into when it lands: no safe area is left here to say them.
+                       beside: EdgeInsets(top: 0, leading: insets.left, bottom: 0, trailing: insets.right))
             .frame(width: shown.width, height: shown.height)
             .transformPreference(TourTargetsKey.self) { $0 = [:] }
             .transformPreference(KeyboardToggleFrameKey.self) { $0 = nil }
@@ -2556,9 +2558,11 @@ struct StreamScreen: View {
     /// `preview`: the swipe in's picture of the shown layout: the bar alone, which carries its own background;
     /// nothing under it, the picture's place (RevealCut.landscape), is drawn. `side`: the Duo's cover sideways, the
     /// camera's column the area under the bar reaches into while the bar shows (StreamScreen's `coverSide`). `discTop`: there
-    /// too, how much lower the picture starts while iOS's disc hangs from the camera (CameraCorner.discInset).
+    /// too, how much lower the picture starts while iOS's disc hangs from the camera (CameraCorner.discInset). `beside`: the
+    /// preview's sides past the safe area, which the bar's colour covers there as it does once it has landed.
     private func landscape(bar plain: BarMetrics, width: CGFloat, fold: FoldInfo, screen: CGSize, hidden: Bool = false,
-                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
+                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil, discTop: CGFloat = 0,
+                           beside: EdgeInsets = EdgeInsets()) -> some View {
         // Spotlight on its side (issue #549): a button after Keyboard where the bar holds it at no cost, else the Menus
         // pull-down's first item (DuoPosture.spotlightPlace; DEBUG `-SillSpotlightPlace bar|menus` puts it there anyway).
         let aa = aaInBar
@@ -2587,7 +2591,9 @@ struct StreamScreen: View {
         let edgeToEdge = !hidden && !preview && side?.edgeToEdge(barBottom: Self.sidePictureTop) == true
         return VStack(spacing: 0) {
             if !hidden {
-                TopBar(client: client, metrics: bar, stripWidth: stripWidth, parting: parting, drawerOpen: $drawerOpen,
+                TopBar(client: client, metrics: bar, stripWidth: stripWidth, parting: parting,
+                       colourEdges: fold.barReachesEnds ? [.top, .horizontal] : .top,
+                       colourBeside: fold.barReachesEnds ? beside : EdgeInsets(), drawerOpen: $drawerOpen,
                        keyboardShown: $keyboardShown,
                        textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
                        settingsOpen: settingsOpen, aaInBar: aa,
@@ -2983,6 +2989,10 @@ private struct TopBar: View {
     var stripWidth: CGFloat? = nil
     /// Around iOS's pill (BarParting): the thumbnails take what the buttons before it leave.
     var parting: BarParting? = nil
+    /// The edges its colour runs to past the safe area (FoldInfo.barReachesEnds), and the swipe in's preview's sides,
+    /// where there is no safe area to run past.
+    var colourEdges: Edge.Set = .top
+    var colourBeside = EdgeInsets()
     @Binding var drawerOpen: Bool
     @Binding var keyboardShown: Bool
     @Binding var textScale: Double?
@@ -3106,8 +3116,12 @@ private struct TopBar: View {
         .animation(.easeOut(duration: 0.18), value: aaInBar)
         .frame(height: metrics.height)
         .padding(.horizontal, metrics.padding)
-        // The bar's colour runs to the screen edge; its contents stay inside the safe area.
-        .background(Palette.bar.ignoresSafeArea(edges: .top))
+        // The bar's colour runs to the screen's edges, the top and, on an iPhone on its side, both ends; its contents
+        // stay inside the safe area.
+        .background(Palette.bar
+            .padding(.leading, -colourBeside.leading)
+            .padding(.trailing, -colourBeside.trailing)
+            .ignoresSafeArea(edges: colourEdges))
     }
 
     private func button(open: Bool, symbol: String, label: String, accessibilityLabel: String,

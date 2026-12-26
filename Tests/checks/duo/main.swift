@@ -56,6 +56,8 @@ let shownFold = laptopFold.offsetBy(dx: 0, dy: -82)
 check(DuoPosture(hinge: .partiallyOpen, fold: shownFold).info(in: size(669, 869)) == .known(rect(0, 373.5, 669, 40)), "in the reader's own space")
 check(FoldInfo.known(bookFold).verticalBand == bookFold && FoldInfo.known(bookFold).horizontalBand == nil, "the book pose's fold is vertical")
 check(FoldInfo.known(laptopFold).horizontalBand == laptopFold && FoldInfo.known(laptopFold).verticalBand == nil, "the laptop pose's is horizontal")
+check(FoldInfo.inferred.barReachesEnds && !FoldInfo.known(nil).barReachesEnds && !FoldInfo.known(bookFold).barReachesEnds,
+      "the sideways bar's colour to the screen's ends: every device without a hinge, never the Duo")
 check(FoldInfo.inferred.band == nil && FoldInfo.known(nil).band == nil && FoldInfo.known(bookFold).band == bookFold, "band")
 check(FoldInfo.known(rect(0, 0, 40, 40)).horizontalBand != nil && FoldInfo.known(rect(0, 0, 40, 40)).verticalBand == nil, "a square counts as across")
 // The stream screen hides the status bar on the inner display in every pose (Noah's pick,

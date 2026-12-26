@@ -1867,7 +1867,7 @@ struct ConnectScreen: View {
                 }
                 if style == .tiles {
                     let cols = ConnectionList.columns(forWidth: layout.columnWidth, accessibleText: typeSize.isAccessibilitySize)
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: cols), spacing: 10) {
+                    TileGrid(columns: cols) {
                         ForEach(section.items) { mac in
                             macTile(mac)
                         }
@@ -2057,8 +2057,13 @@ struct ConnectScreen: View {
                     Text(title(mac))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Palette.text)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                        // Up to two lines, and a name too long for those cut in its middle, so that its end shows: Macs
+                        // named alike ("Noah's MacBook Pro", "Noah's MacBook Air") differ at the end. Always the lines
+                        // it wants, never fewer for a height a rounding short.
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                     if let word = mac.word {
                         Text(word)
                             .font(.system(size: 12))
@@ -2068,7 +2073,9 @@ struct ConnectScreen: View {
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+                // As tall as its row's tallest tile (TileGrid): the words under the band in line with its neighbour's,
+                // a name with no word under it in the middle, as ever.
+                .frame(maxWidth: .infinity, minHeight: 46, maxHeight: .infinity, alignment: mac.word == nil ? .leading : .topLeading)
             }
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(highlighted ? Palette.accent.opacity(0.22) : Palette.control))
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -2394,6 +2401,30 @@ extension VersionLabel {
         #endif
         return VersionLabel(info: info)
     }()
+}
+
+/// The connect screen's tiles, every tile of a row as tall as its tallest (ConnectionList.tileFrames): in a LazyVGrid
+/// each kept its own height, so one without a word under its name stood out of line with its neighbour. Nothing is
+/// lost by laying them all out: there are as many as there are Macs.
+private struct TileGrid: Layout {
+    let columns: Int
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? ConnectionList.twoColumnMinWidth
+        return CGSize(width: width, height: frames(width: width, subviews).last?.maxY ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (tile, frame) in zip(subviews, frames(width: bounds.width, subviews)) {
+            tile.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), anchor: .topLeading,
+                       proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(width: CGFloat, _ subviews: Subviews) -> [CGRect] {
+        let tile = ProposedViewSize(width: ConnectionList.tileWidth(width: width, columns: columns), height: nil)
+        return ConnectionList.tileFrames(heights: subviews.map { $0.sizeThatFits(tile).height }, width: width, columns: columns)
+    }
 }
 
 /// The connect screen's column inside the scroll view that sits above its footer. The column sits

@@ -424,7 +424,7 @@ enum StatsForNerds {
         var device: [Row] = []
         var who: [String] = []
         if let m = f.deviceModel { who.append(m) }
-        if let s = f.system { who.append("iOS \(s)") }
+        if let s = f.system { who.append("\(f.deviceKind == "iPad" ? "iPadOS" : "iOS") \(s)") }
         if let v = appVersionText(f) { who.append(v) }
         if !who.isEmpty { device.append(Row(text: who.joined(separator: " · "), spoken: who.joined(separator: ", "))) }
         var state: [String] = []

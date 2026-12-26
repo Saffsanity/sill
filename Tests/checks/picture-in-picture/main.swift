@@ -232,13 +232,16 @@ eq(P.pauseEnds(pip: paused, pausedAt: 700, now: 100), false, "a clock gone back:
 
 // MARK: The words
 
-let footnote = P.Copy.footnote(mac: "Mac mini")
+let footnote = P.Copy.footnote(mac: "Mac mini", device: "iPhone")
 eq(P.Copy.title, "Picture in Picture", "the switch's title, iOS's own name for it")
 check("the footnote names the Mac: \(footnote)", footnote.hasPrefix("Leave Sill while Mac mini’s picture shows"))
 check("the footnote says the sound comes with Send Audio", footnote.contains("with its sound when Send Audio is on"))
 check("the footnote says nothing goes to the Mac from it", footnote.contains("only shows the picture"))
 check("the footnote names iOS's own switch, and no path to it (an iPhone's and an iPad's differ)",
       footnote.contains("its own Start PiP Automatically setting is on") && !footnote.contains("Settings ›"))
+check("an iPhone is told iOS", footnote.contains(" iOS starts it only while") && !footnote.contains("iPadOS"))
+let padFootnote = P.Copy.footnote(mac: "Mac mini", device: "iPad")
+check("an iPad is told iPadOS, the rest the same: \(padFootnote)", padFootnote == footnote.replacingOccurrences(of: " iOS starts", with: " iPadOS starts"))
 check("the footnote has no straight apostrophe", !footnote.contains("'"))
 
 // MARK: The Lifecycle by cases

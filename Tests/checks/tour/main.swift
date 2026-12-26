@@ -738,6 +738,26 @@ check(insetPlaced == TourPlacement(card: CGRect(x: 176, y: 86, width: 480, heigh
 check(place(phoneSide, .bar, height: 300, width: 480, inset: 20) == TourPlacement(card: CGRect(x: 176, y: 86, width: 480, height: 300), tail: TourTail(edge: .up, x: 416)),
       "and one that fits is as tall as its words")
 check(insetPlaced == oracle(phoneSide, .bar, height: 330, width: 480, inset: 20), "the inset, against the oracle")
+// The card's shadow never falls on the buttons it points at (sim-273's fault 15): a card over its targets has none
+// where it would reach their lit part (24 down, 30 of blur, the lit part 4 pt out), every other card keeps it.
+func shades(_ s: Screen, _ topic: TourTopic, height h: CGFloat) -> Bool {
+    let w = TourPolicy.width(screen: s.size, layout: s.layout, accessibilityText: false)
+    return TourPolicy.shades(card: place(s, topic, height: h, width: w).card, targets: s.union(topic), isStream: topic == .touch)
+}
+check(shades(duoPhone, .bar, height: 273) && shades(seTall, .laptop, height: 330) && shades(largerMacShape, .settings, height: 200), "over its targets: no shadow on them")
+check(!shades(seTall, .bar, height: 230) && !shades(duoInner, .bar, height: 230) && !shades(duoInner, .settings, height: 200), "under its targets: the shadow as ever")
+check(!shades(duoInner, .touch, height: 262) && !shades(duoPhone, .touch, height: 200), "in the picture: the shadow as ever")
+do {
+    let card = CGRect(x: 16, y: 100, width: 300, height: 200)
+    func at(_ y: CGFloat, stream: Bool = false) -> Bool {
+        TourPolicy.shades(card: card, targets: CGRect(x: 0, y: y, width: 400, height: 50), isStream: stream)
+    }
+    check(at(312) && at(357.9) && at(300), "targets from the card's bottom to where the shadow ends: shaded")
+    check(!at(358) && !at(600), "targets past the shadow's end: not")
+    check(!at(299) && !at(20), "targets beside, under or above the card: not")
+    check(!at(312, stream: true), "the picture's step: not")
+    check(!TourPolicy.shades(card: card, targets: nil, isStream: false) && !TourPolicy.shades(card: card, targets: .null, isStream: false), "no targets yet: not")
+}
 // Targets not measured yet: centred in the picture.
 check(TourPolicy.place(card: CGSize(width: 360, height: 200), targets: nil, isStream: false, screen: duoInner.size, layout: L,
                        stream: duoInner.stream, bottomInset: 0) == TourPlacement(card: CGRect(x: 320, y: 298, width: 360, height: 200), tail: nil),
