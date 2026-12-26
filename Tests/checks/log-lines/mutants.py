@@ -10,7 +10,7 @@ SCAN = [
     ("the picture started without a line", X, "stream.askStart(of, again: again) {", "stream.startCapture {"),
     ("the picture stopped without a line", X, "stream.askStop(of) { error in", "stream.stopCapture { error in"),
     ("a late stream stopped without a line", X, "stream.askStop(of) { _ in }", "stream.stopCapture { _ in }"),
-    ("the sound started without a line", O, "stream.askStart(of, again: false, done)", "stream.startCapture(completionHandler: done)"),
+    ("the sound started without a line", O, "stream.askStart(of, again: false, ", "stream.startCapture(completionHandler: "),
     ("a capture elsewhere", C, "        testPicture.stop(givesBack: false)      // a Conn", "        stream.stopCapture { _ in }\n        testPicture.stop(givesBack: false)      // a Conn"),
     ("an answer that is not told", X, "        startCapture { error in\n            CaptureAsks.shared.answered(ask, error)\n", "        startCapture { error in\n"),
     ("a stop said to be a start", X, "what: .stop, of: of", "what: .start, of: of"),
