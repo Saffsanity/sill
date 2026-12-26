@@ -59,9 +59,11 @@ struct FavoritesSection: View {
     @State private var landing: Task<Void, Never>?
     @State private var heights = Heights()
 
-    /// How tall each row stands now; an object, so that nothing is drawn again for it.
+    /// How tall each row stands now, and how far down the page the heading reaches while it stays in sight; an object, so that
+    /// nothing is drawn again for it.
     private final class Heights {
         var of: [Setting: CGFloat] = [:]
+        var heading = FavoriteDrag.heading
     }
 
     var body: some View {
@@ -115,6 +117,7 @@ struct FavoritesSection: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.heading = Self.under + $0 }
         // The rows pass under it while it stands at the page's top.
         .background { Palette.bar.padding(.top, -Self.under).opacity(editing ? 1 : 0) }
         .visualEffect { [editing] heading, place in heading.offset(y: editing ? Self.stuck(place) : 0) }
@@ -209,7 +212,7 @@ struct FavoritesSection: View {
             .contentShape(Rectangle())
             .onTapGesture { asked = nil }
             FavoriteGrip(setting: setting, taken: { take(setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } },
-                         goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 },
+                         goes: { drag?.way($0, at: $1, taken: $2, grab: $3, room: $4, top: heights.heading) ?? 0 },
                          dropped: { if taken == setting { drop($0) } })
                 .frame(width: 54, height: 44)
                 .overlay {
@@ -326,8 +329,8 @@ struct FavoriteGrip: UIViewRepresentable {
     let setting: SettingsMenus.Setting
     let taken: () -> Void
     let moved: (CGFloat) -> Void
-    /// How much of a step the page may go (FavoriteDrag.page).
-    let goes: (_ step: CGFloat, _ at: CGFloat, _ grab: CGFloat, _ room: CGFloat) -> CGFloat
+    /// How far the page goes along (FavoriteDrag.way).
+    let goes: (_ seconds: CGFloat, _ at: CGFloat, _ taken: CGFloat, _ grab: CGFloat, _ room: CGFloat) -> CGFloat
     /// True, the finger lifted; false, the touch was taken away.
     let dropped: (Bool) -> Void
 
@@ -417,8 +420,7 @@ struct FavoriteGrip: UIViewRepresentable {
         /// How far the page goes along in this many seconds: only near an end of it, and only for a row that has places left there.
         private func way(_ seconds: CGFloat) -> CGFloat {
             guard let page, page.window != nil else { return 0 }
-            let speed = FavoriteDrag.scroll(at: high, taken: taken, room: page.bounds.height)
-            return speed == 0 ? 0 : parent.goes(speed * seconds, high, grab, page.bounds.height)
+            return parent.goes(seconds, high, taken, grab, page.bounds.height)
         }
 
         /// A display link only while the page has somewhere to go: a finger that rests in the middle costs nothing.
