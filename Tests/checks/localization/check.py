@@ -261,6 +261,7 @@ for path in shared + mac:
 rule(bad, "no log line is localized", "Sill.log is English, for support")
 WIRE = {"Sources/StreamProtocol/VirtualDesktopWords.swift": "needsLoop testHost needsScreenRecording guardHolds offConsole apiMissing failed note",
         "Sources/StreamProtocol/FilePolicy.swift": "wireLine", "Sources/StreamProtocol/DesktopDisplays.swift": "virtualDesktopName",
+        "iOSClient/ConnectionList.swift": "presetGroups",       # stored, and compared with what was stored
         "Sources/SillHost/MenuPolicy.swift": "changedNote disabledNote busyNote permissionNote notRespondingNote goneNote"}
 bad = []
 for path, names in WIRE.items():
@@ -271,7 +272,7 @@ for path, names in WIRE.items():
             end = re.search(r"\n    \}\n", block) if "{" in block.split("\n", 1)[0] and not block.split("\n", 1)[0].rstrip().endswith("}") else re.search(r"\n", block)
             if "String(localized:" in block[:end.end() if end else len(block)]:
                 bad.append(f"{path}: {name}")
-rule(bad, "what a Mac says over the wire stays English", "a device in another language, or of another version, shows it as it comes")
+rule(bad, "what a Mac says over the wire, and a name the device stores, stays English", "a device in another language, or of another version, shows it as it comes")
 
 # 8. macOS's and iOS's prompts, and the languages each app says it has
 bad = []
