@@ -586,7 +586,16 @@
         }
       }
     },
-    "%@ already tries that address." : {},
+    "%@ already tries that address." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのアドレスは、すでに%@への接続に使われています。"
+          }
+        }
+      }
+    },
     "%@ and %@ need the USB cable or very fast Wi‑Fi; if the picture lags, step down." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -641,6 +650,12 @@
             "state" : "new",
             "value" : "%1$@ at %2$lld fps"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$lld fps）"
+          }
         }
       }
     },
@@ -680,10 +695,26 @@
       }
     },
     "%@ couldn’t read it." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを読み込めませんでした。"
+          }
+        }
+      }
     },
     "%@ couldn’t save it." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを保存できませんでした。"
+          }
+        }
+      }
     },
     "%@ couldn’t save the files." : {
       "extractionState" : "manual",
@@ -854,7 +885,16 @@
         }
       }
     },
-    "%@ didn’t type it." : {},
+    "%@ didn’t type it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@はパスワードを入力しませんでした。"
+          }
+        }
+      }
+    },
     "%@ disconnected. It will reconnect when the Mac is back." : {
       "localizations" : {
         "ja" : {
@@ -1489,6 +1529,12 @@
             "state" : "new",
             "value" : "%1$@ stopped taking this %2$@’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マイクが何度も中断と再開を繰り返したため、%1$@がこの%2$@のマイクの受け取りを停止しました。1分以内に再試行します。すぐに試すには、接続を解除してからもう一度接続してください。"
+          }
         }
       }
     },
@@ -1787,6 +1833,12 @@
             "state" : "new",
             "value" : "%1$@’s %2$@ is the weak spot."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の%2$@がボトルネックです。"
+          }
         }
       }
     },
@@ -1908,7 +1960,15 @@
     },
     "%lld min. ago" : {},
     "%lld minimized" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しまったウインドウ%lld個"
+          }
+        }
+      }
     },
     "%lld minutes" : {
       "localizations" : {
@@ -2294,9 +2354,26 @@
     "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad." : {
       "extractionState" : "manual"
     },
-    "A newer Sill for Mac shows more here." : {},
+    "A newer Sill for Mac shows more here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac用Sillをアップデートすると、ここにさらに多くの情報が表示されます。"
+          }
+        }
+      }
+    },
     "A newer Sill for Mac tests more here." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac用Sillをアップデートすると、ここでさらに詳しくテストできます。"
+          }
+        }
+      }
     },
     "A paired iPhone or iPad that keeps this Mac’s password can type it on the lock screen after Face ID or Touch ID, once this is on." : {
       "extractionState" : "manual"
@@ -2813,7 +2890,16 @@
         }
       }
     },
-    "Away from home, this %@ asks for up to 120 fps instead of 60. Your Mac’s Frame Rate and Low Power Mode still hold it." : {},
+    "Away from home, this %@ asks for up to 120 fps instead of 60. Your Mac’s Frame Rate and Low Power Mode still hold it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外出先でも、この%@は60 fpsではなく最大120 fpsを求めます。Macの「フレームレート」の設定と、デバイスの低電力モードによる制限は引き続き適用されます。"
+          }
+        }
+      }
+    },
     "Away: %@" : {
       "localizations" : {
         "ja" : {
@@ -4533,8 +4619,26 @@
         }
       }
     },
-    "Last Updated" : {},
-    "Last Used" : {},
+    "Last Updated" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近アップデートした順"
+          }
+        }
+      }
+    },
+    "Last Used" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近使った順"
+          }
+        }
+      }
+    },
     "Leave Sill while %@’s picture shows, and it keeps playing in a small window over your other apps, with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Sill. iOS starts it only while its own Start PiP Automatically setting is on." : {
       "localizations" : {
         "ja" : {
@@ -4723,7 +4827,15 @@
       }
     },
     "Minimized" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しまったウインドウ"
+          }
+        }
+      }
     },
     "Mirror Camera" : {},
     "Mirror Camera flips the camera’s picture left to right, for an app on %@ that shows it backwards. In a call, the others see it flipped too." : {},
@@ -5010,7 +5122,16 @@
         }
       }
     },
-    "Now" : {},
+    "Now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "たった今"
+          }
+        }
+      }
+    },
     "Now: %@" : {},
     "Off" : {
       "extractionState" : "manual",
@@ -5567,7 +5688,15 @@
       }
     },
     "Paused during the call on this %@." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%@で通話中のため、一時停止しています。"
+          }
+        }
+      }
     },
     "Pencil Pressure and Tilt" : {
       "localizations" : {
@@ -5677,7 +5806,15 @@
       }
     },
     "Poor" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悪い"
+          }
+        }
+      }
     },
     "Prioritize Encoding Speed" : {
       "localizations" : {
@@ -6568,7 +6705,16 @@
         }
       }
     },
-    "Share" : {},
+    "Share" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有"
+          }
+        }
+      }
+    },
     "Share Camera" : {},
     "Share Clipboard" : {
       "extractionState" : "manual",
@@ -6829,7 +6975,15 @@
       "extractionState" : "manual"
     },
     "Sill couldn’t read it on this Mac." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SillがこのMacのファイルを読み込めませんでした。"
+          }
+        }
+      }
     },
     "Sill couldn’t read the file on this %@." : {
       "extractionState" : "manual",
@@ -7697,7 +7851,16 @@
         }
       }
     },
-    "The controls stay for now" : {},
+    "The controls stay for now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コントロールはまだ隠せません"
+          }
+        }
+      }
+    },
     "The encoder can’t keep up: %lld of %lld skipped" : {
       "localizations" : {
         "en" : {
@@ -7841,7 +8004,15 @@
       "extractionState" : "manual"
     },
     "The picture is the weak spot." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像がボトルネックです。"
+          }
+        }
+      }
     },
     "The picture of %@ fills the screen below the bar." : {
       "localizations" : {
@@ -7935,7 +8106,15 @@
       "extractionState" : "manual"
     },
     "The way between the two is the weak spot." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2台のあいだの経路がボトルネックです。"
+          }
+        }
+      }
     },
     "The window you pick moves onto an invisible display on %@ while it streams, so it keeps updating when covered." : {
       "localizations" : {
@@ -8142,7 +8321,15 @@
       "extractionState" : "manual"
     },
     "This Mac couldn’t save it." : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacがファイルを保存できませんでした。"
+          }
+        }
+      }
     },
     "This Mac locked." : {
       "extractionState" : "manual"
@@ -8178,7 +8365,16 @@
         }
       }
     },
-    "This version of Sill on %@ can’t make game controllers yet." : {},
+    "This version of Sill on %@ can’t make game controllers yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に入っているバージョンのSillでは、まだゲームコントローラを作れません。"
+          }
+        }
+      }
+    },
     "Three fingers on the trackpad or over the stream." : {
       "localizations" : {
         "ja" : {
@@ -8792,7 +8988,16 @@
         }
       }
     },
-    "View" : {},
+    "View" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View"
+          }
+        }
+      }
+    },
     "Virtual" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8856,7 +9061,15 @@
     "Volume up" : {},
     "Wait a moment, then try again." : {},
     "Waiting for %@ to accept" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が受け入れるのを待っています"
+          }
+        }
+      }
     },
     "Waiting for %@…" : {
       "localizations" : {
@@ -9037,8 +9250,26 @@
     "With Virtual Desktop on, connecting can go straight to it instead of %@’s main screen." : {
       "extractionState" : "manual"
     },
-    "With one language here, Caps Lock switches %@’s input source, as on its own keyboard; hold it for capitals." : {},
-    "With one language here, it types capitals." : {},
+    "With one language here, Caps Lock switches %@’s input source, as on its own keyboard; hold it for capitals." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "こちらのキーボードの言語が1つだけのときは、Caps Lockで%@の入力ソースが切り替わります（Mac自体のキーボードと同じです）。大文字を入力するには長押ししてください。"
+          }
+        }
+      }
+    },
+    "With one language here, it types capitals." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "こちらのキーボードの言語が1つだけのときは、大文字を入力します。"
+          }
+        }
+      }
+    },
     "With several Sill windows, one you can’t see stays connected while you use another." : {},
     "Without Accessibility, windows left on it go where macOS puts them" : {
       "extractionState" : "manual",
@@ -9183,6 +9414,18 @@
     },
     "another user is on the screen" : {
       "extractionState" : "manual"
+    },
+    "arrive" : {
+      "comment" : "Of a picture’s frames, in “Only 80 of 120 frames a second arrive.”",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "届く"
+          }
+        }
+      }
     },
     "arrow keys" : {},
     "away from home" : {},
@@ -9369,7 +9612,15 @@
       }
     },
     "minimized" : {
-      "extractionState" : "manual"
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockにしまってあります"
+          }
+        }
+      }
     },
     "modifier keys" : {},
     "no Secure Enclave access control" : {

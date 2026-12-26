@@ -181,6 +181,12 @@
             "state" : "new",
             "value" : "%1$@ at %2$lld fps"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@（%2$lld fps）"
+          }
         }
       }
     },
@@ -235,8 +241,26 @@
         }
       }
     },
-    "%@ couldn’t read it." : {},
-    "%@ couldn’t save it." : {},
+    "%@ couldn’t read it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "%@ couldn’t save it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@がファイルを保存できませんでした。"
+          }
+        }
+      }
+    },
     "%@ couldn’t save the files." : {
       "localizations" : {
         "ja" : {
@@ -518,6 +542,12 @@
             "state" : "new",
             "value" : "%1$@ stopped taking this %2$@’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マイクが何度も中断と再開を繰り返したため、%1$@がこの%2$@のマイクの受け取りを停止しました。1分以内に再試行します。すぐに試すには、接続を解除してからもう一度接続してください。"
+          }
         }
       }
     },
@@ -717,12 +747,27 @@
             "state" : "new",
             "value" : "%1$@’s %2$@ is the weak spot."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の%2$@がボトルネックです。"
+          }
         }
       }
     },
     "%@’s camera" : {},
     "%@’s firewall keeps devices out." : {},
-    "%@’s microphone kept starting over. Sill takes it again within a minute." : {},
+    "%@’s microphone kept starting over. Sill takes it again within a minute." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@のマイクが何度も中断と再開を繰り返しました。Sillは1分以内にもう一度受け取ります。"
+          }
+        }
+      }
+    },
     "%@’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on %@ when you’re at it." : {
       "localizations" : {
         "en" : {
@@ -820,7 +865,16 @@
     "%lld items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced." : {},
     "%lld items are left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced." : {},
     "%lld items can’t be read now and sync once they can." : {},
-    "%lld minimized" : {},
+    "%lld minimized" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しまったウインドウ%lld個"
+          }
+        }
+      }
+    },
     "%lld minutes after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -1003,7 +1057,16 @@
     "A moving picture" : {},
     "A network filter or security app on this Mac may be holding them." : {},
     "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad." : {},
-    "A newer Sill for Mac tests more here." : {},
+    "A newer Sill for Mac tests more here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac用Sillをアップデートすると、ここでさらに詳しくテストできます。"
+          }
+        }
+      }
+    },
     "A nightly build installs only when you click Update Now." : {},
     "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac." : {},
     "A paired device can see and control this Mac." : {
@@ -3062,7 +3125,16 @@
         }
       }
     },
-    "Minimized" : {},
+    "Minimized" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "しまったウインドウ"
+          }
+        }
+      }
+    },
     "Move %@ closer to %@." : {
       "localizations" : {
         "en" : {
@@ -3881,7 +3953,16 @@
         }
       }
     },
-    "Paused during the call on this %@." : {},
+    "Paused during the call on this %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この%@で通話中のため、一時停止しています。"
+          }
+        }
+      }
+    },
     "Per 60 fps; a 120 fps stream gets twice as much" : {
       "localizations" : {
         "ja" : {
@@ -3946,7 +4027,16 @@
         }
       }
     },
-    "Poor" : {},
+    "Poor" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "悪い"
+          }
+        }
+      }
+    },
     "Port" : {
       "localizations" : {
         "ja" : {
@@ -4888,7 +4978,16 @@
     "Sill Camera is turned off in System Settings › General › Login Items & Extensions." : {},
     "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac." : {},
     "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again." : {},
-    "Sill Camera stays installed while this is off, and apps still list it." : {},
+    "Sill Camera stays installed while this is off, and apps still list it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オフのあいだもSill Cameraはインストールされたままで、Appのカメラの選択肢にも引き続き表示されます。"
+          }
+        }
+      }
+    },
     "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again." : {},
     "Sill Camera was removed." : {},
     "Sill Camera will be removed when this Mac restarts." : {},
@@ -5016,7 +5115,16 @@
         }
       }
     },
-    "Sill couldn’t read it on this Mac." : {},
+    "Sill couldn’t read it on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SillがこのMacのファイルを読み込めませんでした。"
+          }
+        }
+      }
+    },
     "Sill couldn’t read the file on this %@." : {
       "localizations" : {
         "ja" : {
@@ -5896,7 +6004,16 @@
     "The menu bar shows the app icon you chose in Sill on your iPhone or iPad. With more than one, the one that connected last decides." : {},
     "The password field may not show here. Type the Mac’s password and press Return to unlock it." : {},
     "The picture is paused and comes back when the test ends. Nothing on %@’s own screen changes." : {},
-    "The picture is the weak spot." : {},
+    "The picture is the weak spot." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像がボトルネックです。"
+          }
+        }
+      }
+    },
     "The picture ran too briefly to judge." : {},
     "The stream is being recorded." : {},
     "The streamed window is on the virtual display" : {
@@ -5933,7 +6050,16 @@
       }
     },
     "The two links" : {},
-    "The way between the two is the weak spot." : {},
+    "The way between the two is the weak spot." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2台のあいだの経路がボトルネックです。"
+          }
+        }
+      }
+    },
     "Then press ⌘V there." : {
       "localizations" : {
         "ja" : {
@@ -6030,7 +6156,16 @@
         }
       }
     },
-    "This Mac couldn’t save it." : {},
+    "This Mac couldn’t save it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacがファイルを保存できませんでした。"
+          }
+        }
+      }
+    },
     "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device." : {
       "localizations" : {
         "ja" : {
@@ -6542,7 +6677,16 @@
         }
       }
     },
-    "Waiting for %@ to accept" : {},
+    "Waiting for %@ to accept" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@が受け入れるのを待っています"
+          }
+        }
+      }
+    },
     "Waiting for a Device" : {
       "localizations" : {
         "ja" : {
@@ -6897,6 +7041,17 @@
     "and frames are lost on the way." : {},
     "another device" : {},
     "another user is on the screen" : {},
+    "arrive" : {
+      "comment" : "Of a picture’s frames, in “Only 80 of 120 frames a second arrive.”",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "届く"
+          }
+        }
+      }
+    },
     "at home" : {
       "localizations" : {
         "ja" : {
@@ -7116,7 +7271,16 @@
         }
       }
     },
-    "minimized" : {},
+    "minimized" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockにしまってあります"
+          }
+        }
+      }
+    },
     "nearby" : {
       "localizations" : {
         "ja" : {
