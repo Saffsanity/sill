@@ -1,0 +1,19 @@
+# Start on the Virtual Desktop (Noah, 2026-12-22; DesktopDisplays): its row in Settings, Picture and Display, right above
+# Bring Windows to the Desktop, on the agents' Duo (iOS 27.1): off (its default), on, dimmed while the Virtual Desktop is
+# off, dimmed for a Mac before it; and the Desktop button's dots, the Virtual Desktop the first with it on, the last off.
+#   Scripts/harness-photos.sh Scripts/harness-photos/start-on-virtual-duo.cases
+start-flat-off        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll start
+start-flat-on         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll start -startOnVirtualDesktop 1
+start-cover-off       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll start --pose=closed-upright
+start-cover-on        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll start -startOnVirtualDesktop 1 --pose=closed-upright
+start-cover-dimmed    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillSettingsScroll start --pose=closed-upright
+start-cover-old-mac   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase bringold -SillSettingsScroll start --pose=closed-upright
+start-cover-ax3       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll start -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+start-book-on         -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll start -startOnVirtualDesktop 1 --pose=book
+# The Desktop button: on the Virtual Desktop and one tap on (Desktop 1), with the switch on, then off.
+dots-on-virtual       -SillLayout 669x951 -SillHinge flat -SillActive desktop -SillDesktopDisplays 3,3,v -startOnVirtualDesktop 1
+dots-on-desktop1      -SillLayout 669x951 -SillHinge flat -SillActive desktop -SillDesktopDisplays 3,1,v -startOnVirtualDesktop 1
+dots-off-virtual      -SillLayout 669x951 -SillHinge flat -SillActive desktop -SillDesktopDisplays 3,3,v
+dots-off-desktop1     -SillLayout 669x951 -SillHinge flat -SillActive desktop -SillDesktopDisplays 3,1,v
+dots-cover-on-virtual -SillLayout 466x678 -SillHinge closed -SillActive desktop -SillDesktopDisplays 3,3,v -startOnVirtualDesktop 1 --pose=closed-upright
+dots-cover-on-desktop1 -SillLayout 466x678 -SillHinge closed -SillActive desktop -SillDesktopDisplays 3,1,v -startOnVirtualDesktop 1 --pose=closed-upright

@@ -26,8 +26,8 @@ STEP = "        return candidates[(i + 1) % candidates.count]\n"
 RATE = "        return min(wanted, max(24, Int(hz.rounded())))\n"
 RATE_GUARD = "        guard let hz = refreshHz, hz > 0, hz < 1000 else { return wanted }    // NaN is not > 0\n"
 DOTS = "        let dots = desktopStreams && count <= maxDots ? count : 0\n"
-COUNTER = "                      counter: desktopStreams && count > maxDots ? \"\\(n)/\\(count)\" : nil,\n"
-HINT = "                      accessibilityHint: desktopStreams ? \"Shows the next display.\" : \"Shows the Mac’s desktop.\",\n"
+COUNTER = "                      counter: desktopStreams && count > maxDots ? \"\\(at)/\\(count)\" : nil,\n"
+HINT = '                      accessibilityHint: returns ? returnsHint : desktopStreams ? "Shows the next display." : "Shows the Mac’s desktop.",\n'
 VALUE = "        return name.isEmpty ? \"Display \\(n) of \\(count)\" : \"Display \\(n) of \\(count), \\(name)\"\n"
 NAME = "        let name = names.flatMap { $0.count == count && (1...count).contains(n) ? $0[n - 1] : nil }?\n"
 SHOWN = "        guard let displays, displays > 1, let current, (1...displays).contains(current) else { return nil }\n"
@@ -35,8 +35,44 @@ ON = "        if let pointer, frame.contains(pointer) { return nil }\n"
 VD_LAST = "        return virtualDesktop ? screens + [virtualStop(displays)] : screens\n"
 VD_MADE = "        var stop = displays.first { $0.role == .sillDesktop && $0.online }\n"
 VD_SYMBOL = "        return Button(symbol: onVirtual ? virtualSymbol : desktopSymbol,\n"
-VD_VALUE = "                      accessibilityValue: onVirtual ? \"\\(virtualDesktopName), \\(n) of \\(count)\" : value(n, of: count, names: names),\n"
+VD_VALUE = "                      accessibilityValue: onVirtual ? \"\\(virtualDesktopName), \\(at) of \\(count)\" : value(n, of: count, names: names, at: at),\n"
+HOLD_GUARD = "        guard tapSendsNext(desktopStreams: desktopStreams, displays: displays, current: current), let displays, let current else { return nil }\n"
+HOLD_NEXT = "        return StepHold(displays: displays, expected: current % displays + 1, names: names, virtual: virtual)\n"
+HOLD_TIME = "        if elapsed >= stepHoldSeconds || elapsed < 0 { return false }\n"
+HOLD_SHOWN = "        return current != hold.expected\n"
+START = "        asked && idle && virtualNumber(in: candidates) != nil && (chosen == nil || chosen == virtualDesktopChoice)\n"
+FIRST = "        on && startOffered(host: host) && virtual != nil\n"
+PLACE = "        return (n - virtual + count) % count + 1\n"
+PLACE_GUARD = "        guard virtualFirst, let virtual, count > 0, (1...count).contains(virtual), (1...count).contains(n) else { return n }\n"
+LISTED = "        guard idle, let start = resolve(chosen: chosen, among: candidates, mainOnly: mainOnly) else { return number(of: id, in: candidates) }\n"
+AT_VALUE = "        if let at, at != n { return \"Display \\(n), \" + (name.isEmpty ? \"\" : \"\\(name), \") + \"\\(at) of \\(count)\" }\n"
 MUTANTS = [
+    # Start on the Virtual Desktop (Noah, 2026-12-22): which stop first
+    ("S1 started there unasked", START, START.replace("asked && ", "")),
+    ("S2 a stream another device shows moved", START, START.replace("idle && ", "")),
+    ("S3 a screen chosen within the 30 s left", START, START.replace(" && (chosen == nil || chosen == virtualDesktopChoice)", "")),
+    ("S4 back on it, not a start", START, START.replace("(chosen == nil || chosen == virtualDesktopChoice)", "chosen == nil")),
+    ("S5 only a choice of it is a start", START, START.replace("(chosen == nil || chosen == virtualDesktopChoice)", "chosen == virtualDesktopChoice")),
+    ("S6 started on a stop that is not there", START, START.replace("virtualNumber(in: candidates) != nil && ", "")),
+    ("S7 on by default", "    public static let startDefaultOn = false\n", "    public static let startDefaultOn = true\n"),
+    ("S8 offered by any Mac", "{ (host ?? 0) >= startGeneration }", "{ true }"),
+    ("S9 the list says the main display while it is made", LISTED, LISTED.replace("guard idle, let", "guard false, let")),
+    ("S10 the list says it while the main display streams", LISTED, LISTED.replace("guard idle, let", "guard let")),
+    ("S11 the list says it while locked", LISTED, LISTED.replace("mainOnly: mainOnly", "mainOnly: false")),
+    # …and the order of the stops
+    ("S12 first with the switch off", FIRST, FIRST.replace("on && ", "")),
+    ("S13 first with a Mac that does not start there", FIRST, FIRST.replace("startOffered(host: host) && ", "")),
+    ("S14 the places as the Mac's", PLACE, "        return n\n"),
+    ("S15 the places backwards", PLACE, "        return (virtual - n + count) % count + 1\n"),
+    ("S16 the places from 0", PLACE, "        return (n - virtual + count) % count\n"),
+    ("S17 the Virtual Desktop and the main display change places alone", PLACE, "        return n == virtual ? 1 : n == 1 ? virtual : n\n"),
+    ("S18 the order turned with the switch off", PLACE_GUARD, PLACE_GUARD.replace("guard virtualFirst, let", "guard let")),
+    ("S19 a number past the count placed", PLACE_GUARD, PLACE_GUARD.replace(", (1...count).contains(n)", "")),
+    ("S20 the lit dot the Mac's number", "dots: dots, lit: dots > 0 ? at : 0,", "dots: dots, lit: dots > 0 ? n : 0,"),
+    ("S21 the counter the Mac's number", COUNTER, COUNTER.replace("(at)", "(n)")),
+    ("S22 VoiceOver's place on it the Mac's number", VD_VALUE, VD_VALUE.replace("(at) of", "(n) of")),
+    ("S23 VoiceOver's place on a display the Mac's number", AT_VALUE, ""),
+    ("S24 VoiceOver names the display by its place", AT_VALUE, AT_VALUE.replace("Display \\(n), ", "Display \\(at), ")),
     # The stops
     ("D1 the stage's display a stop", SHOWN_FILTER, "        let shown = displays.filter { ($0.role == .screen || $0.role == .stage) && $0.online }\n"),
     ("D2 macOS's stand-in a stop", SHOWN_FILTER, "        let shown = displays.filter { ($0.role == .screen || $0.role == .standIn) && $0.online }\n"),
@@ -92,12 +128,12 @@ MUTANTS = [
     ("D44 seven dots", "    public static let maxDots = 6\n", "    public static let maxDots = 7\n"),
     ("D45 today's VoiceOver label lost", "    public static let todaysLabel = \"Show the full Mac desktop\"\n", "    public static let todaysLabel = \"Desktop\"\n"),
     ("D46 dots while a window streams", DOTS, "        let dots = count <= maxDots ? count : 0\n"),
-    ("D47 the first dot always filled", "                      label: label(displays: count, current: n, virtual: virtual), dots: dots, lit: dots > 0 ? n : 0,\n",
+    ("D47 the first dot always filled", "                      label: label(displays: count, current: n, virtual: virtual), dots: dots, lit: dots > 0 ? at : 0,\n",
      "                      label: label(displays: count, current: n, virtual: virtual), dots: dots, lit: dots > 0 ? 1 : 0,\n"),
-    ("D48 3/7 while a window streams", COUNTER, "                      counter: count > maxDots ? \"\\(n)/\\(count)\" : nil,\n"),
-    ("D49 the counter without the count", COUNTER, "                      counter: desktopStreams && count > maxDots ? \"\\(n)\" : nil,\n"),
+    ("D48 3/7 while a window streams", COUNTER, "                      counter: count > maxDots ? \"\\(at)/\\(count)\" : nil,\n"),
+    ("D49 the counter without the count", COUNTER, "                      counter: desktopStreams && count > maxDots ? \"\\(at)\" : nil,\n"),
     ("D50 the hint always the next display", HINT, "                      accessibilityHint: \"Shows the next display.\",\n"),
-    ("D51 a tap steps while a window streams", "                      steps: desktopStreams)\n", "                      steps: true)\n"),
+    ("D51 a tap steps while a window streams", "                      steps: desktopStreams || returns)\n", "                      steps: true)\n"),
     ("D52 today's VoiceOver label with two stops", "                      accessibilityLabel: \"Desktop\",\n",
      "                      accessibilityLabel: todaysLabel,\n"),
     ("D53 VoiceOver's value without the name", VALUE, "        return \"Display \\(n) of \\(count)\"\n"),
@@ -137,7 +173,7 @@ MUTANTS = [
      "        return candidates.firstIndex { $0.role == .sillDesktop }\n"),
     ("V10 the dashed screen on every stop", VD_SYMBOL, "        return Button(symbol: virtualSymbol,\n"),
     ("V11 a plain screen on its stop", VD_SYMBOL, "        return Button(symbol: desktopSymbol,\n"),
-    ("V12 VoiceOver's value for it as a display's", VD_VALUE, "                      accessibilityValue: value(n, of: count, names: names),\n"),
+    ("V12 VoiceOver's value for it as a display's", VD_VALUE, "                      accessibilityValue: value(n, of: count, names: names, at: at),\n"),
     ("V13 its label a number", "        return n == virtual ? virtualLabel : \"Desktop \\(n)\"\n", "        return \"Desktop \\(n)\"\n"),
     ("V14 on it judged by the count", "        let onVirtual = virtual == n\n", "        let onVirtual = virtual == count\n"),
     ("V15 the dashed symbol misnamed", "    public static let virtualSymbol = \"rectangle.dashed\"\n", "    public static let virtualSymbol = \"rectangle.dashed.badge.record\"\n"),
@@ -148,6 +184,21 @@ MUTANTS = [
     ("V19 meanwhile the first stop, display or not", "        return d.id != 0 ? d : candidates.first { $0.id != 0 }\n", "        return d.id != 0 ? d : candidates.first\n"),
     ("V20 streamed ignores the lock", "        guard let d = resolve(chosen: chosen, among: candidates, mainOnly: mainOnly) else { return nil }\n",
      "        guard let d = resolve(chosen: chosen, among: candidates) else { return nil }\n"),
+    # A device's own step kept on its button
+    ("the kept step: a tap that does not step keeps one", HOLD_GUARD, "        guard let displays, let current else { return nil }\n"),
+    ("the kept step: the stop itself, not the next", HOLD_NEXT, HOLD_NEXT.replace("current % displays + 1", "current")),
+    ("the kept step: past the last, not around to the first", HOLD_NEXT, HOLD_NEXT.replace("current % displays + 1", "current + 1")),
+    ("the kept step: its names dropped", HOLD_NEXT, HOLD_NEXT.replace("names: names", "names: nil")),
+    ("the kept step: the Virtual Desktop's stop dropped", HOLD_NEXT, HOLD_NEXT.replace("virtual: virtual", "virtual: nil")),
+    ("back from full screen: one stop's tap picks the Desktop", "accessibilityHint: returns ? returnsHint : nil, steps: returns)", "accessibilityHint: returns ? returnsHint : nil, steps: false)"),
+    ("back from full screen: one stop's hint missing", "accessibilityHint: returns ? returnsHint : nil, steps: returns)", "accessibilityHint: nil, steps: returns)"),
+    ("back from full screen: the hint of a step", 'accessibilityHint: returns ? returnsHint : desktopStreams ? "Shows', 'accessibilityHint: desktopStreams ? "Shows'),
+    ("back from full screen: a window streams, the tap picks the Desktop", "steps: desktopStreams || returns)", "steps: desktopStreams)"),
+    ("the kept step: never let go by time", HOLD_TIME, "        if elapsed < 0 { return false }\n"),
+    ("the kept step: kept at the very second the time is up", HOLD_TIME, HOLD_TIME.replace(">=", ">")),
+    ("the kept step: a clock set back keeps it", HOLD_TIME, "        if elapsed >= stepHoldSeconds { return false }\n"),
+    ("the kept step: kept though the Mac shows it", HOLD_SHOWN, "        return true\n"),
+    ("the kept step: let go at any list", HOLD_SHOWN, "        return false\n"),
 ]
 caught = 0
 for name, old, new in MUTANTS:

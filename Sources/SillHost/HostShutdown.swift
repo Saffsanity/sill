@@ -46,6 +46,7 @@ package enum HostShutdown {
         guard !began else { return }
         began = true
         print("Shutting down: putting the window back and removing the virtual display.")
+        LastRun.Store.quitting()          // an orderly end, whatever the teardown comes to
         DispatchQueue.global().asyncAfter(deadline: .now() + 3) {
             print("Shutdown timed out; exiting anyway.")
             exit(0)
@@ -57,6 +58,7 @@ package enum HostShutdown {
         if began { exit(code) }   // a second Ctrl-C leaves at once
         began = true
         print("Shutting down: putting the window back and removing the virtual display.")
+        LastRun.Store.quitting()          // an orderly end, whatever the teardown comes to
         // Off the main queue, so a stuck AX call cannot hold the exit hostage; atexit then
         // restores from the snapshot instead.
         DispatchQueue.global().asyncAfter(deadline: .now() + 3) {

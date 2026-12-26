@@ -12,7 +12,8 @@ import StreamProtocol
 /// fingerprinted a TIFF of every representation (the arrow's is 583 KB across four sizes up to
 /// 280×400) at ~1.4 ms per poll, about as much CPU as the whole streaming pipeline. Now the
 /// fingerprint is the hotspot, the point size and the pixels of the smallest bitmap (a few KB);
-/// the PNG is only made when the shape actually changes, from the representation nearest 2×.
+/// the PNG is only made when the shape actually changes, from the representation nearest 2×. And the
+/// cursor is read at that rate only while the Mac is used, twice a second while it is not (CursorPace).
 ///
 /// Each shape also says whether it is one of macOS's standard cursors or an app's own (kind 50,
 /// CursorClass), sent just before it.
@@ -44,6 +45,10 @@ final class CursorShapeWatcher {
     private var generation: UInt = 0
     private var timer: DispatchSourceTimer?
     private var lastHash: Int?
+    private var pace = CursorPace()
+
+    /// Input from a device: what it does to the cursor shows at once.
+    func used() { pace.used(at: ProcessInfo.processInfo.systemUptime) }
 
     init(read: @escaping @Sendable (Int?) -> Shape? = { CursorShapeWatcher.readShape(lastHash: $0) }) {
         self.read = read
@@ -61,11 +66,21 @@ final class CursorShapeWatcher {
         timer?.cancel(); timer = nil
         generation &+= 1
         lastHash = nil
+        pace = CursorPace()
     }
 
+    /// Every kind of input there is (kCGAnyInputEventType).
+    private static let anyInput = CGEventType(rawValue: ~0)
+
     private func poll() {
+        guard running else { return }
         // Skip ticks during a slow read, even across a stop and restart. Never queue up old shapes.
-        guard running, !reading else { return }
+        // Before the pace, which would take a skipped tick for a read; and counted, so that Sill's log
+        // shows a Mac that answers slowly, or not at all.
+        guard !reading else { return Stats.shared.bump("cursor.waits") }
+        if let any = Self.anyInput,
+           !pace.reads(events: CGEventSource.counterForEventType(.combinedSessionState, eventType: any),
+                       at: ProcessInfo.processInfo.systemUptime) { return }
         reading = true
         queue.async { [weak self, read, lastHash, generation] in
             let shape = read(lastHash)
@@ -122,6 +137,17 @@ final class CursorShapeWatcher {
         }
         return Set(cursors.map { fingerprint(of: $0.image, hotspot: $0.hotSpot) })
     }()
+
+    /// The text cursors (the I-beam, upright and for vertical text), fingerprinted once, and whether the Mac shows one
+    /// now: where a click on it was on text (TextFocusReader). It waits for the window server as `readShape` does, so it too
+    /// is never asked on the main queue (`Tests/checks/cursor-shape`).
+    private nonisolated static let textCursors: Set<Int> = Set([NSCursor.iBeam, .iBeamCursorForVerticalLayout].map { fingerprint(of: $0.image, hotspot: $0.hotSpot) })
+    nonisolated static func showsTextCursor() -> Bool {
+        autoreleasepool {
+            guard let cursor = NSCursor.currentSystem else { return false }
+            return textCursors.contains(fingerprint(of: cursor.image, hotspot: cursor.hotSpot))
+        }
+    }
 
     private nonisolated static func fingerprint(of image: NSImage, hotspot: NSPoint) -> Int {
         var hasher = Hasher()

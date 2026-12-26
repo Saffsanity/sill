@@ -26,3 +26,30 @@ package enum CursorClass {
         return Double(widest) >= 9.5 * pointWidth
     }
 }
+
+/// How often CursorShapeWatcher reads the Mac's cursor: twenty times a second while someone uses the Mac, here or from a
+/// device, and for a second after, as the shape follows what they do; twice a second while nothing is touched. A read costs a
+/// call to the window server and a fingerprint (0.2 ms and more); whether there was input costs nothing to ask. A cursor
+/// an app changes by itself, nobody touching anything, then shows up to `still` late.
+package struct CursorPace {
+    package static let lingers = 1.0
+    package static let still = 0.5
+
+    private var events: UInt32?
+    private var usedAt = -Double.infinity
+    private var readAt = -Double.infinity
+
+    package init() {}
+
+    /// Input from a device just now.
+    package mutating func used(at now: Double) { usedAt = now }
+
+    /// Whether this look, one of twenty a second, reads the cursor. `events`: the window server's count of the session's
+    /// input events so far (it wraps).
+    package mutating func reads(events count: UInt32, at now: Double) -> Bool {
+        if events != count { events = count; usedAt = now }
+        guard now - usedAt < Self.lingers || now - readAt >= Self.still else { return false }
+        readAt = now
+        return true
+    }
+}

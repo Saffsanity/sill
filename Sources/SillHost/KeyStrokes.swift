@@ -30,8 +30,9 @@ import StreamProtocol
 //     held before it.
 // Pointer and scroll events are made from the source as before, so they start from what is held.
 // Inferred, not observed: nothing may be posted while this is built, so every key's up is checked a
-// quarter of a second later (`KeyUpCheck`). Typed text is InputInjector's: it goes out with no flags,
-// after `text` has let go of the device's modifier keys.
+// quarter of a second later (`KeyUpCheck`). Typed text is InputInjector's (TypedKeys): after `text` has
+// let go of the device's modifier keys, it goes out with no flags but Shift's, Shift's own key pressed around
+// the characters that need it and let go before the text ends, so it too leaves no flag in the table.
 //
 // Pure: Foundation and StreamProtocol only, checked on its own with swiftc (Tests/checks/key-strokes;
 // its `package` access needs -package-name sill). Nothing here posts anything: InputInjector makes
@@ -186,6 +187,8 @@ package struct KeyStrokes: Sendable {
     /// two extra keys since 2026-11-29 (ISOKeys: a Mac before dropped them, and a Spanish keyboard's ⌥º, the
     /// backslash, with them), each the Mac key macOS makes of its usage from one of Apple's keyboards:
     /// Non-US # is \'s key, as on every Mac, the one key two usages share.
+    /// The language keys beside the space bar since 2026-12-15 (LanguageKeys, #480: a JIS keyboard's Kana and
+    /// Eisu), each the Mac key macOS makes of its usage.
     package static let virtualKeys: [UInt16: UInt16] = [
         // Letters, 0x04…0x1D = A…Z
         0x04: 0, 0x05: 11, 0x06: 8, 0x07: 2, 0x08: 14, 0x09: 3, 0x0A: 5, 0x0B: 4, 0x0C: 34,
@@ -227,6 +230,10 @@ package struct KeyStrokes: Sendable {
         0x50: 123,  // Left
         0x51: 125,  // Down
         0x52: 126,  // Up
+        // The language keys beside the space bar (LanguageKeys, issue #480: a JIS keyboard's Kana and Eisu, a
+        // Korean one's Hangul and Hanja), as macOS makes them
+        0x90: 104,  // LANG1, Kana: kVK_JIS_Kana
+        0x91: 102,  // LANG2, Eisu: kVK_JIS_Eisu
         // Modifiers, in case the client sends them as keys as well as flags
         0xE0: 59,   // Left Control
         0xE1: 56,   // Left Shift

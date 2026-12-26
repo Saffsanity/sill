@@ -118,6 +118,10 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
     private var epoch = 0
     private var seq: UInt32 = 0
     private var gapsSeen = 0
+    private var quiet = AudioQuiet()     // silence is not sent (AudioQuiet)…
+    private var quietAllowed = false     // …while every device that plays the sound takes that (`setQuietAllowed`)
+    private var quietSaid = false        // said for this source
+    private var heard = true             // a device takes the sound now (`setHeard`)
     private var encoderUnavailable = false
     private var formatRefused = false
 
@@ -136,6 +140,13 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
         DispatchQueue.global(qos: .userInitiated).async { _ = Self.codecLoaded }
     }
     private static let codecLoaded: Bool = (try? AudioEncoder(framesPerPacket: 480)) != nil
+
+    /// Every device that plays the sound takes a rest of it (the server: `Hello.soundRests`). Any thread.
+    func setQuietAllowed(_ on: Bool) { queue.async { self.quietAllowed = on } }
+
+    /// Whether any device takes the sound now (the server: false while every one that plays it is muted, DeviceTakes).
+    /// None does: nothing is encoded, while the capture goes on, so an unmuted device hears the next chunk. Any thread.
+    func setHeard(_ on: Bool) { queue.async { self.heard = on } }
 
     // MARK: The source (main actor)
 
@@ -185,6 +196,7 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
             case .stop:
                 if !stopSaid, phase == .starting || phase == .running { print("Audio stopped: \(r.reason).") }
                 await stopSource()
+                queue.async { self.quiet = AudioQuiet() }
                 current = .none
                 phase = .idle
                 sourceStatus = nil
@@ -239,6 +251,8 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
             self.packetizer = nil
             self.encoder = nil
             self.formatRefused = false
+            self.quiet.sourceChanged()
+            self.quietSaid = false
         }
         s.onPCM = { [weak self] chunk in self?.took(chunk, generation: g) }
         s.onStopped = { [weak self] why in Task { @MainActor in self?.ended(generation: g, why: why) } }
@@ -359,7 +373,8 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
 
     /// A chunk from the source of generation `g`: into the packetizer, each block it completes through
     /// the encoder, each packet stamped and handed to the server. The first chunk of a source, or of a
-    /// new format, makes the epoch's encoder and its format message.
+    /// new format, makes the epoch's encoder and its format message. Silence for 10 s, and nothing goes
+    /// out until the next sound, whose first chunk goes whole behind a packet of silence (AudioQuiet).
     private func took(_ chunk: PCMChunk, generation g: Int) {
         guard g == live, !encoderUnavailable else { return }
         Stats.shared.bump("aud.in")
@@ -367,7 +382,32 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
             guard newEpoch(for: chunk) else { return }
         }
         guard var p = packetizer, let enc = encoder else { return }
-        let blocks = p.push(chunk)
+        var blocks: [AudioBlock] = []
+        let step = quiet.take(silent: AudioQuiet.silent(chunk.samples), from: chunk.hostTime,
+                              to: chunk.hostTime + Double(chunk.frames) / chunk.sampleRate, allowed: quietAllowed)
+        guard heard else {
+            // Every device is muted: a new segment starts with the first chunk one of them takes.
+            p.rest()
+            packetizer = p
+            Stats.shared.bump("aud.unheard")
+            return
+        }
+        switch step {
+        case .send:
+            break
+        case .rest:
+            p.rest()
+            packetizer = p
+            Stats.shared.bump("aud.rest")
+            if !quietSaid {
+                quietSaid = true
+                print("Audio: silent for \(Int(AudioQuiet.after)) s; nothing is sent until the next sound.")
+            }
+            return
+        case .wake:
+            blocks = p.lead(before: chunk)
+        }
+        blocks += p.push(chunk)
         if p.gaps > gapsSeen { Stats.shared.bump("aud.gap"); gapsSeen = p.gaps }
         packetizer = p
         for block in blocks {

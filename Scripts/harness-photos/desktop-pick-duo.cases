@@ -1,0 +1,13 @@
+# Bring Windows to the Desktop and Fill the Desktop (DesktopPick, 2026-12-15): this device's two rows after the Mac's settings
+# in the device's Settings pane, on the agents' Duo (iOS 27.1): both on (their default), with the Virtual Desktop on and
+# shown (no Open Apps on the Virtual Desktop row under it any more); Fill the Desktop off; the switch off (Fill the Desktop
+# hidden); a Mac on Sill 0.7.x (both dimmed, "Needs a newer Sill for Mac…", the old row shown under the Virtual Desktop's);
+# upright on the inner display; on the cover (the narrowest pane, where its name must wrap whole).
+#   Scripts/harness-photos.sh Scripts/harness-photos/desktop-pick-duo.cases
+duo-bring-on           -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll bring
+duo-bring-fill-off     -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll bring -bringWindowsFill 0
+duo-bring-off          -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll bring -bringWindowsToDesktop 0
+duo-bring-old-mac      -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase bringold -SillSettingsScroll vdesk
+duo-bring-vd-row-gone  -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll vdesk
+duo-bring-upright      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll bring
+duo-bring-cover        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll bring --pose=closed-upright

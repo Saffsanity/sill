@@ -778,11 +778,13 @@ for refused in [nil, 0.0, 8.5] as [Double?] { for failures in [0, 1, 3] {
         if let d = down, 10 < d + 5 { bad("down within 5 s of the last move down") }
     case .moveTo(.direct, _):
         bad("a move to Direct")
+    case .moveTo(.ethernet, _):   // the Mac's own Ethernet, which these rows never say (Tests/checks/mac-ethernet)
+        bad("a move to an Ethernet no row says")
     case .reconnectNow(let method, let name):
         if route != .wired || !dead { bad("reconnectNow from the wrong place") }
         if method == .wired && (!overCable || name != wired) { bad("reconnectNow over the cable when it may not") }
         if method == .wifi && (overCable || name != wifi) { bad("reconnectNow over Wi-Fi when the cable is listed and nothing was reported") }
-        if method == .direct { bad("reconnectNow over Direct") }
+        if method == .direct || method == .ethernet { bad("reconnectNow over Direct, or an Ethernet no row says") }
     case .stay(_, let at):
         if let at, at <= 10 { bad("a look again not in the future") }
     }
@@ -847,7 +849,7 @@ func live(_ w: World, from start: P.Method, to end: Double = 30) -> [String] {
             if method == .wired { up = t; route = w.cable(t) ? .wired : .wifi; if route == .wifi { landed = ", landed on Wi-Fi" } }
             else { down = t; route = .wifi }
             goneAt = nil; lastPong = t; events.append(String(format: "%.2f reconnect %@%@", t, name, landed))
-        case .moveTo(.direct, _):
+        case .moveTo(.direct, _), .moveTo(.ethernet, _):
             events.append("Direct?")
         case .stay:
             if dead { events.append(String(format: "%.2f lost", t)); return events }   // the ordinary reconnect's

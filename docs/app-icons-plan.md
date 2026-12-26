@@ -37,7 +37,8 @@ the icons/390 and allow me to test."
   alternate icons for an app like it: changing a signed app's own icon means writing a custom icon into its bundle
   (as Finder's Get Info does), which leaves the bundle no longer as it was signed, and Update Now replaces the
   bundle anyway; the one icon an app may change while it runs is its Dock tile's, and Sill, a menu bar app, has
-  none.
+  none. Its icon in the menu bar is Sill's own drawing, and since 2026-12-21 it matches the choice (issue #495,
+  docs/steps/2026-12-21-menu-icon-follows.md): a drawing for each icon, StatusGlyph and MenuBarIcon.
 
 ## A. The original in Liquid Glass
 

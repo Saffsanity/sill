@@ -121,6 +121,7 @@ M = [
      "        return .pairThisDevice(atHome: false)"),
     ("copy: the card's title says Add a Mac", F, "static func cardTitle(mac: String) -> String { \"Pair with \\(mac)\" }",
      "static func cardTitle(mac: String) -> String { \"Add a Mac\" }"),
+    ("copy: the can't-see line forgets the cable", F, "Connect this \\(device) to it with a cable, or turn", "Turn"),
     ("copy: the typed line asks for the address too", F, "static func typeCode(mac: String) -> String { \"Type the code \\(mac) shows.\" }",
      "static func typeCode(mac: String) -> String { \"Type the address and code from your Mac.\" }"),
     ("copy: the viewfinder names no Mac", F, "static func viewfinderCaption(mac: String) -> String { \"Point at the code on \\(mac)\" }",

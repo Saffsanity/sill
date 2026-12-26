@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Controller buttons</title>
+<!-- What a browser on this Mac reads of a game controller, button by button (docs/game-controller-plan.md §3b): to see each
+     one without a game. Opened as a file; it sends nothing anywhere and stores nothing. -->
+<style>
+  :root { color-scheme: light dark; --ink: #1d1d1f; --soft: #6e6e73; --page: #fff; --tile: #f2f2f4; --down: #0a66d8; --seen: #1d7f3c; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #f5f5f7; --soft: #a1a1a6; --page: #161617; --tile: #2a2a2c; --down: #3d8bfd; --seen: #5cc97b; } }
+  body { font: 15px/1.4 -apple-system, sans-serif; color: var(--ink); background: var(--page); margin: 28px auto; max-width: 760px; padding: 0 20px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; color: var(--soft); }
+  #left { color: var(--ink); min-height: 1.4em; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin: 0 0 20px; }
+  .tile { background: var(--tile); border-radius: 10px; padding: 10px 12px; }
+  .tile b { display: block; font-weight: 600; }
+  .tile span { color: var(--soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .tile.seen span { color: var(--seen); }
+  .tile.down { background: var(--down); color: #fff; }
+  .tile.down span { color: #fff; }
+  .sticks { display: flex; gap: 28px; flex-wrap: wrap; }
+  .stick { width: 132px; }
+  .stick div { position: relative; width: 120px; height: 120px; border-radius: 50%; background: var(--tile); margin-bottom: 6px; }
+  .stick i { position: absolute; width: 22px; height: 22px; border-radius: 50%; background: var(--down); left: 49px; top: 49px; }
+  .stick span { font-variant-numeric: tabular-nums; color: var(--soft); font-size: 13px; }
+  button { font: inherit; }
+</style>
+<h1 id="name">No controller yet</h1>
+<p id="how">Keep this page in front and press any button on the controller.</p>
+<p id="left"></p>
+<div class="tiles" id="tiles"></div>
+<div class="sticks" id="sticks"></div>
+<p style="margin-top:20px"><button id="again">Start Over</button></p>
+<script>
+// The standard game pad's order of buttons (the W3C's), named as an Xbox controller's.
+const NAMES = ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "View (Back)", "Menu (Start)", "L3", "R3",
+               "D-pad up", "D-pad down", "D-pad left", "D-pad right", "Xbox", "Share"];
+const MAIN = 16;                 // the Touch Controller has the first sixteen
+let seen = {};                   // by button: { since, held, most }
+
+/// What the page says of `pad` at `now` (milliseconds): pure, so that it can be tried with a made-up controller.
+function read(pad, now) {
+  const buttons = NAMES.map((name, i) => {
+    const b = pad.buttons[i], value = b ? b.value : 0, down = !!b && (b.pressed || value > 0.05);
+    const s = seen[i] || (seen[i] = { since: null, held: 0, most: 0, ever: false });
+    if (down) {
+      if (s.since === null) { s.since = now; s.most = 0; }
+      s.ever = true; s.held = now - s.since; s.most = Math.max(s.most, value);
+    } else { s.since = null; }
+    const trigger = i === 6 || i === 7, time = (s.held / 1000).toFixed(1) + " s";
+    const words = down ? (trigger ? value.toFixed(2) + ", " : "") + time : s.ever ? (trigger ? "to " + s.most.toFixed(2) + ", " : "") + time : "not yet";
+    return { name, down, ever: s.ever, words };
+  });
+  const missing = buttons.slice(0, MAIN).filter(b => !b.ever).map(b => b.name);
+  const sticks = [0, 2].map(i => ({ x: pad.axes[i] || 0, y: pad.axes[i + 1] || 0 }));
+  return { buttons, sticks, missing, known: pad.mapping === "standard" };
+}
+
+const $ = id => document.getElementById(id);
+$("tiles").innerHTML = NAMES.map(n => `<div class="tile"><b>${n}</b><span>not yet</span></div>`).join("");
+$("sticks").innerHTML = ["Left stick", "Right stick"].map(n => `<div class="stick"><div><i></i></div><b>${n}</b><br><span>0.00 0.00</span></div>`).join("");
+$("again").onclick = () => { seen = {}; };
+
+function draw(pad) {
+  const r = read(pad, performance.now());
+  $("name").textContent = pad.id;
+  $("how").textContent = r.known ? "The browser knows this controller." : "The browser does not know this controller: its buttons are in the controller’s own order here.";
+  $("left").textContent = r.missing.length ? "Still to press: " + r.missing.join(", ") : "Every button has arrived.";
+  [...$("tiles").children].forEach((t, i) => {
+    t.className = "tile" + (r.buttons[i].down ? " down" : r.buttons[i].ever ? " seen" : "");
+    t.lastChild.textContent = r.buttons[i].words;
+  });
+  [...$("sticks").children].forEach((s, i) => {
+    const { x, y } = r.sticks[i], dot = s.querySelector("i");
+    dot.style.transform = `translate(${x * 49}px, ${y * 49}px)`;
+    s.querySelector("span").textContent = x.toFixed(2) + " " + (y === 0 ? 0 : -y).toFixed(2);
+  });
+}
+(function tick() {
+  const pad = [...(navigator.getGamepads ? navigator.getGamepads() : [])].find(p => p);
+  if (pad) draw(pad);
+  requestAnimationFrame(tick);
+})();
+</script>
+</html>

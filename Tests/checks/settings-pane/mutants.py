@@ -70,6 +70,12 @@ MUTANTS = {
          "deviceScroll = CGRect(x: b.maxX, y: 0, width: trailingPage, height: H)"),
     "M48 a page laid out in the safe area beside the screen": ("let from = max(0, scroll.minX), to = min(max(0, size.width), scroll.maxX)",
                                                                 "let from = scroll.minX, to = scroll.maxX"),
+    # A page's own width and its header (Noah, 2026-12-22).
+    "M54 a page as wide as the stream screen, not the screen": (
+        "let from = min(macScroll.minX, deviceScroll.minX), to = max(macScroll.maxX, deviceScroll.maxX)", "let from: CGFloat = 0, to = size.width"),
+    "M55 a page as wide as the Mac's half": (
+        "let from = min(macScroll.minX, deviceScroll.minX), to = max(macScroll.maxX, deviceScroll.maxX)", "let from = macScroll.minX, to = macScroll.maxX"),
+    "M56 a page's name on its way back": ("static let titleGap: CGFloat = 16", "static let titleGap: CGFloat = 2"),
     # The header.
     "M23 the header over the Mac's column only": ("arrangement == .twoColumns ? (mac.minX, device.maxX - mac.minX) : (mac.minX, mac.width)",
                                                    "(mac.minX, mac.width)"),
@@ -107,6 +113,7 @@ MUTANTS = {
     "M30 the overlay waits": ("var waitsForClose: Bool { self == .tour || self == .fullScreen }",
                               "var waitsForClose: Bool { self == .tour || self == .fullScreen || self == .overlay }"),
     "M31 a slower close": ("static let closeSeconds: Double = 0.25", "static let closeSeconds: Double = 0.4"),
+    "M32 its top left at the screen's foot": ("{ max(0, height) + max(0, topInset) }", "{ max(0, height) }"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

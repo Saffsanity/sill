@@ -88,6 +88,33 @@ MUTANTS = {
         "        if hand != nil, let d = deadline, now >= d { out.add(handOver(fadeOut: true)) }\n", ""),
     "M38 a packet that waited behind the engine counted when the playout took it": (
         "        let arrival = came ?? now\n", "        let arrival = now\n"),
+    # The microphone's mode (docs/microphone-plan.md §3.4).
+    "M39 the microphone's cover starts at 40 ms at home": (
+        "    public static let microphoneCoverStartHome = 0.110", "    public static let microphoneCoverStartHome = 0.040"),
+    "M40 the microphone's start away as at home": (
+        "let start = away ? Self.coverStartAway : mode == .microphone ? Self.microphoneCoverStartHome : Self.coverStartHome",
+        "let start = mode == .microphone ? Self.microphoneCoverStartHome : away ? Self.coverStartAway : Self.coverStartHome"),
+    "M41 frames taken in the microphone's mode": ("        guard mode == .sound else { return }\n", ""),
+    "M42 the picture's guard in the microphone's mode": (
+        "let guardDelay = mode == .sound ? lag.map { $0 + 1 / streamFPS } ?? -.infinity : -.infinity",
+        "let guardDelay = lag.map { $0 + 1 / streamFPS } ?? -.infinity"),
+    "M43 a message counts nothing before its packets": (
+        "            record(raw: arrival - (stamp + Double(i * framesPerPacket) / Self.rate), arrival: arrival)\n", ""),
+    "M44 a message counts its duplicates": ("            guard !recentSet.contains(key) else { continue }\n", ""),
+    "M45 a message counted in the sound's mode alone": (
+        "        guard mode == .microphone, let playing = self.epoch,", "        guard mode == .sound, let playing = self.epoch,"),
+    # The cover over a stretch without packets.
+    "M46a the cover not carried over a silence": ("top - floor, carried(now: now), bounds.lowerBound", "top - floor, bounds.lowerBound"),
+    "M46b carried for good": ("guard let c = coverCarried, now < c.until else", "guard let c = coverCarried else"),
+    # Rule 15, a sound that wakes the output.
+    "M46 a sound that wakes the output cut": ("            if lacks > 0 {", "            if lacks > 1000 {"),
+    "M47 held without an end": ("return max(0, hold.by - max(0, now - hold.since) * Self.wakeBack)", "return hold.by"),
+    "M48 given back at once": ("return max(0, hold.by - max(0, now - hold.since) * Self.wakeBack)", "return now > hold.since ? 0 : hold.by"),
+    "M49 held longer than the most": ("hold = (min(lacks, Self.wakeMost), now)\n                due += min(lacks, Self.wakeMost)", "hold = (lacks, now)\n                due += lacks"),
+    "M50 the hold kept over a reset": ("            wakes = false\n            hold = nil\n", "            wakes = false\n"),
+    "M51 held a few ms short": ("Self.margin + Self.wakeSpare - (due - outputLatency)", "Self.margin - Self.wakeSpare - (due - outputLatency)"),
+    "M52 the output latency forgotten in the hold": ("Self.margin + Self.wakeSpare - (due - outputLatency)", "Self.margin + Self.wakeSpare - due"),
+    "M53 given back faster than single frames follow": ("public static let wakeBack = 0.0015", "public static let wakeBack = 0.015"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

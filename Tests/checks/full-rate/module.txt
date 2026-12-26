@@ -1,0 +1,9 @@
+# Compiled as one module by ../module.py with main.swift, each file's `import StreamProtocol` dropped: when the screen is asked,
+# the watched curves, what the stream asks, and the pace of the style round the camera (which draws from the Mac's battery).
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+iOSClient/FullRatePolicy.swift
+iOSClient/FullRateAnimation.swift
+iOSClient/FramePace.swift
+iOSClient/FrameCushion.swift
+iOSClient/CameraCorner.swift

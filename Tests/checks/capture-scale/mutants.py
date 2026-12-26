@@ -88,6 +88,9 @@ MUTANTS = [
     ("L10 the fraction of the wrong side", "        let py = rect.minY + CGFloat(unit(y)) * rect.height\n",
      "        let py = rect.minY + CGFloat(unit(y)) * rect.width\n"),
     # Sill's virtual display: no side under 800 points (an iPhone's 754×784 display came up at 1x).
+    ("B1 the guess of 24 points everywhere (#380's second make)", "{ major > 15 ? 40 : 24 }", "{ 24 }"),
+    ("B2 the bar as macOS 27 draws it on this Mac, a point short of another's", "{ major > 15 ? 40 : 24 }", "{ major > 15 ? 30 : 24 }"),
+    ("B3 macOS 26 as an app built before it reads it taken for an older one", "{ major > 15 ? 40 : 24 }", "{ major > 16 ? 40 : 24 }"),
     ("V1 the old floor, 320 (an iPhone upright's 754×784 display at 1x)", "    static let minSide: CGFloat = 800\n",
      "    static let minSide: CGFloat = 320\n"),
     ("V2 only the width held to the floor", "height: min(max(s.height, minSide), maxSide))",
@@ -144,6 +147,21 @@ MUTANTS = [
     ("E6 the sides swapped", "        return (max(width * side / longer & ~1, 2), max(height * side / longer & ~1, 2))\n",
      "        return (max(height * side / longer & ~1, 2), max(width * side / longer & ~1, 2))\n"),
     ("E7 the side given ignored", "        guard longer > side else { return nil }\n", "        guard longer > EncoderLimit.side else { return nil }\n"),
+]
+# The smallest size of the picture's shape that holds an app's least (aspectSize, #385).
+ASPECT = "        let scale = max(1, accepted.width / wanted.width, accepted.height / wanted.height)\n"
+CEIL = "        return CGSize(width: ceil(wanted.width * scale - 0.001), height: ceil(wanted.height * scale - 0.001))\n"
+MUTANTS += [
+    ("A1 smaller than the picture", ASPECT, "        let scale = max(accepted.width / wanted.width, accepted.height / wanted.height)\n"),
+    ("A2 the height never decides", ASPECT, "        let scale = max(1, accepted.width / wanted.width)\n"),
+    ("A3 the width never decides", ASPECT, "        let scale = max(1, accepted.height / wanted.height)\n"),
+    ("A4 the least of the two decides", ASPECT, "        let scale = max(1, min(accepted.width / wanted.width, accepted.height / wanted.height))\n"),
+    ("A5 rounded to the nearest point", CEIL, "        return CGSize(width: (wanted.width * scale).rounded(), height: (wanted.height * scale).rounded())\n"),
+    ("A6 rounded down", CEIL, "        return CGSize(width: (wanted.width * scale).rounded(.down), height: (wanted.height * scale).rounded(.down))\n"),
+    ("A7 not rounded", CEIL, "        return CGSize(width: wanted.width * scale, height: wanted.height * scale)\n"),
+    ("A8 a side of nothing", "              wanted.width > 0, wanted.height > 0,\n", ""),
+    ("A9 an app's size of nothing", ",\n              accepted.width > 0, accepted.height > 0 else { return nil }", " else { return nil }"),
+    ("A10 a side without end", "              accepted.width.isFinite, accepted.height.isFinite,\n", ""),
 ]
 caught = 0
 for name, old, new in MUTANTS:

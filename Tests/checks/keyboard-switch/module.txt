@@ -1,0 +1,9 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift.
+Sources/StreamProtocol/*.swift
+Sources/SillHost/KeyStrokes.swift
+Sources/SillHost/KeyRepeat.swift
+iOSClient/KeyChords.swift
+iOSClient/TextComposition.swift
+iOSClient/HardwareKeyMap.swift
+Tests/checks/keyboard-switch/ipad.swift
+flags: -package-name sill

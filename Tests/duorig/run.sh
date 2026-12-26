@@ -16,6 +16,7 @@
 # Poses (Device Hub's terms; the inner display is landscape when the device is held upright):
 #   closed-upright   hinge 0,   portrait         the cover display, upright (466×678 pt)
 #   closed-side      hinge 0,   landscape-left   the cover display on its side (678×466 pt)
+#   closed-side-hinge-up  hinge 0, landscape-right   the cover display on its other side, the hinge at the top
 #   flat-portrait    hinge 180, landscape-left   the inner display, portrait (669×951 pt), fold inactive
 #   flat-landscape   hinge 180, portrait         the inner display, landscape (951×669 pt), fold inactive
 #   laptop           hinge 90,  landscape-left   the inner display, portrait, fold active across it (y 475.5)
@@ -69,6 +70,7 @@ pose_of() {
     case "$1" in
         closed-upright) echo "0 portrait" ;;
         closed-side) echo "0 landscape-left" ;;
+        closed-side-hinge-up) echo "0 landscape-right" ;;
         flat-portrait) echo "180 landscape-left" ;;
         flat-landscape) echo "180 portrait" ;;
         laptop) echo "90 landscape-left" ;;

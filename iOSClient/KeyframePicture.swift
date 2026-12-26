@@ -85,8 +85,11 @@ enum KeyframePicture {
         case .success(let b): buffer = b
         case .failure(let e): return .failure(e)
         }
+        // An HDR one, decoded as it is, is turned into an ordinary picture first (HDRPicture).
+        let curve = HDRPicture.curve(format)
         var full: CGImage?
-        guard VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &full) == noErr, let full else { return .failure(.image) }
+        if curve.isOn { full = HDRPicture.standard(buffer, curve: curve) } else { VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &full) }
+        guard let full else { return .failure(.image) }
         // Drawn into a bitmap of the tile's size: the pixels the black test reads and the JPEG is made of.
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
@@ -145,9 +148,9 @@ enum KeyframePicture {
         return .success(sample)
     }
 
-    /// One frame through a session made for it: its picture in BGRA, at `size` when given.
+    /// One frame through a session made for it: its picture in BGRA (an HDR one's in its own 10 bits), at `size` when given.
     private static func decode(_ sample: CMSampleBuffer, format: CMVideoFormatDescription, size: (Int, Int)?) -> Result<CVImageBuffer, Failure> {
-        var attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+        var attributes: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: HDRPicture.curve(format).isOn ? HDRPicture.decodedFormat : kCVPixelFormatType_32BGRA,
                                            kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
         if let size {
             attributes[kCVPixelBufferWidthKey] = size.0

@@ -1,5 +1,5 @@
-"""Mutants of KeyStrokes.swift (Sources/SillHost), KeyChords.swift (iOSClient) and ISOKeys.swift
-(Sources/StreamProtocol): each changes one file in one place, is compiled with the check by build.sh and
+"""Mutants of KeyStrokes.swift (Sources/SillHost), KeyChords.swift (iOSClient), ISOKeys.swift and
+LanguageKeys.swift (Sources/StreamProtocol): each changes one file in one place, is compiled with the check by build.sh and
 must make the check fail.
 usage: mutants.py WORKTREE"""
 import os, subprocess, sys, tempfile
@@ -7,6 +7,7 @@ WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 STROKES = "Sources/SillHost/KeyStrokes.swift"
 CHORDS = "iOSClient/KeyChords.swift"
 ISO = "Sources/StreamProtocol/ISOKeys.swift"
+LANG = "Sources/StreamProtocol/LanguageKeys.swift"
 UP = "        } else {\n            down[usage] = nil\n            flags = heldFlags\n        }\n"
 MOD = "            down[usage] = isDown ? device : nil\n            flags = heldFlags\n"
 MUTANTS = [
@@ -187,8 +188,8 @@ MUTANTS = [
      "\n            || (typing == .keys && characterUsages.contains(usage))", ""),
     ("the character keys go as keys whoever types (an input method never gets its letters)", CHORDS,
      "(typing == .keys && characterUsages.contains(usage))", "characterUsages.contains(usage)"),
-    ("a key pressed is judged as if iPadOS typed", CHORDS, "return began(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys).map",
-     "return began(usage, modifiers: modifiers, typing: .text, macHasISOKeys: macHasISOKeys).map"),
+    ("a key pressed is judged as if iPadOS typed", CHORDS, "return began(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys,",
+     "return began(usage, modifiers: modifiers, typing: .text, macHasISOKeys: macHasISOKeys,"),
     ("Shift's keys stay the text system's", CHORDS, ".union(0x33...0x38).union([0xE1, 0xE5])", ".union(0x33...0x38)"),
     ("the right Shift stays the text system's", CHORDS, ".union([0xE1, 0xE5])", ".union([0xE1])"),
     ("the letters stay the text system's", CHORDS, "Set(0x04...0x28)", "Set(0x1E...0x28)"),
@@ -265,13 +266,28 @@ MUTANTS = [
     ("the latch spent by an up too", CHORDS, "events.contains { if case .key(_, true, _) = $0 { return true } else { return false } }",
      "!events.isEmpty"),
     ("the latch never spent", CHORDS, "events.contains { if case .key(_, true, _) = $0 { return true } else { return false } }", "false"),
-    ("an activation with no touch sends nothing", CHORDS, "        return KeyChord.press(usage, with: latched)\n    }\n\n    /// Whether what a cap sent",
+    ("an activation with no touch sends nothing", CHORDS, "        return releaseAll() + KeyChord.press(usage, with: latched)\n    }\n\n    /// Whether what a cap sent",
      "        return []\n    }\n\n    /// Whether what a cap sent"),
     ("every action after a touch is its own", CHORDS, "time - (touch.endedAt ?? time) <= Self.actionWindow {",
      "time - (touch.endedAt ?? time) <= 1e9 {"),
     ("no action is the touch's after it ends", CHORDS, "time - (touch.endedAt ?? time) <= Self.actionWindow {",
      "time - (touch.endedAt ?? time) <= 0 {"),
     ("a touch's action leaves its record", CHORDS, "if let touch = touches.removeValue(forKey: usage),", "if let touch = touches[usage],"),
+    # A quick tap in a row that slides: its action told before its press (HeldCap.latePress, #629)
+    ("a quick tap told late presses twice", CHORDS, "        if let sent = sentWhole.removeValue(forKey: usage), time - sent <= Self.latePress { return [] }\n", ""),
+    ("a whole press never noted", CHORDS, "        sentWhole[usage] = time\n", ""),
+    ("every press after a whole one is its own", CHORDS, "time - sent <= Self.latePress", "time - sent <= 1e9"),
+    ("a late press known for only a few milliseconds", CHORDS, "static let latePress = 0.15", "static let latePress = 0.01"),
+    ("a late press known for a whole second", CHORDS, "static let latePress = 0.15", "static let latePress = 1.0"),
+    ("one action takes every press told soon after", CHORDS, "if let sent = sentWhole.removeValue(forKey: usage)", "if let sent = sentWhole[usage]"),
+    ("any cap's action takes the press told next", CHORDS,
+     "        if let sent = sentWhole.removeValue(forKey: usage), time - sent <= Self.latePress { return [] }\n",
+     "        if let sent = sentWhole.values.max(), time - sent <= Self.latePress { sentWhole = [:]; return [] }\n"),
+    ("a late press remembered as a touch: the next quick tap is lost", CHORDS,
+     "time - sent <= Self.latePress { return [] }", "time - sent <= Self.latePress { touches[usage] = Touch(endedAt: nil); return [] }"),
+    ("a late press that sends nothing holds the key down", CHORDS,
+     "time - sent <= Self.latePress { return [] }", "time - sent <= Self.latePress { down = (usage, latched); return [] }"),
+    ("a quick tap on a second cap leaves the first down", CHORDS, "return releaseAll() + KeyChord.press(usage, with: latched)", "return KeyChord.press(usage, with: latched)"),
     ("the release not noted", CHORDS, "        if touches[usage]?.endedAt == nil { touches[usage]?.endedAt = time }\n", ""),
     ("the row's going leaves the cap down", CHORDS, "        guard let held = down else { return [] }\n        down = nil\n        return KeyChord.up(held.usage, with: held.modifiers)",
      "        return []"),
@@ -368,11 +384,11 @@ MUTANTS = [
      "        !macHasISOKeys && ISOKeys.usages.contains(usage) && modifiers", "        !macHasISOKeys && modifiers"),
     ("Non-US \\ alone typed by iPadOS (Non-US # still dropped)", CHORDS,
      "        !macHasISOKeys && ISOKeys.usages.contains(usage) && modifiers", "        !macHasISOKeys && usage == ISOKeys.nonUSBackslash && modifiers"),
-    ("a press ignores what the Mac has", CHORDS, "typing: typing, macHasISOKeys: macHasISOKeys).map { .send($0) } ?? .text",
-     "typing: typing, macHasISOKeys: false).map { .send($0) } ?? .text"),
+    ("a press ignores what the Mac has", CHORDS, "return began(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys,",
+     "return began(usage, modifiers: modifiers, typing: typing, macHasISOKeys: false,"),
     ("a key's down ignores what the Mac has", CHORDS,
-     "guard Self.goesAsKey(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys) else { return nil }",
-     "guard Self.goesAsKey(usage, modifiers: modifiers, typing: typing) else { return nil }"),
+     "guard Self.goesAsKey(usage, modifiers: modifiers, typing: typing, macHasISOKeys: macHasISOKeys,",
+     "guard Self.goesAsKey(usage, modifiers: modifiers, typing: typing, macHasISOKeys: false,"),
     # Which Mac has them (the window list's keyRepeat), and which usages they are
     ("a Mac of key repeat alone has them (keyRepeat 1: the keys it drops sent to it)", ISO,
      "    public static let generation = 2", "    public static let generation = 1"),
@@ -381,6 +397,34 @@ MUTANTS = [
     ("Non-US # not one of them", ISO, "public static let usages: Set<UInt16> = [nonUSHash, nonUSBackslash]",
      "public static let usages: Set<UInt16> = [nonUSBackslash]"),
     ("the grave accent's usage taken for Non-US \\", ISO, "public static let nonUSBackslash: UInt16 = 0x64", "public static let nonUSBackslash: UInt16 = 0x35"),
+    # A JIS keyboard's Kana and Eisu (LanguageKeys, #480): the Mac's keys for them
+    ("Kana dropped, as by a Mac before (the reported key)", STROKES, "        0x90: 104,  // LANG1", "        // 0x90: 104,  // LANG1"),
+    ("Kana as Eisu's key", STROKES, "        0x90: 104,  // LANG1", "        0x90: 102,  // LANG1"),
+    ("Eisu dropped", STROKES, "        0x91: 102,  // LANG2", "        // 0x91: 102,  // LANG2"),
+    ("Eisu as Kana's key", STROKES, "        0x91: 102,  // LANG2", "        0x91: 104,  // LANG2"),
+    # The device's rule for them
+    ("Kana and Eisu iPadOS's always (as before)", CHORDS,
+     "\n            || (typing == .keys && macHasLanguageKeys && LanguageKeys.usages.contains(usage))", ""),
+    ("Kana and Eisu to the Mac whoever types (an input method on the iPad loses its switch)", CHORDS,
+     "(typing == .keys && macHasLanguageKeys && LanguageKeys.usages.contains(usage))", "(macHasLanguageKeys && LanguageKeys.usages.contains(usage))"),
+    ("Kana and Eisu to a Mac without them (dropped there)", CHORDS,
+     "(typing == .keys && macHasLanguageKeys && LanguageKeys.usages.contains(usage))", "(typing == .keys && LanguageKeys.usages.contains(usage))"),
+    ("a press ignores whether the Mac has Kana and Eisu", CHORDS,
+     "macHasLanguageKeys: macHasLanguageKeys).map { .send($0) } ?? .text", "macHasLanguageKeys: false).map { .send($0) } ?? .text"),
+    ("a key's down ignores whether the Mac has Kana and Eisu", CHORDS,
+     "macHasLanguageKeys: macHasLanguageKeys) else { return nil }", "macHasLanguageKeys: false) else { return nil }"),
+    # Which Mac has them, and which usages they are
+    ("a Mac with the ISO keys alone has Kana and Eisu (keyRepeat 2: the keys it drops sent to it)", LANG,
+     "    public static let generation = 3", "    public static let generation = 2"),
+    ("a Mac that says nothing has Kana and Eisu", LANG, "{ (keyRepeat ?? 0) >= generation }", "{ (keyRepeat ?? generation) >= generation }"),
+    ("only keyRepeat 3 has Kana and Eisu (a later generation's Mac loses them)", LANG, "{ (keyRepeat ?? 0) >= generation }", "{ (keyRepeat ?? 0) == generation }"),
+    ("Eisu not one of them", LANG, "public static let usages: Set<UInt16> = [kana, eisu]", "public static let usages: Set<UInt16> = [kana]"),
+    ("Kana taken for the international key 0x89", LANG, "public static let kana: UInt16 = 0x90", "public static let kana: UInt16 = 0x89"),
+    # iPadOS's Find menu taken out of Sill's main menu (#503)
+    ("iPadOS's Find menu kept (⌘F and ⌥⌘F never reach the Mac)", CHORDS,
+     'static let menusTakenOut: [String] = ["com.apple.menu.find"]', 'static let menusTakenOut: [String] = []'),
+    ("the wrong menu taken out (Edit, with Copy, Paste and Undo)", CHORDS,
+     'static let menusTakenOut: [String] = ["com.apple.menu.find"]', 'static let menusTakenOut: [String] = ["com.apple.menu.edit"]'),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:

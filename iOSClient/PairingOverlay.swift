@@ -69,7 +69,7 @@ struct PairingOverlay: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .transition(.opacity)
+        .transition(.opacity.lettingGo)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape, cancel)

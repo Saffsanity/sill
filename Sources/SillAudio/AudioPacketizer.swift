@@ -93,6 +93,18 @@ public struct AudioPacketizer {
         self.sampleRate = sampleRate
     }
 
+    /// Nothing is pushed for a while on purpose (the host's AudioQuiet: silence is not sent): the segment ends here, what
+    /// is still short of a block dropped, and the next chunk starts a new one, which is no gap.
+    public mutating func rest() { expected = nil }
+
+    /// The silence just before `chunk`, the first after a rest: one packet of it, pushed as a segment's start, so the
+    /// codec's priming and the device's fade in fall on it and never on the sound. A whole packet, so that the packets
+    /// after it leave with the chunks they would have left with.
+    public mutating func lead(before chunk: PCMChunk) -> [AudioBlock] {
+        push(PCMChunk(samples: [Float](repeating: 0, count: framesPerPacket * channels), channels: channels, sampleRate: sampleRate,
+                      hostTime: chunk.hostTime - Double(framesPerPacket) / sampleRate))
+    }
+
     /// The chunk is of this epoch's format (its rate and channels); another format is a new epoch
     /// (a new encoder), which the pipeline starts.
     public func takes(_ chunk: PCMChunk) -> Bool {

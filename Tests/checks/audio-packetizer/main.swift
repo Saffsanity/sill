@@ -3,7 +3,7 @@ import Foundation
 // H3 of docs/audio-plan.md (the packetizer): Sources/SillAudio/AudioPacketizer.swift and the host's rules
 // around it, Sources/SillHost/AudioSourceRule.swift, compiled on their own with this file:
 //   swiftc -O Sources/SillAudio/AudioPacketizer.swift Sources/SillHost/AudioSourceRule.swift \
-//       Tests/checks/audio-packetizer/main.swift -o check
+//       Sources/SillHost/AudioQuiet.swift Tests/checks/audio-packetizer/main.swift -o check
 // The packet size from the first chunk; the stamps against the anchors (±1 µs); the continuity
 // tolerance at a quarter chunk ± 0.1 ms, later and earlier; a whole chunk missing; a format change;
 // a segment ended with nothing flushed and nothing filled; each block out with the chunk that
@@ -332,6 +332,57 @@ do {
     q.add(frames: 1024, sampleRate: rate, hostTime: 1024 / rate + 0.005, silent: false)
     check(q.gaps == 0 && near(q.worstJitter, 0.005) && q.line.hasSuffix("5.0 ms from contiguous, 0 gaps, 0 silent."),
           "1024-frame buffers take 5.3 ms of jitter: \(q.line)")
+}
+
+// MARK: - The silence that is not sent (AudioQuiet)
+
+do {
+    check(AudioQuiet.after == 10, "after 10 s")
+    check(AudioQuiet.silent([0, 0, -0.0]) && !AudioQuiet.silent([0, 0, 1e-9]) && !AudioQuiet.silent([-1e-9, 0]), "pure silence alone: the quietest sample is a sound")
+    /// Chunks of 10 ms from `t`: what each was given, `silent` by its number.
+    func run(_ q: inout AudioQuiet, from t: Double, _ n: Int, silent: (Int) -> Bool = { _ in true }, allowed: (Int) -> Bool = { _ in true }) -> [AudioQuiet.Step] {
+        (0..<n).map { q.take(silent: silent($0), from: t + Double($0) * 0.01, to: t + Double($0 + 1) * 0.01, allowed: allowed($0)) }
+    }
+    var q = AudioQuiet()
+    let first = run(&q, from: 1000, 1500)
+    let rests = first.firstIndex(of: .rest) ?? -1
+    check((998...1000).contains(rests) && first[..<rests].allSatisfy { $0 == .send } && first[rests...].allSatisfy { $0 == .rest },
+          "ten seconds of silence sent, then nothing: from chunk \(rests)")
+    check(q.resting, "resting")
+    check(run(&q, from: 1015, 3, silent: { _ in false }) == [.wake, .send, .send], "the first sound wakes it at once, the next follow")
+    check(!run(&q, from: 1015.03, 990).contains(.rest), "…and the ten seconds start again")
+    var h = AudioQuiet()
+    let ticking = run(&h, from: 0, 5000, silent: { $0 % 900 != 0 })
+    check(ticking.allSatisfy { $0 == .send }, "a sound every 9 s: never a rest")
+    var o = AudioQuiet()
+    check(run(&o, from: 0, 3000, allowed: { _ in false }).allSatisfy { $0 == .send }, "an older device listens: the silence is sent, for good")
+    check(o.take(silent: true, from: 30, to: 30.01, allowed: true) == .rest, "it leaves: thirty seconds of silence are enough at once")
+    check(run(&o, from: 30.01, 2, allowed: { _ in false }) == [.wake, .send], "one joins in a rest: the silence comes back, from a segment's start")
+    var s = AudioQuiet()
+    _ = run(&s, from: 0, 600)
+    s.sourceChanged()
+    check(!run(&s, from: 6, 900).contains(.rest), "another source's silence is counted from its own first chunk")
+    _ = run(&s, from: 15, 300)
+    check(s.resting, "it rests in its turn")
+    s.sourceChanged()
+    check(run(&s, from: 18, 2) == [.rest, .rest] && s.take(silent: false, from: 18.02, to: 18.03, allowed: true) == .wake,
+          "a source started in a rest is as quiet until it plays")
+}
+for (F, P, size) in [(480, 240, 480), (512, 256, 1024)] {   // the sound after a rest: a packet of silence, then every frame of it
+    var p = AudioPacketizer(framesPerPacket: F, priming: P, channels: 2, sampleRate: rate)
+    let each = Double(size) / rate
+    for n in 0..<3 { _ = p.push(chunk(size, at: 10 + Double(n) * each, first: 1)) }
+    _ = p.push(PCMChunk(samples: [Float](repeating: 0, count: 100), channels: 2, sampleRate: rate, hostTime: 10 + 3 * each))   // left short of a block
+    p.rest()
+    let sound = chunk(size, at: 40, first: 7)
+    let lead = p.lead(before: sound), out = p.push(sound)
+    check(lead.count == 1 && lead[0].segmentStart && lead[0].index == 0 && lead[0].samples.allSatisfy { $0 == 0 } && lead[0].samples.count == 2 * F,
+          "\(size)-frame chunks: a segment starts with one packet of silence")
+    check(near(lead.first?.hostTime ?? 0, 40 - Double(F + P) / rate), "…stamped a packet and the priming before the sound")
+    check(out.count == size / F && out.first.map { contiguous($0, from: 7, count: F) } == true && !out.contains(where: \.segmentStart),
+          "…the sound's first chunk whole behind it, at once, nothing left waiting")
+    check(near(out.first?.hostTime ?? 0, 40 - Double(P) / rate), "…at its own time")
+    check(p.gaps == 0, "a rest is no gap: \(p.gaps)")
 }
 
 print("\(checks) checks, \(failures) failed")

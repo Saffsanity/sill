@@ -20,7 +20,8 @@ extension StreamClient {
     }
 
     /// The Settings panel's Mute (This iPad's group), and headphones taken out: mute or unmute this
-    /// device alone, at once, without asking the Mac (it keeps sending), and remember it. Main thread.
+    /// device alone, at once, without asking the Mac (it is told that no sound is taken: `updateTakes`), and
+    /// remember it. Main thread.
     func setSoundMuted(_ on: Bool) {
         noteAction()
         guard soundMuted != on else { return }

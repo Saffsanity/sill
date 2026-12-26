@@ -4,11 +4,15 @@ rule in one place, must compile and make privacy/main.swift fail. usage: mutants
 Run 9 of PR #400 added those of Not if you unlocked it here meanwhile (the darkening's known defect 3). Left out as
 equivalent: `unlocked(here:)`'s guard for an unlock outside a visit, and the `unlockedHere = false` where the spared
 departure, `unlocked(here:)` and `setSparesUnlockHere` end a visit or its wait (the next visit's start clears it before
-it is read); `setSparesUnlockHere`'s own `awaySeen = false` (the same line as `unlocked(here:)`'s, which a case reads)."""
+it is read); `setSparesUnlockHere`'s own `awaySeen = false` (the same line as `unlocked(here:)`'s, which a case reads).
+lock-screenless (2026-12-21) made rule 10's: the Mac with no screen, and what a device needs to get in again there."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 F = "Sources/SillHost/PrivacyPolicy.swift"
+# Rule 10's two decisions (`typesAt`).
+SCREEN = "if roles.contains(.screen) { return .screen }"
+SILLS = "return roles.contains(.sillDesktop) ? .sills : .nowhere(.notThere)"
 M = [
     # Who acts (the review of PR #402, finding 1): Sill.app itself alone.
     ("the bare binary and the CLI lock for real", F, "-> Bool { bundled && !synthetic }", "-> Bool { !synthetic }"),
@@ -101,15 +105,15 @@ M = [
      "            switch mac == .offConsole ? .unlocked : mac {\n            case .screenLocked:"),
     ("a reading not established is locked", F, "            switch mac {\n            case .screenLocked:",
      "            switch mac == .unknown ? .unlocked : mac {\n            case .screenLocked:"),
-    ("no display to type at: locked anyway (#298)", F, "                guard display() else {", "                guard display() || true else {"),
+    ("nowhere to type at: locked anyway (#298)", F, "? NoDisplay.unpaired : shows.why {", "? NoDisplay.unpaired : nil {"),
     ("the displays looked at at every tick", F, "            guard !quitting else { return [] }\n            var out: [Action] = []\n",
      "            guard !quitting else { return [] }\n            _ = display()\n            var out: [Action] = []\n"),
     ("a second lock while one is unconfirmed", F, "                guard confirmingSince == nil else {", "                guard true else {"),
     ("a wait's end under a lock unconfirmed says nothing", F, "                    out.append(.line(Words.lockUnderWay(waitingFor)))\n                    break",
      "                    break"),
-    ("the lock without its line", F, "                out += [.line(Words.locking(waitingFor)), .lock]", "                out += [.lock]"),
-    ("the line without the lock", F, "                out += [.line(Words.locking(waitingFor)), .lock]", "                out += [.line(Words.locking(waitingFor))]"),
-    ("the lock's confirmation never started", F, "                confirmingSince = now\n                out +=", "                out +="),
+    ("the lock without its line", F, "                out.append(.line(Words.locking(waitingFor)))\n", ""),
+    ("the line without the lock", F, "                out.append(.lock)\n", ""),
+    ("the lock's confirmation never started", F, "                confirmingSince = now\n                out.append(", "                out.append("),
     # The confirmation.
     ("off console does not confirm the lock", F, "                if mac == .screenLocked || mac == .offConsole {", "                if mac == .screenLocked {"),
     ("any reading confirms the lock", F, "                if mac == .screenLocked || mac == .offConsole {", "                if mac != .unknown {"),
@@ -142,13 +146,50 @@ M = [
     ("the devices leaving at a quit start a wait", F, "            nextDropped = nil\n            guard !quitting else { return [] }\n",
      "            nextDropped = nil\n"),
     # Rule 10's displays.
-    ("any display counts", F, "roles.contains(.screen) }", "!roles.isEmpty }"),
-    ("Sill's Desktop display counts before #200", F, "roles.contains(.screen) }", "roles.contains(.screen) || roles.contains(.sillDesktop) }"),
-    ("macOS's stand-in counts (#298's Mac)", F, "roles.contains(.screen) }", "roles.contains(.screen) || roles.contains(.standIn) }"),
+    ("any display counts", F, SCREEN, "if !roles.isEmpty { return .screen }"),
+    ("no screen counts", F, SCREEN, "if false { return .screen }"),
+    ("macOS's stand-in counts as a screen (#298's Mac)", F, SCREEN, "if roles.contains(.screen) || roles.contains(.standIn) { return .screen }"),
+    ("Sill's stage display counts as a screen", F, SCREEN, "if roles.contains(.screen) || roles.contains(.stage) { return .screen }"),
+    ("Sill's Desktop display counts whatever a device lacks", F, SCREEN, "if roles.contains(.screen) || roles.contains(.sillDesktop) { return .screen }"),
+    ("Sill's Desktop display never counts (as before 2026-12-21)", F, SILLS, "return .nowhere(.notThere)"),
+    ("Sill's display counted while it isn't there", F, SILLS, "return .sills"),
+    ("macOS's stand-in counts as Sill's", F, SILLS, "return roles.contains(.sillDesktop) || roles.contains(.standIn) ? .sills : .nowhere(.notThere)"),
+    ("Sill's stage display counts as its Desktop's", F, SILLS, "return roles.contains(.sillDesktop) || roles.contains(.stage) ? .sills : .nowhere(.notThere)"),
+    ("what a device lacks not asked", F, "        if let missing = back().missing { return .nowhere(missing) }\n", ""),
+    ("the way back asked on a Mac with a screen", F, "        " + SCREEN + "\n", "        _ = back()\n        " + SCREEN + "\n"),
+    # What a device needs to get in again on a Mac with no screen.
+    ("no display can be made here: locked", F, "            if !canMake { return .cannotMake }\n", ""),
+    ("Sill's display turned off: locked", F, "            if !switchOn { return .switchedOff }\n", ""),
+    ("the guard for #380 holding: locked", F, "            if held { return .held }\n", ""),
+    ("no Screen Recording: locked", F, "            if !screenRecording { return .noScreenRecording }\n", ""),
+    ("no Accessibility: locked", F, "            if !accessibility { return .noAccessibility }\n", ""),
+    ("no device paired any more: locked", F, "            return paired ? nil : .unpaired\n", "            return nil\n"),
+    ("the guard's reason before the switch's", F, "            if !switchOn { return .switchedOff }\n            if held { return .held }\n",
+     "            if held { return .held }\n            if !switchOn { return .switchedOff }\n"),
+    # A visit of a paired device.
+    ("a visit with no paired device locks a Mac with no screen", F, "shows == .sills && !pairedSeen ? NoDisplay.unpaired : shows.why", "shows.why"),
+    ("a visit with no paired device never locks a Mac with a screen", F, "shows == .sills && !pairedSeen ?", "shows.why == nil && !pairedSeen ?"),
+    ("a paired device never seen", F, "            if paired { pairedSeen = true }\n", ""),
+    ("every device taken for a paired one", F, "            if paired { pairedSeen = true }\n", "            pairedSeen = true\n"),
+    ("only the last device to leave counts", F, "            if paired { pairedSeen = true }\n", "            pairedSeen = paired\n"),
+    ("a visit keeps the last one's paired device", F, "{ unlockedHere = false; pairedSeen = false }", "{ unlockedHere = false }"),
+    ("a return within the wait forgets the paired device", F, "            if sessions > 0 {\n                guard waitingSince",
+     "            if sessions > 0 {\n                pairedSeen = false\n                guard waitingSince"),
+    # What it leaves for Settings, and its lines.
+    ("a visit's own reason never kept for Settings", F, "                    if let missed = Words.missed(why) { failure = missed }\n", ""),
+    ("any reason takes the last failure's place", F, "                    if let missed = Words.missed(why) { failure = missed }\n", "                    failure = Words.missed(why)\n"),
+    ("the lock on Sill's display said on every Mac", F, "                if shows == .sills { out.append(.line(Words.onSills)) }\n", "                out.append(.line(Words.onSills))\n"),
+    ("the lock on Sill's display never said", F, "                if shows == .sills { out.append(.line(Words.onSills)) }\n", ""),
+    ("the outcome without its reason", F, "                    last = .noDisplay(why)\n", "                    last = .noDisplay(.cannotMake)\n"),
     # Settings' warning.
-    ("the warning with the switch off", F, "        guard on else { return nil }\n        if noDisplay", "        if noDisplay"),
-    ("a failure wins over no display", F, "        if noDisplay { return Words.noDisplayWarning }\n        return failure.map(Words.failedWarning)",
-     "        if let failure { return Words.failedWarning(failure) }\n        return noDisplay ? Words.noDisplayWarning : nil"),
+    ("the warning with the switch off", F, "        guard on else { return nil }\n        return noDisplay", "        return noDisplay"),
+    ("a failure wins over no display", F, "        return noDisplay.flatMap(Words.noDisplayWarning) ?? failure.map(Words.failedWarning)",
+     "        return failure.map(Words.failedWarning) ?? noDisplay.flatMap(Words.noDisplayWarning)"),
+    ("a warning on a Mac with no screen that no device has used yet", F, "            case .unpaired, .notThere: return nil\n",
+     "            case .unpaired, .notThere: return \"This Mac has no display to show its lock screen on, \\(cannot)\"\n"),
+    ("Sill's display not there: nothing for Settings", F,
+     "            case .cannotMake, .switchedOff, .held, .noScreenRecording, .noAccessibility: return nil\n",
+     "            case .cannotMake, .switchedOff, .held, .noScreenRecording: return nil\n            case .noAccessibility: return \"it has no Accessibility\"\n"),
     # The TEST ONLY hooks.
     ("any host takes the hooks", F, "        guard testHost else { return h }", "        guard testHost || true else { return h }"),
     ("a wait under half a second taken", F, "if let s = Double(raw), s >= 0.5, s <= 600 {", "if let s = Double(raw), s > 0, s <= 600 {"),
@@ -168,7 +209,7 @@ M = [
      "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = false\n"),
     ("a device's unlock counts as here", F, "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = here\n",
      "            guard !quitting, sessions > 0 || waitingSince != nil else { return [] }\n            unlockedHere = here || unlockedHere\n"),
-    ("an unlock before the visit counts", F, "            if was == 0, sessions > 0, waitingSince == nil { unlockedHere = false }\n", ""),
+    ("an unlock before the visit counts", F, "{ unlockedHere = false; pairedSeen = false }", "{ pairedSeen = false }"),
     ("an unlock here never ends the wait", F, "            guard here, sparesUnlockHere, waitingSince != nil else { return [] }", "            guard false else { return [] }"),
     ("an unlock here ends the wait with the switch off", F, "            guard here, sparesUnlockHere, waitingSince != nil else { return [] }",
      "            guard here, waitingSince != nil else { return [] }"),
@@ -182,6 +223,22 @@ M = [
      "            waitingSince = nil\n            awaySeen = false\n            unlockedHere = false\n            return [.line(Words.unlockedHereInWait)]\n        }\n\n        /// Not if",
      "            waitingSince = nil\n            unlockedHere = false\n            return [.line(Words.unlockedHereInWait)]\n        }\n\n        /// Not if"),
     ("the spared departure says nothing", F, "                return [.line(Words.notAfterUnlockHere)]", "                return []"),
+    # Sill opened itself again (2026-12-22): the lock the one before owed.
+    ("owed with the switch off", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("owed after a quit", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("owed with no device", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, !quitting, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("not owed during the wait", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, !quitting, sessions > 0, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("owed for a visit at home with Only away", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, !quitting, sessions > 0 || waitingSince != nil, true,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n"),
+    ("owed for a visit unlocked here", F, "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  !(sparesUnlockHere && unlockedHere) else { return nil }\n",
+     "            guard on, !quitting, sessions > 0 || waitingSince != nil, !onlyAway || awaySeen,\n                  true else { return nil }\n"),
+    ("taken over with a device back or twice", F, "            guard sessions == 0, !pending else { return [] }\n", ""),
+    ("away left behind", F, "            joined(away: away)\n            departed(dropped: true)\n            return sessions(0, at: now)\n", "            departed(dropped: true)\n            return sessions(0, at: now)\n"),
+    ("taken over as a device that left", F, "            joined(away: away)\n            departed(dropped: true)\n            return sessions(0, at: now)\n", "            joined(away: away)\n            departed(dropped: false)\n            return sessions(0, at: now)\n"),
     ("the switch never given", F, "            self.sparesUnlockHere = sparesUnlockHere\n", "            self.sparesUnlockHere = false\n"),
 ]
 sys.exit(0 if module.mutate("privacy", M, sys.argv[1]) else 1)

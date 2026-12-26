@@ -1,0 +1,4 @@
+flags: -package-name sill
+Sources/SillHost/TypedText.swift
+Sources/SillHost/LayoutKeys.swift
+Sources/SillHost/TypedKeys.swift

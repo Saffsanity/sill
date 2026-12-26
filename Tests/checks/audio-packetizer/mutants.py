@@ -1,6 +1,6 @@
 """H3 (docs/audio-plan.md): each mutant changes Sources/SillAudio/AudioPacketizer.swift or
-Sources/SillHost/AudioSourceRule.swift in one place (whichever of the two holds its pattern, which must be
-found exactly once in both together), is compiled with the check (main.swift) and must fail it.
+Sources/SillHost/AudioSourceRule.swift in one place or Sources/SillHost/AudioQuiet.swift (whichever holds its pattern, which must be
+found exactly once in all together), is compiled with the check (main.swift) and must fail it.
 usage: mutants.py WORKTREE"""
 import os, subprocess, sys, tempfile
 WT = sys.argv[1]
@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FILES = {
     "AudioPacketizer.swift": "Sources/SillAudio/AudioPacketizer.swift",
     "AudioSourceRule.swift": "Sources/SillHost/AudioSourceRule.swift",
+    "AudioQuiet.swift": "Sources/SillHost/AudioQuiet.swift",
 }
 MUTANTS = [
     # The packet size and the stamps
@@ -58,6 +59,19 @@ MUTANTS = [
     # The tally
     ("silence not counted", "        if isSilent { silent += 1 }\n", ""),
     ("the tally's tolerance a whole buffer", "if off <= 0.25 * Double(frames) / sampleRate { worstJitter", "if off <= 1.5 * Double(frames) / sampleRate { worstJitter"),
+    # The silence that is not sent (AudioQuiet)
+    ("almost silent is silent", "samples.allSatisfy { $0 == 0 }", "samples.allSatisfy { abs($0) < 1e-6 }"),
+    ("a rest after a second", "static let after = 10.0", "static let after = 1.0"),
+    ("a rest an older device gets", "        guard allowed else { return end() }\n", ""),
+    ("silence never rests", "        resting = true\n", ""),
+    ("the first sound not told apart", "        resting = false\n        return .wake\n", "        resting = false\n        return .send\n"),
+    ("the first sound lost", "        resting = false\n        return .wake\n", "        resting = false\n        return .rest\n"),
+    ("a sound does not start the count again", "            silentSince = nil\n            return end()\n", "            return end()\n"),
+    ("a new source takes the last one's count", "mutating func sourceChanged() { silentSince = nil }", "mutating func sourceChanged() {}"),
+    ("a new source ends a rest", "mutating func sourceChanged() { silentSince = nil }", "mutating func sourceChanged() { silentSince = nil; resting = false }"),
+    ("a rest counted as a gap", "public mutating func rest() { expected = nil }", "public mutating func rest() {}"),
+    ("half a packet of silence before the sound", "count: framesPerPacket * channels), channels: channels, sampleRate: sampleRate,\n", "count: framesPerPacket / 2 * channels), channels: channels, sampleRate: sampleRate,\n"),
+    ("the silence at the sound's own time", "hostTime: chunk.hostTime - Double(framesPerPacket) / sampleRate))", "hostTime: chunk.hostTime))"),
 ]
 texts = {f: open(os.path.join(WT, rel)).read() for f, rel in FILES.items()}
 caught = 0

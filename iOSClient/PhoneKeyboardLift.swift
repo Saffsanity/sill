@@ -25,7 +25,10 @@ import CoreGraphics
 /// While anything moved, the trackpad runs from `rowGap` under the key row to `bottom` off the screen's
 /// foot (under the keyboard but for what shows above it). The drawer follows row 1 (the standard one hangs
 /// from it, Larger Picture's stands above it) and the dim is everything but row 1. Settings takes the
-/// keyboard down as it opens, so nothing of it moves. Pure (CoreGraphics only), so
+/// keyboard down as it opens, so nothing of it moves. On the iPhone Duo's cover upright, where the rows under the
+/// picture reach into the camera's column (`PhonePortraitLayout.column`), a lift that would take any of them up
+/// beside what iOS keeps of that column places every row as without the column (`layout` is then the
+/// arrangement's `narrowed`) until the keyboard goes. Pure (CoreGraphics only), so
 /// `Tests/checks/phone-keyboard-lift` compiles it with PhonePortraitLayout.swift and checks it at every size
 /// and keyboard height.
 struct PhoneKeyboardLift: Equatable {
@@ -35,7 +38,9 @@ struct PhoneKeyboardLift: Equatable {
     /// New behaviour is off unless turned on (Noah, 2026-11-18).
     static let defaultOn = false
 
-    /// The arrangement for no keyboard: the standard one, or Larger Picture's above its estimate.
+    /// The arrangement the rows are placed from: the one for no keyboard (the standard one, or Larger Picture's
+    /// above its estimate), or, on the Duo's cover while a lift would take a row that reaches into the camera's
+    /// column up beside what iOS keeps of it, that arrangement `narrowed`. Its widths are the rows' as drawn.
     let layout: PhonePortraitLayout
     /// The software keyboard's top in the stream screen as UIKit reports it; nil while the person's own
     /// keyboard is not up. A top at or under the stream screen's foot is no keyboard.
@@ -66,10 +71,21 @@ struct PhoneKeyboardLift: Equatable {
 
     /// `glass`: the keyboard's top in the stream screen, nil for none; `tuck`: Hide Thumbnails While Typing.
     init(_ layout: PhonePortraitLayout, glass: CGFloat?, tuck: Bool) {
+        self.init(placing: layout, glass: glass, tuck: tuck)
+        // The Duo's cover: nothing lifted beside what iOS keeps of the camera's column.
+        if !clearOfColumn { self.init(placing: layout.narrowed, glass: glass, tuck: tuck) }
+    }
+
+    /// Whether every row as placed stays out of what iOS keeps of the Duo's cover column (the strip only while it shows).
+    var clearOfColumn: Bool {
+        (tucked ? [row1, keys, trackpad, drawer] : [row1, strip, menus, keys, trackpad, drawer]).allSatisfy(layout.clearOfColumn)
+    }
+
+    private init(placing layout: PhonePortraitLayout, glass: CGFloat?, tuck: Bool) {
         typealias L = PhonePortraitLayout
         self.layout = layout
         self.glass = glass
-        let height = layout.size.height, width = layout.size.width
+        let height = layout.size.height
         // A keyboard over the stream screen: its top above the screen's foot.
         let top: CGFloat? = glass.flatMap { $0 < height ? $0 : nil }
         tucked = tuck && top != nil && !layout.largerPicture
@@ -101,8 +117,7 @@ struct PhoneKeyboardLift: Equatable {
             drawer = CGRect(x: layout.drawer.minX, y: layout.drawer.minY - lift, width: layout.drawer.width,
                             height: layout.drawer.height + lift)
         }
-        dim = [CGRect(x: 0, y: 0, width: width, height: row1.minY),
-               CGRect(x: 0, y: row1.maxY, width: width, height: max(0, height - row1.maxY))]
+        dim = L.dim(around: row1, size: layout.size, column: layout.column)
         room = CGRect(x: layout.picture.minX, y: layout.picture.minY, width: layout.picture.width,
                       height: layout.picture.height - lift)
     }

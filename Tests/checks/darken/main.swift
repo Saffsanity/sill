@@ -1846,7 +1846,7 @@ struct Pair {
                 askedAt = nil
                 dark(d.reading(mac, at: t))
             }
-            lock(p.tick(at: t, mac: mac, display: true))
+            lock(p.tick(at: t, mac: mac, display: .screen))
             dark(d.tick(at: t, lockHolds: p.pending))
         }
         t = until
@@ -1881,7 +1881,7 @@ struct Pair {
         if typed { d.deviceInputAtLockedScreen("iPad", at: t) }
         mac = new
         dark(d.reading(new, at: t))
-        lock(p.tick(at: t, mac: mac, display: true))
+        lock(p.tick(at: t, mac: mac, display: .screen))
     }
 
     /// The switches as setTarget gives them: PrivacyLock.switched (its display, the lock, only away), then the dark's.
@@ -2368,19 +2368,19 @@ for run in 0..<runs {
             if lockShowsAt.map({ $0 <= t }) ?? false, mac == .unlocked {
                 mac = .screenLocked; lockShowsAt = nil
                 apply(d.reading(mac, at: t), from: "reading")
-                applyLock(p.tick(at: t, mac: mac, display: screens > 0))
+                applyLock(p.tick(at: t, mac: mac, display: screens > 0 ? .screen : .nowhere(.cannotMake)))
                 invariants("reading")
             }
             let wasHolding = d.holdingSince != nil
             var lockHolds = false
             if rng.below(2) == 0 {
-                applyLock(p.tick(at: t, mac: mac, display: screens > 0))
+                applyLock(p.tick(at: t, mac: mac, display: screens > 0 ? .screen : .nowhere(.cannotMake)))
                 lockHolds = p.pending
                 apply(d.tick(at: t, lockHolds: lockHolds), from: "tick")
             } else {
                 lockHolds = p.pending
                 apply(d.tick(at: t, lockHolds: lockHolds), from: "tick")
-                applyLock(p.tick(at: t, mac: mac, display: screens > 0))
+                applyLock(p.tick(at: t, mac: mac, display: screens > 0 ? .screen : .nowhere(.cannotMake)))
             }
             if d.holdingSince != nil { holds += 1 }
             // I10: a hold begins only for a departure that left no session with the lock's switch on (nothing since ending
@@ -2430,7 +2430,7 @@ for run in 0..<runs {
                 if new != .unlocked, was == .unlocked { rawUp = false }
                 apply(d.reading(new, at: t), from: "reading")
                 if lockShowsAt != nil, new != .unlocked { lockShowsAt = nil }
-                applyLock(p.tick(at: t, mac: mac, display: screens > 0))
+                applyLock(p.tick(at: t, mac: mac, display: screens > 0 ? .screen : .nowhere(.cannotMake)))
                 invariants("reading")
             }
         case 7:

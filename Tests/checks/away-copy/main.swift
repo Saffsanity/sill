@@ -5,7 +5,8 @@
 //     Tests/checks/away-copy/main.swift -o .build/checks/away-copy/check && .build/checks/away-copy/check
 //
 // What it checks: the panel header's away line and what VoiceOver adds; the footnote's three forms;
-// the link's callout, first match wins, its button's title, spoken label and change; that stalled
+// the link's callout, first match wins (60 fps before a lower quality where High Frame Rate Away made
+// the stream fast), its button's title, spoken label and change; that stalled
 // shows nothing; the old round-trip callout only for a Mac without `away`; the stream screen's line;
 // and LinkLine: shown on arrival, gone 2 s after the report clears, kept through a quick flip, hidden
 // while something is open over the stream, gone at once when its report clears (or it is covered) off
@@ -97,6 +98,24 @@ do {
     eq(home?.button?.title, "Use Ultra", "at home the button lowers the home quality, as a menu click would")
 }
 
+// High Frame Rate Away (#561): a stream fast because of this device's own switch is offered 60 fps before any quality is
+// given up, and the button changes the switch, never the Mac.
+do {
+    let c = AwayCopy.callout(link: link(bitrate: 4_000_000, suggested: nil, scale: nil), away: away(), mac: "Mac mini", rateFromSwitch: 120)
+    eq(c?.text, "The link can’t carry 120\(nb)fps. 60\(nb)fps is recommended.", "fast by the switch, at Low: 60 fps, not “even at Low”")
+    eq(c?.button?.title, "Use 60\(nb)fps", "…its button")
+    eq(c?.button?.spoken, "Use 60 frames per second", "…spoken")
+    check(c?.button != nil && c?.button?.change == nil, "…sends the Mac no change: it turns the switch off")
+}
+eq(AwayCopy.callout(link: link(), away: away(away: (40_000_000, 2)), mac: "Mac mini", rateFromSwitch: 120)?.button?.title, "Use 60\(nb)fps",
+   "fast by the switch, with a lower quality suggested: 60 fps first")
+eq(AwayCopy.callout(link: link(), away: away(), mac: "Mac mini", rateFromSwitch: 100)?.text,
+   "The link can’t carry 100\(nb)fps. 60\(nb)fps is recommended.", "the rate that runs")
+eq(AwayCopy.callout(link: link(), away: away(run: false), mac: "Mac mini", rateFromSwitch: 120)?.text,
+   "The link can’t carry Pro, which Mac mini keeps while a device at home is connected.", "a device at home is connected: that comes first, the switch or not")
+check(AwayCopy.callout(link: nil, away: away(), mac: "Mac mini", rateFromSwitch: 120) == nil, "fast by the switch and keeping up: no callout")
+check(AwayCopy.callout(link: link(LinkReport.stalled), away: away(), mac: "Mac mini", rateFromSwitch: 120) == nil, "…and none for stalled")
+
 // MARK: The old round-trip callout
 
 check(AwayCopy.showsRttCallout(away: nil, remote: true, slowLink: true), "an older Mac, away, a slow round trip: the old callout")
@@ -111,6 +130,12 @@ eq(AwayCopy.streamLine(link: link(), away: away(run: false), mac: "Mac mini"), "
    "behind while a device at home is connected")
 eq(AwayCopy.streamLine(link: link(bitrate: 4_000_000, suggested: nil, scale: nil), away: away(), mac: "Mac mini"), "The link to Mac mini can’t keep up.",
    "behind with nothing lower")
+eq(AwayCopy.streamLine(link: link(), away: away(), mac: "Mac mini", rateFromSwitch: 120), "The link can’t keep up with 120 fps. Lower it in Settings.",
+   "behind, fast by High Frame Rate Away: the rate")
+eq(AwayCopy.streamLine(link: link(bitrate: 4_000_000, suggested: nil, scale: nil), away: away(), mac: "Mac mini", rateFromSwitch: 120),
+   "The link can’t keep up with 120 fps. Lower it in Settings.", "…at Low too: there is something to lower")
+eq(AwayCopy.streamLine(link: link(), away: away(run: false), mac: "Mac mini", rateFromSwitch: 120), "The link to Mac mini can’t keep up.",
+   "…but not while a device at home is connected")
 check(AwayCopy.streamLine(link: link(LinkReport.stalled), away: away(), mac: "Mac mini") == nil, "stalled: no line")
 check(AwayCopy.streamLine(link: nil, away: away(), mac: "Mac mini") == nil, "keeping up: no line")
 

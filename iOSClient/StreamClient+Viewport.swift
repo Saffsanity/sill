@@ -22,7 +22,7 @@ extension StreamClient {
         guard var v = ViewportBounds.held(v) else { return }
         if v.localCursor == nil { v.localCursor = localCursorState.wanted }
         // The screen the picture is on (2026-11-25): a Mac makes an iPhone's Virtual Desktop pixel for pixel from it.
-        if v.screen == nil { v.screen = Self.screenFacts().flatMap { ViewportBounds.screen($0) } }
+        if v.screen == nil { v.screen = Self.screenFacts(displayView.window?.windowScene?.screen).flatMap { ViewportBounds.screen($0) } }
         // While the picture shows only in Picture in Picture (#291), a layout iOS makes for its snapshots
         // must not resize the Mac's window or restart its stream: the viewport waits for Sill's window
         // (`pictureBackInSill`), the last one sent standing meanwhile.
@@ -34,7 +34,12 @@ extension StreamClient {
             return
         }
         lastViewport = v
+        // Until the Mac says what runs (kind 16), the screen's clock goes by what was asked.
+        if settings.host?.stream == nil { displayView.streamRate = v.fps }
         send(.viewport, payload: Wire.encode(v))
+        #if DEBUG
+        MockVirtualDesktop.follow(v, self)      // the harness's mock Mac alone
+        #endif
     }
 
     /// Say whether this client draws its own pointer: true takes the Mac cursor out of the video,
@@ -71,10 +76,21 @@ extension StreamClient {
 
     /// Whether Aa can be used now: only while a window streams (`TextScale.selectable`; Noah,
     /// 2026-10-29). Every bar's Aa asks here, and the harness's `-SillScaleOpen`.
-    var textScaleSelectable: Bool { TextScale.selectable(streaming: active) && !lockView }
+    var textScaleSelectable: Bool { TextScale.selectable(streaming: active, fullScreen: watchesFullScreen) && !lockView }
+
+    /// The same for Aa's place in the bar with Hide Aa When It Can’t Be Used on (`AaButton`).
+    var aaUse: AaButton.Use { AaButton.Use(selectable: textScaleSelectable, streaming: active) }
+
+    /// The window that streams is in the Mac's own full screen (`WindowInfo.fullScreen`), where nothing sizes it.
+    private var watchesFullScreen: Bool {
+        guard case .window(let id) = active else { return false }
+        return windows.first { $0.id == id }?.fullScreen == true
+    }
 
     /// What VoiceOver hears after a dimmed Aa: in the off-console view no window is sized (docs/off-console-plan.md).
-    var textScaleUnavailableHint: String { lockView ? LockedMac.viewTextScaleHint : TextScale.unavailableHint }
+    var textScaleUnavailableHint: String {
+        lockView ? LockedMac.viewTextScaleHint : watchesFullScreen ? TextScale.fullScreenHint : TextScale.unavailableHint
+    }
 
     /// The session ended (`tearDown`): its last viewport and a pointer re-send still waiting go with
     /// it, so neither reaches the next connection, whose stream screen sends a viewport of its own
@@ -86,47 +102,95 @@ extension StreamClient {
         viewportHeld = nil
     }
 
-    /// The rate the host should stream at for this device: the panel's ceiling (120 on ProMotion
-    /// iPads and iPhones, 60 on the iPad mini and other 60 Hz panels), or 60 while Low Power Mode
-    /// is on, which caps the panel at 60 anyway, or while `remote` (away from home through a VPN or
-    /// over the internet: `RemoteRoute.capsFrameRate`). `StreamScreen` re-sends the viewport when
-    /// the first two change, and the host restarts its capture and encoder at the new rate. A LAN
-    /// device at 120 beside a remote one still keeps the shared stream at 120.
-    static func wantedFPS(remote: Bool = false) -> Int {
-        let ceiling = screenMaximumFPS()
-        let rate = ProcessInfo.processInfo.isLowPowerModeEnabled ? min(60, ceiling) : ceiling
-        return remote ? min(60, rate) : rate
+    /// The rate this device wants on its current screen and route (`StreamFrameRate`). `screen`: the one the picture is on
+    /// (`askedFPS`); nil, the one the person is looking at. The stream
+    /// screen re-sends its viewport when these change, or when Low Power Mode or the preference changes.
+    static func wantedFPS(route: RemoteRoute? = nil,
+                          highFrameRateAway: Bool = StreamFrameRate.highFrameRateAwayDefault, screen: UIScreen? = nil) -> Int {
+        StreamFrameRate.wanted(screenMaximum: screenMaximumFPS(screen),
+                               lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                               route: route, highFrameRateAway: highFrameRateAway)
+    }
+
+    /// This device's High Frame Rate Away switch, for what reads it outside a view.
+    static var highFrameRateAwayOn: Bool {
+        let key = StreamFrameRate.highFrameRateAwayKey, stored = UserDefaults.standard
+        return stored.object(forKey: key) == nil ? StreamFrameRate.highFrameRateAwayDefault : stored.bool(forKey: key)
+    }
+
+    /// The rate the Mac's stream runs at because of this device's High Frame Rate Away, nil when it does not
+    /// (`StreamFrameRate.rateFromSwitch`): what the link's callout and line offer to lower first. Main thread.
+    var rateFromSwitch: Int? {
+        let on = Self.highFrameRateAwayOn
+        return StreamFrameRate.rateFromSwitch(route: remoteRoute, highFrameRateAway: on,
+                                              wanted: Self.wantedFPS(route: remoteRoute, highFrameRateAway: on),
+                                              running: settings.host?.stream?.fps)
+    }
+
+    /// Away from home by a route that is held to 60 fps, and High Frame Rate Away is off: why the Mac streams at 60 (Stats for
+    /// Nerds). Main thread.
+    var awayCapsFrameRate: Bool { remoteRoute?.capsFrameRateByDefault == true && !Self.highFrameRateAwayOn }
+
+    /// The rate this window asks its Mac for now: by the screen its own picture is on (with Sill in two windows, one of
+    /// them on an iPad's external display, each asks for its own), and whether it is away. Main thread.
+    var askedFPS: Int { Self.wantedFPS(route: remoteRoute, highFrameRateAway: Self.highFrameRateAwayOn, screen: displayView.window?.windowScene?.screen) }
+
+    /// A second closed (`closeWindow`), on main: the picture's clock follows the screen it is on, iOS's own count of the
+    /// frames it showed is read for the next second while frames come, and a screen that shows another rate than the last
+    /// viewport asked for asks again: a window dragged between an iPad and its external display changes neither its size
+    /// nor anything else `StreamScreen` watches, and stayed at the other screen's rate until the next turn.
+    func secondClosed(_ stats: LinkStats) {
+        displayView.followScreen()
+        if let pace = stats.pace, pace.handed > 0 {
+            if !pace.own { displayView.readLayer() }
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "SillFrameLog") { print("frames: \(stats.fps) came, " + pace.line) }
+            #endif
+        }
+        // Or a screen whose own fastest rate is not the one last said (`ViewportScreen.hz`): in Low Power Mode or away from
+        // home both screens ask for 60, and Low Power Mode going off can be what tells it.
+        guard displayView.window != nil, !shownOnlyInPictureInPicture, var v = lastViewport, let asked = v.fps else { return }
+        let hz = Self.screenFacts(displayView.window?.windowScene?.screen).flatMap { ViewportBounds.screen($0) }?.hz
+        guard asked != askedFPS || (hz != nil && hz != v.screen?.hz) else { return }
+        #if DEBUG
+        print("viewport: the picture's screen shows \(askedFPS) fps now, not \(asked) (\(hz.map(String.init) ?? "?") Hz itself): asking again")
+        #endif
+        v.fps = askedFPS
+        v.screen = nil          // this screen's own facts (`sendViewport`)
+        sendViewport(v)
     }
 
     /// The screen this device's picture is on now, for every viewport (`Viewport.screen`): its own pixels held upright
     /// (`nativeBounds`: an iPhone 15 Pro's 1179 × 2556), the pixels a point Sill draws the picture at (`scale`: 3 there),
     /// and whether it is an iPhone's (the idiom; the iPhone Duo's both screens, whichever its window is on as it folds).
     /// A Mac makes an iPhone's Virtual Desktop pixel for pixel from it (Noah, 2026-11-24), the picture's space counted in
-    /// those pixels. Nil before a scene is connected.
-    static func screenFacts() -> ViewportScreen? {
+    /// those pixels; and the fastest the screen itself refreshes, Low Power Mode or not (`StreamFrameRate.screen`), which a Mac
+    /// makes the Virtual Desktop at. `of`: the screen the picture is on, where its window is known. Nil before a scene is connected.
+    static func screenFacts(_ of: UIScreen? = nil) -> ViewportScreen? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let screen = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen else { return nil }
-        let px = screen.nativeBounds.size
-        return ViewportScreen(pixelWidth: Int(px.width.rounded()), pixelHeight: Int(px.height.rounded()), scale: Double(screen.scale),
-                              phone: UIDevice.current.userInterfaceIdiom == .phone)
+        guard let screen = of ?? (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen else { return nil }
+        let px = screen.nativeBounds.size, width = Int(px.width.rounded()), height = Int(px.height.rounded())
+        let key = StreamFrameRate.screenKey(pixelWidth: width, pixelHeight: height), stored = UserDefaults.standard
+        let kept = stored.object(forKey: key) as? Int
+        let own = StreamFrameRate.screen(reading: screenMaximumFPS(screen), lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled, kept: kept)
+        if let keep = own.keep, keep != kept { stored.set(keep, forKey: key) }
+        return ViewportScreen(pixelWidth: width, pixelHeight: height, scale: Double(screen.scale),
+                              phone: UIDevice.current.userInterfaceIdiom == .phone, hz: own.say)
     }
-
-    /// This session is away from home through a VPN or over the internet, so it asks for 60 fps.
-    var awayCapsFrameRate: Bool { remoteRoute?.capsFrameRate ?? false }
 
     /// The fastest rate this device's screen shows, Low Power Mode aside: 120 on ProMotion, 60 on
     /// the iPad mini and other 60 Hz panels. The Settings panel's frame rate note tells the two
     /// reasons for a 60 fps stream apart with it.
-    static func screenMaximumFPS() -> Int {
+    static func screenMaximumFPS(_ of: UIScreen? = nil) -> Int {
         #if DEBUG
         // `-SillScreenFPS 120`: the simulator's 60 Hz screen stands in for a ProMotion one, so the
-        // 60 fps request away from home and its footnote can be checked there (S8).
+        // frame rate request and its footnote can be checked there (S8).
         let forced = UserDefaults.standard.integer(forKey: "SillScreenFPS")
         if forced > 0 { return forced }
         #endif
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         // `connectedScenes` is unordered: prefer the scene the user is looking at.
-        let screen = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen
+        let screen = of ?? (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.screen
         return max(30, screen?.maximumFramesPerSecond ?? 60)
     }
 }

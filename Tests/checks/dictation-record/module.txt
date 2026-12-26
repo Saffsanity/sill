@@ -1,0 +1,3 @@
+# Compiled as one module by ../module.py with main.swift, as a Debug build compiles it (the file is DEBUG only).
+flags: -D DEBUG
+iOSClient/DictationRecord.swift

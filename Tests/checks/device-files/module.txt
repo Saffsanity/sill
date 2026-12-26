@@ -5,11 +5,13 @@
 flags: -package-name sill
 Sources/StreamProtocol/*.swift
 Sources/SillHost/FileHub.swift
+Sources/SillHost/FolderSync.swift
 Sources/SillHost/FileStore.swift
 Sources/SillHost/LockPolicy.swift
 Sources/SillHost/RefusalSummary.swift
 Sources/SillHost/Stats.swift
 iOSClient/SessionLink.swift
+iOSClient/MacTrust.swift
 iOSClient/MessageReader.swift
 iOSClient/DeviceFiles.swift
 iOSClient/FilesCopy+Device.swift

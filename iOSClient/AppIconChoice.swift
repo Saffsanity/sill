@@ -29,7 +29,9 @@ import Foundation
 /// original. A later icon is one more case, its category, its document, its preview (Scripts/app-icon-previews.sh)
 /// and its name in the project's alternates; Tests/checks/app-icon says which of
 /// them is missing. Sill for Mac keeps the original alone: macOS has no alternate icons for an app like it,
-/// and a signed app's own icon changes only by writing into its bundle.
+/// and a signed app's own icon changes only by writing into its bundle. Its menu bar icon matches this choice (issue
+/// #495): a Mac hears the raw value (`AppIconNow`), so a case's name never changes, and a later icon needs its drawing
+/// there (MenuBarIcon and StatusGlyph; Tests/checks/menu-bar-icon says when it is missing).
 ///
 /// iOS keeps the alternate's name across launches and updates (`UIApplication.alternateIconName`). A name this
 /// build does not ship reads as the original, which iOS shows then, and choosing the original clears it. Each

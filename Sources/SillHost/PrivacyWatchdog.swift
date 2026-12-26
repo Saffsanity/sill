@@ -85,13 +85,14 @@ final class PrivacyWatchdog: @unchecked Sendable {
         let wall = Date().timeIntervalSince1970
         let command = DarkenPolicy.reopens(lastReopen: Self.lastReopen(), now: wall) ? DarkenPolicy.reopenCommand(bundlePath: bundlePath) : nil
         print(command != nil ? DarkenPolicy.Words.watchdog : DarkenPolicy.Words.watchdogNoReopen)
+        print("Watch: \(MainWork.words(at: MainWork.uptime()))")
+        MainWatch.printCalls()          // what it hangs in, for the log (MainWatch)
+        LastRun.Store.quitting()        // Sill ends itself here, and has just said why
         HostLog.shared.flush()
         if let command {
             Self.record(wall)
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: command[0])
-            p.arguments = Array(command.dropFirst())
-            try? p.run()
+            Reopener.remember(.dark)        // counted with MainWatch's, and the lock the next Sill owes (ReopenPolicy)
+            _ = try? Reopener.launch(command)
         }
         _exit(70)
     }

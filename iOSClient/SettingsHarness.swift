@@ -1,0 +1,128 @@
+#if DEBUG
+import CoreGraphics
+import Foundation
+import UIKit
+
+/// `-SillSettingsGo '<s> <step>[; …]'` (DEBUG, ContentView's harness): Settings' own moves, s seconds after the pane
+/// appears, each by the path a finger's takes, since the harness photographs one still a launch and nothing puts a finger on
+/// a simulator. With `-SillSlowMotion F` a photo at a wait shows one frame of a move. A step is
+/// * `open <page>` — that menu's row tapped (a `SettingsMenus.Page`: `touch`, `sound`…);
+/// * `back` — a page's "‹ Settings";
+/// * `scroll <page>|<row>` — the rows scrolled so that menu's row, or that group of rows (a `SettingsMenus.Row`:
+///   `fullScreen`, `version`…), stands in the middle, as a finger would leave them;
+/// * `swipe <0…1>` — a finger's swipe in from the leading edge, holding the page drawn back that share of the width;
+/// * `lift` — that finger lifted: the page goes back;
+/// * `roll <s>` — the rows scrolled up and down for that long, a step at each refresh, as a finger that never rests would
+///   (FullRate.roll), for the frames' count (`-SillMoveFrames 1`);
+/// * `touch` — says whose rows a finger in the middle of the screen would land on now (`SettingsTouch`): the first screen's from
+///   the moment a page is told to go;
+/// * `turn <W>x<H> [laptop|book]` — the pane laid out as on a stream screen that size, folded across the middle of its longer
+///   side as those poses are, at the top leading corner of this one: a turn or a fold while a page is open, on a still
+///   simulator.
+enum SettingsHarness {
+    enum Step: Equatable {
+        case open(SettingsMenus.Page)
+        case back
+        case scrollToMenu(SettingsMenus.Page)
+        case scrollToRow(SettingsMenus.Row)
+        case swipe(CGFloat)
+        case lift
+        case roll(Double)
+        case touch
+        case turn(CGSize, FoldInfo)
+    }
+
+    struct Timed: Equatable {
+        let at: Double
+        let step: Step
+    }
+
+    /// The steps in time's order; what it cannot read is said on the console and left out.
+    static func parse(_ raw: String) -> [Timed] {
+        raw.split(separator: ";").compactMap { part -> Timed? in
+            let words = part.split(separator: " ").map(String.init)
+            guard words.count >= 2, let at = Double(words[0]), let step = reading(words[1], words.count > 2 ? words[2] : nil, folded: words.count > 3) else {
+                print("harness: -SillSettingsGo: not a step: \(part)")
+                return nil
+            }
+            return Timed(at: at, step: step)
+        }
+        .sorted { $0.at < $1.at }
+    }
+
+    private static func reading(_ verb: String, _ what: String?, folded: Bool) -> Step? {
+        switch verb {
+        case "open": return what.flatMap(SettingsMenus.Page.init(rawValue:)).map(Step.open)
+        case "back": return .back
+        case "scroll":
+            if let page = what.flatMap(SettingsMenus.Page.init(rawValue:)) { return .scrollToMenu(page) }
+            return what.flatMap(SettingsMenus.Row.init(rawValue:)).map(Step.scrollToRow)
+        case "swipe": return what.flatMap { Double($0) }.map { Step.swipe(CGFloat($0)) }
+        case "lift": return .lift
+        case "touch": return .touch
+        case "roll": return what.flatMap { Double($0) }.map(Step.roll)
+        case "turn":
+            let sides = (what ?? "").split(separator: "x").compactMap { Double($0) }
+            guard sides.count == 2 else { return nil }
+            let size = CGSize(width: sides[0], height: sides[1])
+            return .turn(size, folded ? .known(DuoPosture.standInFold(size)) : .known(nil))
+        default: return nil
+        }
+    }
+
+    /// Plays this launch's steps through `play`, once: Settings opened again (`-SillSettingsToggleAt`) plays none.
+    @MainActor private static var played = false
+    @MainActor static func run(_ play: @MainActor (Step) -> Void) async {
+        guard !played else { return }
+        played = true
+        var now = 0.0
+        for timed in parse(UserDefaults.standard.string(forKey: "SillSettingsGo") ?? "") {
+            if timed.at > now {
+                try? await Task.sleep(for: .seconds(timed.at - now))
+                now = timed.at
+            }
+            guard !Task.isCancelled else { return }
+            print("harness: settings: \(timed.step) at \(timed.at) s")
+            play(timed.step)
+        }
+    }
+}
+
+/// `-SillSettingsGo`'s `touch`: the scroll view under the middle of the window, by UIKit's own search, which asks SwiftUI whose the
+/// place is. Each has a number, in the order they were first met.
+@MainActor enum SettingsTouch {
+    private static var met: [ObjectIdentifier] = []
+
+    static func say() {
+        guard let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return }
+        let at = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+        var view = window.hitTest(at, with: nil)
+        while let here = view, !(here is UIScrollView) { view = here.superview }
+        guard let rows = view as? UIScrollView else { print("touch: at \(at): no rows"); return }
+        let id = ObjectIdentifier(rows)
+        if !met.contains(id) { met.append(id) }
+        print("touch: at \(at): rows \(met.firstIndex(of: id)! + 1), \(Int(rows.contentSize.height)) pt of them")
+    }
+}
+
+/// One suspect each of a move of Settings' that is short of the screen's rate, taken away (docs/full-rate-plan.md, "Reading it on a
+/// device"); each says itself on the console as it is used.
+enum SettingsTry {
+    private static func on(_ key: String, _ value: String) -> Bool {
+        guard UserDefaults.standard.string(forKey: key) == value else { return false }
+        print("settings try: -\(key) \(value)")
+        return true
+    }
+    /// `-SillSettingsPlain 1`: each group of rows a plain card, none of its controls.
+    static let plain = on("SillSettingsPlain", "1")
+    /// `-SillSettingsFade 0`: the rows' edges not faded, so nothing is masked.
+    static let unfaded = on("SillSettingsFade", "0")
+    /// `-SillSettingsStill 0`: what is inside a screen animated by what moves it.
+    static let animated = on("SillSettingsStill", "0")
+    /// `-SillSettingsSpring 1`: SwiftUI's spring, over when it says so, as until 2026-12-24.
+    static let spring = on("SillSettingsSpring", "1")
+    /// `-SillSettingsScrollTo 1`: the rows scrolled to their place as the pane appears, and made twice to see whether they fit, as
+    /// until 2026-12-24.
+    static let scrolled = on("SillSettingsScrollTo", "1")
+}
+#endif

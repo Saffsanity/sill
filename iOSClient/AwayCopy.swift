@@ -76,26 +76,33 @@ enum AwayCopy {
     }
 
     /// The callout while the link is behind, and its button. First match wins: away while a device at
-    /// home is connected (the Mac keeps the home quality: nothing here would change it); a suggestion;
+    /// home is connected (the Mac keeps the home quality: nothing here would change it); the stream runs
+    /// faster than 60 fps because of this device's High Frame Rate Away (`rateFromSwitch`, the rate:
+    /// StreamFrameRate), which 60 fps would halve before any quality is given up; a suggestion;
     /// nothing lower. Nil while the link keeps up, and for "stalled", which is the Mac's alone: a
     /// report of it queues behind the backlog it describes, so it can only arrive once the path is
     /// back, when it is no longer true.
     struct Callout: Equatable {
         let text: String
-        /// "Use Low · Standard", spoken "Use Low, Standard", and the change it sends; nil for none.
+        /// "Use Low · Standard", spoken "Use Low, Standard", and the change it sends; "Use 60 fps", which sends
+        /// the Mac no change: it turns this device's High Frame Rate Away off (`change` nil); nil for none.
         let button: Button?
         struct Button: Equatable {
             let title: String
             let spoken: String
-            let change: HostSettingsChange
+            let change: HostSettingsChange?
         }
     }
 
-    static func callout(link: LinkReport?, away: AwayQuality?, mac: String) -> Callout? {
+    static func callout(link: LinkReport?, away: AwayQuality?, mac: String, rateFromSwitch: Int? = nil) -> Callout? {
         guard let link, link.isBehind else { return nil }
         let quality = QualityPreset.name(forBitrate: link.bitrate)
         if let a = away, a.thisConnectionAway, !a.awayRunning {
             return Callout(text: "The link can’t carry \(quality), which \(mac) keeps while a device at home is connected.", button: nil)
+        }
+        if let fps = rateFromSwitch {
+            return Callout(text: "The link can’t carry \(whole("\(fps) fps")). \(whole("60 fps")) is recommended.",
+                           button: Callout.Button(title: "Use \(whole("60 fps"))", spoken: "Use 60 frames per second", change: nil))
         }
         if let s = suggestion(link) {
             return Callout(text: "The link can’t carry \(quality). \(whole(s.title)) is recommended.",
@@ -112,10 +119,14 @@ enum AwayCopy {
     }
 
     /// The stream screen's line while the link is behind: "The link can’t keep up with Pro. Lower it in
-    /// Settings." when the panel offers something to pick, else "The link to Mac mini can’t keep up."
-    static func streamLine(link: LinkReport?, away: AwayQuality?, mac: String) -> String? {
-        guard let c = callout(link: link, away: away, mac: mac), let link else { return nil }
-        if c.button != nil { return "The link can’t keep up with \(QualityPreset.name(forBitrate: link.bitrate)). Lower it in Settings." }
+    /// Settings." when the panel offers something to pick ("… with 120 fps. …" when that is 60 fps), else
+    /// "The link to Mac mini can’t keep up."
+    static func streamLine(link: LinkReport?, away: AwayQuality?, mac: String, rateFromSwitch: Int? = nil) -> String? {
+        guard let c = callout(link: link, away: away, mac: mac, rateFromSwitch: rateFromSwitch), let link else { return nil }
+        if let button = c.button {
+            let what = button.change == nil ? rateFromSwitch.map { "\($0) fps" } : nil
+            return "The link can’t keep up with \(what ?? QualityPreset.name(forBitrate: link.bitrate)). Lower it in Settings."
+        }
         return "The link to \(mac) can’t keep up."
     }
 }

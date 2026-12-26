@@ -59,7 +59,23 @@ import Foundation
 ///    or the path changing. The floor starts again from that second's packets (or that packet), the
 ///    picture's window from its next frame, and the difference is closed by a jump.
 /// The engine's idle (rule 14) is AudioOutput's.
+/// 15. A sound that wakes the output (`wake`): the Mac sends no silence (its AudioQuiet), so after one the output is off
+///    and starts with the sound's first packet, whose time has passed once it runs. That packet is then not late: the
+///    sound starts as soon as the output can play it, whole, and all of it plays that much later (`held`, at most
+///    `wakeMost`). The time is given back at `wakeBack`, slower than rule 11 follows by single frames, so no jump: 100 ms
+///    in about a minute.
+///
+/// The microphone's mode (`Mode.microphone`, docs/microphone-plan.md §3.4): the same model times a device's
+/// microphone on the Mac (MicrophoneReceiver), where no picture rides along. No frame is fed and none is
+/// taken (`frame` ignores one), so rule 3 has no lag and rule 4's delay is the need; the cover starts at
+/// `microphoneCoverStartHome` at home (a capture buffer's 100 ms burst and a packet, which the device's ten
+/// packets a message arrive in), away as the sound's; and a message's packets, which arrive together, count
+/// for rule 1 and rule 2 all before its first is placed (`message`), so the first message of a session is
+/// not placed by a floor its own last packet lowers 90 ms later. Every other rule is the sound's.
 public struct AudioPlayout {
+    /// What the model times: the Mac's sound on the device (with the picture's guard), or a device's
+    /// microphone on the Mac (none).
+    public enum Mode: Equatable, Sendable { case sound, microphone }
     // MARK: - Constants (§7.2's table)
 
     /// The player's timeline: 48 kHz, whatever the route (the mixer converts).
@@ -69,6 +85,8 @@ public struct AudioPlayout {
     /// Rule 2: the jitter cover's first value, and how long the session's first packets are left out.
     public static let coverStartHome = 0.040
     public static let coverStartAway = 0.150
+    /// The microphone's at home: a burst of ten 10 ms packets every 100 ms, and one packet.
+    public static let microphoneCoverStartHome = 0.110
     public static let coverGrace = 2.0
     public static let coverHome: ClosedRange<Double> = 0.020...0.150
     public static let coverAway: ClosedRange<Double> = 0.060...0.600
@@ -90,6 +108,11 @@ public struct AudioPlayout {
     public static let stepPackets = 50
     /// Fades, in and out.
     public static let fadeSeconds = 0.005
+    /// Rule 15: the most a sound that wakes the output is held, how much of it is given back a second, and what the first
+    /// packet gets beyond rule 6's least.
+    public static let wakeMost = 0.300
+    public static let wakeBack = 0.0015
+    public static let wakeSpare = 0.005
     /// Rule 7.
     public static let dedupeCount = 256
     /// Packets kept while the engine starts, before its first render gives a timeline (a second's).
@@ -236,6 +259,9 @@ public struct AudioPlayout {
     private var buckets: [Bucket] = []
     private var floorKept: Double?
     private var sessionStart: Double?
+    /// The cover at the last packet, unbounded, and what of it a stretch without packets carried on (`carried`).
+    private var coverSeen: Double?
+    private var coverCarried: (value: Double, until: Double)?
     /// Rule 13, above: the packets since the first of an unbroken run above the floor by the step's
     /// threshold, their count, and the smallest and largest of them.
     private var above: (since: Double, count: Int, min: Double, max: Double)?
@@ -327,6 +353,9 @@ public struct AudioPlayout {
     private var madeJump: (by: Double, cause: JumpCause)?
     /// Rule 11's direction: +1 adding frames, −1 dropping, 0.
     private var correcting = 0
+    /// Rule 15: the next packet placed is the first of a sound that wakes the output; and what it was held by, since when.
+    private var wakes = false
+    private var hold: (by: Double, since: Double)?
     /// The error of the last packet that followed another.
     public private(set) var lastError: Double?
 
@@ -336,7 +365,10 @@ public struct AudioPlayout {
     /// A packet was placed this session: the stats say so from then on.
     public private(set) var placedThisSession = false
 
-    public init() {}
+    /// What it times; the sound's by default.
+    public let mode: Mode
+
+    public init(mode: Mode = .sound) { self.mode = mode }
 
     // MARK: - Inputs
 
@@ -359,6 +391,7 @@ public struct AudioPlayout {
 
     /// A video frame (kind 1), stamped at arrival: for the picture's lag (rule 3).
     public mutating func frame(stamp: Double, arrival: Double) {
+        guard mode == .sound else { return }
         let raw = arrival - stamp
         guard raw.isFinite else { return }
         frameArrivals.append(arrival)
@@ -401,14 +434,28 @@ public struct AudioPlayout {
         return out
     }
 
+    /// The microphone's mode: a message of `count` packets of `epoch` from `seq`, each `framesPerPacket` apart
+    /// from `stamp`, which arrived together at `arrival`: each one's (arrival − stamp) counts for the floor and
+    /// the cover now, before the first is placed (rule 1), and its `packet` call then takes none
+    /// (`recorded`). Duplicates (rule 7) and packets of another epoch count nowhere, as in `packet`.
+    public mutating func message(epoch: Int, seq: UInt32, count: Int, stamp: Double, arrival: Double) {
+        guard mode == .microphone, let playing = self.epoch, epoch == playing, stamp.isFinite, arrival.isFinite else { return }
+        for i in 0..<max(0, count) {
+            let key = Int64(epoch & 0xFFFF) << 32 | Int64(seq &+ UInt32(i))
+            guard !recentSet.contains(key) else { continue }
+            record(raw: arrival - (stamp + Double(i * framesPerPacket) / Self.rate), arrival: arrival)
+        }
+    }
+
     /// One packet of kind 43's type 2, with its own stamp (the message's + its place × F ÷ rate), taken
     /// `now`. Its (arrival − stamp) is taken now too, not when the network queue read it: what the
     /// packet in hand waits for is the next packet reaching the playout (rule 10), so the hop between
     /// the two queues is part of what the cover must cover. But a packet that waited behind Sill's own
     /// engine starting or stopping gives `arrival`, when it came: that wait is not the link's, and the
     /// floor and the cover take `arrival`, the late test and the placement `now` (rule 6).
+    /// `recorded`: the microphone's `message` counted it already.
     public mutating func packet(epoch: Int, seq: UInt32, stamp: Double, segmentStart: Bool, arrival came: Double? = nil,
-                         now: Double) -> Plan {
+                         recorded: Bool = false, now: Double) -> Plan {
         let arrival = came ?? now
         guard let playing = self.epoch, epoch == playing, stamp.isFinite, arrival.isFinite else { return Plan() }
         // Rule 7: before anything counts.
@@ -418,7 +465,7 @@ public struct AudioPlayout {
             return Plan()
         }
         remember(key)
-        record(raw: arrival - stamp, arrival: arrival)
+        if !recorded { record(raw: arrival - stamp, arrival: arrival) }
         if muted {
             // Nothing decoded: the decoder's next packet starts afresh.
             expectedSeq = nil
@@ -469,6 +516,16 @@ public struct AudioPlayout {
         return plan
     }
 
+    /// Rule 15: the output was off for a silence the Mac did not send, and starts for the packet that comes next (the
+    /// caller's, right after the start's `.playback` reset): the sound is held rather than cut.
+    public mutating func wake() { wakes = true }
+
+    /// Rule 15: how much later than it is due the sound plays at `now`.
+    public func held(now: Double) -> Double {
+        guard let hold else { return 0 }
+        return max(0, hold.by - max(0, now - hold.since) * Self.wakeBack)
+    }
+
     /// The decoder could not decode a packet the plan kept: the caller plays silence in its place,
     /// and the decoder starts afresh at the next packet (rule 9).
     public mutating func decodeFailed() {
@@ -506,6 +563,8 @@ public struct AudioPlayout {
             owedCause = nil
             madeJump = nil
             correcting = 0
+            wakes = false
+            hold = nil
             expectedSeq = nil
             primingLeft = 0
             fadeNext = true
@@ -515,6 +574,8 @@ public struct AudioPlayout {
                 buckets = []
                 floorKept = nil
                 sessionStart = nil
+                coverSeen = nil
+                coverCarried = nil
                 above = nil
                 frameArrivals = []
                 frameRaws = []
@@ -556,11 +617,18 @@ public struct AudioPlayout {
 
     /// Rule 2's cover.
     public func cover(now: Double) -> Double {
-        let start = away ? Self.coverStartAway : Self.coverStartHome
+        let start = away ? Self.coverStartAway : mode == .microphone ? Self.microphoneCoverStartHome : Self.coverStartHome
         guard let begun = sessionStart, now - begun >= Self.coverGrace, let floor,
               let top = buckets.compactMap(\.max).max() else { return start }
         let bounds = away ? Self.coverAway : Self.coverHome
-        return min(max(top - floor, bounds.lowerBound), bounds.upperBound)
+        return min(max(top - floor, carried(now: now), bounds.lowerBound), bounds.upperBound)
+    }
+
+    /// Rule 2, after `floorSeconds` or more without a packet (a silence the Mac did not send, a mute): the cover the link
+    /// needed before it counts for the first `floorSeconds` after it, as if the window had stood still.
+    private func carried(now: Double) -> Double {
+        guard let c = coverCarried, now < c.until else { return 0 }
+        return c.value
     }
 
     /// Rule 2.
@@ -582,7 +650,7 @@ public struct AudioPlayout {
 
     /// Rule 4.
     public func delay(now: Double, lag: Double?) -> Double {
-        let guardDelay = lag.map { $0 + 1 / streamFPS } ?? -.infinity
+        let guardDelay = mode == .sound ? lag.map { $0 + 1 / streamFPS } ?? -.infinity : -.infinity
         return max(need(now: now), guardDelay)
     }
 
@@ -600,7 +668,16 @@ public struct AudioPlayout {
         expireFrames(now: now)
         let lag = pictureLag(now: now)
         let delay = self.delay(now: now, lag: lag)
-        let due = a.stamp + floor + delay
+        var due = a.stamp + floor + delay + held(now: now)
+        if wakes {
+            // Rule 15: what the first packet lacks to play whole.
+            wakes = false
+            let lacks = now + ioBuffer + Self.margin + Self.wakeSpare - (due - outputLatency)
+            if lacks > 0 {
+                hold = (min(lacks, Self.wakeMost), now)
+                due += min(lacks, Self.wakeMost)
+            }
+        }
         let picture = lag.map { a.stamp + floor + $0 } ?? -.infinity
         var placed: Planned?
         if let h = hand, !jumpOwed, h.takes(a) {
@@ -718,7 +795,12 @@ public struct AudioPlayout {
     private mutating func record(raw: Double, arrival: Double) {
         if sessionStart == nil { sessionStart = arrival }
         let now = Int(arrival.rounded(.down))
+        let had = !buckets.isEmpty
         buckets.removeAll { $0.second <= now - Self.floorSeconds }
+        if had, buckets.isEmpty, mode == .sound {
+            coverCarried = coverSeen.map { ($0, arrival + Double(Self.floorSeconds)) }
+            coverSeen = nil
+        }
         if let floor {
             // Rule 13, below: a packet 20 ms under the floor.
             if raw < floor - Self.stepBelow {
@@ -746,6 +828,7 @@ public struct AudioPlayout {
         buckets[i].count += 1
         if let m = coverValue(raw, arrival) { buckets[i].max = max(buckets[i].max ?? m, m) }
         floorKept = floor
+        if let floor, let top = buckets.compactMap(\.max).max() { coverSeen = max(top - floor, carried(now: arrival)) }
     }
 
     /// A packet's value for the cover's window: none in the session's first 2 s.

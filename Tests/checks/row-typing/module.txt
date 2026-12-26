@@ -1,0 +1,7 @@
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+iOSClient/KeyChords.swift
+iOSClient/TextComposition.swift
+iOSClient/SoftNewlines.swift
+iOSClient/DictatedLines.swift
+iOSClient/RowTyping.swift

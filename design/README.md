@@ -52,7 +52,13 @@
 - The menu bar glyph is drawn in code from the same geometry
   (`Sources/SillMenuBar/StatusGlyph.swift`): the iMac outline with the tilted
   iPad, as a template image. `SillMenuBar -SillRenderPreviews <dir>` writes
-  `glyphs.png` with every state on light and dark bars.
+  `glyphs.png` with every state on light and dark bars. Each other app icon of
+  Sill for iPhone and iPad has a drawing of its own there too (issue #495: the
+  menu bar matches the icon picked on the device), on the same 21 × 18 points;
+  `glyphs-1x.png` and `glyphs-2x.png` show them all. A new app icon needs one
+  (`Tests/checks/menu-bar-icon` says so): an outline as heavy as the others', a
+  screen or window that is empty, holds a dot, or is filled, and whole points
+  where the shape allows, for 1x displays.
 - `screenshots/`: the App Store's iPad screenshots that the README shows, at
   half size (1032 × 1376, JPEG). Open-source app lists link these files, so
   keep their names.

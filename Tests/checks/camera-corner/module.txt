@@ -1,0 +1,7 @@
+# Compiled as one module by ../module.py with main.swift, each file's `import StreamProtocol` dropped: the wire (the Mac's
+# battery in the window list), the device's rules for the style around the iPhone Duo's cover camera, and the host's
+# battery watch (its test host's steps and its sending only a change).
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+iOSClient/CameraCorner.swift
+Sources/SillHost/MacBatteryWatch.swift
