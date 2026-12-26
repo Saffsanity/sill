@@ -32,7 +32,7 @@ of its events, to the unified log. Read for 2026-12-25 20:26 to 2026-12-26 02:42
 | 23:50:01 | Chrome, 870,65 | 25 | the same, 23:50:30 |
 | 12-26 00:25:18 | another app, 1020,75 | 65 | the same, 00:26:36 |
 | 01:19:00 | another app, 2710,45 | 4 | no end in the log; touches answer again at 02:06:04 |
-| 02:19:13 | Chrome, 820,65 | 100 or more | a touch on another window, 02:31:50 |
+| 02:19:13 | Chrome, 820,65 | about 80 | a touch on another window, 02:31:50 |
 | 02:32:37 | Chrome, -595,65 | 52 | a touch in Safari's window, 02:34:15 |
 | 02:39:15 | Chrome, 820,55 | 116 by 02:42:16 | still open as the device left, 02:42:56 |
 
