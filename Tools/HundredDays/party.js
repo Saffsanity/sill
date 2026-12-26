@@ -110,7 +110,7 @@ function makeParty(o) {
       if (lit.length > 1 && n < 2) g.sheet(() => lit.forEach(([look, much]) => setDown(g, Object.assign({}, q, { look, a: q.a * much }), { add: true })));
       else if (lit.length > 1) for (const [look, much] of lit) for (let i = 0; i < n; i++) { const m = i / (n - 1); setDown(g, Object.assign({}, q, { look, x: mix(b.x, q.x, m), y: mix(b.y, q.y, m), a: q.a * much / n }), { add: true }); }
       else if (n < 2) setDown(g, q); else for (let i = 0; i < n; i++) { const m = i / (n - 1); setDown(g, Object.assign({}, q, { x: mix(b.x, q.x, m), y: mix(b.y, q.y, m), a: q.a / n }), { add: true }); }
-      if (q.glow > (strokes ? 1.002 : 1.02)) setDown(g, Object.assign({}, q, { look: 'white', a: Math.min(1, (q.glow - 1) * 0.62) }), { add: true });
+      if (q.glow > 1.002) setDown(g, Object.assign({}, q, { look: 'white', a: Math.min(1, (q.glow - 1) * 0.62) }), { add: true });
     }
   }
   function streamers(g, t) {
