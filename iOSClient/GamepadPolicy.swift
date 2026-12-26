@@ -384,6 +384,41 @@ enum GamepadPolicy {
         (0..<UInt8(Gamepad.maxPads) + (combined ? 1 : 0)).first { !taken.contains($0) }
     }
 
+    /// Which slot each controller of this device has. One table for every window of Sill's: each window has a connection of its own to
+    /// the Mac, which knows a player by its device and its slot, so a window that numbered them for itself made one controller two
+    /// players, or gave the touch controller's player to another one.
+    struct Slots<Key: Hashable>: Equatable {
+        private(set) var pads: [Key: UInt8] = [:]
+        /// The touch controller's (`touchSlot`), from its first showing in any window until its switch goes off.
+        private(set) var touch: UInt8?
+
+        init() {}
+
+        private var free: UInt8? { (0..<UInt8(Gamepad.maxPads)).first { slot in slot != touch && !pads.values.contains(slot) } }
+
+        /// A connected controller's slot, the same for as long as it is connected; nil while there is none for it. `combined`, the touch
+        /// controller makes room for the fourth.
+        mutating func pad(_ key: Key, combined: Bool) -> UInt8? {
+            if let has = pads[key] { return has }
+            var slot = free
+            if slot == nil, combined, let t = touch, t < Gamepad.maxPads { (slot, touch) = (t, UInt8(Gamepad.maxPads)) }
+            pads[key] = slot
+            return slot
+        }
+
+        mutating func gone(_ key: Key) { pads[key] = nil }
+
+        /// The touch controller shows in some window.
+        mutating func takeTouch(combined: Bool) {
+            if touch == nil { touch = GamepadPolicy.touchSlot(beside: Set(pads.values), combined: combined) }
+        }
+
+        /// Combine Controllers went off: a fifth slot is no player's, so into a free one, or out of use.
+        mutating func separate() { if let t = touch, t >= Gamepad.maxPads { touch = free } }
+
+        mutating func touchOff() { touch = nil }
+    }
+
     /// The slot by which the Mac knows the controller in `slot`.
     static func macSlot(_ slot: UInt8, combined: Bool) -> UInt8 { combined ? Gamepad.combinedSlot : slot }
 
