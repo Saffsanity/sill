@@ -144,11 +144,40 @@ for by in stride(from: CGFloat(-200), through: 200, by: 7) {
         CGFloat(i) * 44 + (i == d.from ? d.landing : d.aside(i)) == CGFloat(order.firstIndex(of: s)!) * 44 })
 }
 check("no rows, no place", carried(50, from: 0, of: 0).to == 0 && carried(50, height: 0).offset == 0)
-let speeds = stride(from: CGFloat(0), through: 400, by: 10).map { FavoriteDrag.scroll(at: $0, room: 400, top: 40) }
+func speed(_ y: CGFloat, taken: CGFloat = 200, room: CGFloat = 400) -> CGFloat { FavoriteDrag.scroll(at: y, taken: taken, room: room) }
+let speeds = stride(from: CGFloat(0), through: 400, by: 10).map { speed($0) }
 check("the page goes along near its ends alone, faster nearer them", speeds.first == -FavoriteDrag.fastest && speeds.last == FavoriteDrag.fastest
-      && speeds == speeds.sorted() && FavoriteDrag.scroll(at: 200, room: 400, top: 40) == 0 && FavoriteDrag.scroll(at: 89, room: 400, top: 40) == 0
-      && FavoriteDrag.scroll(at: 351, room: 400, top: 40) == 0 && FavoriteDrag.scroll(at: 380, room: 400, top: 40) > 0)
-check("no room, no scrolling", FavoriteDrag.scroll(at: 10, room: 0) == 0 && FavoriteDrag.scroll(at: 10, room: 30, top: 40) == 0)
+      && speeds == speeds.sorted() && speed(200) == 0 && speed(89) == 0 && speed(351) == 0 && speed(380) > 0)
+check("no room, no scrolling", speed(10, room: 0) == 0 && speed(10, room: 30) == 0)
+check("a row taken near an end: the page rests until the finger goes on toward that end", speed(366, taken: 366) == 0 && speed(362, taken: 366) == 0
+      && speed(372, taken: 366) == 0 && speed(300, taken: 366) == 0 && speed(380, taken: 366) > 0
+      && speed(60, taken: 60) == 0 && speed(66, taken: 60) == 0 && speed(54, taken: 60) == 0 && speed(45, taken: 60) < 0)
+/// A finger that takes a row at `y` of a page 400 pt high, rests, goes on to `to` at 150 pt a second and rests there, the page scrolling
+/// as the handle has it: how far the page went, and whether the row was at every refresh where the finger was among the rows.
+func finger(_ d: FavoriteDrag, at y: CGFloat, to: CGFloat, rests: Int = 60, stays: Int = 0) -> (drag: FavoriteDrag, page: CGFloat, under: Bool, first: CGFloat?) {
+    var d = d, now = y, page: CGFloat = 0, under = true, first: CGFloat?
+    let steps = Int(abs(to - y) / 1.25)
+    for i in 0..<(rests + steps + stays) {
+        if i >= rests { now = i < rests + steps ? now + (to > y ? 1.25 : -1.25) : to }
+        page += d.page(FavoriteDrag.scroll(at: now, taken: y, room: 400) / 120, at: now, grab: 0, room: 400)
+        d.by = now - y + page
+        if d.to != d.from, first == nil { first = abs(now - y) }
+        if d.by > -d.reach.up, d.by < d.reach.down, d.offset != d.by { under = false }
+    }
+    return (d, page, under, first)
+}
+// The newest favorite, at the page's foot as adding it leaves it (Noah, 2026-12-25): half a row's way, and it is a place up.
+let up = finger(carried(0, from: 4), at: 366, to: 366 - 70)
+check("the last row, taken at the page's foot: each place up is one row of the finger's way", up.page == 0 && up.drag.to == 2 && up.under && (up.first ?? 99) < 24)
+let top = finger(carried(0, from: 0), at: 60, to: 130)
+check("and the first, taken at its top", top.page == 0 && top.drag.to == 2 && (top.first ?? 99) < 24)
+let far = finger(carried(0, from: 1, of: 20), at: 200, to: 390, stays: 600)
+check("held near the page's foot, it goes on to the last place, whole in sight, and the page no further", far.drag.to == 19 && far.under
+      && far.drag.offset == far.drag.reach.down + FavoriteDrag.give && abs(far.page - (18 * 44 + 22 + 12 - 10 - 190)) < 0.01)
+let back = finger(carried(0, from: 18, of: 20), at: 200, to: 50, stays: 600)
+check("near its top, to the first, clear of the heading", back.drag.to == 0 && back.under && abs(back.page + (18 * 44 + 12 - 150)) < 0.01)
+check("a page that has gone as far as the row can takes no step", far.drag.page(9, at: 390, grab: 0, room: 400) < 0.01 && back.drag.page(-9, at: 50, grab: 0, room: 400) > -0.01)
+check("where the row was taken off its middle is counted", carried(88).page(100, at: 380, grab: -10, room: 400) == 24 && carried(88).page(100, at: 380, grab: 10, room: 400) == 4)
 check("the menu goes when pulled down far, or a little and fast", List.pulledAway(by: 111, speed: 0) && !List.pulledAway(by: 110, speed: 0)
       && List.pulledAway(by: 25, speed: 701) && !List.pulledAway(by: 20, speed: 2000) && !List.pulledAway(by: 60, speed: 300))
 check("up it does not go", List.pull(-30) == 0 && List.pull(30) == 30)
@@ -284,8 +313,12 @@ check("a tap in the menu leaves it open", views.contains("return Button { toggle
 check("VoiceOver: a line picked is selected; a row in Edit has Delete, Move Up and Move Down", views.contains(".accessibilityAddTraits(on ? .isSelected : [])")
       && views.contains("Button(SettingsFavorites.Copy.delete) { delete(setting) }") && views.contains("{ step(i, -1) }") && views.contains("{ step(i, 1) }"))
 check("the page's scroll waits for the handle", views.contains("shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {\n            other.view is UIScrollView\n"))
+check("the finger's way is counted among the rows, whatever the page scrolls, and the page asks the drag how far it goes",
+      views.contains("private var among: CGFloat { page?.convert(finger, from: nil).y ?? finger.y }") && views.contains("parent.moved(among - start)")
+      && views.contains("scroll(at: high, taken: taken, room: page.bounds.height)") && views.contains("parent.goes(speed * seconds, high, grab, page.bounds.height)")
+      && views.contains("goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 }"))
 check("the pane asks that rule where the keyboard is", views.contains("        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n"))
-check("the page goes along only while it can", views.contains("guard speed != 0 else { stop(); return }") && views.contains("guard next != page.contentOffset.y else { stop(); return }"))
+check("the page goes along only while it can", views.contains("guard way(1) != 0 else { stop(); return }") && views.contains("guard next != page.contentOffset.y else { stop(); return }"))
 check("nothing moves under Reduce Motion", panel.contains("private var favoritesMotion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }"))
 
 print("\(passes) passed, \(fails) failed")

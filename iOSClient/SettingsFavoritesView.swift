@@ -196,7 +196,8 @@ struct FavoritesSection: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .onTapGesture { asked = nil }
-            FavoriteGrip(taken: { take(i, setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } }, dropped: drop)
+            FavoriteGrip(taken: { take(i, setting) }, moved: { if taken == setting, !lands { drag?.by = $0 } },
+                         goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 }, dropped: drop)
                 .frame(width: 54, height: 44)
                 .overlay {
                     Image(systemName: "line.3.horizontal").foregroundStyle(Palette.muted).allowsHitTesting(false)
@@ -291,11 +292,13 @@ struct FavoritesSection: View {
 }
 
 /// A row's handle: the drag begins as the finger lands, so the page under it never scrolls with that finger, and goes on while the
-/// finger rests near the page's top or foot, which then scrolls along. `moved` says how far the row has gone from where it was
-/// taken, down positive, the page's own way in it.
+/// finger rests near the page's top or foot, which then scrolls along (FavoriteDrag's sums). `moved` says how far the finger has gone
+/// among the rows from where it took one, down positive, whatever the page has scrolled in the meantime.
 private struct FavoriteGrip: UIViewRepresentable {
     let taken: () -> Void
     let moved: (CGFloat) -> Void
+    /// How much of a step the page may go (FavoriteDrag.page).
+    let goes: (_ step: CGFloat, _ at: CGFloat, _ grab: CGFloat, _ room: CGFloat) -> CGFloat
     /// True, the finger lifted; false, the touch was taken away.
     let dropped: (Bool) -> Void
 
@@ -320,10 +323,11 @@ private struct FavoriteGrip: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: FavoriteGrip
         private weak var page: UIScrollView?
+        /// The finger, in the window; where among the rows it took one, how high in the page's room and how far below the row's middle.
+        private var finger = CGPoint.zero
         private var start: CGFloat = 0
-        private var startOffset: CGFloat = 0
-        private var at: CGFloat = 0
-        private var place = 0
+        private var taken: CGFloat = 0
+        private var grab: CGFloat = 0
         private var link: CADisplayLink?
 
         init(_ parent: FavoriteGrip) { self.parent = parent }
@@ -334,14 +338,18 @@ private struct FavoriteGrip: UIViewRepresentable {
         }
 
         @objc func pressed(_ press: UILongPressGestureRecognizer) {
-            at = press.location(in: nil).y
+            finger = press.location(in: nil)
             switch press.state {
             case .began:
                 var up = press.view?.superview
                 while let view = up, !(view is UIScrollView) { up = view.superview }
                 page = up as? UIScrollView
-                start = at
-                startOffset = page?.contentOffset.y ?? 0
+                // The page's own scroll has had this finger, by UIKit's own way of ending one: off and on.
+                page?.panGestureRecognizer.isEnabled = false
+                page?.panGestureRecognizer.isEnabled = true
+                start = among
+                taken = high
+                grab = press.view.map { press.location(in: $0).y - $0.bounds.midY } ?? 0
                 parent.taken()
             case .changed:
                 follow()
@@ -357,20 +365,26 @@ private struct FavoriteGrip: UIViewRepresentable {
             }
         }
 
+        /// Where the finger is among the rows, in the page's own space: that goes along with what the page scrolls.
+        private var among: CGFloat { page?.convert(finger, from: nil).y ?? finger.y }
+        /// And in the part of the page in sight, from its top.
+        private var high: CGFloat { among - (page?.bounds.minY ?? 0) }
+
         private func follow() {
             Moves.moved()
-            parent.moved(at - start + (page?.contentOffset.y ?? 0) - startOffset)
+            parent.moved(among - start)
         }
 
-        /// How fast the page goes along, in points a second: only near an end of it.
-        private var speed: CGFloat {
+        /// How far the page goes along in this many seconds: only near an end of it, and only for a row that has places left there.
+        private func way(_ seconds: CGFloat) -> CGFloat {
             guard let page, page.window != nil else { return 0 }
-            return FavoriteDrag.scroll(at: at - page.convert(page.bounds.origin, to: nil).y, room: page.bounds.height, top: 40)
+            let speed = FavoriteDrag.scroll(at: high, taken: taken, room: page.bounds.height)
+            return speed == 0 ? 0 : parent.goes(speed * seconds, high, grab, page.bounds.height)
         }
 
         /// A display link only while the page has somewhere to go: a finger that rests in the middle costs nothing.
         private func near() {
-            guard speed != 0 else { stop(); return }
+            guard way(1) != 0 else { stop(); return }
             guard link == nil else { return }
             let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
             link.preferredFrameRateRange = ScreenPace.full
@@ -382,7 +396,7 @@ private struct FavoriteGrip: UIViewRepresentable {
             guard let page else { stop(); return }
             let top = -page.adjustedContentInset.top
             let foot = max(top, page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height)
-            let next = min(max(page.contentOffset.y + speed * CGFloat(link.targetTimestamp - link.timestamp), top), foot)
+            let next = min(max(page.contentOffset.y + way(CGFloat(link.targetTimestamp - link.timestamp)), top), foot)
             guard next != page.contentOffset.y else { stop(); return }
             page.contentOffset.y = next
             follow()
