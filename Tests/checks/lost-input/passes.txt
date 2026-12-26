@@ -89,7 +89,7 @@ guard posted else { return }  ## a dry run, counted by post, in.dry
 guard !AXIsProcessTrusted() else { return }  ## Accessibility is on: nothing is lost
 guard now - Self.lastReminder > 30 else { return }  ## counted just above; its line every 30 s
 
-@ NativeTouchPolicy.swift @ mutating func took(
+@ NativeTouchPolicy.swift @ mutating func took(_ fingers: [TouchFrame.Finger]
 if !off { lose(.touchSame, session) } | return []  ## counted just above, touch.same or touch.outside
 return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : [])  ## reported
 

@@ -741,7 +741,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle), `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
-  from `active`'s didSet with `select`'s `why:`; pure, `Tests/checks/source-change`). Remote access: `OriginPolicy` + `InterfaceSnapshot`
+  from `active`'s didSet with `select`'s `why:`; pure, `Tests/checks/source-change`), `LostInput` (2026-12-26: every way a device's input
+  goes nowhere, its counter and its one line a session; docs/BUILD-AND-RUN.md, "Where input goes nowhere") and `LostInputs` (counts
+  and prints, any thread), used wherever the input's way ends early: `Tests/checks/lost-input` fails on an end that says nothing,
+  `Scripts/lost-check/live.py` is the loopback gate; the device's own, `UnsentInput` (iOSClient, A8B3/F8B3), is a Debug build's console
+  line. Remote access: `OriginPolicy` + `InterfaceSnapshot`
   (who may use which door; pure), `RefusalSummary` (one refusal line a minute),
   `HostIdentity` (the `IdentityStore` protocol, `MemoryIdentityStore`, the TEST
   ONLY `FileIdentityStore`, `PairedDevice`, the lock-protected trust snapshot
@@ -1066,10 +1070,6 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `VirtualTouchscreen` (one IOHIDUserDevice, made only by Sill.app with the controllers' entitlement; a synthetic host never
   makes one: SILL_TEST_NATIVE_TOUCH=log prints each report) and `NativeTouchHub` (its queue, `sill.touch`).
   `Scripts/touch-check/live.py` is the loopback gate.
-  What a device sends that goes nowhere: `LostInput` (every way, its counter and its one line a session; `LostInputBook`, which
-  were said) and `LostInputs` (counts and prints, from any thread), used wherever the input's way ends early;
-  docs/BUILD-AND-RUN.md, "Where input goes nowhere", says what each counter means. `Tests/checks/lost-input` reads the
-  source for a way out that says nothing; `Scripts/lost-check/live.py` is the loopback gate.
   The Apple Pencil as a pen (docs/pencil-pressure-plan.md §4): `PenTablet`
   (kind 45's messages as what the Mac posts: the pen entering range before its
   first point and leaving at a device's leave, 1 s after an up with no hover
@@ -2468,9 +2468,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Alternate), open documents in place, share Documents in the Files app
   (UIFileSharingEnabled) and ask for add-only Photos access. Native Touch: `NativeTouchStroke` (pure: a stroke's fingers as
   kind 57 says them, and when they go; `Tests/checks/native-touch`), Touch Mode's third choice (`TouchMode.native`,
-  PointerPresence.swift), only with a Mac that says it has it. `UnsentInput` (a Debug build's console
-  line, once a session, for what a person does here that goes nowhere: off the picture, no session, a view over the picture;
-  `Tests/checks/lost-input`). Game controllers (docs/game-controller-plan.md §6):
+  PointerPresence.swift), only with a Mac that says it has it. Game controllers (docs/game-controller-plan.md §6):
   `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
   while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; the
   paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),

@@ -29,7 +29,7 @@ PATHS = {
         "private func postScroll(", "private func type(", "func typeUnlock(", "private func key(", "private func post(_ strokes: [KeyStroke]",
         "func chord(", "private func switchInputSource(", "private func specialKey(", "private func post(_ buttons:",
         "private func remindAboutAccessibilityIfNeeded("],
-    S + "NativeTouchPolicy.swift": ["mutating func took(", "mutating func bar(", "mutating func tick(", "private mutating func takeBack("],
+    S + "NativeTouchPolicy.swift": ["mutating func took(_ fingers: [TouchFrame.Finger]", "mutating func bar(", "mutating func tick(", "private mutating func takeBack("],
     S + "NativeTouchHub.swift": ["func took("],
     S + "VirtualTouchscreen.swift": ["func report("],
     S + "VirtualPads.swift": ["func report("],

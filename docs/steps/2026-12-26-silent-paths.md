@@ -7,7 +7,7 @@ a person sees changes, no input behaves otherwise, nothing runs while none comes
 **What is where.** `LostInput` (each way: its counter, its line or none; `LostInputBook`, once a session), `LostInputs` (counts and
 prints from any thread; a session's lines are forgotten as it begins and as it ends), `UnsentInput` on the device (a Debug build's
 console alone). `docs/BUILD-AND-RUN.md`, "Where input goes nowhere": the 80 counters on the input's way and what each means.
-`Tests/checks/lost-input`: `scan.py` finds every `return`, `continue` and `break` of 59 functions (174 of them) and fails on one that
+`Tests/checks/lost-input`: `scan.py` finds every `return`, `continue` and `break` of 61 functions (174 of them) and fails on one that
 neither says what it drops nor stands in `passes.txt` with why nothing is lost there. `Scripts/lost-check/live.py`: the loopback gate.
 
 **The places, by main's lines at 8ac07f8.** On the Mac 84, of which 49 counted nothing (six of those had a line or a summary of their
@@ -28,17 +28,17 @@ New on the Mac (C StreamCoordinator, I InputInjector, N NativeTouchPolicy):
 - `in.noEvent`: I 323, 396, 447, 692, 736, 788, 833, 1031, 1139: macOS made no event. `in.noAccessibility`: I 1168 (a line every 30 s, no
   counter, while `in.pointer` went on counting what macOS dropped).
 - `in.notFinite` I 540 and 315; `in.pinchClosed` I 315: a pinch that rests a second is ended here, and its rest did nothing.
-- `in.inputSourceNothing` I 1094, 1098, 1110. `in.penOther`, `in.penNothing` I 471: PenTablet gave nothing to post.
-- `touch.barred` N 274, `touch.notReady` N 279, `touch.otherDevice` N 283, `touch.outside` N 303, `touch.same` N 315, `touch.takenBack`
+- `in.inputSourceNothing` I 1094, 1098, 1110. `in.penOther`, `in.penNothing` I 435: PenTablet gave nothing to post.
+- `touch.barred` N 274, `touch.notReady` N 279, `touch.otherDevice` N 283, `touch.outside` N 299, `touch.same` N 315, `touch.takenBack`
   N 341; `touch.covered` and `touch.held` C 9283 (one `in.away` for three causes; it still counts); `touch.noScreen`
   VirtualTouchscreen 149.
 - `pad.tooMany` PadHub 87, `pad.noDevice` VirtualPads 122.
 
 New on the device, a Debug build's console, each once a session (O InputOverlay, T TrackpadView, S StreamClient): off the picture
-(O 422, 439, 561, 1087, 1215); a palm or three fingers (O 322, 412, 437, 472, 475, T 664, 670, 675, 717); no picture yet (O 688, 726); a
-scroll while another is open (O 784, 795); a pinch this Mac does not take (O 607, 611, T 763, 775, S 5247); a language or a function key
+(O 422, 439, 558, 1087, 1215); a palm or three fingers (O 322, 412, 437, 472, 475, T 664, 670, 675, 717); no picture yet (O 688, 726); a
+scroll while another is open (O 784, 794); a pinch this Mac does not take (O 607, 611, T 763, 775, S 5247); a language or a function key
 it does not take (S 5249, 5251); a gesture (S 5359); fingers to a Mac without Native Touch (S 5445); a stroke that begins while the
-Mac's touchscreen is not there and so goes as Direct Touch (O 554); no session (SessionLink 231, where a typed key ended without a
+Mac's touchscreen is not there and so goes as Direct Touch (O 549); no session (SessionLink 233, where a typed key ended without a
 word); and a touch that something over the picture had, with that view's name (the touch controller, a sheet, the trackpad in Trackpad
 mode; FullRate's watch, which hears of every touch). A hardware key had its `hwkey:` line already.
 
