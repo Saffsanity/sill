@@ -1108,6 +1108,27 @@ struct StreamScreen: View {
             }
         }
         overlay.textFields.runLaunchArgument()
+        // `-SillTouchAt '<x>,<y>[;<x>,<y>…]@<s>'`: s seconds in, which view a touch at each of these points of the window
+        // would reach (the hit test a tap runs: the harness cannot tap), and where the picture's input view lies.
+        let touchAt = (defaults.string(forKey: "SillTouchAt") ?? "").split(separator: "@")
+        if touchAt.count == 2, let at = Double(touchAt[1]), at >= 0 {
+            after(at) {
+                guard let input = overlay.view, let window = input.window else { print("touch at: no picture in a window"); return }
+                let frame = input.convert(input.bounds, to: window)
+                print("touch at: the picture's input view at \(Self.points(frame.minX)),\(Self.points(frame.minY)) "
+                      + "\(Self.points(frame.width))×\(Self.points(frame.height)) in a window of "
+                      + "\(Self.points(window.bounds.width))×\(Self.points(window.bounds.height))")
+                for pair in touchAt[0].split(separator: ";") {
+                    let xy = pair.split(separator: ",").compactMap { Double($0) }
+                    guard xy.count == 2 else { continue }
+                    let point = CGPoint(x: xy[0], y: xy[1])
+                    let hit = window.hitTest(point, with: nil)
+                    let who = hit === input ? "the picture's input view, \(Self.points(input.convert(point, from: window).y)) pt down it"
+                        : hit.map { "a " + String(String(describing: type(of: $0)).prefix(48)) } ?? "nothing"
+                    print("touch at: (\(Self.points(point.x)), \(Self.points(point.y))) reaches " + who)
+                }
+            }
+        }
         let times = (defaults.string(forKey: "SillKeyboardToggle") ?? "")
             .split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Double($0) }.filter { $0 >= 0 }
         for time in times {
