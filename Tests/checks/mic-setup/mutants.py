@@ -1,6 +1,7 @@
-"""Mutants of MicrophoneSetup (Sources/SillHost/MicrophoneSetup.swift): each must compile and make the check fail.
+"""Mutants of MicrophoneSetup (Sources/SillHost/MicrophoneSetup.swift): each must compile and make the check fail; and of
+the plug-in's version (FILES): the check as it is, run where one of the files it reads is changed, must fail.
 usage: mutants.py ROOT"""
-import os, subprocess, sys, tempfile
+import os, shutil, subprocess, sys, tempfile
 ROOT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, "Sources/SillHost/MicrophoneSetup.swift")
 MUTANTS = [
@@ -44,6 +45,15 @@ MUTANTS = [
     ("without administrator privileges", " with administrator privileges\"", "\""),
     ("a team of nine", "team.count == 10 &&", "team.count >= 9 &&"),
 ]
+PLIST, CODE, MAKE, TABLE = "Sources/SillMicrophone/Info.plist", "Sources/SillMicrophone/SillMicrophone.c", "Scripts/make-app.sh", "Tests/checks/mic-setup/versions.txt"
+FILES = [
+    ("the plug-in's version the app's build number", MAKE, "cp Sources/SillMicrophone/Info.plist \"$driver/Contents/Info.plist\"\n",
+     "cp Sources/SillMicrophone/Info.plist \"$driver/Contents/Info.plist\"\n/usr/libexec/PlistBuddy -c \"Set :CFBundleVersion $build_number\" \"$driver/Contents/Info.plist\"\n"),
+    ("the plug-in changed under the same version", CODE, "#include", "/* changed */\n#include"),
+    ("its Info.plist changed under the same version", PLIST, "Apache-2.0", "Apache 2.0"),
+    ("a version raised for the same plug-in", PLIST, "<string>10000</string>", "<string>10001</string>"),
+    ("a table that says another version", TABLE, "\n10000 ", "\n10001 "),
+]
 caught = 0
 orig = open(SRC).read()
 for name, old, new in MUTANTS:
@@ -64,5 +74,23 @@ for name, old, new in MUTANTS:
             caught += 1; print(f"{name}: caught ({failed[0][:100] if failed else r.returncode})")
         else:
             print(f"{name}: NOT CAUGHT")
-print(f"mutants caught: {caught} of {len(MUTANTS)}")
-sys.exit(0 if caught == len(MUTANTS) else 1)
+with tempfile.TemporaryDirectory() as t:
+    exe = os.path.join(t, "check")
+    subprocess.run(["swiftc", "-O", "-package-name", "sill", SRC, os.path.join(HERE, "main.swift"), "-o", exe], check=True)
+    for name, path, old, new in FILES:
+        there = os.path.join(t, "root")
+        shutil.rmtree(there, ignore_errors=True)
+        for f in (PLIST, CODE, MAKE, TABLE):
+            os.makedirs(os.path.dirname(os.path.join(there, f)), exist_ok=True)
+            shutil.copy(os.path.join(ROOT, f), os.path.join(there, f))
+        text = open(os.path.join(there, path)).read()
+        if old not in text:
+            print(f"{name}: NOT APPLIED"); continue
+        open(os.path.join(there, path), "w").write(text.replace(old, new, 1))
+        r = subprocess.run([exe], capture_output=True, text=True, timeout=120, cwd=there)
+        failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
+        if r.returncode != 0: caught += 1; print(f"{name}: caught ({failed[0][:100] if failed else r.returncode})")
+        else: print(f"{name}: NOT CAUGHT")
+total = len(MUTANTS) + len(FILES)
+print(f"mutants caught: {caught} of {total}")
+sys.exit(0 if caught == total else 1)
