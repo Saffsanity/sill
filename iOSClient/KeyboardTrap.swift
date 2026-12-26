@@ -601,23 +601,24 @@ private final class ConsoleTee {
     func stop() {
         guard saved >= 0 else { return }
         fflush(stdout)
-        dup2(saved, STDOUT_FILENO)
-        close(saved)
+        dup2(saved, STDOUT_FILENO)      // `print` writes where it did before, from here on
+        let was = (saved: saved, reading: reading)
         saved = -1
-        let old = reading
         reading = -1
-        source?.setCancelHandler { close(old) }
+        // Both ends are closed on the reader's own queue, after whatever it was reading: never under it.
+        source?.setCancelHandler { close(was.reading); close(was.saved) }
         source?.cancel()
         source = nil
         queue.async { [weak self] in self?.carry.removeAll() }
     }
 
     private func read() {
+        let from = reading, to = saved
         var buffer = [UInt8](repeating: 0, count: 16_384)
-        while reading >= 0 {
-            let count = Darwin.read(reading, &buffer, buffer.count)
+        while from >= 0 {
+            let count = Darwin.read(from, &buffer, buffer.count)
             guard count > 0 else { break }
-            if saved >= 0 { _ = write(saved, buffer, count) }
+            if to >= 0 { _ = write(to, buffer, count) }
             carry.append(buffer, count: count)
         }
         while let end = carry.firstIndex(of: 10) {
