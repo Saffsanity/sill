@@ -3426,6 +3426,8 @@
         }
       }
     },
+    "On this Mac it’s under Device Control and Data Access." : {},
+    "On this Mac it’s under System & App Protection Override: click +, choose Sill, then Override System Protections." : {},
     "On · %@" : {
       "localizations" : {
         "ja" : {

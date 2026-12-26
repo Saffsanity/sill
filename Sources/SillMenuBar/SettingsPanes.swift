@@ -1153,9 +1153,7 @@ private struct PermissionsPane: View {
                               button: model.settings.askedScreenRecording ? String(localized: "Open System Settings…") : String(localized: "Allow…")) {
                     permissions.requestScreenRecording()
                 }
-                PermissionRow(title: String(localized: "Accessibility"), allowed: permissions.accessibility,
-                              explanation: String(localized: "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back."),
-                              button: model.settings.askedAccessibility ? String(localized: "Open System Settings…") : String(localized: "Allow…")) {
+                AccessibilityRow(allowed: permissions.accessibility, asked: model.settings.askedAccessibility) {
                     permissions.requestAccessibility()
                 }
                 // Run 9 of PR #400 (AGENT-RULES rule 16): Silence this Mac's speakers too's, where it is offered (14.2 on).
@@ -1258,6 +1256,28 @@ struct PermissionRow: View {
             Text(title)
             Text(explanation)
         }
+    }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
+}
+
+/// Accessibility's row (Settings › Permissions): while it is not allowed, where macOS keeps it if not under that name
+/// (AccessibilityPlace). DebugHooks draws it on each macOS.
+struct AccessibilityRow: View {
+    let allowed: Bool
+    let asked: Bool
+    var place = AccessibilityPlace.current
+    let action: () -> Void
+
+    private static let explanation = String(localized: "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back.")
+
+    var body: some View {
+        PermissionRow(title: String(localized: "Accessibility"), allowed: allowed,
+                      explanation: [Self.explanation, allowed ? nil : place.rowHint].compactMap { $0 }.joined(separator: sentenceGap),
+                      button: asked ? String(localized: "Open System Settings…") : String(localized: "Allow…"), action: action)
     }
 }
 
