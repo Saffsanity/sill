@@ -63,6 +63,14 @@ MUTANTS = [
     ("R: it reads the app's settings", C, "guard let file = QuickOpen.file else { return (nil, false) }", 'guard let file = QuickOpen.file, UserDefaults(suiteName: "x") != nil else { return (nil, false) }'),
     ("R: more of the app in the extension", P, "\t\t\t\tA10000010000000000005794 /* MacIcon.swift in Sources */,\n", "\t\t\t\tA10000010000000000005794 /* MacIcon.swift in Sources */,\n\t\t\t\tA1000001000000000000A016 /* SavedMacs.swift in Sources */,\n"),
     ("R: the button in Shortcuts", I, "isDiscoverable = false", "isDiscoverable = true"),
+    ("R: the button's action without a word on unlocking", I, "    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication\n", ""),
+    ("R: that word a comment", I, "    static let authenticationPolicy", "    // static let authenticationPolicy"),
+    ("R: the button's action at any time", I, ".requiresLocalDeviceAuthentication", ".alwaysAllowed"),
+    ("R: another device unlocked is enough", I, ".requiresLocalDeviceAuthentication", ".requiresAuthentication"),
+    ("R: a second action without it", S, "@available(iOS 18.0, *)\nstruct OpenMacControl: ControlWidget {", "struct OtherIntent: AppIntent {\n    func perform() async throws -> some IntentResult { .result() }\n}\n\n@available(iOS 18.0, *)\nstruct OpenMacControl: ControlWidget {"),
+    ("R: an action made by an extension", C, "struct MacEntity: AppEntity {", "extension Shelf: LiveActivityIntent {}\n\nstruct MacEntity: AppEntity {"),
+    ("R: a widget's form that acts", G, '    @Parameter(title: "Macs", size: 4) var macs: [MacEntity]?\n', '    @Parameter(title: "Macs", size: 4) var macs: [MacEntity]?\n    func perform() async throws -> some IntentResult { .result() }\n'),
+    ("R: the button runs another action", S, "action: OpenMacIntent(word: value.word)", "action: OtherIntent(word: value.word)"),
     ("R: the app without its App Group", E, "group.me.saffer.sill", "group.me.saffer.other"),
 ]
 KEEP = [Z, H, "StreamClient.swift", "QuickOpen.swift", "MacIcon.swift", W, V, I, C, G, B, P, E, S, "SillWidgets/SillWidgets.entitlements", "SillWidgets/Info.plist", "SillWidgets/PrivacyInfo.xcprivacy"]

@@ -37,6 +37,8 @@ struct OpenMacIntent: OpenIntent {
     static let title: LocalizedStringResource = "Open a Mac"
     /// The button's own: not an action of its own in Shortcuts or Spotlight.
     static let isDiscoverable = false
+    /// iOS asks for this device to be unlocked first, and runs the action then; an unlocked Apple Watch does not stand in for it.
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication
 
     @Parameter(title: "Mac") var target: QuickOpenTarget
 
