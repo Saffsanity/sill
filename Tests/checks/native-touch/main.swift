@@ -228,6 +228,9 @@ s = ready(); e = s.update(off)
 check(e == [.remove, .line("Native Touch: off."), .say(0)] && s.asks(false, A).isEmpty && s.update(good) == [.say(1)], "turned off while it is used: removed; on again, not made before a device asks")
 s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target(uuidB))
 check(s.made(target(uuidB), taken: true, at: 1).isEmpty, "an answer about a display no longer shown is no answer")
+s = ready(); _ = s.update(shown: true, target: target(uuidB))
+check(s.made(target(), taken: true, at: 1).isEmpty && s.made(target(), taken: false, at: 1).isEmpty && s.refused.isEmpty && s.screen == .making(target(uuidB).key),
+      "nor is a late one about the display before, while the next one's touchscreen is being made")
 s = ready(); var again = target(); again.displayID = 8
 check(s.update(shown: true, target: again) == [.remove, .make(again), .say(1)], "the same label on another display (Sill's own, made again): another touchscreen")
 
@@ -349,6 +352,7 @@ check(!s.took([F(id: 2, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1.8).is
 s = making()
 _ = s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: there.bounds, at: 1 + NativeTouchState.patience + 0.1)
 check(s.waiting == nil && reports(s.made(there, taken: true, at: 1.7)).isEmpty, "a finger that rests past it waits no more")
+check(s.took([F(id: 1, x: 0.6, y: 0.5)], from: A, in: there.bounds, at: 1.8).isEmpty && s.down.isEmpty, "and lands no more as it moves, though the touchscreen is there now")
 s = making(); _ = s.asks(true, B)
 check(s.took([F(id: 1, x: 0.2, y: 0.2)], from: B, in: there.bounds, at: 1.01).isEmpty && reports(s.made(there, taken: true, at: 1.05)) == [[R(id: 1, x: 0.5, y: 0.5)]], "one device's fingers wait")
 check(s.took([F(id: 1, x: 0.3, y: 0.2)], from: B, in: there.bounds, at: 1.1).isEmpty, "the other's are none until they have left")
@@ -395,6 +399,8 @@ s = ready(); check(lines(s.update(shown: false, target: nil)).isEmpty, "nothing 
 s = NativeTouchState()
 var opening = good; opening.lock = .offConsole; opening.lockRead = false
 check(lines(s.update(opening)) == ["Native Touch: " + P.No.lockUnread.words] && s.update(good).isEmpty, "as Sill opens: the lock not read, then nothing more to say")
+s = NativeTouchState(); _ = s.update(opening); opening.lockRead = true
+check(lines(s.update(opening)) == ["Native Touch: " + P.No.otherUser.words], "the lock read, and another user is there after all")
 
 // MARK: The device's fingers
 
