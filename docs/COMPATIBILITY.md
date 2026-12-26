@@ -317,6 +317,10 @@ device keeps working with Macs from the first public build on, or each says why
   it saved, or is sent it by such a device, takes it as "off", so HDR is never on without somebody having chosen it; a device beside such a Mac that
   runs it shows its row as HDR, which its picture is, offers SDR and HDR alone, and sends "off" or "pq", which that Mac knows. Such a device beside a Mac of now
   shows the choices it is told, "off" and "pq", under its own names (one from before `choices` shows three, and its HLG comes back as SDR).
+- Larger icons for a device's widgets (2026-12-25), once a public build carries them: `sharpIcons` in a second's stats, the
+  bundle IDs of at most 16 apps whose icons came smaller than 160 pixels (SharpIcons), each in three reports at most. A Mac
+  sends those again as kind 4, 160 pixels square, once a connection, to a paired device alone and never while it is locked. An
+  older Mac skips the key, and the device keeps the small ones; an older device never asks, and gets what it got.
 - A device's app icon (issue #495), once a public build says it: `appIcon` in its hello and in each second's stats
   (kinds 23 and 12), the raw value of its choice in Settings (AppIconChoice: `original`, `community`, …), a string of
   1 to 40 ASCII letters and digits (`AppIconName`). Those names never change; a later icon is a later name, which a Mac

@@ -5,9 +5,21 @@ import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 W, V, I = "QuickWidget.swift", "QuickWidgetViews.swift", "OpenMacIntent.swift"
+Z, H = "../Sources/StreamProtocol/SharpIcons.swift", "../Sources/SillHost/StreamCoordinator.swift"
 C, G, B, P, E, S = ("SillWidgets/Choices.swift", "SillWidgets/Widgets.swift", "SillWidgets/SillWidgets.swift", "Sill.xcodeproj/project.pbxproj", "Sill.entitlements",
                     "SillWidgets/OpenMacControl.swift")
 MUTANTS = [
+    ("large icons asked for again", Z, "wide < SharpIcons.pixels, ", "wide > 0, "),
+    ("asked for without end", Z, "asked[app, default: 0] < SharpIcons.tries else", "asked[app, default: 0] < 99 else"),
+    ("an ask without end of apps", Z, "out.count < SharpIcons.most && !out.contains(app)", "!out.contains(app)"),
+    ("asked for before it came", Z, "guard let wide = width(app), wide", "guard case let wide = width(app) ?? 0, wide"),
+    ("sent again and again", Z, " && !sent.contains(app) && !out.contains(app)", " && !out.contains(app)"),
+    ("sent twice in one", Z, " && !sent.contains(app) && !out.contains(app)", " && !sent.contains(app)"),
+    ("no end to what a connection gets", Z, "out.count + sent.count < most", "out.count < most"),
+    ("any text an app's ID", Z, "(1...155).contains(app.utf8.count) && ", ""),
+    ("the small one back in its place", Z, "new >= (now ?? 0)", "new > 0"),
+    ("R: sent to anybody", H, "let key = routes[id]?.fingerprint, remote?.isPaired(key) == true else { return }\n        let apps = SharpIcons", "routes[id] != nil else { return }\n        let apps = SharpIcons"),
+    ("R: sent while locked", H, "appsAndIconsSent.contains(id), !catalog.locked,", "appsAndIconsSent.contains(id),"),
     ("a forgotten Mac gives way to another", W, "return shelf.macs.first { $0.id == id }\n    }\n\n    /// A Mac's apps", "return shelf.macs.first { $0.id == id } ?? shelf.macs.first\n    }\n\n    /// A Mac's apps"),
     ("the first Mac, not the last used", W, "chosen ?? shelf.last else", "chosen else"),
     ("Used Last shows the favorites", W, "let first = choice == .favorites ? mac.favorites : mac.recent", "let first = mac.favorites"),
@@ -48,7 +60,7 @@ MUTANTS = [
     ("R: the button in Shortcuts", I, "isDiscoverable = false", "isDiscoverable = true"),
     ("R: the app without its App Group", E, "group.me.saffer.sill", "group.me.saffer.other"),
 ]
-KEEP = ["QuickOpen.swift", "MacIcon.swift", W, V, I, C, G, B, P, E, S, "SillWidgets/SillWidgets.entitlements", "SillWidgets/Info.plist", "SillWidgets/PrivacyInfo.xcprivacy"]
+KEEP = [Z, H, "StreamClient.swift", "QuickOpen.swift", "MacIcon.swift", W, V, I, C, G, B, P, E, S, "SillWidgets/SillWidgets.entitlements", "SillWidgets/Info.plist", "SillWidgets/PrivacyInfo.xcprivacy"]
 sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in KEEP}
 for name, f, old, new in MUTANTS:
     if sources[f].count(old) != 1 or old == new:
@@ -61,10 +73,10 @@ def fails(name, f, old, new):
         for g, text in sources.items():
             os.makedirs(os.path.dirname(os.path.join(t, "iOSClient", g)), exist_ok=True)
             open(os.path.join(t, "iOSClient", g), "w", encoding="utf-8").write(text.replace(old, new) if g == f else text)
-        if f != W:
+        if f not in (W, Z):
             return subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True).returncode == 1
         shutil.copy(os.path.join(HERE, "main.swift"), t)
-        built = subprocess.run(["swiftc", "-Onone", "iOSClient/QuickOpen.swift", "iOSClient/MacIcon.swift", f"iOSClient/{W}", "main.swift", "-o", "check"], cwd=t, capture_output=True, text=True)
+        built = subprocess.run(["swiftc", "-Onone", "iOSClient/QuickOpen.swift", "iOSClient/MacIcon.swift", f"iOSClient/{W}", f"iOSClient/{Z}", "main.swift", "-o", "check"], cwd=t, capture_output=True, text=True)
         if built.returncode != 0:
             print(built.stderr[:600]); return None
         try: return subprocess.run(["./check"], cwd=t, capture_output=True, timeout=60).returncode != 0

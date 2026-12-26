@@ -27,5 +27,6 @@ Decisions:
   and refuses an .ipa that lost the group.
 
 Verified and not verified: the pull request says.
-Known: a Mac sends an app's icon 64 pixels wide, which a widget draws at up to 150, so the icons are a little soft. Sharper ones
-are a change to the Mac's side (larger icons for the few apps a widget shows), not in here.
+- Sharp icons: a Mac sends an app's icon 64 pixels square, which a widget draws at up to 150. So the device names the few apps
+  its widgets show in its second's stats (`ClientStats.sharpIcons`, SharpIcons) and the Mac sends those again at 160, once. No new
+  kind; an older Mac skips it and the icons stay a little soft.

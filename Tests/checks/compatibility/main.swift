@@ -1140,6 +1140,13 @@ check(Wire.decode(OldClientStats.self, from: Wire.encode(iconStats)) != nil
       && Wire.decode(StatsBefore.self, from: Wire.encode(iconStats)) == StatsBefore(fps: 60, device: "iPad", audioBehindMs: nil, audioLate: nil),
       "hosts from before it read the stats and skip appIcon")
 
+// Larger icons for a device's widgets (2026-12-25): `sharpIcons` in a second's stats, left out in every other.
+var sharpStats = ClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPhone")
+check(!json(sharpStats).contains("sharpIcons"), "stats that ask for no icon carry no key")
+sharpStats.sharpIcons = ["com.apple.Safari"]
+check(json(sharpStats).contains(#""sharpIcons":["com.apple.Safari"]"#) && Wire.decode(ClientStats.self, from: Wire.encode(sharpStats)) == sharpStats, "the stats' sharpIcons round trip")
+check(Wire.decode(StatsBefore.self, from: Wire.encode(sharpStats)) != nil, "a host from before it skips the key")
+
 // For H4: what cb0ec55's StreamProtocol must read.
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : nil
 if let out {

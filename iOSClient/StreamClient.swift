@@ -204,6 +204,7 @@ final class StreamClient: ObservableObject {
     var quickMemories: [String: QuickOpenPolicy.Memory]?
     /// The connected Mac's icons already beside the widgets' shelf, by app.
     var quickIcons: [String: (image: UIImage, name: String)] = [:]
+    var sharpAsks = SharpIcons.Asks()
     /// The home door's pairing dial in flight (an ask, or a proof): one at a time.
     var homeDialer: HomeDialer?
     /// The Cancel of an ask the Mac answered "shown", on its way to the Mac (`withdrawAsk`): kept
@@ -4892,6 +4893,7 @@ final class StreamClient: ObservableObject {
         waitingThumbnails = [:]
         icons = [:]
         quickIcons = [:]
+        sharpAsks = SharpIcons.Asks()
         apps = []
         videoSize = .zero
         displayView.clear()
@@ -5987,7 +5989,11 @@ final class StreamClient: ObservableObject {
         case .appIcon:
             guard let (bundleID, png) = ImageBlob.decodeIcon(data),
                   let image = UIImage(data: png) else { return }
-            DispatchQueue.main.async { self.icons[bundleID] = image }
+            DispatchQueue.main.async {
+                // A larger one asked for stays (SharpIcons).
+                let had = self.icons[bundleID].map { Int($0.size.width * $0.scale) }
+                if SharpIcons.replaces(had, with: Int(image.size.width * image.scale)) { self.icons[bundleID] = image }
+            }
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }
             DispatchQueue.main.async { self.apps = apps; self.rememberForQuickOpen() }

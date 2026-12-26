@@ -37,6 +37,12 @@ rule(widgets.count(".supportedFamilies([.systemMedium])") == 3 and ".supportedFa
 rule('.favorites: "Favorites", .recent: "Used Last"' in own["Choices.swift"] and widgets.count('@Parameter(title: "Apps", default: .favorites)') == 2, "Favorites or Used Last, on both that show apps")
 rule("background = hex(dark ? 0x16181C : 0xFFFFFF)" in views, "white in Light")
 rule("MacIcon.symbol(" in shared["QuickWidget.swift"] and not re.search(r'"(desktopcomputer|macbook|macmini|macstudio|macpro)', "\n".join(own.values()) + shared["QuickWidget.swift"] + drawn), "a Mac is drawn by its kind")
+# The larger icons.
+host = code(open(os.path.join(root, "Sources", "SillHost", "StreamCoordinator.swift"), encoding="utf-8").read())
+ask = host[host.index("private func sharpIconsAsked("):]; ask = ask[:ask.index("\n    }\n")]
+rule("appsAndIconsSent.contains(id), !catalog.locked," in ask and "let key = routes[id]?.fingerprint, remote?.isPaired(key) == true else { return }" in ask,
+     "larger icons go to a paired device alone, and not while the Mac is locked")
+rule("sharpIconsSent[id] = nil" in host and "if SharpIcons.replaces(had, with:" in code(read("StreamClient.swift")), "forgotten with the connection; the device keeps the larger")
 # The button.
 intent = shared["OpenMacIntent.swift"]
 rule("static let isDiscoverable = false" in intent and "if let request = QuickWidget.request(word: target.id) { QuickOpenDoor.open(request) }" in intent

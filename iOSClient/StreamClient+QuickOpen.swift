@@ -226,6 +226,14 @@ extension StreamClient {
         return name
     }
 
+    /// The connected Mac's apps on the widgets' shelf whose icons are still the small ones, for this second's report; nil for
+    /// none, always while there is no shelf or the Mac is not paired.
+    func iconsToSharpen() -> [String]? {
+        guard QuickOpen.file != nil, let id = session?.macID, let memory = quickMemory()?[id], let mac = savedMac(id) else { return nil }
+        let apps = QuickOpenPolicy.favorites(FavoriteApps.list(favoriteApps, id: id, name: mac.name), memory: memory) + QuickOpenPolicy.recent(memory)
+        return sharpAsks.next(apps.map(\.id)) { app in icons[app].map { Int($0.size.width * $0.scale) } }
+    }
+
     /// Sill leaves the front, and what the widgets show may be seen again: the shelf as it is now, and iOS told to draw them
     /// again only when what they draw from has changed since it was last told. So a widget costs nothing while Sill streams,
     /// and nothing at rest.

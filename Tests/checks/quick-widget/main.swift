@@ -96,6 +96,21 @@ for place in places { check(W.request(word: W.word((id(1), place))) == .init(mac
 check(W.word(nil) == "" && W.request(word: "") == nil, "no Mac: nothing asked for")
 for bad in ["desktop", id(1), id(1) + "/", id(1) + "/x", "short/desktop", "/desktop", id(1).lowercased() + "O/desktop"] { check(W.request(word: bad) == nil, "no request: \(bad)") }
 
+// MARK: Larger icons (SharpIcons)
+let some = (0..<20).map { "com.x\($0)" }
+var asks = SharpIcons.Asks()
+check(asks.next(["a", "b", "a", "c", "d"]) { ["a": 64, "b": 160, "c": 159][$0] } == ["a", "c"], "asked for: the small ones that came, each once; one not come yet waits")
+check(asks.next(["a"]) { _ in 64 } == ["a"] && asks.next(["a"]) { _ in 64 } == ["a"] && asks.next(["a"]) { _ in 64 } == nil, "three reports, then no more: an older Mac never answers")
+check(asks.next(["a", "d"]) { _ in 64 } == ["d"], "another app still is")
+check(asks.next(["b"]) { _ in 160 } == nil && asks.next([]) { _ in 64 } == nil, "none small: nothing in the report")
+var fill = SharpIcons.Asks()
+check(fill.next(some) { _ in 64 }?.count == 16, "sixteen at most")
+check(SharpIcons.taken(["a", "b", "a", "", String(repeating: "x", count: 156)], sent: ["b"]) == ["a"], "sent: what is new, each once, and only what can be an app's ID")
+check(SharpIcons.taken(some, sent: []).count == 16 && SharpIcons.taken(some, sent: Set(some.prefix(10))).count == 6 && SharpIcons.taken(some, sent: Set(some.prefix(16))).isEmpty, "sixteen to a connection")
+check(SharpIcons.taken(nil, sent: []).isEmpty, "nobody asked")
+check(SharpIcons.replaces(nil, with: 64) && SharpIcons.replaces(64, with: 160) && SharpIcons.replaces(64, with: 64) && !SharpIcons.replaces(160, with: 64), "a small one never takes a large one's place")
+check(SharpIcons.pixels >= 150, "sharp at 50 points of three pixels")
+
 let kinds = [W.Kind.mac, W.Kind.apps, W.Kind.places, W.Kind.macs, W.Kind.control]
 check(kinds == ["me.saffer.sill.mac", "me.saffer.sill.apps", "me.saffer.sill.places", "me.saffer.sill.macs", "me.saffer.sill.open"], "the widgets' names to iOS, never renamed")
 

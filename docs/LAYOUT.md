@@ -63,7 +63,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QualityPreset` (Low, Efficient, Balanced, High, Pro, Ultra, Extreme). `StreamRate.swift` — the rate a Mac
   streams at from every device's request and its own Frame Rate (`stream`), and the bits a rate costs (`bitrate`),
   which the coordinator runs by and a device words its warning from; pure, `Tests/checks/away-rate`. Remote access:
-  `MacKind.swift` (what kind of Mac a Mac is, as it says in kind 18: the words, how a Mac knows its own, what a device
+  `SharpIcons.swift` (larger icons of the few apps a paired device's widgets show: what it asks in its stats, what the Mac
+  sends; pure, `Tests/checks/quick-widget`), `MacKind.swift` (what kind of Mac a Mac is, as it says in kind 18: the words, how a Mac knows its own, what a device
   keeps; pure, `Tests/checks/mac-kind`), `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
   `SignedMacInfo`, `PairRequest` (with pairing at home's methods `ask` and
   `cancel`, `cable` and `v`), `PairResult` (its `method`, the ask's reasons

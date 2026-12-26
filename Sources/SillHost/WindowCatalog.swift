@@ -1042,6 +1042,22 @@ final class WindowCatalog {
         if clientCount > 0 && !withholding { onInstalledAppsReady?(apps) } else if withholding { appsWithheld = true }   // the unlock sends them
     }
 
+    /// The icons of these apps at another size, for one device (SharpIcons), rendered off the main thread; an app this Mac
+    /// does not find gives none. Nothing is kept.
+    func renderIcons(of apps: [String], size: Int, _ done: @escaping @MainActor ([(bundleID: String, png: Data)]) -> Void) {
+        let paths = apps.compactMap { app -> (String, String)? in
+            (installedPaths[app] ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: app)?.path).map { (app, $0) }
+        }
+        Self.appsQueue.async {
+            var out: [(bundleID: String, png: Data)] = []
+            for (app, path) in paths {
+                if let png = Self.png(NSWorkspace.shared.icon(forFile: path), size: size) { out.append((app, png)) }
+            }
+            let rendered = out
+            Task { @MainActor in done(rendered) }
+        }
+    }
+
     /// Where the Apps list found the app with this bundle ID, if it did: a launch's way to an app Launch
     /// Services does not know (one on another disk it never registered, #370).
     func installedAppURL(for bundleID: String) -> URL? {
