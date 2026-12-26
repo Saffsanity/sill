@@ -16,6 +16,12 @@
             "value" : "Sill silences this Mac’s speakers while its screen is dark, when Silence this Mac’s speakers too is on. Nothing is recorded or saved."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill coupe le son des haut-parleurs de ce Mac pendant que son écran est sombre, lorsque « Couper aussi le son des haut-parleurs de ce Mac » est activé. Rien n’est enregistré."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -49,6 +55,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill is free and open source."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill est gratuit et open source."
           }
         },
         "ja" : {
@@ -86,6 +98,12 @@
             "value" : "Sill makes this Mac visible to your iPhone and iPad on the same network so they can stream its windows."
           }
         },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill rend ce Mac visible pour votre iPhone et votre iPad sur le même réseau afin qu’ils puissent diffuser ses fenêtres."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
@@ -119,6 +137,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill lists the apps on your external drives in the Apps list on your iPhone and iPad, and saves the files they send in the folder you chose, if it’s on one of these drives."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill liste les apps de vos disques externes dans la liste Apps de votre iPhone et iPad, et enregistre les fichiers qu’ils envoient dans le dossier que vous avez choisi, s’il se trouve sur l’un de ces disques."
           }
         },
         "ja" : {
