@@ -2,7 +2,8 @@
 // empty with a button that says add a favorite … a search menu pops up. You search for the thing you want to favorite, you click it,
 // and it gets added … as many favorites as you want … a button that allows you to rearrange them and delete them").
 // SettingsMenus.Setting and SettingsFavorites from iOSClient/SettingsFavorites.swift, SettingsSearch from
-// iOSClient/SettingsSearch.swift; then HostSettingsPanel.swift and SettingsFavoritesView.swift (the two arguments) as text.
+// iOSClient/SettingsSearch.swift; then HostSettingsPanel.swift, SettingsFavoritesView.swift and SettingsSearchView.swift (the three
+// arguments) as text.
 //   swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsFavorites.swift iOSClient/SettingsSearch.swift Tests/checks/settings-favorites/main.swift -o .build/checks/settings-favorites/check
 import CoreGraphics
 import Foundation
@@ -231,21 +232,28 @@ let entries: [Entry] = [
     Entry(setting: .whatsNew, title: "What’s New"),
 ]
 let search = SettingsSearch(entries, mac: mac)
-func found(_ typed: String) -> [Setting] { search.hits(typed).map(\.setting) }
-check("nothing typed, nothing found", found("").isEmpty && found("  ").isEmpty && found("…").isEmpty)
-check("a name's word by its first letters, small or not", found("rev") == [.reverseScrolling] && found("REVERSE") == [.reverseScrolling])
-check("names first, then the everyday words, then the menu's name, then the notes", found("scroll") == [.reverseScrolling, .touchMode]
+func finds(_ typed: String) -> [Setting] { search.hits(typed).map(\.setting) }
+check("nothing typed, nothing found", finds("").isEmpty && finds("  ").isEmpty && finds("…").isEmpty)
+check("a name's word by its first letters, small or not", finds("rev") == [.reverseScrolling] && finds("REVERSE") == [.reverseScrolling])
+check("names first, then the everyday words, then the menu's name, then the notes", finds("scroll") == [.reverseScrolling, .touchMode]
       && search.hits("scroll").map(\.place) == [.title, .note])
-check("mouse, volume: words people have for it", found("mouse") == [.touchMode, .trackpadSpeed, .reverseScrolling] && found("volume") == [.sendAudio, .mute])
-check("a choice", found("sunshine") == [.appIcon] && search.hits("sunshine").first?.place == .plain && found("hdr").first == .hdr)
-check("a menu's name finds what is in it", Set(found("camera micro")) == [.sendAudio, .mute] && search.hits("sound").allSatisfy { $0.place <= .menu })
-check("every word typed must be there", found("trackpad sp") == [.trackpadSpeed] && found("trackpad pizza").isEmpty && found("pizza").isEmpty)
-check("not the middle of a word", !found("oll").contains(.reverseScrolling))
-check("a note from three letters on", found("ro").contains(.statsForNerds) == false && found("rou") == [.statsForNerds])
+check("mouse, volume: words people have for it", finds("mouse") == [.touchMode, .trackpadSpeed, .reverseScrolling] && finds("volume") == [.sendAudio, .mute])
+check("a choice", finds("sunshine") == [.appIcon] && search.hits("sunshine").first?.place == .plain && finds("hdr").first == .hdr)
+check("a menu's name finds what is in it", Set(finds("camera micro")) == [.sendAudio, .mute] && search.hits("sound").allSatisfy { $0.place <= .menu })
+check("every word typed must be there", finds("trackpad sp") == [.trackpadSpeed] && finds("trackpad pizza").isEmpty && finds("pizza").isEmpty)
+check("not the middle of a word", !finds("oll").contains(.reverseScrolling))
+check("a note from three letters on", finds("ro").contains(.statsForNerds) == false && finds("rou") == [.statsForNerds])
 check("the sentence that matched, where only it did", search.hits("round").first?.line == "Shows the stream’s figures over the picture: frames a second, round trip."
       && search.hits("reverse").first?.line == nil)
-check("the Mac's name is no word of a setting's", found("macbook").isEmpty && found("noah").isEmpty && found("paste mac") == [.paste])
-check("without its apostrophe or its accent", found("whats") == [.whatsNew] && found("pasté") == [.paste])
+check("the Mac's name is no word of a setting's", finds("macbook").isEmpty && finds("noah").isEmpty && finds("paste mac") == [.paste])
+check("without its apostrophe or its accent", finds("whats") == [.whatsNew] && finds("pasté") == [.paste])
+// A Mac with a short name: its letters are in many words, and only where they stand as its name are they the Mac's.
+let short = SettingsSearch([Entry(setting: .mute, title: "Mute"), Entry(setting: .cameraMirror, title: "Mirror Camera", notes: ["What M sees is turned left to right."]),
+                            Entry(setting: .paste, title: "Paste on M")], mac: "M")
+check("a Mac's short name is no part of a longer word: its settings are still found by their names", short.hits("mute").map(\.setting) == [.mute]
+      && short.hits("mirror").map(\.setting) == [.cameraMirror] && short.hits("paste mac").map(\.setting) == [.paste] && short.hits("sees").map(\.setting) == [.cameraMirror])
+check("nor is it marked as the name inside one", SettingsSearch.marks("Mute", "mu", mac: "M").map { String("Mute"[$0]) } == ["Mu"]
+      && SettingsSearch.marks("Paste on M", "m", mac: "M").isEmpty && SettingsSearch.names("Desk", in: "Virtual Desktop on Desk’s display").count == 1)
 let groups = search.groups("trackpad")
 check("under their menus' names, in their places, the best menu first", groups.map(\.menu) == [.touch] && groups.first?.hits.map(\.setting) == [.trackpadSpeed, .touchMode, .reverseScrolling])
 check("the first screen's own by the Mac's name", search.groups("frame").map(\.menu) == [nil, .connection, .picture])
@@ -286,7 +294,8 @@ check("what a list being edited offers", Copy.delete == "Delete" && Copy.up == "
 let args = CommandLine.arguments
 func source(_ n: Int, _ path: String) -> String { (try? String(contentsOfFile: args.count > n ? args[n] : path, encoding: .utf8)) ?? "" }
 let panel = source(1, "iOSClient/HostSettingsPanel.swift"), views = source(2, "iOSClient/SettingsFavoritesView.swift")
-check("the sources read", panel.count > 50_000 && views.count > 10_000)
+let found = source(3, "iOSClient/SettingsSearchView.swift")
+check("the sources read", panel.count > 50_000 && views.count > 10_000 && found.count > 5_000)
 check("what the first rows' note says of frames is found as Frame Rate's", panel.contains("filter { $0.contains(\" fps\") == (setting == .frameRate) }"))
 check("a menu opened at a setting goes to that row alone, not to the one of the same name in Favorites", panel.contains(".id(Landing.Place(setting: setting))")
       && panel.components(separatedBy: "reader.scrollTo(landing.place, anchor: Self.landingAnchor)").count == 3 && !panel.contains("scrollTo(landing.setting"))
@@ -294,7 +303,8 @@ check("the newest favorite followed as it is added", panel.contains(".onChange(o
 check("Add a Favorite kept whole over the keyboard as it comes up with the menu", panel.contains("if addingFavorites, top != nil { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("a cut line marks the first word found alone: a mark out of sight would show on its “…”",
       views.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
-      && views.contains("marks(text, typed, mac: mac).prefix(once ? 1 : .max)"))
+      && found.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
+      && found.contains("marks(text, typed, mac: mac).prefix(once ? 1 : .max)"))
 /// A declaration's text, to the line that closes it.
 func part(_ text: String, _ from: String) -> String {
     guard let a = text.range(of: from), let b = text.range(of: "\n    }\n", range: a.upperBound..<text.endIndex) else { return "" }
@@ -319,7 +329,7 @@ check("kept on this device, for every Mac", panel.contains("@AppStorage(Settings
 check("a row let go is in its new place in the change that lets it go", part(panel, "private func keep(").contains("changedFavorites = list.stored\n        storedFavorites = list.stored")
       && panel.contains("SettingsFavorites(stored: changedFavorites ?? storedFavorites)") && panel.contains(".onChange(of: storedFavorites) { changedFavorites = nil }"))
 check("shown where its row is here", panel.contains("return favoritesKept.shown { SettingsMenus.shows($0, h) }"))
-check("what a controller's switch does goes with it, not with its menu", panel.contains("Text(GamepadPolicy.title).foregroundStyle(Palette.text)\n        }\n        .rowFrame()\n        .onChange(of: gameControllerOn)"))
+check("what a controller's switch does goes with it, not with its menu", panel.contains("RowName(GamepadPolicy.title).foregroundStyle(Palette.text)\n        }\n        .rowFrame()\n        .onChange(of: gameControllerOn)"))
 check("another page takes neither the menu to add from nor Edit along", times(panel, "        leaveFavorites()\n") == 2)
 check("nor the keyboard of a row's own field, which would stay up over the page that opens",
       part(panel, "    private func leaveFavorites() {").contains("        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)\n"))
@@ -349,7 +359,23 @@ check("Done tapped as a row lands leaves it in its new place", views.contains(" 
 check("a second finger on another handle neither takes nor drops the row carried", views.contains("dropped: { if taken == setting { drop($0) } })"))
 check("the pane asks that rule where the keyboard is", views.contains("        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n"))
 check("the page goes along only while it can", views.contains("guard way(1) != 0 else { stop(); return }") && views.contains("guard next != page.contentOffset.y else { stop(); return }"))
+check("a turn or a fold between one list and two pages leaves the search its keyboard", panel.contains("            let typing = seeking\n")
+      && panel.contains("                .onChange(of: layout.arrangement) {\n                    guard typing else { return }\n                    seeking = false\n                    DispatchQueue.main.async { seeking = true }\n"))
 check("nothing moves under Reduce Motion", panel.contains("private var favoritesMotion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }"))
+
+// The search over the list of menus (Noah, 2026-12-25: "a search bar that actually surfaces the toggle instead of just a link to the
+// toggle").
+check("it finds the rows themselves, the pictures in one row", panel.contains("row: foundRow, open: open)") && panel.contains("guard setting.pictures else { return favoriteRow(setting) }")
+      && panel.contains("if setting == .appIcon { AppIconPicker(oneRow: true) } else { control(setting) }"))
+check("in every setting there is here, the first page's own too", panel.contains("soughtKept.groups(SettingsMenus.settings(here).map(entry), typed: sought, mac: mac)"))
+check("a menu's name opens it at the first setting found in it", found.contains("Button { open(menu, group.hits.first?.setting) } label: {"))
+check("the sentence that matched under a row, read whole", found.contains("if let line = hit.line {") && found.contains(".accessibilityLabel(line)"))
+check("nothing found says so", found.contains("if groups.isEmpty {") && found.contains("Text(SettingsFavorites.Copy.none(typed))"))
+check("no row goes while its switch is turned: the same typed, the same found", found.contains("if let last, last.typed == typed, last.settings == settings, self.mac == mac { return (last.hits, last.groups) }"))
+check("a menu opened puts the keyboard away and leaves what is typed", part(panel, "private func leaveFavorites() {").contains("seeking = false") && !part(panel, "private func leaveFavorites() {").contains("sought"))
+check("both searches are one field and one rule", found.contains("struct SettingsSearchField: View {") && times(views, "SettingsSearchField(") == 1 && times(panel, "SettingsSearchField(") == 1
+      && times(panel, "SettingsSearch(") == 0 && times(views, "SettingsSearch(") == 0)
+check("every row's name can be marked", times(control, "AnyView(") >= Setting.allCases.count && !panel.contains("Text(GamepadPolicy") && !panel.contains("Text(StatsForNerds.Copy.title)"))
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

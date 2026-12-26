@@ -388,3 +388,22 @@ the menu opens). Before: "a section under full screen that holds favorites"; no 
   VoiceOver has Delete, Move Up and Move Down on each row. The row stays under the finger to the point, among the rows as they scroll.
   The page goes along near its ends only for a finger that has gone on toward that end since it took the row, and only as far as the
   row has places left: a row taken near an end does not set the page running (Noah, 2026-12-25: "it doesn't follow your finger").
+
+## The search (2026-12-25, branch `settings-search`)
+
+Noah, 2026-12-25: "can we also add a search bar that actually surfaces the toggle instead of just a link to the toggle?" Its place is
+the mockup's, and his to confirm.
+
+- **Where**: on two pages over the list of menus, on the right at the start; with a menu open it is on the left page with the list,
+  so another search is a tap away. Where Settings is one list, pinned under the header. Not on a menu's page.
+- **What it finds** stands where the list stood, in one list where the whole first screen did, Disconnect with it: the settings' own
+  rows (`HostSettingsPanel.control`), changed right there, under their menu's name; the first screen's own four under the Mac's.
+  App Icon and Around the Camera with their pictures, in one row that scrolls sideways. What was typed is marked in the names, and
+  where only a note matched, its sentence is under the row. The rule is Favorites' (`SettingsSearch`): one rule, two users. A menu
+  whose own name was typed is first, then the one with the best match.
+- **A menu's name** over them opens that menu at the first setting found in it, lit for a moment; what was found is still there when
+  one goes back. On two pages the name of the menu that is open is in the accent colour, as its row in the list is marked.
+- **A row stays while its switch is turned**, though its note, by which it was found, may read otherwise then: what is found changes
+  only with what is typed and with which settings there are.
+- **Nothing found**: "No settings match “…”." Cleared, by its button or by Esc, the list is back. Scrolling puts the keyboard away,
+  and so does opening a menu.

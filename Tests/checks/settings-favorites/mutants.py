@@ -8,8 +8,9 @@ ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "settings-favorites")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"list": "iOSClient/SettingsFavorites.swift", "search": "iOSClient/SettingsSearch.swift",
-         "panel": "iOSClient/HostSettingsPanel.swift", "views": "iOSClient/SettingsFavoritesView.swift"}
-F, S, P, V = "list", "search", "panel", "views"
+         "panel": "iOSClient/HostSettingsPanel.swift", "views": "iOSClient/SettingsFavoritesView.swift",
+         "found": "iOSClient/SettingsSearchView.swift"}
+F, S, P, V, W = "list", "search", "panel", "views", "found"
 MUTANTS = [
     # The names.
     ("A1 a name changed", F, "case sendAudio, mute,", 'case sendAudio, mute = "silence",'),
@@ -69,6 +70,7 @@ MUTANTS = [
     ("E11 a long sentence from its start", S, "to: first) > 34 {", "to: first) > 3400 {"),
     ("E12 a sentence cut in a word", S, "cut.lastIndex(of: \" \").map { String(cut[..<$0]) } ?? String(cut)", "String(cut)"),
     ("E13 a sentence the shorter name's", S, ".max { $0.count < $1.count }", ".min { $0.count < $1.count }"),
+    ("E15 a Mac's short name taken out of longer words", S, "return !(before.isLetter || before.isNumber) && !(after.isLetter || after.isNumber)", "return true"),
     ("E14 a setting without everyday words", S, '.mute: "sound volume silence quiet audio",', ''),
     # The panel and the views.
     ("F1 a second row for a favorite", P, "guard let refusal = refusal(setting) else { return control(setting) }", "guard let refusal = refusal(setting) else { return AnyView(EmptyView()) }"),
@@ -86,11 +88,16 @@ MUTANTS = [
     ("G4 the menu closes at the first pick", V, "return Button { toggle(setting) } label: {", "return Button { toggle(setting); close() } label: {"),
     ("G5 no Move Up for VoiceOver", V, "{ step(i, -1) }", "{ }"),
     ("G6 the page scrolls with the handle", V, "            other.view is UIScrollView\n", "            false\n"),
+    ("H1 a link to App Icon's pictures, not the pictures", P, "guard setting.pictures else { return favoriteRow(setting) }", "guard false else { return favoriteRow(setting) }"),
+    ("H2 the menu opened at its top", W, "open(menu, group.hits.first?.setting)", "open(menu, nil)"),
+    ("H3 a row gone as its switch turns", W, "        if let last, last.typed == typed, last.settings == settings, self.mac == mac { return (last.hits, last.groups) }\n", ""),
+    ("H5 the search's keyboard gone as the device turns", P, "                    guard typing else { return }\n                    seeking = false\n                    DispatchQueue.main.async { seeking = true }\n", ""),
+    ("H4 the keyboard over the menu that opens", P, "        seeking = false\n        closeAdding()\n", "        closeAdding()\n"),
     ("G11 the pane by the keyboard's frame wherever it floats", V, "        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n", "        return here.height > 0 && here.minY < window.bounds.maxY - 1 ? here.minY : nil\n"),
     ("G7 a link that never rests", V, "guard next != page.contentOffset.y else { stop(); return }", ""),
     ("G10 Quality found by the frames its note names", P, "filter { $0.contains(\" fps\") == (setting == .frameRate) }", "filter { _ in setting == .quality }"),
     ("G9 Add a Favorite half under the keyboard", P, "if addingFavorites, top != nil { DispatchQueue.main.async", "if false { DispatchQueue.main.async"),
-    ("G8 every word found marked in a cut line", V, ".prefix(once ? 1 : .max)", ""),
+    ("G8 every word found marked in a cut line", W, ".prefix(once ? 1 : .max)", ""),
 ]
 # The panel's text against rules.py: a switch that Settings draws and neither the search nor Favorites knows.
 RULES = [
@@ -122,7 +129,7 @@ for name, which, old, new in picked:
                        capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe, paths[P], paths[V]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[P], paths[V], paths[W]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

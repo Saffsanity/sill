@@ -19,6 +19,8 @@ import UIKit
 /// real call a tap makes, so a photo of the harness's own simulator shows iOS's alert, and a later launch the
 /// icon iOS kept; never with `-SillAppIcon`, whose stand-in it would move instead.
 struct AppIconPicker: View {
+    /// Every icon in one row, without the categories' words: among what a search of Settings finds.
+    var oneRow = false
     /// iOS's alternate icon name (nil: the primary icon), read when the group appears and when Sill comes back to
     /// the front (a change made while Settings was open elsewhere).
     @State private var name: String? = AppIconPicker.currentName()
@@ -43,7 +45,8 @@ struct AppIconPicker: View {
     var body: some View {
         let current = AppIconChoice.current(alternateIconName: name)
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(AppIconChoice.Category.allCases.enumerated()), id: \.element) { i, category in
+            if oneRow { row(AppIconChoice.allCases, current: current).padding(.vertical, 12) }
+            ForEach(Array((oneRow ? [] : AppIconChoice.Category.allCases).enumerated()), id: \.element) { i, category in
                 if i > 0 {
                     // The rows' own divider (HostSettingsPanel's RowDivider): a hairline from the words' inset.
                     Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 14)
@@ -90,26 +93,29 @@ struct AppIconPicker: View {
                 .foregroundStyle(Palette.muted)
                 .padding(.horizontal, 14)
                 .accessibilityAddTraits(.isHeader)
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 8) {
-                    ForEach(category.choices) { choice in
-                        tile(choice, selected: choice == current)
-                            .frame(width: column)
-                    }
-                }
-                .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
-            }
-            .scrollIndicators(.hidden)
-            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .modifier(StartsAt(anchor: Self.startAnchor(category, current: current)))
+            row(category.choices, current: current)
         }
         .padding(.vertical, 12)
     }
 
+    private func row(_ choices: [AppIconChoice], current: AppIconChoice) -> some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 8) {
+                ForEach(choices) { choice in
+                    tile(choice, selected: choice == current)
+                        .frame(width: column)
+                }
+            }
+            .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
+        }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .modifier(StartsAt(anchor: Self.startAnchor(choices, current: current)))
+    }
+
     /// Where a row that does not fit starts: at the icon shown when it is this row's (its first at the leading edge,
     /// its last at the trailing edge, one between in proportion), else at the row's start.
-    private static func startAnchor(_ category: AppIconChoice.Category, current: AppIconChoice) -> UnitPoint {
-        let choices = category.choices
+    private static func startAnchor(_ choices: [AppIconChoice], current: AppIconChoice) -> UnitPoint {
         guard let i = choices.firstIndex(of: current), choices.count > 1 else { return .leading }
         return UnitPoint(x: CGFloat(i) / CGFloat(choices.count - 1), y: 0.5)
     }

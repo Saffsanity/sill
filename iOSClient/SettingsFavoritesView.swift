@@ -546,20 +546,8 @@ struct FavoritePicker: View {
 
     @State private var typed = ""
     @State private var pull: CGFloat = 0
-    @State private var kept = Kept()
+    @State private var kept = SettingsSearchKept()
     @FocusState private var focused: Bool
-
-    /// The settings' words, split once and not at every letter typed.
-    private final class Kept {
-        private var search: SettingsSearch?
-        private var mac = ""
-        func search(_ entries: [SettingsSearch.Entry], mac: String) -> SettingsSearch {
-            if let search, search.entries == entries, self.mac == mac { return search }
-            let new = SettingsSearch(entries, mac: mac)
-            (search, self.mac) = (new, mac)
-            return new
-        }
-    }
 
     private static let ground = Color(hex: 0x1C1F24), card = Color(hex: 0x2A2D34)
     private var shape: UnevenRoundedRectangle {
@@ -682,7 +670,7 @@ struct FavoritePicker: View {
     }
 
     @ViewBuilder private var found: some View {
-        let all = kept.search(entries, mac: mac).hits(typed), hits = all.filter(\.setting.canBeFavorite)
+        let all = kept.hits(entries, typed: typed, mac: mac), hits = all.filter(\.setting.canBeFavorite)
         // One of the first page's own, by its name: always there, so never added.
         let always = all.first { !$0.setting.canBeFavorite && $0.place == .title }.map { SettingsFavorites.Copy.always($0.entry.title) }
         if hits.isEmpty {
@@ -757,78 +745,6 @@ struct FavoritePicker: View {
         func makeBody(configuration: Configuration) -> some View {
             configuration.label.background(configuration.isPressed ? Color(hex: 0x353942) : .clear)
         }
-    }
-}
-
-// MARK: - What both searches have
-
-/// A search field as the Apps list has it, with the clear button of iOS's own.
-struct SettingsSearchField: View {
-    @Binding var typed: String
-    let focused: FocusState<Bool>.Binding
-    var ground = Palette.control
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Palette.muted)
-                .accessibilityHidden(true)
-            TextField("", text: $typed, prompt: Text(SettingsFavorites.Copy.search).foregroundColor(Palette.muted))
-                .font(.subheadline)
-                .foregroundStyle(Palette.text)
-                .textFieldStyle(.plain)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-                .submitLabel(.search)
-                .focused(focused)
-                .accessibilityLabel(SettingsFavorites.Copy.search)
-            if !typed.isEmpty {
-                Button {
-                    typed = ""
-                    focused.wrappedValue = true
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(Palette.muted)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, -14)
-                .accessibilityLabel(SettingsFavorites.Copy.clear)
-            }
-        }
-        .frame(minHeight: 48)
-        .padding(.horizontal, 14)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(ground))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.accent.opacity(0.55), lineWidth: 1.5)
-                .opacity(focused.wrappedValue ? 1 : 0)
-                .allowsHitTesting(false)
-        }
-        // The whole box gives the field the keyboard, as the Apps list's.
-        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .onTapGesture { focused.wrappedValue = true }
-    }
-}
-
-/// Words with what was typed marked in them (SettingsSearch.marks).
-struct MarkedText: View {
-    let text: String
-    let typed: String
-    let mac: String
-    /// The first alone, in a line that may be cut: its "…" is drawn as what it stands for, and was marked with a word out of sight.
-    var once = false
-
-    var body: some View { Text(marked) }
-
-    private var marked: AttributedString {
-        var out = AttributedString(text)
-        for range in SettingsSearch.marks(text, typed, mac: mac).prefix(once ? 1 : .max) {
-            if let from = AttributedString.Index(range.lowerBound, within: out), let to = AttributedString.Index(range.upperBound, within: out) {
-                out[from..<to].backgroundColor = Palette.accent.opacity(0.26)
-            }
-        }
-        return out
     }
 }
 

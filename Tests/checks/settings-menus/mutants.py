@@ -102,6 +102,8 @@ MUTANTS = [
     ("P7 the hint of another page's", M, "if case .deep(let deep)? = leaves.last { return deep.backHint }", "if leaves.count > 3 { return Deep.test.backHint }"),
     ("P8 the menus on the first page", M, "case .first: return firstScreen(h).mac\n", "case .first: return firstScreen(h).mac + firstScreen(h).device\n"),
     ("P10 the two pages given no way back", P, "held: heldPull, back: goBack) { shows in", "held: heldPull, back: {}) { shows in"),
+    ("P11 no search on two pages", P, "            if leaf == .menus { searchField.inColumn(x: column.minX - page.minX, width: column.width) }\n", ""),
+    ("P12 what is found under the menus' page alone", P, "            if leaf == .menus, finds {\n", "            if leaf == .first, finds {\n"),
     ("P9 Disconnect on every page of two", P, "rowsWithFoot(leaf == .first, footBottom:", "rowsWithFoot(true, footBottom:"),
     # The summaries.
     ("E1 Larger Picture named where it is not", M, 'add("Larger Picture", h.largerPicture)', 'add("Larger Picture")'),
