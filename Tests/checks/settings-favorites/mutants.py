@@ -75,6 +75,7 @@ MUTANTS = [
     ("F2 a row called otherwise in the search", P, 'case .mute: return "Mute"', 'case .mute: return "Mute Sound"'),
     ("F8 a row's field keeping the keyboard over the page that opens", P, "    private func leaveFavorites() {\n        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)\n", "    private func leaveFavorites() {\n"),
     ("F3 the menu to add from left open under another page", P, "        leaveFavorites()\n        landing = nil\n", "        landing = nil\n"),
+    ("F9 Favorites scrolling along as a menu opens at one of them", P, "            .id(Landing.Place(setting: setting))\n", "            .id(setting)\n"),
     ("F4 the newest not followed", P, ".onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }", ".onChange(of: favoritesAdded) { }"),
     ("F5 Game Controller's effect in its menu alone", P, "        .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }\n", ""),
     ("F7 a row let go back in its old place for a moment", P, "        changedFavorites = list.stored\n", ""),
@@ -96,6 +97,8 @@ RULES = [
     ("R1 a switch written into its menu's group, as rows were until 2026-12-25", P, "        Rows {\n            one(.statsForNerds)\n        }\n",
      "        Rows {\n            one(.statsForNerds)\n            RowDivider()\n            Toggle(isOn: $statsForNerds) { Text(\"Every Figure\") }.rowFrame()\n        }\n"),
     ("R2 a setting's getter that control(_:) does not draw", P, "case .mute: return AnyView(muteControl)", "case .mute: return AnyView(EmptyView())"),
+    ("R4 Native Touch among the choices with every Mac", P, "ForEach(TouchMode.choices(mac: client.hostNativeTouch), id: \\.self)", "ForEach(TouchMode.allCases, id: \\.self)"),
+    ("R5 Touch Mode said without the Mac", P, "case .touchMode: return touchMode.title", "case .touchMode: return TouchMode.stored(touchModeRaw).title"),
     ("R3 a switch in a view of the file's own that no setting draws", P, "    var top: CGFloat = 6\n    var body: some View {\n",
      "    var top: CGFloat = 6\n    var body: some View {\n        Toggle(\"Notes\", isOn: .constant(true))\n"),
 ]

@@ -165,7 +165,7 @@ struct HostSettingsPanel: View {
     @AppStorage(StreamClient.clipboardKey) private var clipboardOn = true
     /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
     /// read by the stream screens at once, never sent.
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// Trackpad Speed as it is kept, for its number in words (TrackpadSpeedRow is its row).
     @AppStorage(TrackpadSpeed.defaultsKey) private var trackpadSpeedRaw = TrackpadSpeed.standard.raw
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
@@ -175,7 +175,9 @@ struct HostSettingsPanel: View {
     /// a change at once (FrameClock.setEven).
     @AppStorage(EvenMotion.key) private var evenMotion = EvenMotion.defaultOn
     /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
-    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
+    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(touchMode) }
+    /// The mode as this Mac makes it (Native Touch only with one that has it).
+    private var touchMode: TouchMode { TouchMode.stored(touchModeRaw, mac: client.hostNativeTouch) }
     /// This device's switches for the Apple Pencil (docs/pencil-pressure-plan.md §5.4, PencilSettings):
     /// Pencil Pressure and Tilt, off unless turned on (Noah, 2026-11-18: new behaviour is off unless
     /// turned on), and under it Ignore Fingers While Drawing (on), Smooth Pencil Lines and Brush Outline
@@ -235,6 +237,10 @@ struct HostSettingsPanel: View {
     private struct Landing: Equatable {
         let setting: SettingsMenus.Setting
         let turn: Int
+        var place: Place { Place(setting: setting) }
+        /// Its row in its own menu, and nothing else: by the setting alone the row of the same name in Favorites answers too (their
+        /// lists go by it), and the page beside the menu scrolled along.
+        struct Place: Hashable { let setting: SettingsMenus.Setting }
     }
     @ObservedObject private var keyboards = HardwareKeyboardMonitor.shared
     /// Share Camera (docs/camera-plan.md §10, a beta): off at every launch until turned on, read by
@@ -767,8 +773,8 @@ struct HostSettingsPanel: View {
             .settingsPlace(screen, reader)
             .onAppear { if let id = startRow ?? Self.startsAt, startRow == nil || !startRowSeen { reader.scrollTo(id, anchor: .top) } }
             // A menu opened at one of its settings, and the newest favorite, kept in sight as it is added.
-            .onAppear { if let landing { reader.scrollTo(landing.setting, anchor: Self.landingAnchor) } }
-            .onChange(of: landing) { _, landing in if let landing { reader.scrollTo(landing.setting, anchor: Self.landingAnchor) } }
+            .onAppear { if let landing { reader.scrollTo(landing.place, anchor: Self.landingAnchor) } }
+            .onChange(of: landing) { _, landing in if let landing { reader.scrollTo(landing.place, anchor: Self.landingAnchor) } }
             .onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }
             // And Add a Favorite whole over the keyboard as it comes up with the menu.
             .onChange(of: keyboardTop) { _, top in
@@ -1530,7 +1536,7 @@ struct HostSettingsPanel: View {
     private func one(_ setting: SettingsMenus.Setting) -> some View {
         control(setting)
             .modifier(LandedRow(turn: landing?.setting == setting ? landing?.turn : nil))
-            .id(setting)
+            .id(Landing.Place(setting: setting))
     }
 
     @ViewBuilder private var qualityControl: some View {
@@ -1972,9 +1978,9 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var touchModeControl: some View {
         AdaptiveRow(title: "Touch Mode", since: nil) {
-            Picker("Touch Mode", selection: Binding(get: { TouchMode.stored(touchModeRaw) },
+            Picker("Touch Mode", selection: Binding(get: { touchMode },
                                                     set: { touchModeRaw = $0.rawValue })) {
-                ForEach(TouchMode.allCases, id: \.self) { mode in
+                ForEach(TouchMode.choices(mac: client.hostNativeTouch), id: \.self) { mode in
                     Text(mode.title).tag(mode)
                 }
             }
@@ -2465,7 +2471,7 @@ struct HostSettingsPanel: View {
         case .hdr: return HDRChoice.offered(by: client.settings.host?.hdr?.choices).map(HDRWords.name)
         case .smoothing: return PictureSmoothing.allCases.map(\.title)
         case .cameraPosition: return [CameraPolicy.Copy.front, CameraPolicy.Copy.back]
-        case .touchMode: return TouchMode.allCases.map(\.title)
+        case .touchMode: return TouchMode.choices(mac: client.hostNativeTouch).map(\.title)
         case .pinch: return [PinchRouting.zoomPictureTitle, PinchRouting.zoomOnMacTitle(mac: mac)]
         case .optionAsCommand: return OptionAsCommand.allCases.map(OptionAsCommand.Copy.choice)
         case .capsLock: return CapsLockUse.allCases.map { CapsLockUse.Copy.choice($0, device: device) }
@@ -2505,7 +2511,7 @@ struct HostSettingsPanel: View {
         case .cameraPosition: return cameraPosition == CameraCodec.positionBack ? CameraPolicy.Copy.back : CameraPolicy.Copy.front
         case .cameraMirror: return on(cameraMirrored)
         case .microphone: return on(client.sharesMicrophone || microphoneSwitch.asking)
-        case .touchMode: return TouchMode.stored(touchModeRaw).title
+        case .touchMode: return touchMode.title
         case .trackpadSpeed: return TrackpadSpeed.stored(trackpadSpeedRaw).label
         case .holdThenDrag: return on(holdThenDrag)
         case .reverseScrolling: return on(reverseScroll)
@@ -2584,7 +2590,7 @@ struct HostSettingsPanel: View {
         case .camera: return [cameraNote]
         case .cameraMirror: return [CameraPolicy.Copy.mirrorFootnote(mac: mac)]
         case .microphone: if case .shown(_, let footnote) = client.microphoneRow { return [footnote] } else { return [] }
-        case .touchMode: return [TouchMode.footnote(mac: mac, device: device)]
+        case .touchMode: return [TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch))]
         case .trackpadSpeed: return [TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac)]
         case .holdThenDrag: return [TouchHold.footnote]
         case .reverseScrolling: return [Self.reverseScrollFooter(device: device)]
@@ -3299,7 +3305,7 @@ struct HostSettingsPanel: View {
             Rows {
                 one(.touchMode)
             }
-            Footnote(text: TouchMode.footnote(mac: mac, device: device))
+            Footnote(text: TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch)))
         }
     }
 
@@ -3323,7 +3329,7 @@ struct HostSettingsPanel: View {
         Rows {
             one(.holdThenDrag)
         }
-        Footnote(text: TouchHold.footnote + (directTouchRowsAct ? "" : " " + TouchMode.holdThenDragInTrackpadMode))
+        Footnote(text: TouchHold.footnote + (TouchMode.holdThenDragNote(touchMode, mac: mac).map { " " + $0 } ?? ""))
     }
 
     @ViewBuilder private var reverseScrollingRow: some View {
@@ -3341,7 +3347,7 @@ struct HostSettingsPanel: View {
         Rows {
             one(.followPointer)
         }
-        Footnote(text: StreamZoom.FollowPointer.footnote + (directTouchRowsAct ? "" : " " + TouchMode.followPointerInTrackpadMode))
+        Footnote(text: StreamZoom.FollowPointer.footnote + (TouchMode.followPointerNote(touchMode).map { " " + $0 } ?? ""))
     }
 
     @ViewBuilder private var thumbnailHoldRow: some View {
