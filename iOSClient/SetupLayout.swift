@@ -128,7 +128,7 @@ struct SetupLayout: Equatable {
     /// A choice's sentence under its name; else its name alone (the line under the choices says more).
     var sentences: Bool { kind != .side }
     /// The icons to a row: four, or six in two rows where the page is wide and low (never smaller than a fingertip).
-    var iconsAcross: Int { (kind == .tall || kind == .side) && column.width >= 320 ? 6 : 4 }
+    var iconsAcross: Int { (kind == .tall || kind == .side || size.width > size.height && kind == .phone) && column.width >= 320 ? 6 : 4 }
 
     /// The two buttons' room at the column's foot, one under the other (`stacked`: always with the largest text) or side by side. It
     /// is kept whatever the page holds: nothing is cut off at the bottom (Noah, 2026-12-26), the words scroll above it.
