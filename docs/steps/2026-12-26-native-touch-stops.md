@@ -1,4 +1,4 @@
-**Native Touch stops clicking: found in macOS's own log. A tap in a window's title bar can begin a window drag after the finger has lifted, and macOS then takes touches away until another app's window gets a press. Not fixed here: this adds what says so next time (2026-12-26, branch `native-touch-stops`, stacked on `native-touch-next` at 2928cced9, pull request #720).**
+**Native Touch stops clicking: found in macOS's own log. A tap in a window's title bar can begin a window drag after the finger has lifted, and macOS then takes touches away until something outside that app gets a click. Not fixed here: this adds what says so next time (2026-12-26, branch `native-touch-stops`, stacked on `native-touch-next` at 2928cced9, pull request #720).**
 
 Noah, 2026-12-26 about 02:22, on his iPhone Duo with test-all-1225 (eaa5c4f8d): "while testing 2, Native Touch stopped working
 altogether on Chrome. I pretty much couldn't click anything, and the only thing that allowed me to get some level of touch back was
@@ -19,22 +19,23 @@ of its events, to the unified log. Read for 2026-12-25 20:26 to 2026-12-26 02:42
   time after a tap 5 to 45 points below the top of a window (a title bar, a browser's tab strip). macOS then waits
   for a finger that is not there. Most likely the app asks for the drag as it gets the tap's press, which macOS hands it only at
   the lift; that part is a reading, not a measurement.
-- **What ends it:** a mouse press in ANOTHER app's window, 6 of 6; twice (02:31:50, 02:34:15) a touch on another app's window that brought
-  it forward. 31 presses in the same app's windows and a touchscreen made again did not, nor did eight touches in Photos' picture at
+- **What ends it:** a mouse press outside the dragged app, 7 of 7: three in the Mac's menu bar (window 14297, 1512 × 33 at the top), four in
+  another app's window; twice (02:31:50, 02:34:15) a touch on another app's window that brought
+  it forward. 74 presses in the same app's windows and a touchscreen made again did not, nor did eight touches in Photos' picture at
   02:33. Two more ghosts began with a mouse button, not a finger.
 - **A second way in**, seen once (2026-12-25 20:30:36, an earlier build): the touchscreen was made again under a finger that was
   dragging a window. Since `native-touch-next` no touchscreen is made again because of a window's move while a finger is down.
 
 | ghost began | the tap before it | touches lost | until |
 |---|---|---|---|
-| 12-25 23:35:54 | Chrome, the tab strip | 30 | a click in another app, 23:36:53 |
+| 12-25 23:35:54 | Chrome, the tab strip | 30 | a click in another app's window, 23:36:53 |
 | 23:46:42 | Chrome, 635,50 | 35 | the same, 23:47:43 |
 | 23:50:01 | Chrome, 870,65 | 25 | the same, 23:50:30 |
-| 12-26 00:25:18 | another app, 1020,75 | 65 | the same, 00:26:36 |
+| 12-26 00:25:18 | another app, 1020,75 | 65 | a click in the menu bar, 00:26:36 |
 | 01:19:00 | another app, 2710,45 | 4 | no end in the log; touches answer again at 02:06:04 |
 | 02:19:13 | Chrome, 820,65 | about 80 | a touch on another window, 02:31:50 |
 | 02:32:37 | Chrome, -595,65 | 52 | a touch in Safari's window, 02:34:15 |
-| 02:39:15 | Chrome, 820,55 | 116 by 02:42:16 | still open as the device left, 02:42:56 |
+| 02:39:15 | Chrome, 820,55 | 118 | a click in the menu bar, 02:43:59 |
 
 ## Every way a tap can reach the Mac and not click
 
@@ -66,7 +67,7 @@ pointer: the click of a touch is made inside the app it is given to. A monitor w
 ## For whoever mends it
 
 Nothing of Sill's code makes the ghost, so nothing was changed. Two ways, neither tried on a Mac: a press of Sill's own in an invisible window of
-its own after a tap near a window's top (what ended six of six was a press in another app's window), or a tap there sent as Direct Touch's
+its own after a tap near a window's top (what ended seven of seven was a press outside the dragged app), or a tap there sent as Direct Touch's
 click. Each is a posted input that only a trial on Noah's Mac can prove. It is also a report for Apple.
 
 ## Verified, and not

@@ -14,7 +14,7 @@ press and release, and the window a touch was given to are looked at. The packed
 macOS 27.3.1 (2026-12-26), and an update may change it, in which case the landings and "Cancelling" still tell.
 
 What it is for: a tap in a window's title bar can begin a window drag just AFTER the finger has lifted. macOS then waits for
-a finger that is not there, and takes every touch away from every app until a mouse button is pressed in another app's
+a finger that is not there, and takes every touch away from every app until a mouse button is pressed outside that app's
 window. Such a drag is a GHOST here. A tap that works makes no mouse press anywhere outside its app, so a monitor of mouse
 clicks would see none for any tap; this log is what can tell."""
 import argparse, bisect, json, re, struct, subprocess, sys
