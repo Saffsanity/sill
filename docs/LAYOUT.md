@@ -2504,6 +2504,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   taps, long presses, scrolls and gestures are dropped on both surfaces (never
   the trackpad's press-and-hold drag, whose button must come up).
   `SessionLink` counts kind 45 as input, as the Mac does. The
+  first-time setup (docs/first-run-setup-plan.md), an app's own questions to a new person before any Mac:
+  `SetupPolicy` (who sees it, by what Sill has stored, `Sill.setup`; the pages; `SetupPicks`, where each starts;
+  `SetupRun`, what Continue stores, what Not Now takes back, where each button goes), `SetupCopy` (every sentence; Native
+  Touch's, `nativeTouch`, is Noah's to pick) and `SetupLayout` (where the page goes on every screen, the Duo's fold and the
+  camera's column clear), all pure, `Tests/checks/setup`; `SetupScreen` (`SetupMemory`, decided once at launch and holding
+  the search for a Mac until the setup lets go; the page, its cards, buttons and motion; `SetupGlyph`; DEBUG `SetupHarness`)
+  and `SetupPicture` (`SetupArt`, the live pictures as Core Animation layers that play twice and end; what the Welcome
+  picture stands on, `ground`, is Noah's to pick; `SetupHue`, each page's colours; `SetupGround`, the colour behind it).
+  ContentView shows it where the connect screen goes, StreamScreen over the stream for Settings' Set Up Sill Again. The
   first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
   halves, a phone's rows and sideways, and What's New, one card owed apart from
   them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by

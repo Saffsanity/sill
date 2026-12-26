@@ -1,0 +1,18 @@
+# The first-time setup on the agents' iPad mini, upright and (drawn a quarter turn round) on its side, and in half a screen: it
+# says "iPad", and has no page about the camera.
+#   Scripts/harness-photos.sh Scripts/harness-photos/setup-ipad-mini.cases --device ipad-mini --sheet
+welcome          -SillLayout device -SillSetup welcome
+touch-direct     -SillLayout device -SillSetup touch
+touch-native     -SillLayout device -SillSetup touch:native
+keyboard-itself  -SillLayout device -SillSetup keyboard:itself
+sound-play       -SillLayout device -SillSetup sound
+sound-quiet      -SillLayout device -SillSetup sound:quiet
+icon-houseplant  -SillLayout device -SillSetup icon:houseplant
+find             -SillLayout device -SillSetup find
+side-touch       -SillLayout 1133x744 -SillSafeArea 32,0,20,0 -SillSetup touch
+side-icon        -SillLayout 1133x744 -SillSafeArea 32,0,20,0 -SillSetup icon:glassPhone
+side-find        -SillLayout 1133x744 -SillSafeArea 32,0,20,0 -SillSetup find
+again-last       -SillLayout device -SillSetup icon -SillSetupAgain 1
+half             -SillLayout 507x1133 -SillSafeArea 32,0,20,0 -SillSetup touch
+largest-touch    -SillLayout device -SillSetup touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+settings-row     -SillLayout device -SillSettings 1 -SillSettingsScroll setup --wait=5

@@ -215,7 +215,7 @@ app's own, then "settings looks good go for it".
   | Recording | Start Recording and Record Sound |
   | Connection and Security | Direct Wireless Connection, "SillHost keeps these until it quits.", Away from home and pairing; This iPad: Name, Stay Connected in the Background, Unlock |
   | Look | App Icon; the Duo's Around the Camera and Hinge Down When Sideways (2026-12-22); Hide Aa When It Can’t Be Used (2026-12-23) |
-  | About and Help | Take the Tour and What's New, Sponsors and Contributors |
+  | About and Help | Take the Tour, What's New and Set Up Sill Again (2026-12-26, docs/first-run-setup-plan.md), Sponsors and Contributors |
 
 - **Order on a page** (as told to Noah): the page's main switch or mode first; a row that depends on another right under
   it, as today; otherwise today's order; where a page has the Mac's rows (they apply to every device) and this
