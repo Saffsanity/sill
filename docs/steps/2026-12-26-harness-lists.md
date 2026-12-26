@@ -1,6 +1,6 @@
 **The test harnesses build again, and a check says so when one stops (2026-12-26, branch `harness-lists` from main at 8ac07f8).**
 Draft #731's agent found that the sound's and pacing's harnesses no longer built on main. Every script outside
-`Tests/checks` that compiles the apps' own files from a list kept by hand was then tried on main: eight of 23 did not
+`Tests/checks` that compiles the apps' own files from a list kept by hand was then tried on main: seven of 24 did not
 build. None of it is in either app; nothing people run changes.
 
 | harness | what it lacked | since (first merge into main) |
@@ -23,7 +23,7 @@ they take minutes, a screen, Accessibility or a simulator. Each is built only wh
 stand-ins for the compiler that type-check and build nothing. The lists are read by the scripts themselves, so there is no
 second copy of them to go stale; and a rule fails when a new script compiles the apps' files and is not in it. 28 results,
 14 mutants. It costs CI two minutes on an M-series Mac's clock, more on a runner, beside checks that take over an hour. A
-source rule in `repo-rules` would be quicker but can only say that a named file is there: all eight lists named files that
+source rule in `repo-rules` would be quicker but can only say that a named file is there: every broken list named files that
 were there, and lacked one.
 
-VERIFIED_HERE
+**Verified:** see the draft (the real builds are queued).
