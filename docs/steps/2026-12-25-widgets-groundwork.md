@@ -30,7 +30,8 @@ Not verified: nothing has run on a device or a simulator. `-SillQuickOpen first,
 **What a tap asked for was lost on its way (Noah, 2026-12-25, with a widget set to Claude: "The widgets open Sill but didn't open
 Claude on the desktop it started me on (virtual, correct) for example when I picked it").** The Mac's log: a new connection, the
 device's own request for the Desktop, and never one for the app, so it was dropped on the device. The log cannot say which of these it was
-(a touch while nothing streams leaves no line on the Mac either); each drops it without a word, and each is mended with its cases and mutants:
+(a touch while nothing streams leaves no line on the Mac either), though the second is the least likely: the
+device's own reconnect asks for the Desktop twice, as the log shows of others, and that connection asked once. Each drops it without a word, and each is mended with its cases and mutants:
 - The row was given up when it could not be dialled that instant. A browser can list a Mac a moment before its record (`p`, how its door
   speaks), and a paired Mac's row reads "Update Sill" until then. `QuickOpenPolicy.row` now takes a row only once a tap would dial it
   pinned, and waits, up to the tap's 60 s.
