@@ -98,6 +98,9 @@ if paths.count == 2, let server = try? String(contentsOfFile: paths[0], encoding
         return String(coordinator[from.upperBound..<to.lowerBound])
     }
     check(server.contains("AudioIdle.heard(playing: listeners.count, hearing: hearing.count)"), "the server asks who hears it")
+    let count = server.range(of: "onAudioListenersChanged?(n)"), heard = server.range(of: "onAudioHeardChanged?(heard)")
+    check(count.flatMap { c in heard.map { c.upperBound <= $0.lowerBound } } == true,
+          "how many play it is told before whether one hears it: the last device leaves muted, and no capture starts for it")
     check(coordinator.contains("Task { @MainActor in self?.audioHeard(heard) }"), "the coordinator is told")
     check(body("private func audioKey() -> (AudioKey, String) {").contains("guard !audioIdle.rests(at: HostClock.now()) else { return (.none,"),
           "no sound is asked for while it rests")

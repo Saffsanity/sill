@@ -20,6 +20,8 @@ MUTANTS = [
     ("a clock behind lengthens the grace", "Self.grace - max(0, now - unheardSince)", "Self.grace - (now - unheardSince)"),
     ("the whole grace again at each look", "Self.grace - max(0, now - unheardSince)", "Self.grace"),
     ("the server counts for itself", "AudioIdle.heard(playing: listeners.count, hearing: hearing.count)", "listeners.count == hearing.count"),
+    ("heard told before the count", "        let n = listeners.count\n        if n != audioListeners { audioListeners = n; onAudioListenersChanged?(n) }\n        let heard = AudioIdle.heard(playing: listeners.count, hearing: hearing.count)\n        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }\n",
+     "        let n = listeners.count\n        let heard = AudioIdle.heard(playing: listeners.count, hearing: hearing.count)\n        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }\n        if n != audioListeners { audioListeners = n; onAudioListenersChanged?(n) }\n"),
     ("the coordinator is never told", "            Task { @MainActor in self?.audioHeard(heard) }   // the capture, after a grace\n", ""),
     ("captured while it rests", "        guard !audioIdle.rests(at: HostClock.now()) else { return (.none, \"no connected device can hear it\") }\n", ""),
     ("a sound start during a switch", "        } else if !switching {\n            audioFollow()\n", "        } else {\n            audioFollow()\n"),

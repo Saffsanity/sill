@@ -17,6 +17,10 @@ encoding stopped.
   StreamServer reads `NativeTouchSettings`. Their lists name NativeTouchPolicy, TouchscreenReports and CaptureScale now, and AudioIdle.
   That mend is branch `harness-lists`' (#735), merged here the same day; only AudioIdle's lines are this branch's.
 
+- The review of 2026-12-26: the server told whether anyone hears the sound before it told how many play it. When the last device left
+  while muted, "nobody is left" counts as heard, so for a moment the coordinator had a listener and a sound that is heard, and could
+  start a capture for a device that had just gone. The count goes first now, and `audio-idle` holds the order (32 checks, 18 mutants).
+
 Verified (2026-12-26): `audio-idle`, 31 checks, 17 of 17 mutants; `Scripts/quiet-check/run.sh` on the release build, 43 gates, none
 failed (cases 3 and 4 are this branch's). Unmuted after the capture had stopped, the first packet came 13, 14, 13, 15 and 12 ms after
 the device said so, with the test tone, whose start takes no time; unmuted within the grace, 11 ms. macOS's own start, from the log of
