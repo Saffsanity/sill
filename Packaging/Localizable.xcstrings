@@ -26111,7 +26111,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Entsperre diesen Mac und tippe dann auf %@ erneut darauf."
+            "value" : "Entsperre diesen Mac und tippe dann erneut darauf (%@)."
           }
         },
         "ja" : {
@@ -30014,7 +30014,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "dem %@"
+            "value" : "%@"
           }
         },
         "ja" : {
@@ -30042,7 +30042,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "der Mac"
+            "value" : "Mac"
           }
         },
         "ja" : {
@@ -31081,7 +31081,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "diesem %@"
+            "value" : "dieses %@"
           }
         },
         "ja" : {
@@ -31109,7 +31109,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "diesem Mac"
+            "value" : "dieser Mac"
           }
         },
         "ja" : {
