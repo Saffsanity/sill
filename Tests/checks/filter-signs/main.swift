@@ -19,6 +19,15 @@ check(["", "Socket is not connected", "Filter extension exit timer expired for (
         .allSatisfy { F.sign($0) == nil }, "no other line of the filter's is one: a flow handled, a verdict, half of the words")
 check(F.subsystem == "com.apple.networkextension", "the subsystem the filter's client logs under")
 
+/// One line of macOS's log, as the predicate asks it.
+final class Entry: NSObject {
+    @objc let subsystem: String, composedMessage: String
+    init(_ message: String, of subsystem: String = "com.apple.networkextension") { self.subsystem = subsystem; composedMessage = message }
+}
+check([unasked, unanswered, noKey, unasked.uppercased(), "  " + noKey.lowercased() + " (5)"].allSatisfy { F.lines.evaluate(with: Entry($0)) }, "each of the three is asked of macOS's log")
+check(["", "Socket is not connected", "Handle flow with processPID: 512", "KNOWN APP FLOW: return known verdict: 1", "crypto key"].allSatisfy { !F.lines.evaluate(with: Entry($0)) }
+      && !F.lines.evaluate(with: Entry(unasked, of: "com.apple.network")), "no other line of the filter's is, and none of another subsystem")
+
 // MARK: Counted
 
 check(F.count([]) == [:], "nothing read: nothing counted")
@@ -28,14 +37,14 @@ check(F.count([unanswered, unanswered]) == [.unanswered: 2] && F.count(["x", "y"
 // MARK: Sill.log's line
 
 check(F.line(door: "Home door", .read([.unasked: 4, .noKey: 2]), minutes: 10)
-        == "Home door: macOS’s own log has its network filter failing inside Sill in the last 10 minutes: it could not ask about a new connection 4 times, it had no key for the filter 2 times. That is where these connections stop, before the firewall is asked about Sill (issue 314).",
+        == "Home door: macOS’s own log has its network filter failing inside Sill in the last 10 minutes: it could not ask about a new connection 4 times, it had no key for the filter 2 times. Each can hold a connection before the firewall is asked about Sill (issue 314).",
       "failures found: how often each, in one order, and what it means")
 check(F.line(door: "Remote access", .read([.noKey: 1, .unanswered: 3, .unasked: 1]), minutes: 10)
-        == "Remote access: macOS’s own log has its network filter failing inside Sill in the last 10 minutes: it could not ask about a new connection once, the answer it got was none 3 times, it had no key for the filter once. That is where these connections stop, before the firewall is asked about Sill (issue 314).",
+        == "Remote access: macOS’s own log has its network filter failing inside Sill in the last 10 minutes: it could not ask about a new connection once, the answer it got was none 3 times, it had no key for the filter once. Each can hold a connection before the firewall is asked about Sill (issue 314).",
       "all three, once said as once, for the door that had the run")
 check(F.line(door: "Home door", .read([:]), minutes: 10)
-        == "Home door: macOS’s own log has no failure of its network filter inside Sill in the last 10 minutes: something else holds these connections.",
-      "none found: said, so that the filter is ruled out")
+        == "Home door: macOS’s own log has no failure of its network filter inside Sill in the last 10 minutes, of the three kinds known from issue 314.",
+      "none found: said, and no more than that")
 check(F.line(door: "Home door", .read([.unasked: 0]), minutes: 10) == F.line(door: "Home door", .read([:]), minutes: 10), "a count of none is none")
 check(F.line(door: "Home door", .unreadable, minutes: 10)
         == "Home door: macOS’s own log could not be read, so whether its network filter fails inside Sill is not known.",
@@ -59,7 +68,7 @@ func text(_ path: String) -> String {
 let log = text("Sources/SillHost/FilterLog.swift"), door = text("Sources/SillHost/Door.swift")
 check(log.contains("try OSLogStore(scope: .currentProcessIdentifier)") && !log.contains(".system") && !log.contains("OSLogStore.local"),
       "the log is read for this process alone: no other's, and no permission asked")
-check(log.contains("matching: NSPredicate(format: \"subsystem == %@\", FilterSigns.subsystem))"), "only the filter's subsystem is asked for")
+check(log.contains("matching: FilterSigns.lines)"), "macOS is asked for the failures' lines alone, so that the filter's other lines cannot use up the most that is read")
 check(log.contains("at: store.position(date: since),") && log.contains("for case let entry as OSLogEntryLog in entries where entry.date >= since {"),
       "from the time asked, by each line's own date too")
 check(log.contains("if messages.count >= most { break }") && log.contains("static let most = 5_000"), "a log that floods is not read to its end")

@@ -10,7 +10,7 @@ import OSLog
 /// of the log leaves: FilterSigns counts.
 enum FilterLog {
     private static let queue = DispatchQueue(label: "sill.filter-log", qos: .utility)
-    /// The most lines of the subsystem one read takes: a log that floods is not read to its end.
+    /// The most of those lines one read takes: a log that floods is not read to its end.
     static let most = 5_000
 
     /// The last `seconds` of this process's log, counted; `then` is called on this type's queue.
@@ -19,8 +19,9 @@ enum FilterLog {
             let since = Date(timeIntervalSinceNow: -seconds)
             do {
                 let store = try OSLogStore(scope: .currentProcessIdentifier)
-                let entries = try store.getEntries(at: store.position(date: since),
-                                                   matching: NSPredicate(format: "subsystem == %@", FilterSigns.subsystem))
+                // The failures' lines alone: with every line of the subsystem, oldest first, a busy filter's own chatter used
+                // up `most` before the newest ones, the failures, were reached.
+                let entries = try store.getEntries(at: store.position(date: since), matching: FilterSigns.lines)
                 var messages: [String] = []
                 // By each line's own date too: a store that starts from its beginning whatever it was asked must not
                 // count an older run's failures for this one.

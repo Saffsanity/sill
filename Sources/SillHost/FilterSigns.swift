@@ -7,7 +7,9 @@ import Foundation
 /// interrupted", "Received invalid reply from , dropping", "Filter failed to retrieve client crypto key"), so the firewall
 /// was never asked about the connection. Seeing that took `log show` with a predicate in Terminal, twice, by people who
 /// knew how. Now, when a run of stalls is said (StallRun), Sill reads those lines of its own process (FilterLog) and says
-/// in one line of Sill.log whether they are there: the fault of #314, or something else that holds the connections.
+/// in one line of Sill.log whether they are there. It says what was counted and no more: one of those reporters had the
+/// first line beside a connection that went through all the same (#314, 2026-11-12), so a line is no proof that a
+/// connection stopped there, and a filter can fail in a way none of the three tells.
 ///
 /// Only counts leave here, never a line of macOS's log itself, which may name an address. Pure (Foundation alone):
 /// Tests/checks/filter-signs.
@@ -44,6 +46,12 @@ package enum FilterSigns {
         }
     }
 
+    /// What macOS's log is asked for: the lines of the subsystem that have a failure's telling words, in any case.
+    static var lines: NSPredicate {
+        NSPredicate(format: "subsystem == %@ AND (" + Sign.allCases.map { _ in "composedMessage CONTAINS[c] %@" }.joined(separator: " OR ") + ")",
+                    argumentArray: [subsystem] + Sign.allCases.map(\.telling))
+    }
+
     /// Which failure one line of the subsystem tells, if any: by its telling words, in any case.
     package static func sign(_ message: String) -> Sign? {
         let m = message.lowercased()
@@ -69,9 +77,9 @@ package enum FilterSigns {
         }
         let found = Sign.allCases.compactMap { s in counts[s].flatMap { $0 > 0 ? s.words($0) : nil } }
         guard !found.isEmpty else {
-            return "\(door): macOS’s own log has no failure of its network filter inside Sill in the last \(minutes) minutes: something else holds these connections."
+            return "\(door): macOS’s own log has no failure of its network filter inside Sill in the last \(minutes) minutes, of the three kinds known from issue 314."
         }
         return "\(door): macOS’s own log has its network filter failing inside Sill in the last \(minutes) minutes: \(found.joined(separator: ", ")). "
-            + "That is where these connections stop, before the firewall is asked about Sill (issue 314)."
+            + "Each can hold a connection before the firewall is asked about Sill (issue 314)."
     }
 }
