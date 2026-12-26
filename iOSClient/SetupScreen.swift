@@ -391,6 +391,8 @@ struct SetupScreen: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // As tall as they are, never pressed into the room: where no form fits (Larger Text) the page scrolls.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private func choices(_ l: SetupLayout, _ fit: SetupLayout.Fit) -> some View {
@@ -514,6 +516,7 @@ struct SetupScreen: View {
         return Text(badge.rawValue)
             .font(.system(size: 11.5 * textScale, weight: .semibold))
             .lineLimit(1)
+            .minimumScaleFactor(0.6)
             .foregroundStyle(recommended ? SetupLook.onTint : amber)
             .padding(.horizontal, 8)
             .frame(minHeight: 20)
@@ -599,10 +602,13 @@ struct SetupScreen: View {
 
     // MARK: Find your Mac
 
-    /// Where Sill for Mac comes from, and its address to the Mac by AirDrop or however the share sheet offers.
+    /// Where Sill for Mac comes from, and its address to the Mac by AirDrop or however the share sheet offers; with the largest text
+    /// the button under the words, which need the width.
     private func macRow(_ l: SetupLayout) -> some View {
-        HStack(spacing: 12) {
-            if l.column.width >= 300 { SetupGlyph(kind: .mac).frame(width: 34, height: 30) }
+        let under = typeSize.isAccessibilitySize
+        let row = under ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+        return row {
+            if l.column.width >= 300, !under { SetupGlyph(kind: .mac).frame(width: 34, height: 30) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(SetupCopy.Mac.name).font(.system(size: 16 * textScale, weight: .semibold))
                 Text(SetupCopy.Mac.sentence)
