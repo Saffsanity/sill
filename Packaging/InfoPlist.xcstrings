@@ -34,6 +34,12 @@
             "value" : "Sillは、「このMacのスピーカーも消音する」がオンのとき、画面が暗いあいだこのMacのスピーカーを消音します。何も録音・保存されません。"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "‘이 Mac의 스피커도 음소거’가 켜져 있으면 화면이 어두운 동안 Sill이 이 Mac의 스피커를 음소거합니다. 아무것도 녹음되거나 저장되지 않습니다."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -79,6 +85,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillは無料のオープンソースソフトウェアです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill은 무료 오픈 소스입니다."
           }
         },
         "zh-Hans" : {
@@ -128,6 +140,12 @@
             "value" : "Sillは、同じネットワーク上のiPhoneやiPadからこのMacを見つけられるようにして、このMacのウインドウをストリーミングします。"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill은 같은 네트워크에 있는 iPhone 및 iPad가 이 Mac의 윈도우를 스트리밍할 수 있도록 이 Mac을 표시합니다."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -173,6 +191,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Sillは、外部ドライブにあるAppをiPhoneやiPadの「App」の一覧に表示し、選んだフォルダが外部ドライブにある場合は、デバイスから送られたファイルをそこに保存します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 외장 드라이브에 있는 앱을 iPhone 및 iPad의 앱 목록에 표시하며, 선택한 폴더가 외장 드라이브에 있으면 기기가 보낸 파일을 그곳에 저장합니다."
           }
         },
         "zh-Hans" : {

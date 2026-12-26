@@ -34,6 +34,12 @@
             "value" : "Sillは、Macに表示されたコードをスキャンしてペアリングします。「カメラを共有」がオンのときは、MacのAppがSillを通じてこのカメラを使えます。"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 Mac의 코드를 스캔하여 페어링합니다. ‘카메라 공유’가 켜져 있으면 Mac의 앱이 Sill을 통해 이 카메라를 사용할 수 있습니다."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -79,6 +85,12 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Face IDのあとに、保存したパスワードを入力して、このデバイスからMacのロックを解除します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Face ID 인증 후 저장된 암호를 입력하여 이 기기에서 Mac을 잠금 해제합니다."
           }
         },
         "zh-Hans" : {
@@ -128,6 +140,12 @@
             "value" : "ローカルネットワーク上のMacを探します。"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "로컬 네트워크에서 Mac을 찾습니다."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -175,6 +193,12 @@
             "value" : "Sillの設定で「マイクを共有」がオンのあいだ、Sillはマイクの音をMacに送り、MacのAppがマイクとして使えるようにします。"
           }
         },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 설정에서 ‘마이크 공유’가 켜져 있는 동안 Sill이 마이크에 들리는 소리를 Mac으로 보내 Mac의 앱이 마이크로 사용할 수 있게 합니다."
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
@@ -220,6 +244,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillは、Macからの写真とビデオをライブラリに保存します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 Mac에서 온 사진과 비디오를 보관함에 저장합니다."
           }
         },
         "zh-Hans" : {
