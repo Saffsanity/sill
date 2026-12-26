@@ -638,6 +638,12 @@ enum LockPolicy {
         return streams == .placeholder || lockedListSent
     }
 
+    /// An unlock: the sound is asked for only once the picture has been (`StreamCoordinator.afterUnlock`), as everywhere
+    /// else. Asked the other way round, a sound start that hangs in macOS holds the picture's behind it (issue #706).
+    static func pictureFirst(_ now: Reading, was: Reading?) -> Bool {
+        !now.locked && was?.locked == true
+    }
+
     /// What `select` does with the source it was asked for.
     enum Select: Equatable {
         /// What was asked (the Desktop streams the placeholder while locked).

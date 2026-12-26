@@ -838,6 +838,8 @@ package final class StreamCoordinator {
     let audio = AudioPipeline()
     /// Connected devices that play the sound (the server's count, from their hellos).
     private var audioListeners = 0
+    /// Unlocked, and the picture that comes back not asked for yet: no sound until then (LockPolicy.pictureFirst).
+    private var soundWaitsForPicture = false
     /// TEST ONLY. `SILL_TEST_MENU_PID=<pid>` on a --synthetic host: the test pattern's menus are that
     /// process's (the gates' fixture, Scripts/menufixture.swift), read and pressed through the same
     /// code, never activated (the Desktop's rule). Nil otherwise; `testMenuLine` is what `start`
@@ -1143,6 +1145,7 @@ package final class StreamCoordinator {
             Task { @MainActor in
                 guard let self else { return }
                 self.audioListeners = count
+                self.audio.connected(devices: count)     // before `audioFollow`, which asks
                 self.audioFollow()
                 self.showAudio()
             }
@@ -3254,7 +3257,9 @@ package final class StreamCoordinator {
             releaseHeadlessDisplayIfDone()
         }
         menuTargetChanged()                  // no app's menus while locked, the source's again after
-        audioFollow()                        // and no sound
+        // And no sound; after an unlock it comes once the picture has been asked for (`afterUnlock`).
+        if now.locked { soundWaitsForPicture = false } else if LockPolicy.pictureFirst(now, was: was) { soundWaitsForPicture = true }
+        audioFollow()
         broadcastList()                      // the windows go now; they come back once looked at
         // The off-console view began after a lock (the switch on while off console, or the console's witness
         // after a note): what the lock withheld of the icons and the installed apps goes now; the catalog takes
@@ -3321,20 +3326,28 @@ package final class StreamCoordinator {
     /// a locked Mac withheld, and the window list, to every device (the thumbnails follow: the catalog takes
     /// every one again); then, in place of the placeholder, the window that streamed at the lock, picked
     /// again as a restart is (nothing comes forward on the Mac), if it is still listed, else the Desktop.
-    /// Nothing when something else was picked since. A switch under way is waited for.
+    /// Nothing when something else was picked since. A switch under way is waited for. The sound comes after it all.
     private func afterUnlock() async {
-        guard catalog.clientCount > 0 else { return }
+        guard await pictureAfterUnlock() else { return }
+        guard soundWaitsForPicture else { return }
+        soundWaitsForPicture = false
+        audioFollow()
+    }
+
+    /// `afterUnlock` but for the sound. False: a switch was still under way, and `afterUnlock` runs again in a moment.
+    private func pictureAfterUnlock() async -> Bool {
+        guard catalog.clientCount > 0 else { return true }
         await catalog.refreshWindows()
         let deadline = CFAbsoluteTimeGetCurrent() + 2
         while switching, CFAbsoluteTimeGetCurrent() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
-        guard !lockReading.locked, !shuttingDown else { return }
+        guard !lockReading.locked, !shuttingDown else { return true }
         guard !switching else {
             // Still switching after 2 s: look again in a moment, the placeholder must not outlast the lock.
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(200))
                 await self.afterUnlock()
             }
-            return
+            return false
         }
         sendWithheldAppsAndIcons()
         broadcastList()
@@ -3342,6 +3355,7 @@ package final class StreamCoordinator {
                                           devices: catalog.clientCount, reading: lockReading) {
             await select(next, why: .unlocked)
         }
+        return true
     }
 
     /// The icons and the installed apps a locked Mac withheld: all of them to a device that connected while
@@ -6270,6 +6284,7 @@ package final class StreamCoordinator {
         guard config.sendAudio else { return (.none, "Send Audio is off") }
         guard audioListeners > 0 else { return (.none, "no connected device plays sound") }
         guard lockAllowed.sound else { return (.none, "this Mac is locked") }
+        guard !soundWaitsForPicture else { return (.none, "the picture comes first after an unlock") }
         switch active {
         case .none:
             return (.none, "nothing streams")
@@ -6361,7 +6376,7 @@ package final class StreamCoordinator {
         let s = audio.status
         status.update {
             $0.audio = s.map { HostStatusSnapshot.Audio(source: $0.source, devices: $0.capturing && $0.problem == nil ? audioListeners : 0,
-                                                        problem: $0.problem) }
+                                                        problem: $0.problem, leftOff: $0.leftOff) }
         }
     }
 

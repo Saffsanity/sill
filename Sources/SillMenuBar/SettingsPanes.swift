@@ -670,8 +670,8 @@ private struct StreamingPane: View {
             // (Q8 as Noah revised it on 2026-10-27).
             Section {
                 Toggle("Send audio (beta)", isOn: $settings.config.sendAudio)
-                if settings.config.sendAudio, let problem = model.coordinator?.status.snapshot.audio?.problem {
-                    Warning("Sill \(problem). The picture is unaffected.")
+                if settings.config.sendAudio, let sound = model.coordinator?.status.snapshot.audio, let problem = sound.problem {
+                    Warning("Sill \(problem)." + (sound.leftOff ? "" : " The picture is unaffected."))
                 }
             } footer: {
                 Footnote("Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded.")

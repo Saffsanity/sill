@@ -7,7 +7,7 @@ import Foundation
 // The packet size from the first chunk; the stamps against the anchors (±1 µs); the continuity
 // tolerance at a quarter chunk ± 0.1 ms, later and earlier; a whole chunk missing; a format change;
 // a segment ended with nothing flushed and nothing filled; each block out with the chunk that
-// completes it; AudioSourceRule's table; PCMLayout's conversions; the first minute's tally.
+// completes it; AudioSourceRule's table; AudioNoAnswer (#706); PCMLayout's conversions; the first minute's tally.
 var failures = 0
 var checks = 0
 func check(_ ok: Bool, _ what: @autoclosure () -> String, line: Int = #line) {
@@ -221,7 +221,7 @@ typealias R = AudioSourceRule
 let safari = AudioKey.app(pid: 501, name: "Safari"), safariRenamed = AudioKey.app(pid: 501, name: "Safari Technology Preview")
 let music = AudioKey.app(pid: 777, name: "Music")
 func rule(_ current: AudioKey, _ phase: R.Phase, since: Double = 0, _ wanted: AudioKey) -> R.Action {
-    R.decide(current: current, phase: phase, lastStartAt: 100, wanted: wanted, now: 100 + since)
+    R.decide(current: current, phase: phase, lastStartAt: 100, wanted: wanted, leftOff: false, now: 100 + since)
 }
 check(rule(.none, .idle, .none) == .keep, "none, and none wanted: nothing")
 check(rule(.none, .idle, safari) == .start, "none, an app wanted: start")
@@ -251,7 +251,7 @@ check(rule(safariStaged, .running, AudioKey.app(pid: 501, display: 77, name: "Sa
       "#365: the same app on the same display: kept running, and not started again 3 s after it ended")
 check(AudioKey.app(pid: 501, name: "Safari") == AudioKey.app(pid: 501, display: 0, name: "Safari"), "#365: no display given is display 0")
 func retryIn(_ phase: R.Phase = .ended, _ wanted: AudioKey = safari, failures: Int = 1, now: Double) -> Double? {
-    R.retryIn(phase: phase, wanted: wanted, lastStartAt: 100, failures: failures, now: now)
+    R.retryIn(phase: phase, wanted: wanted, lastStartAt: 100, failures: failures, leftOff: false, now: now)
 }
 check(near(retryIn(now: 100.3) ?? -1, 9.7) && retryIn(now: 100.25) == 9.75, "#365: failed 0.3 s in: retry in 9.7 s")
 check(retryIn(now: 125) == 0 && retryIn(now: 110) == 0, "#365: ended after 25 s of running: retry at once (and at exactly 10 s)")
@@ -272,6 +272,61 @@ check(R.failures(after: 2, ranFor: 0.4) == 3 && R.failures(after: 2, ranFor: 9.9
 check(R.failures(after: 4, ranFor: 10) == 1 && R.failures(after: 4, ranFor: 600) == 1 && R.failures(after: 0, ranFor: 25) == 1,
       "#365: an end after 10 s or more of running is the first of a new run")
 check(R.failures(after: -3, ranFor: nil) == 1, "#365: a count below 0 is none")
+
+// MARK: - A sound start that macOS never answered (#706)
+
+for wanted in [safari, music, .desktop, .test, safariStaged] {
+    for (current, phase) in [(safari, R.Phase.ended), (.none, .idle), (music, .ended), (.desktop, .ended)] as [(AudioKey, R.Phase)] {
+        for since in [0.0, 5, 10, 200] {
+            check(R.decide(current: current, phase: phase, lastStartAt: 100, wanted: wanted, leftOff: true, now: 100 + since) == .leaveOff,
+                  "#706: left off: \(wanted) is not asked for after \(current), \(since) s on")
+        }
+    }
+}
+check(R.decide(current: safari, phase: .ended, lastStartAt: 100, wanted: .none, leftOff: true, now: 101) == .stop
+      && R.decide(current: .none, phase: .idle, lastStartAt: 100, wanted: .none, leftOff: true, now: 101) == .keep,
+      "#706: left off, and none wanted: stop as ever")
+check([1, 2, 5, 60].allSatisfy { R.retryIn(phase: .ended, wanted: safari, lastStartAt: 100, failures: $0, leftOff: true, now: 500) == nil },
+      "#706: left off: no try on the ladder, however long ago")
+do {
+    var n = AudioNoAnswer()
+    check(!n.leftOff && !n.connected(devices: 1), "#706: the first device: nothing to lift")
+    n.startFailed(answered: true)
+    check(!n.leftOff, "#706: a start that macOS answered with a failure leaves the ladder as it is")
+    n.startFailed(answered: false)
+    check(n.leftOff, "#706: one start with no answer: left off")
+    n.startFailed(answered: true)
+    check(n.leftOff, "#706: …and a later failure does not lift it")
+    check(!n.connected(devices: 1) && n.leftOff, "#706: the same device, still there: left off")
+    check(!n.connected(devices: 0) && n.leftOff, "#706: it leaves: left off")
+    check(n.connected(devices: 1) && !n.leftOff, "#706: a device connects: asked for once more")
+    n.startFailed(answered: false)
+    check(n.leftOff && n.connected(devices: 2) && !n.leftOff, "#706: a second one beside it is a new connection too")
+    n.startFailed(answered: false)
+    check(!n.connected(devices: 1) && n.leftOff, "#706: one of the two leaves: left off")
+    check(n.connected(devices: 2), "#706: …and one more connects: once more")
+    check(!n.connected(devices: 3), "#706: nothing left off: nothing to lift")
+}
+do {
+    // The report's shape: a start with no answer, then pictures that stop and start, other windows, the retry's own time.
+    // One start in all for a connection, whatever comes; the next connection has one more.
+    var starts = 0, n = AudioNoAnswer(), current = AudioKey.none, phase = R.Phase.idle, at = -1000.0, now = 0.0
+    func follow(_ wanted: AudioKey) {
+        switch R.decide(current: current, phase: phase, lastStartAt: at, wanted: wanted, leftOff: n.leftOff, now: now) {
+        case .keep: break
+        case .stop: (current, phase) = (.none, .idle)
+        case .leaveOff: (current, phase) = (wanted, .ended)
+        case .start: starts += 1; at = now; (current, phase) = (wanted, .ended); n.startFailed(answered: false)
+        }
+    }
+    for connection in 1...3 {
+        _ = n.connected(devices: 1)
+        for wanted in [safari, .none, safari, music, .none, .desktop, safari, safari] as [AudioKey] { now += 30; follow(wanted) }
+        check(starts == connection, "#706: connection \(connection): one start each, \(starts) in all")
+        _ = n.connected(devices: 0)
+        now += 30; follow(.none)
+    }
+}
 
 // MARK: - PCMLayout
 

@@ -14,9 +14,27 @@ protocol AudioSource: AnyObject {
     func stop() async
 }
 
-/// A source's own failure, in its own words (AudioCapture's timeouts); any other error is the system's
+/// A source's own failure, in its own words (the test tone's refused start); any other error is the system's
 /// and is shown with its domain and code.
 protocol AudioSourceFailure: Error, CustomStringConvertible {}
+
+/// How a source asks macOS for its start, waited for `answer` at most: `AnswerWithin.NoAnswer` when nothing came by then,
+/// which leaves the sound off (`AudioNoAnswer`). An answer after that is said in the log, as a picture start's is, and a
+/// capture that started late is stopped (`stopLate`), never left running.
+enum AudioStart {
+    static let answer: TimeInterval = 2
+
+    static func ask(_ call: (@escaping (Error?) -> Void) -> Void, stopLate: @escaping () -> Void) async throws {
+        try await AnswerWithin.wait(seconds: answer, what: "a sound start") { (answer: @escaping (Result<Void, Error>) -> Void) in
+            call { error in if let error { answer(.failure(error)) } else { answer(.success(())) } }
+        } late: { result, behind in
+            var started = false
+            if case .success = result { started = true; stopLate() }
+            print("Audio: macOS answered a sound start \(AnswerWithin.words((behind * 10).rounded() / 10)) late; "
+                  + (started ? "that capture was stopped." : "it had failed."))
+        }
+    }
+}
 
 /// Seconds of the host clock: mach absolute time, the clock ScreenCaptureKit stamps its buffers with
 /// (CMClockGetHostTimeClock counts the same ticks).
@@ -41,7 +59,9 @@ enum HostClock {
 /// server (`onFormat`, `onPackets`) the moment they exist. Nothing of the sound touches the picture's
 /// queues or counters, and a failure of the sound never stops, restarts or delays the picture: it
 /// sets `status.problem`, prints one line and waits for the next `follow`, or for its own retry
-/// (`onRetry`, issue #365) if none comes first.
+/// (`onRetry`, issue #365) if none comes first. One failure can reach the picture, inside macOS: a start
+/// that never answers (#706). After one of those nothing is asked for until the next connection
+/// (`AudioNoAnswer`, `connected`).
 ///
 /// Epochs: a new encoder is a new epoch (0 to 65535, wrapping): another source, a source started
 /// again, a new PCM format. Its format message goes to the server before the epoch's first packet, and
@@ -63,6 +83,8 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
         var capturing: Bool
         /// "couldn’t capture the sound of Safari: …"; nil while all is well.
         var problem: String?
+        /// The sound is left off after a start with no answer (`AudioNoAnswer`), which may hold the picture's too.
+        var leftOff = false
     }
     /// Nil while no sound is wanted. Main actor.
     private(set) var status: Status? { didSet { if status != oldValue { onStatus?(status) } } }
@@ -105,6 +127,8 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
     /// The tries in a row of the current source that failed to start or ended by itself
     /// (`AudioSourceRule.failures`); 0 once another source starts.
     private var failures = 0
+    /// A start that macOS never answered: kept across sources, and through a picture that stopped (`.stop`).
+    private var noAnswer = AudioNoAnswer()
     /// AAC-ELD could not be made (`encoderProblem`): no sound this run, and every source shows why.
     private var encoderGone: String?
     /// "Audio stopped" was said for the source that runs.
@@ -167,6 +191,13 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
         if worker == nil { worker = Task { @MainActor in await self.run() } }
     }
 
+    /// `count` connected devices play the sound now. A new one of them may have the sound asked for once more after a start
+    /// that macOS never answered; the caller's `follow` asks.
+    @MainActor
+    func connected(devices count: Int) {
+        if noAnswer.connected(devices: count) { print("Audio: a device connected, so Sill may ask macOS for sound once more.") }
+    }
+
     /// Sill is quitting: said now, while the process still runs (the stop itself may not come before
     /// it ends, and needs nothing: the process's end takes the capture with it).
     @MainActor
@@ -188,7 +219,7 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
         while let r = requested {
             requested = nil
             switch AudioSourceRule.decide(current: current, phase: phase, lastStartAt: lastStartAt, wanted: r.key,
-                                          now: HostClock.now()) {
+                                          leftOff: noAnswer.leftOff, now: HostClock.now()) {
             case .keep:
                 // The source there is stays (a stop asked for and taken back before it ran included).
                 if r.key != .none { status = sourceStatus }
@@ -203,6 +234,11 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
             case .start:
                 await stopSource()
                 await startSource(r.key, make: r.make)
+            case .leaveOff:
+                await stopSource()
+                current = r.key
+                phase = .ended
+                sourceStatus = Self.leftOffStatus(r.key)
             }
         }
         worker = nil
@@ -262,7 +298,7 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
             try await s.start()
         } catch {
             guard g == generation else { return }
-            failed(key, Self.describe(error))
+            failed(key, Self.describe(error), answered: !(error is AnswerWithin.NoAnswer))
             await stopSource()   // a new generation: what the source still delivers is inert
             return
         }
@@ -274,13 +310,26 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
 
     /// A source that could not start: one line, the problem shown, and the key kept (`.ended`), so the
     /// same source is tried again only after `AudioSourceRule.retryInterval`, by itself once `run` has
-    /// nothing left to do (`scheduleRetry`).
+    /// nothing left to do (`scheduleRetry`). Not `answered`: no start of any source until the next connection.
     @MainActor
-    private func failed(_ key: AudioKey, _ why: String) {
+    private func failed(_ key: AudioKey, _ why: String, answered: Bool = true) {
         phase = .ended
         failures = AudioSourceRule.failures(after: failures, ranFor: nil)
+        noAnswer.startFailed(answered: answered)
+        if !answered {
+            print("Audio: macOS did not answer when Sill asked for \(Self.said(key)) (waited \(AnswerWithin.words(AudioStart.answer))). "
+                  + "Sound stays off until a device connects again: a sound start that hangs can hold up the picture's.")
+            sourceStatus = Self.leftOffStatus(key)
+            return
+        }
         print("Audio: could not capture \(Self.said(key)): \(why). The picture is unaffected.")
         sourceStatus = Status(source: Self.shown(key), capturing: false, problem: "couldn’t capture \(Self.soundOf(key)): \(why)")
+    }
+
+    /// What the Mac and the devices show while the sound is left off (`AudioNoAnswer`).
+    private static func leftOffStatus(_ key: AudioKey) -> Status {
+        Status(source: shown(key), capturing: false,
+               problem: "couldn’t get the sound: macOS didn’t answer. It’s off until a device connects again", leftOff: true)
     }
 
     /// The source ended by itself (the permission revoked, the system stopping the stream, the display
@@ -312,7 +361,7 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
         retryTask = nil
         guard onRetry != nil,
               let delay = AudioSourceRule.retryIn(phase: phase, wanted: wanted, lastStartAt: lastStartAt, failures: failures,
-                                                  now: HostClock.now()) else { return }
+                                                  leftOff: noAnswer.leftOff, now: HostClock.now()) else { return }
         let key = wanted
         retryTask = Task { @MainActor [weak self] in
             // A little past the wait, so the rule's `retryInterval` has passed when it is decided (`run`).
