@@ -6,7 +6,7 @@ and the replaced ones go on.
 
 - **What was there already.** Since 2026-09-25 `ci.yml` has a `concurrency` keyed by the pull request with
   `cancel-in-progress: true`: a newer push cancels the older commit's run, waiting or going. The runs of
-  2026-12-26 show it work (sound-idle's run of 07:38 cancelled at 09:59, two seconds after the next push). So the 28
+  2026-12-26 show it work (sound-idle's run of 07:38 cancelled at 09:59, six seconds after the next push). So the 28
   waiting were not replaced commits: each was the newest of its own branch.
 - **What was wrong.** The same lines cancelled runs of `main`: of the 21 that ended from 2026-12-23 on, 16
   had been cancelled by the next push to it, 5 finished.
