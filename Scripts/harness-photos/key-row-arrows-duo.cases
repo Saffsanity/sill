@@ -1,0 +1,22 @@
+# The four arrows together in the key row's pages (PhoneKeyRow.Strip, 2026-12-25) on the agents' Duo (iOS 27.1), every page:
+# -SillKeyScroll's number is the page, from 1. No page may show some of the arrows and not the others.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-arrows-duo.cases
+# The cover, Arrow Keys: esc to shift fill the row, as wide as with the switch off; then the arrows.
+cover-off             -SillLayout 466x678 -SillHinge closed --pose=closed-upright
+cover-arrows-1        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1
+cover-arrows-2        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1 -SillKeyScroll 2
+# Function Keys too: esc to shift; the arrows and F1 to F4; F5 to F12. Three pages, as before.
+cover-both-1          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1 -Sill.functionKeys 1
+cover-both-2          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 2
+cover-both-3          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 3
+# Everything on, as key-row-pages-duo.cases has it: the arrows were together. Flip after Mic and Camera's page, F12 alone.
+cover-all-1           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle
+cover-all-2           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 2
+cover-all-3           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 3
+cover-all-4           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 4
+# The inner display, unchanged: its own row, F1 to F12's page, everything on.
+inner-own             -SillLayout 669x951 -SillHinge flat -SillActive desktop
+inner-functions-1     -SillLayout 669x951 -SillHinge flat -SillActive desktop -Sill.functionKeys 1
+inner-functions-2     -SillLayout 669x951 -SillHinge flat -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll 2
+inner-all-1           -SillLayout 669x951 -SillHinge flat -SillActive desktop -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle
+inner-all-2           -SillLayout 669x951 -SillHinge flat -SillActive desktop -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 2

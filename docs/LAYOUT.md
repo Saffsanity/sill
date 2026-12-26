@@ -2130,12 +2130,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Keyboard and Dictation › Keys; both off the six
   caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides by whole pages, `Strip`:
   as many caps as fit at 44 pt or wider and never fewer than six are a page, `stops` each page's first cap and the only
-  places it rests, one page a slide, `turned`; the page and its lit dot, `Paging`; the page kept through another width or
+  places it rests, one page a slide, `turned`; no page ends among the four arrows, which begin the next one, and the caps
+  of the page they left widen to fill it, `width`; the page and its lit dot, `Paging`; the page kept through another width or
   other caps, `page(keeping:)`, and through a turn or a fold, `KeyRowPlace`; the cut caps fading while it moves, `moving`; `Pages`: the halves' row and F1 to F12 beside it, Keyboard the last cap of both, `FunctionLine`; VoiceOver's actions, `Copy`; pure,
   Mic and Camera (`Toggle`: Share Microphone and Share Camera, each while the Mac takes it from this device; Flip beside Camera,
   grey while that is off, `live`, so no tap changes the row) right after
   shift on every screen, before the arrows; in the halves' one line (`halves`) Keyboard stands still after what slides
-  (`Pinned`: every arrow in its first view, Spotlight first on the next page where there is no room); every cap has one name wherever it
+  (`Pinned`: every arrow in its first view from a row of 625 pt up, Spotlight first on the next page where there is no room); every cap has one name wherever it
   stands (`Cap`); a row is one ordered list of `Group`s, from which all else
   follows; `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
   `SlidingKeys`, `KeyRowSnap` and the dots under the row, `KeyRowDots`, in PortraitStreamScreen.swift draw it, the Settings

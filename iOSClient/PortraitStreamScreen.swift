@@ -1679,7 +1679,7 @@ private struct KeyboardToggleFrame: View {
 
 /// The phone's key row with Arrow Keys (#287, PR #315 by oyyblin) or Function Keys (#297) on: every cap in one row that
 /// slides sideways, as the thumbnails above it do, laid out by `PhoneKeyRow.Strip`: as many whole caps as fit at 44 pt or
-/// wider are a page, and it moves by whole pages (`SlidingKeys`). Its room is the row's 44 pt as before, so nothing else on
+/// wider are a page, but no page ends among the four arrows, and it moves by whole pages (`SlidingKeys`). Its room is the row's 44 pt as before, so nothing else on
 /// the screen moves (PhonePortraitLayout's `keys`). A cap goes down only once the scroll view has let the touch be a press, so
 /// a slide that starts on a cap should slide and send nothing; a quick tap has lifted by then, so its action is told before its
 /// press, and is one press all the same (HeldCap's `latePress`). VoiceOver:
@@ -1703,9 +1703,9 @@ private struct PhoneKeyStrip<Cap: View>: View {
                     under: under, dotsShift: dotsShift, start: Self.start(strip), holds: { strip.page(keeping: $0) }) { page, turn in
             let offered = strip.offered(page: page)
             HStack(spacing: strip.gap) {
-                ForEach(caps, id: \.self) { one in
+                ForEach(Array(caps.enumerated()), id: \.element) { index, one in
                     cap(one)
-                        .frame(width: strip.capWidth, height: height)
+                        .frame(width: strip.width(at: index), height: height)
                         .accessibilityFocused($focus, equals: one)
                         .accessibilityActions {
                             ForEach(offered, id: \.self) { group in

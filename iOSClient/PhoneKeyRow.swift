@@ -11,7 +11,10 @@ import CoreGraphics
 ///   zeroeth element in the list to whatever end is that can fit on the screen and then the next snap should be N +1 to 2N").
 ///   As many whole caps as fit at `minCapWidth` or wider fill the row, six at the least: that is a page, N caps. The next page
 ///   begins with the first cap that did not fit, and so on; the last may hold fewer, with empty room after them, so a cap is on
-///   one page alone, always in the same place. The row rests at a page's first cap and nowhere else (`stops`). One slide goes
+///   one page alone, always in the same place. The four arrows stay together (Noah, 2026-12-25: "I like your picks for keeping
+///   the arrows together"): where a page would end among them all four begin the next one, and the caps of the page they left
+///   widen to fill the row (`Strip.width`), so on a phone with Arrow Keys alone the first page is the six caps it has with it
+///   off. No other group is kept together. The row rests at a page's first cap and nowhere else (`stops`). One slide goes
 ///   one page (`turned`). While it moves the cut caps fade at the edges (`moving`), and a dot for each page under the row says
 ///   that there is more, and where (KeyRowDots, `Paging`). VoiceOver's actions on every cap take the row to each other group
 ///   (`Copy.show`). Until then it rested group by group: the arrows, or Spotlight alone, brought in beside what stood before
@@ -139,12 +142,14 @@ enum PhoneKeyRow {
         let gap: CGFloat
         let groups: [Group]
         let count: Int
-        /// The caps in view at rest, every one whole: the most that leave each at least `minCapWidth` wide, never fewer than
-        /// the six that name a key, all of them where they fit.
+        /// The caps of a page, every one whole: the most that leave each at least `minCapWidth` wide, never fewer than the six
+        /// that name a key, all of them where they fit. Fewer on the page the arrows left, and on the last.
         let whole: Int
-        /// Every cap's width: `whole` caps and the gaps between them fill the row.
+        /// A cap's width, `whole` of them and the gaps between them filling the row: every cap's but those of the page the arrows
+        /// left (`width`).
         let capWidth: CGFloat
-        /// The caps the row rests with at its leading edge, each page's first: 0, `whole`, twice that, to the last page's.
+        /// The caps the row rests with at its leading edge, each page's first: 0, then `whole` on from the one before, or the
+        /// first arrow where a page that long would end among the arrows.
         let stops: [Int]
 
         /// Every cap, in the row's order.
@@ -161,11 +166,33 @@ enum PhoneKeyRow {
             let fits = Int(((rowWidth + gap + 0.01) / (PhoneKeyRow.minCapWidth + gap)).rounded(.down))
             whole = max(1, min(count, most, max(least, fits)))
             capWidth = max(0, (rowWidth - CGFloat(whole - 1) * gap) / CGFloat(whole))
-            stops = Array(stride(from: 0, to: max(1, count), by: whole))
+            stops = Self.stops(groups, count: count, whole: whole)
         }
 
-        /// How far the row has slid when it rests at each of `stops`.
-        var rests: [CGFloat] { stops.map { CGFloat($0) * (capWidth + gap) } }
+        /// Each page's first cap: `whole` caps a page, but none ends among the four arrows. (A page shorter than the arrows, which
+        /// no row has, would run on through them.)
+        private static func stops(_ groups: [Group], count: Int, whole: Int) -> [Int] {
+            let arrow = groups.prefix { $0 != .arrows }.reduce(0) { $0 + $1.caps }     // the first one; `count` in a row without them
+            var stops = [0]
+            while let first = stops.last, first + whole < count {
+                let next = first + whole
+                let cut = arrow < next && next < arrow + PhoneKeyRow.arrows
+                stops.append(cut && arrow > first ? arrow : next)
+            }
+            return stops
+        }
+
+        /// The width of the cap at `index`: `capWidth`, or on the page the arrows left as much as fills the row with the caps that
+        /// stayed. The last page keeps its empty room, and `capWidth`.
+        func width(at index: Int) -> CGFloat {
+            let page = page(at: index)
+            guard stops.indices.contains(page + 1) else { return capWidth }
+            let caps = CGFloat(stops[page + 1] - stops[page])
+            return max(0, (rowWidth - (caps - 1) * gap) / caps)
+        }
+
+        /// How far the row has slid when it rests at each of `stops`: every page fills the row, but the last.
+        var rests: [CGFloat] { stops.indices.map { CGFloat($0) * (rowWidth + gap) } }
         /// Every page end to end, the last as wide as the others whatever it holds: its empty room is part of what slides.
         var content: CGFloat { CGFloat(stops.count) * (rowWidth + gap) - gap }
         /// How far the row slides from its start (0): to its last page.
@@ -174,7 +201,7 @@ enum PhoneKeyRow {
         var firsts: [Cap] { let caps = caps; return stops.map { caps[$0] } }
 
         /// The page that has the cap at `index`.
-        func page(at index: Int) -> Int { min(max(0, index / whole), stops.count - 1) }
+        func page(at index: Int) -> Int { stops.lastIndex { $0 <= index } ?? 0 }
 
         /// The page with `key`, the cap that was first on screen, once the row is another: another width, other groups. With
         /// `key` not in this row, the next cap after it in the one order (`order`) that is, else the last one before it.
@@ -210,7 +237,9 @@ enum PhoneKeyRow {
 
     /// The halves' row with a toggle in it: `strip`, which slides, and Keyboard after it, which does not, all as wide. A gap apart
     /// while each is `minCapWidth` wide, else closer, `leastGap` at the least. In view at rest: every cap but F1 to F12 where each
-    /// is `narrow` wide or wider so; else those to the last arrow, Spotlight first on the next page; else twelve (an iPad window's narrowest).
+    /// is `narrow` wide or wider so; else those to the last arrow, Spotlight first on the next page; else twelve (an iPad window's narrowest;
+    /// with all three toggles the twelfth is ↑, so the arrows begin the next page there, as on a phone, and the nine before them
+    /// widen beside Keyboard, which keeps its width).
     /// On the Duo's inner display: esc to shift, Mic, Camera, Flip, the four arrows and Keyboard, 41.1 pt each, 5 apart. Twelve at
     /// 44 pt would leave → alone out of sight.
     struct Pinned: Equatable {

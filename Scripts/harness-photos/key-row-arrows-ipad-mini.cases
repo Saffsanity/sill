@@ -1,0 +1,12 @@
+# The four arrows together in the key row's pages (PhoneKeyRow.Pinned, 2026-12-25) on the agents' iPad mini, iOS 27.3, every page.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-arrows-ipad-mini.cases --device ipad-mini --sheet
+# The whole screen, unchanged: its own row, F1 to F12's page, everything on.
+up-own                -SillLayout device -SillActive desktop
+up-functions-1        -SillLayout device -SillActive desktop -Sill.functionKeys 1
+up-functions-2        -SillLayout device -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll 2
+up-all-1              -SillLayout device -SillActive desktop -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle
+up-all-2              -SillLayout device -SillActive desktop -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 2
+# A window 600 pt wide with everything on: esc to Flip, wider than Keyboard beside them; the arrows, Spotlight and F1 to F7; the rest.
+window-all-1          -SillLayout 600x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle
+window-all-2          -SillLayout 600x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 2
+window-all-3          -SillLayout 600x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 3
