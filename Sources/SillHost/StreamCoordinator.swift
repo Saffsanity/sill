@@ -257,6 +257,7 @@ package final class StreamCoordinator {
             pointer.setGeometry(pointerGeometry(), fps: fps)   // also on a restart of the same source
             menuTargetChanged()                     // the menus' app follows the source (only for devices that asked)
             audioFollow()                           // and the sound (the same app keeps its stream)
+            if active != oldValue { titleBarLetsGo() }
             nativeTouch.sourceChanged()             // fingers that were on the picture before are taken back
             pushNativeTouch()                       // and the touchscreen follows to the display shown
         }
@@ -799,6 +800,28 @@ package final class StreamCoordinator {
     private var nativeTouchLock: LockPolicy.Reading = .unlocked
     /// The devices with a finger down as a finger, and where a touch that may be a tap landed.
     private var touching: [ObjectIdentifier: (at: CFAbsoluteTime, x: Double, y: Double, one: Bool)] = [:]
+    /// A finger that landed at a window's top (NativeTouchTitleBar), by its device, until it leaves. `stroke`: with the hidden
+    /// choice `click`, which delivers it; else it is on the touchscreen as any other.
+    private struct TitleBarTouch {
+        var window: NativeTouchTitleBar.Window
+        var depth: Double
+        var place: CGPoint
+        var choice: NativeTouchTitleBar.Choice
+        /// One of the window's own buttons, which stays a touch: looked up with `Way.click` alone.
+        var on: NativeTouchTitleBar.On
+        /// The left button of a mouse at the Mac was down as it landed.
+        var mouseHeld: Bool
+        var stroke: TitleBarStroke?
+    }
+    private var titleBarTouches: [ObjectIdentifier: TitleBarTouch] = [:]
+    /// The last tap at a window's top that went as a touch, until its cure is done (`cureGhost`).
+    private var ghostOwed: (touch: TitleBarTouch, device: ObjectIdentifier)?
+    /// Devices whose fingers were down as the lock changed: no title bar's until they have all left.
+    private var staleFingers: Set<ObjectIdentifier> = []
+    private var titleBarSaid: NativeTouchTitleBar.Choice?
+    /// TEST ONLY: SILL_TEST_TITLE_BAR (NativeTouchSettings.testTitleBar).
+    private let testTitleBar: NativeTouchTitleBar.Choice?
+    private let testTitleLights: [NativeTouchTitleBar.Light: CGRect]?
     /// The devices whose hello says they send their controllers and read the Mac's answer (Hello.gamepads).
     private var padTakers = Set<ObjectIdentifier>()
     /// TEST ONLY (a test host): SILL_TEST_SYNC_FLAT=1, the list says `sync` 1 and every round is the top level alone, as
@@ -967,11 +990,14 @@ package final class StreamCoordinator {
         let padHook = PadHub.testHook(synthetic: synthetic, environment: env)
         let touchHook = NativeTouchHub.testHook(synthetic: synthetic, environment: env)
         nativeTouch = NativeTouchHub(synthetic: synthetic, testHook: touchHook.value)
+        let titleBarHook = NativeTouchSettings.testTitleBar(synthetic: synthetic, environment: env)
+        testTitleBar = titleBarHook.choice
+        testTitleLights = titleBarHook.lights
         let focusHook = TextFocusTestApp.read(synthetic: synthetic, picture: Self.testPatternRect, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
                          guardHook.line, cameraHook.line, penClock.line, micHook.line, cable.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
-            + [padHook.line, touchHook.line, focusHook.line].compactMap { $0 }
+            + [padHook.line, touchHook.line, titleBarHook.line, focusHook.line].compactMap { $0 }
         status = HostStatus()
         isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
         let keptTest = isSillApp ? UserDefaults.standard.data(forKey: ConnectionTestNote.key).flatMap { Wire.decode(ConnectionTestNote.self, from: $0) } : nil     // as it was cleaned
@@ -1272,7 +1298,9 @@ package final class StreamCoordinator {
                 self.routes[id] = nil
                 self.lastPairingWanted[id] = nil
                 self.connections[id] = nil
+                self.titleBarLetsGo(id)
                 self.touching[id] = nil
+                self.staleFingers.remove(id)
                 self.nativeTouch.gone(id)
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
@@ -2784,7 +2812,7 @@ package final class StreamCoordinator {
             } else if let pen, injector.penStillGoes(pen) {
                 deliver(pen: pen, in: .null, from: sender)
             } else if message.kind == .input || message.kind == .gesture || message.kind == .pen || message.kind == .touches {
-                if message.kind == .touches { nativeTouch.gone(sender) }      // its fingers are taken back
+                if message.kind == .touches { titleBarLetsGo(sender); nativeTouch.gone(sender) }      // its fingers are taken back
                 Stats.shared.bump("in.revoked")
             }
             return
@@ -5263,7 +5291,7 @@ package final class StreamCoordinator {
 
     /// The on-screen layer-0 window under `point` (any point when nil, i.e. the frontmost normal
     /// window on screen) and its owner, or nil when unknown.
-    private static func topmostWindow(at point: CGPoint?) -> (id: CGWindowID, pid: pid_t)? {
+    private static func topmostWindow(at point: CGPoint?) -> NativeTouchTitleBar.Window? {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
         for info in list {   // front to back
             guard (info[kCGWindowLayer as String] as? Int) == 0,
@@ -5273,7 +5301,7 @@ package final class StreamCoordinator {
                   let id = info[kCGWindowNumber as String] as? CGWindowID,
                   let pid = info[kCGWindowOwnerPID as String] as? pid_t else { continue }
             if let point, !rect.contains(point) { continue }
-            return (id, pid)
+            return .init(id: id, pid: pid, app: info[kCGWindowOwnerName as String] as? String ?? "", frame: rect)
         }
         return nil
     }
@@ -9233,7 +9261,11 @@ package final class StreamCoordinator {
             || (isSillApp && NativeTouchPolicy.offered(on: target.nativeTouch, macOS: (v.majorVersion, v.minorVersion), entitled: nativeTouch.canMake))
         guard on || nativeTouchSaid != nil else { return }
         // A lock, an unlock, another user: the touches were taken back, so what lifts after it is no tap of ours.
-        if lockReading != nativeTouchLock || lockReading == .offConsole { touching = [:] }
+        if lockReading != nativeTouchLock || lockReading == .offConsole {
+            titleBarLetsGo()
+            staleFingers.formUnion(touching.keys)
+            touching = [:]
+        }
         nativeTouchLock = lockReading
         nativeTouch.update(NativeTouchPolicy.Mac(on: on, macOS: synthetic ? NativeTouchPolicy.macOS : (v.majorVersion, v.minorVersion),
                                                  entitled: nativeTouch.canMake, accessibility: synthetic || AXIsProcessTrusted(),
@@ -9241,7 +9273,7 @@ package final class StreamCoordinator {
         nativeTouch.keep(Set(connections.keys))
         nativeTouch.update(shown: active != .none && !placeholderStreams, target: on ? nativeTouchTarget() : nil)
         if on, nativeTouchSaid == nil { nativeTouchSaid = NativeTouch.not }
-        if !on { nativeTouchSaid = nil; broadcastList() }
+        if !on { titleBarLetsGo(); nativeTouchSaid = nil; broadcastList() }
     }
 
     /// The streamed source's rectangle, as for every input; a test host's is its test pattern's.
@@ -9282,10 +9314,16 @@ package final class StreamCoordinator {
     private func tookTouches(_ frame: TouchFrame, from connection: NWConnection, reading: LockPolicy.Reading) {
         let id = ObjectIdentifier(connection)
         guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { Stats.shared.bump("touch.refused"); return }
-        if let on = frame.on { nativeTouch.asks(on, id) }
+        if let on = frame.on {
+            if !on { titleBarLetsGo(id) }
+            nativeTouch.asks(on, id)
+        }
         guard let fingers = frame.touches else { return }
         let now = CFAbsoluteTimeGetCurrent()
         let first = fingers.first { $0.end == nil }
+        defer { if first == nil { staleFingers.remove(id) } }
+        if titleBarTouches[id]?.stroke != nil, titleBarTook(fingers, from: id, at: now, connection, reading: reading) { return }
+        var top: (choice: NativeTouchTitleBar.Choice, at: CGPoint)?      // a finger alone, which may have landed at a window's top
         if let f = first, touching[id] == nil {
             touching[id] = (now, f.x, f.y, fingers.count == 1)
             let press = InputEvent.pointer(.leftDown, x: f.x, y: f.y)
@@ -9299,8 +9337,15 @@ package final class StreamCoordinator {
                 gestureChords.input(Self.gestureInput(press))
                 let covered = !synthetic && anotherAppCovers(press)
                 if !synthetic { raiseIfInteracting(press) }
-                if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
                 nativeLift += 1         // a move still waiting for an earlier lift is not made under this finger
+                let choice = titleBarChoice()
+                let away = covered || landsElsewhere()
+                if !away, fingers.count == 1, !lockReading.locked, !staleFingers.contains(id), let rect = nativeTouchRect(), !rect.isNull {
+                    top = (choice, InputLanding.point(x: f.x, y: f.y, in: rect, displayScale: streamDisplayScale))
+                    // As a click it waits for a window on its way forward, as Direct Touch's does (`deliver`).
+                    if choice.way == .click, titleBarLanded(choice, at: top?.at ?? .zero, from: id, stroke: TitleBarStroke(f, at: now)) { return }
+                }
+                if away || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id); top = nil; titleBarTouches[id] = nil }
             }
         } else if let f = first {
             if fingers.count > 1 { touching[id]?.one = false }
@@ -9309,13 +9354,195 @@ package final class StreamCoordinator {
             let last = fingers.first
             _ = displayWake.pass(.pointer(.leftUp, x: last?.x ?? was.x, y: last?.y ?? was.y), from: id, at: now, asleep: { false })
             pointerFollowsFinger(x: last?.x ?? was.x, y: last?.y ?? was.y, from: id)        // a moment later
+            let tap = last?.end == TouchFrame.Finger.up && was.one && now - was.at < 0.5 && hypot((last?.x ?? was.x) - was.x, (last?.y ?? was.y) - was.y) < 0.02
+            let title = titleBarTouches.removeValue(forKey: id)
+            defer { titleBarLeft(title, was: tap ? .tap : .touch, lifted: was.one && last?.end == TouchFrame.Finger.up, from: id) }
             // A tap, for Keyboard for Text Fields, which asks where a device clicked.
-            if let last, last.end == TouchFrame.Finger.up, was.one, now - was.at < 0.5, hypot(last.x - was.x, last.y - was.y) < 0.02, let rect = nativeTouchRect() {
+            if tap, let last, let rect = nativeTouchRect() {
                 for action in [PointerAction.leftDown, .leftUp] { textFocusInput(.pointer(action, x: last.x, y: last.y), in: rect, from: id) }
                 desktopInputMayActivate(.pointer(.leftDown, x: last.x, y: last.y))
             }
         }
         nativeTouch.took(fingers, from: id, in: nativeTouchRect() ?? .null)
+        // Looked up once the finger is on its way: a touch waits for nothing.
+        if let top, top.choice.way == .touch { _ = titleBarLanded(top.choice, at: top.at, from: id, stroke: nil) }
+    }
+
+    // MARK: A finger at a window's top (NativeTouchTitleBar; docs/steps/2026-12-26-native-touch-ghost.md)
+
+    /// The hidden choices now, said in the log when they change.
+    private func titleBarChoice() -> NativeTouchTitleBar.Choice {
+        let choice = testTitleBar ?? NativeTouchSettings.titleBar
+        if choice != titleBarSaid { titleBarSaid = choice; print(choice.line) }
+        return choice
+    }
+
+    /// Notes a finger that landed alone at the top of the window under it; whether it goes as a click. On one of the window's
+    /// own buttons it never does. A test host's window is its test pattern.
+    private func titleBarLanded(_ choice: NativeTouchTitleBar.Choice, at place: CGPoint, from id: ObjectIdentifier, stroke: TitleBarStroke?) -> Bool {
+        guard let window = synthetic ? .init(id: 1, pid: 0, app: "Test App", frame: Self.testPatternRect) : Self.topmostWindow(at: place),
+              let depth = NativeTouchTitleBar.depth(place, in: window.frame, points: choice.points) else { return false }
+        let on = choice.way == .touch ? .nothing : NativeTouchTitleBar.on(place, in: window.frame) { synthetic ? testTitleLights : WindowLights.read(window, at: place) }
+        let clicks = NativeTouchTitleBar.clicks(choice.way, on: on)
+        titleBarTouches[id] = TitleBarTouch(window: window, depth: depth, place: place, choice: choice, on: on,
+                                            mouseHeld: !synthetic && CGEventSource.buttonState(.hidSystemState, button: .left), stroke: clicks ? stroke : nil)
+        return clicks
+    }
+
+    /// The next message of a finger that goes as a click (`Way.click`). False where the fingers go on as touches, or are
+    /// barred, which the rest of `tookTouches` then sees to.
+    private func titleBarTook(_ fingers: [TouchFrame.Finger], from id: ObjectIdentifier, at now: CFAbsoluteTime, _ connection: NWConnection,
+                              reading: LockPolicy.Reading) -> Bool {
+        guard var title = titleBarTouches[id], var stroke = title.stroke else { return false }
+        guard let rect = nativeTouchRect(), !rect.isNull else { titleBarLetsGo(id); return false }
+        let panel = viewports[id].map { CGSize(width: $0.width, height: $0.height) }
+        let (events, next) = stroke.took(fingers, at: now, picture: rect.size, slop: TitleBarStroke.slopOnMac(picture: rect.size, panel: panel))
+        title.stroke = stroke
+        titleBarTouches[id] = title
+        let about = "\(NativeTouchTitleBar.whole(title.depth)) pt under \(title.window.app)'s top"
+        if !events.isEmpty { pointer.inputArrived(from: id, movesPointer: true) }      // its device moves the pointer, as with kind 8
+        for event in events {
+            deliver(event, in: rect, from: id)
+            textFocusInput(event, in: rect, from: id)
+            desktopInputMayActivate(event)
+        }
+        switch next {
+        case .goesOn:
+            if let f = fingers.first(where: { $0.end == nil }) { deviceActive(.message(.input, .pointer(.move, x: f.x, y: f.y)), connection, reading: reading) }
+            return true
+        case .over(let was):
+            titleBarTouches[id] = nil
+            touching[id] = nil
+            nativeLift += 1
+            let last = fingers.first
+            _ = displayWake.pass(.pointer(.leftUp, x: last?.x ?? 0, y: last?.y ?? 0), from: id, at: now, asleep: { false })
+            if let was {
+                Stats.shared.bump("touch.titleClick")
+                print(NativeTouchTitleBar.went(was, depth: title.depth, app: title.window.app, on: title.on))
+            }
+            titleBarLeft(title, was: was ?? .touch, lifted: was != nil, from: id)
+            return true
+        case .touches, .barred:
+            titleBarTouches[id] = nil
+            touching[id]?.one = false
+            if next == .barred {
+                nativeTouch.bar(id)
+                Stats.shared.bump("touch.titleClick")
+                print("Native Touch: a finger \(about) went as a drag, which a second finger ended.")
+            }
+            return false
+        }
+    }
+
+    /// Whatever ends a finger that goes as a click under it: a drag's button up, and the finger none until it has left.
+    /// `only`: one device's; nil: every one's.
+    private func titleBarLetsGo(_ only: ObjectIdentifier? = nil) {
+        for id in Array(titleBarTouches.keys) where only == nil || only == id {
+            guard var title = titleBarTouches.removeValue(forKey: id), title.stroke != nil else { continue }
+            for event in title.stroke?.letGo() ?? [] { deliver(event, in: .null, from: id) }
+            touching[id]?.one = false
+            nativeTouch.bar(id)
+        }
+        if only == nil || ghostOwed?.device == only { ghostOwed = nil }
+    }
+
+    /// A touch is over (`title`: it had landed at a window's top): `NativeTouchTitleBar.after` later, one line of what macOS
+    /// says then, for a later build that is to see a window drag with no finger by itself; and the cure, if one is chosen,
+    /// once no finger is down.
+    private func titleBarLeft(_ title: TitleBarTouch?, was: NativeTouchTitleBar.Was, lifted: Bool, from id: ObjectIdentifier) {
+        let said = lifted ? title : nil
+        if let said, was == .tap, said.choice.cure != .off { ghostOwed = (said, id) }
+        guard said != nil || ghostOwed != nil else { return }
+        let lift = nativeLift
+        Task { @MainActor [weak self] in
+            let before = said.flatMap { self?.frame(of: $0.window) }      // the lift itself is on its way first
+            try? await Task.sleep(nanoseconds: UInt64(NativeTouchTitleBar.after * 1_000_000_000))
+            guard let self else { return }
+            if let said {
+                print(NativeTouchTitleBar.line(was, depth: said.depth, app: said.window.app, on: said.on, buttons: self.buttonsDown(), before: before, now: self.frame(of: said.window)))
+            }
+            guard let owed = self.ghostOwed, self.nativeLift == lift, self.touching.isEmpty else { return }      // the next lift does it
+            self.ghostOwed = nil
+            await self.cureGhost(owed.touch, from: owed.device)
+        }
+    }
+
+    /// `window`'s frame now, or nil where it is on no screen. A test host's is its test pattern's.
+    private func frame(of window: NativeTouchTitleBar.Window) -> CGRect? {
+        if synthetic { return window.frame }
+        guard let info = (CGWindowListCopyWindowInfo([.optionIncludingWindow], window.id) as? [[String: Any]])?.first,
+              info[kCGWindowIsOnscreen as String] as? Bool == true, let b = info[kCGWindowBounds as String] as? NSDictionary else { return nil }
+        return CGRect(dictionaryRepresentation: b as CFDictionary)
+    }
+
+    /// The mouse buttons macOS says are down, read three ways, none of which asks for a permission. A test host reads nothing.
+    private func buttonsDown() -> NativeTouchTitleBar.Buttons {
+        guard !synthetic else { return .init() }
+        func down(_ state: CGEventSourceStateID) -> Set<Int> {
+            Set([CGMouseButton.left, .right, .center].filter { CGEventSource.buttonState(state, button: $0) }.map { Int($0.rawValue) })
+        }
+        let mask = NSEvent.pressedMouseButtons
+        return .init(session: down(.combinedSessionState), hid: down(.hidSystemState), appKit: Set((0..<8).filter { mask & (1 << $0) != 0 }))
+    }
+
+    /// The hidden choice SillNativeTouchGhostCure, after a tap at a window's top that went as a touch, whether macOS began a
+    /// window drag or not: nothing yet tells. Never while this Mac is locked, or a button is held.
+    private func cureGhost(_ title: TitleBarTouch, from id: ObjectIdentifier) async {
+        let about = "\(NativeTouchTitleBar.whole(title.depth)) pt under \(title.window.app)'s top"
+        func not(_ why: String) {
+            Stats.shared.bump("touch.ghostNot")
+            print("Native Touch: nothing done after the tap \(about): \(why).")
+        }
+        guard !lockReading.locked else { return not("this Mac is locked") }
+        guard !title.mouseHeld else { return not("a mouse button was held at the Mac") }
+        guard heldInput.isEmpty, CFAbsoluteTimeGetCurrent() >= holdUntil, !injector.isUpOfSomethingDown(.pointer(.leftUp, x: 0, y: 0)) else { return not("a device's input is under way") }
+        switch title.choice.cure {
+        case .off: return
+        case .click:
+            var display = Self.testPatternRect
+            let spot: NativeTouchTitleBar.Spot
+            if synthetic {
+                spot = NativeTouchTitleBar.spot(bar: CGRect(x: 0, y: 0, width: 1512, height: 33), menus: [CGRect(x: 10, y: 0, width: 338, height: 33)], notch: nil, menuOpen: false)
+            } else {
+                var on: CGDirectDisplayID = 0, count: UInt32 = 0
+                guard CGGetDisplaysWithPoint(title.place, 1, &on, &count) == .success, count == 1 else { return not("the tap was on no display") }
+                guard let front = Self.activePID(trustAppKit: appKitLoop) else { return not("no app is in front") }
+                display = CGDisplayBounds(on)
+                spot = await EmptyMenuBar.find(on: display, notch: EmptyMenuBar.notch(on: display), front: front)
+            }
+            // The look at the menu bar took a moment: what came meanwhile comes first.
+            guard touching.isEmpty else { if ghostOwed == nil { ghostOwed = (title, id) }; return }
+            guard !lockReading.locked, connections[id] != nil else { return not("this Mac is locked, or the device left") }
+            guard case .at(let p) = spot else {
+                if case .none(let why) = spot { not("no empty place in the menu bar is sure (\(why))") }
+                return
+            }
+            let pointerWas = synthetic ? nil : CGEvent(source: nil)?.location
+            let x = Double((p.x - display.minX) / display.width), y = Double((p.y - display.minY) / display.height)
+            pointer.inputArrived(from: id, movesPointer: true)
+            for action in [PointerAction.leftDown, .leftUp] { injector.apply(.pointer(action, x: x, y: y), in: display, from: id) }
+            Stats.shared.bump("touch.ghostClick")
+            print("Native Touch: a click in the menu bar at \(Int(p.x)),\(Int(p.y)) after the tap \(about).")
+            guard let pointerWas else { return }
+            try? await Task.sleep(nanoseconds: UInt64(NativeTouchTitleBar.pause * 1_000_000_000))
+            guard touching.isEmpty else { return }
+            pointer.sillMoved()
+            CGWarpMouseCursorPosition(pointerWas)
+        case .activate:
+            if synthetic {
+                Stats.shared.bump("touch.ghostActivate")
+                print("Test touch: would make Finder active, then \(title.window.app) again")
+                return
+            }
+            let apps = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated && !$0.isHidden }
+            let finder = apps.first { $0.bundleIdentifier == "com.apple.finder" }?.processIdentifier
+            guard let other = NativeTouchTitleBar.other(than: title.window.pid, finder: finder, running: apps.map(\.processIdentifier)) else { return not("no other app is open") }
+            guard activate(pid: other) else { return not("the other app does not answer") }
+            try? await Task.sleep(nanoseconds: UInt64(NativeTouchTitleBar.pause * 1_000_000_000))
+            _ = activate(pid: title.window.pid)
+            Stats.shared.bump("touch.ghostActivate")
+            print("Native Touch: \(apps.first { $0.processIdentifier == other }?.localizedName ?? "another app") made active and \(title.window.app) again after the tap \(about).")
+        }
     }
 
     /// Whether, and how, the Mac's pointer goes where the last finger lifted. A touchscreen's touches leave the pointer where
