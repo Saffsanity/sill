@@ -8,7 +8,10 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/PhoneKeyRow.swift")
 LAYOUT = os.path.join(ROOT, "iOSClient/PhonePortraitLayout.swift")
 orig = open(SRC).read()
-STOPS = "stops = Array(stride(from: 0, to: max(1, count), by: whole))"
+STOPS = "stops = Self.stops(groups, count: count, whole: whole)"
+CUT = "let cut = arrow < next && next < arrow + PhoneKeyRow.arrows"
+WIDTH = "guard stops.indices.contains(page + 1) else { return capWidth }"
+PAGE = "stops.lastIndex { $0 <= index } ?? 0"
 FITS = "let fits = Int(((rowWidth + gap + 0.01) / (PhoneKeyRow.minCapWidth + gap)).rounded(.down))"
 TURNS = "return (to - rests[here]) / (rests[next] - rests[here]) >= turn ? next : here"
 FLICKS = "return min(max(0, here + (carry > 0 ? 1 : -1)), rests.count - 1)"
@@ -49,9 +52,26 @@ MUTANTS = [
     ("M25 a page more than there are caps for", STOPS, "stops = Array(stride(from: 0, through: max(1, count), by: whole))"),
     ("M26 no page after the first", STOPS, "stops = [0]"),
     ("M27 tab first on the second page, as Noah found it", STOPS, "stops = [0] + (count > whole ? [1] : []) + stride(from: whole, to: max(1, count), by: whole)"),
-    ("M28 the rests without the gaps", "stops.map { CGFloat($0) * (capWidth + gap) }", "stops.map { CGFloat($0) * capWidth }"),
+    ("M28 the rests without the gaps", "stops.indices.map { CGFloat($0) * (rowWidth + gap) }", "stops.indices.map { CGFloat($0) * rowWidth }"),
     ("M29 the content without the last page's empty room", "CGFloat(stops.count) * (rowWidth + gap) - gap }", "CGFloat(count) * (capWidth + gap) - gap }"),
     ("M30 it slides a gap past its last page", "CGFloat(stops.count) * (rowWidth + gap) - gap }", "CGFloat(stops.count) * (rowWidth + gap) }"),
+    # K14 the arrows together.
+    ("M86 the arrows cut, as before", STOPS, "stops = Array(stride(from: 0, to: max(1, count), by: whole))"),
+    ("M87 cut after the first arrow", CUT, "let cut = arrow + 1 < next && next < arrow + PhoneKeyRow.arrows"),
+    ("M88 cut before the last arrow", CUT, "let cut = arrow < next && next < arrow + PhoneKeyRow.arrows - 1"),
+    ("M89 moved with nothing cut, a full page's end after the last", CUT, "let cut = arrow < next && next <= arrow + PhoneKeyRow.arrows"),
+    ("M90 the arrows always first on a page", CUT, "let cut = arrow < next"),
+    ("M91 the last two arrows alone move", "stops.append(cut && arrow > first ? arrow : next)", "stops.append(cut && arrow > first ? arrow + 2 : next)"),
+    ("M92 the cap before them moves too", "stops.append(cut && arrow > first ? arrow : next)", "stops.append(cut && arrow > first ? arrow - 1 : next)"),
+    ("M93 Mic, Camera and Flip kept together, not the arrows", "groups.prefix { $0 != .arrows }", "groups.prefix { if case .toggles = $0 { return false } else { return true } }"),
+    ("M94 F1 to F4 kept together, not the arrows", "groups.prefix { $0 != .arrows }", "groups.prefix { $0 != .functions }"),
+    ("M95 a page after them as if they had not moved", "stops.append(cut && arrow > first ? arrow : next)", "stops.append(next); if cut && arrow > first { stops[stops.count - 1] = arrow; stops.append(next + whole) }"),
+    ("M96 empty room on the page they left", "return max(0, (rowWidth - (caps - 1) * gap) / caps)", "return capWidth"),
+    ("M97 the last page filled too", WIDTH, "guard stops.indices.contains(page + 1) else { let caps = CGFloat(count - stops[page]); return max(0, (rowWidth - (caps - 1) * gap) / caps) }"),
+    ("M98 the first page alone filled", WIDTH, "guard page == 0, stops.count > 1 else { return capWidth }"),
+    ("M99 every page as wide as the first page's caps", "let caps = CGFloat(stops[page + 1] - stops[page])", "let caps = CGFloat(stops[1] - stops[0])"),
+    ("M100 a gap too many on the page they left", "return max(0, (rowWidth - (caps - 1) * gap) / caps)", "return max(0, (rowWidth - caps * gap) / caps)"),
+    ("M101 the rests by a cap's width, not a page's", "stops.indices.map { CGFloat($0) * (rowWidth + gap) }", "stops.map { CGFloat($0) * (capWidth + gap) }"),
     # K5 how a slide ends.
     ("M31 half of the way turns the page", "static let turn: CGFloat = 1.0 / 3", "static let turn: CGFloat = 1.0 / 2"),
     ("M32 a hard flick to the end", FLICKS, "return abs(carry) > 1_000 ? (carry > 0 ? rests.count - 1 : 0) : min(max(0, here + (carry > 0 ? 1 : -1)), rests.count - 1)"),
@@ -84,8 +104,8 @@ MUTANTS = [
     ("M42h a new width: the first page", "if let index = caps.firstIndex(of: one) { return page(at: index) }", "if caps.contains(one) { return 0 }"),
     ("M42i a cap gone: the one before it", "Array(all[old...]) + all[..<old].reversed()", "[key] + all[..<old].reversed() + Array(all[old...])"),
     ("M42j a cap gone: the first page", "Array(all[old...]) + all[..<old].reversed()", "[key]"),
-    ("M42k the page after a cap's", "min(max(0, index / whole), stops.count - 1)", "min(max(0, (index + 1) / whole), stops.count - 1)"),
-    ("M42l past the last page", "min(max(0, index / whole), stops.count - 1)", "max(0, index / whole)"),
+    ("M42k the page after a cap's", PAGE, "stops.lastIndex { $0 <= index + 1 } ?? 0"),
+    ("M42l pages counted by whole ones", PAGE, "min(max(0, index / whole), stops.count - 1)"),
     ("M42m right to left as left to right", "rightToLeft ? content - rowWidth - x : x", "x"),
     ("M42n right to left a row off", "rightToLeft ? content - rowWidth - x : x", "rightToLeft ? content - x : x"),
     ("M42o F1 to F12 on the halves' first page", "if case .function = cap { return 1 } else { return 0 }", "return 0"),
