@@ -17,6 +17,9 @@
 #     --names on|off                   the contributors' handles and the sponsors' names on screen (on)
 #     --credits merged|site            who is in the thanks: authors of merged pull requests, or everyone the site lists (merged)
 #     --without a,b                    names to leave out, for anybody who asked
+#     --ending blue|plain|both         the last seconds: blue, the year's windows and "More coming soon." (Sill-100-days-4K.mp4);
+#                                      plain, "Much more to come in 2027." as in the fourth cut (Sill-100-days-plain-4K.mp4);
+#                                      or both, which draws only the last pieces twice (both)
 #     --out DIR      where the finished files go   (~/Downloads/sill-handoff/video-100-days)
 #     --work DIR     where the pieces are kept     (~/Downloads/sill-handoff/next/video-100-days-2/work)
 #     --repo DIR     a clone of Saffsanity/sill    (~/Downloads/sill)
@@ -34,10 +37,10 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 HAND=$HOME/Downloads/sill-handoff
 OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days-2/work REPO=$HOME/Downloads/sill
-STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH=
+STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both
 while [ $# -gt 0 ]; do
   case $1 in
-    --stats) STATS=$2; shift ;; --days) DAYS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;;
+    --stats) STATS=$2; shift ;; --days) DAYS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;; --ending) ENDING=$2; shift ;;
     --supporters) SUPPORTERS=$2; shift ;; --sponsors) SPONSORS=$2; shift ;;
     --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
     --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;; --fresh) FRESH=1 ;;
@@ -47,6 +50,7 @@ while [ $# -gt 0 ]; do
 done
 case $STATS in windows|apps|keys|none) ;; *) echo "--stats is windows, apps, keys or none" >&2; exit 2 ;; esac
 case $DAYS in glow|frame|light) ;; *) echo "--days is glow, frame or light" >&2; exit 2 ;; esac
+case $ENDING in blue|plain) ENDINGS=$ENDING ;; both) ENDINGS="blue plain" ;; *) echo "--ending is blue, plain or both" >&2; exit 2 ;; esac
 case $SUPPORTERS in *[!0-9]*) echo "--supporters is a number" >&2; exit 2 ;; esac
 JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
 NAME=Sill-100-days
@@ -94,52 +98,58 @@ if [ -n "$OFFLINE" ] && [ -f "$WORK/facts.json" ]; then say "facts: as read befo
 fi
 echo "$CHOICES" > "$WORK/unfinished"
 cp "$WORK/FACTS.md" "$OUT/FACTS.md"; cp "$WORK/facts.json" "$OUT/facts.json"
-host words                                   # before anything is drawn: can every line be read, and does nothing overlap?
+for e in $ENDINGS; do host words --ending "$e"; done    # before anything is drawn: can every line be read, and does nothing overlap?
 
 # 2. The sound.
-(cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$WORK/score.wav" "$WORK/score.txt" "$STATS" "$NAMES" "$WITHOUT" "$CREDITS")
-cp "$WORK/score.txt" "$OUT/SOUND.txt"
+for e in $ENDINGS; do (cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$WORK/score-$e.wav" "$WORK/score-$e.txt" "$STATS" "$NAMES" "$WITHOUT" "$CREDITS" "$e"); done
+cp "$WORK/score-${ENDINGS%% *}.txt" "$OUT/SOUND.txt"
 
 # 3. The picture, in pieces of five seconds.
-FRAMES=$(host about | sed -E 's/.*"frames":([0-9]+).*/\1/')
+SHARED=$(host about | sed -E 's/.*"tease":([0-9.]+).*/\1/' | awk '{print int($1 * 60)}')    # up to this frame the endings are one film, and so are their pieces
 KEY=$(cat "$HERE"/{film,devices,marks,party,host}.js "$HERE/wall.metal" "$HERE/words.json" "$WORK/facts.json" | cat - <(echo "$STATS $DAYS $NAMES $CREDITS $WITHOUT") | shasum | cut -c1-12)
-piece() { # scale megabits first last file
+piece() { # scale megabits first last file ending
   [ -s "$5" ] && return 0
   quiet || return 1; local t=$5.part.mp4; rm -f "$t"
-  taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$t" --from "$3" --to "$4" --scale "$1" --rate "$2" "${FILM[@]}" > "$5.log" 2>&1 \
+  taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$t" --from "$3" --to "$4" --scale "$1" --rate "$2" "${FILM[@]}" --ending "$6" > "$5.log" 2>&1 \
     && mv "$t" "$5" || { echo "piece $3 to $4 failed:" >&2; tail -5 "$5.log" >&2; return 1; }
 }
-film() { # scale megabits file
-  local dir=$WORK/pieces/$KEY-x$1 list=() i n=0 pids=() t0=$SECONDS; mkdir -p "$dir"
-  for ((i = 0; i < FRAMES; i += 300)); do local last=$((i + 300)); [ $last -gt "$FRAMES" ] && last=$FRAMES; list+=("$dir/$(printf %05d $i).mp4"); done
-  say "drawing $FRAMES frames at $((1080 * $1))p in ${#list[@]} pieces"
+film() { # scale megabits file ending
+  local dir=$WORK/pieces/$KEY-x$1 list=() i n=0 pids=() t0=$SECONDS FRAMES; mkdir -p "$dir"; FRAMES=$(host about --ending "$4" | sed -E 's/.*"frames":([0-9]+).*/\1/')
+  name() { local last=$(($1 + 300)); [ $last -gt "$SHARED" ] && echo "$dir/$(printf %05d "$1")-$2.mp4" || echo "$dir/$(printf %05d "$1").mp4"; }
+  for ((i = 0; i < FRAMES; i += 300)); do list+=("$(name "$i" "$4")"); done
+  say "drawing $FRAMES frames at $((1080 * $1))p in ${#list[@]} pieces, the $4 ending"
   for ((i = 0; i < FRAMES; i += 300)); do
     local last=$((i + 300)); [ $last -gt "$FRAMES" ] && last=$FRAMES
-    piece "$1" "$2" "$i" "$last" "$dir/$(printf %05d $i).mp4" & pids+=($!); n=$((n + 1))
+    piece "$1" "$2" "$i" "$last" "$(name "$i" "$4")" "$4" & pids+=($!); n=$((n + 1))
     if [ $((n % ${JOBS:-2})) = 0 ]; then for p in "${pids[@]}"; do wait "$p" || exit 1; done; pids=(); say "  $last of $FRAMES frames, $((SECONDS - t0)) s"; fi
   done
   for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || exit 1; done
-  host join "$3" "$WORK/score.wav" "${list[@]}" --title "$(sed -n 's/.*"title-of-the-film": "\(.*\)",/\1/p' "$HERE/words.json")"
-  host verify "$3"
+  host join "$3" "$WORK/score-$4.wav" "${list[@]}" --title "$(sed -n 's/.*"title-of-the-film": "\(.*\)",/\1/p' "$HERE/words.json")"
+  host verify "$3" --ending "$4"
 }
-if [ -z "$DRAFT" ]; then
-  room 3000
-  film 2 68 "$OUT/$NAME-4K.mp4"
-  host compare "$OUT/$NAME-4K.mp4" 2 12.5 31 48.5 64 72 85 91 --scale 2
-  FROM=$OUT/$NAME-4K.mp4
-fi
-room 500
-film 1 4 "$OUT/$NAME-1080p-phone.mp4"
-FROM=${FROM:-$OUT/$NAME-1080p-phone.mp4}
 FOUND=
-host motion "$FROM" || FOUND="$FOUND motion"
-host pops "$FROM" || FOUND="$FOUND pops"
-[ -n "$DRAFT" ] || host pops "$OUT/$NAME-1080p-phone.mp4" || FOUND="$FOUND small-copy"       # compressed harder: what fades may step there first
+for e in $ENDINGS; do
+  # The first ending asked for has the plain names; the other one says which it is.
+  SELF=$NAME; [ "$e" = "${ENDINGS%% *}" ] && [ "$ENDING" != plain ] || SELF=$NAME-$e
+  if [ -z "$DRAFT" ]; then
+    room 3400
+    film 2 68 "$OUT/$SELF-4K.mp4" "$e"
+    host compare "$OUT/$SELF-4K.mp4" 2 12.5 31 48.5 64 72 85 91 $(host beats --ending "$e" | awk '{print $NF}') --scale 2 --ending "$e"
+    FROM=$OUT/$SELF-4K.mp4
+  fi
+  room 500
+  film 1 4 "$OUT/$SELF-1080p-phone.mp4" "$e"
+  [ -n "$DRAFT" ] && FROM=$OUT/$SELF-1080p-phone.mp4
+  host motion "$FROM" --ending "$e" || FOUND="$FOUND motion-$e"
+  host pops "$FROM" --ending "$e" || FOUND="$FOUND pops-$e"
+  [ -n "$DRAFT" ] || host pops "$OUT/$SELF-1080p-phone.mp4" --ending "$e" || FOUND="$FOUND small-copy"       # compressed harder: what fades may step there first
 
-# 4. Beside the film: the storyboard's moments out of the finished file, the thumbnail, the captions, the description, a contact sheet.
-rm -rf "${OUT:?}/stills"; host grab "$FROM" "$OUT/stills" $(host beats) --type jpg --prefix still
-host beside "$OUT" "$NAME"
-host sheet "$OUT/contact-sheet.jpg" 5 480 "$OUT"/stills/*.jpg
+  # 4. Beside the film: the storyboard's moments out of the finished file, the thumbnail, the captions, the description, a contact sheet.
+  STILLS=$OUT/stills${SELF#"$NAME"}
+  rm -rf "${STILLS:?}"; host grab "$FROM" "$STILLS" $(host beats --ending "$e") --type jpg --prefix still
+  host beside "$OUT" "$SELF" --ending "$e" $([ "$e" = "${ENDINGS%% *}" ] || echo "--only captions")       # all but the captions are the same
+  host sheet "$OUT/contact-sheet${SELF#"$NAME"}.jpg" 5 480 "$STILLS"/*.jpg
+done
 find "${WORK:?}/pieces" -mindepth 1 -maxdepth 1 -type d ! -name "$KEY-*" -exec rm -rf {} + 2>/dev/null || true
 rm -f "$WORK/unfinished"; say "done: $OUT"; ls -la "$OUT" | awk 'NR>1{print $5, $9}' | grep -v ' \.*$'
 [ -z "$FOUND" ] || { say "BUT LOOK AT THIS FIRST: a check found something, see above:$FOUND"; exit 1; }

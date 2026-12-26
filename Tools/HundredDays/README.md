@@ -40,6 +40,10 @@ A sponsor is named only if their sponsorship is public on GitHub, and by their h
 
 The mapping is written out at the top of `score.js`, in plain words. `score.txt` (delivered as `SOUND.txt`) lists every note with its reason, the loudness, and how often two loud notes are a semitone apart.
 
+## The two endings
+
+`--ending blue`, the one to publish: the year lands, turns amber, and three strokes of its own windows turn blue, one after another, each with a note; the words are "More coming soon." `--ending plain` is the fourth cut's: the year as it lands, and "Much more to come in 2027." `finish.sh` makes both unless told otherwise. Up to the first window that gathers they are one film and share every piece, so the second costs its last ten seconds. The plain one's files have `-plain` in their names.
+
 ## Stills, clips, checks, pieces
 
 ```
@@ -56,6 +60,7 @@ osascript -l JavaScript host.js beside <dir> Sill-100-days --only thumbnail --fa
 osascript -l JavaScript host.js sheet <out.jpg> 5 480 <picture>…            # pictures side by side
 osascript -l JavaScript host.js motion <film.mp4> --facts $F                # a window's light followed through every camera move
 osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # anything that comes or goes in one frame, unexplained
+osascript -l JavaScript host.js pops drawn --start 5440 --facts $F          # the same (motion and year too) on the frames as they are drawn, before anything is encoded
 ```
 
 The tune keeps one pace, the first cut's: a day is 21 frames, and it waits only on the day of the first community change and on the newest big release. The words fit into that; the tune is never slowed for a line.
@@ -64,7 +69,7 @@ A line starts a tenth of a second before its cue (the note, the chord or the pic
 
 `words` has one rule for reading: somebody who reads everything in the order it comes, at 19 characters a second, finishes every line before it starts to leave. (Subtitles for adults allow 20.) Up to the thanks, where the tune sets the time, it finds how quick a reader the lines ask for, prints it, and stops over 25 (`--quick`). A name counts the first time only; the two lists of the thanks are looked through, not read, and stay at least two seconds with everybody in them; the close's small print is the films' usual card.
 
-`pops` lets confetti burst: from the cork on it asks `party.js` where every flying piece is, and lets off only the cells those pieces cover. Everything else in the frame still counts.
+`pops` lets confetti burst: from the cork on it asks `party.js` where every flying piece is, and lets off only the cells those pieces cover. Everything else in the frame still counts, and so does a window of the year from the moment it has landed. `verify` looks at the year too: every window lit, and the blue ones the strokes' own.
 
 `finish.sh` draws the film in pieces of five seconds and keeps the finished ones, so a stop costs a minute. A piece is reused only while the facts, the words, the code and the options are the same.
 

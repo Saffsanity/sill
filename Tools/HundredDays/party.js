@@ -6,9 +6,10 @@
 // can ask where the pieces are.
 //
 // `o`: { pop: when the cork goes, tease: when the windows start to gather, fade: when it all goes out, sill: the sill's
-// height in the frame, cells: the lit windows that spell the year, [{ col, row }] }.
+// height in the frame, cells: the lit windows that spell the year, [{ col, row }], strokes: null, or the parts of the year that
+// turn blue once it stands, [{ t: when, has: cell => is it one of them }] }.
 function makeParty(o) {
-  const { pop, tease, fade, sill, cells } = o, crack = pop + 0.34;          // the cork, then the popper
+  const { pop, tease, fade, sill, cells, strokes } = o, crack = pop + 0.34;          // the cork, then the popper
   const clamp = x => Math.min(1, Math.max(0, x)), over = (t, a, b) => clamp((t - a) / (b - a)), mix = (a, b, p) => a + (b - a) * p;
   const ease = p => { p = clamp(p); return p * p * (3 - 2 * p); }, glide = p => { p = clamp(p); return p * p * p * (10 - 15 * p + 6 * p * p); };
   // A light dying away, all the way to nothing: cut off at a hundredth, the popper's mouth went dark in one frame.
@@ -40,6 +41,15 @@ function makeParty(o) {
   pieces.map(p => ({ p, at: loose(p, tease) })).filter(q => q.at.x > 90 && q.at.x < 1830 && q.at.y > -260 && q.at.y < sill - 60).sort((a, b) => b.p.w - a.p.w).slice(0, spots.length)
     .sort((a, b) => a.at.x - b.at.x).forEach((q, i) => { const s = spots[i], from = tease + 0.05 + 0.036 * s.c.col + 0.012 * s.c.row; q.p.goes = { x: s.x, y: s.y, from, to: from + 1.15, cell: s.c, turn: Math.round(loose(q.p, from + 1.15).turn / Math.PI) * Math.PI }; });
   const lands = pieces.filter(p => p.goes).map(p => ({ t: p.goes.to - 0.16, col: p.goes.cell.col, row: p.goes.cell.row })).sort((a, b) => a.t - b.t);
+  // What a window of the year is lit with at `t`: [[look, how much], …], adding up to one. As it was thrown; or, with strokes,
+  // amber once it lands, and blue, from the top down, when its stroke's turn comes.
+  function lamps(p, t) {
+    if (!strokes || !p.goes) return [[p.look, 1]];
+    const mine = strokes.find(s => s.has(p.goes.cell)), from = mine ? mine.t - 0.06 + 0.03 * p.goes.cell.row : 0, blue = mine ? glide(over(t, from, from + 0.36)) : 0, amber = glide(over(t, tease + 0.9, tease + 1.7));
+    return (blue > 0 ? [['amber', 1 - blue], ['blue', blue]] : p.look === 'amber' ? [['amber', 1]] : [[p.look, 1 - amber], ['amber', amber]]).filter(l => l[1] > 0);
+  }
+  // The windows that keep their amber step back a little after the last stroke.
+  const back = (p, t) => { if (!strokes || !p.goes || strokes.some(s => s.has(p.goes.cell))) return 1; const from = strokes[strokes.length - 1].t + 0.15; return 1 - 0.45 * glide(over(t, from, from + 0.6)); };
   function piece(p, t) {
     if (t < p.t) return null;
     const q = loose(p, t); q.a = ease(over(t, p.t, p.t + 0.03)); q.glow = 1; q.look = p.look;
@@ -94,8 +104,13 @@ function makeParty(o) {
       const q = piece(p, t); if (!q || q.x < -80 || q.x > 2000 || q.y < -90) continue;
       // The first, fast moments are smeared as a shutter open for half a frame would: many faint ones along the way.
       const b = piece(p, t - 1 / 120), far = b ? Math.hypot(q.x - b.x, q.y - b.y) : 0, n = far > 4.5 ? Math.min(24, Math.ceil(far / 1.6)) : 1;
-      if (n < 2) setDown(g, q); else for (let i = 0; i < n; i++) { const m = i / (n - 1); setDown(g, Object.assign({}, q, { x: mix(b.x, q.x, m), y: mix(b.y, q.y, m), a: q.a / n }), { add: true }); }
-      if (q.glow > 1.02) setDown(g, Object.assign({}, q, { look: 'white', a: Math.min(1, (q.glow - 1) * 0.62) }), { add: true });
+      const lit = lamps(p, t); q.a *= back(p, t); q.look = lit[0][0];
+      // Between two colours, both, each with its share, added up on a sheet of its own, which then goes down as one window does: no
+      // dip half way, nothing of the first left behind the second, and the light of the windows beside it stays behind the pane.
+      if (lit.length > 1 && n < 2) g.sheet(() => lit.forEach(([look, much]) => setDown(g, Object.assign({}, q, { look, a: q.a * much }), { add: true })));
+      else if (lit.length > 1) for (const [look, much] of lit) for (let i = 0; i < n; i++) { const m = i / (n - 1); setDown(g, Object.assign({}, q, { look, x: mix(b.x, q.x, m), y: mix(b.y, q.y, m), a: q.a * much / n }), { add: true }); }
+      else if (n < 2) setDown(g, q); else for (let i = 0; i < n; i++) { const m = i / (n - 1); setDown(g, Object.assign({}, q, { x: mix(b.x, q.x, m), y: mix(b.y, q.y, m), a: q.a / n }), { add: true }); }
+      if (q.glow > (strokes ? 1.002 : 1.02)) setDown(g, Object.assign({}, q, { look: 'white', a: Math.min(1, (q.glow - 1) * 0.62) }), { add: true });
     }
   }
   function streamers(g, t) {
@@ -169,8 +184,9 @@ function makeParty(o) {
   }
 
   // Everything that flies at `t`, with room for its light: [x, y, radius], in the frame's points. The cork, pale and quick on
-  // the night, has more: the filter that shrinks the frame for the check rings two cells ahead of it.
-  const flying = t => { if (t < pop || t > fade + 1) return []; const out = pieces.map(p => piece(p, t)).filter(Boolean).map(q => [q.x, q.y, q.w * 1.9]), c = cork(t); if (c && t < CORK.taps[2] + 0.1) out.push([c.x, c.y, 80]);
+  // the night, has more: the filter that shrinks the frame for the check rings two cells ahead of it. A window of the year flies
+  // until it has landed and its flash is dying; from then on it stands, and the check watches it like everything else.
+  const flying = t => { if (t < pop || t > fade + 1) return []; const out = pieces.filter(p => !p.goes || t < p.goes.to + 0.05).map(p => piece(p, t)).filter(Boolean).map(q => [q.x, q.y, q.w * 1.9]), c = cork(t); if (c && t < CORK.taps[2] + 0.1) out.push([c.x, c.y, 80]);
     drops.forEach(d => { const s = t - d.t; if (s > 0 && s < d.life) out.push([BOTTLE.x + d.vx * s, BOTTLE.y - BOTTLE.high + d.vy * s + 950 * s * s, 16]); }); ribbons.forEach(r => { if (t > r.t && t < tease + 0.7) for (let u = 0; u <= 1; u += 0.1) { const b = t - r.long * u; if (b > r.t) { const q = loose(r, b); out.push([q.x, q.y, 34]); } } }); return out; };
   return { crack, lands, taps: CORK.taps, pieces, piece, cork, flying, under, props, confetti, streamers, pane, setDown, LOOKS, MARGIN, spots, PANE };
 }

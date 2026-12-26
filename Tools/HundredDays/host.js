@@ -112,6 +112,7 @@ class Canvas {
   warp(a, b, c, d, x, y) { $.CGContextConcatCTM(this.ctx, $.CGAffineTransformMake(a, b, c, d, x, y)); }
   alpha(a) { $.CGContextSetAlpha(this.ctx, a); }
   group(a, body) { if (a <= 0.0005) return; if (a >= 0.9995) { body(); return; } this.save(); this.alpha(a); $.CGContextBeginTransparencyLayer(this.ctx, $()); body(); $.CGContextEndTransparencyLayer(this.ctx); this.restore(); }
+  sheet(body) { this.save(); $.CGContextBeginTransparencyLayer(this.ctx, $()); body(); $.CGContextEndTransparencyLayer(this.ctx); this.restore(); }       // drawn by itself, then set down
   rect(x, y, w, h) { $.CGContextAddRect(this.ctx, $.CGRectMake(x, y, w, h)); return this; }
   oval(x, y, w, h) { $.CGContextAddEllipseInRect(this.ctx, $.CGRectMake(x, y, w, h)); return this; }
   round(x, y, w, h, r) { const q = Math.min(r, w / 2, h / 2); $.CGContextAddPath(this.ctx, $.CGPathCreateWithRoundedRect($.CGRectMake(x, y, w, h), q, q, null)); return this; }
@@ -370,6 +371,46 @@ function grab(file, times, each) {
   for (const t of times) { const e = Ref(), im = g.copyCGImageAtTimeActualTimeError($.CMTimeMake(Math.round(t * 600), 600), null, e); each(im, t); }
 }
 
+// MARK: - Looking at frames, for the checks
+
+// Core Image without a colour space: a picture's code values as they are, never converted.
+const plainly = () => plainly.context || (plainly.context = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null }))), asItIs = () => $({ CIImageColorSpace: $.NSNull.null });
+// Bytes the other way round: `n` bytes of an NSMutableData.
+function unpack(data, n) {
+  const s = ObjC.unwrap(data.base64EncodedStringWithOptions(0)), raw = new Uint8Array(n); let w = 0;
+  for (let i = 0; i < s.length && w < n; i += 4) { const x = (B64.indexOf(s[i]) << 18) | (B64.indexOf(s[i + 1]) << 12) | ((B64.indexOf(s[i + 2]) & 63) << 6) | (B64.indexOf(s[i + 3]) & 63); raw[w++] = (x >> 16) & 255; if (w < n) raw[w++] = (x >> 8) & 255; if (w < n) raw[w++] = x & 255; }
+  return raw;
+}
+// The film's frames from `first` on, `count` of them, one after another as pictures for Core Image: out of a finished file (whose
+// first frame is the film's frame --start), or, when the file is called `drawn`, as they are drawn now, before anything is encoded.
+function frames(file, film, o, first, count) {
+  if (file === 'drawn') {
+    const stage = frames.stage || (frames.stage = new Stage(+(o.scale || 1), +(o.samples || 16), 80)), ref = Ref();
+    if (!frames.buffer) { if ($.CVPixelBufferCreate(null, stage.w, stage.h, BGRA, $({ IOSurfaceProperties: {}, MetalCompatibility: true }), ref) !== 0) throw new Error('no pixel buffer'); frames.buffer = ref[0]; frames.target = stage.surface($.CVPixelBufferGetIOSurface(ref[0])); }
+    let i = first; return () => { if (i >= first + count) return null; stage.draw(film, i++, frames.target); return $.CIImage.imageWithCVPixelBufferOptions(frames.buffer, asItIs()); };
+  }
+  const a = asset(file), start = +(o.start || 0), next = samples(a, track(a, 'vide'), { PixelFormatType: BGRA }, $.CMTimeRangeMake($.CMTimeMake(first - start, 60), $.CMTimeMake(count, 60)));
+  return () => { const q = next(); return q ? $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(q[0]), asItIs()) : null; };
+}
+// How large they are, and which of the film's frames there are: [pixels to a point, first, how many].
+function extent(file, film, o) {
+  const start = +(o.start || 0); if (file === 'drawn') return [+(o.scale || 1), start, Math.min(film.frames, +(o.to || film.frames)) - start];
+  const a = asset(file); return [track(a, 'vide').naturalSize.width / 1920, start, Math.round(seconds(a.duration) * 60)];
+}
+// The average colour of a part of a picture (left, top, width, height in the frame's points), red, green and blue, 0 to 1.
+function average(im, k, x, y, w, h) {
+  const q = $.CIFilter.filterWithName($('CIAreaAverage')), m = $.NSMutableData.dataWithLength(16), high = im.extent.size.height;
+  q.setValueForKey(im, $('inputImage')); q.setValueForKey($.CIVector.vectorWithCGRect($.CGRectMake(x * k, high - (y + h) * k, w * k, h * k)), $('inputExtent'));
+  plainly().renderToBitmapRowBytesBoundsFormatColorSpace(q.valueForKey($('outputImage')), m.mutableBytes, 16, $.CGRectMake(0, 0, 1, 1), $.kCIFormatRGBAf, null); return Array.from(new Float32Array(unpack(m, 16).buffer)).slice(0, 3);
+}
+// The year, just before it goes out: every one of its windows is lit, and with the blue ending the ones that are blue are the strokes' own.
+function yearIsRight(file, film, o) {
+  const [k, start, long] = extent(file, film, o), i = Math.round((film.S.fade - 0.2) * 60); if (i < start || i >= start + long) return null;
+  const im = frames(file, film, o, i, 1)(), P = film.party, w = P.PANE.w * 0.8, h = P.PANE.h * 0.8; let blue = 0; const bad = [];
+  for (const s of P.spots) { const [r, g, b] = average(im, k, s.x - w / 2, s.y - h / 2, w, h), want = film.strokes ? film.strokes.some(q => q.has(s.c)) : null; if (b > r) blue++; if (Math.max(r, g, b) < 0.25 || (want !== null && want !== (b > r))) bad.push('column ' + s.c.col + ', row ' + s.c.row); }
+  if (bad.length) throw new Error('the year is not as it should be at ' + (i / 60).toFixed(2) + ' s: ' + bad.join('; ')); return '  the year: ' + P.spots.length + ' windows lit' + (film.strokes ? ', ' + blue + ' of them blue, in ' + film.strokes.length + ' strokes' : '');
+}
+
 // MARK: - Commands
 
 function options(argv) {
@@ -382,7 +423,7 @@ function options(argv) {
 }
 function makeFilm(o) {
   const facts = JSON.parse(read(o.facts)), words = JSON.parse(read(o.words || HERE + '/words.json'));
-  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, days: o.days, names: o.names, credits: o.credits, without: o.without, party: load('party.js', 'makeParty'), measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(exists(HERE + '/app-store-badge.svg') ? HERE + '/app-store-badge.svg' : HERE + '/../../site/app-store-badge.svg')) });
+  return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, days: o.days, names: o.names, credits: o.credits, without: o.without, ending: o.ending, party: load('party.js', 'makeParty'), measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(exists(HERE + '/app-store-badge.svg') ? HERE + '/app-store-badge.svg' : HERE + '/../../site/app-store-badge.svg')) });
 }
 
 function run(argv) {
@@ -418,8 +459,9 @@ function run(argv) {
     let n = 0, last = null, step = [9, 0], keys = 0; const next = samples(a, v, null); let q; while ((q = next())) { if (last !== null) { step[0] = Math.min(step[0], q[1] - last); step[1] = Math.max(step[1], q[1] - last); } last = q[1]; n++; }
     say('  ' + f.split('/').pop() + ': ' + d.width + ' × ' + d.height + ', ' + n + ' frames, ' + seconds(a.duration).toFixed(3) + ' s, ' + (+v.nominalFrameRate).toFixed(2) + ' a second, ' + (v.estimatedDataRate / 1e6).toFixed(1) + ' Mbit/s, ' + (size(f) / 1e6).toFixed(1) + ' MB, step ' + step.map(x => x.toFixed(5)).join(' to ') + ' s' + (s ? ', sound ' + (s.estimatedDataRate / 1000).toFixed(0) + ' kbit/s' : ', NO SOUND'));
     if (n !== film.frames) bad.push('expected ' + film.frames + ' frames'); if (step[1] - step[0] > 0.0002) bad.push('uneven frames'); if (!s) bad.push('no sound'); if (Math.abs(seconds(a.duration) - film.duration) > 0.05) bad.push('expected ' + film.duration.toFixed(3) + ' s');
-    if (bad.length) throw new Error('verify: ' + bad.join('; ')); say('  verify: passed'); return;
+    if (bad.length) throw new Error('verify: ' + bad.join('; ')); if (film.party) say(yearIsRight(f, film, o)); say('  verify: passed (the ' + film.ending + ' ending)'); return;
   }
+  if (command === 'year') { say(yearIsRight(o._.shift(), makeFilm(o), o)); return; }   // year <film.mp4|drawn> --facts f.json : the year's windows, just before they go out
   if (command === 'compare') {                      // compare <film.mp4> <seconds>… --facts f.json [--scale 2] [--start <film's first frame>] : decoded against drawn again, code value for code value
     const f = o._.shift(), film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16)), v = asset(f), t = track(v, 'vide'), start = +(o.start || 0); let worst = 99;
     const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null });
@@ -437,25 +479,21 @@ function run(argv) {
     say('  compare: worst ' + worst.toFixed(1) + ' dB'); return;
   }
   if (command === 'motion') {                       // motion <film.mp4> --facts f.json [--start <a clip's first frame>] : a window's light followed through every move, against the camera's own path
-    const f = o._.shift(), film = makeFilm(o), v = asset(f), t = track(v, 'vide'), size = t.naturalSize, k = size.width / 1920, start = +(o.start || 0), long = Math.round(seconds(v.duration) * 60);
-    const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null }); let bad = 0;
+    const f = o._.shift(), film = makeFilm(o), [k, start, long] = extent(f, film, o), size = { width: 1920 * k, height: 1080 * k }, plain = plainly(); let bad = 0, seen = 0;
     const line = (image, box, name, n, flat) => {
       const q = $.CIFilter.filterWithName($(name)); q.setValueForKey(image, $('inputImage')); q.setValueForKey($.CIVector.vectorWithCGRect(box), $('inputExtent')); const out = q.valueForKey($('outputImage')), m = $.NSMutableData.dataWithLength(n * 16), e = out.extent;
       plain.renderToBitmapRowBytesBoundsFormatColorSpace(out, m.mutableBytes, flat ? n * 16 : 16, flat ? $.CGRectMake(e.origin.x, e.origin.y, n, 1) : $.CGRectMake(e.origin.x, e.origin.y, 1, n), $.kCIFormatRGBAf, null);
-      const s64 = ObjC.unwrap(m.base64EncodedStringWithOptions(0)), raw = new Uint8Array(n * 16); let w = 0; for (let i = 0; i < s64.length && w < raw.length; i += 4) { const x = (B64.indexOf(s64[i]) << 18) | (B64.indexOf(s64[i + 1]) << 12) | ((B64.indexOf(s64[i + 2]) & 63) << 6) | (B64.indexOf(s64[i + 3]) & 63); raw[w++] = (x >> 16) & 255; if (w < raw.length) raw[w++] = (x >> 8) & 255; if (w < raw.length) raw[w++] = x & 255; }
-      const a = new Float32Array(raw.buffer), r = []; for (let i = 0; i < n; i++) r.push(a[i * 4] * 0.2126 + a[i * 4 + 1] * 0.7152 + a[i * 4 + 2] * 0.0722); return r;
+      const a = new Float32Array(unpack(m, n * 16).buffer), r = []; for (let i = 0; i < n; i++) r.push(a[i * 4] * 0.2126 + a[i * 4 + 1] * 0.7152 + a[i * 4 + 2] * 0.0722); return r;
     };
     const middle = r => { const low = Math.max(r[0], r[r.length - 1]); let s = 0, m = 0; r.forEach((x, i) => { const q = Math.max(0, x - low); s += q; m += q * (i + 0.5); }); return m / s; };
     for (const [what, a, b, d] of film.passages()) {
       const i0 = Math.round(a * 60), i1 = Math.round(b * 60); if (i0 < start || i1 > start + long) { if (!start && !o.start) throw new Error('the film ends before ' + what); continue; }
-      const r = AV('AVAssetReader').assetReaderWithAssetError(v, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, $({ PixelFormatType: BGRA }));
-      r.timeRange = $.CMTimeRangeMake($.CMTimeMake(i0 - start, 60), $.CMTimeMake(i1 - i0, 60)); r.addOutput(out); if (!r.startReading) fail('cannot read', r);
-      const off = []; let fast = 0, before = null, kept = 0;
+      const next = frames(f, film, o, i0, i1 - i0), off = []; seen++; let fast = 0, before = null, kept = 0;
       for (let i = i0; i < i1; i++) {
-        const buffer = out.copyNextSampleBuffer, p = film.whereIs(d, i / 60); if (before) fast = Math.max(fast, Math.hypot(p.x - before.x, p.y - before.y)); before = p;
+        const im = next(), p = film.whereIs(d, i / 60); if (before) fast = Math.max(fast, Math.hypot(p.x - before.x, p.y - before.y)); before = p;
         const hw = p.w * 0.66 * k, hh = p.h * 0.62 * k, x0 = Math.round(p.x * k - hw), y0 = Math.round(p.y * k - hh), w = Math.round(2 * hw), h = Math.round(2 * hh);
         if (x0 < 0 || y0 < 0 || x0 + w > size.width || y0 + h > size.height) { off.push(null); continue; }
-        const im = $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(buffer), none), box = $.CGRectMake(x0, size.height - y0 - h, w, h);
+        const box = $.CGRectMake(x0, size.height - y0 - h, w, h);
         // The middle of its light, as a part of the window's own size, so that what the depth adds is a slow curve.
         off.push([(x0 + middle(line(im, box, 'CIColumnAverage', w, true))) / k - p.x, p.w]); kept++;
       }
@@ -463,28 +501,25 @@ function run(argv) {
       let worst = 0, when = 0, sum = 0, n = 0; for (let i = 3; i < off.length - 3; i++) { const w = off.slice(i - 3, i + 4); if (w.some(q => q === null)) continue; const c = w[3][0] - (-2 * w[0][0] + 3 * w[1][0] + 6 * w[2][0] + 7 * w[3][0] + 6 * w[4][0] + 3 * w[5][0] - 2 * w[6][0]) / 21; sum += c * c; n++; if (Math.abs(c) > worst) { worst = Math.abs(c); when = (i0 + i) / 60; } }
       const ok = n > 20 && worst < 0.25; if (!ok) bad++; say('  ' + what + ': ' + kept + ' frames, up to ' + fast.toFixed(1) + ' points a frame; uneven by ' + Math.sqrt(sum / Math.max(1, n)).toFixed(3) + ' points on average, ' + worst.toFixed(3) + ' at most (at ' + when.toFixed(2) + ' s)' + (ok ? '' : '  FAILED'));
     }
-    if (bad) throw new Error('motion: ' + bad + ' uneven'); say('  motion: passed'); return;
+    if (bad) throw new Error('motion: ' + bad + ' uneven'); say('  motion: passed, ' + seen + ' passages'); return;
   }
   if (command === 'pops') {                         // pops <film.mp4> --facts f.json [--start <a clip's first frame>] : anything that comes or goes in a single frame, and no note, tap or flying piece explains
     // Every frame shrunk to 48 x 27 cells; a cell that jumps far more than in the frames either side of it. Only where the
     // camera is nearly still (a moving edge crosses cells), and not under the counters, whose digits are meant to change.
     // Confetti is meant to burst: from the cork to the end, the film is asked where every flying piece is (party.flying), and
     // only the cells those pieces cover, in that frame or the ones beside it, are let off. All the others still count.
-    const f = o._.shift(), film = makeFilm(o), a = asset(f), v = track(a, 'vide'), next = samples(a, v, { PixelFormatType: BGRA }), k = v.naturalSize.width / 1920, W = 48, H = 27, rows = [], see = k > 1 ? 2.2 : 6; let q;
-    const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null });
-    while ((q = next())) {
-      const im = $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(q[0]), none), c = $.CIFilter.filterWithName('CILanczosScaleTransform'), m = $.NSMutableData.dataWithLength(W * H * 4);
+    const f = o._.shift(), film = makeFilm(o), [k, start, long] = extent(f, film, o), next = frames(f, film, o, start, long), W = 48, H = 27, rows = [], see = k > 1 || f === 'drawn' ? 2.2 : 6, plain = plainly(); let im;
+    while ((im = next())) {
+      const c = $.CIFilter.filterWithName('CILanczosScaleTransform'), m = $.NSMutableData.dataWithLength(W * H * 4);
       c.setValueForKey(im.imageByClampingToExtent, $('inputImage')); c.setValueForKey($(1 / (40 * k)), $('inputScale')); c.setValueForKey($(1), $('inputAspectRatio'));
       plain.renderToBitmapRowBytesBoundsFormatColorSpace(c.valueForKey($('outputImage')), m.mutableBytes, W * 4, $.CGRectMake(0, 0, W, H), $.kCIFormatRGBA8, null);
-      const b = ObjC.unwrap(m.base64EncodedStringWithOptions(0)), raw = new Uint8Array(W * H * 4); let w = 0;
-      for (let i = 0; i < b.length && w < raw.length; i += 4) { const x = (B64.indexOf(b[i]) << 18) | (B64.indexOf(b[i + 1]) << 12) | ((B64.indexOf(b[i + 2]) & 63) << 6) | (B64.indexOf(b[i + 3]) & 63); raw[w++] = (x >> 16) & 255; if (w < raw.length) raw[w++] = (x >> 8) & 255; if (w < raw.length) raw[w++] = x & 255; }
-      const light = []; for (let i = 0; i < W * H; i++) light.push(raw[i * 4] * 0.2126 + raw[i * 4 + 1] * 0.7152 + raw[i * 4 + 2] * 0.0722); rows.push(light);
+      const raw = unpack(m, W * H * 4), light = []; for (let i = 0; i < W * H; i++) light.push(raw[i * 4] * 0.2126 + raw[i * 4 + 1] * 0.7152 + raw[i * 4 + 2] * 0.0722); rows.push(light);
     }
     const S = film.S, P = film.party, meant = [film.T.first, ...film.at.slice(1), S.statsEnd, ...film.stats.map((_, i) => film.tap(i)), P.crack]; film.stats.forEach((s, i) => s.cells.forEach(c => meant.push(film.lit(i, c))));
     const spots = t => t < S.back ? (c => [[40, 260], [1880, 260], [960, 780]].map(p => [(p[0] - c.x) * c.k + 960, (p[1] - c.y) * c.k + 540]))(film.camera(t)) : (c => [[400, 100], [1500, 100], [960, 840]].map(p => [(p[0] - c.x) * c.z + 960, (p[1] - c.y) * c.z + 540]))(film.stage(t));
     const flown = t => { const out = {}; if (t < S.pop - 0.05) return out; for (const s of [-2, -1, 0, 1]) P.flying(t + s / 60).forEach(([x, y, r]) => { r += 24;                              // the shrinking filter sees a little past a cell
       for (let j = Math.floor((y - r) / 40); j <= (y + r) / 40; j++) for (let i = Math.floor((x - r) / 40); i <= (x + r) / 40; i++) out[j * W + i] = true; }); return out; };
-    const odd = [], start = +(o.start || 0); let looked = 0, let_off = 0;
+    const odd = []; let looked = 0, let_off = 0;
     for (let i = 2; i < rows.length - 2; i++) {
       const t = (i + start) / 60, wall = t < S.back; if (t > S.fade || meant.some(e => t - e > -0.03 && t - e < 0.09)) continue;
       const A = spots(t - 1 / 60), B = spots(t); if (wall === (t - 1 / 60 < S.back) && Math.max(...A.map((p, j) => Math.hypot(p[0] - B[j][0], p[1] - B[j][1]))) > 1.2) continue;
@@ -500,9 +535,9 @@ function run(argv) {
     g.rect(0, 0, W, H).fill(0x202024); o._.forEach((f, i) => { const x = 8 + (i % cols) * (tw + 8), y = 8 + Math.floor(i / cols) * (th + 30); g.text(f.replace(/^.*\//, '').replace(/\.[a-z]+$/, ''), { size: 13, weight: 'medium', tracking: 0 }, x + 2, y + 14, 0xF5F5F7, 1); g.picture(f, x, y + 20, tw, th); });
     save($.CGBitmapContextCreateImage(c), file); say(file + ' ' + W + ' × ' + H); return;
   }
-  if (command === 'beside') {                       // beside <dir> <name> --facts f.json [--only thumbnail] : the thumbnail, the captions, the description and the title
+  if (command === 'beside') {                       // beside <dir> <name> --facts f.json [--only thumbnail|captions] : the thumbnail, the captions, the description and the title
     const dir = o._.shift(), name = o._.shift(), film = makeFilm(o), words = JSON.parse(read(o.words || HERE + '/words.json')), stage = new Stage(2, 16); mkdirs(dir);
-    {
+    if (o.only !== 'captions') {
       const png = dir + '/' + name + '-thumbnail.png'; stage.draw(film.posterFilm(), 0); stage.png(png);
       const c = $.CGBitmapContextCreate(null, 1280, 720, 8, 0, rgb, 5); $.CGContextSetInterpolationQuality(c, 3); $.CGContextDrawImage(c, $.CGRectMake(0, 0, 1280, 720), picture(png).image); save($.CGBitmapContextCreateImage(c), png.replace('.png', '.jpg'), 0.93);
     }
@@ -510,6 +545,7 @@ function run(argv) {
     const stamp = t => { const ms = Math.round(t * 1000), p = (n, w) => String(n).padStart(w, '0'); return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + '.' + p(ms % 1000, 3); };
     const write = (f, s) => { if (!$(s).writeToFileAtomicallyEncodingError($(f), true, 4, $())) throw new Error('cannot write ' + f); say(f); };
     write(dir + '/' + name + '.vtt', 'WEBVTT\n\nNOTE ' + words['title-of-the-film'] + ': the words on screen, and the sounds that carry meaning (the film has no voice). Made by host.js from film.js.\n\n' + film.captions().map(([a, b, s], i) => (i + 1) + '\n' + stamp(a) + ' --> ' + stamp(b) + '\n' + s + '\n').join('\n'));
+    if (o.only === 'captions') return;
     write(dir + '/' + name + '-description.txt', film.description()); write(dir + '/' + name + '-title.txt', words['title-of-the-film'] + '\n'); return;
   }
   if (command === 'words') {                        // words --facts f.json [--speed 19] [--quick 25] : is every line up long enough to read, and does no type touch other type or the wall?

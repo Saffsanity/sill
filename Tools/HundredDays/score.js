@@ -1,6 +1,6 @@
 // score.js — the sound of "100 days": a music box whose pins are the project's own history.
 //
-//   jsc score.js -- facts.json words.json out.wav out.txt [windows|apps|keys|none] [names on|off] [handles to leave out] [merged|site]
+//   jsc score.js -- facts.json words.json out.wav out.txt [windows|apps|keys|none] [names on|off] [handles to leave out] [merged|site] [blue|plain]
 //   (jsc is macOS's: /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc)
 //
 // No samples, no library, nothing downloaded: every sound is made here, from sums of decaying sine waves and filtered
@@ -23,12 +23,14 @@
 // - New Year's Eve is the only loud thing in it: a trill, a cork, a popper, a run up the whole comb, and then the first
 //   week's tune once more, an octave higher and twice as fast. The windows of the new year play themselves too.
 // - It ends on the chord every film ends on, and then the very first note.
+// - In the blue ending, each stroke of the year that turns blue is one note, C♯, E and A, the top of that chord, still ringing
+//   under them. It sounds as a blue day does on the wall: on glass, with the comb's tooth an octave below.
 load('film.js'); load('devices.js'); load('party.js');
 
-const [factsFile, wordsFile, outFile, reportFile, treatment, namesMode, without, credits] = arguments;
+const [factsFile, wordsFile, outFile, reportFile, treatment, namesMode, without, credits, ending] = arguments;
 const facts = JSON.parse(readFile(factsFile)), words = JSON.parse(readFile(wordsFile));
 const stub = { badgeWidth: () => 1, gitHubWidth: () => 1, brewWidth: () => 1 };
-const film = makeFilm(facts, words, { stats: treatment || 'windows', names: namesMode === 'off' ? 'off' : 'on', without, credits, party: makeParty, devices: makeDevices(), marks: stub, measure: s => s.length * 14 });
+const film = makeFilm(facts, words, { stats: treatment || 'windows', names: namesMode === 'off' ? 'off' : 'on', without, credits, ending, party: makeParty, devices: makeDevices(), marks: stub, measure: s => s.length * 14 });
 const SR = 48000, LENGTH = Math.round(film.duration * SR), TWO = 2 * Math.PI;
 const hz = m => 440 * Math.pow(2, (m - 69) / 12), dB = x => Math.pow(10, x / 20), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'], named = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
@@ -123,6 +125,7 @@ for (let i = 0; i < 16; i++) add(HOME + 0.3 + 3.6 * Math.pow(i / 16, 0.8) + 0.05
 // Next year: every window that lands is a note, then the films' last chord, and the first note of all.
 P.lands.forEach(q => add(q.t, 'tine', ROWS[q.row], 0.17, -0.45 + 0.9 * q.col / 14, 'a window of next year'));
 const LANDED = P.lands[P.lands.length - 1].t; roll(S.tease + 0.10, [40, 47, 52, 59, 64], 0.34, 0.03, 'the windows gather'); roll(LANDED + 0.10, LAST, 0.60, 0.060, 'the last chord of every film'); add(LANDED + 0.52, 'tine', 81, 0.50, 0.1, 'the last chord of every film');
+const STROKES = (film.strokes || []).map((s, i) => { const why = 'stroke ' + (i + 1) + ' of the year turns blue', pan = [-0.15, 0.15, 0.42][i]; add(s.t, 'glass', [85, 88, 93][i], [0.80, 0.88, 1.0][i], pan, why); add(s.t, 'tine', [73, 76, 81][i], [0.55, 0.58, 0.64][i], pan, why); return s.t; });
 add(S.fade + 0.10, 'tine', on(stepOf(firstLit.commits), 0), 0.34, 0.12, 'the first note, last');
 events.sort((a, b) => a.t - b.t);
 
@@ -278,6 +281,10 @@ const m = loudness(L, R), report = [];
 report.push('The sound of "100 days": ' + film.duration.toFixed(2) + ' s, ' + events.length + ' notes and touches, all made by score.js from facts.json.', '');
 report.push('Loudness ' + m.integrated.toFixed(1) + ' LUFS (YouTube turns down anything over -14 and leaves this alone), highest moment ' + m.momentary.toFixed(1) + ' LUFS, peak ' + (20 * Math.log10(peak)).toFixed(1) + ' dBFS, RMS ' + (10 * Math.log10(energy / LENGTH / 2)).toFixed(1) + ' dBFS, most the limiter took ' + (20 * Math.log10(held)).toFixed(1) + ' dB' + (held < 0.999 ? ' (at ' + heldAt.toFixed(2) + ' s)' : '') + '.');
 report.push('Two loud notes a semitone apart: ' + (100 * clash.share).toFixed(1) + ' % of the time' + (clash.where.length ? ' (' + clash.where.map(w => named(w[2][0]) + '–' + named(w[2][1]) + ' at ' + w[0].toFixed(1) + ' s for ' + (w[1] - w[0]).toFixed(1) + ' s').join(', ') + ')' : '') + '.');
+// The strokes of the year against the other notes on glass that come alone: the loudest 400 ms from the moment each is struck.
+const struck = t => { const a = Math.round(t * SR), b = Math.min(LENGTH, a + Math.round(0.6 * SR)); return loudness(L.slice(a, b), R.slice(a, b)).momentary; }, mid = v => v.slice().sort((p, q) => p - q)[Math.floor(v.length / 2)];
+const alone = events.filter(e => /^one of 1 person/.test(e.why)).map(e => struck(e.t));
+if (STROKES.length && alone.length) report.push('The strokes of the year: ' + STROKES.map(t => struck(t).toFixed(1)).join(', ') + ' LUFS as they are struck, over the last chord ringing (that alone, just before the first: ' + struck(STROKES[0] - 0.61).toFixed(1) + '); a day with one change from somebody else, on the wall: ' + mid(alone).toFixed(1) + ' (from ' + Math.min(...alone).toFixed(1) + ' to ' + Math.max(...alone).toFixed(1) + ').');
 report.push('', 'Loudness over 3 s, each second (LUFS): ' + m.short.map(x => x.toFixed(0)).join(' '), '', 'Every note: time, voice, note, how hard (0 to 1), why', '');
 events.forEach(e => report.push([e.t.toFixed(3).padStart(7), e.voice.padEnd(6), (['tine', 'low', 'glass', 'far'].includes(e.voice) ? named(e.midi) : '-').padEnd(4), e.v.toFixed(2), e.why].join('  ')));
 writeFile(reportFile, report.join('\n') + '\n');

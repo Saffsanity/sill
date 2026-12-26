@@ -21,6 +21,6 @@ print(round(at(sys.argv[1]) * 60), min(film["frames"], round(at(sys.argv[2]) * 6
 CHECK=$HERE/../../Scripts/encoder-check/no-device.sh
 [ ! -x "$CHECK" ] || until "$CHECK" > /dev/null 2>&1; do echo "a device is connected to Sill: waiting"; sleep 20; done
 T=$(mktemp -d "$WORK/clip.XXXXXX"); trap 'rm -rf "${T:?}"' EXIT; mkdir -p "$(dirname "$OUT")"
-(cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$T/sound.wav" "$T/sound.txt" "$(opt stats windows ${@+"$@"})" "$(opt names on ${@+"$@"})" "$(opt without '' ${@+"$@"})" "$(opt credits merged ${@+"$@"})" > /dev/null)
+(cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$T/sound.wav" "$T/sound.txt" "$(opt stats windows ${@+"$@"})" "$(opt names on ${@+"$@"})" "$(opt without '' ${@+"$@"})" "$(opt credits merged ${@+"$@"})" "$(opt ending blue ${@+"$@"})" > /dev/null)
 taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$T/picture.mp4" --from "$from" --to "$to" --rate 8 --facts "$WORK/facts.json" ${@+"$@"} > "$T/log" 2>&1 || { tail -5 "$T/log" >&2; exit 1; }
 host join "$OUT" "$T/sound.wav" "$T/picture.mp4" --sound-from "$(/usr/bin/python3 -c "print($from/60)")"

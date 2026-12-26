@@ -40,11 +40,12 @@
   "contribute": "getsill.app/contribute",
   "newYear": ["Thank you, and a Happy New Year", "to our Sill-y users, supporters and contributors!"],
   "tease": "Much more to come in {year}.",
+  "soon": "More coming soon.",
   "thumbnail": { "lines": ["Who left gifts", "on the window Sill?"], "under": "A very special thank you." },
   "title-of-the-film": "100 days of Sill-mas",
   "captions": {
     "note": "[a single note]", "tune": "[a music box starts to play, one note a day]", "quiet": "[silence]", "second": "[a second instrument joins, higher]",
-    "far": "[the first notes again, small, from the iPad]", "chord": "[a slow chord]", "pop": "[a cork pops, then a party popper]", "last": "[the last chord, and the first note once more]"
+    "far": "[the first notes again, small, from the iPad]", "chord": "[a slow chord]", "pop": "[a cork pops, then a party popper]", "last": "[the last chord, and the first note once more]", "lastBlue": "[the last chord, three notes, higher, and the first note once more]"
   },
   "chapters": { "start": "One window", "first": "Day {day}, the first community PR", "shipped": "Day {day}, version {release}", "big": "Day {day}, version {release}", "ipad": "On an iPad, with the numbers", "thanks": "Thank you", "party": "Happy New Year" },
   "description": [

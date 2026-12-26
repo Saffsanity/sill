@@ -4,7 +4,8 @@
 // `state(t)` is what the shader needs for the frame at `t` seconds, `paint(g, layer, t)` draws the devices and the type.
 // Nothing here holds a number about the project: every one comes from the facts, and one that is missing there is left
 // out of the film. `options.stats` picks how the numbers are shown (windows, apps, keys, none), `options.days` how a day
-// goes by (glow, frame, light), `options.names` 'off' leaves every handle and every sponsor out.
+// goes by (glow, frame, light), `options.names` 'off' leaves every handle and every sponsor out, `options.ending` picks the
+// last seconds: 'blue' (three strokes of the year's own windows turn blue) or 'plain' (the year alone, as in the fourth cut).
 function makeFilm(facts, words, options) {
   options = options || {};
   const D = options.devices, M = options.marks, names = options.names !== 'off', treatment = options.stats || 'windows';
@@ -106,7 +107,10 @@ function makeFilm(facts, words, options) {
   const listed = [names && credited.length > 0, names && sponsors.length > 0], count = n => n * BEAT;
   S.track = stats.length ? S.statsEnd + 0.6 : S.stats + 0.3; S.lock = S.track + 2.0; S.thanks = S.track + 1.35;
   S.list = S.thanks + count(3); S.sponsors = S.thanks + count(listed[0] ? 16 : 10); S.leave = S.sponsors + count(listed[1] ? 15 : supporters ? 11 : 1);
-  S.close = S.leave + count(3); S.go = S.close + count(9); S.pop = S.go + count(5); S.tease = S.pop + count(15); S.fade = S.tease + count(9); S.end = S.fade + 1.2;
+  S.close = S.leave + count(3); S.go = S.close + count(9); S.pop = S.go + count(5); S.tease = S.pop + count(15);
+  // Nothing before S.tease knows which ending this is, so the two share every piece of the picture up to it.
+  const year = new Date(facts.days[N - 1].date + 'T12:00:00Z').getUTCFullYear() + 1, ending = options.ending === 'plain' || year !== 2027 ? 'plain' : 'blue';
+  S.fade = S.tease + count(ending === 'plain' ? 9 : 16); S.end = S.fade + 1.2;
 
   // MARK: The camera in front of the wall
   const X = d => 140 + ((d - 1) % 20) * 83 + 31, Y = d => 216 + Math.floor((d - 1) / 20) * 126 + 44;
@@ -328,11 +332,15 @@ function makeFilm(facts, words, options) {
   line(words.contribute, FONT.T5, 960, 896, S.close + 0.7, closeEnd, Object.assign({}, LOCKED, small5));
   words.legal.forEach((s, i) => line(s, FONT.T6, 960, 984 + 30 * i, S.close + 0.9, closeEnd, Object.assign({}, LOCKED, { color: DIM, kind: 'card', legal: true })));
   // New Year's Eve, then next year.
-  const EVEN = { on: 'eve', align: 0 }, year = new Date(facts.days[N - 1].date + 'T12:00:00Z').getUTCFullYear() + 1;
+  const EVEN = { on: 'eve', align: 0 };
   line(words.newYear[0], { size: 88, weight: 'bold', tracking: -2.2 }, 960, 392, S.pop + 0.55, S.tease - 0.1, Object.assign({ over: true }, EVEN));
   line(words.newYear[1], { size: 60, weight: 'semibold', tracking: -1.0 }, 960, 482, S.pop + 0.85, S.tease - 0.1, Object.assign({ over: true }, EVEN));
-  line(say(words.tease, { year }), FONT.title, 960, 742, S.tease + 0.75, S.fade, EVEN);
-  const party = options.party ? options.party({ pop: S.pop, tease: S.tease, fade: S.fade, sill: 900, cells: (c => { const from = Math.min(...c.map(q => q.col)); return c.map(q => ({ col: q.col - from, row: q.row })); })(spell(String(year))) }) : null;
+  const lastLine = ending === 'plain' ? say(words.tease, { year }) : words.soon; line(lastLine, FONT.title, 960, 742, S.tease + 0.75, S.fade, EVEN);
+  // The blue ending. The year lands and turns amber; then three strokes of it, one after another a beat and a half apart, turn
+  // blue: the right side of the 0, a slash through the second 2, the stem of the 7. (`cell` is a window of the year: { col, row }.)
+  // After the third the others step back a little, and it stays for four beats.
+  const strokes = ending === 'plain' ? null : [c => c.col === 6, c => c.col === [10, 10, 9, 8, 8][c.row], c => c.col === 14].map((has, i) => ({ t: S.tease + count(7 + 1.5 * i), has }));
+  const party = options.party ? options.party({ pop: S.pop, tease: S.tease, fade: S.fade, sill: 900, strokes, cells: (c => { const from = Math.min(...c.map(q => q.col)); return c.map(q => ({ col: q.col - from, row: q.row })); })(spell(String(year))) }) : null;
 
   // How much of the whole wall is in view, for what belongs to it: gone while the camera is close, and before it leaves.
   const whole = t => clamp(1 - (camera(t).k - 1.06) / 0.30) * (1 - ease(over(t, S.back - 0.50, S.back - 0.05)));
@@ -440,7 +448,7 @@ function makeFilm(facts, words, options) {
     const [half, other] = supporters ? words.thanksNumbers : words.thanksNumbersAlone;
     cue(S.thanks, S.list + 1.4, words.thanks, say(half, v), c.chord); if (listed[0]) cue(S.list + 1.4, S.sponsors - 0.05, credited.join(', ') + '.');
     if (other) cue(S.sponsors + 0.1, S.sponsors + (listed[1] ? 2.4 : 3.6), say(other, v)); if (listed[1]) cue(S.sponsors + 2.4, S.leave, sponsors.join(', ') + (supporters.total > sponsors.length ? ', ' + say(words.andMore, { count: thousands(supporters.total - sponsors.length) }) : '') + '.');
-    cue(S.close, S.go, words.closeLine, words.appStore, words.download + '.', words.contribute); cue(S.pop, S.pop + 0.5, c.pop); cue(S.pop + 0.55, S.tease - 0.1, words.newYear.join(' ')); cue(S.tease + 0.7, S.fade + 0.3, say(words.tease, { year }), c.last);
+    cue(S.close, S.go, words.closeLine, words.appStore, words.download + '.', words.contribute); cue(S.pop, S.pop + 0.5, c.pop); cue(S.pop + 0.55, S.tease - 0.1, words.newYear.join(' ')); cue(S.tease + 0.7, S.fade + 0.3, lastLine, strokes ? c.lastBlue : c.last);
     // One at a time, each cut short by the next, none too short to see. Names that come up under a sentence go with it.
     list.sort((p, q) => p[0] - q[0]);
     for (const n of list.filter(q => q.names)) { const host = list.find(q => !q.names && q[0] <= n[0] && q[1] > n[0] + 0.4); if (host) { host.who = (host.who || []).concat(n[2].replace(/\.$/, '').split(', ')).filter((w, i, all) => all.indexOf(w) === i); host[1] = Math.max(host[1], n[1]); list.splice(list.indexOf(n), 1); } }
@@ -482,19 +490,20 @@ function makeFilm(facts, words, options) {
   // How high the wall reaches on the frame while the camera is in front of it: words at the top stay clear of it.
   const wallTop = t => (213 - camera(t).y) * camera(t).k + 540;
   // Where the light of window `d` is on the frame at `t`: its middle and its size (for the check that follows it). Once the
-  // camera is past the iPad, 'icon' is the lit window in Sill's icon.
+  // camera is past the iPad, 'icon' is the lit window in Sill's icon, and 'year' one of the year's windows, once they stand.
   function whereIs(d, t) {
     const v = stage(t);
+    if (d === 'year') { const s = party.spots[party.spots.length - 3]; return { x: EVE.x - v.x + s.x, y: EVE.y - v.y + s.y, w: party.PANE.w, h: party.PANE.h }; }      // the middle of the 7's stem
     if (d === 'icon') return { x: LOCK.x - v.x + 962, y: LOCK.y - v.y + 321, w: 120, h: 88 };
     if (t < S.back) { const c = camera(t); return { x: (X(d) - c.x) * c.k + 960, y: (Y(d) - c.y) * c.k + 540, w: 62 * c.k, h: 88 * c.k }; }
     const q = CONTENT.w / 1920, at = [CONTENT.x + (X(d) + 960 - HOME.x) * q, CONTENT.y + (Y(d) + 540 - HOME.y) * q]; return { x: (at[0] - v.x) * v.z + 960, y: (at[1] - v.y) * v.z + 540, w: 62 * q * v.z, h: 88 * q * v.z };
   }
   // Every move of the camera, and a light with dark round it to follow: [what, from, to, window].
   const passages = () => [['back to the whole wall', T.title - 1.8, T.title + 1.9, 1], bigDay && ['in to day ' + bigDay, at[bigDay - 5], at[bigDay] - 0.05, 69], ['out to the iPad', S.back - 0.3, S.landed + 0.2, 4], ['along the sill', S.track - 0.2, S.track + 0.95, 69],
-    ['on to the name', S.leave + 1.15, S.leave + 2.0, 'icon'], ['on to the last night', S.go - 0.1, S.go + 0.8, 'icon']].filter(Boolean);
+    ['on to the name', S.leave + 1.15, S.leave + 2.0, 'icon'], ['on to the last night', S.go - 0.1, S.go + 0.8, 'icon'], party && ['the year, standing', S.tease + 2.05, S.fade - 0.05, 'year']].filter(Boolean);
   // The film's moments, for the stills.
   const beats = () => [T.first + 0.2, 2.6, at[4] + 0.2, at[publicDay || 5] + 1.6, quiet && at[quiet[1] - 1] + 0.02, videoDay && at[videoDay] + 0.9, first && at[firstDay] + 2.0, manyDay && at[manyDay.day] + 2.4, runs.length && at[runs[0].to] + 0.12, shipDay && at[shipDay] + 1.6, bugDay && at[bugDay] + 1.8, bigDay && at[bigDay] + 2.9, S.hundred + 1.3, S.back + 0.9,
-    S.free + 2.6, stats.length && tap(0) + 1.4, stats.length > 1 && tap(1) + 1.5, S.sponsors - 0.6, S.leave - 0.5, S.close + 2.4, S.pop + 1.9, S.tease - 0.6, S.fade - 0.5].filter(t => t || t === 0).map(t => Math.round(t * 60) / 60);
+    S.free + 2.6, stats.length && tap(0) + 1.4, stats.length > 1 && tap(1) + 1.5, S.sponsors - 0.6, S.leave - 0.5, S.close + 2.4, S.pop + 1.9, S.tease - 0.6, strokes && strokes[0].t - 0.2, S.fade - 0.5].filter(t => t || t === 0).map(t => Math.round(t * 60) / 60);
   // The thumbnail: the finished wall from a little nearer, and a gift on the sill of every window somebody else lit.
   const GIFTS = [[0xD9382F, 0xA32620], [0x239A5A, 0x176B3E], [0xE2B345, 0xB08428]], card = words.thumbnail, NEARER = { x: 960, y: 498, k: 1.10 };
   function gift(g, x, y, w, [face, side]) {                          // standing at (x, y), `w` wide
@@ -517,7 +526,7 @@ function makeFilm(facts, words, options) {
   }
 
   return {
-    fps, BEAT, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, leaves, camera, stage, playing, firstDay, bigDay, bugDay, shipDay, videoDay, publicDay, quiet, manyDay, runs, starDay, party, whole, credited, sponsors, bigNameAt, reading, boxes, wallTop, captions, chapters, description, beats, whereIs, passages, posterFilm, treatment,
+    fps, BEAT, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, leaves, camera, stage, playing, firstDay, bigDay, bugDay, shipDay, videoDay, publicDay, quiet, manyDay, runs, starDay, party, whole, credited, sponsors, ending, strokes, bigNameAt, reading, boxes, wallTop, captions, chapters, description, beats, whereIs, passages, posterFilm, treatment,
     state(t) {
       const c = camera(t), st = { exposure: 1, bloom: 0.16, spread: 0.62, grain: 0.012, glow: [960, 540, 900, 0], fade: ease(over(t, 0, T.fade)), vignette: 0.18, views: [], lights: wallLights(t) };
       const wall = { x: c.x, y: c.y, k: c.k, ambient: 1, spill: 1, plaster: 0.30, set: 0, way: WAY };
