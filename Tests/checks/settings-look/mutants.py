@@ -112,7 +112,7 @@ MUTANTS = [
     ("H19 every window's picture too", C, "if underSettings { waitingThumbnails[window] = image } else { thumbnails[window] = image }", "thumbnails[window] = image"),
     ("H20 the pictures that came meanwhile lost", C, "if !came.isEmpty { thumbnails.merge(came) { $1 } }", ""),
     ("H21 the screen left stale after Settings", G, "{ if opening == left { client.underSettings = false } }", "{ }"),
-    ("H22 the client not told", W, "        .modifier(SettingsCovers(client: client, open: settingsOpen))\n", ""),
+    ("H22 the client not told", W, "        .modifier(SettingsCovers(client: client, open: settingsOpen, quickOpened: quickOpenShown))\n", ""),
     ("H23 told only once Settings has gone, a frame late", G, "static let gone = 2.0", "static let gone = 0.0"),
     # The panel.
     ("F1 a scroll view finding its width where it is", P, "            .frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)\n",

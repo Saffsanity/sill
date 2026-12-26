@@ -7,6 +7,7 @@ def body(t, head):
     i = t.index(head); return t[i:t.index("\n    }\n", i)]
 shared, policy, wiring = code(read("QuickOpen.swift")), code(read("QuickOpenPolicy.swift")), code(read("StreamClient+QuickOpen.swift"))
 remote, client, screen = code(read("StreamClient+Remote.swift")), code(read("StreamClient.swift")), code(read("StreamScreen.swift"))
+pager = code(read("SettingsPager.swift"))
 rules = []
 def rule(ok, name): rules.append(bool(ok)); print(("ok   " if ok else "FAIL ") + name)
 
@@ -37,7 +38,7 @@ rule("rememberBrought(window: window, app: app)" in body(client, "func bringToDe
      "what is brought to the Desktop is remembered as watched")
 rule("reconnect = nil\n            reconnectAtReturn = nil\n" in re.sub(r"\n\s*\n", "\n", begin), "a tap for another Mac ends the reconnect kept for Sill's return too, which would take its dial away")
 shown = body(screen, "private func quickOpenShown()")
-rule("quickOpenTaps += 1" in begin and ".onChange(of: client.quickOpenTaps) { _, _ in quickOpenShown() }" in screen and "closeSettings(.done)" in shown and "drawerOpen = false" in shown,
+rule("quickOpenTaps += 1" in begin and ".onChange(of: client.quickOpenTaps) { _, _ in quickOpened() }" in pager and "open: settingsOpen, quickOpened: quickOpenShown)" in screen and "closeSettings(.done)" in shown and "drawerOpen = false" in shown,
      "Settings and the Apps list, left open, make way for what a tap asks of the Mac that streams")
 kept = body(wiring, "func rememberForQuickOpen(")
 rule("static var memories: [String: QuickOpenPolicy.Memory]?" in wiring and "quickMemories" not in wiring + client, "one memory for all of Sill's windows")
