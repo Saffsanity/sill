@@ -1,5 +1,6 @@
 # The first-time setup (docs/first-run-setup-plan.md) on the agents' iPhone, with its own safe area: every page with its choices
-# where the mockup's stills have them, the light look, Larger Text, a small iPhone, an iPhone on its side, a walk through all of it
+# where the mockup's stills have them, the Desktop page (hidden but for its argument), the light look, Larger Text, a small iPhone
+# and the smallest (nothing may be cut off at the bottom), an iPhone on its side, a walk through all of it
 # by a stand-in's presses (its console says what would be stored), the row in Settings. walk-moving's CPU: seconds after the
 # pictures came to rest.
 #   Scripts/harness-photos.sh Scripts/harness-photos/setup-iphone.cases --device iphone --sheet
@@ -11,11 +12,12 @@ keyboard-ask       -SillLayout device -SillSetup keyboard
 keyboard-itself    -SillLayout device -SillSetup keyboard:itself
 sound-play         -SillLayout device -SillSetup sound
 sound-quiet        -SillLayout device -SillSetup sound:quiet
+desktop-own        -SillLayout device -SillSetup desktop
+desktop-mac        -SillLayout device -SillSetup desktop:mac
+desktop-playing    -SillLayout device -SillSetup desktop -SillSetupAt 0.7
 icon-original      -SillLayout device -SillSetup icon
 icon-houseplant    -SillLayout device -SillSetup icon:houseplant
 find               -SillLayout device -SillSetup find
-camera-ripples     -SillLayout device -SillSetup camera:ripples -SillSetupCamera 1
-camera-macbattery  -SillLayout device -SillSetup camera:macBattery -SillSetupCamera 1
 touch-end          -SillLayout device -SillSetup touch -SillSetupAt end
 welcome-start      -SillLayout device -SillSetup welcome -SillSetupAt 1.5
 touch-light        -SillLayout device -SillSetup touch -SillSetupLook light --appearance=light
@@ -26,10 +28,22 @@ icon-refused       -SillLayout device -SillSetup icon:houseplant -SillAppIconFai
 large-touch        -SillLayout device -SillSetup touch:native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
 largest-touch      -SillLayout device -SillSetup touch:native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largest-find       -SillLayout device -SillSetup find -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largest-desktop    -SillLayout device -SillSetup desktop -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largest-welcome    -SillLayout device -SillSetup welcome -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+smallest-welcome   -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup welcome
+smallest-touch     -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup touch:native
+smallest-keyboard  -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup keyboard
+smallest-sound     -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup sound
+smallest-desktop   -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup desktop
+smallest-icon      -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup icon
+smallest-find      -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup find
+smallest-largest   -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup touch:native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+notch-welcome      -SillLayout 390x844 -SillSafeArea 47,0,34,0 -SillSetup welcome
 small-touch        -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillSetup touch:native
 small-icon         -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillSetup icon
 side-touch         -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup touch:trackpad
 side-icon          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup icon
+side-desktop       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup desktop
 side-find          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup find
 side-welcome       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup welcome
 walk               -SillLayout device -SillSetup welcome -SillSetupPress '1 go; 1.5 go; 1.5 go; 1.5 skip; 1.5 back; 1.5 go; 1.5 go; 1.5 go; 1 go' --wait=16 --log

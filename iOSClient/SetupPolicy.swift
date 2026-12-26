@@ -10,7 +10,7 @@ import Foundation
 
 /// The setup's pages, in their order.
 enum SetupPage: String, CaseIterable, Equatable, Hashable, Sendable {
-    case welcome, touch, keyboard, sound, icon, camera, find
+    case welcome, touch, keyboard, sound, desktop, icon, camera, find
 }
 
 enum SetupPolicy {
@@ -45,12 +45,21 @@ enum SetupPolicy {
 
     // MARK: The pages
 
-    /// The pages here: the icon's where iOS can change it, the camera's where Settings offers Around the Camera; run again
-    /// from Settings (`again`), without Welcome and Find Your Mac.
-    static func pages(icon: Bool, camera: Bool, again: Bool) -> [SetupPage] {
+    /// The Desktop page asks for a setting of the Mac's, which waits on this device until a Mac takes it. No Mac can yet, so the
+    /// page is hidden (the harness alone shows it, `-SillSetup desktop`); it comes with the Mac's side of it.
+    static let desktopOffered = false
+    /// Its answer, kept on this device (UserDefaults, a Bool): true for A Virtual Desktop, false for Just Your Mac’s Screens; nothing
+    /// after Not Now. It stays there once a Mac took it: a Mac paired later is asked the same.
+    static let desktopKey = "Sill.setupDesktop"
+
+    /// The pages here: the icon's where iOS can change it, the camera's where Settings offers Around the Camera, the desktop's where
+    /// a Mac can take it; run again from Settings (`again`), without Welcome, the desktop's (Settings has the switch) and Find
+    /// Your Mac.
+    static func pages(icon: Bool, camera: Bool, desktop: Bool = desktopOffered, again: Bool) -> [SetupPage] {
         SetupPage.allCases.filter { page in
             switch page {
             case .welcome, .find: return !again
+            case .desktop: return desktop && !again
             case .icon: return icon
             case .camera: return camera
             case .touch, .keyboard, .sound: return true
@@ -77,6 +86,8 @@ struct SetupPicks: Equatable {
     var keyboardByItself = true
     /// Mute, this device's own.
     var muted = false
+    /// The Mac's Virtual Desktop, on; else its own screens alone.
+    var ownDesktop = true
     var icon = AppIconChoice.standard
     var camera = CameraCorner.defaultStyle
 
@@ -85,10 +96,11 @@ struct SetupPicks: Equatable {
     /// What every page starts on, from what is stored. `again`, a run from Settings: what this device does now. A new person's
     /// first run: what they confirmed already (they quit and came back), else the page's first choice. Native Touch chosen shows as
     /// chosen, whatever the Mac offers; nothing chosen is what Touch Mode then is, with a Mac that says `mac` of native touch.
-    init(touch: String?, mac: Int?, keyboard: Any?, muted: Bool, iconName: String?, camera: String?, again: Bool) {
+    init(touch: String?, mac: Int?, keyboard: Any?, muted: Bool, desktop: Bool?, iconName: String?, camera: String?, again: Bool) {
         self.touch = touch.flatMap(TouchMode.init(rawValue:)) ?? TouchMode.stored(touch, mac: mac)
         keyboardByItself = keyboard == nil && !again || TextFieldKeyboard.on(stored: keyboard)
         self.muted = muted
+        ownDesktop = desktop ?? true
         icon = AppIconChoice.current(alternateIconName: iconName)
         self.camera = CameraCorner.stored(camera)
     }
@@ -99,6 +111,7 @@ struct SetupPicks: Equatable {
         case .touch: touch = other.touch
         case .keyboard: keyboardByItself = other.keyboardByItself
         case .sound: muted = other.muted
+        case .desktop: ownDesktop = other.ownDesktop
         case .icon: icon = other.icon
         case .camera: camera = other.camera
         case .welcome, .find: break
@@ -111,6 +124,8 @@ enum SetupWrite: Equatable {
     case touch(TouchMode)
     case keyboard(Bool)
     case mute(Bool)
+    /// For the Mac, once one takes it (`SetupPolicy.desktopKey`).
+    case desktop(own: Bool)
     case icon(AppIconChoice)
     case camera(CameraCorner.Style)
 }
@@ -148,6 +163,7 @@ struct SetupRun: Equatable {
         case .touch: return .touch(picks.touch)
         case .keyboard: return .keyboard(picks.keyboardByItself)
         case .sound: return .mute(picks.muted)
+        case .desktop: return .desktop(own: picks.ownDesktop)
         case .icon: return .icon(picks.icon)
         case .camera: return .camera(picks.camera)
         }

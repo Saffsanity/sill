@@ -821,6 +821,7 @@ struct SetupHue: Equatable {
             }
         case .keyboard: return picks.keyboardByItself ? SetupHue(0xFF6A3D, 0xFFC46B, 0xFF2F7E, 0xFFB46B) : SetupHue(0xC2367E, 0xFF8FA8, 0x6A4DF0, 0xFF9DB4)
         case .sound: return picks.muted ? SetupHue(0x2B6F8F, 0x7FD0E0, 0x3A4FA0, 0x8FDCEA) : SetupHue(0xF29A16, 0xFFE38A, 0xFF6A4D, 0xFFD86B)
+        case .desktop: return picks.ownDesktop ? SetupHue(0xC02FA0, 0xFF8A5C, 0x6A2BD0, 0xFF9AD0) : SetupHue(0x2B4FC0, 0x7FB0FF, 0x6A3BB0, 0xA9C1FF)
         case .icon: return icon(picks.icon)
         case .camera:
             switch picks.camera {

@@ -5,23 +5,25 @@ import Foundation
 enum SetupCopy {
     // MARK: The pages
 
-    static func title(_ page: SetupPage) -> String {
+    static func title(_ page: SetupPage, device: String) -> String {
         switch page {
         case .welcome: return "Welcome to Sill"
         case .touch: return "How do you want to touch your Mac?"
         case .keyboard: return "When should the keyboard come up?"
         case .sound: return "Play your Mac’s sound here?"
+        case .desktop: return "Which desktop for this \(device)?"
         case .icon: return "Choose Sill’s icon"
         case .camera: return "Pick a style around the camera"
         case .find: return "Find your Mac"
         }
     }
 
-    /// Under the title, on the two pages that ask nothing.
+    /// Under the title, on the two pages that ask nothing and on the desktop's.
     static func body(_ page: SetupPage, device: String) -> String? {
         switch page {
         case .welcome:
             return "Your Mac’s windows, on this \(device). A few choices first. They take about a minute, and you can change each one later in Settings."
+        case .desktop: return "Single windows work either way."
         case .find: return "Sill looks for your Mac on your Wi‑Fi network. iOS asks you to allow that next."
         default: return nil
         }
@@ -88,6 +90,17 @@ enum SetupCopy {
                      note: "Your Mac keeps playing it too. Sound from your Mac is in beta.")
     }
 
+    /// The desktop's: the Virtual Desktop first (Noah, 2026-12-26: it "should be the default option and on the top selected"). It shows
+    /// first, since Continue also turns on this device's Start on the Virtual Desktop.
+    static func desktop(own: Bool, device: String) -> Choice {
+        own
+            ? Choice(name: "A Virtual Desktop", sentence: "An extra desktop, sized for this \(device). Your Mac’s screens don’t show it.",
+                     note: "It shows first. Tap Desktop again for your Mac’s screens. All your devices can use it.")
+            : Choice(name: "Just Your Mac’s Screens", sentence: "What’s on your Mac, made smaller to fit.", note: "Tap Desktop to see them.")
+    }
+    /// Under the two: the setting is the Mac's.
+    static let desktopWaits = "Your Mac takes this when you first connect."
+
     /// Under the icons: the picked one's name (`name` in bold where it is drawn) and what follows.
     static func iconNote(_ icon: AppIconChoice) -> (name: String, rest: String) {
         (icon.title, (icon.credit.map { " · \($0)" } ?? "") + ". "
@@ -125,6 +138,8 @@ enum SetupCopy {
             return picks.keyboardByItself ? "Picture: a tap in a text field, and the keyboard comes up."
                                           : "Picture: a tap in a text field, and the Keyboard button waits."
         case .sound: return picks.muted ? "Picture: your Mac plays, this \(device) is quiet." : "Picture: your Mac and this \(device) play."
+        case .desktop: return picks.ownDesktop ? "Picture: an extra desktop beside your Mac’s screen shows on this \(device)."
+                                               : "Picture: your Mac’s screen shows on this \(device), smaller."
         case .icon: return "Picture: \(picks.icon.title) on the Home Screen."
         case .camera: return "Picture: \(picks.camera.name) around the camera."
         case .find: return "Picture: this \(device) finds your Mac."

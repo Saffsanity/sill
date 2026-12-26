@@ -58,9 +58,11 @@ store = screen[screen.find("    private func store("):screen.find("    /// The i
 for line, what in [("case .touch(let mode): defaults.set(mode.rawValue, forKey: TouchMode.defaultsKey)", "Touch Mode"),
                    ("case .keyboard(let on): defaults.set(on, forKey: TextFieldKeyboard.key)", "Keyboard for Text Fields"),
                    ("case .mute(let on): client.setSoundMuted(on)", "Mute"),
+                   ("defaults.set(own, forKey: SetupPolicy.desktopKey)", "the desktop picked, for the Mac,"),
+                   ("if own || defaults.bool(forKey: SetupPolicy.desktopKey) { client.setStartsOnVirtualDesktop(own) }", "Start on the Virtual Desktop with it"),
                    ("case .camera(let style): defaults.set(style.rawValue, forKey: CameraCorner.key)", "Around the Camera")]:
     rule(line in store, f"{what} stored in its own place", "SetupScreen.store")
-rule(store.count(".set(") == 3 and "if SetupHarness.mock { return }" in store and screen.count("store(write)") == 1, "and nothing else, nor anything in the harness", "SetupScreen.store")
+rule(store.count(".set(") == 4 and store.count("client.set") == 2 and "if SetupHarness.mock { return }" in store and screen.count("store(write)") == 1, "and nothing else, nor anything in the harness", "SetupScreen.store")
 later = screen[screen.find("    private func notNow()"):screen.find("    private func follow(")]
 rule("store(" not in later and "change(to" not in later and ".set(" not in later, "Not Now and Back store nothing", "SetupScreen.notNow, back")
 rule(screen.count("setAlternateIconName(") == 1 and "if case .icon(let icon)? = run.write { change(to: icon); return }" in screen and screen.count("change(to: ") == 1,
@@ -77,7 +79,7 @@ rule("CameraCornerPicture(style: style, place: shown.place, battery: battery, mo
 rule(not re.search(r"ripple[A-Z]|haloDots|dotSpacing|ray[A-Z]|batteryOut|ringWidth", picture + camera), "and none is drawn by the setup itself", "SetupPicture.swift, SetupCameraPicture.swift")
 
 # The pictures show the device in the hand, and nothing is cut off at the bottom.
-rule("pad: pad, padSideways: padSideways(size))" in screen and all(f"{s}" in screen for s in ["return .welcome(device)", "on: device)", "return .find(device)", "let scene = scene(l.device)"]),
+rule("pad: pad, padSideways: padSideways(size))" in screen and all(f"{s}" in screen for s in ["return .welcome(device)", "muted, on: device)", "ownDesktop, on: device)", "return .find(device)", "let scene = scene(l.device)"]),
      "each picture with a device draws this one, as it is held", "SetupScreen.scene")
 column = screen[screen.find("    private func column(_ l: SetupLayout)"):screen.find("    private func words(_ l: SetupLayout)")]
 rule(-1 < column.find("ScrollView(.vertical)") < column.find("            foot(l)\n") and column.count("foot(l)") == 1, "the words scroll, the buttons stay under them", "SetupScreen.column")

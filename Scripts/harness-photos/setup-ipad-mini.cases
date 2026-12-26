@@ -7,10 +7,14 @@ touch-native     -SillLayout device -SillSetup touch:native
 keyboard-itself  -SillLayout device -SillSetup keyboard:itself
 sound-play       -SillLayout device -SillSetup sound
 sound-quiet      -SillLayout device -SillSetup sound:quiet
+desktop-own      -SillLayout device -SillSetup desktop
+desktop-mac      -SillLayout device -SillSetup desktop:mac
 icon-houseplant  -SillLayout device -SillSetup icon:houseplant
 find             -SillLayout device -SillSetup find
 side-touch       -SillLayout 1133x744 -SillSafeArea 32,0,20,0 -SillSetup touch
 side-icon        -SillLayout 1133x744 -SillSafeArea 32,0,20,0 -SillSetup icon:glassPhone
+side-desktop     -SillLayout 1133x744 -SillSafeArea 32,0,20,0 -SillSetup desktop
+side-welcome     -SillLayout 1133x744 -SillSafeArea 32,0,20,0 -SillSetup welcome
 side-find        -SillLayout 1133x744 -SillSafeArea 32,0,20,0 -SillSetup find
 again-last       -SillLayout device -SillSetup icon -SillSetupAgain 1
 half             -SillLayout 507x1133 -SillSafeArea 32,0,20,0 -SillSetup touch

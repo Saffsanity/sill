@@ -138,7 +138,7 @@ struct SetupScreen: View {
         let defaults = UserDefaults.standard
         var picks = SetupPicks(touch: defaults.string(forKey: TouchMode.defaultsKey), mac: again ? client.hostNativeTouch : nil,
                                keyboard: defaults.object(forKey: TextFieldKeyboard.key), muted: client.soundMuted,
-                               iconName: AppIconNow.alternateName(), camera: defaults.string(forKey: CameraCorner.key), again: again)
+                               desktop: defaults.object(forKey: SetupPolicy.desktopKey) as? Bool, iconName: AppIconNow.alternateName(), camera: defaults.string(forKey: CameraCorner.key), again: again)
         var page: SetupPage = again ? .touch : .welcome
         if let asked = SetupHarness.asked { asked.apply(&page, &picks) }
         _run = State(initialValue: SetupRun(page: page, again: again, picks: picks))
@@ -146,7 +146,8 @@ struct SetupScreen: View {
     }
 
     private var pages: [SetupPage] {
-        SetupPolicy.pages(icon: AppIconPicker.offered, camera: duoEnvironment.offersAroundCamera || SetupHarness.camera, again: again)
+        SetupPolicy.pages(icon: AppIconPicker.offered, camera: duoEnvironment.offersAroundCamera || SetupHarness.camera,
+                          desktop: SetupPolicy.desktopOffered || SetupHarness.asked?.page == .desktop, again: again)
     }
     private var device: String { StreamClient.deviceWord }
     private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -277,6 +278,7 @@ struct SetupScreen: View {
         case .touch: return run.picks.touch == .direct ? .direct : run.picks.touch == .native ? .native : .trackpad
         case .keyboard: return run.picks.keyboardByItself ? .keyboardUp : .keyboardWaits
         case .sound: return .sound(plays: !run.picks.muted, on: device)
+        case .desktop: return .desktop(own: run.picks.ownDesktop, on: device)
         case .icon: return .icon(run.picks.icon)
         case .find: return .find(device)
         }
@@ -351,7 +353,7 @@ struct SetupScreen: View {
         let page = run.page
         return VStack(alignment: .leading, spacing: 0) {
             Balanced {
-                Text(SetupCopy.title(page))
+                Text(SetupCopy.title(page, device: device))
                     .font(.system(size: l.titleSize * min(titleScale, 1.8), weight: .heavy))
                     .tracking(-0.022 * l.titleSize)
             }
@@ -395,6 +397,20 @@ struct SetupScreen: View {
                 Card(id: "\(muted)", symbol: muted ? .quiet : .plays, words: SetupCopy.sound(muted: muted, device: device),
                      on: run.picks.muted == muted) { pick { $0.muted = muted } }
             })
+        case .desktop:
+            VStack(alignment: .leading, spacing: l.kind == .side ? 7 : l.short ? 9 : 12) {
+                cards(l, [true, false].map { own in
+                    Card(id: "\(own)", symbol: own ? .ownDesktop : .mac, words: SetupCopy.desktop(own: own, device: device),
+                         on: run.picks.ownDesktop == own) { pick { $0.ownDesktop = own } }
+                })
+                HStack(spacing: 10) {
+                    SetupGlyph(kind: .mac).frame(width: 25, height: 22).foregroundStyle(tint)
+                    Text(SetupCopy.desktopWaits)
+                        .font(.system(size: (l.kind == .side ? 13.5 : 15) * textScale))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 2)
+            }
         case .icon: icons(l)
         case .camera: styles
         case .find: macRow(l)
@@ -423,7 +439,7 @@ struct SetupScreen: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(SetupCopy.title(run.page))
+        .accessibilityLabel(SetupCopy.title(run.page, device: device))
     }
 
     private func face(_ l: SetupLayout, _ card: Card) -> some View {
@@ -526,7 +542,7 @@ struct SetupScreen: View {
         .frame(maxWidth: CGFloat(l.iconsAcross) * 106 - 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(SetupCopy.title(.icon))
+        .accessibilityLabel(SetupCopy.title(.icon, device: device))
     }
 
     private var styles: some View {
@@ -563,7 +579,7 @@ struct SetupScreen: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(SetupCopy.title(.camera))
+        .accessibilityLabel(SetupCopy.title(.camera, device: device))
     }
 
     // MARK: Find your Mac
@@ -613,6 +629,7 @@ struct SetupScreen: View {
             case .touch: note(run.picks.touch, of: SetupCopy.touchOrder, size) { Text(SetupCopy.touch($0).note) }
             case .keyboard: note(run.picks.keyboardByItself, of: [true, false], size) { Text(SetupCopy.keyboard(byItself: $0).note) }
             case .sound: note(run.picks.muted, of: [false, true], size) { Text(SetupCopy.sound(muted: $0, device: device).note) }
+            case .desktop: note(run.picks.ownDesktop, of: [true, false], size) { Text(SetupCopy.desktop(own: $0, device: device).note) }
             case .icon:
                 if iconFailed {
                     Label(AppIconChoice.Copy.failed, systemImage: "exclamationmark.triangle.fill")
@@ -807,6 +824,10 @@ struct SetupScreen: View {
         case .touch(let mode): defaults.set(mode.rawValue, forKey: TouchMode.defaultsKey)
         case .keyboard(let on): defaults.set(on, forKey: TextFieldKeyboard.key)
         case .mute(let on): client.setSoundMuted(on)
+        case .desktop(let own):
+            // It shows first: this device's own Start on the Virtual Desktop, off again if the other card is taken after all.
+            if own || defaults.bool(forKey: SetupPolicy.desktopKey) { client.setStartsOnVirtualDesktop(own) }
+            defaults.set(own, forKey: SetupPolicy.desktopKey)
         case .camera(let style): defaults.set(style.rawValue, forKey: CameraCorner.key)
         case .icon: break       // iOS keeps it (`change`)
         }
@@ -941,7 +962,7 @@ private struct NameAndBadge<Content: View>: View {
 
 /// The choices' own small drawings, on a grid of 30 (the Mac's 34 by 30), in the words' colour.
 struct SetupGlyph: View {
-    enum Kind { case direct, native, trackpad, keyboardUp, keyboard, plays, quiet, mac }
+    enum Kind { case direct, native, trackpad, keyboardUp, keyboard, plays, quiet, ownDesktop, mac }
     let kind: Kind
 
     var body: some View {
@@ -996,7 +1017,12 @@ struct SetupGlyph: View {
                 speaker()
                 context.stroke(through([(19.5, 11.5), (26, 18.5)]), with: .foreground, style: line)
                 context.stroke(through([(26, 11.5), (19.5, 18.5)]), with: .foreground, style: line)
+            case .ownDesktop:
+                context.stroke(rounded(3.5, 6, 23, 18, 4), with: .foreground, style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round, dash: [3.6, 3.4]))
+                context.stroke(through([(15, 11.5), (15, 18.5)]), with: .foreground, style: line)
+                context.stroke(through([(11.5, 15), (18.5, 15)]), with: .foreground, style: line)
             case .mac:
+                context.translateBy(x: (size.width / k - 34) / 2, y: 0)      // in a card's square too
                 context.stroke(rounded(3, 3.5, 28, 19, 3.5), with: .foreground, style: line)
                 context.stroke(through([(12.5, 27), (21.5, 27)]), with: .foreground, style: line)
                 context.stroke(through([(17, 22.5), (17, 27)]), with: .foreground, style: line)
@@ -1010,7 +1036,7 @@ struct SetupGlyph: View {
 
 /// The setup's launch arguments, DEBUG only (docs/BUILD-AND-RUN.md):
 /// - `-SillSetup <page>[:<choice>]`: that page (SetupPage's names) with that choice picked (Touch Mode's, `itself|ask`,
-///   `play|quiet`, an icon's or a style's own name), on the harness's screen (`-SillLayout`) or, without one, in the app as a new
+///   `play|quiet`, `own|mac`, an icon's or a style's own name), on the harness's screen (`-SillLayout`) or, without one, in the app as a new
 ///   person has it. `-SillSetupAgain 1`: as Set Up Sill Again runs it.
 /// - `-SillSetupAt <s>|end|play`: the picture stopped at that second of its play, on its last moment, or playing; without it
 ///   stopped where the mockup's stills have it (`SetupScene.photo`), the lights standing.
@@ -1029,6 +1055,7 @@ enum SetupHarness {
             case .touch: picks.touch = TouchMode(rawValue: choice) ?? picks.touch
             case .keyboard: picks.keyboardByItself = choice == "itself"
             case .sound: picks.muted = choice == "quiet"
+            case .desktop: picks.ownDesktop = choice == "own"
             case .icon: picks.icon = AppIconChoice(rawValue: choice) ?? picks.icon
             case .camera: picks.camera = CameraCorner.Style(rawValue: choice) ?? picks.camera
             case .welcome, .find: break

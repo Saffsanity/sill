@@ -1,5 +1,5 @@
-# The first-time setup in the iPhone Duo's poses: closed upright and on its side (the camera's page plays the style round the real
-# camera), open flat, as a book, as a laptop, upright; and folded while a page shows.
+# The first-time setup in the iPhone Duo's poses: closed upright and on its side (the camera's page: the style round the real
+# camera, and the closed Duo both ways in the picture), open flat, as a book, as a laptop, upright; and folded while a page shows.
 #   Scripts/harness-photos.sh Scripts/harness-photos/setup-duo.cases --sheet
 cover-welcome             -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup welcome
 cover-touch-direct        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup touch
@@ -13,23 +13,33 @@ cover-camera-ripples      -SillLayout 466x678 -SillHinge closed --pose=closed-up
 cover-camera-dots         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup camera:dots
 cover-camera-sunrays      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup camera:sunRays
 cover-camera-macbattery   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup camera:macBattery
+cover-desktop-own         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup desktop
+cover-desktop-mac         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup desktop:mac
 coverside-touch           -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSetup touch
 coverside-icon            -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSetup icon
 coverside-camera-dots     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSetup camera:dots
 coverside-camera-battery  -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSetup camera:macBattery
+coverside-camera-rays     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSetup camera:sunRays
+coverside-desktop         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSetup desktop
 coverside-find            -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSetup find
 flat-welcome              -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSetup welcome
 flat-touch                -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSetup touch:native
 flat-icon                 -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSetup icon:retroSunshine
+flat-camera-ripples       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSetup camera:ripples
+flat-desktop              -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSetup desktop
 book-touch                -SillLayout 951x669 -SillHinge half --pose=book -SillSetup touch:native
 book-camera               -SillLayout 951x669 -SillHinge half --pose=book -SillSetup camera:sunRays
 book-find                 -SillLayout 951x669 -SillHinge half --pose=book -SillSetup find
 laptop-keyboard           -SillLayout 669x951 -SillHinge half --pose=laptop -SillSetup keyboard:itself
 laptop-touch              -SillLayout 669x951 -SillHinge half --pose=laptop -SillSetup touch
+laptop-desktop            -SillLayout 669x951 -SillHinge half --pose=laptop -SillSetup desktop
+laptop-find               -SillLayout 669x951 -SillHinge half --pose=laptop -SillSetup find
 laptop-icon               -SillLayout 669x951 -SillHinge half --pose=laptop -SillSetup icon
 laptop-camera             -SillLayout 669x951 -SillHinge half --pose=laptop -SillSetup camera:dots
 upright-sound             -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSetup sound
 upright-welcome           -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSetup welcome
+upright-find              -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSetup find
+cover-camera-moving       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup camera:dots -SillSetupAt play --wait=6 --cpu=8
 cover-again               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSetup touch -SillSetupAgain 1
 device-folds              -SillLayout device -SillSetup touch:native --then=2:laptop --then=1:closed-upright --log
 cover-settings-row        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll setup --wait=5

@@ -9,6 +9,9 @@ is a pretty good start"), for 0.8. It asks for the app's own preferences; it pai
 
 - New people start in Direct Touch ("Direct touch should be selected by default"), with a Recommended badge and his sentence;
   Native Touch has an Experimental badge.
+- The Desktop page is the fifth of eight: "Which desktop for this iPhone?", "A Virtual Desktop" first and selected ("should be the default
+  option and on the top selected"), then "Just Your Mac’s Screens". The Virtual Desktop then "should show first": Sill does that today with a
+  device's own Start on the Virtual Desktop, which is off by default, so Continue turns it on for this device; nobody else's changes.
 - The one selected at the start is the first, at the top: Direct Touch, By Itself ("by itself should be the top option and selected"). A new
   person who continues gets the keyboard by itself in text fields; Sill's own default stays off, for Not Now and for everyone who uses Sill.
 - It ends at the connect screen as it always was: "without pairing a Mac. I agree."
@@ -34,6 +37,7 @@ Deleting the app deletes its settings, so whoever installs it again is new. Neve
 | Touch | Touch Mode, `Sill.touchMode` | Direct Touch | |
 | Keyboard | Keyboard for Text Fields, `Sill.textFieldKeyboard` | By Itself | |
 | Sound | Mute, this device's, `Sill.soundMuted` | Play It Here | |
+| Desktop | `Sill.setupDesktop`, for the Mac; with A Virtual Desktop this device's Start on the Virtual Desktop too | A Virtual Desktop | hidden until a Mac takes it (`SetupPolicy.desktopOffered`) |
 | Icon | the Home Screen's icon, once, at Continue | the icon now | where iOS can change it |
 | Around the camera | Around the Camera, `SillCameraCorner` | what is drawn now (`CameraCorner.defaultStyle`) | where Settings offers it |
 | Find your Mac | nothing; Continue starts the search | | |

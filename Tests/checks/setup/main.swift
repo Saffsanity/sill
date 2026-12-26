@@ -34,6 +34,11 @@ let seven: [SetupPage] = [.welcome, .touch, .keyboard, .sound, .icon, .camera, .
 let six: [SetupPage] = [.welcome, .touch, .keyboard, .sound, .icon, .find]
 check("seven where the camera has a style", P.pages(icon: true, camera: true, again: false) == seven)
 check("six elsewhere", P.pages(icon: true, camera: false, again: false) == six)
+let eight: [SetupPage] = [.welcome, .touch, .keyboard, .sound, .desktop, .icon, .camera, .find]
+check("the Desktop page fifth of eight, once a Mac takes it; hidden until then", P.pages(icon: true, camera: true, desktop: true, again: false) == eight
+      && P.pages(icon: true, camera: true, again: false).contains(.desktop) == P.desktopOffered && !P.desktopOffered)
+check("never in a run from Settings, which has the switch", !P.pages(icon: true, camera: true, desktop: true, again: true).contains(.desktop))
+check("its answer is kept on this device", P.desktopKey == "Sill.setupDesktop")
 check("from Settings: no Welcome, no Find your Mac", P.pages(icon: true, camera: true, again: true) == [.touch, .keyboard, .sound, .icon, .camera]
       && P.pages(icon: true, camera: false, again: true) == [.touch, .keyboard, .sound, .icon])
 check("no icon page where iOS cannot change it", P.pages(icon: false, camera: false, again: false) == [.welcome, .touch, .keyboard, .sound, .find])
@@ -44,18 +49,18 @@ check("Welcome in a run from Settings: its first", P.settled(.welcome, in: P.pag
 
 // MARK: Where each page starts
 
-let fresh = SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, iconName: nil, camera: nil, again: false)
+let fresh = SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: nil, iconName: nil, camera: nil, again: false)
 check("a new person starts on each page's first choice", fresh == SetupPicks() && fresh.touch == .direct && fresh.keyboardByItself && !fresh.muted
       && fresh.icon == .original && fresh.camera == CameraCorner.defaultStyle)
 check("By Itself is selected at the start and nothing more: Sill's own default stays off, for who never sees the setup and for Not Now", !TextFieldKeyboard.defaultOn
-      && !SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, iconName: nil, camera: nil, again: true).keyboardByItself)
-check("quit after Continue on When I Ask: it is still picked", !SetupPicks(touch: nil, mac: nil, keyboard: false, muted: false, iconName: nil, camera: nil, again: false).keyboardByItself)
-let mine = SetupPicks(touch: "trackpad", mac: 2, keyboard: true, muted: true, iconName: "AppIconHouseplant", camera: "ripples", again: true)
+      && !SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: nil, iconName: nil, camera: nil, again: true).keyboardByItself)
+check("quit after Continue on When I Ask: it is still picked", !SetupPicks(touch: nil, mac: nil, keyboard: false, muted: false, desktop: nil, iconName: nil, camera: nil, again: false).keyboardByItself)
+let mine = SetupPicks(touch: "trackpad", mac: 2, keyboard: true, muted: true, desktop: nil, iconName: "AppIconHouseplant", camera: "ripples", again: true)
 check("from Settings, on what is so now", mine.touch == .trackpad && mine.keyboardByItself && mine.muted && mine.icon == .houseplant && mine.camera == .ripples)
-check("Native Touch chosen shows, whatever the Mac offers", [nil, 0, 1, 2].allSatisfy { SetupPicks(touch: "native", mac: $0, keyboard: nil, muted: false, iconName: nil, camera: nil, again: true).touch == .native })
+check("Native Touch chosen shows, whatever the Mac offers", [nil, 0, 1, 2].allSatisfy { SetupPicks(touch: "native", mac: $0, keyboard: nil, muted: false, desktop: nil, iconName: nil, camera: nil, again: true).touch == .native })
 check("nothing chosen, with a Mac: what Touch Mode then is", [nil, 0, 1, 2].allSatisfy {
-    SetupPicks(touch: nil, mac: $0, keyboard: nil, muted: false, iconName: nil, camera: nil, again: true).touch == TouchMode.stored(nil, mac: $0) })
-check("a word this build does not know: Direct Touch", SetupPicks(touch: "later", mac: 2, keyboard: nil, muted: false, iconName: nil, camera: nil, again: false).touch == .direct)
+    SetupPicks(touch: nil, mac: $0, keyboard: nil, muted: false, desktop: nil, iconName: nil, camera: nil, again: true).touch == TouchMode.stored(nil, mac: $0) })
+check("a word this build does not know: Direct Touch", SetupPicks(touch: "later", mac: 2, keyboard: nil, muted: false, desktop: nil, iconName: nil, camera: nil, again: false).touch == .direct)
 
 // MARK: The buttons
 
@@ -79,6 +84,14 @@ check("Continue on every page: each choice stored, once, in the pages' order",
       go.writes == [.touch(.trackpad), .keyboard(false), .mute(true), .icon(.houseplant), .camera(.ripples)] && go.pages == seven)
 check("its last page starts the search, so iOS asks with the reason on screen", go.end == .search)
 let start = through(six, SetupPicks()) { let w = $0.write; return (w, $0.confirmed(in: six)) }
+var desk = SetupRun(page: .desktop, again: false, picks: SetupPicks())
+check("the Desktop page: A Virtual Desktop at the start, and Continue keeps it for the Mac", SetupPicks().ownDesktop && fresh.ownDesktop && desk.write == .desktop(own: true) && desk.confirmed(in: eight) == .page(.icon))
+desk.go(to: .desktop)
+desk.picks.ownDesktop = false
+check("Just Your Mac’s Screens is kept as well: a choice", desk.write == .desktop(own: false))
+check("Not Now there takes the pick back", desk.declined(in: eight) == .page(.icon) && desk.picks.ownDesktop && desk.kept.ownDesktop)
+check("quit after Continue: what was picked", !SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: false, iconName: nil, camera: nil, again: false).ownDesktop
+      && SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: true, iconName: nil, camera: nil, again: false).ownDesktop)
 check("Continue on what was there stores it too: a choice was made", start.writes == [.touch(.direct), .keyboard(true), .mute(false), .icon(.original)])
 let five = P.pages(icon: true, camera: true, again: true)
 let re = through(five, mine, again: true) { let w = $0.write; return (w, $0.confirmed(in: five)) }
@@ -122,8 +135,13 @@ check("Back: the page before, none on the first", SetupRun(page: .welcome, again
 typealias C = SetupCopy
 let titles: [SetupPage: String] = [.welcome: "Welcome to Sill", .touch: "How do you want to touch your Mac?", .keyboard: "When should the keyboard come up?",
                                    .sound: "Play your Mac’s sound here?", .icon: "Choose Sill’s icon", .camera: "Pick a style around the camera", .find: "Find your Mac"]
-for page in seven { check("\(page.rawValue)'s title", C.title(page) == titles[page]) }
+for page in seven { check("\(page.rawValue)'s title", C.title(page, device: "iPhone") == titles[page]) }
 for d in ["iPhone", "iPad"] {
+    check("the desktop's on an \(d)", C.title(.desktop, device: d) == "Which desktop for this \(d)?" && C.body(.desktop, device: d) == "Single windows work either way."
+          && C.desktop(own: true, device: d) == .init(name: "A Virtual Desktop", sentence: "An extra desktop, sized for this \(d). Your Mac’s screens don’t show it.",
+                                                      note: "It shows first. Tap Desktop again for your Mac’s screens. All your devices can use it.")
+          && C.desktop(own: false, device: d) == .init(name: "Just Your Mac’s Screens", sentence: "What’s on your Mac, made smaller to fit.", note: "Tap Desktop to see them.")
+          && C.desktopWaits == "Your Mac takes this when you first connect.")
     check("Welcome's words on an \(d)", C.body(.welcome, device: d) == "Your Mac’s windows, on this \(d). A few choices first. They take about a minute, and you can change each one later in Settings.")
     check("the sound's on an \(d)", C.sound(muted: false, device: d) == .init(name: "Play It Here", sentence: "You hear what you stream on this \(d).", note: "Your Mac keeps playing it too. Sound from your Mac is in beta.")
           && C.sound(muted: true, device: d) == .init(name: "Keep It Quiet", sentence: "Only your Mac plays it.", note: "This turns on Mute for this \(d) alone."))
@@ -133,7 +151,7 @@ for d in ["iPhone", "iPad"] {
 check("Find your Mac's", C.body(.find, device: "iPhone") == "Sill looks for your Mac on your Wi‑Fi network. iOS asks you to allow that next."
       && C.Mac.name == "Sill for Mac" && C.Mac.sentence == "Free at getsill.app. Your Mac needs it too." && C.Mac.send == "Send Link"
       && C.Mac.tour == "When your Mac’s picture first shows, a short tour points out the controls.")
-check("no words under the other titles", seven.filter { C.body($0, device: "iPad") != nil } == [.welcome, .find])
+check("no words under the other titles", eight.filter { C.body($0, device: "iPad") != nil } == [.welcome, .desktop, .find])
 check("the touch page's order", C.touchOrder == [.direct, .native, .trackpad] && Set(C.touchOrder) == Set(TouchMode.allCases))
 check("Direct Touch: Noah's sentence, Recommended", C.touch(.direct) == .init(name: "Direct Touch", sentence: "Tap, drag, and pinch to zoom the entire screen. Three-finger gestures also supported.",
                                                                              badge: .recommended, note: "Drag to scroll. Touch and hold to right-click."))
@@ -155,27 +173,30 @@ check("VoiceOver's step, and a card's words", C.step(2, of: 7) == "Step 2 of 7" 
       && C.touch(.direct).spoken == "Direct Touch, Recommended. Tap, drag, and pinch to zoom the entire screen. Three-finger gestures also supported.")
 /// Every sentence there is, for what holds of all.
 func sentences(_ d: String) -> [String] {
-    var all = seven.map(C.title) + seven.compactMap { C.body($0, device: d) } + [C.settingsTitle, C.settingsHint(device: d), C.settingsFootnote(device: d), C.Mac.sentence, C.Mac.tour, C.Mac.send]
-    for c in C.touchOrder.map(C.touch) + [true, false].map(C.keyboard) + [true, false].map({ C.sound(muted: $0, device: d) }) { all += [c.name, c.sentence, c.note, c.spoken] }
+    var all = eight.map { C.title($0, device: d) } + eight.compactMap { C.body($0, device: d) } + [C.desktopWaits,C.settingsTitle, C.settingsHint(device: d), C.settingsFootnote(device: d), C.Mac.sentence, C.Mac.tour, C.Mac.send]
+    for c in C.touchOrder.map(C.touch) + [true, false].map(C.keyboard) + [true, false].map({ C.sound(muted: $0, device: d) }) + [true, false].map({ C.desktop(own: $0, device: d) }) { all += [c.name, c.sentence, c.note, c.spoken] }
     all += AppIconChoice.allCases.map(iconLine) + CameraCorner.order.map(C.cameraNote)
-    for page in seven {
+    for page in eight {
         var picks = SetupPicks()
         all.append(C.picture(page, picks, device: d))
         for mode in TouchMode.allCases { picks.touch = mode; all.append(C.picture(page, picks, device: d)) }
-        picks.keyboardByItself = false; picks.muted = true
+        picks.keyboardByItself = false; picks.muted = true; picks.ownDesktop = false
         all.append(C.picture(page, picks, device: d))
     }
     return all
 }
 check("no straight apostrophe, no em dash, no version of Sill's", (sentences("iPhone") + sentences("iPad")).allSatisfy { !$0.contains("'") && !$0.contains("—") && !$0.contains("Sill 0") && !$0.contains("Sill 1") })
+check("the desktop is never called a Virtual Display", (sentences("iPhone") + sentences("iPad")).allSatisfy { !$0.contains("Virtual Display") })
 check("an iPad never reads iPhone, an iPhone never iPad but for the icon of that name", !sentences("iPad").contains { $0.contains("iPhone") }
       && !sentences("iPhone").contains { $0.contains("iPad") && !$0.contains("iPad Desktop") })
 check("each picture says what is picked", {
     var a = SetupPicks(), b = SetupPicks()
     b.touch = .native; a.touch = .trackpad
     var k = SetupPicks(); k.keyboardByItself = false; k.muted = true
+    var screens = SetupPicks(); screens.ownDesktop = false
     return Set([SetupPicks(), a, b].map { C.picture(.touch, $0, device: "iPad") }).count == 3 && C.picture(.keyboard, k, device: "iPad") != C.picture(.keyboard, SetupPicks(), device: "iPad")
         && C.picture(.sound, k, device: "iPad") != C.picture(.sound, SetupPicks(), device: "iPad")
+        && C.picture(.desktop, screens, device: "iPad") != C.picture(.desktop, SetupPicks(), device: "iPad")
 }())
 
 // MARK: Where it goes

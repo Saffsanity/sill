@@ -863,8 +863,9 @@ drops a launch argument that starts with `[`, and StreamClient.init registers
 `-SillConnect`'s, `-SillWiredTest`'s and `-SillPairAddress`'s from the command
 line). The first-time setup (docs/first-run-setup-plan.md), in the mock and in
 the normal app: `-SillSetup <page>[:<choice>]` shows it at that page
-(`welcome`, `touch`, `keyboard`, `sound`, `icon`, `camera`, `find`) with that
-choice picked (`direct|native|trackpad`, `itself|ask`, `play|quiet`, an icon's
+(`welcome`, `touch`, `keyboard`, `sound`, `desktop`, `icon`, `camera`, `find`; the
+desktop's page also while it is hidden) with that
+choice picked (`direct|native|trackpad`, `itself|ask`, `play|quiet`, `own|mac`, an icon's
 name as `-SillAppIcon` has it, a style's as `-SillCameraCorner` does), over what
 is stored; on the harness's screen nothing is stored and iOS is asked for
 nothing, and without `-SillLayout` it is the real one, but that it never writes
@@ -872,7 +873,7 @@ that it was seen. `-SillSetupAgain 1` as Set Up Sill Again runs it (in the
 mock); `-SillSetupAt <s>|end|play` the picture at that second of its play, on
 its last moment, or playing (without it still, where the mockup's stills have
 it, the colours standing too); `-SillSetupLook light|dark`; `-SillSetupCamera 1`
-the camera's page on a device that has none; `-SillSetupPress '<s> go; <s>
+the camera's page on a device that has none (it draws the closed Duo); `-SillSetupPress '<s> go; <s>
 skip; <s> back'` a stand-in's presses, each so many seconds after the one
 before; `-SillAppIconFailed 1` the refusal's line on the icon's page;
 `-SillSettingsScroll setup` Settings at its row. The console's "setup: …" lines
