@@ -3111,6 +3111,9 @@ private struct TopBar: View {
         .padding(.horizontal, metrics.padding)
         // The bar's colour runs to the screen edge; its contents stay inside the safe area.
         .background(Palette.bar.ignoresSafeArea(edges: .top))
+        #if DEBUG
+        .keyboardTrapProbe("the bar")       // where it is drawn, for the keyboard trap's record (KeyboardTrap)
+        #endif
     }
 
     private func button(open: Bool, symbol: String, label: String, accessibilityLabel: String,

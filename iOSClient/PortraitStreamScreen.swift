@@ -390,6 +390,9 @@ struct PortraitStreamScreen: View {
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt))
+            #if DEBUG
+            .keyboardTrapProbe("the key row alone over the keyboard")       // for the keyboard trap's record (KeyboardTrap)
+            #endif
     }
 
     /// The Keyboard toggle (Noah, 2026-11-10): the bar's look, lit, the key row's Keyboard symbol; a tap puts
@@ -403,6 +406,9 @@ struct PortraitStreamScreen: View {
                 .foregroundStyle(Palette.accent)
         }
         .accessibilityShowsLargeContentViewer { Label("Keyboard", systemImage: "keyboard") }
+        #if DEBUG
+        .keyboardTrapProbe("the Keyboard toggle")
+        #endif
     }
 
     #if DEBUG
@@ -690,6 +696,9 @@ struct PortraitStreamScreen: View {
         .animation(.easeOut(duration: 0.18), value: aaInBar)
         .animation(.easeOut(duration: 0.16), value: scaleOpen)
         .animation(.easeOut(duration: 0.18), value: menus)
+        #if DEBUG
+        .keyboardTrapProbe("row 1")
+        #endif
     }
 
     /// Row 2: the thumbnails, and at the row's end, under Settings, the Menus button while the Mac
@@ -816,6 +825,9 @@ struct PortraitStreamScreen: View {
                toggleKeyboard: { overlay.toggleKeyboard() },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden)
             .tourTarget(.keys)
+            #if DEBUG
+            .keyboardTrapProbe("the key row")
+            #endif
     }
 
     @ViewBuilder

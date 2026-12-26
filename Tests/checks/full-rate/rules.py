@@ -112,8 +112,11 @@ for name, text in files.items():
     if begun > still:
         implicit[name] = [begun]
 rule(not implicit, "every transaction but the level's moves its layers at once", f"{said(implicit)}: setDisableActions(true), or ScreenPace.range()")
-only(r"\bCADisplayLink\(|\.displayLink\(", {"FullRate.swift": 2, "FrameClock.swift": 2, "InputOverlay.swift": 2, "FrameTest.swift": 1, "PictureLook.swift": 1},
-     "the display links are the full rate's, the picture's, a scroll's coast and the tests'", "move it with SwiftUI, or tell Moves.moved() and use FullRate's")
+# KeyboardTrap.swift's: DEBUG alone and only while Debug Mode is on and a keyboard is up (KeyboardTrapRules.Running, Tests/checks/keyboard-trap);
+# it looks and draws nothing, and asks the screen for no rate.
+only(r"\bCADisplayLink\(|\.displayLink\(", {"FullRate.swift": 2, "FrameClock.swift": 2, "InputOverlay.swift": 2, "FrameTest.swift": 1, "PictureLook.swift": 1,
+                                             "KeyboardTrap.swift": 1},
+     "the display links are the full rate's, the picture's, a scroll's coast, the tests' and the keyboard trap's", "move it with SwiftUI, or tell Moves.moved() and use FullRate's")
 only(r"\bTimelineView\(", {"CoverTurningKeeper.swift": 1, "ConnectionTestPage.swift": 1}, "the timelines are a DEBUG view's and the Connection Test's seconds, twice a second", "a timeline draws at its own rhythm: animate with a declared curve")
 
 # 4. What moves that nothing animates says so.

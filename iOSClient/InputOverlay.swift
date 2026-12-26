@@ -1337,6 +1337,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     func dictationRecognitionFailed() { note("dictationRecognitionFailed") }
 
     private func insert(_ text: String, dictated: Bool) {
+        #if DEBUG
+        KeyboardTrap.shared.count(dictated ? "dictated" : "typed")
+        #endif
         Self.textinput((dictated ? "insertDictationResult " : "insertText ") + text.debugDescription + (composition.isComposing ? " over the composition" : "")
                        + (composition.retype.isEmpty ? "" : ", after a deletion that left \(composition.retype.debugDescription) before the fence"))
         setOwnPointer(nil, .none)
@@ -1444,6 +1447,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     func deleteBackward() {
+        #if DEBUG
+        KeyboardTrap.shared.count("typed")
+        #endif
         note("deleteBackward")
         Self.textinput("deleteBackward" + (composition.isComposing ? " in the composition" : ""))
         switchWait.dealt(composes: false)
@@ -1580,6 +1586,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A change to the document the text system did not ask for (a forget, a trim), with it told before
     /// and after: every offset it holds moves. What the change sends goes to the Mac in between.
     private func changeUnasked(_ change: (inout TextComposition) -> [TextComposition.Output]) {
+        #if DEBUG
+        KeyboardTrap.shared.count("the text system told that the document changed")
+        #endif
         inputDelegate?.selectionWillChange(self)
         inputDelegate?.textWillChange(self)
         typed(change(&composition))
@@ -1588,6 +1597,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     private func changeUnaskedActions(_ change: (inout TextComposition) -> [SoftNewlines.Action]) {
+        #if DEBUG
+        KeyboardTrap.shared.count("the text system told that the document changed")
+        #endif
         inputDelegate?.selectionWillChange(self)
         inputDelegate?.textWillChange(self)
         typedActions(change(&composition))
@@ -1645,6 +1657,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     func setHoldsForHardwareKeyboard(_ automatic: Bool) {
         guard automatic != holdsForHardwareKeyboard else { return }
         applyInputViews(automatic: automatic)
+        #if DEBUG
+        if isFirstResponder { KeyboardTrap.shared.asked("the input views reloaded, for " + (automatic ? "nothing drawn" : "the person's keyboard")) }
+        #endif
         if isFirstResponder { reloadInputViews() }
         #if DEBUG
         if isFirstResponder, !automatic { KeyboardGhostProbe.shared.watch(window, why: "the input views swapped to the system keyboard") }
@@ -1663,6 +1678,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         #endif
         if !automatic { KeyboardShowPath.asked() }
+        #if DEBUG
+        KeyboardTrap.shared.asked("first responder, " + (automatic ? "with nothing drawn" : "for the person's keyboard"))
+        #endif
         let became = super.becomeFirstResponder()
         if became {
             #if DEBUG
@@ -1712,6 +1730,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     override func resignFirstResponder() -> Bool {
+        #if DEBUG
+        KeyboardTrap.shared.asked("first responder given up")
+        #endif
         let resigned = super.resignFirstResponder()
         if resigned {
             releaseForwardedKeys()
@@ -2753,6 +2774,10 @@ final class KeyboardFrameMonitor: ObservableObject {
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             self?.change("back to the front")
         }
+        #if DEBUG
+        // The keyboard trap, which runs only while Debug Mode is on (KeyboardTrap): a turn later, once this monitor is made.
+        DispatchQueue.main.async { KeyboardTrap.shared.start() }
+        #endif
     }
 
     private static func now() -> Double { CACurrentMediaTime() }
@@ -3009,6 +3034,7 @@ final class KeyboardFrameMonitor: ObservableObject {
         reloadAnswered = false
         #if DEBUG
         print(String(format: "keyboard: reload %.3f s after %@", now - changedAt, changeWhy))
+        KeyboardTrap.shared.asked("the input views reloaded, to read where the keyboard is")
         #endif
         holder.reloadInputViews()
     }
@@ -3241,7 +3267,8 @@ enum KeyboardRecorder {
             if !began {
                 began = true
                 if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 400_000 {
-                    try? FileManager.default.removeItem(at: url)
+                    // Over 400 KB as Sill opens: not the whole file any more, the seconds round each mark and the newest lines stay.
+                    KeyboardTrap.trim(url)
                 }
                 let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
                 append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off"), holder \(Int(KeyboardShowPath.holder)) pt\n", to: url)
@@ -3259,6 +3286,13 @@ enum KeyboardRecorder {
         } else {
             try? data.write(to: url)
         }
+    }
+
+    /// Lines that carry their own times (the keyboard trap's refreshes and the console's lines), written as they are, after
+    /// whatever was noted before them. The launch's first line is `note`'s: the trap notes one before it writes any.
+    static func raw(_ text: String) {
+        guard let url else { return }
+        queue.async { append(text, to: url) }
     }
 
     private static func describe(_ rect: CGRect?) -> String {
@@ -3456,6 +3490,9 @@ struct InputOverlay: UIViewRepresentable {
     var native = NativeTouchLink()
 
     func makeUIView(context: Context) -> InputOverlayView {
+        #if DEBUG
+        KeyboardTrap.shared.count("an input view made")
+        #endif
         let view = InputOverlayView(frame: .zero)
         view.keyboardProxy = proxy
         proxy.view = view

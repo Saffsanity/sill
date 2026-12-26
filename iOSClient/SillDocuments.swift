@@ -84,6 +84,9 @@ enum SillDocuments {
     /// The keyboard's record of a development build (KeyboardRecorder, InputOverlay.swift): when the keyboard came and
     /// from where, never what was typed; read from the device with `devicectl device copy from`. No released build has it.
     static var keyboardLog: URL { documents.appendingPathComponent("keyboard-flash.log") }
+    /// Where a development build keeps the videos of the keyboard's marks (KeyboardTrapClip: `keyboard-flash-….mp4`, the
+    /// screen's last seconds at a mark, a few of them at most): beside the record. No released build has it.
+    static var keyboardClips: URL { documents }
     #endif
 
     /// Where files from a Mac are written until whole and checked (DeviceInbox).

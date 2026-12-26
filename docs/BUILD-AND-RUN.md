@@ -888,6 +888,17 @@ scaled down and laid out at its own size ("harness: 710x1000 drawn at 0.62");
 a phone's whole stream screen on that phone (440x894 on an 18 Pro Max, 402x812
 on an 18 Pro) reaches into the simulator's safe area and runs its trackpad past
 its bottom edge: photograph it on a larger simulator, or in the normal app.
+The keyboard's record and its trap (docs/steps/2026-12-26-keyboard-flash-trap.md): a Debug build writes
+Documents/keyboard-flash.log on the device (every keyboard report of iOS's and every change of who holds the keyboard; never
+what was typed). With Debug Mode on (Settings' switch where the tree has it, else `-debugMode 1` for one run) the trap adds,
+only while a keyboard is up or on its way, each refresh of the screen as `f <uptime> #n | key=value | …` (only what changed:
+the keyboard's own windows and views, Sill's rows, the first responder, the input views, the picture's layer), each ask of
+UIKit's before it is made, the console's lines about the keyboard, the fold and the picture (`c …`), and `MARK n` at a
+screenshot, round which a trim keeps 6 s before and 2 s after. `-SillKeyboardTrapFrames 0` leaves the display link out (the
+marks, the asks and the console's lines alone); `-SillKeyboardTrapClip 1`, on a device with iOS 27, has iOS's own picker ask
+once for the whole screen and then writes its last 12 s beside the record at each mark (`keyboard-flash-<launch>-<n>.mp4`),
+nothing otherwise. Never run a debugger or `recordVideo` for it. To read a record copied off a device:
+`Scripts/keyboard-record.py FILE` (each mark as a timeline; `--whole`, `--all`, `--from HH:MM:SS --to HH:MM:SS`).
 `-SillKeyboard 1` raises the software keyboard for real in a live session (the
 mock only lights the button), `-SillKeyboardToggle <s>[,<s>…]` toggles it at
 those seconds as the Keyboard button does, `-SillTextField '<event>@<s>[;…]'` makes a tap in a text field on the Mac at
