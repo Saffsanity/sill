@@ -111,6 +111,9 @@ final class WindowSizer {
             }
             return !WindowSizer.isFullScreen(p.element)
         }
+        func goFullScreen(_ p: Placement) -> Bool {
+            WindowSizer.isFullScreen(p.element) || WindowSizer.perform(.fullScreen, element: p.element) == .done
+        }
     }
 
     /// An Accessibility write's answer as WindowRestore takes it: cannotComplete is what a messaging

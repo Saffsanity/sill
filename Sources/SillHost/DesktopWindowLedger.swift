@@ -12,7 +12,8 @@ import CoreGraphics
 ///   was and where it went is kept (`Book`). Synchronous, as the stage's moves, so Quit and the CLI's signals run them.
 /// - **Back**, when the Virtual Desktop is made again in the same run of Sill: each window still open and still where Sill
 ///   put it, within WindowRestore's 2 points, goes back to its place on it, scaled into its new area when that changed (a
-///   turned device, another device's size). One the person moved or resized on the Mac meanwhile is theirs and stays (a
+///   turned device, another device's size), and into full screen again if it was in full screen there as it went (Noah,
+///   2026-12-25: a game "came out of full screen": the device had gone away and come back). One the person moved or resized on the Mac meanwhile is theirs and stays (a
 ///   window macOS moved by itself counts as moved: no fight); a closed one is forgotten; one in full screen now stays.
 /// - **Memory only**, as WindowRestore's ledger: nothing after Quit, a crash or `kill -9` (after a crash the display goes
 ///   with the process and macOS moves its windows itself).
@@ -56,6 +57,8 @@ enum DesktopWindowLedger {
         var area: CGRect
         /// Where Sill put it on the main display, as the app took it (read back: an app keeps itself on screen, snaps).
         var put: CGRect
+        /// It was in full screen there, and Sill took it out of it to move it.
+        var fullScreen = false
     }
 
     /// What becomes of a window Sill moved off when the Virtual Desktop returns.
@@ -111,6 +114,8 @@ enum DesktopWindowLedger {
         /// Takes the window out of full screen (Accessibility's AXFullScreen), waiting at most 2 s for it, as the stage's
         /// `leaveFullScreenIfNeeded`: true once it is out.
         mutating func leaveFullScreen(_ w: W) -> Bool
+        /// Asks the window into full screen where it is (AXFullScreen), without waiting for it: true if its app said yes.
+        mutating func goFullScreen(_ w: W) -> Bool
     }
 
     /// What became of one window as it went.
@@ -126,25 +131,27 @@ enum DesktopWindowLedger {
     }
 
     /// One window on the Virtual Desktop, whose visible area is `area`, out to the main display's `mainArea`: out of full
-    /// screen first, its frame read then, moved by `place`, read back, and kept in `book` once it moved.
+    /// screen first, its frame read then, moved by `place`, read back, and kept in `book` once it moved. `wasFull`: it was in
+    /// full screen before the caller took it out.
     static func moveOut<A: Access>(_ id: CGWindowID, _ w: A.W, area: CGRect, mainArea: CGRect, on a: inout A,
-                                   into book: inout Book<A.W>) -> Went {
+                                   into book: inout Book<A.W>, wasFull: Bool = false) -> Went {
+        let full = wasFull || a.isFullScreen(w)
         if a.isFullScreen(w), !a.leaveFullScreen(w) { return .fullScreen }
         guard let frame = a.frame(w) else { return .gone }
         let target = place(frame, from: area, to: mainArea)
         guard a.put(w, at: target) else { return .refused }
         let took = a.frame(w) ?? target
-        book.movedOut(id, handle: w, entry: Entry(was: frame, area: area, put: took))
+        book.movedOut(id, handle: w, entry: Entry(was: frame, area: area, put: took, fullScreen: full))
         return .moved(took)
     }
 
     /// Every window on the Virtual Desktop out (`moveOut`, in the order given): how many moved, of how many, for the
-    /// removal's line (VirtualDesktopLife.removedLine).
+    /// removal's line (VirtualDesktopLife.removedLine). `full`: those in full screen there as it began to go.
     static func moveAllOut<A: Access>(_ windows: [(id: CGWindowID, w: A.W)], area: CGRect, mainArea: CGRect, on a: inout A,
-                                      into book: inout Book<A.W>) -> (moved: Int, of: Int) {
+                                      into book: inout Book<A.W>, full: Set<CGWindowID> = []) -> (moved: Int, of: Int) {
         var moved = 0
         for (id, w) in windows {
-            if case .moved = moveOut(id, w, area: area, mainArea: mainArea, on: &a, into: &book) { moved += 1 }
+            if case .moved = moveOut(id, w, area: area, mainArea: mainArea, on: &a, into: &book, wasFull: full.contains(id)) { moved += 1 }
         }
         return (moved, windows.count)
     }
@@ -159,14 +166,18 @@ enum DesktopWindowLedger {
         var fullScreen = 0
         /// Not moved: its app did not answer, or refused.
         var failed = 0
+        /// Of those back, the ones asked into full screen again.
+        var again = 0
     }
 
     /// The Virtual Desktop is back, its visible area `area`: every window `book` holds goes back (`back`) or is left, and
     /// the book is emptied either way. A window the window server still lists whose app gives no frame (a beach ball) is
-    /// left where it is.
+    /// left where it is. Those that were in full screen there come last, each asked into it again: its Space covers the
+    /// desktop, and Accessibility moves nothing on a desktop that does not show.
     static func bringBack<A: Access>(_ book: inout Book<A.W>, area: CGRect, on a: inout A) -> BackCount {
         var n = BackCount()
-        for (_, item) in book.takeAll() {
+        let items = book.takeAll()
+        for (_, item) in items.filter({ !$0.item.entry.fullScreen }) + items.filter({ $0.item.entry.fullScreen }) {
             n.of += 1
             let w = item.handle
             let current = a.frame(w)
@@ -176,7 +187,10 @@ enum DesktopWindowLedger {
             case .fullScreen: n.fullScreen += 1
             case .resized: n.resized += 1
             case .moved: n.moved += 1
-            case .put(let frame): if a.put(w, at: frame) { n.back += 1 } else { n.failed += 1 }
+            case .put(let frame):
+                guard a.put(w, at: frame) else { n.failed += 1; continue }
+                n.back += 1
+                if item.entry.fullScreen, a.goFullScreen(w) { n.again += 1 }
             }
         }
         return n
@@ -197,6 +211,7 @@ enum DesktopWindowLedger {
         let head = n.back == n.of
             ? (n.of == 1 ? "1 window back in its place" : "\(n.of) windows back in their places")
             : "\(n.back) of \(n.of) windows back in their places"
-        return "Virtual Desktop: \(head)" + (notes.isEmpty ? "." : " (\(notes.joined(separator: ", "))).")
+        let again = n.again > 0 ? ", \(n.again) in full screen again" : ""
+        return "Virtual Desktop: \(head)\(again)" + (notes.isEmpty ? "." : " (\(notes.joined(separator: ", "))).")
     }
 }

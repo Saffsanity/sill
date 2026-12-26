@@ -81,7 +81,8 @@ enum DesktopBring {
     static func choose(_ id: CGWindowID?, in windows: [VirtualDesktopApps.Window], target: CGRect, among screens: [CGRect]) -> Choice {
         guard let id else {
             switch VirtualDesktopApps.choose(windows, virtualDesktop: target, among: screens) {
-            case .there(let w): return .there(w)
+            // In full screen on that Desktop: by itself too, as its thumbnail's is, never filled where it is.
+            case .there(let w): return windows.contains { $0.id == w && $0.fullScreen } ? .fullScreen(w) : .there(w)
             case .move(let w): return .move(w)
             case .fullScreen(let w): return .fullScreen(w)
             case .none: return .none

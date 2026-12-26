@@ -232,5 +232,6 @@ enum AppReach {
         }
         func name(_ p: WindowSizer.Placement) -> String { WindowRestore.name(app: p.appName, title: p.title) }
         func leaveFullScreen(_ p: WindowSizer.Placement) -> Bool { false }
+        func goFullScreen(_ p: WindowSizer.Placement) -> Bool { false }
     }
 }
