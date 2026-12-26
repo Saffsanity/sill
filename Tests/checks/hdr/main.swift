@@ -329,7 +329,7 @@ check(capture.contains("HDRPolicy.wrongCurve(asked, said: CVBufferCopyAttachment
       && host.contains("                self.hdrRefused = true\n                print(HDRPolicy.refusedLine(what))\n                self.lookAtHDR()"), "a capture's first frame that names another curve: none of its frames sent, and SDR in its place")
 check(host.contains("let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))") && host.contains("s.remakes = HDRPolicy.remakes(hdrSeen())"), "the Virtual Desktop is made by the rule, and made anew by it")
 check(host.contains("        s.staysAsMade = hdrStaysAsMade\n") && host.contains("hdrRefused = false; hdrDisplayRefused = false; hdrStaysAsMade = false\n")
-      && host.contains("VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why))\n        hdrStaysAsMade = true\n"), "another in its place that was no use is not tried again until Color is chosen again")
+      && host.contains("VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why, changed: headlessDisplay?.hdr == hdr))\n        hdrStaysAsMade = true\n"), "another in its place that was no use is not tried again until Color is chosen again")
 check(source("Sources/SillHost/WindowCapture.swift").contains("let config = HDRPolicy.captureConfiguration(hdr)"), "the capture is set up there alone")
 check(client.contains("if HDRScreen.shows { hello.hdr = HDRWire.generation }"), "a device says it only for a screen that shows it")
 check(source("iOSClient/HDRNoticeCard.swift").contains("var now = HDRDevices.shows(model: model, room: Double(UIScreen.main.potentialEDRHeadroom))"), "by its model and its own screen, never a display plugged into it")

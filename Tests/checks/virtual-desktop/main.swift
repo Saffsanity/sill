@@ -1008,7 +1008,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused, Stuck,l
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused"], on: true).line
       == "Test Virtual Desktop: its said display's steps: switch-refused (SILL_TEST_VD_STEPS), not as the probes measured them.", "its line")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused,sideways"], on: true).knobs == VDS.TestKnobs()
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused and made-30 (24 to 120), separated") == true,
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused, color-refused, color-untold, color-told and made-30 (24 to 120), separated") == true,
       "an unknown word: ignored whole, said")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).knobs == VDS.TestKnobs()
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).line?.contains("ignored: it needs a test host's Virtual Desktop") == true,

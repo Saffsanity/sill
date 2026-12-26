@@ -271,7 +271,7 @@ check(coordinator.contains("s.isMain = headlessDisplay.map { $0.displayID != 0 &
 check(coordinator.contains("        case .handBack:\n            virtualDesktopWaited = nil\n            Task { @MainActor in await self.handMainBack() }\n")
       && coordinator.contains("guard desktopLife.look(virtualDesktopSeen(), at: CFAbsoluteTimeGetCurrent()) == .handBack else { return }\n        virtualDesktopChanging = true "),
       "the main place given back later when the rule says so, and still does")
-check(occurrences("await giveMainBack()", coordinator) == 6 && occurrences("desktopLife.handedBack(took: ", coordinator) == 2,
+check(occurrences("await giveMainBack()", coordinator) == 7 && occurrences("desktopLife.handedBack(took: ", coordinator) == 2,
       "every time through one function, which tells the rule whether macOS took it")
 check(coordinator.contains("            if await self.headlessStaysAsVirtualDesktop() { return }\n")
       && coordinator.contains("guard desktopLife.staysInstead(virtualDesktopSeen()) else { return false }")
