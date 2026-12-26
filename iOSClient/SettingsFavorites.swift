@@ -269,6 +269,13 @@ struct FavoriteDrag: Equatable {
         return 0
     }
 
+    /// Whether the line over the row at `i` shows: between any two of the others as they stand aside, not over the first of them, and
+    /// not under the place the row is over.
+    func line(over i: Int) -> Bool {
+        let place = i > from ? i - 1 : i
+        return i != from && place > 0 && place != to
+    }
+
     /// The row's own way to the place it is over.
     var landing: CGFloat {
         let to = to
@@ -293,15 +300,22 @@ struct FavoriteDrag: Equatable {
     static let fastest: CGFloat = 540
     /// A finger that only rests moves less than this.
     static let slack: CGFloat = 8
-    /// The heading's height, and the fade's over the page's foot.
+    /// How far down the heading reaches (at the usual text size: FavoritesSection measures it), and the fade's height over the
+    /// page's foot.
     static let heading: CGFloat = 40, foot: CGFloat = 12
+
+    /// How far the page goes along in this many seconds, the finger at `y`: at its speed there, for as long as the row has places left.
+    func way(_ seconds: CGFloat, at y: CGFloat, taken: CGFloat, grab: CGFloat, room: CGFloat, top: CGFloat) -> CGFloat {
+        let speed = Self.scroll(at: y, taken: taken, room: room, top: top)
+        return speed == 0 ? 0 : page(speed * seconds, at: y, grab: grab, room: room, top: top)
+    }
 
     /// How much of `step` the page goes, the finger at `y` of its room and `grab` below the row's middle: no further than takes the
     /// row to the first place or the last, and there into sight. Scrolled on past that, the page took the rows from under the
     /// finger, which had all of that way to go back before the row came along again.
-    func page(_ step: CGFloat, at y: CGFloat, grab: CGFloat, room: CGFloat) -> CGFloat {
+    func page(_ step: CGFloat, at y: CGFloat, grab: CGFloat, room: CGFloat, top: CGFloat = heading) -> CGFloat {
         let middle = y - grab
         if step > 0 { return min(step, max(0, reach.down + max(0, middle + height / 2 + Self.foot - room) - by)) }
-        return max(step, min(0, -reach.up - max(0, Self.heading + height / 2 - middle) - by))
+        return max(step, min(0, -reach.up - max(0, top + height / 2 - middle) - by))
     }
 }

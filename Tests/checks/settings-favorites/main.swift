@@ -136,6 +136,9 @@ check("taken, it is where it was", carried(0).to == 2 && carried(0).offset == 0 
 check("past the middle of the next it takes its place", carried(21).to == 2 && carried(23).to == 3 && carried(-23).to == 1 && carried(67).to == 4)
 check("those it passes make room, the others stay", (0..<5).map { carried(88).aside($0) } == [0, 0, 0, -44, -44] && (0..<5).map { carried(-88).aside($0) } == [44, 44, 0, 0, 0])
 check("past an end it gives a little and is the last or the first", carried(900).offset == 94 && carried(900).to == 4 && carried(-900).offset == -94 && carried(-900).to == 0)
+check("a line between any two of the others, none beside the place it is over", (0..<5).map { carried(0).line(over: $0) } == [false, true, false, false, true]
+      && (0..<5).map { carried(88).line(over: $0) } == [false, true, false, true, true] && (0..<5).map { carried(-88).line(over: $0) } == [false, true, false, true, true]
+      && (0..<5).map { carried(88, from: 0).line(over: $0) } == [false, false, true, false, true])
 check("let go, it lands on its place", carried(60).landing == 44 && carried(900).landing == 88 && carried(10).landing == 0)
 for by in stride(from: CGFloat(-200), through: 200, by: 7) {
     let d = carried(by), order = List.moved([.mute, .pinch, .hdr, .tour, .thanks], from: d.from, to: d.to)
@@ -168,12 +171,12 @@ check("a row taken near an end: the page rests until the finger goes on toward t
       && speed(60, taken: 60) == 0 && speed(66, taken: 60) == 0 && speed(54, taken: 60) == 0 && speed(45, taken: 60) < 0)
 /// A finger that takes a row at `y` of a page 400 pt high, rests, goes on to `to` at 150 pt a second and rests there, the page scrolling
 /// as the handle has it: how far the page went, and whether the row was at every refresh where the finger was among the rows.
-func finger(_ d: FavoriteDrag, at y: CGFloat, to: CGFloat, rests: Int = 60, stays: Int = 0) -> (drag: FavoriteDrag, page: CGFloat, under: Bool, first: CGFloat?) {
+func finger(_ d: FavoriteDrag, at y: CGFloat, to: CGFloat, rests: Int = 60, stays: Int = 0, top: CGFloat = FavoriteDrag.heading) -> (drag: FavoriteDrag, page: CGFloat, under: Bool, first: CGFloat?) {
     var d = d, now = y, page: CGFloat = 0, under = true, first: CGFloat?
     let steps = Int(abs(to - y) / 1.25)
     for i in 0..<(rests + steps + stays) {
         if i >= rests { now = i < rests + steps ? now + (to > y ? 1.25 : -1.25) : to }
-        page += d.page(FavoriteDrag.scroll(at: now, taken: y, room: 400) / 120, at: now, grab: 0, room: 400)
+        page += d.way(1 / 120, at: now, taken: y, grab: 0, room: 400, top: top)
         d.by = now - y + page
         if d.to != d.from, first == nil { first = abs(now - y) }
         if d.by > -d.reach.up, d.by < d.reach.down, d.offset != d.by { under = false }
@@ -190,6 +193,8 @@ check("held near the page's foot, it goes on to the last place, whole in sight, 
       && far.drag.offset == far.drag.reach.down + FavoriteDrag.give && abs(far.page - (18 * 44 + 22 + 12 - 10 - 190)) < 0.01)
 let back = finger(carried(0, from: 18, of: 20), at: 200, to: 50, stays: 600)
 check("near its top, to the first, clear of the heading", back.drag.to == 0 && back.under && abs(back.page + (18 * 44 + 12 - 150)) < 0.01)
+let large = finger(carried(0, from: 18, of: 20), at: 200, to: 50, stays: 600, top: 72)
+check("clear of a taller heading too, with large text", large.drag.to == 0 && abs(large.page + (18 * 44 + 72 + 22 - 200)) < 0.01)
 check("a page that has gone as far as the row can takes no step", far.drag.page(9, at: 390, grab: 0, room: 400) < 0.01 && back.drag.page(-9, at: 50, grab: 0, room: 400) > -0.01)
 check("where the row was taken off its middle is counted", carried(88).page(100, at: 380, grab: -10, room: 400) == 24 && carried(88).page(100, at: 380, grab: 10, room: 400) == 4)
 check("the menu goes when pulled down far, or a little and fast", List.pulledAway(by: 111, speed: 0) && !List.pulledAway(by: 110, speed: 0)
@@ -338,8 +343,10 @@ check("VoiceOver: a line picked is selected; a row in Edit has Delete, Move Up a
 check("the page's scroll waits for the handle", views.contains("shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {\n            other.view is UIScrollView\n"))
 check("the finger's way is counted among the rows, whatever the page scrolls, and the page asks the drag how far it goes",
       views.contains("private var among: CGFloat { page?.convert(finger, from: nil).y ?? finger.y }") && views.contains("parent.moved(among - start)")
-      && views.contains("scroll(at: high, taken: taken, room: page.bounds.height)") && views.contains("parent.goes(speed * seconds, high, grab, page.bounds.height)")
-      && views.contains("goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 }"))
+      && views.contains("parent.goes(seconds, high, taken, grab, page.bounds.height)")
+      && views.contains("goes: { drag?.way($0, at: $1, taken: $2, grab: $3, room: $4, top: heights.heading) ?? 0 }"))
+check("the lines between the rows are the drag's while one is carried", views.contains("RowDivider().opacity(drag?.line(over: i) ?? true ? 1 : 0)"))
+check("the heading measured where it stays in sight", views.contains("action: { heights.heading = Self.under + $0 }"))
 check("every row's height is known, whether or not Edit changed it", views.contains("action: { heights.of[setting] = $0 }")
       && views.contains("heights: shown.map { heights.of[$0] ?? 44 }"))
 let take = part(views, "    private func take(_ setting: Setting) {"), landed = part(views, "    @discardableResult private func landed() -> [Setting] {")

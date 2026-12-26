@@ -51,3 +51,5 @@ follow your finger."
 - A second drag within 0.2 s of the first was lost, Done in that moment put the row back, and a second finger's lift dropped the row.
 - The harness has a finger (`-SillSettingsGo '… finger <setting> <pt>'`): the handle's own code, and the console says how far the row is from it
   (settings-favorites-drag-duo.cases, settings-favorites-drag-ipad.cases). What UIKit does with a real finger it cannot show.
+- Seen in the first photos of it and mended: with large text a row moved to the first place stood half under the heading (taken for 40 pt
+  whatever the text size, measured now), and a line between two rows was missing where the carried one had been.
