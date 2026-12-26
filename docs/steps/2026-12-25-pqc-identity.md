@@ -29,3 +29,5 @@ Noah, 2026-12-25: "One agent thing that I do want you to work on tonight is addi
   opens, so the key is tried with a signature each time it is read (7 to 12 ms, once a launch); before, such a key was logged as "read" and
   proved nothing. A key that is gone used to be made again at the next connection, which had every other side end its session; now the note
   keeps a connection from it. Away from home "Tap it to pair again" was no use, since a tap there only connects: the words send the person to the Mac.
+- The dial-report check did not compile on this branch alone: SavedMacs.swift, which it compiles, names `QuantumIdentity` now. Its
+  module.txt has that file and the three it needs (ConnectionDetails, KeyExchange, TLSHello).
