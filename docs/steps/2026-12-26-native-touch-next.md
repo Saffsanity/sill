@@ -27,8 +27,9 @@ The Desktop's own steps, the Virtual Desktop made again and a turn already pushe
 
 ## Verified, and not
 
-`native-touch` 274 cases (64 new); its 89 patterns match (14 new mutants); the three changed host files typecheck. Queued
-for a quiet Mac: the 89 mutants, the release build, the loopback gate (Scripts/touch-check/live.py) and lock-policy.
+`native-touch` 274 cases; its 89 patterns match (14 new mutants); the three changed host files typecheck; repo-rules,
+lock-policy, permission-rows, capture-scale, catalog-windows and window-restore pass. Queued
+for a quiet Mac: the 89 mutants, the release build, the loopback gate (Scripts/touch-check/live.py).
 
 Not verified: a real touchscreen. Where a whole tap waited, its landing and its lift reach macOS in the same moment; whether
 macOS then makes a click of them is Noah's to see (before this the tap was lost either way).
