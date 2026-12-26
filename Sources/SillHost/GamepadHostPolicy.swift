@@ -20,7 +20,8 @@ import StreamProtocol
 ///    player: any other of its players goes at once, or a game would go on seeing a second controller.
 /// 3. **The watchdog:** a player holding anything with no state for `quiet` goes neutral, with one line. Only silence this Mac
 ///    listened to counts: when the clock itself stood still (`stall`: the Mac busy, Sill not run), the states of that time are
-///    waiting to be read, and a held button stays held.
+///    waiting to be read, and a held button stays held. Such a look counts as one that came in time (`look`), so on a Mac so
+///    busy that every one is late, silence still ends in the button let go, after ten of them.
 /// 4. **Taps:** a `tapped` button makes a down report, then an up, before the state's own report.
 /// 5. **The lock:** a locked screen lets every player go (neutral) and keeps them; off console removes them. The
 ///    next state after the unlock counts.
@@ -105,6 +106,8 @@ package struct GamepadHostPolicy: Sendable {
     package static let quiet = 1.0
     /// The clock (`tick`) comes ten times a second; this long without it, nothing was listening.
     package static let stall = 0.5
+    /// The time between two looks that come when they should.
+    package static let look = 0.1
     package static let grace = 10.0
     package static let maxStatesPerSecond = 1000
     package static let maxListsPerSecond = 10
@@ -158,6 +161,17 @@ package struct GamepadHostPolicy: Sendable {
             players[i].session = there
             players[i].goneAt = nil
         }
+        // Two of Sill's windows on one device are two connections, and each has said which controllers the device has: one of them
+        // closing takes no player that the other has, and one that the other does not have is kept without a controller.
+        for p in players where !p.away {
+            guard let was = p.session, new[was] == nil else { continue }
+            let others = lists.filter { new[$0.key]?.key == p.key }
+            if let has = others.first(where: { $0.value[p.slot] != nil })?.key {
+                if let i = index(p.number) { players[i].session = has }
+            } else if let there = others.first?.key {
+                effects += putAway(p.number, there)
+            }
+        }
         for (id, _) in peers where new[id] == nil { effects += left(id, now: now) }
         peers = new
         for (id, peer) in new where !peer.paired {
@@ -194,7 +208,8 @@ package struct GamepadHostPolicy: Sendable {
     }
 
     /// A type 2 from `session`: the controllers its device has now. New ones become players while there is room;
-    /// missing ones are let go and kept (`away`).
+    /// missing ones are let go and kept (`away`), but for one that another window of the device's still has: each window's own
+    /// connection lists what it has, and only the one that shows the touch controller has that.
     package mutating func took(_ list: PadList, from session: Session, now: Double) -> [Effect] {
         guard counts(session, list: true, now: now) else { return [.rateDropped] }
         if let why = refusal(session) { return refused(session, why) }
@@ -207,7 +222,8 @@ package struct GamepadHostPolicy: Sendable {
         if list.combined == true {
             for p in players where p.key == peer.key && p.slot != Gamepad.combinedSlot && named[p.slot] == nil { effects += remove(p.number) }
         }
-        for p in players where p.key == peer.key && named[p.slot] == nil { effects += putAway(p.number, session) }
+        let elsewhere = Set(lists.filter { peers[$0.key]?.key == peer.key }.flatMap(\.value.keys))
+        for p in players where p.key == peer.key && named[p.slot] == nil && !elsewhere.contains(p.slot) { effects += putAway(p.number, session) }
         turnedAway[session] = turnedAway[session]?.filter { named[$0] != nil }
         for slot in named.keys.sorted() {
             effects += join(session, peer: peer, slot: slot, now: now)
@@ -256,7 +272,7 @@ package struct GamepadHostPolicy: Sendable {
     package mutating func tick(now: Double) -> [Effect] {
         var effects: [Effect] = []
         if let last = tickedAt, now - last > Self.stall {
-            for i in players.indices { players[i].heardAt = min(now, players[i].heardAt + (now - last)) }
+            for i in players.indices { players[i].heardAt = min(now, players[i].heardAt + (now - last - Self.look)) }
         }
         tickedAt = now
         for p in players {
