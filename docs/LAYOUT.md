@@ -632,7 +632,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   size left alone after two losses; `room`, what Sill's display leaves for it; used by `VirtualStage.prepare` and, for a
   window on the Mac's own screen, by `StreamCoordinator.fitToViewport`; pure, `Tests/checks/stage-fill`; its switch's
   words are StreamProtocol's `FillPictureWords`), `HDRPolicy` (HDR, 2026-12-23: which Macs can,
-  which of its screens are HDR now, when it runs, when a display of Sill's has to change for it, the capture's and the encoder's settings, where white is, when
+  which of its screens are HDR now, when it runs, when a display of Sill's is made anew for it, the capture's and the encoder's settings, where white is, when
   the encoder can't hold the rate, and a captured frame that names another curve than it would be called; the choice, the notice, every sentence and HDR's colours are StreamProtocol's `HDR.swift`,
   and which devices show HDR, the list of the LCD ones and the net for a newer model, its `HDRDevices.swift`; pure,
   `Tests/checks/hdr`, with mutants), `SillDisplays` (phase 2b: every display Sill makes, in

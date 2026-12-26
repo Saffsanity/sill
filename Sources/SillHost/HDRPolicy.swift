@@ -20,8 +20,8 @@ import VideoToolbox
 /// - **A change between off and on is made on the display there is.** Measured 2026-12-25 (macOS 27.3.1, M2 Pro): a live display takes it, and what is drawn
 ///   over white is captured at its light at once; but an app that is open may go on being told by NSScreen what was so before, until the
 ///   display has been at another size. VirtualDesktopColor sees to that. Where it cannot be done, another display takes the
-///   Virtual Desktop's place (`VirtualDesktopLife`'s `inPlace` and `swap`). A window's display is still made anew, by the switch that starts its
-///   stream again.
+///   Virtual Desktop's place (`VirtualDesktopLife`'s `inPlace` and `swap`). A window's display goes by the older
+///   rule, made anew by the switch that starts its stream again.
 /// - **It is a reference display** (VirtualDisplay.referenceAPI). Measured 2026-12-24 (hdr-display6), an HDR video of 203, 1,000 and
 ///   4,000 nits as macOS puts it on the display: 204, 1,004 and 3,972 captured. On an HDR display that is not one, macOS tones
 ///   the video down to 5 times white first: 137, 496 and 496, or 83, 237 and 496 for a video that says how bright it gets.
