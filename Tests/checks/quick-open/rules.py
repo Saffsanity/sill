@@ -31,6 +31,8 @@ rule("quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, 
      "a session from before the tap is asked nothing at once")
 rule("quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)" in body(client, "func tearDown(") and "quickOpening = nil" not in client
      and "self.quickOpenHeard(sent: sent)" in client, "a session's end leaves the request to the next, and the Mac's answers reach it")
+rule("if byPerson, QuickOpenPolicy.inputEnds(streaming: active != .none, locked: macLocked) { endQuickOpen() }" in client,
+     "the person's input ends it by the rule alone")
 for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "func bringToDesktop(window", "func launch(bundleID", "func connect(to mac: FoundMac",
              "private func sendInput(_ event: InputEvent, byPerson"):
     rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")

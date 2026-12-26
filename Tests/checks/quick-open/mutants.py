@@ -42,6 +42,8 @@ MUTANTS = [
     ("the reconnect's session waited for too", P, "since: p.since, dialled: p.dialled)", "since: p.since, dialled: p.dialled, answers: p.answers)"),
     ("a session's end is a dial", P, "since: p.since, dialled: p.dialled)", "since: p.since, dialled: true)"),
     ("the time begins again with the next session", P, "since: p.since, dialled: p.dialled)", "since: p.since + 60, dialled: p.dialled)"),
+    ("a finger on the black screen ends it", P, "{ streaming && !locked }", "{ !locked }"),
+    ("typing the Mac's password ends it", P, "{ streaming && !locked }", "{ streaming }"),
     ("acts on a locked Mac", P, "guard pending.answers, list.showing != .nothing, !list.locked else", "guard pending.answers, list.showing != .nothing else"),
     ("a window picked again", P, "guard let last, let id = window(of: last.app, title: last.title, in: list.windows) else { return (toDesktop, nil) }\n            return (list.showing == .window(id) ? .none : .pick(id), nil)",
      "guard let last, let id = window(of: last.app, title: last.title, in: list.windows) else { return (toDesktop, nil) }\n            return (.pick(id), nil)"),
@@ -71,6 +73,7 @@ MUTANTS = [
     ("R: lost with its session", C, "        quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)", "        quickOpening = nil"),
     ("R: the Mac's answers do not reach it", C, "                self.quickOpenHeard(sent: sent)\n", ""),
     ("R: a session from before asked at once", W, "since: pending.since)\n", "since: pending.since)\n            quickOpenList()\n"),
+    ("R: the device's own pointer move ends it", C, "if byPerson, QuickOpenPolicy.inputEnds", "if QuickOpenPolicy.inputEnds"),
     ("R: Disconnect does not end it", C, "    func disconnect() {\n        endQuickOpen()\n", "    func disconnect() {\n"),
     ("R: a pick does not end it", C, "    func select(_ source: StreamSource) {\n        endQuickOpen()\n", "    func select(_ source: StreamSource) {\n"),
 ]

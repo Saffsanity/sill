@@ -100,6 +100,10 @@ enum QuickOpenPolicy {
         Pending(target: target, macID: macID, since: since, dialled: true, answers: false)
     }
 
+    /// Whether the person's click, key or scroll ends it. Not while nothing streams, when the Mac has nowhere to put one: a
+    /// finger on the black screen while the Virtual Desktop is made. Nor typed at the Mac's lock screen, on the way there.
+    static func inputEnds(streaming: Bool, locked: Bool) -> Bool { streaming && !locked }
+
     /// The Mac's answer to a ping that this device sent at `sent` (uptime): one from before the tap says nothing of now.
     static func heard(_ p: Pending, sent: Double) -> Pending {
         var p = p

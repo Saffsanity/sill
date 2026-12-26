@@ -140,6 +140,9 @@ check(P.decide(P.sessionEnded(P.here(.app("a"), macID: mac, since: 100)), list: 
 check(P.sessionEnded(pend(.virtualDesktop) { $0.steps = 2; $0.expects = 3; $0.stepAt = 104; $0.cameBack = true; $0.dialled = true })
       == pend(.virtualDesktop) { $0.dialled = true }, "the steps start again with the next session")
 
+check(P.inputEnds(streaming: true, locked: false) && !P.inputEnds(streaming: false, locked: false) && !P.inputEnds(streaming: true, locked: true)
+      && !P.inputEnds(streaming: false, locked: true), "a click or a key ends it once something streams, never before, nor at the lock screen")
+
 // The Virtual Desktop. A Mac of `stops` whose button steps as the real one does; lists come once a second.
 func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop, returns: Bool = false, lag: Int = 0, refuses: Bool = false,
           names: Int? = nil, seconds: Int = 40) -> (steps: Int, desktops: Int, stop: Int?, done: Bool, at: Int) {
