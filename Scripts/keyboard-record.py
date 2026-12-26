@@ -286,8 +286,13 @@ def main(argv):
         elif '--whole' in flags:
             spans.append((lines[0].at, lines[-1].at, lines[0].at, 'the whole launch', None))
         else:
+            last_mark = None
             for line in lines:
                 if line.kind == 'mark':
+                    # Two marks' lines for one screenshot (a tree whose recorder marks screenshots too) are one mark.
+                    if last_mark is not None and abs(since(last_mark, line.at)) < 0.5:
+                        continue
+                    last_mark = line.at
                     clip_end = None
                     for other in lines:
                         if other.kind == 'trap' and other.body.startswith('clip: mark ') and 'its video is' in other.body and 0 <= since(line.at, other.at) < 30:
