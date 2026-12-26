@@ -3776,7 +3776,7 @@ final class StreamClient: ObservableObject {
         #endif
         queue.async {
             self.startMeasuring(c, remote: false)
-            for m in kept { self.handle(m.header, m.payload) }
+            for m in kept { self.handle(m.header, m.payload, from: c) }
             self.startReading(c)
         }
         // The Mac keeps a frame rate per connection: this one's viewport is the first thing the new
@@ -5728,14 +5728,14 @@ final class StreamClient: ObservableObject {
     /// Mac has read everything sent there; the network connection brings all the rest.
     private func deliver(_ header: StreamHeader, _ data: Data, from c: NWConnection) {
         if c === connection {
-            handle(header, data)
+            handle(header, data, from: c)
         } else if header.kind == .pong, let released = link.fenceReturned(data, on: c) {
             fenceEnded(c, released, why: "the Mac has read all the direct connection carried")
         }
     }
 
-    /// On the network queue.
-    private func handle(_ header: StreamHeader, _ data: Data) {
+    /// On the network queue; `c` is the connection it came on (the session's, a moment ago: a move may take it over meanwhile).
+    private func handle(_ header: StreamHeader, _ data: Data, from c: NWConnection) {
         receivedBytes += Int64(StreamMessage.headerLength + data.count)
         // What only a Mac this device paired with may say (its files, its copies, its wish for the camera…) is dropped
         // here from any other, whatever it says of itself (MacTrust.into).
@@ -5790,7 +5790,7 @@ final class StreamClient: ObservableObject {
             recordingTap?.frame(data, stamp: header.timestamp, isKeyframe: header.isKeyframe, arrival: arrival)
             onFrame?(data, header.isKeyframe, header.timestamp)
         case .identityProof:
-            quantumProofArrived(data, on: connection)
+            quantumProofArrived(data, on: c)
         case .windowList:
             guard let list = Wire.decode(WindowList.self, from: data) else { return }
             let from = connection

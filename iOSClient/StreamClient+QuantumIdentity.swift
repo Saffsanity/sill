@@ -32,10 +32,11 @@ extension StreamClient {
         RemoteTLS.exporter(c, label: QuantumIdentity.exporterLabel, length: QuantumIdentity.exporterBytes)
     }
 
-    /// The Mac's kind 66, on the session's connection: checked here, one a connection, and judged on the main thread, where
+    /// The Mac's kind 66, on `c`, the connection it came on, whose secret it is held against (never the session's connection of
+    /// the moment, which a move may just have changed): checked here, one a connection, and judged on the main thread, where
     /// which Mac this is has been said by then (it was queued as the connection became ready). On the network queue.
-    func quantumProofArrived(_ payload: Data, on c: NWConnection?) {
-        guard QuantumIdentity.isSupported, let c, quantumHeard !== c else { return }
+    func quantumProofArrived(_ payload: Data, on c: NWConnection) {
+        guard QuantumIdentity.isSupported, quantumHeard !== c else { return }
         quantumHeard = c
         guard let peer = RemoteTLS.peerFingerprint(c), let own = DeviceIdentity.existing()?.fingerprint else { return }
         let checked = QuantumIdentity.check(payload, signer: .mac, exporter: Self.quantumSecret(of: c), signerP256: peer, readerP256: own,
