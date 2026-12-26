@@ -94,7 +94,10 @@ was touching the picture then (Native Touch). The reader flags such a show in an
 `Tests/checks/keyboard-trap`, 118 checks and the reader's 15 on a sample the check writes from the rules' own lines. Single-file
 type-checks, Debug and Release, of every changed file; of `KeyboardTrap.swift` also against the device's SDK, which alone has
 ScreenCaptureKit (the simulator's has none, so the video is compiled for a device alone). The 77 mutants' patterns are each
-found exactly once in the rules, by text. It merges on paper with `keyboard-flash` (#673), `lifted-picture-touches` (#713),
+found exactly once in the rules, by text. Two parts run for real on this Mac, outside the app: the console's reader, the
+class as the app has it, in a small program (4,001 lines printed from two threads: all heard, in order, all written on to
+where they went before, none after it stopped); and the trim on a copy of the record pulled at 22:31 with one mark put in by
+hand (351 KB to 82 KB: the mark's seconds and the newest lines kept, a second trim changing nothing). It merges on paper with `keyboard-flash` (#673), `lifted-picture-touches` (#713),
 `laptop-keyboard-bar`, `key-row-pages`, `native-touch`, `debug-mode` (#678) and `hdr`.
 
 **Not verified:** the mutants (not run); the app built; anything on a device or in a simulator. In particular, by nobody yet:
