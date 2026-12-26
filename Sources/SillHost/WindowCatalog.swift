@@ -204,6 +204,9 @@ final class WindowCatalog {
     /// Desktop's stops, also once one has gone and reads no monitor (vendor 0xFFFFFFFF) while an old look still lists it
     /// (DesktopDisplays.role). Kept for the run; an ID that now reads another display's identity is that display.
     var stageDisplayIDs: Set<CGDirectDisplayID> = []
+    /// Of two displays Sill's Desktop has for a moment, the one that is not its stop (SillDisplays.makeInPlace: Color changed): the new
+    /// one until its windows are on it, then the old one, gone or not. None of the Desktop's displays. Kept for the run.
+    var setAside: Set<CGDirectDisplayID> = []
     /// TEST ONLY (SILL_TEST_DISPLAYS on a --synthetic host, DesktopDisplaysHook): the stops a test host
     /// lists in place of this Mac's displays, the first its main display. Nil on every other host.
     var testDisplays: [DesktopDisplays.Display]? {
@@ -517,7 +520,7 @@ final class WindowCatalog {
     /// What Sill's Desktop display rules make of a display (HeadlessDesktopPolicy.kind): by its role, and nothing of
     /// one that has gone (a gone display's ID reads online -1).
     func headlessKind(of id: CGDirectDisplayID) -> HeadlessDesktopPolicy.Kind {
-        HeadlessDesktopPolicy.kind(role(of: id), online: CGDisplayIsOnline(id) > 0)
+        HeadlessDesktopPolicy.kind(role(of: id), online: CGDisplayIsOnline(id) > 0 && !setAside.contains(id))
     }
 
     /// `SCShareableContent`, but never for longer than `timeout`. Measured 2026-09-22: in a process

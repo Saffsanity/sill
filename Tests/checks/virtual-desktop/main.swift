@@ -1867,16 +1867,33 @@ check(shared.look(sn, at: 130) == .headless, "the Mac's only display: Watch's, k
 check(Life.removedLine(.shares, moved: 2, of: 2, to: "DELL P2219H", grace: 5)
       == "Virtual Desktop: another display came with its number, and a stream of either may show the other; moved 2 windows to DELL P2219H and removed it.",
       "its line")
-// HDR turned on or off (HDRPolicy.remakes): made anew, though a device shows it, 3 s after its removal; not
-// under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
+// HDR turned on or off (HDRPolicy.remakes): another takes its place while a device shows it, so the main display never shows
+// (Noah, 2026-12-25); shown by none it goes; not under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
 var light = Life(grace: 30)
 var hn = asked
 _ = light.look(hn, at: 0)
 light.made(.virtualDesktop, at: 0)
 hn.exists = true
 hn.remakes = true
-check(light.look(hn, at: 2) == .spaced(.remove(.hdr), until: 3), "HDR turned on 2 s after its make: the spacing holds")
-check(light.look(hn, at: 50) == .remove(.hdr), "HDR turned on: gone, though a device shows it")
+check(light.look(hn, at: 2) == .spaced(.swap(.hdr), until: 3), "HDR turned on 2 s after its make: the spacing holds")
+check(light.look(hn, at: 50) == .swap(.hdr), "HDR turned on while a device shows it: another in its place, never gone from under it")
+var turned = light
+turned.made(.virtualDesktop, at: 50)
+turned.swapped(at: 51)
+check(turned.role == .virtualDesktop && turned.madeAt == 50 && Array(turned.changes.suffix(2)) == [50, 51], "a swap: the Virtual Desktop throughout, two changes in the minute")
+check(turned.look(hn, at: 53) == .spaced(.swap(.hdr), until: 54) && turned.look(hn, at: 54) == .swap(.hdr), "Color changed back at once: 3 s after the old one went")
+hn.remakes = false
+check(turned.look(hn, at: 55) == .keep(until: nil), "…and kept once it is as it should be")
+hn.remakes = true
+hn.guardHolds = true
+check(light.look(hn, at: 50) == .remove(.hdr), "the guard for #380 holds: no display is made, so none takes its place")
+hn.guardHolds = false
+hn.available = false
+check(light.look(hn, at: 50) == .remove(.hdr), "nor where Sill can make none")
+hn.available = true
+hn.shown = false
+check(light.look(hn, at: 50) == .remove(.hdr), "shown by none: it goes, and the next make has it right")
+hn.shown = true
 hn.locked = true
 check(light.look(hn, at: 51) == .keep(until: nil), "…not under a locked screen")
 hn.locked = false
@@ -1893,6 +1910,29 @@ hn.realScreens = 0
 check(light.look(hn, at: 90) == .headless, "the Mac's only display: Watch's, kept as it is")
 check(Life.removedLine(.hdr, moved: 1, of: 1, to: "DELL P2219H", grace: 5)
       == "Virtual Desktop: HDR was turned on or off, and it is made anew for that; moved 1 window to DELL P2219H and removed it.", "its line")
+// What becomes of a swap.
+let likeDuo = VDS.Size(widthPt: 979, heightPt: 612, scale: 2)
+func swapEnd(_ came: VDS.Size?, shares: String? = nil, listed: Bool = true, locked: Bool = false) -> Life.SwapEnd {
+    Life.swapEnd(like: likeDuo, came: came, shares: shares, listed: listed, locked: locked)
+}
+check(swapEnd(likeDuo) == .turnOver, "up as the old one was: the windows go over and the old one goes")
+check(swapEnd(nil, listed: false) == .back(why: "the new display never came up"), "never up: the old one stays")
+check(swapEnd(VDS.Size(widthPt: 1958, heightPt: 1224, scale: 1)) == .back(why: "the new display came up at 1958×1224 @1×, not 979×612 @2×"), "at another mode: the old one stays")
+check(swapEnd(likeDuo, shares: "mixed up") == .back(why: "mixed up"), "with another display's number: nothing may stream it")
+check(swapEnd(likeDuo, listed: false) == .back(why: "macOS does not offer the new display to stream"), "not to be streamed: the old one stays, never the main display")
+check(swapEnd(likeDuo, locked: true) == .back(why: nil) && swapEnd(nil, locked: true) == .back(why: nil), "locked meanwhile: nothing refused, asked again")
+check(Life.swappedLine(hdr: true, ids: (old: 184, new: 185), ms: 840, moved: 2, of: 2, held: true)
+      == "Virtual Desktop: Color changed, so an HDR display took its place (id 184, then 185) in 840 ms; 2 windows went over. The devices kept the last picture meanwhile.", "a swap's line")
+check(Life.swappedLine(hdr: false, ids: (old: 185, new: 186), ms: 900, moved: 1, of: 1, held: true)
+      == "Virtual Desktop: Color changed, so an SDR display took its place (id 185, then 186) in 900 ms; 1 window went over. The devices kept the last picture meanwhile.", "…back to SDR, one window")
+check(Life.swappedLine(hdr: true, ids: (old: 1, new: 2), ms: 5, moved: 1, of: 3, held: false)
+      == "Virtual Desktop: Color changed, so an HDR display took its place (id 1, then 2) in 5 ms; 1 of 3 windows went over (the rest go where macOS puts them).", "…not all of them, and no picture held")
+check(Life.swappedLine(hdr: true, ids: nil, ms: 12, moved: 0, of: 0, held: true)
+      == "Virtual Desktop: Color changed, so an HDR display took its place in 12 ms. The devices kept the last picture meanwhile. (TEST ONLY: none was made.)", "…a test host's")
+check(Life.swapFailedLine(hdr: true, why: "it never came up")
+      == "Virtual Desktop: could not be made anew for HDR (it never came up); it stays as it was, sent in SDR, until Color is chosen again."
+      && Life.swapFailedLine(hdr: false, why: "x").contains("anew for SDR (x)"), "a swap that came to nothing")
+check(Life.waitedLine(.swap(.hdr), waited: 1.2, fullMinute: false) == "Virtual Desktop: waited 1.2 s before making it anew (3 s since the last change).", "one that waited")
 // The spacing's minute: ten changes, then a minute after the first of them; ten kept.
 var minute = Life(grace: 30)
 for i in 0..<10 { minute.removed(at: Double(i) * 3) }
@@ -2023,7 +2063,7 @@ do {
         case .make: l.made(.virtualDesktop, at: t); s.exists = true; changes.append(t)
         case .remove: l.removed(at: t); s.exists = false; changes.append(t)
         case .spaced: spacedLooks += 1
-        case .keep, .idle, .headless, .handBack: break
+        case .keep, .idle, .headless, .handBack, .swap: break
         }
         if let last = changes.last, changes.count > 1, last - changes[changes.count - 2] < 3 - 1e-9, bad.isEmpty { bad = "two changes \(last - changes[changes.count - 2]) s apart at \(t)" }
         if changes.count > 10, changes[changes.count - 1] - changes[changes.count - 11] < 60 - 1e-9, bad.isEmpty { bad = "eleven changes in a minute at \(t)" }
@@ -2134,7 +2174,7 @@ check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 3
 var tally: [String: Int] = [:]
 let invariants = ["never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
                   "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers",
-                  "never from under a device", "given back when due", "given back only when due", "given back at the make", "shared goes"]
+                  "never from under a device", "given back when due", "given back only when due", "given back at the make", "shared goes", "swapped under a device"]
 for session in 0..<5_000 {
     // Settings' two waits, half the sessions each (2026-11-29: 5 s by default), and in a seventh of them the person
     // changing it now and then while the session runs (the coordinator sets it at once).
@@ -2223,7 +2263,8 @@ for session in 0..<5_000 {
         if s.realScreens == 0, d != .idle, d != .headless { v("headless is Watch's", "\(d) with no real screen") }
         if exists, role == .virtualDesktop, s.remakes, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
             switch d {
-            case .remove(.hdr), .spaced(.remove(.hdr), _): break
+            case .swap(.hdr), .spaced(.swap(.hdr), _): if !onIt || !canMake { v("swapped under a device", "\(s)") }
+            case .remove(.hdr), .spaced(.remove(.hdr), _): if canMake { v("swapped under a device", "\(d) though a device shows it: \(s)") }
             default: v("shared goes", "HDR turned on or off: \(d) for \(s)")
             }
         }
@@ -2260,7 +2301,7 @@ for session in 0..<5_000 {
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
-            if onIt, why != .shares, why != .hdr { v("never from under a device", "removed (\(why)): \(s)") }
+            if onIt, why != .shares, why != .hdr || canMake { v("never from under a device", "removed (\(why)): \(s)") }
             switch why {
             case .grace:
                 if s.shown || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
@@ -2276,6 +2317,15 @@ for session in 0..<5_000 {
             exists = false; role = nil; s.isMain = false; mainSeen = nil; given = 0; refused = false
             l.removed(at: t)
             changes.append(t)
+        case .swap(let why):
+            tally["swapped", default: 0] += 1
+            if why != .hdr || !s.remakes || !exists || role != .virtualDesktop { v("answers", "swapped (\(why)): \(s)") }
+            if t < free - 1e-9 { v("spacing", "a swap at \(t), the next allowed at \(free)") }
+            if s.locked { v("locked keeps", "swapped while locked") }
+            madeAt = t; s.isMain = false; mainSeen = nil; given = 0; refused = false; s.remakes = false
+            l.made(.virtualDesktop, at: t)
+            l.swapped(at: t)
+            changes += [t, t]
         case .spaced(let c, let until):
             tally[free > (changes.last ?? -Double.infinity) + 3 + 1e-9 ? "spaced by the minute" : "spaced", default: 0] += 1
             if abs(until - free) > 1e-9 || until <= t { v("answers", "spaced \(c) until \(until), allowed \(free)") }
@@ -2346,7 +2396,7 @@ for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switched
                       // Another display with its number (2026-12-21).
                       ("removed shares", 300),
                       // HDR turned on or off (2026-12-23).
-                      ("removed hdr", 60)] {
+                      ("removed hdr", 40), ("swapped", 50)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
 }
 
@@ -2614,7 +2664,7 @@ func played(_ mac: inout Arranger, monitor: (name: String, size: CGSize, hz: Int
             if l.staysInstead(s) { give(t) } else { went(t, "headless") }
         case .idle:
             if let g = gone, t - g >= 2, !p.exists { mac.comes("Sill", device, hz: 60); p.exists = true; l.made(.headless, at: t); p.makes.append(t) }
-        case .keep, .spaced: break
+        case .keep, .spaced, .swap: break
         }
     }
     p.main = mac.main; p.role = l.role

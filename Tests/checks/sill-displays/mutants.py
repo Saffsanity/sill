@@ -9,6 +9,7 @@ ROLE = "Sources/SillHost/SillDisplayRole.swift"
 MANAGER = "Sources/SillHost/SillDisplays.swift"
 STAGE = "Sources/SillHost/VirtualStage.swift"
 COORD = "Sources/SillHost/StreamCoordinator.swift"
+CATALOG = "Sources/SillHost/WindowCatalog.swift"
 SCREEN = "Sources/SillHost/PrivacyScreen.swift"
 CURTAIN = "Sources/SillHost/PrivacyCurtain.swift"
 MUTANTS = [
@@ -47,7 +48,7 @@ MUTANTS = [
      "            d.destroy()\n            (d, count) = (next, count + 1)\n"),
     (MANAGER, "N2 one more on a Mac locked meanwhile", "DisplayNumbers.again(after: count), mayMake() else {", "DisplayNumbers.again(after: count) else {"),
     (MANAGER, "N3 one more of the same serial", "backing: d.backing, beside: count, hdr: d.hdr) else {", "backing: d.backing, hdr: d.hdr) else {"),
-    (MANAGER, "N4 the ones that share left as the display is removed", "        dropSharers(role)\n        guard let d = made.removeValue(forKey: role) else {", "        guard let d = made.removeValue(forKey: role) else {"),
+    (MANAGER, "N4 the ones that share left as the display is removed", "        dropLeaving(role)\n        dropSharers(role)\n        guard let d = made.removeValue(forKey: role) else {", "        dropLeaving(role)\n        guard let d = made.removeValue(forKey: role) else {"),
     (STAGE, "N5 a display that shares used again", ", displays.sharing(.stage) == nil, d.hdr == hdr,\n", ", d.hdr == hdr,\n"),
     (STAGE, "N6 streamed though it shares", "        if let other = up.shares {\n            (gaveUpBeside", "        if false, let other = up.shares {\n            (gaveUpBeside"),
     (STAGE, "N7 made again beside the same displays", "        if !tries { throw Failure.sharesNumber(gaveUpWith) }\n", ""),
@@ -55,13 +56,28 @@ MUTANTS = [
     (COORD, "N9 looked at while a dock's monitors still come", "scheduleNumbersLook(in: DisplayNumbers.settles + 0.05)", "scheduleNumbersLook(in: 0)"),
     (COORD, "N10 the Virtual Desktop's rule never told", "        s.shares = virtualDesktopShares\n", ""),
     (COORD, "N11 the Virtual Desktop shown though it shares", "        if up.shares != nil {\n", "        if false {\n"),
-    (MANAGER, "N12 the Mac's screens not read before a removal", "        noteScreens()\n        let id = d.displayID\n        removed[id]", "        let id = d.displayID\n        removed[id]"),
+    (MANAGER, "N12 the Mac's screens not read before a removal", "            return nil\n        }\n        noteScreens()\n", "            return nil\n        }\n"),
+    (MANAGER, "X1 a second display of one identity", "leaving[role] == nil, old.hdr != hdr else {", "leaving[role] == nil else {"),
+    (MANAGER, "X2 the new one of another size", "return try make(role, widthPt: old.widthPt, heightPt: old.heightPt,", "return try make(role, widthPt: old.heightPt, heightPt: old.widthPt,"),
+    (MANAGER, "X3 two stops of Sill's at once", "        if leaving[role] != nil { catalog.setAside.insert(d.displayID) }\n", ""),
+    (MANAGER, "X4 the old one still the stop", "        catalog.setAside.insert(old.display.displayID)\n", ""),
+    (MANAGER, "X5 the new one gone, and the old one forgotten with it", "        if leaving[role] != nil { putBack(role); return }\n", ""),
+    (MANAGER, "X6 the old one's own end not heard once it is back", "        generations[role] = old.generation\n", ""),
+    (MANAGER, "X7 the old one left as the Virtual Desktop goes", "        dropLeaving(role)\n        dropSharers(role)\n", "        dropSharers(role)\n"),
+    (CATALOG, "X8 the one set aside a stop", " && !setAside.contains(id))", ")"),
+    (COORD, "X9 the windows' going seen by the devices", "        if held { owed = source; await capture.stop(); await syntheticCapture.stop() }\n", ""),
+    (COORD, "X10 the old one gone before the Desktop is on the new one", "        if held { owed = nil; await startAgainAfterSwap(source) }\n        let ms = Int((CFAbsoluteTimeGetCurrent() - now) * 1000)\n        guard headlessDisplay === d, !shuttingDown else { return }\n        await displays.oldGoes(.desktop)\n",
+     "        await displays.oldGoes(.desktop)\n        if held { owed = nil; await startAgainAfterSwap(source) }\n        let ms = Int((CFAbsoluteTimeGetCurrent() - now) * 1000)\n        guard headlessDisplay === d, !shuttingDown else { return }\n"),
+    (COORD, "X11 a new one that is no use left there", "            displays.putBack(.desktop)\n", ""),
+    (COORD, "X12 the old one gone from under its windows", "            !StageRelease.leftStage(listed: WindowSizer.liveBounds(of: id), home: item.entry.put, stage: from)\n", "            false\n"),
+    (COORD, "X14 the picture left standing where the new display went early", "                if let left { await self.startAgainAfterSwap(left) }\n", ""),
+    (COORD, "X13 the rule's swap dropped", "            Task { @MainActor in await self.swapVirtualDesktop() }\n", "            break\n"),
     (STAGE, "N13 the guess of 24 points back", "VirtualDisplaySize.menuRoom(macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)", "CGFloat(24)"),
     (STAGE, "N14 the room for the bar shrinks to the bar", "                menuInset = max(room, measured)\n", "                menuInset = measured\n"),
     (MANAGER, "W4 every marker says stage", "makeGuard?.willMake(role.rawValue)", "makeGuard?.willMake(\"stage\")"),
     (MANAGER, "W5 the catalog not told of the stage's display", "        if role == .stage { catalog.stageDisplayIDs.insert(d.displayID) }\n", ""),
-    (MANAGER, "W6 removed without being destroyed (gone only when its object goes)", "        removed[id] = MainWork.uptime()\n        d.destroy()\n",
-     "        removed[id] = MainWork.uptime()\n"),
+    (MANAGER, "W6 removed without being destroyed (gone only when its object goes)", "        d.destroy()\n        lookAtScreens(after: .went)\n        goes(role)\n",
+     "        lookAtScreens(after: .went)\n        goes(role)\n"),
     (MANAGER, "W7 an old display's termination taken for the new one's",
      "guard gen == generations[role], made[role] != nil, let handler = onLost[role] else { return }",
      "guard made[role] != nil, let handler = onLost[role] else { return }"),

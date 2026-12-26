@@ -115,6 +115,13 @@ check(true, "a display once made as it should be stays")
 var toggled = Seen(choice: .hlg, macCan: true, shown: .sills(hdr: true), displayHDR: true, devices: [.yes])
 toggled.choice = .pq
 check(!P.remakes(toggled) && P.runs(toggled) == .pq, "between two HDR curves the display stays")
+for (choice, made) in [(HDRChoice.pq, false), (.off, true)] {
+    var s = P.Seen(choice: choice, macCan: true, displayHDR: made, devices: [.yes])
+    s.shown = .sills(hdr: made)
+    check(P.remakes(s), "Color changed to \(choice.rawValue): made anew")
+    s.staysAsMade = true
+    check(!P.remakes(s) && P.runs(s) == .off, "…another was no use: it stays as it is, and is sent in SDR (\(choice.rawValue))")
+}
 
 // MARK: White
 
@@ -321,6 +328,8 @@ let capture = source("Sources/SillHost/WindowCapture.swift")
 check(capture.contains("HDRPolicy.wrongCurve(asked, said: CVBufferCopyAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, nil) as? String)") && capture.contains("        }\n        guard !wrong else { return }\n")
       && host.contains("                self.hdrRefused = true\n                print(HDRPolicy.refusedLine(what))\n                self.lookAtHDR()"), "a capture's first frame that names another curve: none of its frames sent, and SDR in its place")
 check(host.contains("let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))") && host.contains("s.remakes = HDRPolicy.remakes(hdrSeen())"), "the Virtual Desktop is made by the rule, and made anew by it")
+check(host.contains("        s.staysAsMade = hdrStaysAsMade\n") && host.contains("hdrRefused = false; hdrDisplayRefused = false; hdrStaysAsMade = false\n")
+      && host.contains("VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why))\n        hdrStaysAsMade = true\n"), "another in its place that was no use is not tried again until Color is chosen again")
 check(source("Sources/SillHost/WindowCapture.swift").contains("let config = HDRPolicy.captureConfiguration(hdr)"), "the capture is set up there alone")
 check(client.contains("if HDRScreen.shows { hello.hdr = HDRWire.generation }"), "a device says it only for a screen that shows it")
 check(source("iOSClient/HDRNoticeCard.swift").contains("var now = HDRDevices.shows(model: model, room: Double(UIScreen.main.potentialEDRHeadroom))"), "by its model and its own screen, never a display plugged into it")
