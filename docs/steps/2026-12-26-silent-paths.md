@@ -50,16 +50,22 @@ counters of what was counted before keep their names.
 "every case is used". Functions it is not told of (`PATHS`): the key repeat's end (KeyRepeat), which is the Mac's own, and what
 `PadHub`'s policy and `MenuMirror` refuse, which they count and tell the device.
 
-**With #721 (`native-touch-stops`).** Tried with `git merge-tree`: two conflicts, both small. (1) NativeTouchPolicy.swift, `took`'s last
-guard: `else { if !off { lose(.touchSame, session) }; return taken }`. (2) StreamClient.swift, `nativeTouchLink`: `begins:` from here
-(`nativeTouchBegins`), `whyNot:` from there. Then the check fails until its new way out, `if waits(…) { return [] }`, stands in
-`passes.txt` ("waits for the touchscreen being made"), and `NativeTouchState.made` in `lost-input/main.swift` takes its `at:`; and
-its new silent drop, fingers that waited too long (`forgetWaiting`, and `waits`' own `waiting = nil`), wants a
-`lose(.touchNotReady, w.session)`. #721's `touch.landed`, `touch.lifted` and `touch.cancelled` say what macOS was told; these say what it
-was not: `touch.cancelled` less `touch.takenBack` is what the device cancelled itself. #721's rows go into the table as well, or the
-check says they are missing. #721's own Debug line for every touch stays beside `UnsentInput`'s.
+**With #721 (`native-touch-stops`, on #720).** Tried in full on 2026-12-26: two conflicts. (1) NativeTouchPolicy.swift: `took`'s last
+guard becomes `else { if !off { lose(.touchSame, session) }; return taken }`, and `forgetWaiting` begins with
+`if let w = waiting { lose(.touchNotReady, w.session) }` (fingers that waited too long are a new silent drop there). (2) StreamClient.swift,
+`nativeTouchLink`: `begins:` from here (`nativeTouchBegins`), `whyNot:` from there. Then `lost-input` fails until four things are written
+down, as it should: `if waits(…) { return [] }` and `return taken` in `passes.txt`; `at:` for `made` in its main.swift, whose first finger
+now waits; and rows for `touch.landed`, `touch.lifted` and `touch.cancelled`. So settled, the Mac's files type-checked and both checks
+passed (`lost-input` 102, `native-touch` 312). Those three say what macOS was told; these say what it was not: `touch.cancelled` less
+`touch.takenBack` is what the device cancelled itself. #721's Debug line for every touch stays beside `UnsentInput`'s.
 
-**Verified.** The Mac's and the app's files type-check (the app's in Debug and Release). `lost-input`: 6 of 6 rules, 101 checks, and
-the 26 mutants of what the scan reads all caught. MORE
+**Verified (2026-12-26).** The Mac's and the app's changed files type-check (the app's in Debug and Release). `lost-input`: 6 of 6 rules, 101
+checks, and the 26 mutants of what the scan reads all caught; every pattern of its other 17, and of native-touch's 75, matches once.
+`native-touch`, `pen`, `main-watch`, `full-rate`, `full-screen-exit`, `full-screen-windows`, `stage-release`, `direct-rest`,
+`dictation-record` and `repo-rules` pass.
+
+**Not run yet.** The release build, the loopback gate (written, never run), touch-check's gate, the compiled mutants (lost-input 17,
+native-touch 75, pen's), run-all and the app's build: job `silent-paths` of the quiet queue. No test host can make what needs a real
+window or macOS's own refusal (the gate's header lists them): the scan and the pure check alone hold those.
 
 **Untested for Noah.** Nothing here needs a hand. A session's log should read as before, with a few new words in the one-second line.
