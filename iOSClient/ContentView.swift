@@ -342,6 +342,8 @@ struct ContentView: View {
 ///   three-finger gestures (the Settings panel's last group, This iPad) off for one run, in the
 ///   normal app too. The mock Mac takes gestures (`WindowList.gestures` 1) in every settings case
 ///   but `legacy`, whose group then says to update Sill on the Mac.
+/// * `-SillMockNativeTouch 2` — the mock Mac has native touch (`WindowList.nativeTouch`), so Touch Mode has its third choice;
+///   with `-Sill.touchMode native` it is the one chosen. No real Mac has it turned on yet.
 /// * `-Sill.touchMode trackpad` — not a harness argument either: this device's Touch Mode (the Settings
 ///   panel's This iPad group, issue #178, TouchMode) at Trackpad for one run, in the normal app too: the
 ///   whole picture is the Mac's trackpad in every layout (the on-screen trackpad's surface laid over it,
@@ -489,6 +491,9 @@ struct ContentView: View {
 ///   insertion) and `-SillSecondWindow 1` (a second window opens 2 s after launch: with two, the bar
 ///   gets none of the Mac's menus). The console's "menus: …" and "menubar: …" lines say what
 ///   happened.
+/// * `-SillWindowFrontAt <s>[,<s>…]` — with `-SillSecondWindow 1`, in the normal app: at each of these seconds the
+///   Sill window that is out of sight comes to the front, as a person switching windows brings it. The console's
+///   "window: …" lines say what each window's session does (WindowSessionPolicy, issue #359).
 /// * `-SillPointer <state>` — the pointer sprite in one of docs/pointer-visibility-plan.md's states,
 ///   over the mock's 2800×1800 frame, drawn as a dim rectangle so a photo shows where the frame is
 ///   (the mock never streams): `mac@0.40,0.30` (the Mac has the pointer, over the stream: its arrow
@@ -513,7 +518,10 @@ struct ContentView: View {
 ///   right and A and RT held, so a photo shows the controls lit. `-SillTouchPadNote STATE` stands in for the Mac's word on
 ///   why no game has the controller (PadStatus.State: `off`, `notReady`, `unpaired`, `full`, `locked`, `offConsole`; or
 ///   `update`), on the controller and under its switch. `-SillTouchPadSide row|stacked|lowest`: how low it goes on its
-///   side (TouchPadLayout.Side), `row` without it.
+///   side (TouchPadLayout.Side), `row` without it. `-SillTouchPadWay up|upright|right|downright|down|downleft|left|upleft`: that way
+///   of its D-pad held.
+/// * `-SillPads 0|1|2` — Settings' Connected Controllers as with that many real controllers (PadsDemo): made up, nothing connected or
+///   sent.
 /// * `-SillPadDemo 1` — with `-Sill.gameController 1`: a controller of GameController's own making (hidden), handed to
 ///   Sill as a real one is, with A, RB, the right trigger and the left stick held (PadStandIn).
 /// * `-SillFullScreen 1` — full screen (docs/full-screen-plan.md): Sill's controls hidden from the start, the
@@ -573,8 +581,9 @@ struct ContentView: View {
 ///   when `-SillAppStoreURL https://apps.apple.com/app/id000000000` gives the link an address) or
 ///   `notice` (a goodbye reason this build does not know: the Mac's two-line message, no link);
 ///   or remote access's: `remote` (Remote rows), `addmac`, `addcode`, `addcodeerror`, `pairing`,
-///   `remotedial`, `remotefail` (with `-SillRemoteFailure vpnoff|timeout|timeoutip|refused|dns|
-///   wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff`), `camera` (refused), `externalpair`
+///   `remotedial`, `remotefail` (with `-SillRemoteFailure vpnoff|timeout|timeoutip|nocellular|refused|dns|
+///   wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff`; under vpnoff, timeout, timeoutip,
+///   nocellular, refused and notsill the line that says which way the dial went, with Copy, #525), `camera` (refused), `externalpair`
 ///   (an outside link's confirmation) or `addaddress` (a saved Mac's Add an Address card over its
 ///   Remote rows; `-SillAddressProblem address|zone|notkeepable|alreadydialed|full|missing` gives
 ///   it a problem line, `-SillAddressAdded 1` the added one); or pairing at home's
@@ -1804,6 +1813,11 @@ struct ConnectScreen: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 4)
 
+        // Which way a remote dial that failed went, under the words it failed with, while they are the status line (#525).
+        if let note = client.dialNote, note.status == client.status {
+            DialNoteLine(note: note)
+        }
+
         // A file shared into Sill (StreamClient+Files) waits for a session that takes files: once there is one,
         // the stream's chip asks to send it; until then this line says so, with Cancel.
         if let shared = client.filesShared, !client.connected {
@@ -2328,6 +2342,48 @@ struct VersionLine: View {
 
     private func copy() {
         StreamClient.copyFromSill(label.text)
+    }
+}
+
+/// Which way a remote dial that failed went ("Sill tried 100.101.102.103 over cellular, not through your VPN."), under the
+/// status line it failed with, and Copy, which puts the dial's whole report on the clipboard for a bug report (DialNote,
+/// DialReport, issue #525): a button, not a long press, so that someone asked for it can find it.
+struct DialNoteLine: View {
+    let note: DialNote
+    @State private var copied = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(note.line)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button(action: copy) {
+                Text(copied ? DialReport.Copy.copied : DialReport.Copy.button)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                    // About 44 pt to tap, which the layout never sees (as the footer's links).
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 10)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -14)
+            .padding(.horizontal, -10)
+            .accessibilityLabel(copied ? DialReport.Copy.copied : DialReport.Copy.spoken)
+            .accessibilityHint(DialReport.Copy.hint)
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+        .onChange(of: note) { _, _ in copied = false }
+    }
+
+    private func copy() {
+        UIPasteboard.general.string = note.copied
+        AccessibilityNotification.Announcement(DialReport.Copy.copied).post()
+        withAnimation(.easeOut(duration: 0.15)) { copied = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { withAnimation(.easeOut(duration: 0.2)) { copied = false } }
     }
 }
 

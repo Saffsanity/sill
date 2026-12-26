@@ -179,9 +179,18 @@ public struct PadList: Codable, Equatable, Sendable {
         /// sits in: GCController.isAttachedToDevice). Logged only in
         /// generation 1.
         public var has: [String]?
+        /// The names of the controllers this one stands for, two or more (Combine Controllers, 2026-12-25); left out for a
+        /// controller that is itself. A host before it shows `name`.
+        public var parts: [String]?
 
-        public init(slot: Int? = nil, kind: String? = nil, name: String? = nil, has: [String]? = nil) {
-            self.slot = slot; self.kind = kind; self.name = name; self.has = has
+        public init(slot: Int? = nil, kind: String? = nil, name: String? = nil, has: [String]? = nil, parts: [String]? = nil) {
+            self.slot = slot; self.kind = kind; self.name = name; self.has = has; self.parts = parts
+        }
+
+        /// What the Mac calls it: its clean name, or those of its parts ("Touch Controller + Xbox Wireless Controller").
+        public var title: String {
+            guard let parts, parts.count > 1 else { return Gamepad.name(name) }
+            return parts.prefix(Gamepad.maxPads).map { Gamepad.name($0) }.joined(separator: " + ")
         }
 
         public static let kinds = ["xbox", "dualsense", "dualshock", "switch", "touch", "other"]
@@ -189,8 +198,12 @@ public struct PadList: Codable, Equatable, Sendable {
     }
 
     public var pads: [Pad]?
+    /// True from a device whose controllers are one player (Combine Controllers, 2026-12-25), in the slot
+    /// `Gamepad.combinedSlot`: the host then keeps no other player of the device's. Left out otherwise, and a host before it
+    /// skips it: to that one the device simply has one controller.
+    public var combined: Bool?
 
-    public init(pads: [Pad]? = nil) { self.pads = pads }
+    public init(pads: [Pad]? = nil, combined: Bool? = nil) { self.pads = pads; self.combined = combined }
 
     /// The payload of a kind 55: type 2, then the JSON.
     public func encoded() -> Data {
@@ -204,6 +217,7 @@ public struct PadList: Codable, Equatable, Sendable {
     public init?(payload d: Data) {
         guard d.count >= 1, d.count <= Gamepad.maxJSONBytes, d[d.startIndex] == Gamepad.TypeByte.list.rawValue,
               let list = Wire.decode(PadList.self, from: d.dropFirst()) else { return nil }
+        combined = list.combined
         var seen = Set<Int>()
         pads = (list.pads ?? []).filter { p in
             guard let s = p.slot, (0..<Gamepad.maxPads).contains(s), !seen.contains(s) else { return false }
@@ -268,6 +282,8 @@ public enum Gamepad {
     public static let generation = 1
     /// Controllers per device, and players per Mac.
     public static let maxPads = 4
+    /// The slot of a device's one player while its controllers are combined (`PadList.combined`).
+    public static let combinedSlot: UInt8 = 0
     /// Type 1's cap: the header and four controllers.
     public static let maxStatesBytes = PadStates.headBytes + maxPads * PadStates.padBytes
     /// Types 2 and 4.

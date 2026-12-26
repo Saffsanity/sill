@@ -305,36 +305,74 @@ let mac = "Noah’s Mac", what = "Play games on Noah’s Mac with a controller c
 let none = "No controller found. Pair one in Settings › Bluetooth, or plug one in."
 check(G.title == "Game Controller", "the row's title")
 /// Game Controller's footnote as Settings makes it (GameControllerNote).
-func note(_ on: Bool, _ gamepads: Int?, _ status: PadStatus.State?, _ controllers: [String]) -> String {
-    G.footnote(on: on, device: "iPad", mac: mac, waiting: G.waiting(device: "iPad", mac: mac, hostGamepads: gamepads, status: status), controllers: controllers)
+func note(_ on: Bool, _ gamepads: Int?, _ status: PadStatus.State?, found: Bool) -> String {
+    G.footnote(on: on, device: "iPad", mac: mac, waiting: G.waiting(device: "iPad", mac: mac, hostGamepads: gamepads, status: status), found: found)
 }
-check(note(false, 1, .on, ["X"]) == what && note(false, 0, .notReady, []) == what, "off: what it does")
-// What this device sees comes first and always, whatever the Mac says of it (Noah, 2026-12-22, a paired Xbox controller that
-// worked in other apps "didn't work at all": his Mac can't make one yet, and that word stood in place of the controller).
+check(note(false, 1, .on, found: true) == what && note(false, 0, .notReady, found: false) == what, "off: what it does")
 for (gamepads, status) in [(nil, nil), (0, nil), (0, .off), (0, .notReady), (1, .unpaired), (1, .full), (nil, .locked), (nil, .offConsole), (nil, .off), (1, .on), (1, nil)]
     as [(Int?, PadStatus.State?)] {
     let why = G.waiting(device: "iPad", mac: mac, hostGamepads: gamepads, status: status), said = "\(gamepads.map(String.init) ?? "nil"), \(status?.rawValue ?? "nil")"
-    let lines = note(true, gamepads, status, ["Xbox Wireless Controller\nA · L 0.00 0.00"]).split(separator: "\n").map(String.init)
-    check(lines == ["Xbox Wireless Controller", "A · L 0.00 0.00"] + [why].compactMap { $0 }, "the controller and what it reads, then the Mac's reason (\(said)): \(lines)")
-    check(note(true, gamepads, status, []) == ([none] + [why].compactMap { $0 }).joined(separator: "\n"), "none found, and where to pair one, then the Mac's reason (\(said))")
+    check(note(true, gamepads, status, found: true) == why ?? what, "a controller there: the Mac's reason, or what it does (\(said))")
+    check(note(true, gamepads, status, found: false) == ([none] + [why].compactMap { $0 }).joined(separator: "\n"), "none found, and where to pair one, then the Mac's reason (\(said))")
 }
-check(note(true, nil, nil, []) == none + "\nUpdate Sill on Noah’s Mac to use it there.", "an older Mac")
+check(note(true, nil, nil, found: false) == none + "\nUpdate Sill on Noah’s Mac to use it there.", "an older Mac")
 // A locked Mac's list says nothing of controllers, as an older Mac's: its own word says which (review-071-ios-input, 9).
-check(note(true, nil, .locked, ["X"]) == "X\nIt waits while Noah’s Mac is locked.", "a locked Mac: it waits, never Update Sill")
-check(note(true, nil, .off, []).hasSuffix("in Sill’s Settings on Noah’s Mac."), "locked with its switch off: turn it on there")
-check(note(true, 1, .on, ["A · Player 1", "B"]) == "A · Player 1\nB", "each controller on a line")
+check(note(true, nil, .locked, found: true) == "It waits while Noah’s Mac is locked.", "a locked Mac: it waits, never Update Sill")
+check(note(true, nil, .off, found: false).hasSuffix("in Sill’s Settings on Noah’s Mac."), "locked with its switch off: turn it on there")
 // Which controllers iOS hands over Sill reads: every extended gamepad, and one with an A button and something to steer by.
 for (extended, a, stick, dpad, want) in [(true, false, false, false, true), (true, true, true, true, true), (false, true, true, false, true), (false, true, false, true, true),
                                          (false, true, false, false, false), (false, false, true, true, false), (false, false, false, false, false)] {
     check(G.reads(extended: extended, a: a, stick: stick, dpad: dpad) == want, "read: extended \(extended), A \(a), a stick \(stick), a D-pad \(dpad)")
 }
 do {
-    // The lines: by slot, with the player and the reading; the real ones only while Game Controller is on; the unread last.
+    // Connected Controllers: every controller iOS reports, whatever the switches and the Mac say (Noah, 2026-12-22, a paired Xbox
+    // controller that worked in other apps "didn't work at all", and nothing in Settings showed it had been found).
     let seen = G.Seen(names: [2: "DualSense", 0: "Xbox Wireless Controller", 1: "Touch Controller"], touch: 1, unread: ["Remote"])
-    check(G.lines(seen, pads: true, players: [0: 1, 1: 2], readings: [0: "A", 2: "B"])
-            == ["Xbox Wireless Controller · Player 1\nA", "Touch Controller · Player 2", "DualSense\nB", "Remote: Sill can’t read this controller."], "every controller's line")
-    check(G.lines(seen, pads: false, players: [0: 1, 1: 2], readings: [:]) == ["Touch Controller · Player 2"], "Game Controller off: the touch controller alone")
-    check(G.lines(G.Seen(), pads: true, players: [:], readings: [:]).isEmpty, "none seen, no line")
+    func rows(_ seen: G.Seen, pads: Bool = true, touch: Bool = true, combined: Bool = false, players: [Int: Int] = [:], readings: [UInt8: String] = [:], joins: Bool = true) -> [String] {
+        let r = G.rows(seen, pads: pads, touch: touch, combined: combined, players: players, readings: readings, joins: joins)
+        check(Set(r.map(\.id)).count == r.count, "every row its own")
+        return r.map { [$0.name, $0.status, $0.detail].compactMap { $0 }.joined(separator: " | ") }
+    }
+    check(G.listTitle == "Connected Controllers", "the list's title")
+    let remote = "Remote | Not in use | Sill can’t read this controller."
+    check(rows(seen, players: [0: 1, 1: 2], readings: [0: "A", 2: "B"])
+            == ["Xbox Wireless Controller | Player 1 | A", "Touch Controller | Player 2", "DualSense | Not in use | B", remote], "each its own player, by slot, with what it reads")
+    check(rows(seen, combined: true, players: [0: 1], readings: [0: "A", 2: "B"])
+            == ["Xbox Wireless Controller | Player 1, combined | A", "Touch Controller | Player 1, combined", "DualSense | Player 1, combined | B", remote], "combined: all of them one player")
+    check(rows(seen, pads: false, combined: true, players: [0: 1], readings: [0: "A"])
+            == ["Xbox Wireless Controller | Not in use", "Touch Controller | Player 1", "DualSense | Not in use", remote], "Game Controller off: there, not in use, and the touch controller combined with nothing")
+    check(rows(seen, touch: false, players: [0: 1, 1: 2]) == ["Xbox Wireless Controller | Player 1", "DualSense | Not in use", remote], "Touch Controller off: not listed, though not unplugged yet")
+    let one = G.Seen(names: [1: "DualSense"])
+    check(rows(one, touch: false, combined: true, players: [0: 3]) == ["DualSense | Player 3"], "one alone is combined with nothing")
+    check(rows(one, combined: true, players: [0: 1]) == ["DualSense | Player 1", "Touch Controller | Not in use | Joins when Settings closes."], "Touch Controller just turned on")
+    check(rows(one, joins: false) == ["DualSense | Not in use", "Touch Controller | Not in use"], "nor does it join a Mac that takes none")
+    check(rows(G.Seen(names: [0: "A", 1: "B", 2: "C", 3: "D"])).last == "Touch Controller | Not in use", "nor with four there already")
+    check(rows(G.Seen(names: [0: "A", 1: "B", 2: "C", 3: "D"]), combined: true).last == "Touch Controller | Not in use | Joins when Settings closes.", "combined, it joins the four: they are one player")
+    check(rows(G.Seen(names: [0: "A", 1: "B", 2: "C", 3: "D", 4: "Touch Controller"], touch: 4), combined: true, players: [0: 2]).last == "Touch Controller | Player 2, combined", "and is that player")
+    check(G.touchSlot(beside: [], combined: false) == 0 && G.touchSlot(beside: [0, 2], combined: true) == 1 && G.touchSlot(beside: [0, 1, 2], combined: false) == 3, "the touch controller's slot: the first free")
+    check(G.touchSlot(beside: [0, 1, 2, 3], combined: false) == nil && G.touchSlot(beside: [0, 1, 2, 3], combined: true) == 4, "with four connected none, but combined a fifth of its own")
+    // One table for every window: whichever asks first, a controller is the same player's, and the touch controller no other's.
+    var t = G.Slots<String>()
+    t.takeTouch(combined: false)
+    check(t.touch == 0 && t.pad("xbox", combined: false) == 1 && t.pad("xbox", combined: false) == 1, "a second window has each where the first has it")
+    t.takeTouch(combined: false)
+    check(t.touch == 0, "and the touch controller, shown there too")
+    check(["b", "c", "d"].map { t.pad($0, combined: false) } == [2, 3, nil] && t.pads.count == 3, "a fourth controller beside it: none left")
+    t.gone("b")
+    check(t.pad("d", combined: false) == 2 && t.pads["xbox"] == 1, "until one goes; the others where they were")
+    check(t.pad("e", combined: true) == 0 && t.touch == 4, "combined, the touch controller makes room for the fourth")
+    t.separate()
+    check(t.touch == nil, "apart again with four: it is out of use")
+    t.gone("c"); t.takeTouch(combined: true)
+    check(t.touch == 3, "a free slot before the fifth")
+    t.separate()
+    check(t.touch == 3, "and there it stays when they part")
+    t.touchOff()
+    check(t.touch == nil && t.pad("f", combined: false) == 3, "its switch off: its slot is free")
+    t.takeTouch(combined: true); t.gone("f"); t.separate()
+    check(t.touch == 3, "from the fifth into a free one")
+    check(rows(G.Seen(), touch: false).isEmpty && rows(G.Seen()) == ["Touch Controller | Not in use | Joins when Settings closes."], "none, nothing")
+    check(G.status(player: 4, together: false) == "Player 4" && G.status(player: 9, together: true) == "Not in use" && G.status(player: .min, together: false) == "Not in use", "no player for a number that is none's")
 }
 // Why no game has them, alone (on the touch controller) and in both footnotes, once: nil only where they reach games.
 for (gamepads, status, why) in [(nil, nil, "Update Sill on M to use it there."), (0, nil, "Turn on Use iPhone and iPad controllers in Sill’s Settings on M."),
@@ -346,14 +384,139 @@ for (gamepads, status, why) in [(nil, nil, "Update Sill on M to use it there."),
     check(said == why, "why no game has them (\(gamepads.map(String.init) ?? "nil"), \(status?.rawValue ?? "nil")): \(said ?? "nil")")
     let off = G.touchFootnote(on: false, mac: "M", waiting: said), on = G.touchFootnote(on: true, mac: "M", waiting: said)
     check(on == (why.map { $0 + " " } ?? "") + off, "Touch Controller on: why first, then what it does; off: what it does")
-    for pads in [false, true] { for touch in [false, true] {
-        check(G.noteOn(pads: pads, touch: touch, waiting: said) == (pads || (touch && why == nil)), "Game Controller's footnote speaks of the Mac (\(pads), \(touch))")
-    }}
 }
-check(G.controllerLine(name: "Xbox Wireless Controller", player: 2) == "Xbox Wireless Controller · Player 2" && G.controllerLine(name: "DualSense", player: nil) == "DualSense", "a controller's line")
-check(G.controllerLine(name: "DualSense", player: 9) == "DualSense" && G.controllerLine(name: "DualSense", player: .min) == "DualSense", "no player for a number that is none's")
 check(G.spacing == 0.001 && G.heartbeat == 0.25, "1 ms between states, 250 ms heartbeat")
 check(G.Coalescer().spacing == G.spacing && G.Coalescer(spacing: 0.004).spacing == 0.004, "the coalescer's spacing is the policy's unless given")
+
+// MARK: Combine Controllers (Noah, 2026-12-24: "Make it a toggle in controller settings off by default")
+
+do {
+    check(G.combineSwitchKey == "Sill.combineControllers" && !UserDefaults(suiteName: "gamepad-check-\(getpid())")!.bool(forKey: G.combineSwitchKey), "off unless turned on")
+    check(G.combineTitle == "Combine Controllers", "its title")
+    check(G.combineFootnote(device: "iPad", mac: mac) == "The Touch Controller and every controller connected to this iPad are one player on Noah’s Mac; when this is off, each is its own player.", "its sentence")
+    check(!G.Combiner().on, "each its own player until it is turned on")
+
+    // The union.
+    let a = PadState(slot: 1, held: [.south, .up], lx: 10_000, ly: 0, rx: -300, ry: 200, lt: 100, rt: 65_535)
+    let b = PadState(slot: 2, held: [.east, .up], lx: -8_000, ly: -8_000, rx: 0, ry: 0, lt: 40_000, rt: 5)
+    let both = PadState(slot: 0, held: [.south, .east, .up], lx: -8_000, ly: -8_000, rx: -300, ry: 200, lt: 40_000, rt: 65_535)
+    check(G.union([a, b]) == both && G.union([b, a]) == both, "every button of either, the triggers' furthest, each stick whole from the one further out: \(G.union([a, b]))")
+    check(G.union([PadState(slot: 0, lx: 500), PadState(slot: 1, lx: -500)]).lx == 500, "pushed alike: the first's")
+    check(G.union([PadState(slot: 0, lx: -32_768, ly: -32_768), PadState(slot: 1, lx: 32_767)]).lx == -32_768, "as far as a stick goes")
+    check(G.union([]).isNeutral && G.union([PadState(slot: 3, held: .home)]) == PadState(slot: 0, held: .home), "none, and one alone")
+
+    // Through the coalescer: one controller, in the one slot.
+    var m = G.Combiner(), c = G.Coalescer()
+    func sent(_ t: Double) -> [PadState] { defer { c.taken() }; return c.next(now: t)?.pads ?? [] }
+    m.attach(0); m.attach(1); m.attach(2)
+    m.turn(true, &c)
+    check(sent(1) == [.neutral(slot: 0)], "turned on: one controller, at rest")
+    m.read(a, into: &c)
+    m.read(b, into: &c)
+    check(sent(2) == [both], "two controllers, one state")
+    m.read(.neutral(slot: 1), into: &c)
+    check(sent(3) == [PadState(slot: 0, held: [.east, .up], lx: -8_000, ly: -8_000, lt: 40_000, rt: 5)], "one let go: the other's stays, the button both held too")
+    m.read(a, into: &c); _ = sent(4)
+    m.detach(1, from: &c)
+    check(sent(5) == [PadState(slot: 0, held: [.east, .up], lx: -8_000, ly: -8_000, lt: 40_000, rt: 5)], "one unplugged with its buttons down: they are let go, the other's stay")
+    m.detach(2, from: &c)
+    check(sent(6) == [.neutral(slot: 0)], "the other too, a third at rest there still: let go")
+    m.detach(0, from: &c)
+    check(sent(7).isEmpty && c.newest.isEmpty, "the last one gone: nothing after the list without it")
+    m.attach(1); m.detach(1, from: &c)
+    check(sent(7.5).isEmpty, "one that never said anything goes without a word")
+    do {
+        var m = G.Combiner(), c = G.Coalescer()
+        m.turn(true, &c)
+        m.attach(1); m.attach(2); m.detach(1, from: &c)
+        check(c.next(now: 1) == nil, "nor does its going make another speak that never did")
+    }
+    // A press on one while the other holds the same button is none; a tap of another rides along.
+    m.attach(1); m.attach(2)
+    m.read(PadState(slot: 1, held: .south), into: &c); _ = sent(8)
+    m.read(PadState(slot: 2, held: [.south, .north]), into: &c); m.read(.neutral(slot: 2), into: &c)
+    check(sent(9) == [PadState(slot: 0, held: .south, tapped: .north)], "a tap within one send")
+    // Turned off and on while both hold something.
+    m.read(b, into: &c); _ = sent(10)
+    m.turn(true, &c)
+    check(sent(10.1).isEmpty, "on already: nothing")
+    m.turn(false, &c)
+    check(sent(12) == [PadState(slot: 1, held: .south), b], "off: each its own again, as it is held")
+    check(Set(c.newest.keys) == [1, 2], "and no player left of the one they were")
+    m.detach(1, from: &c)
+    check(c.newest.keys.sorted() == [2] && sent(12.1).isEmpty, "each its own: one gone says nothing for the other")
+    m.turn(true, &c)
+    check(sent(14) == [G.union([b])] && c.newest.keys.sorted() == [0], "on: the one again")
+    // Settings opens: all neutral, and nothing of before comes back with the next touch of another controller.
+    _ = c.leave(now: 15); c.taken(); m.leave()
+    m.attach(1)
+    m.read(PadState(slot: 1, held: .east), into: &c)
+    check(sent(16) == [PadState(slot: 0, held: .east)], "after a leave only what has reported since")
+    m.attach(1)
+    check(m.parts[1]?.held == .east, "attached twice: what it holds stays")
+    do {
+        // Four controllers and the touch controller, combined: a fifth's buttons are the one player's, and no message or list names its slot.
+        var m = G.Combiner(), c = G.Coalescer()
+        m.turn(true, &c)
+        for slot in 0...4 { m.attach(UInt8(slot)) }
+        m.read(PadState(slot: 4, held: .south), into: &c)
+        check(c.next(now: 1)?.pads == [PadState(slot: 0, held: .south)], "a fifth controller's button, combined: the one player's")
+        c.taken()
+        let five = G.list((0...4).map { PadList.Pad(slot: $0, kind: "xbox", name: "\($0)") }, combined: true)
+        check(five.pads?.map(\.slot) == [0] && PadList(payload: five.encoded()) == five, "one player in the list, as the Mac reads it")
+        // One of the four goes, and then Combine Controllers: into its place, still held.
+        m.detach(2, from: &c); _ = c.next(now: 2); c.taken()
+        m.read(PadState(slot: 2, held: .south), into: &c); m.detach(4, from: &c)
+        check(c.next(now: 2.1)?.pads == [PadState(slot: 0, held: .south)] && m.parts[4] == nil, "in another slot: the one player reads as before")
+        c.taken()
+        m.turn(false, &c)
+        check(Set(c.newest.keys) == [0, 1, 2, 3] && c.newest[2]?.held == .south, "off: four players, each in a slot the Mac takes")
+    }
+
+    // 2,000 lives of up to four controllers against the plain rule: what the Mac reads last is the union of what is held.
+    var seed: UInt64 = 7
+    func random(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(n)) }
+    var wrong = 0
+    for _ in 0..<2_000 {
+        var m = G.Combiner(), c = G.Coalescer(), now = 0.0
+        var there: [UInt8: PadState] = [:], on = false, mac: [UInt8: PadState] = [:]
+        for _ in 0..<30 {
+            now += 0.01
+            let slot = UInt8(random(4))
+            switch random(8) {
+            case 0: there[slot] = there[slot] ?? .neutral(slot: slot); m.attach(slot)
+            case 1: there[slot] = nil; m.detach(slot, from: &c)
+            case 2: on.toggle(); m.turn(on, &c)
+            default:
+                let s = PadState(slot: slot, held: PadButtons(rawValue: UInt32(random(16))), lx: Int16(random(60_000) - 30_000), ly: Int16(random(60_000) - 30_000), rt: UInt16(random(65_536)))
+                there[slot] = s; m.read(s, into: &c)
+            }
+            // The Mac's side of the list: a slot no longer in it is let go.
+            let listed: Set<UInt8> = there.isEmpty ? [] : on ? [0] : Set(there.keys)
+            mac = mac.filter { listed.contains($0.key) }
+            for p in c.next(now: now)?.pads ?? [] { mac[p.slot] = PadState(slot: p.slot, held: p.held, lx: p.lx, ly: p.ly, rx: p.rx, ry: p.ry, lt: p.lt, rt: p.rt) }
+            c.taken()
+            let want = there.isEmpty ? [:] : on ? [0: G.union(there.sorted { $0.key < $1.key }.map(\.value))] : there
+            for slot in Set(want.keys).union(mac.keys) where (mac[slot] ?? .neutral(slot: slot)) != (want[slot] ?? .neutral(slot: slot)) { wrong += 1 }
+        }
+    }
+    check(wrong == 0, "what the Mac reads is what is held, combined or not, through every change (\(wrong) wrong)")
+
+    // The list.
+    let xbox = PadList.Pad(slot: 2, kind: "xbox", name: "Xbox Wireless Controller", has: ["share", "rumble"])
+    let touch = PadList.Pad(slot: 0, kind: "touch", name: "Touch Controller", has: [])
+    check(G.list([xbox, touch], combined: false) == PadList(pads: [touch, xbox]), "each its own, by slot, and not a word of combining")
+    let one = G.list([xbox, touch], combined: true)
+    check(one == PadList(pads: [PadList.Pad(slot: 0, kind: "other", name: "Combined Controllers", has: ["rumble", "share"], parts: ["Touch Controller", "Xbox Wireless Controller"])], combined: true),
+          "combined: one, of its parts: \(one)")
+    check(G.list([xbox], combined: true) == PadList(pads: [PadList.Pad(slot: 0, kind: "xbox", name: "Xbox Wireless Controller", has: ["share", "rumble"])], combined: true), "one alone: itself, in the one slot")
+    check(G.list([], combined: true) == PadList(pads: [], combined: true), "none")
+    check(G.list([xbox, PadList.Pad(slot: 1, kind: "xbox")], combined: true).pads?.first?.kind == "xbox", "two of a family")
+    check(G.macSlot(2, combined: false) == 2 && G.macSlot(2, combined: true) == 0, "the slot the Mac knows it by")
+    var l = G.ListLedger()
+    l.sent(G.list([touch], combined: false))
+    check(l.owed(G.list([touch], combined: true), on: true, takes: true) != nil, "the switch alone is told: the Mac may keep a second player")
+}
 
 // MARK: The touch controller's switch, words and when it shows
 
@@ -583,6 +746,12 @@ for w in stride(from: 300.0, through: 1400, by: 50) { for h in stride(from: w < 
 }}
 print("gamepad: arrangement A checked in \(swept) sizes")
 // MARK: On its side (TouchPadLayout.Style.side): the same parts low, by the bottom corners (Noah, 2026-12-22)
+
+// A narrow place on its side with a fold off its middle, where L3's and R3's first places would lie on it (no device has one).
+for fold in [CGRect(x: 103, y: 0, width: 24, height: 360), CGRect(x: 205, y: 0, width: 60, height: 360)] {
+    let clicks = L.controls(size: CGSize(width: 350, height: 360), fold: fold, style: .side(.row)).filter { [.button(.leftStick), .button(.rightStick)].contains($0.kind) }
+    check(clicks.count == 2 && clicks[0].frame.maxX <= fold.minX && clicks[1].frame.minX >= fold.maxX, "L3 and R3 either side of a fold off the middle: \(clicks.map(\.frame))")
+}
 
 /// Every rule of the arrangement on its side for the controls `cs` of an area of `size`; `what` names it.
 func checkSide(_ cs: [L.Control], _ side: L.Side, size: CGSize, insets: L.Insets = L.Insets(), fold: CGRect? = nil,
@@ -898,6 +1067,30 @@ do {
     check(at(-151, .left) == [.left, .down] && at(-61, .down) == [.down, .right] && at(-119, .down) == [.left, .down], "past them: the next")
     check(at(0, .right, reach: 72 * 0.2) == .right && at(0, [], reach: 72 * 0.2) == [] && at(0, .right, reach: 72 * 0.14) == [],
           "rolling over the middle: held to 15 % of the way, taken from 25 %")
+}
+
+// What lights of the D-pad (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the rectangles overlap, so make them
+// smaller when selected"): counted over a fine grid of points round its middle.
+do {
+    let r: CGFloat = 66, half = r * L.dpadHalf, reach = r * L.dpadReach
+    func lights(_ held: PadButtons) -> CGPath { L.dpadLight(held, radius: r) }
+    var points: [CGPoint] = []
+    for x in stride(from: -r, through: r, by: 0.5) { for y in stride(from: -r, through: r, by: 0.5) { points.append(CGPoint(x: x + 0.13, y: y + 0.17)) } }
+    let arms: [PadButtons] = [.up, .right, .down, .left]
+    var twice = 0, off = 0, lost = 0
+    for p in points {
+        let lit = arms.filter { lights($0).contains(p) }
+        if lit.count > 1 { twice += 1 }
+        if !lit.isEmpty, !((abs(p.x) <= half && abs(p.y) <= reach) || (abs(p.y) <= half && abs(p.x) <= reach)) { off += 1 }
+        for way in L.dpadWays where lights(way).contains(p) != lit.contains(where: { way.contains($0) }) { lost += 1 }
+    }
+    check(twice == 0, "no point lights for two arms (\(twice))")
+    check(off == 0, "what lights stays on the cross (\(off))")
+    check(lost == 0, "a diagonal lights its two arms and nothing else (\(lost))")
+    check(lights([]).isEmpty, "nothing held, nothing lit")
+    let up = lights(.up)
+    check(up.contains(CGPoint(x: 0, y: -reach + 1)) && up.contains(CGPoint(x: half - 1, y: -r * 0.6)) && !up.contains(CGPoint(x: 0, y: 1)), "up is up, to the arm's end and over its whole width, and not past the middle")
+    check(lights(.right).contains(CGPoint(x: r * 0.6, y: 0)) && lights(.down).contains(CGPoint(x: 0, y: r * 0.6)) && lights(.left).contains(CGPoint(x: -r * 0.6, y: 0)), "each way its own arm")
 }
 
 // The tracker: fingers, slides, clicks

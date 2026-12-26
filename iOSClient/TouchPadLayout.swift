@@ -365,6 +365,27 @@ enum TouchPadLayout {
     /// The D-pad's eight ways, counter-clockwise from the right, 45° each.
     static let dpadWays: [PadButtons] = [.right, [.right, .up], .up, [.up, .left], .left, [.left, .down], .down, [.down, .right]]
 
+    /// The D-pad's cross, in shares of its radius: half an arm's width, how far an arm reaches, the rounding of its corners.
+    static let dpadHalf: CGFloat = 0.28
+    static let dpadReach: CGFloat = 0.9
+    static let dpadRound: CGFloat = 0.1
+
+    /// What lights for `held`, round (0, 0), y down: one shape, no part of it lit twice. Each arm lights from its end to just
+    /// before the middle of the cross. Until 2026-12-25 it lit to the middle, so the two of a diagonal lay on one another there and
+    /// that part was brighter (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the rectangles overlap, so make
+    /// them smaller when selected"). Drawn beside it and not taken: the arms pointed in the middle, the two of a diagonal
+    /// meeting along a line, which made one odd shape of them.
+    static func dpadLight(_ held: PadButtons, radius r: CGFloat) -> CGPath {
+        let half = r * dpadHalf, reach = r * dpadReach, round = r * dpadRound, gap = r * 0.03
+        let arm = CGMutablePath()
+        arm.addRoundedRect(in: CGRect(x: -half, y: -reach, width: 2 * half, height: reach - half - gap), cornerWidth: round, cornerHeight: round)
+        let light = CGMutablePath()
+        for (quarters, way) in [PadButtons.up, .right, .down, .left].enumerated() where held.contains(way) {
+            light.addPath(arm, transform: CGAffineTransform(rotationAngle: CGFloat(quarters) * .pi / 2))
+        }
+        return light
+    }
+
     /// The D-pad's directions for a thumb `offset` from its centre: eight ways of 45° each, none within `dpadDead`. `was`:
     /// what the thumb holds already, kept until it is `dpadStay` past the line to the next or within `dpadRelease`.
     static func dpad(offset: CGVector, radius: CGFloat, was: PadButtons = []) -> PadButtons {

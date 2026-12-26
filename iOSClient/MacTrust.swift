@@ -60,7 +60,7 @@ enum MacTrust {
         switch kind {
         // The person's own hand on that Mac's picture: what they pick, press, type, draw and set there, on a
         // controller too, and a correction of what they typed.
-        case .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input, .pen, .gesture, .gamepad,
+        case .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input, .pen, .touches, .gesture, .gamepad,
              .dictatedBreak, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted:
             return .any
         // What the session itself needs: who this device is (its version and model, never its name), the size it
@@ -100,7 +100,7 @@ enum MacTrust {
             return .proven
         // Pairing has a connection of its own; the rest only a device sends.
         case .pairRequest, .pairResult, .deviceTakes, .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input,
-             .pen, .gesture, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted, .hello, .viewport, .ping,
+             .pen, .touches, .gesture, .fetchMenu, .pressMenuItem, .changeSettings, .pairingWanted, .hello, .viewport, .ping,
              .clientStats, .keyframeRequest, .microphone, .unknown:
             return .never
         }
