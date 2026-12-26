@@ -45,12 +45,18 @@
   "title-of-the-film": "100 days of Sill-mas",
   "captions": {
     "note": "[a single note]", "tune": "[a music box starts to play, one note a day]", "quiet": "[silence]", "second": "[a second instrument joins, higher]",
-    "far": "[the first notes again, small, from the iPad]", "chord": "[a slow chord]", "pop": "[a cork pops, then a party popper]", "last": "[the last chord, and the first note once more]", "lastBlue": "[the last chord, three notes, higher, and the first note once more]"
+    "far": "[the first notes again, small, from the iPad]", "chord": "[a slow chord]", "pop": "[a cork pops, then a party popper]", "last": "[the last chord, and the first note once more]", "lastBlue": "[the last chord, three notes, higher, and the first note once more]",
+    "brief": {
+      "tune": "{title} [a music box plays]", "video": "Sill {release}, and the first YouTube video.", "first": "Day {day}. The first community PR. [a second instrument joins]", "names": "The names of {count} contributors.",
+      "far": "[the first notes again, small]", "thanks": "Thank you, all {people} of you. [a slow chord]", "listed": "All {count} names.", "supporters": "And {supporters} supporters!", "listedAndMore": "{count} names, and {more} more."
+    }
   },
   "chapters": { "start": "One window", "first": "Day {day}, the first community PR", "shipped": "Day {day}, version {release}", "big": "Day {day}, version {release}", "ipad": "On an iPad, with the numbers", "thanks": "Thank you", "party": "Happy New Year" },
   "description": [
+    "This is a thank you. If you sent a change, reported a bug, tried a beta or bought me a coffee, it’s for you.",
+    "One window for each of Sill’s first 100 days. The blue ones are changes you sent.",
     "Every window is a day. Every note is that day's work on Sill, a free, open-source app that puts your Mac's windows on your iPhone and iPad.",
-    "Blue windows are changes other people sent in. Want to light one? https://getsill.app/contribute",
+    "Want to light a blue one? https://getsill.app/contribute",
     "",
     "iPhone and iPad: https://apps.apple.com/us/app/sill-mac-streaming/id6816359860",
     "Mac app: https://getsill.app",
@@ -80,6 +86,33 @@
     "",
     "#Mac #iPad #iPhone #OpenSource"
   ],
+  "kit": {
+    "thumbnails": [
+      { "id": "three-gifts", "look": "gifts-large", "about": "Three blue windows, a gift on each. “Thank you.”" },
+      { "id": "100-and-a-heart", "look": "heart", "about": "The wall says 100, and a blue heart. “days, thanks to you.”" },
+      { "id": "who-left-gifts", "look": "poster", "about": "The wall. “Who left gifts on the window Sill?”" },
+      { "id": "gifts-on-the-wall", "look": "gifts", "about": "Days 35 to 39, a gift on each blue sill. “Thank you.”" }
+    ],
+    "titles": [
+      { "id": "sill-mas", "text": "100 Days of Sill-mas: Thank You" },
+      { "id": "plain-thanks", "text": "Thank you for 100 days of Sill" },
+      { "id": "windows", "text": "100 days, 100 windows, one big thank you" }
+    ],
+    "test": [
+      { "thumbnail": "three-gifts", "title": "sill-mas" },
+      { "thumbnail": "100-and-a-heart", "title": "plain-thanks" },
+      { "thumbnail": "who-left-gifts", "title": "windows" }
+    ],
+    "comment": [
+      "If your name is in this video, thank you. You sent a change that’s part of Sill now, or you chipped in to support it.",
+      "",
+      "And thank you to everyone who reported a bug or had an idea. A lot of Sill started that way.",
+      "",
+      "Want a blue window of your own? Find something in Sill that bugs you, fix it, and send it to me on GitHub. Small ones count. If it’s a big one, open an issue first so we can talk it over. Everything you need is at getsill.app/contribute",
+      "",
+      "Which window is yours?"
+    ]
+  },
   "legal": [
     "Apple, the Apple logo, Mac, iPad and iPhone are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.",
     "GitHub and GitHub Sponsors are trademarks of GitHub, Inc. YouTube is a trademark of Google LLC. Ko-fi, Buy Me a Coffee, Homebrew and other names belong to their owners."

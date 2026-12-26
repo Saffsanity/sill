@@ -36,6 +36,9 @@
 #     --facts-only   read the facts, say what they would change in the film and whether every name still fits; make and change nothing
 #     --with-gaps    go on although a number could not be read; the film then leaves it out
 #     --fresh        start over, even if a run was stopped half way
+#     --kit on|off   the publishing kit: the film, the thumbnails, titles, description, captions and what to do with them, in a
+#                    folder kit/ beside the film (on; a draft has none)
+#     --reel DIR     ReelRenderer, which makes the kit; built once with `swift build -c release`   (~/Downloads/wt-reelrenderer)
 #
 # Nothing is built and nothing is installed: macOS's own osascript, jsc, git and gh. The video encoder is Apple's software
 # one, never the Mac's hardware encoder, which Sill streams with; it runs at low priority, a piece at a time, and waits
@@ -44,11 +47,13 @@
 # everything is made all the same; it says so in its last line, and ends with 1.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
+KIT=on REEL=$HOME/Downloads/wt-reelrenderer
 HAND=$HOME/Downloads/sill-handoff
 OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days-2/work REPO=$HOME/Downloads/sill
 STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both FACTSONLY= GAPS= HDR= REST=643 PEAK=1000 SPREAD= GRADED=
 while [ $# -gt 0 ]; do
   case $1 in
+    --kit) KIT=$2; shift ;; --reel) REEL=$2; shift ;;
     --stats) STATS=$2; shift ;; --days) DAYS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;; --ending) ENDING=$2; shift ;;
     --supporters) SUPPORTERS=$2; shift ;; --sponsors) SPONSORS=$2; shift ;;
     --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
@@ -60,6 +65,10 @@ done
 case $STATS in windows|apps|keys|none) ;; *) echo "--stats is windows, apps, keys or none" >&2; exit 2 ;; esac
 case $DAYS in glow|frame|light) ;; *) echo "--days is glow, frame or light" >&2; exit 2 ;; esac
 case $ENDING in blue|plain) ENDINGS=$ENDING ;; both) ENDINGS="blue plain" ;; *) echo "--ending is blue, plain or both" >&2; exit 2 ;; esac
+case $KIT in on|off) ;; *) echo "--kit is on or off" >&2; exit 2 ;; esac
+[ -z "$DRAFT$FACTSONLY" ] || KIT=off
+REEL=$REEL/.build/release/ReelRenderer
+[ $KIT = off ] || [ -x "$REEL" ] || { echo "no ReelRenderer at $REEL: build it (swift build -c release), or --kit off" >&2; exit 2; }
 case $SUPPORTERS in *[!0-9]*) echo "--supporters is a number" >&2; exit 2 ;; esac
 JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc
 NAME=Sill-100-days
@@ -121,6 +130,8 @@ whole "$FACTS"
 echo "$CHOICES" > "$WORK/unfinished"
 cp "$WORK/FACTS.md" "$OUT/FACTS.md"; cp "$WORK/facts.json" "$OUT/facts.json"
 for e in $ENDINGS; do host words --ending "$e"; done    # before anything is drawn: can every line be read, and does nothing overlap?
+# The publishing kit's words too: a title too long or a caption too brief is found now, not after the film is drawn.
+[ $KIT = off ] || { host kit "$WORK/kit" --only words --ending "${ENDINGS%% *}"; "$REEL" kit --check "$WORK/kit/kit.json"; }
 
 # 2. The sound.
 for e in $ENDINGS; do (cd "$HERE" && "$JSC" score.js -- "$WORK/facts.json" words.json "$WORK/score-$e.wav" "$WORK/score-$e.txt" "$STATS" "$NAMES" "$WITHOUT" "$CREDITS" "$e"); done
@@ -183,6 +194,12 @@ for e in $ENDINGS; do
   host beside "$OUT" "$SELF" --ending "$e" $([ "$e" = "${ENDINGS%% *}" ] || echo "--only captions")       # all but the captions are the same
   host sheet "$OUT/contact-sheet${SELF#"$NAME"}.jpg" 5 480 "$STILLS"/*.jpg
 done
+# 5. The publishing kit, by ReelRenderer: everything in it from the facts this film was drawn with. The first ending is the one to publish.
+if [ $KIT = on ]; then
+  SELF=$NAME; [ "$ENDING" != plain ] || SELF=$NAME-plain
+  host kit "$WORK/kit" --ending "${ENDINGS%% *}"
+  "$REEL" kit "$WORK/kit/kit.json" "$OUT/kit" --film "$OUT/$SELF-4K.mp4" --small "$OUT/$SELF-1080p-phone.mp4" || FOUND="$FOUND publishing-kit"
+fi
 find "${WORK:?}/pieces" -mindepth 1 -maxdepth 1 -type d ! -name "$KEY-*" -exec rm -rf {} + 2>/dev/null || true
 rm -f "$WORK/unfinished"; say "done: $OUT"; ls -la "$OUT" | awk 'NR>1{print $5, $9}' | grep -v ' \.*$'
 [ -z "$FOUND" ] || { say "BUT LOOK AT THIS FIRST: a check found something, see above:$FOUND"; exit 1; }

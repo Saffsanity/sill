@@ -11,6 +11,10 @@ Tools/HundredDays/finish.sh --facts-only  # read the numbers and names now, say 
 Tools/HundredDays/finish.sh --help   # how the numbers and the days are shown, names on or off, another day, other folders
 ```
 
+## The publishing kit
+
+`finish.sh` ends by handing its thumbnails, words, captions and facts to [ReelRenderer](https://github.com/Saffsanity/ReelRenderer), which writes `kit/` beside the film: open `kit/start-here.html`. It has the film, three thumbnails to test and a spare, three titles, the description, the captions, a pinned comment, and the steps for the upload and the test. Its words are in `words.json` under `kit`; which thumbnail goes with which title, and in which order, is `kit.test` there. The captions in the kit say fewer words (`captions.brief`) where the tune leaves no time to read them all; `Sill-100-days.vtt` beside the film has every word. ReelRenderer has to be built once (`--reel DIR` says where it is); `--kit off` does without.
+
 ## Nothing to build
 
 The films before this one were made by a Swift package. This one is drawn by scripts that macOS already runs: `osascript` (JavaScript) drives Core Graphics for the type and the devices, Metal for the wall, and AVFoundation for the files, and `jsc` makes the sound. So changing a word or a time needs no compiler, day 100 needs no working toolchain, and nothing waits for a build. Apple's frameworks only: no downloads, no samples, no other tools.
@@ -24,6 +28,7 @@ The films before this one were made by a Swift package. This one is drawn by scr
 | `film.js` | the film: the tempo, the camera, the lights, the words, and what is on screen when |
 | `devices.js` | the iPad, the iPhone and Sill's interface on them, in the app's own points (released 0.7.0) |
 | `party.js` | New Year's Eve: the bottle, the popper, the confetti of small lit windows, and the year they come together as |
+| `looks.js` | the publishing kit's thumbnails |
 | `marks.js` | Sill's icon, and the marks of the films' usual close |
 | `wall.metal` | the wall as a small ray-traced scene, the bloom, the finish |
 | `score.js` | the music, synthesized |

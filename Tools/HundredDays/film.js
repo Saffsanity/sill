@@ -433,43 +433,46 @@ function makeFilm(facts, words, options) {
 
   // MARK: Beside the film
 
-  // The words on screen, and the sounds that carry meaning, for the captions file: [from, to, text], one at a time.
+  // The words on screen, and the sounds that carry meaning, for the captions file: [from, to, text, the same in fewer words], one
+  // at a time. The publishing kit says the fewer words where the tune leaves no time to read the whole; the .vtt has the whole.
   function captions() {
-    const c = words.captions, list = [], cue = (a, b, ...text) => list.push([a, b, text.filter(Boolean).join(' ')]), v = { merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length, supporters: supporters ? thousands(supporters.total) : 0 };
+    const c = words.captions, list = [], cue = (a, b, ...text) => list.push([a, b, text.filter(Boolean).join(' ')]), brief = (key, w) => { list[list.length - 1].brief = say(c.brief[key], w || {}); }, v = { merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length, supporters: supporters ? thousands(supporters.total) : 0 };
     // Everything a line says, from the line itself, so the two can never differ: the lines that come up together, as one.
     const said = test => { const all = lines.filter(test), who = all.filter(l => l.kind === 'name').map(l => l.text).join(', '); return all.filter(l => l.kind !== 'name').map(l => l.text).concat(who ? [who + '.'] : []).join(' '); }, up = (a, b, test, ...more) => cue(a, b, said(test), ...more);
     const near = (l, a, d) => l.on === 'frame' && !l.top && l.cue >= a - 0.01 && l.cue < a + d;
-    cue(0, T.title - 1.0, said(l => near(l, 0, 0.1)), c.note); up(T.title, at[publicDay || 5] - 0.33, l => near(l, T.title, 1), c.tune);
+    cue(0, T.title - 1.0, said(l => near(l, 0, 0.1)), c.note); up(T.title, at[publicDay || 5] - 0.33, l => near(l, T.title, 1), c.tune); brief('tune', { title: words.title });
     if (publicDay) up(at[publicDay], quietAt ? quietAt - 0.05 : at[publicDay] + 3.1, l => near(l, at[publicDay], 0.5));
     if (quietAt) up(quietAt, videoDay ? videoAt - 0.05 : quietAt + 2.5, l => near(l, quietAt, 0.1), c.quiet);
-    if (videoDay) up(videoAt, videoEnd, l => near(l, videoAt, 0.5));
-    if (first) up(at[firstDay], firstEnd, l => near(l, at[firstDay], 0.8), c.second);
-    if (manyDay) up(manyAt, manyEnd, l => near(l, manyAt, 1.2));
-    runs.forEach(r => { const mine = lines.filter(l => l.top && r.who.some(p => l.lit[0] === at[p.days[0]] && l.text === p.name)); if (mine.length) { cue(Math.min(...mine.map(l => l.a)), mine[0].b, mine.map(l => l.text).join(', ') + '.'); list[list.length - 1].names = true; } });
+    if (videoDay) { up(videoAt, videoEnd, l => near(l, videoAt, 0.5)); brief('video', { release: facts.filmRelease }); }
+    if (first) { up(at[firstDay], firstEnd, l => near(l, at[firstDay], 0.8), c.second); brief('first', first); }
+    if (manyDay) { up(manyAt, manyEnd, l => near(l, manyAt, 1.2)); list[list.length - 1].brief = lines.filter(l => near(l, manyAt, 1.2) && l.kind !== 'name').map(l => l.text).join(' '); }
+    runs.forEach(r => { const mine = lines.filter(l => l.top && r.who.some(p => l.lit[0] === at[p.days[0]] && l.text === p.name)); if (mine.length) { cue(Math.min(...mine.map(l => l.a)), mine[0].b, mine.map(l => l.text).join(', ') + '.'); brief('names', { count: mine.length }); list[list.length - 1].names = true; } });
     if (shipDay) up(at[shipDay], shipEnd, l => near(l, at[shipDay], 0.5));
     if (bugDay) up(at[bugDay], at[bugDay] + 4.3, l => near(l, at[bugDay], 0.5));
     if (bigDay) cue(at[bigDay], at[bigDay + 3] + 0.3, say(words.bigDay, { day: bigDay }), say(words.bigRelease, { release: lastBig.name }), !bigPeople.length ? '' : names && bigNames.length ? words.bigMerged + ' ' + bigNames.join(', ') + '.' : say(words.bigMergedNoNames, { count: bigPeople.length }));
-    cue(S.hundred, S.back - 0.2, words.hundred); cue(S.back + 0.3, S.free - 0.05, c.far); cue(S.free, S.stats - 0.25, words.free.join(' '), words.whatItIs);
+    cue(S.hundred, S.back - 0.2, words.hundred); cue(S.back + 0.3, S.free - 0.05, c.far); brief('far'); cue(S.free, S.stats - 0.25, words.free.join(' '), words.whatItIs); list[list.length - 1].brief = words.free.join(' ');
     stats.forEach((s, i) => cue(tap(i), leaves(i) - 0.05, s.caption));
     const [half, other] = supporters ? words.thanksNumbers : words.thanksNumbersAlone;
-    cue(S.thanks, S.list + 1.4, words.thanks, say(half, v), c.chord); if (listed[0]) cue(S.list + 1.4, S.sponsors - 0.05, credited.join(', ') + '.');
-    if (other) cue(S.sponsors + 0.1, S.sponsors + (listed[1] ? 2.4 : 3.6), say(other, v)); if (listed[1]) cue(S.sponsors + 2.4, S.leave, sponsors.join(', ') + (supporters.total > sponsors.length ? ', ' + say(words.andMore, { count: thousands(supporters.total - sponsors.length) }) : '') + '.');
-    cue(S.close, S.go, words.closeLine, words.appStore, words.download + '.', words.contribute); cue(S.pop, S.pop + 0.5, c.pop); cue(S.pop + 0.55, S.tease - 0.1, words.newYear.join(' ')); cue(S.tease + 0.7, S.fade + 0.3, lastLine, strokes ? c.lastBlue : c.last);
+    cue(S.thanks, S.list + 1.4, words.thanks, say(half, v), c.chord); brief('thanks', v); if (listed[0]) { cue(S.list + 1.4, S.sponsors - 0.05, credited.join(', ') + '.'); brief('listed', { count: credited.length }); }
+    if (other) { cue(S.sponsors + 0.1, S.sponsors + (listed[1] ? 2.4 : 3.6), say(other, v)); brief('supporters', v); } if (listed[1]) { cue(S.sponsors + 2.4, S.leave, sponsors.join(', ') + (supporters.total > sponsors.length ? ', ' + say(words.andMore, { count: thousands(supporters.total - sponsors.length) }) : '') + '.'); brief(supporters.total > sponsors.length ? 'listedAndMore' : 'listed', { count: sponsors.length, more: thousands(supporters.total - sponsors.length) }); }
+    cue(S.close, S.go, words.closeLine, words.appStore, words.download + '.', words.contribute); list[list.length - 1].brief = words.closeLine + ' ' + words.contribute; cue(S.pop, S.pop + 0.5, c.pop); cue(S.pop + 0.55, S.tease - 0.1, words.newYear.join(' ')); cue(S.tease + 0.7, S.fade + 0.3, lastLine, strokes ? c.lastBlue : c.last);
     // One at a time, each cut short by the next, none too short to see. Names that come up under a sentence go with it.
     list.sort((p, q) => p[0] - q[0]);
     for (const n of list.filter(q => q.names)) { const host = list.find(q => !q.names && q[0] <= n[0] && q[1] > n[0] + 0.4); if (host) { host.who = (host.who || []).concat(n[2].replace(/\.$/, '').split(', ')).filter((w, i, all) => all.indexOf(w) === i); host[1] = Math.max(host[1], n[1]); list.splice(list.indexOf(n), 1); } }
-    return list.map((q, i) => [q[0], Math.min(q[1], i + 1 < list.length ? list[i + 1][0] - 0.02 : 1e9), q[2] + (q.who ? '\n' + q.who.join(', ') + '.' : '')]).filter(q => q[1] - q[0] > 0.3);
+    return list.map((q, i) => [q[0], Math.min(q[1], i + 1 < list.length ? list[i + 1][0] - 0.02 : 1e9), q[2] + (q.who ? '\n' + q.who.join(', ') + '.' : ''), q.brief || (q.who ? q[2] : undefined)]).filter(q => q[1] - q[0] > 0.3);
   }
   // YouTube wants the first at 0:00 and ten seconds or more in each.
   function chapters() {
     const w = words.chapters, all = [[0, w.start], first && [at[firstDay], say(w.first, first)], shipDay && [at[shipDay], say(w.shipped, { day: shipDay, release: shipped.name })], bigDay && [at[bigDay], say(w.big, { day: bigDay, release: lastBig.name })], [S.back + 1, w.ipad], [S.track, w.thanks], [S.go, w.party]].filter(Boolean).map(([t, s]) => [Math.floor(t), s]);
     return all.filter((c, i) => (i + 1 < all.length ? all[i + 1][0] : S.end) - c[0] >= 10 || i === 0);
   }
-  function description() {
+  // The film's facts as the description names them, and the description's own lines, not filled in yet.
+  const plainLines = () => { const v = values(); return words.description.filter(l => (l !== '{numbers}' || v.numbers) && (!/\{(sponsors|supporters)\}/.test(l) || v.sponsors)); };
+  function values() {
     const clock = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'), numbers = stats.map(s => s.caption).join(' ');
-    const v = { commits: thousands(facts.commits), merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length, releases: facts.releases.length, numbers, names: names ? credited.join(', ') : 'Everyone who sent a change, an issue or an idea.', supporters: supporters ? thousands(supporters.total) : '', sponsors: names && sponsors.length ? sponsors.join(', ') + (supporters.total > sponsors.length ? ', ' + say(words.andMore, { count: thousands(supporters.total - sponsors.length) }) : '') : '', chapters: chapters().map(([t, s]) => clock(t) + ' ' + s).join('\n') };
-    return words.description.filter(l => (l !== '{numbers}' || numbers) && (!/\{(sponsors|supporters)\}/.test(l) || v.sponsors)).map(l => say(l, v)).join('\n') + '\n';
+    return { commits: thousands(facts.commits), merged: thousands(facts.merged), outside: facts.outside, people: facts.people.length, releases: facts.releases.length, numbers, names: names ? credited.join(', ') : 'Everyone who sent a change, an issue or an idea.', supporters: supporters ? thousands(supporters.total) : '', sponsors: names && sponsors.length ? sponsors.join(', ') + (supporters.total > sponsors.length ? ', ' + say(words.andMore, { count: thousands(supporters.total - sponsors.length) }) : '') : '', chapters: chapters().map(([t, s]) => clock(t) + ' ' + s).join('\n') };
   }
+  const description = () => { const v = values(); return plainLines().map(l => say(l, v)).join('\n') + '\n'; };
   // Can it be read? Somebody who reads everything in the order it comes, at `speed` characters a second (19: subtitles for
   // adults allow 20), and never starts a line before it can be seen: when are they done with each line, and is it still
   // there? Up to the thanks the tune sets the time, not the words, so there they read at `quick`. A name is read once, the
@@ -532,7 +535,7 @@ function makeFilm(facts, words, options) {
   }
 
   return {
-    fps, BEAT, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, leaves, camera, stage, playing, firstDay, bigDay, bugDay, shipDay, videoDay, publicDay, quiet, manyDay, runs, starDay, party, whole, credited, sponsors, ending, strokes, crowded, LEAST, bigNameAt, reading, boxes, wallTop, captions, chapters, description, beats, whereIs, passages, posterFilm, treatment,
+    fps, BEAT, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, leaves, camera, stage, playing, firstDay, bigDay, bugDay, shipDay, videoDay, publicDay, quiet, manyDay, runs, starDay, party, whole, credited, sponsors, ending, strokes, crowded, LEAST, bigNameAt, reading, boxes, wallTop, captions, chapters, description, values, plainLines, drawing: { X, Y, days, wallLights, blank, spell, gift, GIFTS, S }, beats, whereIs, passages, posterFilm, treatment,
     state(t) {
       const c = camera(t), st = { exposure: 1, bloom: 0.16, spread: 0.62, grain: 0.012, glow: [960, 540, 900, 0], fade: ease(over(t, 0, T.fade)), vignette: 0.18, views: [], lights: wallLights(t) };
       const wall = { x: c.x, y: c.y, k: c.k, ambient: 1, spill: 1, plaster: 0.30, set: 0, way: WAY };

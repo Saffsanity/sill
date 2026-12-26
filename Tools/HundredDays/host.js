@@ -623,6 +623,14 @@ function run(argv) {
     if (o.only === 'captions') return;
     write(dir + '/' + name + '-description.txt', film.description()); write(dir + '/' + name + '-title.txt', words['title-of-the-film'] + '\n'); return;
   }
+  if (command === 'kit') {                          // kit <dir> --facts f.json [--only words] : what ReelRenderer's publishing kit is made from: kit.json, and the thumbnails in 4K
+    const dir = o._.shift(), film = makeFilm(o), words = JSON.parse(read(o.words || HERE + '/words.json')), k = words.kit; mkdirs(dir);
+    if (o.only !== 'words') { const stage = new Stage(2, 16); for (const t of k.thumbnails) { stage.draw(t.look === 'poster' ? film.posterFilm() : load('looks.js', 'makeLook')(t.look, film.drawing), 0); stage.png(dir + '/' + t.id + '.png'); } }
+    const facts = film.values(); delete facts.chapters; Object.keys(facts).forEach(n => { facts[n] = String(facts[n]); });
+    const kit = { name: 'Sill-100-days', seconds: film.duration, facts, thumbnails: k.thumbnails.map(t => ({ id: t.id, about: t.about, picture: t.id + '.png' })), titles: k.titles, test: k.test, description: film.plainLines(), language: 'English',
+      captions: film.captions().map(([from, to, text, short]) => ({ from, to, text, short })), chapters: film.chapters().map(([at, title]) => ({ at, title })), comment: k.comment };
+    if (!$(JSON.stringify(kit, null, 1)).writeToFileAtomicallyEncodingError($(dir + '/kit.json'), true, 4, $())) throw new Error('cannot write ' + dir + '/kit.json'); say(dir + '/kit.json'); return;
+  }
   if (command === 'words') {                        // words --facts f.json [--speed 19] [--quick 25] : is every line up long enough to read, and does no type touch other type or the wall, is every name large enough?
     // While the tune plays the words get what time it leaves: the check finds how quick a reader that asks for, and `quick` is the most it may ask.
     const film = makeFilm(o), speed = +(o.speed || 19), most = +(o.quick || 25), bad = [], hits = {}; let quick = speed; while (quick < most && film.reading(speed, quick).lines.some(l => l.up < film.S.track && l.spare <= -0.05)) quick = Math.min(most, quick + 0.1);
