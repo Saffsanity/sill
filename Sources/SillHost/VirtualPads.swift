@@ -119,11 +119,11 @@ final class VirtualPads {
         case .log:
             print(String(format: "Test pads: player %d report %@ at %.3f", number, PadReports.hex(bytes), Date().timeIntervalSince1970))
         case .real:
-            guard let device = devices[number] else { return }
+            guard let device = devices[number] else { LostInputs.count(.padNoDevice); return }
             let result = bytes.withUnsafeBufferPointer { b in
                 IOHIDUserDeviceHandleReportWithTimeStamp(device, mach_absolute_time(), b.baseAddress!, b.count)
             }
-            if result != kIOReturnSuccess { Stats.shared.bump("pad.reportFailed") }
+            if result != kIOReturnSuccess { LostInputs.count(.padReportFailed) }
         }
     }
 

@@ -184,6 +184,14 @@ struct NativeTouchState {
     private var outside: Set<Int> = []
     private var barred: Set<Session> = []
     private var heardAt = 0.0
+    /// What went nowhere since the hub last asked (`takeLost`), for the log.
+    private var lost: [(why: LostInput, session: Session?)] = []
+    private mutating func lose(_ why: LostInput, _ session: Session?) { lost.append((why, session)) }
+    mutating func takeLost() -> [(why: LostInput, session: Session?)] {
+        guard !lost.isEmpty else { return [] }
+        defer { lost = [] }
+        return lost
+    }
 
     var why: NativeTouchPolicy.No? { NativeTouchPolicy.why(mac, shown: shown, target: target, refused: refused) }
     var isReady: Bool { if case .ready = screen { return true }; return false }
@@ -271,22 +279,26 @@ struct NativeTouchState {
         let left = fingers.allSatisfy { $0.end != nil }
         if barred.contains(session) {
             if left { barred.remove(session) }
+            lose(.touchBarred, session)
             return []
         }
         guard isReady, let target else {
             // Nothing takes them: those that are down stay out of it until they have left.
             if !left { barred.insert(session) }
+            lose(.touchNotReady, session)
             return []
         }
         if let owner, owner != session {
             if !left { barred.insert(session) }
+            lose(.touchOtherDevice, session)
             return []
         }
         heardAt = now
-        var next: [Report] = [], cancels = false
+        var next: [Report] = [], cancels = false, off = false
         var here: Set<Int> = []
         for f in fingers.sorted(by: { $0.id < $1.id }) {
             here.insert(f.id)
+            off = off || outside.contains(f.id)
             if let was = down[f.id] {
                 let at = NativeTouchPolicy.place(x: f.x, y: f.y, in: rect, on: target, landing: false) ?? (was.x, was.y)
                 let state: Report.State = f.end == nil ? .down : f.end == TouchFrame.Finger.up ? .lifted : .cancelled
@@ -297,11 +309,13 @@ struct NativeTouchState {
                     next.append(Report(id: f.id, x: at.x, y: at.y))
                 } else {
                     outside.insert(f.id)
+                    off = true
                 }
             }
             if f.end != nil { outside.remove(f.id) }
         }
         outside.formIntersection(here)
+        if off { lose(.touchOutside, session) }
         // One the device no longer names, though it never said how it left: taken back.
         for (id, was) in down where !here.contains(id) {
             next.append(Report(id: id, x: was.x, y: was.y, state: .cancelled))
@@ -312,7 +326,10 @@ struct NativeTouchState {
         down = [:]
         for r in next where r.state == .down { down[r.id] = r }
         owner = left ? nil : session
-        guard !next.isEmpty, next != was.values.sorted(by: { $0.id < $1.id }) else { return [] }
+        guard !next.isEmpty, next != was.values.sorted(by: { $0.id < $1.id }) else {
+            if !off { lose(.touchSame, session) }
+            return []
+        }
         return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : [])
     }
 
@@ -340,6 +357,7 @@ struct NativeTouchState {
     /// Every finger that is down taken back: a cancel, then its lift. Its device's fingers count for nothing until they
     /// have left the glass.
     private mutating func takeBack() -> [Effect] {
+        if !down.isEmpty { lose(.touchTakenBack, owner) }
         if let owner { barred.insert(owner) }
         owner = nil
         outside = []

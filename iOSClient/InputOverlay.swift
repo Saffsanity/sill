@@ -319,7 +319,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         scrollPan = pan
         strokes.onSilenced = { [weak self] in self?.strokeSilenced() }
         strokes.onGesture = { [weak self] gesture, fingers in
-            guard let self, !self.palm, !self.strokeIsNative else { return }     // as fingers, the Mac's own gesture
+            guard let self else { return }
+            guard !self.palm, !self.strokeIsNative else { self.noteNoFinger(); return }     // as fingers, the Mac's own gesture
             _ = self.sendGesture(gesture, fingers)
         }
         strokes.onTouch = { [weak self] touch in self?.zoomTouch(touch) }
@@ -406,10 +407,15 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     // MARK: - Finger gestures
 
+    /// A tap, a hold or a scroll that is none, for a Debug build's console; one Native Touch has went as fingers.
+    private func noteNoFinger() {
+        if !strokeIsNative { UnsentInput.note(.notAFinger) }
+    }
+
     /// Single tap: put the pointer there first, then click. The move matters — the Mac's cursor is
     /// wherever the last event left it, and hover state (menus, tooltips) follows it.
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
-        guard !strokes.silent, !palm, !strokeIsNative else { return }
+        guard !strokes.silent, !palm, !strokeIsNative else { noteNoFinger(); return }
         tap(at: gesture.location(in: self))
     }
 
@@ -419,7 +425,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// composition on the device, as `touchesBegan` does.
     private func tap(at point: CGPoint) {
         setOwnPointer(nil, .none)
-        guard sendPointer(.move, at: point, clamped: false) != nil else { return }
+        guard sendPointer(.move, at: point, clamped: false) != nil else { UnsentInput.note(.offPicture); return }
         forgetTyped()
         sendPointer(.leftDown, at: point, clamped: false)
         sendPointer(.leftUp, at: point, clamped: false)
@@ -434,9 +440,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let point = gesture.location(in: self)
         switch gesture.state {
         case .began:
-            guard !strokes.silent, !palm, !strokeIsNative else { return }     // a palm's hold says nothing; one begun ends as it began
+            // A palm's hold says nothing; one begun ends as it began.
+            guard !strokes.silent, !palm, !strokeIsNative else { noteNoFinger(); return }
             setOwnPointer(nil, .none)
-            guard sendPointer(.move, at: point, clamped: false) != nil else { return }
+            guard sendPointer(.move, at: point, clamped: false) != nil else { UnsentInput.note(.offPicture); return }
             forgetTyped()
             sendHeld(hold.began(at: point, drags: StreamClient.holdThenDragOn))
         case .changed: sendHeld(hold.moved(to: point))
@@ -469,10 +476,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// two on a zoomed picture, are the picture's (StreamZoom.Stroke), and their pan sends nothing,
     /// to its end, even after one of them lifts.
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        guard !strokes.silent, !strokeIsNative else { return }
+        guard !strokes.silent, !strokeIsNative else { noteNoFinger(); return }
         // The Pencil landed during this scroll, or the scroll is a palm's: it ends here, with no
         // coast, as a stroke that goes silent ends one.
-        if palm { strokeSilenced(); return }
+        if palm { UnsentInput.note(.notAFinger); strokeSilenced(); return }
         if gesture.state == .began {
             zoomStroke.panBegan()
             sendMacSteps()
@@ -558,6 +565,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             if let fingers = nativeStroke.landed(id, at: normalized(point, clamped: false)) {
                 if first { setOwnPointer(nil, .none); forgetTyped() }
                 native.send(fingers, false)
+            } else {
+                UnsentInput.note(normalized(point, clamped: false) == nil ? .offPicture : .tooManyFingers)
             }
         case .moved(let moves):
             if let fingers = nativeStroke.moved(moves.compactMapValues { normalized($0, clamped: true) }) { native.send(fingers, true) }
@@ -604,11 +613,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                          from source: MacPinchSent.Source, at point: CGPoint? = nil) {
         // Only to a Mac that takes the pinch (the window list's `pinch`): one that stopped taking it (another
         // session) is sent nothing more of what was open.
-        guard macTakesPinch() else { macPinch.forget(); return }
+        guard macTakesPinch() else { UnsentInput.note(.noPinch); macPinch.forget(); return }
         let wasOpen = macPinch.isOpen
         guard let event = macPinch.event(kind, phase, value, from: source, at: { [self] in
             (point ?? zoomStroke.macAt).flatMap { normalized($0, clamped: true) }
-        }) else { return }
+        }) else { UnsentInput.note(.noPinch); return }
         if phase == .began, !wasOpen { momentum.stop(); setOwnPointer(nil, .none) }
         send(event)
     }
@@ -685,7 +694,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             // sees momentumEnded before this gesture's began. (touchesBegan has usually done it.)
             momentum.stop()
             scrollFactor = ScrollDirection.factor(source.direction, reversed: StreamClient.reverseScrollOn)
-            guard let p = normalized(location, clamped: true) else { return }
+            guard let p = normalized(location, clamped: true) else { UnsentInput.note(.noPicture); return }
             if source.phased {
                 send(.scrollGesture(.began, x: p.x, y: p.y, reversed: ScrollDirection.reversedMark(factor: scrollFactor)))
                 scrollGestureOpen = true
@@ -723,7 +732,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// `location`: nothing when it has not moved, or before there is a picture.
     private func scrolled(to translation: CGPoint, at location: CGPoint) {
         let rect = videoRect
-        guard rect.width > 0, rect.height > 0 else { return }
+        guard rect.width > 0, rect.height > 0 else { UnsentInput.note(.noPicture); return }
         let rawDelta = CGPoint(x: translation.x - lastPanTranslation.x, y: translation.y - lastPanTranslation.y)
         let scaled = zoom.unzoomedDelta(rawDelta)
         let dx = scaled.x / rect.width
@@ -781,6 +790,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// changes for the finger pan: no other scroll was ever open before these.
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === scrollPan || gestureRecognizer === trackpadScroll || gestureRecognizer === wheelScroll {
+            if scrollGestureOpen { UnsentInput.note(.scrollOpen) }
             return !scrollGestureOpen
         }
         // A connected trackpad's pinch and turn: the Mac's under Zoom on ‹Mac› (Rotate on ‹Mac› for the turn), for a
@@ -791,6 +801,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             let mine = gestureRecognizer === pointerPinch
                 ? PinchRouting.owner(.pointer, zoomOnMac: zoomOnMac, macTakesPinch: takes) == .mac
                 : PinchRouting.turns(.pointer, zoomOnMac: zoomOnMac, rotate: PinchRouting.rotateStored, macTakesPinch: takes)
+            if mine, scrollGestureOpen { UnsentInput.note(.scrollOpen) }
             return mine && !scrollGestureOpen
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
@@ -877,6 +888,14 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     #if DEBUG
+    /// A finger landed somewhere in the window (FullRate's watch, which hears of every touch): over the picture, on a view
+    /// that is not this one (the touch controller, a sheet, the trackpad in Trackpad mode).
+    static func landed(_ touch: UITouch) {
+        guard let v = InputScript.overlay, let over = touch.view, over !== v, touch.window === v.window,
+              v.bounds.contains(touch.location(in: v)) else { return }
+        UnsentInput.note(.covered, by: String(describing: type(of: over)))
+    }
+
     /// `-SillInputScript`'s `tap X,Y` (ContentView): a finger's tap at that fraction of the video
     /// frame, through the tap's own path.
     /// The frame's point is where the picture's zoom shows it, so the tap lands on it whatever the zoom
@@ -1084,7 +1103,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Smooth Pencil Lines, read as the stroke begins: its moves through the filter, never its down or up.
         penSmoothing = pen.settings().smooths(penMode: true)
             ? PenSmoothing(aspect: videoSize.width > 0 ? Double(videoSize.height / videoSize.width) : 1) : nil
-        guard let reading else { return true }
+        guard let reading else { UnsentInput.note(.offPicture); return true }
         penSmoothing?.begin(reading)
         pen.send(PenStrokes.message(PenInput.down, reading))
         setOwnPointer(CGPoint(x: reading.x, y: reading.y), .pencil)
@@ -1212,7 +1231,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private func pointerBegan(_ touch: UITouch, with event: UIEvent?) {
         if touch.type == .pencil, pencilDown(reading(of: touch, clamped: false), at: touch.timestamp) { return }
         let point = touch.location(in: self)
-        guard let at = sendPointer(.move, at: point, clamped: false) else { return }
+        guard let at = sendPointer(.move, at: point, clamped: false) else { UnsentInput.note(.offPicture); return }
         ownPointer(at, for: touch)
         forgetTyped()
         // A trackpad's secondary click (two fingers, or right button) is a right click on the Mac.

@@ -115,6 +115,11 @@ final class SessionLink {
     /// found no room (`sendFile` said `.later`), on the connection's queue: the sender may try again. A
     /// fence or a hold ending calls nothing; the sender's own clock tries again then (DeviceFiles).
     var onRoom: (() -> Void)?
+    #if DEBUG
+    /// A message `send` had no connection for, by its kind (UnsentInput.noSession): it goes nowhere. Under the lock: it
+    /// calls nothing of this.
+    var onUnsent: ((UInt8?) -> Void)?
+    #endif
 
     /// What became of a file's message (`sendFile`).
     enum FileSend: Equatable {
@@ -231,6 +236,9 @@ final class SessionLink {
             return
         }
         if let c = current { handLocked(data, .first, to: c) }
+        #if DEBUG
+        if current == nil { onUnsent?(data.first) }
+        #endif
         if current != nil, Self.isInput(data) { inputs += 1 }
     }
 
