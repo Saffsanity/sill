@@ -1,0 +1,5 @@
+# `audio-idle`
+
+**Checks:** when the Mac's sound is captured and when not while Send Audio is on (docs/audio-plan.md, "Nobody hears it: the capture stops"): who hears it (`AudioIdle.heard`: one device that takes it is enough, none that plays it is not "unheard"); the grace of 5 s, from the first moment nobody hears it, over by a device that hears it again; when to look again (`restsIn`), also with a clock that stood still; and, with `AudioSourceRule`, a whole session: a quick mute and unmute keeps the capture, a longer one stops it, the first device that hears again starts it at once, a start that fails is tried again as ever, and nothing is started or tried while nobody hears it. The server's and the coordinator's source is read for the three places that use the rule: the server's count, the question what the sound is of, and no start asked for during a switch of what streams
+
+**Compiles:** `Sources/SillHost/AudioIdle.swift` and `Sources/SillHost/AudioSourceRule.swift`; reads `Sources/SillHost/StreamServer.swift` and `Sources/SillHost/StreamCoordinator.swift`

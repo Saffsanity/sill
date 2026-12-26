@@ -2902,7 +2902,7 @@ final class StreamServer {
         // While none hears it, as it would be for all of them.
         let quiet = !listeners.isEmpty && (hearing.isEmpty ? listeners : hearing).allSatisfy(\.soundRests)
         if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
-        let heard = listeners.isEmpty || !hearing.isEmpty
+        let heard = AudioIdle.heard(playing: listeners.count, hearing: hearing.count)
         if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
         let n = listeners.count
         guard n != audioListeners else { return }

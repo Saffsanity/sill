@@ -25,6 +25,8 @@ host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy D
 
 # Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's.
 host_files+=(TextFocusPolicy)
+# Whether any device hears the sound (StreamServer, 2026-12-26) is AudioIdle's.
+host_files+=(AudioIdle)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp

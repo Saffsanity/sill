@@ -853,6 +853,9 @@ package final class StreamCoordinator {
     let audio = AudioPipeline()
     /// Connected devices that play the sound (the server's count, from their hellos).
     private var audioListeners = 0
+    /// Whether any of them hears it now: its capture stops while none does (`audioHeard`).
+    private var audioIdle = AudioIdle()
+    private var audioIdleTask: Task<Void, Never>?
     /// TEST ONLY. `SILL_TEST_MENU_PID=<pid>` on a --synthetic host: the test pattern's menus are that
     /// process's (the gates' fixture, Scripts/menufixture.swift), read and pressed through the same
     /// code, never activated (the Desktop's rule). Nil otherwise; `testMenuLine` is what `start`
@@ -1155,7 +1158,10 @@ package final class StreamCoordinator {
             self.audioFollow()
         }
         server.onAudioQuietChanged = { [audio] allowed in audio.setQuietAllowed(allowed) }
-        server.onAudioHeardChanged = { [audio] heard in audio.setHeard(heard) }
+        server.onAudioHeardChanged = { [weak self, audio] heard in
+            audio.setHeard(heard)                       // the encoding, at once
+            Task { @MainActor in self?.audioHeard(heard) }   // the capture, after a grace
+        }
         server.onAudioListenersChanged = { [weak self] count in
             Task { @MainActor in
                 guard let self else { return }
@@ -6294,7 +6300,8 @@ package final class StreamCoordinator {
     // it to the pipeline, which keeps the same app's stream through the picture's restarts (on the same
     // display) and starts another for another source. It runs in `active`'s didSet (set on every path
     // of `select`, once the picture has started, or to none), when the count of devices that play it
-    // changes, in `adopt` when Send Audio changed outside a select, when the pipeline's own retry is
+    // changes, when they have all been muted or away for a while and when one hears it again (AudioIdle),
+    // in `adopt` when Send Audio changed outside a select, when the pipeline's own retry is
     // due outside a select (`onRetry`, issue #365), and at quit. The sound adds no device → host kind
     // and no per-connection state here: the server keeps each device's codec and epoch.
 
@@ -6303,6 +6310,7 @@ package final class StreamCoordinator {
         if shuttingDown { return (.none, "Sill is quitting") }
         guard config.sendAudio else { return (.none, "Send Audio is off") }
         guard audioListeners > 0 else { return (.none, "no connected device plays sound") }
+        guard !audioIdle.rests(at: HostClock.now()) else { return (.none, "no connected device can hear it") }
         guard lockAllowed.sound else { return (.none, "this Mac is locked") }
         switch active {
         case .none:
@@ -6349,6 +6357,28 @@ package final class StreamCoordinator {
         let (key, reason) = audioKey()
         audio.follow(key, reason: reason) { [weak self] key in
             await self?.makeAudioSource(key) ?? .failed("the host is shutting down")
+        }
+    }
+
+    /// A device hears the sound now, or none does (each is muted or away): AudioIdle.
+    private func audioHeard(_ heard: Bool) {
+        audioIdle.heard(heard, at: HostClock.now())
+        audioIdleLook()
+    }
+
+    /// The capture follows AudioIdle: looked at again once its grace is over. Never during a switch, so no start of the
+    /// sound goes ahead of the picture's: the switch's end asks anyway (`active`'s didSet).
+    private func audioIdleLook() {
+        audioIdleTask?.cancel()
+        audioIdleTask = nil
+        if let wait = audioIdle.restsIn(at: HostClock.now()) {
+            audioIdleTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(wait + 0.05))
+                guard !Task.isCancelled else { return }
+                self?.audioIdleLook()
+            }
+        } else if !switching {
+            audioFollow()
         }
     }
 
