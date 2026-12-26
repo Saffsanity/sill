@@ -135,6 +135,9 @@ check("taken, it is where it was", carried(0).to == 2 && carried(0).offset == 0 
 check("past the middle of the next it takes its place", carried(21).to == 2 && carried(23).to == 3 && carried(-23).to == 1 && carried(67).to == 4)
 check("those it passes make room, the others stay", (0..<5).map { carried(88).aside($0) } == [0, 0, 0, -44, -44] && (0..<5).map { carried(-88).aside($0) } == [44, 44, 0, 0, 0])
 check("past an end it gives a little and is the last or the first", carried(900).offset == 94 && carried(900).to == 4 && carried(-900).offset == -94 && carried(-900).to == 0)
+check("a line between any two of the others, none beside the place it is over", (0..<5).map { carried(0).line(over: $0) } == [false, true, false, false, true]
+      && (0..<5).map { carried(88).line(over: $0) } == [false, true, false, true, true] && (0..<5).map { carried(-88).line(over: $0) } == [false, true, false, true, true]
+      && (0..<5).map { carried(88, from: 0).line(over: $0) } == [false, false, true, false, true])
 check("let go, it lands on its place", carried(60).landing == 44 && carried(900).landing == 88 && carried(10).landing == 0)
 for by in stride(from: CGFloat(-200), through: 200, by: 7) {
     let d = carried(by), order = List.moved([.mute, .pinch, .hdr, .tour, .thanks], from: d.from, to: d.to)
@@ -332,6 +335,7 @@ check("the finger's way is counted among the rows, whatever the page scrolls, an
       views.contains("private var among: CGFloat { page?.convert(finger, from: nil).y ?? finger.y }") && views.contains("parent.moved(among - start)")
       && views.contains("parent.goes(seconds, high, taken, grab, page.bounds.height)")
       && views.contains("goes: { drag?.way($0, at: $1, taken: $2, grab: $3, room: $4, top: heights.heading) ?? 0 }"))
+check("the lines between the rows are the drag's while one is carried", views.contains("RowDivider().opacity(drag?.line(over: i) ?? true ? 1 : 0)"))
 check("the heading measured where it stays in sight", views.contains("action: { heights.heading = Self.under + $0 }"))
 check("every row's height is known, whether or not Edit changed it", views.contains("action: { heights.of[setting] = $0 }")
       && views.contains("heights: shown.map { heights.of[$0] ?? 44 }"))

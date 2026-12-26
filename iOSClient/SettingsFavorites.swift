@@ -269,6 +269,13 @@ struct FavoriteDrag: Equatable {
         return 0
     }
 
+    /// Whether the line over the row at `i` shows: between any two of the others as they stand aside, not over the first of them, and
+    /// not under the place the row is over.
+    func line(over i: Int) -> Bool {
+        let place = i > from ? i - 1 : i
+        return i != from && place > 0 && place != to
+    }
+
     /// The row's own way to the place it is over.
     var landing: CGFloat {
         let to = to

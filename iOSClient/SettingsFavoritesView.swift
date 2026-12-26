@@ -150,7 +150,7 @@ struct FavoritesSection: View {
                 row(setting).transition(.opacity.lettingGo)
             }
         }
-        .overlay(alignment: .top) { if i > 0 { RowDivider().opacity(drag != nil && (mine || drag?.from == i - 1) ? 0 : 1) } }
+        .overlay(alignment: .top) { if i > 0 { RowDivider().opacity(drag?.line(over: i) ?? true ? 1 : 0) } }
         .background {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color(hex: 0x31353D))

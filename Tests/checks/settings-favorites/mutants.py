@@ -44,6 +44,7 @@ MUTANTS = [
     ("D12 and past the first", F, "return max(step, min(0, -reach.up - max(0, top + height / 2 - middle) - by))", "return step"),
     ("D13 the last place half under the page's foot", F, "reach.down + max(0, middle + height / 2 + Self.foot - room) - by", "reach.down - by"),
     ("D15 the first place under a tall heading", F, "grab: grab, room: room, top: top)\n", "grab: grab, room: room)\n"),
+    ("D16 a line missing where the row was taken", F, "place > 0 && place != to", "place > 0 && place != from"),
     ("D14 every row as tall as the one carried", F, "way >= heights[place + next] / 2 {", "way >= height / 2 {"),
     ("G13 a row's height known only where Edit changed it", V, "action: { heights.of[setting] = $0 }", "action: { if editing { heights.of[setting] = $0 } }"),
     ("G14 a row that still lands keeps the next from being taken", V, "guard drag == nil || lands else { return }", "guard drag == nil else { return }"),
