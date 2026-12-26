@@ -3,7 +3,7 @@ import Foundation
 
 /// Accessibility's reads for the text focus (TextFocusWatcher), each on `queue`: never on the main actor, where every
 /// device's input and the window list would wait behind an app that hangs. Roles, one flag, a frame and what lies under a
-/// click are read; never a value, a title or a selection, and nothing read is logged (TextFocusLook).
+/// click are read; never a value, a title or a selection. The log is told a role, that flag and macOS's answer (TextFocusWhy).
 ///
 /// A page in a browser, or in an app built on one, builds no accessibility until something asks what its view is. Current
 /// Chromium, and Electron with it, wakes it at that question, as for Voice Control (`-[RenderWidgetHostViewCocoa
@@ -52,7 +52,7 @@ final class TextFocusReader: @unchecked Sendable {
         case .noAnswer:
             look.focus = .noAnswer
             return look
-        case .none: break
+        case .none(let answer): look.answer = answer
         case .some(let e): focused = e
         }
         if ask.anyApp {
@@ -60,7 +60,7 @@ final class TextFocusReader: @unchecked Sendable {
             // the window server (a host without AppKit), so the app in front speaks for itself.
             switch element(system, kAXFocusedUIElementAttribute) {
             case .noAnswer: break
-            case .none: focused = nil
+            case .none(let answer): (look.answer, look.appNamedOne, focused) = (answer, focused != nil, nil)
             case .some(let e): focused = e
             }
         }
@@ -148,21 +148,24 @@ final class TextFocusReader: @unchecked Sendable {
     // MARK: One question
 
     private enum Answer {
-        case some(AXUIElement), none, noAnswer
+        case some(AXUIElement), noAnswer
+        /// macOS's answer: an AXError, or success with something that is no element.
+        case none(Int32)
     }
 
     private func element(_ e: AXUIElement, _ name: String) -> Answer {
         var value: CFTypeRef?
-        switch AXUIElementCopyAttributeValue(e, name as CFString, &value) {
+        let answer = AXUIElementCopyAttributeValue(e, name as CFString, &value)
+        switch answer {
         case .success:
-            guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return .none }
+            guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return .none(answer.rawValue) }
             let found = value as! AXUIElement
             AXUIElementSetMessagingTimeout(found, Self.timeout)
             return .some(found)
         case .cannotComplete:
             return .noAnswer
         default:
-            return .none
+            return .none(answer.rawValue)
         }
     }
 

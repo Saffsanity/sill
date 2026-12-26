@@ -41,6 +41,11 @@ struct TextFocusLook: Equatable, Sendable {
     var under: Under = .unknown
     /// The Mac shows its text cursor (the I-beam) where the pointer is.
     var textCursor = false
+    /// For the log alone (TextFocusWhy), and nothing is decided by them: macOS's answer where nothing was named, whether the
+    /// app in front had named something all the same, and why no app was asked.
+    var answer: Int32?
+    var appNamedOne = false
+    var notAsked: TextFocusWhy.NotAsked?
 }
 
 /// Accessibility's text-entry rules, without AppKit or AX, so the wire decision is checked alone.
@@ -130,7 +135,7 @@ enum TextFocusPolicy {
     /// alone; nil for any other click.
     static func missed(_ look: TextFocusLook) -> String? {
         guard look.textCursor, case .element(let e) = look.focus, state(look, assumed: false)?.editable != true else { return nil }
-        return e.role ?? "no role"
+        return TextFocusWhy.said(e.role)
     }
 
     /// Whether `click` was in `e`, the field with the cursor: by what Accessibility says is under it, else by the field's
@@ -212,6 +217,10 @@ struct TextFocusTracker<Device: Hashable> {
     private(set) var current = TextFocus(editable: false)
     /// The last look ended a click on text that says it takes none (TextFocusPolicy.missed), for the log.
     private(set) var missed: String?
+    /// Why the devices were told what they last were (`current`, or the last look's tap); nil before the first word.
+    private(set) var why: TextFocusWhy?
+    /// Looks since then that had no answer in time.
+    private var unanswered = 0
     private var debounce = TextFocusDebouncer()
     /// The newest click, while it is being judged.
     private var click: Click?
@@ -234,6 +243,7 @@ struct TextFocusTracker<Device: Hashable> {
     /// app has not had the click yet).
     mutating func took(_ look: TextFocusLook, app: Int32?, of place: CGPoint?, at now: Double) -> [Send] {
         missed = nil
+        if look.focus == .noAnswer { unanswered += 1 }
         if app != assumed { assumed = nil }
         if case .element = look.focus { assumed = nil }
         if let c = click, c.place == place, now - c.at >= TextFocusPolicy.looks[0] - 0.001 {
@@ -246,6 +256,7 @@ struct TextFocusTracker<Device: Hashable> {
                 // The click settled it: every device is told at once, and this one that it was its own.
                 let news = debounce.settle(focus)
                 current = focus
+                say(TextFocusWhy(look, assumed: assumed != nil, tapped: true, unanswered: unanswered))
                 return [.tap(focus, c.device)] + (news ? [.state(focus)] : [])
             case .wait:
                 click?.looked = TextFocusPolicy.looks.firstIndex { $0 > now - c.at + 0.001 } ?? TextFocusPolicy.looks.count - 1
@@ -257,7 +268,13 @@ struct TextFocusTracker<Device: Hashable> {
         }
         guard let state = TextFocusPolicy.state(look, assumed: assumed != nil), let settled = debounce.sample(state, at: now) else { return [] }
         current = settled
+        say(TextFocusWhy(look, assumed: assumed != nil, settled: debounce.held(at: now), unanswered: unanswered))
         return [.state(settled)]
+    }
+
+    private mutating func say(_ why: TextFocusWhy?) {
+        self.why = why
+        unanswered = 0
     }
 
     /// Seconds to the next look the click or the settling needs; nil when neither does (the poll goes on by itself).
@@ -293,6 +310,9 @@ struct TextFocusDebouncer {
         defer { lastSent = value }
         return value != lastSent
     }
+
+    /// How long the last observation has been so.
+    func held(at now: Double) -> Double { now - since }
 
     func remaining(at now: Double) -> Double? {
         guard candidate != nil, candidate != lastSent else { return nil }

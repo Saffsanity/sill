@@ -334,6 +334,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   log file, opened for appending so that two Sills at once, as at an update's hand-over, each keep their
   lines, and written at its path again once another Sill moved it aside or it was deleted;
   `Tests/checks/host-log`),
+  `CaptureAsks` (the log's lines of each start and stop asked of macOS's capture service: a number, what is asked by its
+  kind and display, its answer or failure, and one after 1, 5 and 30 s with none; `SCStream.askStart` and `askStop` in
+  `WindowCapture.swift` are the one way to ask), `LineBudget` (at most so many lines of a kind a minute, and how many were
+  left out), both pure, `Tests/checks/log-lines`,
   `WindowCatalog` (polls windows and thumbnails only while a client is
   connected; icons; installed apps in the background, in two looks on a queue
   of their own, this Mac's own disk at once and its other volumes too once a
@@ -472,6 +476,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   takes text, its frame, what lies under a click; never a field's text), `TextFocusPolicy.swift` (pure: which elements
   take text, Terminal and its like, whether a click was in the field that has the cursor, `TextFocusClicks`,
   `TextFocusTracker`, what is said to whom, and `TextFocusDebouncer`, 120 ms; `Tests/checks/text-focus`),
+  `TextFocusWhy` (why a device is told "none", "editable" or a tap, in the log's words: a role and macOS's answer, never a
+  field's text; pure, `Tests/checks/log-lines`),
   `TextFocusTestHook` (TEST ONLY: a synthetic host's made-up text fields, `SILL_TEST_TEXT_FOCUS`), `StreamServer`
   (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again

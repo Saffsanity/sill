@@ -2097,7 +2097,8 @@ final class StreamServer {
     /// made it (TextFocus.tapped: said however often). The one way kind 64 leaves this host, so a connection that did not
     /// opt in gets none. Thread-safe.
     /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
-    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
+    /// `why` and `joined`: for the log (TextFocusWhy, TextFocusLines).
+    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil, why: String?, joined: Bool = false) {
         let target = connection.map(ObjectIdentifier.init)
         let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
                                  isKeyframe: false, payload: Wire.encode(focus)).serialized()
@@ -2115,9 +2116,10 @@ final class StreamServer {
                 sent = true
             }
             // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
-            if sent { HostLog.shared.append("Text focus: " + (focus.tap == true ? "a tap in a text field" : focus.editable ? "editable" : "none")) }
+            if sent { textFocusLines.told(focus, why: why, joined: joined, at: ProcessInfo.processInfo.systemUptime).forEach { HostLog.shared.append($0) } }
         }
     }
+    private var textFocusLines = TextFocusLines()     // on `queue`
 
     /// A transfer's message to one device (kind 49, from FileHub on `sill.files`), skipped without a word
     /// once the device is gone. While the gate withholds files (a locked Mac, the off-console view) only a
