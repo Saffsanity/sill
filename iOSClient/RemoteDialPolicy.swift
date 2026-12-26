@@ -348,9 +348,11 @@ enum RemoteCopy {
             if let c = candidate, c.kind == MacAddress.internet, !c.isName {
                 // The Mac's own IPv6 address and nothing else: its router did not say its internet address and nobody
                 // typed one (issue #511). Most routers let nothing in from outside to such an address, and a port
-                // forward opens the router's other one, which this device was never given.
+                // forward opens the router's other one, which this device was never given. Or the router did say, and
+                // the Mac gives no device that address: a provider's that many homes share, which no forward opens
+                // (HostStatus.Router.carrierNAT), or another router's. This device is not told which.
                 if c.isIPv6, onlyIPv6 {
-                    return "\(mac) didn’t answer at \(at). Most routers let nothing in to an address like this. In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once."
+                    return "\(mac) didn’t answer at \(at). Most routers let nothing in to an address like this. In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once. If your provider shares that address among homes, use a VPN instead."
                 }
                 return "\(mac) didn’t answer at \(at). If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac."
             }
@@ -362,8 +364,9 @@ enum RemoteCopy {
     }
 
     /// Whether the only ways in from the internet among `addresses` (every address the dial had: the Mac's list and the
-    /// typed ones) are IPv6 addresses: no name and no IPv4 address, which is what a Mac tells whose router did not say its
-    /// internet address and whose Address name is empty (issue #511). False with no internet address at all. A VPN's and a
+    /// typed ones) are IPv6 addresses: no name and no IPv4 address, which is what a Mac tells whose Address name is
+    /// empty and whose router did not say its internet address (issue #511), or said one that many homes share or that is
+    /// another router's. False with no internet address at all. A VPN's and a
     /// home network's addresses are no way in from the internet, whatever kind they were saved with.
     static func onlyIPv6(_ addresses: [MacAddress]) -> Bool {
         let internet = addresses.filter { $0.kind == MacAddress.internet && !RemoteDialPolicy.isVPNAddress($0.host) }

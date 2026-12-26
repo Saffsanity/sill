@@ -18,7 +18,8 @@ on either side said so.
 - **The device** (`RemoteCopy.dialFailure`, `onlyIPv6`; `Tests/checks/remote-rules`): a dial that got no answer at an IPv6
   address, and had no other way in from the internet (no name, no IPv4 address, among the Mac's list and the typed
   addresses), says: "‹Mac› didn’t answer at ‹address›. Most routers let nothing in to an address like this. In Sill’s
-  Settings on the Mac, enter your home’s internet address as the address name, then connect at home once." With another
+  Settings on the Mac, enter your home’s internet address as the address name, then connect at home once. If your
+  provider shares that address among homes, use a VPN instead." With another
   way in beside it, at an IPv4 address, at a name, over a VPN and for every other failure the words are as before.
 
 **Decisions.** No new row, switch or control. The address is not looked up from outside (a service on the internet would
@@ -32,3 +33,8 @@ found once, and the 146 older patterns of `remote-rules` are found as often as o
 **Not verified:** the checks themselves and their mutants (CI runs the checks; the mutants wait for a quiet Mac:
 `Tests/checks/address-name/run.sh --mutants`, and of `remote-rules` the eight named "V6"). The pane with the longer words
 was not looked at: a preview needs a build of SillMenuBar. No router of the kind in the report is here.
+
+**An independent review (2026-12-26).** The device's sentence was also said to a home whose provider shares one address among many
+(the Mac's own Settings then say "a port forward can’t reach this Mac. Use a VPN"), and to one behind two routers: the Mac gives a
+device its router's address only when it is a plain internet one (`RemoteAccess.swift`, `routerIPv4`). There, entering the address
+does not help. The device cannot tell the cases apart, so the sentence names the VPN as well. A new mutant holds it.

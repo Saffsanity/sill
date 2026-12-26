@@ -308,14 +308,15 @@ check("#309: no answer over Tailscale: the Mac's end, as before",
 
 // #511, its second half: a Mac whose router did not say its internet address tells its own IPv6 address alone, which most
 // routers let nothing in to, while the port forward on the router's IPv4 address is never dialed. The words then say so,
-// and where that address goes.
+// and where that address goes. A Mac whose provider shares one address among homes tells the same alone, and its own
+// Settings say that no port forward can reach it: the words name the VPN too.
 let v6C = R.Candidate(host: "2a0a:ef40:1::7", port: 7455, kind: "internet", via: "IPv6")
 let v4C = R.Candidate(host: "203.0.113.9", port: 7455, kind: "internet", via: "Router")
 let v6A = a("2a0a:ef40:1::7", "internet", "IPv6"), v4A = a("203.0.113.9", "internet", "Router")
 let ifChanged = "If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac."
 check("#511: no answer at the Mac's IPv6 address, its only way in: the router, and where its address goes",
       RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: v6C, vpnName: nil, device: "iPhone", onlyIPv6: true)
-        == "Mac mini didn’t answer at 2a0a:ef40:1::7. Most routers let nothing in to an address like this. In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once.")
+        == "Mac mini didn’t answer at 2a0a:ef40:1::7. Most routers let nothing in to an address like this. In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once. If your provider shares that address among homes, use a VPN instead.")
 check("#511: with another way in from the internet beside it, the words as before",
       RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: v6C, vpnName: nil, device: "iPhone", onlyIPv6: false) == "Mac mini didn’t answer at 2a0a:ef40:1::7. \(ifChanged)"
       && RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: v6C, vpnName: nil, device: "iPhone") == "Mac mini didn’t answer at 2a0a:ef40:1::7. \(ifChanged)")
