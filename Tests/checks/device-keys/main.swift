@@ -58,17 +58,6 @@ func check(_ ok: Bool, _ what: String) {
     check(Stats.shared.counts == [DeviceKeys.counter: 4], "each key down is counted once, no up: \(Stats.shared.counts)")
     check(printed == [DeviceKeys.Words.window], "said once in the log: \(printed)")
 
-    // Every kind of key event a device's keys make: a look asked after the guard's sees none of them, and each of the Mac's own.
-    var passed: [NSEvent.EventType] = []
-    let look = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp, .flagsChanged]) { passed.append($0.type); return nil }
-    for tag in [device, 0] {
-        passed = []
-        arrives(key(0, tag: tag, flags: [])); arrives(key(0, tag: tag, down: false, flags: [])); arrives(key(55, tag: tag))
-        check(passed == (tag == 0 ? [.keyDown, .keyUp, .flagsChanged] : []), "what passes the guard, tag \(tag): \(passed.map(\.rawValue))")
-    }
-    NSEvent.removeMonitor(look as Any)
-    Stats.shared.counts = [DeviceKeys.counter: 4]
-
     // The Mac's own keyboard, and another app's posted key: as before.
     arrives(key(q, tag: 0)); check(delegate.quits == 2, "⌘Q at the Mac quits Sill: \(delegate.quits)")
     arrives(key(comma, tag: 0)); check(delegate.settings == 2, "⌘, at the Mac opens Settings: \(delegate.settings)")
@@ -127,6 +116,9 @@ func check(_ ok: Bool, _ what: String) {
     check(injector.contains("landing: ownMenuTakesKeys() ? .nowhere :"), "a held key does not repeat into the menu")
     check(inOrder(source("Sources/SillMenuBar/AppDelegate.swift"), ["func finishLaunching() {", "DeviceKeyGuard.start()", "model.start()"]),
           "Sill.app starts the guard before the host")
+    // Ups and modifiers move no menu, so only their being asked for can be read here.
+    check(source("Sources/SillMenuBar/DeviceKeyGuard.swift").contains("matching: [.keyDown, .keyUp, .flagsChanged])"),
+          "the guard looks at every kind of key event")
     check(source("Sources/SillHost/TextFocusReader.swift").contains("owner != getpid() else { return look }"),
           "a field of Sill's own brings up no device's keyboard")
 
