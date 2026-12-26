@@ -242,6 +242,13 @@ check("the sentence that matched, where only it did", search.hits("round").first
       && search.hits("reverse").first?.line == nil)
 check("the Mac's name is no word of a setting's", finds("macbook").isEmpty && finds("noah").isEmpty && finds("paste mac") == [.paste])
 check("without its apostrophe or its accent", finds("whats") == [.whatsNew] && finds("pasté") == [.paste])
+// A Mac with a short name: its letters are in many words, and only where they stand as its name are they the Mac's.
+let short = SettingsSearch([Entry(setting: .mute, title: "Mute"), Entry(setting: .cameraMirror, title: "Mirror Camera", notes: ["What M sees is turned left to right."]),
+                            Entry(setting: .paste, title: "Paste on M")], mac: "M")
+check("a Mac's short name is no part of a longer word: its settings are still found by their names", short.hits("mute").map(\.setting) == [.mute]
+      && short.hits("mirror").map(\.setting) == [.cameraMirror] && short.hits("paste mac").map(\.setting) == [.paste] && short.hits("sees").map(\.setting) == [.cameraMirror])
+check("nor is it marked as the name inside one", SettingsSearch.marks("Mute", "mu", mac: "M").map { String("Mute"[$0]) } == ["Mu"]
+      && SettingsSearch.marks("Paste on M", "m", mac: "M").isEmpty && SettingsSearch.names("Desk", in: "Virtual Desktop on Desk’s display").count == 1)
 let groups = search.groups("trackpad")
 check("under their menus' names, in their places, the best menu first", groups.map(\.menu) == [.touch] && groups.first?.hits.map(\.setting) == [.trackpadSpeed, .touchMode, .reverseScrolling])
 check("the first screen's own by the Mac's name", search.groups("frame").map(\.menu) == [nil, .connection, .picture])

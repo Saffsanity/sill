@@ -68,6 +68,7 @@ MUTANTS = [
     ("E11 a long sentence from its start", S, "to: first) > 34 {", "to: first) > 3400 {"),
     ("E12 a sentence cut in a word", S, "cut.lastIndex(of: \" \").map { String(cut[..<$0]) } ?? String(cut)", "String(cut)"),
     ("E13 a sentence the shorter name's", S, ".max { $0.count < $1.count }", ".min { $0.count < $1.count }"),
+    ("E15 a Mac's short name taken out of longer words", S, "return !(before.isLetter || before.isNumber) && !(after.isLetter || after.isNumber)", "return true"),
     ("E14 a setting without everyday words", S, '.mute: "sound volume silence quiet audio",', ''),
     # The panel and the views.
     ("F1 a second row for a favorite", P, "guard let refusal = refusal(setting) else { return control(setting) }", "guard let refusal = refusal(setting) else { return AnyView(EmptyView()) }"),

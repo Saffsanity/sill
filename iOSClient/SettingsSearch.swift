@@ -52,7 +52,14 @@ struct SettingsSearch {
     /// `mac`: the Mac's name, wherever it stands in a title or a note.
     init(_ entries: [Entry], mac: String) {
         self.entries = entries
-        func without(_ text: String, _ instead: String) -> String { mac.isEmpty ? text : text.replacingOccurrences(of: mac, with: instead) }
+        func without(_ text: String, _ instead: String) -> String {
+            var out = "", at = text.startIndex
+            for name in Self.names(mac, in: text) {
+                out += text[at..<name.lowerBound] + instead
+                at = name.upperBound
+            }
+            return out + text[at...]
+        }
         all = entries.map { e in
             Indexed(entry: e, title: Self.words(without(e.title, "the Mac")),
                     plain: Self.words(([Self.everyday[e.setting] ?? ""] + e.choices.map { without($0, "the Mac") }).joined(separator: " ")),
@@ -117,6 +124,17 @@ struct SettingsSearch {
         text.filter { $0 != "’" && $0 != "'" }.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).lowercased()
     }
 
+    /// Where the Mac's name stands in `text` as a name. Not as letters of a longer word: a Mac called "M" is not in "Mute", nor
+    /// one called "Desk" in "Desktop", and taken out of them the setting was no longer found by its own name.
+    static func names(_ mac: String, in text: String) -> [Range<String.Index>] {
+        guard !mac.isEmpty else { return [] }
+        return text.ranges(of: mac).filter { name in
+            let before = name.lowerBound > text.startIndex ? text[text.index(before: name.lowerBound)] : " "
+            let after = name.upperBound < text.endIndex ? text[name.upperBound] : " "
+            return !(before.isLetter || before.isNumber) && !(after.isLetter || after.isNumber)
+        }
+    }
+
     /// A note's sentences, each with its stop.
     static func sentences(_ text: String) -> [String] {
         var out: [String] = [], now = ""
@@ -142,7 +160,7 @@ struct SettingsSearch {
     static func marks(_ text: String, _ typed: String, mac: String) -> [Range<String.Index>] {
         let words = words(typed)
         guard !words.isEmpty else { return [] }
-        let names = mac.isEmpty ? [] : text.ranges(of: mac)
+        let names = Self.names(mac, in: text)
         var out: [Range<String.Index>] = [], at = text.startIndex
         while at < text.endIndex {
             guard text[at].isLetter || text[at].isNumber else { at = text.index(after: at); continue }
