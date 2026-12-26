@@ -1,6 +1,6 @@
 # `localization`
 
-**Checks:** both apps can carry translations and lose no words: every sentence for people is a key of its app's String Catalog or stands in `english.txt` with why it stays English; no catalog holds a sentence the source no longer says or changes the English; every translation has its sentence's names, numbers and plural forms; Sill.log and what a Mac sends a device stay English; the permission prompts' translations are of today's prompts; both apps list the languages their catalogs hold. It tells what each language still lacks, which fails nothing: a missing translation shows the English.
+**Checks:** both apps can carry translations and lose no words: every sentence for people is a key of its app's String Catalog or stands in `english.txt` with why it stays English; no catalog holds a sentence the source no longer says, holds one twice or changes the English; every translation has its sentence's names, numbers and plural forms; Sill.log and what a Mac sends a device stay English; the permission prompts' translations are of today's prompts; both apps list the languages their catalogs hold. It tells what each language still lacks, which fails nothing: a missing translation shows the English.
 
 **Compiles:** nothing. Reads `Sources/`, `iOSClient/`, `Packaging/` with Xcode's `xcstringstool extract` and its own reader of Swift strings (`swift_strings.py`).
 
