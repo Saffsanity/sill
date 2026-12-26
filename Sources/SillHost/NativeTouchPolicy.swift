@@ -285,8 +285,8 @@ struct NativeTouchState {
         }
         guard isReady, let target else {
             // Nothing takes them: those that are down stay out of it until they have left.
-            if !left { barred.insert(session) }
             lose(.touchNotReady, session)
+            if !left { barred.insert(session) }
             return []
         }
         if let owner, owner != session {

@@ -66,7 +66,7 @@ MUTANTS = [
     ("one off the display for good", P, "            if f.end != nil { outside.remove(f.id) }\n        }\n        outside.formIntersection(here)\n", "        }\n"),
     ("two devices at once", P, "        if let owner, owner != session {", "        if let owner, owner != session, false {"),
     ("a second device's finger lands when the first is gone", P, "        if let owner, owner != session {\n            if !left { barred.insert(session) }\n", "        if let owner, owner != session {\n"),
-    ("a finger from before it was ready", P, "            if !left { barred.insert(session) }\n            lose(.touchNotReady, session)\n", "            lose(.touchNotReady, session)\n"),
+    ("a finger from before it was ready", P, "            if !left { barred.insert(session) }\n            return []\n        }\n        if let owner", "            return []\n        }\n        if let owner"),
     ("a finger taken back lands again", P, "        if let owner { barred.insert(owner) }\n", ""),
     ("barred for good", P, "            if left { barred.remove(session) }\n", ""),
     ("a device that asks afresh is still barred", P, "if asking.insert(session).inserted { barred.remove(session) }", "asking.insert(session)"),
