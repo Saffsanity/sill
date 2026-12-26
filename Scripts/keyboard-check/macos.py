@@ -138,7 +138,7 @@ def read(entries, uid):
         while j + 1 < len(r.keys) and r.keys[j + 1][1] == r.keys[i][1] and (r.keys[j + 1][0] - r.keys[j][0]).total_seconds() < 3: j += 1
         a, b, count = r.keys[i][0], r.keys[j][0], j - i + 1
         sills = sum(n for at, n in r.typed if a <= at and (at - b).total_seconds() <= NEAR)
-        r.lines.append((a, "Mac", f"{count} key events to {name(r.keys[i][1])}, until {say(b, False)}" + (f"; Sill typed in those seconds ({sills} of a device's messages)" if sills else "")))
+        r.lines.append((a, "Mac", f"{count} key event{'s' * (count > 1)} to {name(r.keys[i][1])}, until {say(b, False)}" + (f"; Sill typed in those seconds ({sills} of a device's messages)" if sills else "")))
         i = j + 1
     return r
 
@@ -186,7 +186,7 @@ def told(r, device=(), around=None, counts=False):
         elif pairs:
             known = [b for b in (least, most) if b is not None]
             ahead = sum(known) / len(known)
-            lines.append("The device's clock is ahead of the Mac's by " + (f"{least * 1000:.0f} to {most * 1000:.0f} ms" if len(known) == 2 else f"at {'least' if most is None else 'most'} {known[0] * 1000:.0f} ms") + f" ({pairs} pairs of events); its times below are the Mac's.")
+            lines.append("The device's clock less the Mac's: " + (f"between {least * 1000:.0f} and {most * 1000:.0f} ms" if len(known) == 2 else f"at {'least' if most is None else 'most'} {known[0] * 1000:.0f} ms") + f" ({pairs} pairs of events); its times below are moved by {-ahead * 1000:.0f} ms, onto the Mac's.")
         else: ahead = 0.0; lines.append("No event on both sides to match the clocks by: the device's times stand as they are.")
         for at, text in device:
             at -= maclog.timedelta(seconds=ahead)
@@ -266,11 +266,11 @@ def selftest():
         (has("03:00:01.000  Mac    text cursor on") and has("03:00:06.000  Mac    text cursor off"), "when the cursor first was so"),
         (not has("process 99"), "the other account's cursor stays out"),
         (has("4 key events to Some Notes 2.0, until 03:00:02.560; Sill typed in those seconds (3 of a device's messages)"), "a run of keys, and Sill's among them"),
-        (has("1 key events to Search.app, until 03:00:09.000") and not has("Search.app, until 03:00:09.000;"), "a key that was not Sill's"),
+        (has("1 key event to Search.app, until 03:00:09.000") and not has("Search.app, until 03:00:09.000;"), "a key that was not Sill's"),
         (has("the keyboard goes to Search.app, not to the app in front") and has("03:00:08.200  Mac    the keyboard goes to the app in front again"), "the keyboard taken from the app in front"),
         (has("Sill   told the device: a tap in a text field"), "Sill's own word"),
         (not has("Streaming the whole desktop"), "Sill's other lines stay out"),
-        (has("ahead of the Mac's by -20 to 60 ms (2 pairs of events)"), "the two clocks, bounded from both sides"),
+        (has("less the Mac's: between -20 and 60 ms (2 pairs of events); its times below are moved by -20 ms"), "the two clocks, bounded from both sides"),
         (has("03:00:01.681  DEVICE report WillShow") and not has("WillChangeFrame"), "the device's report on the Mac's clock, once"),
         (not has("f 12.0") and has("DEVICE MARK 1"), "a mark, and no refresh"),
         (len([l for l in near if l.startswith("01-02")]) == 1, "the time round a mark alone"),

@@ -32,7 +32,7 @@ The counts come last, with two lists of moments to look at, no more than that:
 
 The device's times are moved onto the Mac's. "A tap in a text field" is heard after it was sent, and the device going to the
 background is noticed on the Mac after it happened: each such pair bounds the difference from one side. The first line gives both
-bounds (72 to 2 ms in the record this was made with) and the middle is used: finer than that, the order of a Mac line and a device
+bounds (-72 and -2 ms in the record this was made with) and the middle is used: finer than that, the order of a Mac line and a device
 line is not known.
 
 ## How long the lines last
