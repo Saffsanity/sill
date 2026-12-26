@@ -47,6 +47,7 @@ final class PermissionsModel {
     }
 
     func refresh() {
+        MainWork.began("a look at Sill's permissions")
         let sr = CGPreflightScreenCaptureAccess(), ax = AXIsProcessTrusted()
         if sr != screenRecording { screenRecording = sr }
         if ax != accessibility { accessibility = ax }
@@ -68,7 +69,7 @@ final class PermissionsModel {
             openPrivacyPane("Privacy_ScreenCapture")
         } else {
             settings.askedScreenRecording = true
-            _ = CGRequestScreenCaptureAccess()
+            _ = MainWork.run("asking macOS for Screen Recording", mayAsk: true) { CGRequestScreenCaptureAccess() }
         }
         relaunchSuggested = true
         refresh()
@@ -82,7 +83,7 @@ final class PermissionsModel {
         } else {
             settings.askedAccessibility = true
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
+            _ = MainWork.run("asking macOS for Accessibility", mayAsk: true) { AXIsProcessTrustedWithOptions(options) }
         }
         refresh()
     }

@@ -6,7 +6,8 @@ import StreamProtocol
 /// The Mac's side of the Sill Folder (docs/files-sync-plan.md §4), on FileHub's queue (`sill.files`), which carries
 /// its files: a device's listing (`syncList`) is answered by the rules (SyncPolicy.macTakes), the Mac's own folder
 /// listed (SyncDisk), the round planned (SyncPlanner, from the index of what this Mac and that device last agreed
-/// on), the Mac's own steps done (a rename; a removal to the Trash, or a test host's own folder), the index saved
+/// on), the Mac's own steps done (a rename; a removal to the Trash, or a test host's own folder, where the version a
+/// device's file replaces goes too), the index saved
 /// (`‹index›/‹device›.json`), the device told its steps (`syncPlan`), and the files it lacks offered (FileHub's sync
 /// offer). The device's files come back as its sync offer, taken only as the plan asked (`admit`). When a round's
 /// transfers end, the device is asked to list again (`syncAsk`), unless the plan was the same as the last; the
@@ -62,6 +63,9 @@ package final class FolderSync {
         var logged = false
         /// The round's files to it waited for a person's transfer to it: ask once that one ends (`personDone`).
         var afterPerson = false
+        /// When its last listing was taken (`listWait`), and the refusal the log last said of it, with when.
+        var listedAt: Double?
+        var refusal: (why: FileReason, at: Double)?
     }
 
     let queue: DispatchQueue
@@ -98,17 +102,26 @@ package final class FolderSync {
 
     // MARK: A device's listing
 
+    /// How long until a listing of device `id`'s may be taken (SyncPolicy.listWait): 0, now.
+    func listWait(_ id: ObjectIdentifier, now: Double) -> Double { SyncPolicy.listWait(last: devices[id]?.listedAt, now: now) }
+
     /// The device's `syncList`: refused (a `syncPlan` with its reason) or planned, done on this side, and answered.
     func listed(_ t: FileTransfer, from c: NWConnection, peer: FileHub.Peer?, on: Bool, locked: Bool, now: Double) {
         let id = ObjectIdentifier(c)
         guard let peer else { return }
         var dev = devices[id] ?? Device()
+        dev.listedAt = now
+        devices[id] = dev
         if let why = SyncPolicy.macTakes(on: on, helloSync: peer.takesSync ? SyncPolicy.generation : nil,
                                          paired: peer.paired && peer.key != nil, locked: locked, roundRunning: dev.round != nil) {
-            if why == .busy { dev.askAfter = true; devices[id] = dev }
+            if why == .busy { dev.askAfter = true }
             // Only to a device that said it takes the sync's messages: any other is sent nothing.
             if peer.takesSync { send(.syncRefused(why), c) }
-            if why != .busy { print(SyncCopy.refusedLine(device: peer.name, why)) }
+            if why != .busy, dev.refusal.map({ $0.why != why || now - $0.at >= SyncPolicy.refusalLineSpacing }) ?? true {
+                dev.refusal = (why, now)
+                print(SyncCopy.refusedLine(device: peer.name, why))
+            }
+            devices[id] = dev
             if testLog { print("Test sync: refused the listing of \(peer.name): \(why.rawValue)") }
             return
         }
@@ -122,8 +135,15 @@ package final class FolderSync {
         // (docs/files-sync-plan.md §11): any other round is the top level alone, as before them.
         let depth = SyncPolicy.roundDepth(hello: peer.takesFolders ? SyncPolicy.folders : SyncPolicy.generation, listed: t.depth)
         let mine = disk.list(depth: depth)
+        // The folder itself cannot be read now: what it holds is not known, so nothing is planned from it.
+        guard !mine.unknown else {
+            send(.syncRefused(.cantRead), c)
+            print("Sync: the Sill Folder was not synced with \(SafeText.label(peer.name)): it can’t be read now.")
+            return
+        }
         // More items than a listing holds: which are listed would shift, so an item missing from it is not one deleted.
-        // A file that is too big or cannot be read now is held back by name instead (the plan leaves it alone).
+        // A file that is too big, and a file or folder that cannot be read now, is held back by name instead (the plan
+        // leaves it alone).
         guard mine.complete else {
             send(.syncRefused(.tooMany), c)
             print("Sync: the Sill Folder was not synced with \(SafeText.label(peer.name)): it holds more than 1,000 items or "
@@ -131,7 +151,7 @@ package final class FolderSync {
             return
         }
         if mine.unreadable > 0 {
-            print("Sync: " + (mine.unreadable == 1 ? "1 file" : "\(mine.unreadable) files") + " in the Sill Folder can’t be read now, left out until "
+            print("Sync: " + (mine.unreadable == 1 ? "1 item" : "\(mine.unreadable) items") + " in the Sill Folder can’t be read now, left out until "
                   + (mine.unreadable == 1 ? "it can." : "they can."))
         }
         var index = loadIndex(key)
@@ -140,12 +160,13 @@ package final class FolderSync {
                                     macHeld: mine.held, deviceHeld: t.held ?? [], depth: depth)
         // The Mac's own steps first, in order (folders made, renames, removals): each only if its item is still what the
         // plan saw.
-        var done = 0
-        for s in plan.mac where disk.apply(s, away: removeAway) { done += 1 }
+        var done: [SyncStep] = []
+        for s in plan.mac where disk.apply(s, away: removeAway) { done.append(s) }
         index.base = plan.base
         saveIndex(index, key)
-        // A name that is a file on one side and a folder on the other is left out on both: counted with the Mac's.
-        send(.syncPlan(steps: plan.device, skipped: mine.skipped + plan.clashes, unreadable: mine.unreadable), c)
+        // A name that is a file on one side and a folder on the other is left out on both: counted with the Mac's. What the
+        // Mac did itself goes with it: the device's own changes, there (SyncNotices.macSteps).
+        send(.syncPlan(steps: plan.device, skipped: mine.skipped + plan.clashes, unreadable: mine.unreadable, did: done), c)
         connections[id] = c
         let signature = SyncPolicy.signature(plan)
         let stuck = !plan.isEmpty && SyncPolicy.stuck(signature, recent: dev.recent)
@@ -160,7 +181,7 @@ package final class FolderSync {
         dev.logged = true
         if testLog {
             print("Test sync: round with \(peer.name) (depth \(depth)): mac \(mine.entries.count) items, \(mine.folders) folders (\(mine.skipped) left out), device \(entries.count) "
-                  + "(\(plan.skippedDevice) left out), \(plan.held) held back; \(plan.mac.count) Mac steps (\(done) done), \(plan.device.count) device steps, "
+                  + "(\(plan.skippedDevice) left out), \(plan.held) held back; \(plan.mac.count) Mac steps (\(done.count) done), \(plan.device.count) device steps, "
                   + "\(plan.push.count) to it (\(round.pushing ? "offered" : "none offered")), \(plan.pull.count) from it, \(plan.conflicts) both kept, "
                   + "\(plan.clashes) file-and-folder names, \(plan.later) later"
                   + "\(stuck ? ", the same plan again: no next round asked" : "")")
@@ -268,8 +289,9 @@ package final class FolderSync {
         }
     }
 
-    /// A removed file: to the Trash, or a test host's own folder (never the Trash of this Mac's person).
-    private var removeAway: (URL) throws -> Void {
+    /// A removed file, or the version a device's replaces: to the Trash, or a test host's own folder (never the Trash of
+    /// this Mac's person).
+    var removeAway: (URL) throws -> Void {
         let removed = places.removed
         return { url in
             if let removed { try SyncDisk.moveAway(url, into: removed) }

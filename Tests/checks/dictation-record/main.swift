@@ -65,6 +65,21 @@ check(R.entries.count == 4 && R.line(R.entries[0]) == "start · read ×5 · rang
       && R.entries[1].repeats == 2 && R.entries[2].repeats == 1 && R.entries[3].repeats == 1,
       "reads of one range in a row are one line; text is never folded: \(R.entries.map(R.line))")
 
+// A line that goes to the Mac twice (Noah, 2026-12-22: ABAB), told by its letters' count alone.
+func again(_ typed: [(String, Int, Double)]) -> [Int?] {
+    R.clear()
+    return typed.map { R.sent($0.0, erased: $0.1, at: $0.2) }
+}
+check(again([("hello there", 0, 1), ("\n", 0, 1), ("how are you", 0, 2), ("Hello, there", 0, 3), ("\n", 0, 3)]) == [nil, nil, nil, nil, 10],
+      "the first line again, after the second and with other capitals: its 10 letters")
+check(again([("hello there\nhow are you\n", 0, 1), ("something else\n", 0, 2)]) == [nil, nil], "different lines: nothing")
+check(again([("yes\nyes\n", 0, 1)]) == [nil], "a short line may be said twice")
+check(again([("hello there\n", 0, 1), ("hello thx", 0, 2), ("ere\n", 1, 3)]) == [nil, nil, 10], "backspaces counted")
+check(again([("hello there\n", 0, 1), ("hello there\n", 0, 90)]) == [nil, nil], "a minute later it is another message")
+R.clear()
+check(R.sent("hello there\n", at: 1) == nil && { R.clear(); return R.sent("hello there\n", at: 2) == nil }(), "cleared with the record")
+R.clear()
+
 check(R.Copy.button == "Copy Dictation Record", "the button: \(R.Copy.button)")
 check(R.Copy.footnote(12).contains("never the words") && R.Copy.footnote(12).contains("12 so far"), "the footnote counts the calls and says no words")
 

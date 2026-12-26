@@ -201,6 +201,8 @@ struct TourFeatures: Equatable {
     var desktopStops = 1
     /// The last stop is the Virtual Desktop (`WindowList.desktopVirtual`); only with two stops or more.
     var virtualDesktopStop = false
+    /// …and this device's button counts from it (Start on the Virtual Desktop, off unless turned on; a Mac that takes it).
+    var virtualDesktopFirst = false
     /// The Mac's Virtual Desktop setting (Settings, the Mac's part; `StreamSettings.virtualDesktop`): nil
     /// for a Mac without it (a Sill for Mac before 0.7, or settings not here yet), else the switch.
     var virtualDesktop: Bool? = nil
@@ -706,12 +708,13 @@ enum TourPolicy {
                 rows.append(row("filemenu.and.selection", [strong("Menus"), plain(" has the menu bar of the app you’re using.")]))
             }
             // The Desktop button (DesktopDisplays, PR #355): with two stops or more, a tap while the Desktop
-            // streams steps to the next, the Mac's main screen first and the Virtual Desktop last (#408).
+            // streams steps to the next, the Mac's main screen first and the Virtual Desktop last (#408), or first
+            // with Start on the Virtual Desktop on.
             let again = voiceOver ? "choose it again" : "tap it again"
             if features.desktopStops < 2 {
                 rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s whole screen.")]))
             } else if features.virtualDesktopStop {
-                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens, the Virtual Desktop last: \(again) for the next.")]))
+                rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens, the Virtual Desktop \(features.virtualDesktopFirst ? "first" : "last"): \(again) for the next.")]))
             } else {
                 rows.append(row("desktopcomputer", [strong("Desktop"), plain(" shows \(mac)’s screens: \(again) for the next one.")]))
             }

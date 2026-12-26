@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 /// The clipboard's chip over the stream (docs/clipboard-plan.md): "Paste on ‹Mac›", where the text goes
 /// with Paste on ‹Mac› Right Away on ("Where the cursor is.": the Paste presses ⌘V there too),
 /// else "Then press ⌘V there.", with the system's Paste button and Dismiss; for a moment after a Paste,
-/// its note in the same place. Offered by StreamClient (`clipboardChip`, ClipboardPolicy.offersChip);
+/// its note in the same place. Offered by StreamClient (`clipboardChip`, ClipboardPolicy.chipLook);
 /// placed and hidden by StreamScreen. Takes no touch outside itself.
 struct ClipboardChip: View {
     @ObservedObject var client: StreamClient
@@ -20,10 +20,10 @@ struct ClipboardChip: View {
         ZStack(alignment: .trailing) {
             if let note = client.clipboardNote {
                 noteView(note)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             } else if client.clipboardChip {
                 chip
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)

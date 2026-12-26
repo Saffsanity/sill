@@ -166,7 +166,9 @@ Settings panel already cover the stream for hit-testing.
    Alternative: it lights whenever keys go to the Mac, and turning it off stops them for the session.
 2. **The Apps drawer.** Default: while it is open keys go nowhere (they do not go to the Mac behind
    it); its search field takes them when tapped. Alternative: with a keyboard attached the search
-   field takes them as the drawer opens ("type to search").
+   field takes them as the drawer opens ("type to search"). *The alternative since 2026-12-15 (#447,
+   pull request #454), whatever the switch says; without a keyboard the software one comes up with the
+   list only if Keyboard When Apps Opens is on (`AppsKeyboard`, off by default: Noah, 2026-12-22).*
 3. **The Menus pull-down.** Default: the hardware hold lets go while it is open (the menu takes the
    arrows and Return itself); the person's own keyboard stays, as today.
 4. **Which Esc combinations.** Default: all sixteen, so ⇧Esc, ⌘Esc and ⌥⌘Esc (the Mac's Force Quit
@@ -582,6 +584,26 @@ pans side by side, then Sill's own build against a loopback synthetic host with 
   down and up in Safari and in Finder's list; a flick coasts once (note a double coast: the content running
   on twice as far, or a second stretch after the first ends); a mouse's wheel, one notch and a spin; the
   console's `scroll:` lines (the pan's own location running on by about the scroll, or not).
+
+## #471 (2026-12-21)
+
+On an iPad Air with a Bluetooth keyboard Space opened the Apps drawer, and no key's `hwkey:` line ever came. iPadOS keeps a
+focus of its own for a hardware keyboard (UIFocusSystem) and hands each key to the item that has it before the first
+responder. A button of the bar had it, and the stream's input view could not (`canBecomeFocused` is false unless a view
+says otherwise). Sill's buttons can have that focus only with Full Keyboard Access on (Settings › Accessibility ›
+Keyboards): in the Duo's simulator, told that it is an iPad, nothing of Sill's could have it without. So the reporter most
+likely has it on, and is asked.
+
+Its reporter tried the cure on that iPad: the input view can have the focus, asks for it as it becomes first responder, and
+draws no ring. That is in (`PictureFocus`, HardwareKeyboardPolicy.swift; InputOverlayView's `takeFocus`), with two things of
+our own: it can have the focus only while it is first responder, so with Settings or the Apps drawer's search open no key
+reaches the Mac through it; and it asks again when the picture is touched or clicked. It never holds on to the focus, so
+that someone who goes through Sill by keyboard still reaches the bar with Tab (open question 11). Whether Tab and the arrows
+reach the Mac with Full Keyboard Access on is iPadOS's: step 13 above. A Debug build says on its console when the picture gets
+the focus and what it leaves it for ("keyboard: iPadOS's focus …").
+
+The report's second half, characters sent as keys that typed nothing on the Mac, is not this: likely answered by #483
+(inside #538), and its reporter is asked.
 
 ## Progress
 

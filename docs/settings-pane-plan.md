@@ -98,7 +98,7 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
 
 - Opening (the gear in every bar, as before): the drawer, a thumbnail's lights and the Aa ruler go, the
   person's keyboard goes down (and comes back when they close it), and the pane comes up from the bottom
-  edge, a full-screen page's motion (0.35 s; a fade under Reduce Motion).
+  edge, a full-screen page's motion (0.45 s, 0.35 s until 2026-12-24; a fade under Reduce Motion).
 - Closing (`SettingsPane.Close`): Done, Esc, ⌘. and VoiceOver's escape gesture, as before: back to the stream
   screen, the keyboard back if the pane took it down, and VoiceOver reads the screen afresh. Pair This
   iPad…, an outside sill://pair link, Take the Tour and Full Screen close it on their way to what they open
@@ -205,32 +205,33 @@ app's own, then "settings looks good go for it".
 
   | Menu | Its rows, in order |
   |---|---|
-  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture, Stats for Nerds |
-  | Sound and Microphone | Send Audio with Mute; This iPad: Share Microphone |
+  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Start on the Virtual Desktop; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Even Motion (since 2026-12-22, on a screen faster than 60 Hz), Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture, Stats for Nerds |
+  | Sound, Camera and Microphone | Send Audio with Mute; This iPad: Share Camera with Front or Back and Mirror Camera, Share Microphone |
   | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Hold to Show Window Controls, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
-  | Keyboard and Dictation | Hide Thumbnails While Typing, the clipboard's rows, Keys (Arrow Keys, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |
+  | Keyboard and Dictation | Keyboard for Text Fields, Hide Thumbnails While Typing, the clipboard's rows, Keys (Arrow Keys, Keyboard When Apps Opens, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |
   | Game Controllers | Game Controller, Touch Controller |
   | Apple Pencil | Pencil Pressure and Tilt and the three under it (an iPad's) |
-  | Files, Photos and Camera | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder, Share Camera and its camera |
+  | Files and Photos | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder |
   | Recording | Start Recording and Record Sound |
   | Connection and Security | Direct Wireless Connection, "SillHost keeps these until it quits.", Away from home and pairing; This iPad: Name, Stay Connected in the Background, Unlock |
-  | Look | App Icon, Around the Camera (the Duo's) |
+  | Look | App Icon; the Duo's Around the Camera and Hinge Down When Sideways (2026-12-22); Hide Aa When It Can’t Be Used (2026-12-23) |
   | About and Help | Take the Tour and What's New, Sponsors and Contributors |
 
 - **Order on a page** (as told to Noah): the page's main switch or mode first; a row that depends on another right under
   it, as today; otherwise today's order; where a page has the Mac's rows (they apply to every device) and this
   device's, the Mac's first, "This iPad" ("This iPhone") over this device's. Stats for Nerds is last on Picture and
   Display, right after Picture in Picture (placed when the test build brought it in, 2026-12-21).
-- **Which menus show**: a menu with no row here does not (Apple Pencil off an iPad; Look where iOS cannot change the
-  icon, off the Duo; Files, Photos and Camera with none of its rows); a menu with the Mac's rows shows while they load,
+- **Which menus show**: a menu with no row here does not (Apple Pencil off an iPad; Files and Photos with
+  none of its rows; Look shows everywhere since 2026-12-23, for the Aa button's row); a menu with the Mac's rows shows while they load,
   its page saying why. A summary names only what its page holds here (`SettingsMenus.summary`).
-- **Moving about**: a page opens inside the pane (no sheet, no presentation), sliding in from the trailing edge (a fade
-  under Reduce Motion), with "‹ Settings" back to the first screen over the page's name as its title and Done beside
-  it, which closes Settings from anywhere, as Esc and ⌘. do. Back also by ⌘[, VoiceOver's escape gesture on a page,
-  and a swipe in from the leading edge (`SettingsBackSwipe`: full screen's `EdgeSwipe` decides the start, `EdgeReveal`
-  the finish; a pan beside every other recognizer that holds nothing back). Settings opens on its first screen each
-  time. VoiceOver goes to the new page's title. Disconnect ends the first screen alone; a page ends with its rows.
-  `-SillSettingsScroll <key>` opens its row's page and scrolls there; `-SillSettingsPage <page>` opens a page.
+- **Moving about** (since 2026-12-22, "After his try on the cover" below): a page opens inside the pane (no sheet, no
+  presentation), sliding over the first screen from the trailing edge as iOS's own navigation does (a fade under Reduce
+  Motion), with "‹ Settings" back to the first screen and Done, which closes Settings from anywhere, as Esc and ⌘. do, on
+  one line, and the page's name under them. Back also by ⌘[, VoiceOver's escape gesture on a page, and a swipe in from the
+  leading edge, which the page follows (`SettingsBackSwipe`: full screen's `EdgeSwipe` decides the start, `EdgeReveal` the
+  finish). Settings opens on its first screen each time, where it was left while this device stays connected. VoiceOver goes
+  to the new page's title, and back to the menu it came from. Disconnect ends the first screen alone; a page ends with its
+  rows. `-SillSettingsScroll <key>` opens its row's page and scrolls there; `-SillSettingsPage <page>` opens a page.
 - **Around the fold**: the first screen's two parts are the Mac's (the card and Full Screen) and the menus with the
   version, so in the book pose the card is on the leading page and the menus on the trailing one, and in the laptop
   pose the card above the fold with Disconnect and the menus below. A page's parts are its Mac rows and its device
@@ -246,3 +247,62 @@ app's own, then "settings looks good go for it".
 Defaults taken for Noah: the first screen each time Settings opens; Disconnect on the first screen alone; the card's
 footnotes both today's and the mockup's line; VoiceOver's escape on a page goes back (Done, Esc and ⌘. still close);
 the page header's back button and ⌘[; a device-only page split in two around the fold (its first half leading); the summaries' words.
+
+### After his try on the cover (2026-12-22, branch `settings-look`)
+
+Noah, trying the menus on his iPhone Duo's cover: "Fail. Look is cluttered and looks worse than the old UI. When entering
+menus, text size shifts and it looks unnatural. Another issue is in sub menus the titles are close to the return to main
+settings button. Please fix! Also going backwards to main settings page doesnt remember your location from before when it
+should." Then, of the inner screen: "Settings is much closer than expected on the inner screen in landscape. Settings back
+button is still too close to the titles though." And: "Settings should change a little, I want Sound, Camera and Microphone
+grouped please, leaving the other section as Files and Photos".
+
+- **The groups.** "Sound and Microphone" and "Files, Photos and Camera" are now "Sound, Camera and Microphone" and "Files and
+  Photos": Share Camera, with its Front or Back, moved to the first. Its rows go in the order its name says them: Send Audio
+  with Mute (the Mac's, for every device), then This iPhone's Share Camera and Share Microphone, which need nothing of each
+  other. The menus' order stays; Recording's footnote names the new menu, and the check holds it to the menu's name.
+- **The place.** A menu opening threw the first screen away and going back made a new one, at its top. Now it stays under
+  the page (`SettingsPager`), so back, by the button, the swipe, ⌘[ or VoiceOver, finds it exactly as it was. Laid out
+  again (a turn, a fold), it goes back to the row it was left at, not to a distance (`SettingsPlace`): the menu it was
+  left by, where that stood, or the first row in view; so does an open page. Settings closed and opened again while this
+  device stays connected opens on its first screen where it was left; a new connection begins at its top (a default taken
+  for Noah).
+- **The name.** 2 pt under "‹ Settings", inside that button's own 44 pt tap area, on every screen; now the pane's margin,
+  16 pt (`SettingsPane.titleGap`, growing with the text), on a line of its own the column's whole width: "Sound, Camera and
+  Microphone", the longest, is 294 of the cover's 342 pt. Done moved up to the way back's line, where the first screen has
+  it.
+- **The text's size.** The type was the same on both screens; what changed were the lines' widths and the controls, while
+  the page slid. Each scroll view found its width by reaching into the safe area beside the pane, which is there only at
+  rest: on the cover, whose camera keeps 84 pt, a moving page's column was 84 pt narrower, so every line wrapped again as
+  it came to rest; and the controls are UIKit's, which SwiftUI grew into place with the slide's own animation (the Apps
+  list's fault of 2026-12-20). Now the pane takes the whole width once, outside what moves, every width inside is said, and
+  nothing inside a moving screen is animated. The same reach had put Touch and Trackpad's cards 13 pt beside every other
+  page's on the cover.
+- **The look** of the first screen is Noah's to pick (`SettingsLook`, one line): the test build's until then, and three others
+  behind DEBUG `-SillSettingsLook a|b|c`. `a`: the old page's one-line rows with the card's old footnote, nothing else. `b`:
+  those rows in four small cards, the four everyday controls in one card with one footnote that says only what matters for
+  what is chosen. `c`: the inner screen's look on every screen, each thing with as many lines of words as it has there: one
+  line under a menu's name, as many of its words as fit whole, one footnote under the card, one line under Full Screen. A
+  page looks the same in all of them. Their photos beside the old page's: handoff settings-look/mockups.
+- **One picture as it moves** (Noah, 2026-12-23, on the fixes test build: "The background loads in too slowly when accessing
+  Settings"). "Nothing inside a moving screen is animated" had a second effect: SwiftUI hands a laid-out move (`.move`,
+  padding) down to each view that draws, and those went to their end at the first frame. So, on every opening of Settings, the
+  words and cards stood over the stream at once and only the ground came up behind them in 0.35 s; closing, they went at once
+  and the ground after them; a menu's page did the same from the side. Now the pane, a page and the first screen under it move
+  as they are drawn (`MovedWhole`, a geometry effect the layout does not see): everything in them is laid out where it comes
+  to rest, the ground under the status bar and beside the camera too, and nothing is laid out again on the way.
+- **At the screen's rate** (Noah, 2026-12-23, with that on his iPhone Duo: "The settings menu looks low frame rate when it
+  appears and is in use to me on duo outer screen and inner screen. It should run at 120Hz for 120Hz displays"). An iPhone gives
+  an app that asks for nothing 60 refreshes a second, and SwiftUI asks for nothing: in the iOS 27.1 simulator's SwiftUICore an
+  animation has a frame interval only where its transaction carries one, which no public call sets
+  (`Transaction.animationFrameInterval` is Apple's own); without one the display link that runs it is given
+  `CAFrameRateRangeDefault`. The stream's clock asks only while the picture moves. So the pane, a page and going back moved at
+  60, and before `MovedWhole`, when the rows did not move at all, there was less to see it by. `MovedWhole` keeps nothing
+  flattened: a geometry effect is a transform, with no drawing group, snapshot or rasterized layer in it, during the move or
+  after. Now the screen is asked for its fastest rate while Settings moves or is used, and SwiftUI draws at each refresh of a
+  move; since the same day by the mechanism every animation of Sill's has (docs/full-rate-plan.md).
+- **Nothing drawn anew under it.** Each thing StreamClient publishes draws the whole stream screen and Settings again: the
+  second's figures, once a second, and every window's picture as it comes; each can be a late frame in what Settings is
+  moving. While Settings covers the screen (`StreamClient.underSettings`) the pictures wait and are shown once it has gone; a window list
+  publishes only what changed. The figures have an object of their own (`linkSecond`), which only what shows or counts them
+  follows: Settings' header, the reports to the Mac, Stats for Nerds.

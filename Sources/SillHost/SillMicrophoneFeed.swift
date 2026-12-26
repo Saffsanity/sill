@@ -9,9 +9,10 @@ import Foundation
 /// Mac's speakers never play it; a player node fed 48 kHz mono float buffers at the playout's sample times. With no
 /// feed (Sill Microphone not installed or not loaded) it plays nothing and says not ready.
 ///
-/// Every call is on `queue` (`sill.mic`), as MicrophoneReceiver makes them; the device watcher calls back there too,
-/// and so does the engine's configuration change, which (Sill Microphone removed, the Mac's sound restarted) stops
-/// the engine and reads the state again, so the receiver starts afresh with the next sound.
+/// Every call is on `queue` (`sill.mic`), as MicrophoneReceiver makes them; the device watcher calls back there too, and so
+/// does the engine's configuration change, which MicrophoneFeedPolicy answers: every new engine says one about its own
+/// move to the feed, and one that stopped itself is started again in place; only a feed that is gone (Sill Microphone
+/// removed, the Mac's sound restarted) or keeps stopping is said not to be ready.
 ///
 /// Only Sill.app has one (StreamCoordinator, `microphoneFeed`): the plug-in takes the feed only from Sill.app's
 /// bundle ID, so the CLI never says it takes microphones. Nothing here can be tried on a Mac without Sill Microphone
@@ -23,6 +24,12 @@ final class SillMicrophoneFeed: MicrophoneOutput {
     private(set) var appUses = false
     var onReady: ((Bool) -> Void)?
     var onApp: ((Bool) -> Void)?
+    var onRestart: (() -> Void)?
+    /// What Settings says of a sound that keeps stopping (MicrophoneSetup.Copy.restless); nil once it is over.
+    var onTrouble: ((String?) -> Void)?
+    private var changes = MicrophoneFeedPolicy()
+    /// The feed rests (MicrophoneFeedPolicy.rest): not ready whatever is there.
+    private var resting = false
     /// What Settings shows; read on any thread through `snapshot`.
     var onState: ((MicrophoneSetup.State) -> Void)?
     private(set) var state = MicrophoneSetup.State.unavailable
@@ -68,7 +75,7 @@ final class SillMicrophoneFeed: MicrophoneOutput {
             if running { teardown() }
             feed = r.feed
         }
-        let isReady = MicrophoneSetup.ready(r.state) && r.feed != nil
+        let isReady = !resting && MicrophoneSetup.ready(r.state) && r.feed != nil
         if isReady != ready { ready = isReady; onReady?(isReady) }
         if r.appUses != appUses { appUses = r.appUses; onApp?(r.appUses) }
     }
@@ -99,15 +106,11 @@ final class SillMicrophoneFeed: MicrophoneOutput {
         if let frames = SillMicrophoneDevice.bufferFrames(feed) { ioBuffer = Double(frames) / 48_000 }
         outputLatency = engine.outputNode.presentationLatency
         configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) {
-            [weak self] _ in
+            [weak self, weak engine] _ in
             guard let self else { return }
             self.queue.async {
-                // The device under it changed (removed, the sound server restarted): stop, and let the receiver
-                // start again once Sill Microphone is ready.
-                guard self.running else { return }
-                self.teardown()
-                if self.ready { self.ready = false; self.onReady?(false) }
-                self.reread()
+                guard let engine, self.engine === engine else { return }      // one that was torn down since
+                self.configurationChanged()
             }
         }
         self.engine = engine
@@ -117,6 +120,60 @@ final class SillMicrophoneFeed: MicrophoneOutput {
     }
 
     func stop() { teardown() }
+
+    /// The engine under Sill Microphone changed its configuration (MicrophoneFeedPolicy has why, and what follows).
+    private func configurationChanged() {
+        guard running, let engine, let player else { return }
+        let there = SillMicrophoneDevice.read(app: app)
+        act(on: changes.changed(engineRuns: engine.isRunning, feedThere: there.feed != nil && there.feed == feed, at: MicrophoneClock.now()), engine, player)
+    }
+
+    func stands() {
+        guard running, let engine, let player else { return }
+        act(on: changes.stood(at: MicrophoneClock.now()), engine, player)
+    }
+
+    private func act(on answer: MicrophoneFeedPolicy.Answer, _ engine: AVAudioEngine, _ player: AVAudioPlayerNode) {
+        switch answer {
+        case .keep:
+            break
+        case .restart:
+            player.stop()
+            engine.stop()
+            do {
+                try engine.start()
+            } catch {
+                print("Microphone: Sill Microphone’s sound stopped and did not start again: \(error.localizedDescription).")
+                rest(changes.startFailed())
+                return
+            }
+            player.play()
+            outputLatency = engine.outputNode.presentationLatency
+            onRestart?()
+        case .rest(let seconds):
+            rest(.rest(seconds))
+        case .gone:
+            // Removed, or the Mac's sound restarted: started again once Sill Microphone is there.
+            teardown()
+            if ready { ready = false; onReady?(false) }
+            reread()
+        }
+    }
+
+    private func rest(_ answer: MicrophoneFeedPolicy.Answer) {
+        guard case .rest(let seconds) = answer else { return }
+        print(MicrophoneFeedPolicy.restLine(seconds))
+        teardown()
+        resting = true
+        onTrouble?(MicrophoneSetup.Copy.restless)
+        if ready { ready = false; onReady?(false) }
+        queue.asyncAfter(deadline: .now() + seconds) { [weak self] in
+            guard let self else { return }
+            self.resting = false
+            self.onTrouble?(nil)
+            self.reread()
+        }
+    }
 
     private func teardown() {
         if let o = configObserver { NotificationCenter.default.removeObserver(o) }

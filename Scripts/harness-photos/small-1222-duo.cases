@@ -1,0 +1,52 @@
+# Noah's four small things of 2026-12-22 (docs/steps/2026-12-22-small-1222.md) on the agents' Duo (iOS 27.1).
+#   Scripts/harness-photos.sh Scripts/harness-photos/small-1222-duo.cases
+# Trackpad Speed's row: its three looks, on the inner display and the cover; the ends, the middle, large type.
+speed-title-inner   -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll speed -SillTrackpadSpeedLook title -Sill.trackpadSpeed 1.3
+speed-thumb-inner   -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll speed -SillTrackpadSpeedLook thumb -Sill.trackpadSpeed 1.3
+speed-ticks-inner   -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll speed -SillTrackpadSpeedLook ticks -Sill.trackpadSpeed 1.3
+speed-title-cover   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll speed -SillTrackpadSpeedLook title -Sill.trackpadSpeed 1.3
+speed-thumb-cover   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll speed -SillTrackpadSpeedLook thumb -Sill.trackpadSpeed 1.3
+speed-ticks-cover   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll speed -SillTrackpadSpeedLook ticks -Sill.trackpadSpeed 1.3
+speed-default       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll speed
+speed-slowest-word  -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll speed -Sill.trackpadSpeed slowest
+speed-fastest-word  -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll speed -Sill.trackpadSpeed fastest
+speed-large-type    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll speed -Sill.trackpadSpeed 1.3 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+# Stay Connected in the Background, never set: on, and its footnote.
+background-inner    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll background
+background-cover    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll background
+# The microphone in Stats for Nerds: three looks, the strip and the panel; the panel scrolled by its own height (an iPhone's).
+mic-bars-strip      -SillLayout 669x951 -SillHinge flat -SillStats compact -SillStatsMic 1 -SillStatsMicLook bars
+mic-bar-strip       -SillLayout 669x951 -SillHinge flat -SillStats compact -SillStatsMic 1 -SillStatsMicLook bar
+mic-wave-strip      -SillLayout 669x951 -SillHinge flat -SillStats compact -SillStatsMic 1 -SillStatsMicLook wave
+mic-bars-panel      -SillLayout 669x951 -SillHinge flat -SillStats full -SillStatsMic 1 -SillStatsMicLook bars
+mic-bar-panel       -SillLayout 669x951 -SillHinge flat -SillStats full -SillStatsMic 1 -SillStatsMicLook bar
+mic-wave-panel      -SillLayout 669x951 -SillHinge flat -SillStats full -SillStatsMic 1 -SillStatsMicLook wave
+mic-cover-strip     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillStats compact -SillStatsMic 1
+mic-off-strip       -SillLayout 669x951 -SillHinge flat -SillStats compact
+# The overlay's CPU, the figures changing once a second: without the microphone, then with each look.
+cpu-strip           -SillLayout 669x951 -SillHinge flat -SillStats compact -SillStatsTick 1 --cpu=20
+cpu-strip-bars      -SillLayout 669x951 -SillHinge flat -SillStats compact -SillStatsTick 1 -SillStatsMic 1 -SillStatsMicLook bars --cpu=20
+cpu-strip-wave      -SillLayout 669x951 -SillHinge flat -SillStats compact -SillStatsTick 1 -SillStatsMic 1 -SillStatsMicLook wave --cpu=20
+cpu-panel           -SillLayout 669x951 -SillHinge flat -SillStats full -SillStatsTick 1 --cpu=20
+cpu-panel-bars      -SillLayout 669x951 -SillHinge flat -SillStats full -SillStatsTick 1 -SillStatsMic 1 -SillStatsMicLook bars --cpu=20
+cpu-panel-bar       -SillLayout 669x951 -SillHinge flat -SillStats full -SillStatsTick 1 -SillStatsMic 1 -SillStatsMicLook bar --cpu=20
+cpu-panel-wave      -SillLayout 669x951 -SillHinge flat -SillStats full -SillStatsTick 1 -SillStatsMic 1 -SillStatsMicLook wave --cpu=20
+# Mac Battery at each level, on its battery and on power, and in Low Power Mode; iOS's own battery in the status bar at the
+# same level and state (--battery), so the two can be compared in one photo.
+battery-side-100          -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 100 --battery=100
+battery-side-21           -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 21 --battery=21
+battery-side-20           -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 20 --battery=20
+battery-side-10           -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 10 --battery=10
+battery-side-5            -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 5 --battery=5
+battery-side-100-power    -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 100,charging --battery=100,charged
+battery-side-21-power     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 21,charging --battery=21,charging
+battery-side-20-power     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 20,charging --battery=20,charging
+battery-side-10-power     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 10,charging --battery=10,charging
+battery-side-5-power      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 5,charging --battery=5,charging
+battery-side-57-lowpower  -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 57,lowpower
+battery-up-100-power      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 100,charging --battery=100,charged
+battery-up-21             -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 21 --battery=21
+battery-up-20             -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 20 --battery=20
+battery-up-10-power       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 10,charging --battery=10,charging
+battery-up-5              -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 5 --battery=5
+battery-up-20-lowpower    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 20,charging,lowpower

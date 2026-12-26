@@ -1,4 +1,7 @@
 # Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift.
 Sources/StreamProtocol/*.swift
 Sources/SillHost/CameraHostPolicy.swift
+Sources/SillHost/MediaBacklog.swift
 Sources/SillHost/CameraTestHook.swift
+Sources/SillHost/CameraWatch.swift
+flags: -package-name sill

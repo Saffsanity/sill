@@ -12,10 +12,13 @@ import StreamProtocol
 //   - A line break inside a multi-character `insertText`, `unmarkText` or `replace` (dictation's "new line"
 //     in a phrase, a voice keyboard's multi-line draft) goes out as `.softNewline` (⇧Return). It makes what
 //     came before it final (`TextComposition.fence`) exactly as a Return does: in Terminal, a password field
-//     or Spotlight ⇧Return acts as Return, so a correction that would reach back across it is refused and a
-//     line that ran is never typed or run a second time (the review's finding 2). In a chat box the cost is
-//     the one the switch off has today: such a correction (a capital, a full stop, a voice keyboard's polish
-//     of the whole draft) is not sent, and the lines before the break stay as first typed.
+//     or Spotlight ⇧Return acts as Return, so nothing ever reaches back across it and a line that ran is never
+//     typed or run a second time (the review's finding 2): the lines before the break stay as first typed.
+//   - An edit that would change those lines (a capital, a full stop, a voice keyboard's polish of the whole
+//     draft, and the end of every phrase Apple's dictation hears: it takes the phrase back whole and hands the
+//     finished text over) is typed from where they end, so each line arrives once (`DictatedLines`, which says
+//     what iOS sends; Noah, 2026-12-22: "repeated twice ABAB"). What it took back waits for the finished text
+//     (`takenBackAt`), at most `DictatedLines.wait`: the Mac gets the difference as one edit.
 //   - A Return the person presses on a hardware keyboard (`expectsHandReturn`, set as its press goes to the
 //     text system) goes at once as Return.
 //   - A Return on its own from the text system (the on-screen keyboard's, or a voice keyboard streaming
@@ -167,6 +170,10 @@ enum SoftNewlines {
         private(set) var openField: Int?
         private var openedTo: Int?
         private var openGeneration = 0
+        /// The phrase dictation is writing, and what of it the Mac has for good.
+        private var lines = DictatedLines()
+        /// When dictation took its phrase back, while the Mac still has it (`TextComposition.behind`).
+        private(set) var takenBackAt: Double?
 
         private struct Asked: Equatable {
             var generation: Int
@@ -177,6 +184,11 @@ enum SoftNewlines {
         }
 
         var hasPendingReturn: Bool { pendingReturnAt != nil }
+
+        /// When what waits here goes by itself (`flushPendingAsHard`): a Return on its own, or what dictation took back.
+        var due: Double? {
+            pendingReturnAt.map { $0 + SoftNewlines.coalesceWindow } ?? takenBackAt.map { $0 + DictatedLines.wait }
+        }
 
         /// Whether line breaks are open now: the Mac said they went to a chat box, and nothing since made what
         /// came before them final.
@@ -263,9 +275,68 @@ enum SoftNewlines {
         /// if it came inside the window and is a voice keyboard's next words, else they go as Return.
         private mutating func settle(before text: String, at now: Double,
                                      in composition: inout TextComposition) -> [Action] {
-            guard let armedAt = pendingReturnAt else { return [] }
+            let caughtUp = catchUp(in: &composition)
+            guard let armedAt = pendingReturnAt else { return caughtUp }
             let streamed = enabled && now - armedAt <= SoftNewlines.coalesceWindow && SoftNewlines.isStreamedFollowUp(text)
-            return release(soft: streamed, in: &composition)
+            return caughtUp + release(soft: streamed, in: &composition)
+        }
+
+        // MARK: A phrase dictation writes again (DictatedLines)
+
+        /// Whether an edit goes by `DictatedLines`: it would change lines the Mac has for good, or it takes a phrase
+        /// back with line breaks in it that are open (`isOpen`).
+        private func rewrites(_ range: NSRange, with text: String, taken: Int?, in composition: TextComposition) -> Bool {
+            guard composition.marked == nil else { return false }
+            if let refusal = composition.refusal(range, with: text, taken: taken) { return refusal == .final }
+            return isOpen(composition) && DictatedLines.isBlank(text) && range.location + range.length >= composition.length
+                && TextInputRules.carriesReturnOrTab(composition.text(from: range.location))
+        }
+
+        /// `text` over `range`, on lines the Mac has for good: the document is as the text system writes it, and the
+        /// Mac gets what follows those lines. A phrase taken back goes from the Mac with what replaces it.
+        private mutating func rewrite(_ range: NSRange, with text: String, in composition: inout TextComposition,
+                                      at now: Double) -> [Action] {
+            let open = isOpen(composition)
+            let (document, fence) = lines.rewriting(range, with: text, in: composition)
+            // Every place kept of this document may have moved: an answer still to come opens nothing.
+            asked = [:]
+            yes = [:]
+            composition.stand(document, fence: fence)
+            if open { openedTo = fence }
+            if lines.takenBack(in: composition) != nil {
+                takenBackAt = now
+                return []
+            }
+            return bringUpToDate(&composition)
+        }
+
+        /// What dictation took back goes from the Mac too: nothing came in its place.
+        private mutating func catchUp(in composition: inout TextComposition) -> [Action] {
+            guard takenBackAt != nil else { return [] }
+            return bringUpToDate(&composition)
+        }
+
+        /// The Mac is brought to the document (`TextComposition.catchUp`): across line breaks still open as one guarded
+        /// edit, which leaves them open; else as any edit.
+        private mutating func bringUpToDate(_ composition: inout TextComposition) -> [Action] {
+            takenBackAt = nil
+            if isOpen(composition), let field = openField, let to = openedTo {
+                let before = composition.afterFence
+                var next = composition
+                var backspaces = 0, typed = ""
+                for output in next.catchUp() {
+                    switch output {
+                    case .backspaces(let n): backspaces += n
+                    case .text(let t): typed += t
+                    }
+                }
+                if TextInputRules.carriesReturnOrTab(String(before.suffix(backspaces))) {
+                    composition = next
+                    composition.reopen(at: composition.fence, to: to)
+                    return [.guarded(field: field, backspaces: backspaces, text: typed)]
+                }
+            }
+            return typing(true, in: &composition) { $0.catchUp() }
         }
 
         mutating func insert(_ text: String, into composition: inout TextComposition, at now: Double) -> [Action] {
@@ -275,6 +346,12 @@ enum SoftNewlines {
                 let flushed = flushPendingAsHard(in: &composition)
                 return flushed + typing(false, in: &composition) { $0.insert(text) }
             }
+            if takenBackAt != nil, composition.selection == nil, DictatedLines.isBlank(text),
+               let from = lines.takenBack(in: composition) {
+                // The space iOS types before the finished text of the phrase it just took back.
+                return rewrite(composition.toEnd(from: from), with: composition.text(from: from) + text, in: &composition, at: now)
+            }
+            defer { lines.typed(text, in: composition) }
             let effective: String
             if composition.marked == nil, composition.selection == nil,
                !composition.retype.isEmpty, text.hasPrefix(composition.retype) {
@@ -309,12 +386,19 @@ enum SoftNewlines {
         mutating func insertDictated(_ text: String, into composition: inout TextComposition, at now: Double) -> [Action] {
             guard enabled else { return insert(text, into: &composition, at: now) }
             expectsHandReturn = false
+            defer { lines.ended() }
+            if composition.marked == nil, composition.selection == nil, let from = lines.takenBack(in: composition) {
+                // The finished text of the phrase dictation took back, or of one the Mac's caret was moved away from.
+                let whole = composition.text(from: from) + text
+                return rewrite(composition.toEnd(from: from), with: whole, in: &composition, at: now) + catchUp(in: &composition)
+            }
             let settled = settle(before: text, at: now, in: &composition)
             return settled + typing(true, in: &composition) { $0.insert(text) }
         }
 
         /// A correction: any Return held goes as Return first (no voice keyboard's stream corrects), then the
-        /// correction, refused by `TextComposition` where it would reach back across any line break sent.
+        /// correction; where it would reach back across any line break sent, only what follows those lines
+        /// (`rewrite`; with the switch off `TextComposition` refuses it whole).
         /// While line breaks are open (`isOpen`: the Mac said they went to a chat box), a correction that reaches
         /// back across them goes as one guarded edit (`Action.guarded`), which the Mac types only while that
         /// field has the keyboard, and they stay open; a correction after the last of them goes as any does.
@@ -322,6 +406,12 @@ enum SoftNewlines {
                               in composition: inout TextComposition, at now: Double) -> [Action] {
             expectsHandReturn = false
             let flushed = flushPendingAsHard(in: &composition)
+            if enabled, rewrites(range, with: text, taken: taken, in: composition) {
+                return flushed + rewrite(range, with: text, in: &composition, at: now)
+            }
+            if enabled, composition.refusal(range, with: text, taken: taken) == nil {
+                if range.location + range.length >= composition.length { lines.written(from: range.location, in: composition) } else { lines.ended() }
+            }
             if enabled, asks, isOpen(composition), let field = openField, let to = openedTo,
                let closed = TextInputRules.endOfReturnOrTab(in: composition.sent), closed > to,
                composition.refusal(range, with: text, taken: taken) == nil,
@@ -352,6 +442,7 @@ enum SoftNewlines {
             if let text, !text.isEmpty {
                 expectsHandReturn = false
                 prefix = settle(before: text, at: now, in: &composition)
+                lines.ended()
             }
             return prefix + SoftNewlines.actions(for: composition.setMarked(text, selected: selected), soft: false)
         }
@@ -371,6 +462,7 @@ enum SoftNewlines {
         mutating func deleteBackward(in composition: inout TextComposition) -> [Action] {
             expectsHandReturn = false
             let flushed = flushPendingAsHard(in: &composition)
+            lines.ended()
             return flushed + SoftNewlines.actions(for: composition.deleteBackward(), soft: false)
         }
 
@@ -385,12 +477,16 @@ enum SoftNewlines {
             let flushed = flushPendingAsHard(in: &composition)
             let soft = shouldSoftenMarked(in: composition)
             let committed = SoftNewlines.actions(for: composition.unmark(), soft: soft)
+            // Of a phrase still being dictated the finished text is to come: what the Mac has of it is not typed again.
+            let phrase = enabled ? lines.phraseOnMac(in: composition) : nil
             _ = composition.forget()
+            lines = DictatedLines(left: phrase, generation: composition.generation)
             return flushed + committed
         }
 
+        /// Everything that waits here goes: what dictation took back, and a Return on its own as Return.
         mutating func flushPendingAsHard(in composition: inout TextComposition) -> [Action] {
-            release(soft: false, in: &composition)
+            catchUp(in: &composition) + release(soft: false, in: &composition)
         }
     }
 }

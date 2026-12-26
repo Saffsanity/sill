@@ -84,7 +84,7 @@ struct DuoPosture: Equatable {
 
     /// Where the fold lies across a screen of `size`, in the way or not (open flat iOS reports it inactive), clipped to the
     /// screen; nil off the inner display (the cover, no hinge) and where none is reported. Only the keyboard's rule reads it
-    /// (`keyboardFold`): every layout goes by `info(in:)`.
+    /// (DuoPane.reportsLaptopPage): every layout goes by `info(in:)`.
     func foldBand(in size: CGSize) -> CGRect? {
         guard onInnerDisplay, let fold else { return nil }
         let onScreen = fold.intersection(CGRect(origin: .zero, size: size))
@@ -259,7 +259,8 @@ extension DuoPosture {
 
     /// Where the glass begins, in the screen's space; nil while no keyboard is up (`reported`, the top UIKit
     /// reports, nil or at or below the foot).
-    /// - Open flat (`laptop` false) UIKit reports every keyboard as itself, live: its top.
+    /// - Open flat (`laptop` false) UIKit reports every keyboard as itself, live: its top (but the laptop pose's page
+    ///   after a bend: DuoPane.glass, which every caller goes through).
     /// - In the laptop pose UIKit reports every keyboard as the whole lower page, (0, 455.5, 669×495.5) on
     ///   the Duo, whatever it draws at the foot (the English keyboard from 555, the emoji and Chinese
     ///   (Pinyin) ones from 506; the iOS 27.1 simulator), and the begin frame of a switch's report is UIKit's
@@ -484,30 +485,6 @@ extension DuoPosture {
     static let keyboardToggleSize: CGFloat = 44
     static let keyboardToggleInset: CGFloat = 8
 
-    /// The fold the keyboard's stand-in goes by on the inner display upright (`fold`, what the layouts read; `band`, where
-    /// the fold lies in the way or not, `foldBand`; `reportedTop`, the top of the keyboard UIKit reports, nil while none is
-    /// up): the fold across in the way as soon as UIKit reports its laptop page, which begins at the fold's top edge
-    /// (455.5 on the Duo), though the layouts still read it flat. On Noah's Duo (2026-12-20, laptop pose, the Virtual
-    /// Desktop) the picture's pane went from the picture's shape (396 pt) to the fold's (439) as the keyboard came: the
-    /// fold read flat until then, and the flat rule took the page's top for the glass and put the key row, or the toggle,
-    /// on the upper page over the picture until the fold read in the way. With this the key row goes where the laptop pose
-    /// puts it, under the fold, and stays there when the fold reads in the way (keys flashed over the picture, Noah: "keys
-    /// flash above streamed picture"). Anything else (a fold in the way already, none, a keyboard that begins elsewhere, a
-    /// fold down the screen): `fold` as it is.
-    static func keyboardFold(_ fold: FoldInfo, band: CGRect?, reportedTop: CGFloat?) -> FoldInfo {
-        guard case .known(nil) = fold, let band, band.width > band.height, let reportedTop,
-              abs(reportedTop - band.minY) <= 1 else { return fold }
-        return .known(band)
-    }
-
-    /// Where the controls begin for the keyboard's stand-in: under the fold's band while the keyboard's fold is across
-    /// (`keyboardFold`), never above `controlsTop` (the split's, at the fold in the laptop pose, the picture's pane's foot
-    /// open flat).
-    static func keyboardControlsTop(_ keyboardFold: FoldInfo, controlsTop: CGFloat) -> CGFloat {
-        guard let band = keyboardFold.horizontalBand else { return controlsTop }
-        return max(controlsTop, band.maxY.rounded(.up))
-    }
-
     /// What stands in for the window bar and the key row while the person's software keyboard covers them.
     struct KeyboardStandIn: Equatable {
         /// The key row alone, its caps in the screen's space; nil where it would not be in view.
@@ -626,17 +603,46 @@ extension DuoPosture {
 
     /// Whether a landscape bar's row, `width` wide less its side padding, holds `buttons` buttons `buttonWidth` wide with
     /// `gap` between every two of its parts (the strip one of them) and still one whole thumbnail `thumbWidth` wide (the
-    /// strip pads its thumbnails 8 pt at each end). Narrower, the bar would push its last buttons off the window
-    /// (MacMenuButton.fits, which leaves Menus out then).
+    /// strip pads its thumbnails 8 pt at each end). Narrower, the thumbnails give way (`barRoom`).
     static func barHolds(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> Bool {
         width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16
+    }
+
+    /// What a bar's row gives each part: every button's width, the gap between two parts, the thumbnails' width; nil: none.
+    struct BarRoom: Equatable {
+        let buttonWidth: CGFloat
+        let gap: CGFloat
+        let strip: CGFloat?
+    }
+
+    /// In a row too narrow for its usual sizes: the gap, the narrowest button (Settings, its longest word but Keyboard, is 44.5 pt),
+    /// and the narrowest strip worth having, a touch target's.
+    static let tightGap: CGFloat = 8
+    static let leastBarButton: CGFloat = 52
+    static let leastStrip: CGFloat = 44
+
+    /// A bar's row `width` wide less its side padding, with every one of its `buttons`, Menus among them while the Mac sends
+    /// menus: as they are where it holds them and a whole thumbnail (`barHolds`: the iPhone Duo in every pose, a whole iPad).
+    /// Narrower (an iPad's narrow window) no button goes: the gaps close to `tightGap`, the buttons get narrower to keep one
+    /// thumbnail whole, to `leastBarButton` at the least, then the strip shows a part of one, and under `leastStrip` none: the
+    /// buttons share the row, and windows come from Apps and the Mac's Window menu.
+    static func barRoom(width: CGFloat, buttons: Int, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> BarRoom {
+        let n = CGFloat(max(1, buttons))
+        if barHolds(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
+            return BarRoom(buttonWidth: buttonWidth, gap: gap, strip: width - n * (buttonWidth + gap))
+        }
+        let close = min(gap, tightGap)
+        let button = min(buttonWidth, max(leastBarButton, (width - thumbWidth - 16) / n - close))
+        let strip = width - n * (button + close)
+        guard strip < leastStrip else { return BarRoom(buttonWidth: button, gap: close, strip: strip) }
+        return BarRoom(buttonWidth: max(0, (width - (n - 1) * close) / n), gap: close, strip: nil)
     }
 
     /// The landscape bar's buttons besides Menus and Spotlight: Apps, Aa, Keyboard, Desktop and Settings.
     static let barButtons = 5
 
     /// Where a layout on its side offers Spotlight on the Mac (issue #549: iPadOS and iOS keep ⌘Space from a hardware
-    /// keyboard; upright, the key row's last cap is Spotlight): only while the Desktop streams, as upright (its panel is a
+    /// keyboard; upright, the key row has Spotlight, before Keyboard): only while the Desktop streams, as upright (its panel is a
     /// Mac window of its own, in the picture only on the Desktop).
     enum SpotlightPlace: String, Equatable {
         /// Nowhere: something else streams, or there is no room for it.
@@ -657,15 +663,18 @@ extension DuoPosture {
     /// - Else, while the Mac sends menus and the bar holds Menus, the first item of the Menus pull-down: the Duo's cover
     ///   sideways, where Menus or the last thumbnail would go.
     /// - Else nowhere: nothing streams but the Desktop, or the bar has no room for either.
-    static func spotlightPlace(desktop: Bool, menus: Bool, width: CGFloat, fold: FoldInfo, padding: CGFloat, gap: CGFloat,
+    ///
+    /// `textSize`: the bar has Aa (AaButton: with Hide Aa When It Can’t Be Used on it has none over the Desktop, and
+    /// Spotlight may take its room, on the Duo's cover sideways too).
+    static func spotlightPlace(desktop: Bool, menus: Bool, textSize: Bool = true, width: CGFloat, fold: FoldInfo, padding: CGFloat, gap: CGFloat,
                                buttonWidth: CGFloat, compactButtonWidth: CGFloat, thumbWidth: CGFloat) -> SpotlightPlace {
         guard desktop else { return .none }
         let row = width - 2 * padding
-        let others = barButtons + (menus ? 1 : 0)
+        let others = barButtons + (menus ? 1 : 0) - (textSize ? 0 : 1)
         // The book pose's right group: Menus (counted whether or not it shows), Aa, Keyboard, Desktop and Settings, and
-        // Spotlight, in Menus' room while it does not show, else beside it.
+        // Spotlight, in Menus' room while it does not show, or in Aa's while the bar has none, else beside them.
         let group = bookBar(width: width, fold: fold, padding: padding, gap: gap, buttonWidth: buttonWidth,
-                            compactButtonWidth: compactButtonWidth, buttons: menus ? 6 : 5)
+                            compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)
         if group.clears, barHolds(width: row, buttons: others + 1, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth) {
             return .bar
         }
@@ -782,6 +791,19 @@ extension DuoPosture {
         if word == "column" { return [lens, CGRect(x: 382, y: 0, width: 84, height: 678)] }
         if let bottom = word.flatMap({ Double($0) }) { return [lens, CGRect(x: 382, y: 0, width: 84, height: CGFloat(bottom))] }
         return [lens, CGRect(x: 384, y: 0, width: 82, height: 84)]
+    }
+
+    /// The inner display's camera as the real iPhone Duo reports it on iOS 27.3, a reserved region of kind occlusion, inactive
+    /// while nothing uses the camera (DEBUG consoles of 2026-12-20 to 22): (658.6, 22.4, 62×39.5) on its side and
+    /// (22.4, 230.4, 39.5×62) upright, the same place turned; exactly the black pill iOS draws there while the camera runs
+    /// (658.6 to 720.6 by 22.5 to 62 on Noah's screenshot of 2026-12-23). The iOS 27.1 simulator's is another: (677.3, 21,
+    /// 58×37). Nil at any other size. Only the harness uses it.
+    static func standInCamera(_ size: CGSize) -> CGRect? {
+        switch (size.width, size.height) {
+        case (951, 669): return CGRect(x: 658.6, y: 22.4, width: 62, height: 39.5)
+        case (669, 951): return CGRect(x: 22.4, y: 230.4, width: 39.5, height: 62)
+        default: return nil
+        }
     }
 
     /// The safe area (top, leading, bottom, trailing) each of the Duo's displays gives Sill, as the

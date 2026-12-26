@@ -529,9 +529,9 @@ do {
 // MARK: TouchMode (issue #178: Direct Touch, or the whole picture as the Mac's trackpad)
 
 check(TouchMode.defaultsKey == "Sill.touchMode", "TouchMode defaults key")
-check(TouchMode.allCases == [.direct, .trackpad], "TouchMode cases")
+check(TouchMode.allCases == [.native, .direct, .trackpad], "TouchMode cases, Native Touch first (its rules: Tests/checks/native-touch)")
 check(TouchMode.direct.rawValue == "direct" && TouchMode.trackpad.rawValue == "trackpad", "what Sill.touchMode holds (`-Sill.touchMode trackpad`)")
-check(TouchMode.direct.title == "Direct Touch" && TouchMode.trackpad.title == "Trackpad", "TouchMode titles")
+check(TouchMode.native.title == "Native Touch" && TouchMode.direct.title == "Direct Touch" && TouchMode.trackpad.title == "Trackpad", "TouchMode titles")
 check(TouchMode.stored(nil) == .direct && TouchMode.stored("unknown") == .direct && TouchMode.stored("") == .direct
       && TouchMode.stored("Trackpad") == .direct && TouchMode.stored("direct") == .direct && TouchMode.stored("trackpad") == .trackpad,
       "TouchMode.stored: Trackpad only for \"trackpad\"; nothing, or anything else, is Direct Touch")
@@ -584,6 +584,14 @@ check(TouchMode.taker(.pointerClick) == .picture && TouchMode.taker(.scroll) == 
 // then, each keeping its value, its footnote saying why.
 check(TouchMode.directTouchRowsAct(.direct) && !TouchMode.directTouchRowsAct(.trackpad),
       "Hold, Then Drag and Follow the Pointer act in Direct Touch alone")
+check(!TouchMode.directTouchRowsAct(.native), "nor in Native Touch, where the Mac decides what a touch does and a pinch is its")
+check(TouchMode.holdThenDragNote(.direct, mac: "Studio") == nil && TouchMode.holdThenDragNote(.trackpad, mac: "Studio") == TouchMode.holdThenDragInTrackpadMode
+      && TouchMode.holdThenDragNote(.native, mac: "Studio") == "In Native Touch, Studio decides what a touch does.", "Hold, Then Drag says why in each mode it does not act in")
+check(TouchMode.followPointerNote(.direct) == nil && TouchMode.followPointerNote(.trackpad) == TouchMode.followPointerInTrackpadMode
+      && TouchMode.followPointerNote(.native) == "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow.", "and Follow the Pointer")
+check(TouchMode.footnote(mac: "Studio", device: "iPhone", native: true)
+      == "Native Touch: apps on Studio feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. "
+      + TouchMode.footnote(mac: "Studio", device: "iPhone"), "with a Mac that has native touch, its sentence comes first; with any other the words are what they were")
 check(TouchMode.allCases.allSatisfy { TouchMode.directTouchRowsAct($0) == (TouchMode.taker(.finger) == .picture || $0 == .direct) },
       "they act exactly where a finger on the picture is the picture's own")
 check(TouchMode.directTouchRowsAct(TouchMode.stored(nil)) && TouchMode.directTouchRowsAct(TouchMode.stored("Trackpad"))
@@ -600,55 +608,99 @@ check(TouchMode.footnote(mac: "Mac mini", device: "iPhone").contains("In Trackpa
 
 // MARK: Trackpad Speed (issues #86 and #428; PR #172): how far the pointer moves for a stroke on the pad
 
+// A slider in tenths from 0.5× to 1.8× with 1.0× in its middle since 2026-12-22 (Noah), five steps before.
+let speeds = TrackpadSpeed.range.map { TrackpadSpeed(tenths: $0) }
 check(TrackpadSpeed.defaultsKey == "Sill.trackpadSpeed", "Trackpad Speed's key")
-check(TrackpadSpeed.allCases == [.slowest, .slow, .normal, .fast, .fastest]
-      && TrackpadSpeed.allCases.map(\.rawValue) == ["slowest", "slow", "normal", "fast", "fastest"],
-      "five speeds, slowest first, and what Sill.trackpadSpeed holds for each (`-Sill.trackpadSpeed slow`)")
-check(TrackpadSpeed.standard == .normal && TrackpadSpeed.stored(nil) == .normal && TrackpadSpeed.stored("") == .normal
-      && TrackpadSpeed.stored("turbo") == .normal && TrackpadSpeed.stored("Slow") == .normal,
-      "a device that never chose, or holds a stray value, moves at Normal")
-check(TrackpadSpeed.allCases.allSatisfy { TrackpadSpeed.stored($0.rawValue) == $0 }, "each speed read back as stored")
-check(TrackpadSpeed.allCases.map(\.title) == ["Slowest", "Slow", "Normal", "Fast", "Fastest"] && TrackpadSpeed.rowTitle == "Trackpad Speed",
-      "the picker's words")
-// Normal is the pad's constant before the setting, TrackpadSurface.travel = 1.25, bit for bit.
-check(TrackpadSpeed.normal.travel == 1.25, "Normal: 1.25 frames for a stroke across the pad, as before")
-check(TrackpadSpeed.allCases.map(\.travel) == [0.625, 0.9375, 1.25, 1.75, 2.25],
-      "the travels: ½×, ¾×, 1×, 1.4× and 1.8× of Normal's")
-check(zip(TrackpadSpeed.allCases, TrackpadSpeed.allCases.dropFirst()).allSatisfy { $0.travel < $1.travel }, "each step faster than the one before")
+check(TrackpadSpeed.range == 5...18 && speeds.count == 14 && TrackpadSpeed.standard.tenths == 10, "0.5× to 1.8× in tenths, 1.0× unless changed")
+check(TrackpadSpeed(tenths: 4).tenths == 5 && TrackpadSpeed(tenths: 99).tenths == 18 && TrackpadSpeed(tenths: -3).tenths == 5, "kept in the range")
 
-// The step: Normal's is the formula TrackpadSurface.moveCursor had, bit for bit, over 5,000 random moves and pads.
+// Stored.
+check(TrackpadSpeed.stored(nil) == .standard && TrackpadSpeed.stored("") == .standard && TrackpadSpeed.stored("turbo") == .standard
+      && TrackpadSpeed.stored("Slow") == .standard && TrackpadSpeed.stored("nan") == .standard && TrackpadSpeed.stored("inf") == .standard,
+      "a device that never chose, or holds a stray value, moves at 1.0×")
+check(speeds.allSatisfy { TrackpadSpeed.stored($0.raw) == $0 }, "each speed read back as stored")
+check(speeds.map(\.raw) == ["0.5", "0.6", "0.7", "0.8", "0.9", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"], "what is stored")
+check(TrackpadSpeed.stored("1.34").tenths == 13 && TrackpadSpeed.stored("1.35").tenths == 14 && TrackpadSpeed.stored("1").tenths == 10
+      && TrackpadSpeed.stored("0.1").tenths == 5 && TrackpadSpeed.stored("1e300").tenths == 18 && TrackpadSpeed.stored("-2").tenths == 5,
+      "a number off the grid to its nearest tenth, one outside the range to its end")
+// The five steps' words, as the test builds before the slider stored them, each at its place.
+let words: [(String, Int, CGFloat)] = [("slowest", 5, 0.625), ("slow", 8, 0.9375), ("normal", 10, 1.25), ("fast", 14, 1.75), ("fastest", 18, 2.25)]
+for (word, tenths, was) in words {
+    let now = TrackpadSpeed.stored(word)
+    check(now.tenths == tenths, "a stored \(word) stands at \(now.label)")
+    check(abs(now.travel - was) < (word == "slow" ? 0.07 : 1e-12), "\(word) moves as it did (Slow, ¾×, to the nearest tenth)")
+}
+check(TrackpadSpeed.steps.count == words.count, "no other word")
+// What a test build with the five steps makes of a number: its rule for a word it does not know, Normal.
+let before = ["slowest", "slow", "normal", "fast", "fastest"]
+check(speeds.allSatisfy { !before.contains($0.raw) }, "a number is no step's word: that build moves at Normal")
+
+// The slider.
+check(speeds.first!.position == 0 && TrackpadSpeed.standard.position == 0.5 && speeds.last!.position == 1, "the ends at the ends, 1.0× in the middle")
+check(zip(speeds, speeds.dropFirst()).allSatisfy { $0.position < $1.position }, "faster is further along")
+check(speeds.allSatisfy { TrackpadSpeed(position: $0.position) == $0 }, "every speed at its place reads as itself")
+check(abs(speeds[1].position - 0.1) < 1e-12 && abs(speeds[6].position - 0.5625) < 1e-12, "each half even: 0.6× a tenth along, 1.1× a sixteenth past the middle")
+do {
+    var last = 0, monotonic = true, detent = true, near = true
+    for i in 0...10_000 {
+        let p = Double(i) / 10_000, s = TrackpadSpeed(position: p)
+        if s.tenths < last { monotonic = false }
+        last = s.tenths
+        if (0.4601...0.5399).contains(p) && s != .standard { detent = false }
+        if !(0.4599...0.5401).contains(p), let best = speeds.map({ abs($0.position - p) }).min(), abs(s.position - p) > best + 1e-9 { near = false }
+    }
+    check(monotonic, "sliding on never goes back")
+    check(detent, "1.0× for anything within 0.04 of the middle")
+    check(near, "elsewhere the nearest tenth")
+}
+check(TrackpadSpeed(position: 0.545).tenths == 11 && TrackpadSpeed(position: 0.455).tenths == 10 && TrackpadSpeed(position: 0.445).tenths == 9, "just past it, the tenths beside")
+check(TrackpadSpeed(position: -1).tenths == 5 && TrackpadSpeed(position: 7).tenths == 18 && TrackpadSpeed(position: .nan) == .standard, "a place off the slider")
+check(TrackpadSpeed.standard.stepped(up: true).tenths == 11 && TrackpadSpeed.standard.stepped(up: false).tenths == 9
+      && speeds.last!.stepped(up: true) == speeds.last! && speeds.first!.stepped(up: false) == speeds.first!, "VoiceOver's tenth, no further than the ends")
+for a in speeds { for b in speeds {
+    let expected = a.tenths != 10 && (b.tenths == 10 || (a.tenths < 10) != (b.tenths < 10))
+    check(TrackpadSpeed.felt(from: a, to: b) == expected, "felt from \(a.label) to \(b.label): \(expected)")
+} }
+check(speeds.map(\.label).first == "0.5×" && TrackpadSpeed.standard.label == "1.0×" && TrackpadSpeed(tenths: 13).spoken == "1.3 times"
+      && TrackpadSpeed.rowTitle == "Trackpad Speed" && TrackpadSpeed.reset == "Reset", "the row's words")
+
+// 1.0× is the pad's constant before the setting, TrackpadSurface.travel = 1.25, bit for bit.
+check(TrackpadSpeed.standard.travel == 1.25, "1.0×: 1.25 frames for a stroke across the pad, as before")
+check(speeds.allSatisfy { abs($0.travel - 1.25 * CGFloat($0.tenths) / 10) < 1e-12 }, "each its multiple of it")
+
+// The step: 1.0×'s is the formula TrackpadSurface.moveCursor had, bit for bit, over 5,000 random moves and pads.
 do {
     var rng = SystemRandomNumberGenerator()
     var same = true, linear = true, even = true, scaled = true
     for _ in 0..<5_000 {
         let dx = CGFloat.random(in: -40...40, using: &rng), dy = CGFloat.random(in: -40...40, using: &rng)
         let w = CGFloat.random(in: 100...1400, using: &rng), h = CGFloat.random(in: 80...2400, using: &rng)
-        let n = TrackpadSpeed.normal.step(dx: dx, dy: dy, width: w, ySpan: h)
+        let n = TrackpadSpeed.standard.step(dx: dx, dy: dy, width: w, ySpan: h)
         if n != CGPoint(x: dx / w * 1.25, y: dy / h * 1.25) { same = false }
-        for s in TrackpadSpeed.allCases {
+        for s in speeds {
             let one = s.step(dx: dx, dy: dy, width: w, ySpan: h)
             let two = s.step(dx: 2 * dx, dy: 2 * dy, width: w, ySpan: h)
             // No acceleration: twice the finger's travel is twice the pointer's, whatever its speed.
             if abs(two.x - 2 * one.x) > 1e-9 || abs(two.y - 2 * one.y) > 1e-9 { linear = false }
-            // Across and down alike: the speed scales both by its travel over Normal's.
-            let k = s.travel / 1.25
+            // Across and down alike: the speed scales both by its multiple.
+            let k = CGFloat(s.tenths) / 10
             if abs(one.x - n.x * k) > 1e-9 || abs(one.y - n.y * k) > 1e-9 { scaled = false }
-            if s != .normal, (dx != 0 && one.x == n.x) || (dy != 0 && one.y == n.y) { even = false }
+            if s != .standard, (dx != 0 && one.x == n.x) || (dy != 0 && one.y == n.y) { even = false }
         }
     }
-    check(same, "Normal's step: the finger's travel ÷ the pad's width (and ÷ its span down) × 1.25, as before the setting")
+    check(same, "1.0×'s step: the finger's travel ÷ the pad's width (and ÷ its span down) × 1.25, as before the setting")
     check(linear, "every speed linear: no acceleration, as before")
-    check(scaled, "every speed scales a stroke across and down by the same factor, its travel ÷ Normal's")
-    check(even, "every speed but Normal moves the pointer a different distance from Normal's")
+    check(scaled, "every speed scales a stroke across and down by its multiple")
+    check(even, "every speed but 1.0× moves the pointer a different distance from it")
 }
-check(TrackpadSpeed.slowest.step(dx: 100, dy: 0, width: 400, ySpan: 300) == CGPoint(x: 0.15625, y: 0)
-      && TrackpadSpeed.fastest.step(dx: 0, dy: -150, width: 400, ySpan: 300) == CGPoint(x: 0, y: -1.125),
-      "a quarter stroke across at Slowest is 0.156 of the frame; half a span up at Fastest 1.125 of it (the edge stops it)")
+check(speeds.first!.step(dx: 100, dy: 0, width: 400, ySpan: 300) == CGPoint(x: 0.15625, y: 0)
+      && speeds.last!.step(dx: 0, dy: -150, width: 400, ySpan: 300) == CGPoint(x: 0, y: -1.125),
+      "a quarter stroke across at 0.5× is 0.156 of the frame; half a span up at 1.8× 1.125 of it (the edge stops it)")
 // The span is the layout's: down a pad 300 pt wide, a portrait monitor's span (#538, PhonePortraitLayout.tallPictureSpan)
 // stretches the stroke down, and Trackpad Speed scales that the same as across.
-check(TrackpadSpeed.slow.step(dx: 300, dy: 300 * 3840 / 2160, width: 300, ySpan: 300 * 3840 / 2160) == CGPoint(x: 0.9375, y: 0.9375),
+check(TrackpadSpeed(tenths: 8).step(dx: 300, dy: 300 * 3840 / 2160, width: 300, ySpan: 300 * 3840 / 2160) == CGPoint(x: 1, y: 1),
       "a picture taller than wide: a stroke of the pad's width across and of its span down move the pointer alike")
-check(TrackpadSpeed.allCases.allSatisfy {
+check(speeds.allSatisfy {
           $0.step(dx: 10, dy: 10, width: 0, ySpan: 300) == .zero && $0.step(dx: 10, dy: 10, width: 300, ySpan: 0) == .zero
               && $0.step(dx: 10, dy: 10, width: -1, ySpan: 300) == .zero
       }, "a pad with no size moves nothing")

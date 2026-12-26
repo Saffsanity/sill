@@ -12,6 +12,7 @@ LAUNCH = "            case .launchApp: return .launch\n"
 WOKE = "if look.wasAsleep, !asleepNow, look.wakesBefore == wakesSaid {"
 MINUTE = "if let last = lastLineAt, now >= last, now - last < DisplayWake.declaredLineInterval { return nil }"
 MUTANTS = {
+    "M0 a connection test taken for a person": (LAUNCH, LAUNCH + "            case .connectionTest: return .input\n"),
     # The interval
     "M1 the connect held off like the rest": (HELD, "if let last = lastDeclared, now >= last, now - last < Self.interval {"),
     "M2 the interval 10 s": ("static let interval: TimeInterval = 5", "static let interval: TimeInterval = 10"),
@@ -42,6 +43,8 @@ MUTANTS = {
     "M24 an Apple Pencil does not count": ("                return input == nil ? nil : .input\n", "                return nil\n"),
     "M24e an Apple Pencil's leave counts (the device sends one by itself)": ("                return input == nil ? nil : .input\n", "                return .input\n"),
     "M25 the cursor's kind counts (only a host sends it)": (LAUNCH, "            case .cursorKind: return .input\n" + LAUNCH),
+    "M25b the Apps list's ask for dates counts (kind 63)": (LAUNCH, "            case .appDates: return .input\n" + LAUNCH),
+    "M25c what a device takes now counts (kind 65)": (LAUNCH, "            case .deviceTakes: return .input\n" + LAUNCH),
     "M22 every other kind counts": ("            default: return nil", "            default: return .input"),
     "M23 input that does not decode counts": ("guard let input else { return nil }", "guard let input else { return .input }"),
     "M24 a gesture said as a menu item": ("            case .gesture: return .gesture\n", "            case .gesture: return .menuItem\n"),

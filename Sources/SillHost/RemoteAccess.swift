@@ -92,6 +92,8 @@ package final class RemoteAccess {
     private var homeUnavailable: String?
     private var announcedHomeDoor = false
     private var reachability: Reachability?
+    /// This Mac's Ethernet beside its Wi-Fi, as the Bonjour record says it (EthernetOffer).
+    private var ethernet: EthernetWatch?
     private var reach: Reachability.Snapshot?
     private var router: RouterAddress?
     private var routerInterface: String?
@@ -121,6 +123,8 @@ package final class RemoteAccess {
     private var requestKey: Data?
     private var requestExpiry: Task<Void, Never>?
     private var olderDeviceAt: Date?
+    /// The doors at which devices' connections stall one after another now (StallRun).
+    private var stalling: Set<DoorPolicy.Door> = []
 
     /// The app shows its pairing window; the CLI prints the link and the code.
     package var onPairingOffer: ((PairingOffer) -> Void)?
@@ -200,8 +204,22 @@ package final class RemoteAccess {
         askLimits = AskLimits(seconds: AskLimits.testSeconds(testHost: testHost, environment: ProcessInfo.processInfo.environment))
         guard let identity else { publish(); return }
         let tls = homeTLS, box = trust, version = advertisedVersion
-        server.txtRecord = {
-            identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil, version: version)
+        // This Mac's Ethernet, while it has it beside its Wi-Fi (EthernetOffer): said to the paired devices in the record,
+        // with the port the listener has by then, and again at every change.
+        let ethernet = EthernetWatch(onChange: { [weak server] offer in server?.ethernetChanged(EthernetOffer.line(offer)) })
+        server.txtRecord = { [weak server] in
+            identity.txtRecord(homeDoor: tls ? HomeDoorTXT.value(requirePairing: box.snapshot.requirePairing) : nil, version: version,
+                               ethernet: ethernet.said.flatMap { said in server?.port.map { EthernetTXT.Place(address: said.address, port: $0, link: said.link) } })
+        }
+        server.recordNamesPort = { ethernet.said != nil }
+        self.ethernet = ethernet
+        if testHost {
+            if let script = ProcessInfo.processInfo.environment["SILL_TEST_ETHERNET"].flatMap(EthernetOffer.testScript) {
+                server.testEthernet = { ethernet.said?.address }
+                ethernet.start(script: script)
+            }
+        } else {
+            ethernet.start(script: nil)
         }
         let door = RemoteServer(server: server, identity: identity, trust: trust)
         door.onListener = { [weak self] state in Task { @MainActor in self?.listenerChanged(state) } }
@@ -212,10 +230,12 @@ package final class RemoteAccess {
             }
         }
         door.onPairAttempt = judgeHere
+        door.onStalls = { [weak self] on in Task { @MainActor in self?.stallsChanged(.remote, on) } }
         self.door = door
         if let home = server.homeDoor {
             home.onPairAttempt = judgeHere
             home.onOlderSill = { [weak self] in Task { @MainActor in self?.olderDeviceSeen() } }
+            home.onStalls = { [weak self] on in Task { @MainActor in self?.stallsChanged(.home, on) } }
         }
         publishTrust()
         publish()
@@ -533,6 +553,8 @@ package final class RemoteAccess {
     var onNamesChanged: (() -> Void)?
     /// When each key's record was last written for a name it heard, and the write waiting (DeviceNames.writeDelay).
     private var nameWrites: [String: Double] = [:]
+    /// When each key's last change of name counted (DeviceNames.hearsChange).
+    private var nameHeard: [String: Double] = [:]
     private var nameWritePending: Set<String> = []
 
     /// A paired device named itself `own` (nil: none) in its hello or stats, `modelID` its hardware identifier:
@@ -544,6 +566,11 @@ package final class RemoteAccess {
         let next = DeviceNames.hearing(paired[i], own: own, modelID: modelID)
         guard next != paired[i] else { return }
         let before = DeviceNames.shown(paired[i]), was = paired[i].ownName
+        if was != next.ownName {
+            let now = Date().timeIntervalSince1970
+            guard DeviceNames.hearsChange(last: nameHeard[next.fingerprint], now: now) else { return }      // with a later report
+            nameHeard[next.fingerprint] = now
+        }
         paired[i] = next
         if was != next.ownName {
             print("Devices: \(before) (key \(RemoteIdentity.shortName(fingerprint))…) now calls itself "
@@ -622,6 +649,13 @@ package final class RemoteAccess {
     /// DoorPolicy.olderSillTry): the menu's item, for 10 minutes.
     private func olderDeviceSeen() {
         olderDeviceAt = Date()
+        publish()
+    }
+
+    /// Devices' connections stall one after another at `door` before Sill sees a byte of them (StallRun), or no longer
+    /// do: the menu's item.
+    private func stallsChanged(_ door: DoorPolicy.Door, _ on: Bool) {
+        if on { stalling.insert(door) } else { stalling.remove(door) }
         publish()
     }
 
@@ -1082,13 +1116,14 @@ package final class RemoteAccess {
         let input = reach.map(Reachability.input)
         let homeDoor: RemoteStatus.HomeDoor
         if let why = homeUnavailable { homeDoor = .unavailable(why) } else if homeTLS { homeDoor = requirePairing ? .pairingRequired : .open } else { homeDoor = .plain }
-        let remote = RemoteStatus(remoteAccess: remoteAccess, internetAccess: internetAccess, listener: listenerState,
+        var remote = RemoteStatus(remoteAccess: remoteAccess, internetAccess: internetAccess, listener: listenerState,
                                   addresses: addresses(),
                                   vpnDown: reach.map { AddressList.vpnDown(setupVPNs: $0.setupVPNs, services: $0.services) } ?? [],
                                   lanAddress: input.flatMap(AddressList.lanAddress), router: routerState,
                                   addressName: addressNameText, pairing: pairingState, paired: summaries,
                                   identityProblem: identityProblem, homeDoor: homeDoor, pairingRequest: pairingRequest,
                                   olderDeviceAt: olderDeviceAt)
+        remote.connectionsStall = !stalling.isEmpty
         status.update { $0.remote = remote }
     }
 

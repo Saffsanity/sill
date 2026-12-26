@@ -11,7 +11,7 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --set=K=V[,K=V]@T  send a settings change (kind 17) T seconds in, with integer tokens 1, 2, 3...
                      in send order. Keys: maxFPS, bitrate, captureScale, prioritizeSpeed,
                      virtualDisplay, directWireless, sendAudio, virtualDesktop, virtualDesktopApps (Open
-                     Apps on the Virtual Desktop); booleans accept 1/0/true/false/on/off
+                     Apps on the Virtual Desktop), fillPicture; booleans accept 1/0/true/false/on/off
   --room=WxH         every viewport this client sends (--fps=, --fps-after=, --room-after=) carries a room of
                      W×H device points (Viewport.room, phase 2b: the picture's room with Sill's controls hidden,
                      which tells the Mac a turn from a tap on Full Screen)
@@ -20,9 +20,11 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      Mac fits a window and its Virtual Desktop to), 1117x642 when left out
   --view-after=PANEL[,ROOM]@T  from T seconds in the panel PANEL (WxH), and the room ROOM when given: one viewport
                      carrying them, as a device's when Full Screen goes on or off (the panel alone) or it turns (both)
-  --screen=WxH@S[:phone]  every viewport carries the screen its picture is on (Viewport.screen, 2026-11-25): W×H
+  --screen=WxH@S[:phone][:NHz]  every viewport carries the screen its picture is on (Viewport.screen, 2026-11-25): W×H
                      pixels held upright at S pixels a point, an iPhone's with ":phone" (an iPhone 15 Pro:
-                     1179x2556@3:phone), else an iPad's; a Mac makes an iPhone's Virtual Desktop pixel for pixel
+                     1179x2556@3:phone), else an iPad's; a Mac makes an iPhone's Virtual Desktop pixel for pixel;
+                     ":60Hz" the fastest that screen itself refreshes (Viewport.screen.hz, 2026-12-23), which the
+                     Virtual Desktop is made at; left out, as by an older device
   --raw17=JSON@T     send this literal kind 17 payload T seconds in (split on the last @)
   --raw9=JSON@T      send this literal kind 9 payload (a viewport) T seconds in (split on the last @);
                      a host refuses one outside 1 to 16384 points a side or 0.25 to 4 for its scale,
@@ -51,11 +53,13 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
   --unlock=PASSWORD@T  send kind 51 (Unlock with Face ID: UnlockRequest, tokens 1, 2, 3…) T seconds in; the host
                      types PASSWORD at its lock screen only if its switch is on (--let-devices-unlock) and it is
                      locked at that moment, and its answer (kind 51, UnlockAnswer) is printed. Only to a --synthetic
-                     host on this Mac, which posts nothing (its log says how many key events it would have posted,
+                     host on this Mac, which posts nothing (its test log says how many key events it would have posted,
                      never which). A test password only, never a real one; this client prints its length alone
   --keyframe@T       send kind 44 (a keyframe request, empty: a device's picture was interrupted) T
                      seconds in: the host's encoder makes a keyframe, which every client gets (the
                      summary's "keyframes at"), at most one request a second per connection
+  --app-dates=WORD@T send kind 63 (an open Apps list sorted by a date) T seconds in: "used" or "updated", or any other word,
+                     which the host answers nothing; its answer is printed, "appDates at 2.10s: of=used 17 dates, 0 system"
   --next-display@T   send kind 47 (the Desktop button's tap while the Desktop streams, empty) T seconds in:
                      the Desktop moves to the Mac's next stop (DesktopDisplays). Only to a --synthetic host on
                      this Mac, whose stops are SILL_TEST_DISPLAYS' (any other host would step this Mac's own
@@ -74,11 +78,17 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      battery also prints battery=57,charging (or none: no battery) and the second it came
   --nerd-stats       Stats for Nerds (kind 58, docs/stats-plan.md): the hello (sent even without --hello) says stats 1
                      and, right after the select, a kind 58 {} asks for the Mac's figures, as a device whose switch is
-                     on does. Each kind 58 received is counted; the summary's MACSTATS line gives how many, when, and
+                     on does. Each change of what the Mac says of the rate and the link (asked, heldBy, displayHz, link,
+                     linkMbps, askedMbps) prints a line ("macStats rate at"). Each kind 58 received is counted; the summary's MACSTATS line gives how many, when, and
                      the last one's JSON; each window list prints stats= when it says it
   --nerd-stats-ask   a kind 58 {} right after the select WITHOUT the hello's stats: a host must send this client none
   --nerd-stats-off@T a kind 58 {"stop":true} T seconds in (the switch turned off): no more after it
   --nerd-stats-on@T  a kind 58 {} T seconds in (the switch turned on again)
+  --text-focus       Keyboard for Text Fields (kind 64, docs/steps/2026-12-21-text-focus.md): the hello (sent even
+                     without --hello) says textFocus 1. Each kind 64 received prints its time and JSON; the summary's
+                     TEXTFOCUS line gives them all. Each window list prints textFocus= when it says it. Clicks: --tap=X,Y@T
+  --text-focus-off@T a kind 64 {"stop":true} T seconds in (the switch turned off): no more after it
+  --text-focus-on@T  a kind 64 {} T seconds in (the switch turned on again; without --text-focus a host sends none)
   --gesture=NAME[,FINGERS]@T  send a trackpad gesture (kind 28) T seconds in: swipeUp, swipeDown,
                      swipeLeft, swipeRight, pinch or spread, and 3 or 4 fingers (3 when left out)
   --raw28=JSON@T     send this literal kind 28 payload T seconds in (split on the last @)
@@ -104,6 +114,10 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      for while the Mac changes something (its gate gives up after 2 s)
   --off-console-view the hello (sent even without --hello) says offConsoleView 1: this client shows a Mac's
                      off-console view (docs/off-console-plan.md); lists print offConsoleView=1 when they say it.
+  --app-icon=NAME[,NAME@T ...] the app icon this client shows on its Home Screen (issue #495): the hello (sent even
+                     without --hello) says appIcon NAME, and so does each second's stats (implies --stats); a
+                     later NAME@T from T seconds in, as an icon picked during the session. The host's log says
+                     "Menu bar icon: …" for a paired client (Sill for Mac alone)
   --audio            the hello (sent even without --hello) lists "aac-eld": this client plays the Mac's
                      sound, so a host with Send Audio on sends it kind 43. Each format (type 1) is printed
                      on one line; the packets (type 2) are counted each second (aud=) with their seq
@@ -179,6 +193,14 @@ login window or nobody is on its console; and these send what a locked Mac refus
   --desktop-pick     the hello (sent even without --hello) says desktopPick 1: a device with Bring Windows to
                      the Desktop, whose launches a host that says it too takes as plain picks; lists print
                      desktopPick= when they say it.
+  --start-virtual    the hello (sent even without --hello) says desktopStart 1: a device whose Start on the
+                     Virtual Desktop is on, which a host that can starts there when nothing streams; lists
+                     print desktopStart= when they say it.
+  --hdr              the hello (sent even without --hello) says hdr 1: a device whose screen shows HDR (see
+                     StreamProtocol's HDR.swift), which a host may send a 10-bit picture. Each change of the parameter
+                     sets prints the profile they say (main, main10), and the settings print hdr= (the choice, what
+                     runs, the device in the way, the rate the encoder holds); --expect=hdr=pq, hdrRunning=pq (or none),
+                     hdrWithout=NAME (or none), hdrKeepsUpAt=N (or none), profile=main10 check the last ones at exit
   --raw15=JSON@T     this literal kind 15 payload (a window's traffic light, {"id":N,"action":"close"}) T
                      seconds in, only to a --synthetic host on this Mac; one without SILL_TEST_NO_SCREEN lists
                      this Mac's windows and would press the button of the one with that id
@@ -207,6 +229,8 @@ controller: with SILL_TEST_PADS=log it prints each report):
   --pad-script=FILE  a type 1 for each line of FILE: "T SLOT HELD TAPPED LX LY RX RY LT RT" (# starts a comment)
   --pad-list=JSON@T  a type 2 T seconds in: this literal PadList JSON
   --raw55=HEX@T      this literal kind 55 payload T seconds in
+  --raw57=HEX@T      this literal kind 57 payload (JSON TouchFrame, as hex) T seconds in: the fingers of native touch, only to
+                     a --synthetic host on this Mac, which makes no touchscreen
 Files from the Mac (the hello says files 1 with any of these, sent even without --hello):
   --accept-files=DIR take the host's offers as a device does with Ask Before Receiving Files off: each part written
                      at once into DIR/.incoming, acknowledged, each file kept in DIR under its name (numbered when
@@ -328,15 +352,17 @@ with status 2 (--raw17, --raw9 and --input go out as written). Find PORT with: l
 The --synthetic hosts do not advertise over Bonjour, so this is the only way to reach them."""
 import json, re, socket, struct, sys, time
 
-KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",46:"camera",50:"cursorkind",58:"macstats"}
+KIND = {0:"ps",1:"frame",2:"list",3:"thumb",4:"icon",5:"apps",11:"pong",13:"tick",14:"cursor",16:"settings",18:"macinfo",20:"pairresult",22:"goodbye",24:"menu",26:"pointer",32:"clipboard",43:"audio",46:"camera",50:"cursorkind",58:"macstats",63:"appdates",64:"textfocus"}
 BOOL = {"1": True, "0": False, "true": True, "false": False, "on": True, "off": False, "yes": True, "no": False}
 BOOL_KEYS = {"prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "persistent", "virtualDisplayAvailable",
              "thisConnectionAway", "awayRunning", "sessionPaired", "virtualDesktop", "virtualDesktopAvailable", "virtualDesktopShown",
-             "virtualDesktopApps"}
-# What --set may send: HostSettingsChange's nine fields. The host drops any other key without a
+             "virtualDesktopApps", "fillPicture"}
+# What --set may send: HostSettingsChange's eleven fields. The host drops any other key without a
 # word, so a misspelt one would only show up as an unchanged answer.
 SET_KEYS = {"maxFPS", "bitrate", "captureScale", "prioritizeSpeed", "virtualDisplay", "directWireless", "sendAudio", "virtualDesktop",
-            "virtualDesktopApps"}
+            "virtualDesktopApps", "fillPicture", "hdr"}
+# HDR: kind 16's `hdr`, and the profile in the last parameter sets.
+HDR_KEYS = {"hdrRunning": "running", "hdrWithout": "without", "hdrKeepsUpAt": "keepsUpAt"}
 # The Virtual Desktop as this connection sees it (kind 16's virtualDesktopState, phase 2b): available, shown, its size
 # ("1218x800@2", or none) and rate.
 VD_KEYS = {"virtualDesktopAvailable", "virtualDesktopShown", "virtualDesktopSize", "virtualDesktopHz"}
@@ -347,14 +373,14 @@ LIST_KEYS = {"desktopDisplay", "desktopDisplays", "desktopVirtual", "recordings"
 # The camera (kind 46): kind 16's camera state, and the window list's camera.
 CAMERA_KEYS = {"cameraState", "camera"}
 CAMERA_PAUSES = ("waiting", "background", "multitasking", "busy", "scanner", "thermal", "denied", "unavailable", "none")
-EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS | CAMERA_KEYS
+EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS | CAMERA_KEYS | set(HDR_KEYS) | {"profile"}
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
          "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw54", "next-display",
-         "recording", "recording-off", "pen", "raw45", "pad", "pad-list", "raw55",
+         "recording", "recording-off", "pen", "raw45", "pad", "pad-list", "raw55", "raw57",
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
          "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
          "camera-claim", "camera-stop", "camera-pause", "raw46",
-         "nerd-stats-off", "nerd-stats-on")
+         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "app-dates")
 # A device's microphone (kind 48): the flags that send it, only to a --synthetic host on this Mac.
 MIC_SENDS = ("mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
 INPUT = ("move", "tap", "key", "input")
@@ -362,7 +388,7 @@ INPUT = ("move", "tap", "key", "input")
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
 VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code",
           "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump", "room", "panel", "screen", "files-window", "expect-files", "files-pace",
-          "accept-files", "expect-received", "receive-pace", "sync-dir", "pad-script", "expect-mic", "camera", "camera-corrupt", "camera-pad")
+          "accept-files", "expect-received", "receive-pace", "sync-dir", "pad-script", "expect-mic", "camera", "camera-corrupt", "camera-pad", "app-icon")
 PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped")
 # Sends that read or press the host's menus: only against a host started with the fixture's pid.
 MENU_SENDS = ("fetch", "press", "raw25", "raw27")
@@ -386,6 +412,15 @@ def source(spec):
     if spec.startswith("window:") and spec[7:].isdigit(): return {"window": {"_0": int(spec[7:])}}
     raise ValueError(f"not a source: {spec!r} (desktop, none or window:ID)")
 
+def hevc_profile(payload):
+    """The profile in a kind 0's SPS (ParameterSets: a NAL unit of type 33, then its id byte and general_profile_idc's
+    five low bits): "main", "main10", or its number."""
+    i = payload.find(b"\x42\x01")
+    if i < 0 or i + 3 >= len(payload): return "none"
+    n = payload[i + 3] & 31
+    return {1: "main", 2: "main10"}.get(n, str(n))
+last_profile = None
+
 def number(v, what, kind=int):
     try: return kind(v)
     except ValueError: raise ValueError(f"{what}: not a number: {v!r}") from None
@@ -403,6 +438,8 @@ def value(k, v):
         return None if v == "none" else number(v, k)
     if k == "virtualDesktopSize":
         return None if v == "none" else v
+    if k == "hdr" or k == "profile": return v
+    if k in HDR_KEYS: return None if v == "none" else number(v, k) if k == "hdrKeepsUpAt" else unescape(v)
     if k == "cameraState":
         return None if v == "none" else v
     if k in ("captureScale", "homeCaptureScale", "awayCaptureScale"):
@@ -415,10 +452,12 @@ def room_size(text, flag):
     return (float(m.group(1)), float(m.group(2)))
 
 def screen_of(text):
-    """--screen's WxH@S[:phone]: Viewport.screen's JSON object."""
-    m = re.fullmatch(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)(:phone)?", text)
-    if not m: raise ValueError(f"--screen: WxH@S[:phone] in pixels, got {text!r}")
-    return {"pixelWidth": int(m.group(1)), "pixelHeight": int(m.group(2)), "scale": float(m.group(3)), "phone": m.group(4) is not None}
+    """--screen's WxH@S[:phone][:NHz]: Viewport.screen's JSON object."""
+    m = re.fullmatch(r"(\d+)x(\d+)@(\d+(?:\.\d+)?)(:phone)?(?::(\d+)Hz)?", text)
+    if not m: raise ValueError(f"--screen: WxH@S[:phone][:NHz] in pixels, got {text!r}")
+    screen = {"pixelWidth": int(m.group(1)), "pixelHeight": int(m.group(2)), "scale": float(m.group(3)), "phone": m.group(4) is not None}
+    if m.group(5) is not None: screen["hz"] = int(m.group(5))
+    return screen
 
 def view_sizes(text):
     """--view-after's PANEL[,ROOM]: the panel, and the room or None."""
@@ -751,14 +790,14 @@ try:
     port = number(pos[0], "PORT"); dur = number(pos[1], "seconds", float) if len(pos) > 1 else 12
     sel = source(pos[2] if len(pos) > 2 else "desktop")
     for i, a in enumerate(flags):
-        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on)@([^=]*)", a)     # timed flags without a value
+        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on|text-focus-off|text-focus-on)@([^=]*)", a)     # timed flags without a value
         name, _, body = (bare.group(1), "", "@" + bare.group(2)) if bare else a[2:].partition("=")
         if name in TIMED:
             text, at, t = body.rpartition("@")
             if not at: raise ValueError(f"--{name}: no @T (seconds in) in {a!r}")
             if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display", "recording", "recording-off", "cancel-files", "pick-files",
                         "cancel-receive", "mic-claim", "mic-end", "mic-flood", "camera-claim", "camera-stop",
-                        "nerd-stats-off", "nerd-stats-on") and text:
+                        "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on") and text:
                 raise ValueError(f"--{name}@T takes no value")
             if name == "camera-pause" and text not in CAMERA_PAUSES: raise ValueError(f"--camera-pause: one of {', '.join(CAMERA_PAUSES)}")
             if name == "raw46":
@@ -800,7 +839,7 @@ try:
                           else open(text, "rb").read() if name == "copy-image"
                           else pen(text) if name == "pen"
                           else pad_state(text) if name == "pad"
-                          else bytes.fromhex(text) if name == "raw55"
+                          else bytes.fromhex(text) if name in ("raw55", "raw57")
                           else held_key(text) if name == "key"
                           else mic_file(text) if name == "mic"
                           else number(text, "--mic-formats") if name == "mic-formats"
@@ -817,8 +856,8 @@ try:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
-                       "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--sync-until-still", "--sync-flat",
-                       "--nerd-stats", "--nerd-stats-ask",
+                       "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--start-virtual", "--hdr", "--sync-until-still", "--sync-flat",
+                       "--nerd-stats", "--nerd-stats-ask", "--text-focus",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     # --pad-script: a type 1 per line.
@@ -906,6 +945,9 @@ try:
     if any(e[2] in ("pad", "pad-list", "raw55") for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--pad, --pad-script, --pad-list and --raw55 only go to a --synthetic host on this Mac, which makes no controller; nothing on port {port} is one.")
+    if any(e[2] == "raw57" for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--raw57 only goes to a --synthetic host on this Mac, which makes no touchscreen; nothing on port {port} is one.")
     if any(e[2] in ("pen", "raw45") for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--pen and --raw45 only go to a --synthetic host on this Mac, which never posts input; nothing on port {port} is one.")
@@ -986,6 +1028,12 @@ if "--off-console-view" in flags:
 # --desktop-pick: a device with Bring Windows to the Desktop (the hello says desktopPick 1; DesktopPick).
 if "--desktop-pick" in flags:
     hello = dict(hello if hello is not None else {"device": device}, desktopPick=1)
+# --hdr: a device whose screen shows HDR (the hello says hdr 1; HDRWire).
+if "--hdr" in flags:
+    hello = dict(hello if hello is not None else {"device": device}, hdr=1)
+# --start-virtual: a device whose Start on the Virtual Desktop is on (the hello says desktopStart 1; DesktopDisplays).
+if "--start-virtual" in flags:
+    hello = dict(hello if hello is not None else {"device": device}, desktopStart=1)
 # --camera: this client sends its camera as generation 1 and reads type 3 (the hello says camera 1).
 if camera_file is not None:
     hello = dict(hello if hello is not None else {"device": device}, camera=1)
@@ -1009,7 +1057,22 @@ pad_seq = 0
 nerd_stats = "--nerd-stats" in flags
 if nerd_stats:
     hello = dict(hello if hello is not None else {"device": device}, stats=1)
-macstats_at = []; macstats_last = None
+macstats_at = []; macstats_last = None; macstats_said = None
+# --text-focus: this client takes the Mac's text focus (the hello says textFocus 1).
+takes_focus = "--text-focus" in flags
+if takes_focus:
+    hello = dict(hello if hello is not None else {"device": device}, textFocus=1)
+focus_heard = []
+# --app-icon: the app icon this client shows (issue #495): (from this many seconds in, its name), the first at 0.
+app_icons = []
+for part in (valued("app-icon") or "").split(","):
+    if part:
+        name, _, at = part.partition("@")
+        app_icons.append((float(at) if at else 0.0, name))
+app_icons.sort(key=lambda i: i[0])
+if app_icons:
+    stats = True
+    hello = dict(hello if hello is not None else {"device": device}, appIcon=app_icons[0][1])
 
 if flood:
     # Connections that are reset before a byte is sent: the door must not keep them (no descriptor
@@ -1129,7 +1192,7 @@ def describe(d):
     if st.get("virtualDesktopApps") is not None: vds = f"{vds},apps:{b(st.get('virtualDesktopApps'))}"   # Open Apps on it (2026-11-29)
     vstate = d.get("virtualDesktopState")
     dash = lambda x: "-" if x is None else x
-    extra = ""
+    extra = "" if st.get("fillPicture") is None else f" fill={b(st.get('fillPicture'))}"   # Fill the Picture (#518); nothing from a host before it
     if isinstance(away, dict):
         extra += (f" away=h:{away.get('homeBitrate')}/{away.get('homeCaptureScale')},a:{away.get('awayBitrate')}/{away.get('awayCaptureScale')},"
                   f"this={b(away.get('thisConnectionAway'))},run={b(away.get('awayRunning'))}")
@@ -1137,6 +1200,9 @@ def describe(d):
         suggested = "-" if link.get("suggestedBitrate") is None else f"{link.get('suggestedBitrate')}/{dash(link.get('suggestedCaptureScale'))}"
         extra += (f" link={link.get('state')},withheld={link.get('withheldPerSecond')},bitrate={link.get('bitrate')},"
                   f"carried={dash(link.get('carriedKbps'))},suggested={suggested}")
+    if st.get("hdr") is not None:
+        h = d.get("hdr") or {}
+        extra += f" hdr={st.get('hdr')},running:{h.get('running') or '-'},without:{h.get('without')!r},keepsUpAt:{dash(h.get('keepsUpAt'))}"
     if isinstance(vstate, dict):
         extra += (f" vdesk={vds},avail:{b(vstate.get('available'))},shown:{b(vstate.get('shown'))},size:{vstate.get('size') or '-'},"
                   f"hz:{vstate.get('hz') or '-'}" + (f",note:{vstate.get('note')!r}" if vstate.get('note') else ""))
@@ -1147,6 +1213,7 @@ def describe(d):
         extra += f" mic={mic.get('state')}" + (f",device={mic.get('device')}" if mic.get("device") else "") + (f",codecs={','.join(mic.get('codecs') or [])}" if mic.get("codecs") else "")
     else:
         extra += " mic=-"
+    if d.get("cameInOn") is not None: extra += f" in={d['cameInOn']}"       # which of the Mac's links this connection came in on (2026-12-22)
     return (f"maxFPS={st.get('maxFPS')} bitrate={st.get('bitrate')} scale={st.get('captureScale')} speed={b(st.get('prioritizeSpeed'))} "
             f"vd={b(st.get('virtualDisplay'))} dw={dw} paired={sp} audio={au} persistent={b(d.get('persistent'))} vdAvail={b(d.get('virtualDisplayAvailable'))} "
             f"sw={b(d.get('softwareEncoder'))} stream={running}" + (f" note={note!r}" if note else "")
@@ -1177,9 +1244,9 @@ last_list = None       # the last window list (--expect=desktopDisplay checks it
 
 
 def battery_word(b):
-    """A window list's macBattery (MacBattery.swift) as SILL_TEST_BATTERY spells it: 57, 57,charging or none."""
+    """A window list's macBattery (MacBattery.swift) as SILL_TEST_BATTERY spells it: 57, 57,charging, 57,lowpower or none."""
     if not isinstance(b, dict) or "percent" not in b: return "none"
-    return f"{b['percent']}" + (",charging" if b.get("charging") else "")
+    return f"{b['percent']}" + (",charging" if b.get("charging") else "") + (",lowpower" if b.get("lowPower") else "")
 # Files (kinds 34 and 49): this client's one outgoing transfer, the host's kind 49s, and the acknowledgements.
 files_window = number(valued("files-window"), "--files-window") if valued("files-window") else 512 * 1024
 files_pace = number(valued("files-pace"), "--files-pace") if valued("files-pace") else None
@@ -1568,6 +1635,8 @@ def stats_message():
         # The camera's second, once it has run this session, as a device reports it (ClientStats' camera fields).
         body.update(cameraFps=cam_sec_frames, cameraKbps=cam_sec_bytes * 8 // 1000, cameraDropped=0)
         if cam_paused: body["cameraPause"] = cam_pause_reason
+    if app_icons:
+        body["appIcon"] = [name for at, name in app_icons if at <= time.time() - t0][-1]
     return msg(12, json.dumps(body).encode())
 
 def fire(e, now):
@@ -1598,6 +1667,8 @@ def fire(e, now):
         global reading; reading = False; print(f"  stopped reading at {at}")
     elif name == "pairing-wanted":
         s.sendall(msg(21)); print(f"  sent kind 21 (pairing wanted) at {at}")
+    elif name == "app-dates":
+        s.sendall(msg(63, json.dumps({"of": text}).encode())); print(f"  sent kind 63 (the apps' dates, {text}) at {at}")
     elif name == "keyframe":
         s.sendall(msg(44)); print(f"  sent kind 44 (keyframe request) at {at}")
     elif name == "unlock":
@@ -1606,6 +1677,9 @@ def fire(e, now):
         print(f"  sent kind 51 (unlock, token {unlock_token}, {len(text)} characters) at {at}")
     elif name == "next-display":
         s.sendall(msg(47)); print(f"  sent kind 47 (next display) at {at}")
+    elif name in ("text-focus-off", "text-focus-on"):
+        s.sendall(msg(64, b'{"stop":true}' if name == "text-focus-off" else b"{}"))
+        print(f"  sent text focus {'stop' if name == 'text-focus-off' else 'on'} at {at}")
     elif name in ("nerd-stats-off", "nerd-stats-on"):
         s.sendall(msg(58, b'{"stop":true}' if name == "nerd-stats-off" else b"{}"))
         print(f"  sent stats {'stop' if name == 'nerd-stats-off' else 'ask'} at {at}")
@@ -1672,6 +1746,8 @@ def fire(e, now):
         s.sendall(msg(55, b"\x02" + text.encode())); print(f"  sent pad list {text} at {at}")
     elif name == "raw55":
         s.sendall(msg(55, parsed)); print(f"  sent raw kind 55 {text} at {at}")
+    elif name == "raw57":
+        s.sendall(msg(57, parsed)); print(f"  sent raw kind 57 {parsed.decode(errors='replace')} at {at}")
     elif name in ("raw7", "raw15", "raw54"):
         s.sendall(msg(int(name[3:]), text.encode())); print(f"  sent raw kind {name[3:]} {text} at {at}")
     elif name == "mic":
@@ -1829,6 +1905,9 @@ while time.time() - t0 < dur:
                 first_frame = time.time() - t0; print(f"  first frame at {first_frame:.2f}s, {ln} bytes, key={key}")
         elif kind == 0:
             ps_seen.append(round(time.time() - t0, 2)); print(f"  parameter sets at {ps_seen[-1]}s ({ln} bytes)")
+            profile = hevc_profile(payload)
+            if profile != last_profile: print(f"  profile at {ps_seen[-1]}s: {profile}")
+            last_profile = profile
         elif kind == 11:
             rtt = (time.time() - struct.unpack(">d", payload)[0]) * 1000; rtts.append(rtt)
         elif kind == 2:
@@ -1853,12 +1932,15 @@ while time.time() - t0 < dur:
                   + (f" recordings={d['recordings']}" if "recordings" in d else "")
                   + (f" files={d['files']}" if "files" in d else "")
                   + (f" desktopPick={d['desktopPick']}" if "desktopPick" in d else "")
+                  + (f" desktopStart={d['desktopStart']}" if "desktopStart" in d else "")
                   + (f" sync={d['sync']}" if "sync" in d else "")
                   + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else "")
                   + (f" gamepads={d['gamepads']}" if "gamepads" in d else "")
+                  + (f" nativeTouch={d['nativeTouch']}" if "nativeTouch" in d else "")
                   + (f" microphone={d['microphone']}" if "microphone" in d else "")
                   + (f" camera={d['camera']}" if "camera" in d else "")
                   + (f" stats={d['stats']}" if "stats" in d else "")
+                  + (f" textFocus={d['textFocus']}" if "textFocus" in d else "")
                   + (f" battery={battery_word(d['macBattery'])} at {time.time()-t0:.1f}s" if "macBattery" in d else ""))
             if sync_dir is not None and "sync" in d: sync["host"] = d.get("sync")
             if sync_dir is not None and (d.get("sync") or 0) >= 1 and not sync["listed"]: sync_list()
@@ -1869,10 +1951,25 @@ while time.time() - t0 < dur:
                     camera_format({"position": "front"}); cam_offered = True; print(f"  sent camera offer at {time.time()-t0:.3f}s")
                 elif (d.get("camera") or 0) < 1:
                     cam_offered = False; cam_sending = False
+        elif kind == 64:
+            # Whether the cursor on the Mac stands in a text field, and whether this client's click was in it (TextFocus).
+            focus_heard.append([round(now - t0, 2), json.loads(payload)])
+            print(f"  textFocus at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
+        elif kind == 63:
+            # When the Mac's apps were last used or updated (AppDates).
+            d = json.loads(payload)
+            print(f"  appDates at {now - t0:.2f}s: of={d.get('of')} {len(d.get('dates', {}))} dates, {len(d.get('system') or [])} system")
         elif kind == 58:
             # Stats for Nerds: the Mac's last second (MacStats).
             macstats_at.append(round(now - t0, 2)); macstats_last = payload.decode("utf-8", "replace")
             if len(macstats_at) == 1: print(f"  macStats at {now - t0:.2f}s: {macstats_last}")
+            try: figures = json.loads(payload)
+            except ValueError: figures = {}
+            said = tuple(figures.get(k) for k in ("asked", "heldBy", "displayHz", "link", "linkMbps", "askedMbps"))
+            if said != macstats_said:
+                macstats_said = said
+                print(f"  macStats rate at {now - t0:.2f}s: asked={said[0]} heldBy={said[1]} displayHz={said[2]}"
+                      f" link={said[3]} linkMbps={said[4]} askedMbps={said[5]}")
         elif kind == 32:
             try:
                 d = json.loads(payload)
@@ -2127,6 +2224,8 @@ def pct(v, q):
 windows = [window_frames.get(w, 0) for w in range(int(dur // 5))]
 print(f"LINK rtt p50 {pct(rtts, .5):.1f} p95 {pct(rtts, .95):.1f} max {max(rtts) if rtts else float('nan'):.1f} ms over {len(rtts)} pongs; "
       f"keyframes at {key_times}; frames per 5 s {windows}; frame age p50 {pct(ages, .5):.2f} p95 {pct(ages, .95):.2f} ms")
+if takes_focus or focus_heard:
+    print(f"TEXTFOCUS {json.dumps(focus_heard)}")
 if nerd_stats or "--nerd-stats-ask" in flags or macstats_at:
     print(f"MACSTATS {len(macstats_at)} received at {macstats_at}; last {macstats_last}")
 if plays_audio:
@@ -2178,6 +2277,8 @@ if expect is not None:
                 got = vs.get({"virtualDesktopAvailable": "available", "virtualDesktopShown": "shown",
                               "virtualDesktopSize": "size", "virtualDesktopHz": "hz"}[k])
             elif k == "linkState": got = (last_state.get("link") or {}).get("state", "fine")
+            elif k in HDR_KEYS: got = (last_state.get("hdr") or {}).get(HDR_KEYS[k])
+            elif k == "profile": got = last_profile
             else: got = last_state.get("settings", {}).get(k)
             if want is None: same = got is None
             elif isinstance(want, str): same = got == want

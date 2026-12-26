@@ -35,6 +35,8 @@ M = [
     ("deviceID keeps 32 bytes", F, "SHA256.hash(data: input).prefix(16)", "SHA256.hash(data: input).prefix(32)"),
     ("deviceID without its label", F, "var input = Data(\"sill-cable-v1\".utf8)", "var input = Data()"),
     ("deviceID is the serial", F, "return Base64URL.encode(Data(SHA256.hash(data: input).prefix(16)))", "return Base64URL.encode(Data(serial.utf8))"),
-    ("the stand-in device has no serial", F, "productName: \"iPad\", serial: \"TEST\", session: 1)", "productName: \"iPad\", serial: nil, session: 1)"),
+    ("the stand-in device has no serial", F, "productName: \"iPad\", serial: \"TEST\", session: 1, mbps: 480)", "productName: \"iPad\", serial: nil, session: 1, mbps: 480)"),
+    ("a real host takes the test cable's speed", F, "        guard synthetic else { return (nil, \"SILL_TEST_CABLE_MBPS ignored", "        guard true else { return (nil, \"SILL_TEST_CABLE_MBPS ignored"),
+    ("a test cable of any speed", F, "let mbps = Int(value), (1...100_000).contains(mbps) else {", "let mbps = Int(value) else {"),
 ]
 sys.exit(0 if module.mutate("cable-link", M, sys.argv[1]) else 1)

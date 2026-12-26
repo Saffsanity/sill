@@ -93,6 +93,22 @@ over the column (the location arrow, the clock, Wi-Fi, to about 163 pt) is not r
 (29.3, 29.3, 37×37) and its box (0, 0, 84×82), as on the simulator. Sill reads the occlusions once over the whole
 window, and keeps the pill from the lens's rectangle (CameraCorner.kept).
 
+iOS's microphone dot shows with the status bar hidden (Noah's Duo, iOS 27.3, 2026-12-23, his four screenshots with the bar hidden
+in every pose): on the cover inside the camera's island, upright above the clock and sideways in the disc; on the inner display a
+6 pt dot in an 11 pt black disc at the top right, centred at (924.5, 26) sideways, over the corner of the Settings button, and
+at (643, 26) upright, over the picture's corner. Nothing else of iOS's shows, and nothing of Sill's moves. With the bar shown (tried
+the same night, PR #618 before c18f80373) iOS also drew its clock, Wi-Fi and a wide camera pill over the bar, and the cover sideways lost a
+sixth of the picture to a black band.
+
+The camera's green dot, from his twelve further screenshots of that night (the bar hidden, with the controls and in Full Screen):
+- The inner display's own front camera in use: a black pill at that camera with the dot in it, (658.6, 22.4, 62×39.5) sideways, (22.4, 230.4,
+  39.5×62) upright, exactly the region iOS reports there. The back camera: the small dot at the top right, as the microphone's.
+- The cover, any camera or the microphone: the camera's cut-out grown downwards, 35 pt wide, from the lens to 87.4 pt, both ways
+  up. iOS does not report it (the lens's region stays 37×37). In Full Screen, and sideways under the bar, it hangs over the picture;
+  upright with the controls it lies in the camera's column, beside the picture.
+What makes way: the bar sideways for the pill (`BarParting`: 12 pt, the bar's own gap, on each side of it), the cover's picture for the disc (`CameraCorner.disc`), nothing else
+(`SystemDots`).
+
 ### The fold (reserved regions)
 
 - One `.division` region on the inner display: 40 pt wide, centred on the crease at 475.5 (the

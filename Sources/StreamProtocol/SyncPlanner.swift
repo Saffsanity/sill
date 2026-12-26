@@ -256,7 +256,7 @@ public struct SyncPlan: Equatable, Sendable {
     /// Items left out of the listings (invalid paths, case twins, too big, too many, a malformed hash).
     public var skippedMac = 0
     public var skippedDevice = 0
-    /// Files a side has but held back this round (too big, unreadable now): each left as it is on both sides.
+    /// Items a side has but held back this round (too big, unreadable now): each left as it is on both sides.
     public var held = 0
     /// Names that are a file on one side and a folder on the other: each left as it is, with all under it, on both.
     public var clashes = 0
@@ -292,8 +292,8 @@ public enum SyncPlanner {
         return (byKey, skipped)
     }
 
-    /// The keys of the files a side has but holds back this round (SyncDisk.Listing.held: over SyncPolicy.maxFileBytes,
-    /// or unreadable now): valid paths only, at most SyncPolicy.maxEntries. Never a step's or a move's name: a hostile
+    /// The keys of the items a side has but holds back this round (SyncDisk.Listing.held: a file over
+    /// SyncPolicy.maxFileBytes, a file or folder unreadable now): valid paths only, at most SyncPolicy.maxEntries. Never a step's or a move's name: a hostile
     /// one only leaves an item alone.
     public static func heldKeys(_ names: [String], depth: Int = 1) -> Set<String> {
         var out = Set<String>()
@@ -312,8 +312,8 @@ public enum SyncPlanner {
     /// renamed, SyncNames.conflict). A file deleted on one side and changed on the other comes back. A folder deleted on
     /// one side is removed whole on the other only if all it holds there is as both last agreed and it holds nothing
     /// Sill leaves out; else what is unchanged in it is removed and the rest comes back. A folder renamed or moved on
-    /// one side with all it holds the same is one rename on the other. A file a side holds back (`macHeld`,
-    /// `deviceHeld`: too big, unreadable now), and a name that is a file on one side and a folder on the other, is left
+    /// one side with all it holds the same is one rename on the other. An item a side holds back (`macHeld`,
+    /// `deviceHeld`: a file too big, a file or folder unreadable now), and a name that is a file on one side and a folder on the other, is left
     /// as it is with all under it, what was agreed on it kept, and no conflict's copy takes its name.
     public static func plan(base: [String: String], mac macEntries: [SyncEntry], device deviceEntries: [SyncEntry],
                             device deviceName: String, macHeld: [String] = [], deviceHeld: [String] = [], depth: Int = 1) -> SyncPlan {
@@ -381,12 +381,15 @@ public enum SyncPlanner {
         // that lands inside another one's new place is never matched before that one (which would leave the outer's
         // place taken by a folder made for it).
         func folderRenames(renamer: [String: SyncEntry], other: [String: SyncEntry], into steps: inout [SyncStep], moved: inout Set<String>) {
-            let gone = keys.filter { k in base[k] == mark && renamer[k]?.isFolder == true && other[k] == nil && whole(k, renamer) }
-            let new = keys.filter { k in base[k] == nil && renamer[k] == nil && other[k]?.isFolder == true }
+            // Each gone folder by what it holds, worked out once: a listing may name 250 folders on each side, and each
+            // look at one reads the whole list.
+            var gone: [[String: String]: [String]] = [:]
+            for k in keys where base[k] == mark && renamer[k]?.isFolder == true && other[k] == nil && whole(k, renamer) {
+                gone[shape(k, renamer), default: []].append(k)
+            }
+            let new = gone.isEmpty ? [] : keys.filter { k in base[k] == nil && renamer[k] == nil && other[k]?.isFolder == true }
             for b in new where !handled.contains(b) {
-                let now = shape(b, other)
-                guard let a = gone.first(where: { a in !handled.contains(a) && !SyncPaths.inside(b, a) && !SyncPaths.inside(a, b)
-                                                       && shape(a, renamer) == now }) else { continue }
+                guard let a = gone[shape(b, other)]?.first(where: { !handled.contains($0) && !SyncPaths.inside(b, $0) && !SyncPaths.inside($0, b) }) else { continue }
                 steps.append(SyncStep(.rename, renamer[a]!.name, to: translate(other[b]!.name, into: renamer), sha256: digest(a, renamer), folder: true))
                 moved.insert(a); for j in under(a) { moved.insert(j) }
                 cover(a); cover(b)
@@ -552,6 +555,16 @@ public enum SyncPolicy {
     public static let lookEvery = 5.0
     /// How often the device lists anyway (a change its look missed: on the device the look sees no file dates).
     public static let listEvery = 300.0
+    /// The least time between two listings the Mac takes from one device, in seconds: each has it list its own folder and
+    /// plan a round. One that comes sooner waits its turn, the newest alone.
+    public static let listSpacing = 1.0
+    /// How long until the Mac takes a device's listing, its last taken at `last`: 0, now.
+    public static func listWait(last: Double?, now: Double) -> Double {
+        guard let last, now >= last else { return 0 }
+        return max(0, listSpacing - (now - last))
+    }
+    /// How often the log says the same refusal of one device's listings, in seconds.
+    public static let refusalLineSpacing = 60.0
     /// How long the Mac waits for the device's files after a plan that asked for them.
     public static let pullWait = 30.0
     /// The same plan this many rounds in a row asks for no next round (a file that cannot be read never loops).
@@ -645,7 +658,7 @@ public enum SyncCopy {
     /// Sill for Mac's switch (Settings › General, the Files section).
     public static let macSwitch = "Sync the Sill Folder with Devices"
     /// Its footnote.
-    public static let macFootnote = "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. A file or folder deleted on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept."
+    public static let macFootnote = "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept."
     /// The device's switch.
     public static let deviceSwitch = "Sync the Sill Folder"
 
@@ -692,13 +705,13 @@ public enum SyncCopy {
         case waiting
         /// A round runs.
         case syncing
-        /// The last round found nothing to do; `skipped` items left out (either side's), `unread` files left out of
-        /// it because they could not be read now (either side's: each syncs once it can); `folders`: folders inside it
+        /// The last round found nothing to do; `skipped` items left out (either side's), `unread` files and folders left
+        /// out of it because they could not be read now (either side's: each syncs once it can); `folders`: folders inside it
         /// sync too (the Mac takes them).
         case inSync(skipped: Int, unread: Int = 0, folders: Bool = false)
         /// The Mac refused the round, why.
         case refused(String)
-        /// The device's folder cannot be made or its token read: no listing goes until it can.
+        /// The device's folder cannot be made or read, or its token: no listing goes until it can.
         case unreadable
     }
 
@@ -718,7 +731,7 @@ public enum SyncCopy {
                                : "folders, links, aliases, hidden files and files over 2 GB aren’t synced.")
             }
             if unread > 0 {
-                line += " " + (unread == 1 ? "1 file can’t be read now and syncs once it can." : "\(unread) files can’t be read now and sync once they can.")
+                line += " " + (unread == 1 ? "1 item can’t be read now and syncs once it can." : "\(unread) items can’t be read now and sync once they can.")
             }
             return line
         case .refused(let reason):
@@ -726,21 +739,23 @@ public enum SyncCopy {
             case .locked?: return "\(m) is locked. The folder syncs once it’s unlocked."
             case .notPaired?: return "Pair with \(m) to sync the folder."
             case .off?: return "Turn on \(macSwitch) in Sill’s Settings on \(m)."
-            case .cantRead?: return "A file in the Sill Folder on \(m) can’t be read now, so nothing syncs until it can."
+            case .cantRead?: return "The Sill Folder on \(m) can’t be read now, so nothing syncs until it can."
             case .tooMany?: return "The Sill Folder here or on \(m) holds more than 1,000 items or 250 folders, so nothing syncs."
             default: return "Syncing with \(m)…"
             }
-        case .unreadable: return "A file in the Sill Folder can’t be read now, so nothing syncs until it can."
+        case .unreadable: return "The Sill Folder can’t be read now, so nothing syncs until it can."
         }
     }
 
-    /// The device's line in the order its state is read: older Mac, Mac's switch, its own, then the round.
-    public static func deviceState(on: Bool, hostSync: Int?, hostVersion: String?, syncs: Bool, running: Bool, lastRefusal: String?,
-                                   skipped: Int?, unreadable: Bool = false, unread: Int = 0) -> DeviceState? {
+    /// The device's line in the order its state is read: older Mac, Mac's switch, its own, a session that is not paired
+    /// (`paired` false: the Mac says so, or this device never paired with it), then the round.
+    public static func deviceState(on: Bool, hostSync: Int?, hostVersion: String?, paired: Bool = true, syncs: Bool, running: Bool,
+                                   lastRefusal: String?, skipped: Int?, unreadable: Bool = false, unread: Int = 0) -> DeviceState? {
         let folders = SyncPolicy.depth(peer: hostSync) > 1
         guard let hostSync else { return hostVersion == nil ? nil : .older }
         guard hostSync >= SyncPolicy.generation else { return .macOff }
         guard on else { return .off }
+        guard paired else { return .refused(FileReason.notPaired.rawValue) }
         guard syncs else { return .waiting }
         if unreadable { return .unreadable }
         if let lastRefusal { return .refused(lastRefusal) }

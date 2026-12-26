@@ -19,7 +19,8 @@ import UIKit
 /// (`SharedSession`). It stops on
 /// mute, in the background and at the session's end after a fade (the mixer's own ramp to the
 /// player's volume 0), after 10 s without a packet (rule 10's tail has faded it), and the next
-/// packet starts it again. While the sound cannot be heard (muted, in the background, the session
+/// packet starts it again; after a silence the Mac did not send (its AudioQuiet) that packet is a
+/// sound's first, and the sound waits for the engine rather than lose its start (rule 15). While the sound cannot be heard (muted, in the background, the session
 /// refused during a call) nothing is decoded, and each packet still counts for the floor and the
 /// cover. Interruptions, route changes, a media services reset and the engine's configuration
 /// change are handled here; headphones taken out mute the sound and say so (`onRouteMuted`), as a
@@ -42,8 +43,11 @@ final class AudioOutput {
     /// Headphones taken out (the route's old device unavailable): the client mutes and says so. Main thread.
     var onRouteMuted: (() -> Void)?
     /// The microphone's voice engine would not start (no microphone, voice processing refused, the session's
-    /// recording category refused): the client pauses the microphone as if none were there. Main thread.
+    /// recording category refused), or its route kept changing under it (DeviceMicrophone.Restarts): the client pauses the
+    /// microphone as if none were there. Main thread.
     var onMicrophoneFailed: ((String) -> Void)?
+    /// The microphone's voice engine started. Main thread.
+    var onMicrophoneStarted: (() -> Void)?
 
     // On `queue`.
     private var model = AudioPlayout()
@@ -57,6 +61,8 @@ final class AudioOutput {
     /// engine then runs in its voice mode whatever the Mac's sound does, with the tap on its input node, so iOS's
     /// voice processing takes what this engine plays, the Mac's sound included, out of what the microphone hears.
     private var micTap: ((AVAudioPCMBuffer, AVAudioTime) -> Void)?
+    /// How often that engine was made again lately as the output's configuration changed (`configurationChanged`).
+    private var micRestarts = DeviceMicrophone.Restarts()
     private var muted = false
     /// The app in the foreground, and this window's scene not in the background (a second window
     /// minimized or swiped away leaves the app active): heard with both, or while this window's picture
@@ -72,6 +78,9 @@ final class AudioOutput {
     /// A session activation failed (a call): no start until the interruption ends or the app comes back.
     private var activationBlocked = false
     private var lastPacketAt: Double?
+    /// The last packet, or the session's start before any: `idleAfter` later the engine's next start is a sound that ends
+    /// a silence, when its packet starts a segment.
+    private var quietSince = 0.0
     /// When this queue last finished starting or stopping an engine: a packet that came before then
     /// waited for Sill, not the link, and the floor and the cover take when it came (rule 6).
     private var engineBusyUntil = 0.0
@@ -170,6 +179,7 @@ final class AudioOutput {
             decoder = nil
             playing = nil
             sessionLive = true
+            quietSince = CACurrentMediaTime()
             self.away = away
             model.away(away)
             statsLock.withLock { lastSecond = nil; lateSinceTaken = 0; anyPlayed = false; shownFormat = nil }
@@ -196,14 +206,15 @@ final class AudioOutput {
         }
     }
 
-    /// This device's mute (the Settings panel's Mute switch): at once, locally; the Mac keeps sending, and
-    /// each packet still counts for the floor and the cover, so unmuting is quick. Any thread.
+    /// This device's mute (the Settings panel's Mute switch): at once, locally. The Mac stops sending as it is
+    /// told (DeviceTakes); what an older one goes on sending still counts for the floor and the cover. Unmuted, the
+    /// sound is back with the Mac's next packets, once the engine runs: joined where it is, never held. Any thread.
     func setMuted(_ on: Bool) {
         queue.async { [self] in
             guard muted != on else { return }
             muted = on
             // Unmuting is the person asking for sound: a session refused during a call is tried again.
-            if !on { activationBlocked = false }
+            if !on { activationBlocked = false; quietSince = CACurrentMediaTime() }
             updateSilence()
             if on {
                 // The microphone's voice engine runs on, silent: the Mac's sound is not decoded while muted.
@@ -275,6 +286,7 @@ final class AudioOutput {
             let was = micTap != nil
             micTap = tap
             guard was != (tap != nil) else { return }
+            micRestarts = DeviceMicrophone.Restarts()
             if engine != nil { stopEngine(reason: tap != nil ? "into the microphone's voice mode" : "out of the microphone's voice mode") }
             if tap != nil { startEngine() }
         }
@@ -363,8 +375,13 @@ final class AudioOutput {
         guard sessionLive, let fmt = playing, p.epoch == fmt.epoch, fmt.playable, let decoder else { return }
         let now = CACurrentMediaTime()
         lastPacketAt = now
+        let endsQuiet = p.segmentStart && now - quietSince >= Self.idleAfter
+        quietSince = now
         startSecondTimer()
-        if !muted, heard, !activationBlocked, engine == nil { startEngine() }
+        if !muted, heard, !activationBlocked, engine == nil {
+            startEngine()
+            if endsQuiet, engine != nil { model.wake() }
+        }
         for (i, data) in p.packets.enumerated() {
             let now = CACurrentMediaTime()
             feedReading(now)
@@ -489,6 +506,10 @@ final class AudioOutput {
         switch made.start() {
         case .success:
             engine = made
+            if made.voiceMode { DispatchQueue.main.async { [weak self] in self?.onMicrophoneStarted?() } }
+            // The session is active, so whatever held it is over, though iOS may never have said so (the microphone tried
+            // again after a call: DeviceMicrophone.Hold): the Mac's sound is heard again too.
+            if activationBlocked { activationBlocked = false; updateSilence() }
             apply(model.reset(.playback))   // a new timeline: what waited for the last one goes
             readLatencies()
             routeSeen = made.routeName
@@ -510,10 +531,9 @@ final class AudioOutput {
             #endif
         case .failure(let reason):
             if micTap != nil {
-                // The microphone's start failed, not the sound's: the client stops the microphone (its tap goes),
-                // and the Mac's sound's next packet starts a plain engine, unblocked.
+                // The microphone's start failed, not the sound's.
                 print("audio: the microphone's voice engine did not start: \(reason)")
-                DispatchQueue.main.async { [weak self] in self?.onMicrophoneFailed?(reason) }
+                microphoneFailed(reason)
             } else {
                 activationBlocked = true
                 updateSilence()
@@ -521,6 +541,13 @@ final class AudioOutput {
             }
         }
         engineBusyUntil = CACurrentMediaTime()
+    }
+
+    /// The microphone cannot record now: its tap goes at once, so the Mac's sound's next packet starts a plain engine,
+    /// unblocked, and the client hears why.
+    private func microphoneFailed(_ reason: String) {
+        micTap = nil
+        DispatchQueue.main.async { [weak self] in self?.onMicrophoneFailed?(reason) }
     }
 
     /// Stops the engine, which lets the session go once no engine of the app plays (`SharedSession`);
@@ -557,6 +584,7 @@ final class AudioOutput {
 
     private func foregroundChanged() {
         updateSilence()
+        if heard { quietSince = CACurrentMediaTime() }      // the Mac's sound comes back where it is, never held
         if !heard { stopEngine(reason: pictureInPicture.active ? "Picture in Picture paused" : "in the background", fade: true) }
     }
 
@@ -576,9 +604,21 @@ final class AudioOutput {
     /// and reads its latencies (placed by time: one jump). Not in manual rendering, which has no output.
     private func configurationChanged(_ object: AnyObject?) {
         guard let e = engine, !e.manual, e.owns(object) else { return }
+        // The microphone's voice engine is made again at once in the new configuration (its input too), the app's session
+        // kept active between the two: let go, it took a Bluetooth headset back to music quality, and the next start into
+        // call quality again, whose change of configuration came back here. A route that changes at every start all the
+        // same is not followed for good (DeviceMicrophone.Restarts).
+        let kept = micTap != nil && SharedSession.keepRecording()
         stopEngine(reason: "the output's configuration changed")
-        // The microphone's voice engine is made again at once in the new configuration (its input too).
-        if micTap != nil { startEngine() }
+        if micTap != nil {
+            if micRestarts.again(at: CACurrentMediaTime()) {
+                startEngine()
+            } else {
+                print("audio: the sound's route changed \(DeviceMicrophone.Restarts.most) times in \(Int(DeviceMicrophone.Restarts.window)) s under the microphone: it stops")
+                microphoneFailed("the route kept changing")
+            }
+        }
+        if kept { SharedSession.give(recording: true) }
     }
 
     private func interrupted(_ note: Notification) {
@@ -928,6 +968,21 @@ private enum SharedSession {
             try session.setActive(true)
             engines += 1
             if recording { recordersLock.withLock { recorders += 1 } }
+        }
+    }
+
+    /// One more holder, counted as a recorder, of the session a voice engine has active now, so that it stays active while
+    /// that engine is made again (`configurationChanged`): nothing is asked of iOS. Given back with `give(recording: true)`.
+    /// False when no recorder holds the session: nothing to keep.
+    static func keepRecording() -> Bool {
+        lock.withLock {
+            let holds = recordersLock.withLock { () -> Bool in
+                guard recorders > 0 else { return false }
+                recorders += 1
+                return true
+            }
+            if holds { engines += 1 }
+            return holds
         }
     }
 

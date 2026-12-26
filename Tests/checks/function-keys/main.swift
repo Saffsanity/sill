@@ -82,6 +82,23 @@ for actionFirst in [true, false] {
     }
     check(posted(out) == ["playPause"], "a tap: one press (its action \(actionFirst ? "before" : "after") its end): \(posted(out))")
 }
+// Quick taps in a row that slides: the action told first, the press after it, begun and ended at once (HeldCap.latePress):
+// each tap one press, the late touch's timer holds nothing, and a hold after them is a hold.
+do {
+    var caps = FunctionCaps(), mac = Mac()
+    for (tap, time) in [10.0, 10.15, 10.8].enumerated() {
+        mac.take(caps.activated(.f12, press: .icon, latched: [], at: time))
+        let late = caps.touchDown(.f12)
+        mac.take(caps.touchUp(.f12, at: time + 0.037))
+        mac.take(caps.holdElapsed(.f12, touch: late, press: .key, latched: []) ?? [])
+        check(mac.posted == Array(repeating: "volumeUp", count: tap + 1), "quick tap \(tap + 1), its action first: one press: \(mac.posted)")
+    }
+    let hold = caps.touchDown(.f12)
+    mac.take(caps.holdElapsed(.f12, touch: hold, press: .key, latched: []) ?? [])
+    mac.take(caps.touchUp(.f12, at: 12)); mac.take(caps.activated(.f12, press: .icon, latched: [], at: 12))
+    mac.take(caps.activated(.f12, press: .icon, latched: [], at: 12.2))
+    check(mac.posted.suffix(3) == ["111↓", "111↑", "volumeUp"], "then a hold, F12 itself, and a quick tap 0.2 s after it: \(mac.posted)")
+}
 // A hold: the F key down at once, up as the finger leaves, nothing at the lift's action.
 for actionFirst in [true, false] {
     var caps = FunctionCaps(), mac = Mac()

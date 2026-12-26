@@ -1,0 +1,115 @@
+# Settings' menus after Noah's verdict of 2026-12-22 (docs/settings-pane-plan.md, "Menus") on the agents' Duo (iOS 27.1): the
+# first screen and its pages in the look Sill has and in the three offered (SettingsLook), the moves between them slowed
+# twenty times, the place going back finds through turns, a fold and a closing, and the longest name, "Sound, Camera and
+# Microphone", on every screen. The mock Mac has what a new one has: the Virtual Desktop, a microphone and a camera to share,
+# files both ways (the moves' cases, compared with the app before, have the mock's own).
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-look-duo.cases
+# (Grouped by pose: each change of pose folds the simulator.)
+# The cover, upright: the first screen, the pages with the longest names, the largest header type and rows; each group's place and size.
+cover-first             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives --pose=closed-upright
+cover-end               -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsEnd 1 --pose=closed-upright
+cover-sound             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1 --pose=closed-upright
+cover-files             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage files --pose=closed-upright
+cover-connection        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage connection --pose=closed-upright
+cover-touch             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage touch --pose=closed-upright
+cover-recording         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage recording --pose=closed-upright
+cover-sound-xxl         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL --pose=closed-upright
+cover-sound-ax3         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+ruler-cover-first       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsRulers 1 --pose=closed-upright
+ruler-cover-touch       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage touch -SillSettingsRulers 1 --pose=closed-upright
+ruler-cover-touch-end   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage touch -SillSettingsEnd 1 -SillSettingsRulers 1 --pose=closed-upright
+# A menu opening, slowed twenty times, a frame a launch: nothing in the page changes size or place in it.
+cover-push-touch-1      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=2.4
+cover-push-touch-2      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=3.2
+cover-push-touch-3      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=4.2
+cover-push-touch-4      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=5.4
+cover-push-touch-5      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=7
+cover-push-touch-end    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 open touch' --pose=closed-upright --wait=5
+cover-push-keys-1       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=2.4
+cover-push-keys-2       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=3.2
+cover-push-keys-3       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=4.2
+cover-push-keys-4       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=5.4
+cover-push-keys-5       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=7
+cover-push-keys-end     -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 open keyboard' --pose=closed-upright --wait=5
+# Back, by the button, and by a finger: held a third of the way, and let go there. Right to left.
+cover-back-keys-1       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=closed-upright --wait=2.8
+cover-back-keys-2       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=closed-upright --wait=4
+cover-back-keys-3       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=closed-upright --wait=6
+cover-swipe             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 open keyboard; 2 swipe 0.35' --pose=closed-upright --wait=5
+cover-swipe-lift-1      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.35; 2 lift' --pose=closed-upright --wait=3.4
+cover-swipe-lift-2      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.35; 2 lift' --pose=closed-upright --wait=4.6
+cover-swipe-lift-3      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.35; 2 lift' --pose=closed-upright --wait=6.5
+cover-push-rtl          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open keyboard' -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=closed-upright --wait=3.2
+# The place: the first screen scrolled to Look, then Look opened and left again; closed and opened. The pane itself opening.
+cover-place-scrolled    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 scroll look' --pose=closed-upright --wait=4
+cover-place-back        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 scroll look; 1.5 open look; 2.5 back' --pose=closed-upright --wait=6
+cover-place-swiped      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 scroll look; 1.5 open look; 2.5 swipe 0.4; 3 lift' --pose=closed-upright --wait=6
+cover-place-reopened    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsGo '1 scroll look; 2 open look' -SillSettingsToggleAt 4,5 --pose=closed-upright --wait=8
+cover-opening-1         -SillLayout 466x678 -SillHinge closed -SillSlowMotion 20 -SillSettingsToggleAt 0.2,8 --pose=closed-upright --wait=3.2
+cover-opening-2         -SillLayout 466x678 -SillHinge closed -SillSlowMotion 20 -SillSettingsToggleAt 0.2,8 --pose=closed-upright --wait=4.4
+a-cover-first           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a --pose=closed-upright
+a-cover-end             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a -SillSettingsEnd 1 --pose=closed-upright
+a-cover-sound           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a -SillSettingsPage sound -Sill.shareCamera 1 --pose=closed-upright
+a-cover-push            -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --pose=closed-upright --wait=3.6
+b-cover-first           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b --pose=closed-upright
+b-cover-end             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b -SillSettingsEnd 1 --pose=closed-upright
+b-cover-sound           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b -SillSettingsPage sound -Sill.shareCamera 1 --pose=closed-upright
+b-cover-push            -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --pose=closed-upright --wait=3.6
+c-cover-first           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c --pose=closed-upright
+c-cover-end             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -SillSettingsEnd 1 --pose=closed-upright
+c-cover-sound           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -SillSettingsPage sound -Sill.shareCamera 1 --pose=closed-upright
+c-cover-push            -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --pose=closed-upright --wait=3.6
+c-cover-first-xxl       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL --pose=closed-upright
+c-cover-first-ax3       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+# The cover, sideways.
+side-first              -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives --pose=closed-side
+side-sound              -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1 --pose=closed-side
+side-push-touch-2       -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-side --wait=3.2
+side-push-touch-3       -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=closed-side --wait=4.2
+a-side-first            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a --pose=closed-side
+a-side-sound            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a -SillSettingsPage sound -Sill.shareCamera 1 --pose=closed-side
+a-side-push             -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --pose=closed-side --wait=3.6
+b-side-first            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b --pose=closed-side
+b-side-sound            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b -SillSettingsPage sound -Sill.shareCamera 1 --pose=closed-side
+b-side-push             -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --pose=closed-side --wait=3.6
+c-side-first            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c --pose=closed-side
+c-side-sound            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -SillSettingsPage sound -Sill.shareCamera 1 --pose=closed-side
+c-side-push             -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --pose=closed-side --wait=3.6
+# The inner screen, flat and upright; and 320 pt wide, the narrowest screen there is.
+flat-first              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives
+flat-sound              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1
+flat-files              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage files
+narrow-sound-xxl        -SillLayout 320x548 -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL
+flat-push-touch-2       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=3.2
+flat-push-touch-3       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --wait=4.2
+# Turns and a fold with a menu open, at the corner of the inner screen: the cover upright, scrolled to Look, Look opened; laid out
+# sideways, folded as a laptop, upright on the cover again; then back.
+turn-0-scrolled         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look' --wait=5
+turn-1-side             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look; 3 open look; 4 turn 594x466; 5 back' --wait=8
+turn-2-laptop           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look; 3 open look; 4 turn 669x951 laptop; 5 back' --wait=8
+turn-3-cover-again      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look; 3 open look; 4 turn 594x466; 4.6 turn 669x951 laptop; 5.2 turn 382x678; 6 back' --wait=9
+turn-4-unopened         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 turn 382x678; 2 scroll look; 3 turn 594x466' --wait=6
+a-flat-first            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a
+a-flat-sound            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a -SillSettingsPage sound -Sill.shareCamera 1
+a-flat-push             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --wait=3.6
+b-flat-first            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b
+b-flat-sound            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b -SillSettingsPage sound -Sill.shareCamera 1
+b-flat-push             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --wait=3.6
+c-flat-first            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c
+c-flat-sound            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -SillSettingsPage sound -Sill.shareCamera 1
+c-flat-push             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c -SillSlowMotion 20 -SillSettingsGo '1 open sound' -Sill.shareCamera 1 --wait=3.6
+# The inner screen, flat and sideways.
+flatside-first          -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives --pose=flat-landscape
+flatside-sound          -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1 --pose=flat-landscape
+flatside-connection     -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage connection --pose=flat-landscape
+flatside-push-touch-2   -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=flat-landscape --wait=3.2
+a-flatside-first        -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook a --pose=flat-landscape
+b-flatside-first        -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook b --pose=flat-landscape
+c-flatside-first        -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c --pose=flat-landscape
+# The laptop pose and the book pose.
+laptop-first            -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives --pose=laptop
+laptop-sound            -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1 --pose=laptop
+c-laptop-first          -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c --pose=laptop
+book-first              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives --pose=book
+book-sound              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsPage sound -Sill.shareCamera 1 --pose=book
+c-book-first            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsCase vdesk -SillMicCase ready -SillCameraCase idle -SillFilesHost gives -SillSettingsLook c --pose=book

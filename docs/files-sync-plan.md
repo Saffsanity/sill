@@ -14,7 +14,9 @@ Turn on **Sync the Sill Folder** on the Mac and on an iPhone or iPad. A folder c
 the same files on both: in the Mac's home folder, and in the Files app under On My iPhone › Sill › Sill Folder. Put
 a file in on one side and it appears on the other; change it, rename it or delete it, and the other side follows,
 while Sill is connected. When both sides changed the same file, both copies are kept. Nothing is deleted for good:
-a file deleted on one side goes to the Mac's Trash, or on the device to Files › Sill › Removed from Sill Folder.
+a file deleted on one side goes to the Mac's Trash, or on the device to Files › Sill › Removed from Sill Folder, and since
+2026-12-21 so does the version a change replaces (§3, 3a). A device syncs only with a Mac it paired with, by its own record
+(docs/COMPATIBILITY.md, "What a device does for a Mac it has not verified"), and a Mac plans a device's listings a second apart.
 
 ## 2. What the platforms allow (read 2026-12-15)
 
@@ -49,6 +51,7 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
 | 1 | One folder for all of a Mac's devices, or one for each pair | **One** `~/Sill Folder` for all; each device keeps one `Sill Folder` | one place to look on each side; each pair keeps its own record of what it last agreed on, so a second device fills in from the Mac |
 | 2 | Both sides changed a file | **Keep both**: the Mac's copy keeps the name on both sides, the device's copy is renamed `‹name› (‹device›).‹ext›` on both | nothing is lost; the Mac's file stays where its person left it |
 | 3 | A deletion | **Follows to the other side, recoverably**: the Mac's copy to the Trash, the device's to Removed from Sill Folder; only when the other side's copy is unchanged since they last agreed, else the changed copy is kept and comes back. A folder made anew (or replaced) deletes nothing on either side | nothing is lost by surprise; a deleted or replaced folder is not read as "delete everything" |
+| 3a | A file changed on one side only (2026-12-21) | **The old version is kept too**: when the other side's file takes its place, the one that was there goes where a deleted one does, under its own name (SyncDisk.place: the two change places in one move, so the folder never lacks the file). Not a step of one edit: a version that itself came from the other side less than ten minutes before is not kept, so a document that saves itself every half minute leaves one old version, not a hundred. What was made or changed on this side is always kept | the review of 0.7.1's test build: a deletion could be undone, a change could not; and the folder it fills is one the person empties |
 | 4 | Size limit, what is left out | Files up to **2 GB** each, **1,000** items a side (files and folders; §11); left out: hidden files (a name starting with a dot), packages, folders more than 8 deep (§11), links (never followed), aliases, names Sill would have to change to keep (`/`, `:`, invisible characters), and what is over the limits. What is left out is counted and said | small, and every limit says why |
 | 5 | While the Mac is locked | **Never**, as the files work: the list leaves `sync` out and a sync message is refused | the files work's rule |
 | 6 | Names | Mac: **Sync the Sill Folder with Devices** (Settings › General, the Files section), folder `~/Sill Folder`. Device: **Sync the Sill Folder** (Settings, the Files rows), folder On My iPhone › Sill › Sill Folder | plain words, the folder named by what it is |
@@ -68,6 +71,12 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
   have now; a file changed in between is left for the next round.
 - **The index moves only on agreement.** After a round the index records a file only where both listings agree
   (same content), forgets one only where both lack it, and keeps the rest. A transfer that fails changes nothing.
+- **What cannot be read is not known, never empty and never deleted** (2026-12-25). A file or a folder that is there
+  but cannot be read now (its permissions, a read error, also half way through a folder's names) is held back by name on
+  its own side: nothing is done to it, or to the other side's copy of it and of all it holds, what was agreed on it is
+  kept, and the device's line counts it ("1 item can't be read now and syncs once it can."). When the Sill Folder itself
+  cannot be read there is no listing and no plan: the Mac refuses the round (`cantRead`) or the device sends none, and its
+  line says so. The next look that can read goes on. A folder made anew or replaced has another token, so it deletes nothing.
 - **Rounds.** The device lists when a session starts (and the Mac's list says `sync` 1), when the Mac asks
   (`syncAsk`: its folder changed, or a round's transfers ended), when its own folder changed (looked at every 5 s
   while connected), and once a minute. One round at a time for each device; a round whose plan is the same as the
@@ -249,3 +258,32 @@ moved one by one (correct, just more steps); a folder renamed only in case is no
 §6); a folder that holds something left out is never removed whole, so after the other side deleted it, the synced
 files in it go and the folder stays with what was left out.
 
+## 12. A notice for each sync event (files-followups, 2026-12-22)
+
+Noah, 2026-12-22: "When a sync event happens, show a notification on the screen like you do when paste or a file transfer
+happens (i.e. Sync deleted X folder/document, Sync added a.txt to Sill/Sill Folder/Test/)".
+
+`Sources/StreamProtocol/SyncNotices.swift` has all of it, pure: what a round did as events, the words, and the board that
+says which notice shows when. `DeviceFiles` says what happened as it happens, `StreamClient+Files` keeps the board by the
+monotonic clock, `FileChip` draws its notice in the transfers' own corner and form, with a sync's arrows.
+
+- **What is said**: added, updated, renamed, moved, deleted, both versions kept (and this device's new name), not enough
+  room, not saved, stalled, and a folder that cannot sync at all. With the name, and where: "Added “a.txt” to Sill Folder ›
+  Test.", "Deleted the folder “Test” from the Sill Folder." A folder and what is in it are one thing.
+- **What is not**: a person's own transfer that went first, the session's end, a lock, a switch, a file that changed while
+  it was read: the next round makes those good.
+- **Volume**: a burst is gathered until nothing more came for 2 s (10 s at most) and until its files are here, and is one
+  notice: "Added 400 items to the Sill Folder.", or with several kinds "Sill Folder: 3 added, 1 updated, 2 deleted." Files
+  that take a while show one line with a percentage (after 1.5 s, and only if as much again is left) and a way to hide it.
+  A document that saves itself is said once a minute at most, the same fault once in ten.
+- **How long**: a change 5 s, a fault or a conflict 8 s, counted only while it is on the screen. What nobody could see waits:
+  a change 5 minutes, a fault or a conflict until it is seen. A transfer, a Paste's note and a recording's go first.
+- **The switches**, in the device's Settings under Sync the Sill Folder while that is on: **Show Sync Notices**, on; under it
+  **Include This iPhone’s Changes**, off: a line too when a change made on this device has reached the Mac. Both are the
+  device's own preference and never sent.
+- **The wire**: `syncPlan`'s optional `did`, the steps the Mac did itself, for the second switch. Left out when it would not
+  fit in the message with the plan. An older device reads none; an older Mac sends none, and then only this device's files
+  the Mac kept are said. Paths in it are held to what the folder takes, as every path from the other side.
+- **Checks**: `Tests/checks/sync-notices` (words, the board, 3,000 random sessions, mutants); the device's own code against
+  the Mac's own hub over loopback in `Tests/checks/device-files`; photos by `Scripts/harness-photos/sync-notices-duo.cases`.
+- **The Mac** says nothing of a sync in its menu yet: a question for Noah.

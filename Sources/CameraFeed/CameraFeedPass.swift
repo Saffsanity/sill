@@ -1,7 +1,7 @@
 import Foundation
 
-/// The read pass Sill for Mac hands Sill Camera so that Sill Camera can check Sill's program (CameraFeedPolicy.look,
-/// the file's look): a sandbox extension token of the class every app sandbox honours for reading
+/// The read pass Sill for Mac hands Sill Camera so that Sill Camera can check the Sill that runs (CameraFeedLook: the look
+/// at the running code reads the program's file as well, which this sandbox allows only so): a sandbox extension token of the class every app sandbox honours for reading
 /// (`com.apple.app-sandbox.read`; cmioextension.sb takes it through appsandbox-common.sb's `appsandbox-extensions`),
 /// for the Applications folder and nothing else. Sill for Mac, which is not sandboxed, makes it; Sill Camera takes it
 /// for the length of one check and gives it back, so its sandbox reads nothing of /Applications at any other time.
@@ -14,9 +14,9 @@ import Foundation
 /// on Noah's Mac, Sill Camera never listed). With no entitlement the profile compiles.
 ///
 /// What the pass proves: nothing. It opens a folder for reading; who the feeder is, Sill Camera still tells by
-/// itself, from the path the kernel gives for the client's pid and the signature of the app at that path. A stranger's
-/// pass lets Sill Camera read, for one check, a folder the stranger could already read, and Sill Camera reads only the
-/// app it was going to check.
+/// itself, from the code the client's process runs (CameraFeedLook). A stranger's pass lets Sill Camera read, for one
+/// check, a folder the stranger could already read, and Sill Camera reads only the app it was going to check. One that
+/// does not open the folder is never kept in the place of one that does (`opens`), so writing rubbish here stops nothing.
 ///
 /// The three calls are libsystem_sandbox's, not in the SDK's headers: looked up by name (dlsym), never linked, so a
 /// macOS without one gives nil here (Sill is then refused as "unchecked", with a line that says so) and neither Sill
@@ -49,6 +49,16 @@ package enum CameraFeedPass {
         errno = 0
         let handle = consume(pass)
         return handle < 0 ? (nil, errno) : (handle, 0)
+    }
+
+    /// Whether `pass` lets this process read `folder`: taken, the folder opened, given back.
+    package static func opens(_ folder: String, with pass: String) -> Bool {
+        guard CameraFeedPolicy.passAcceptable(pass), let handle = take(pass).handle else { return false }
+        defer { giveBack(handle) }
+        let opened = open(folder, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        guard opened >= 0 else { return false }
+        close(opened)
+        return true
     }
 
     /// Gives a taken pass back: this process's sandbox is as it was.

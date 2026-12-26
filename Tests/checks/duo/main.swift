@@ -245,18 +245,42 @@ check(bar(594, .known(nil), regular: false) == DuoPosture.BookBar(buttonWidth: 6
 // MARK: - Spotlight on its side (issue #549)
 
 /// The place in a bar `w` wide with the regular (the inner display, an iPad) or the compact metrics (the cover).
-func spot(_ w: CGFloat, _ fold: FoldInfo, regular: Bool = true, desktop: Bool = true, menus: Bool = true) -> DuoPosture.SpotlightPlace {
-    regular ? DuoPosture.spotlightPlace(desktop: desktop, menus: menus, width: w, fold: fold, padding: 22, gap: 12,
+func spot(_ w: CGFloat, _ fold: FoldInfo, regular: Bool = true, desktop: Bool = true, menus: Bool = true, aa: Bool = true) -> DuoPosture.SpotlightPlace {
+    regular ? DuoPosture.spotlightPlace(desktop: desktop, menus: menus, textSize: aa, width: w, fold: fold, padding: 22, gap: 12,
                                         buttonWidth: 66, compactButtonWidth: 64, thumbWidth: 104)
-            : DuoPosture.spotlightPlace(desktop: desktop, menus: menus, width: w, fold: fold, padding: 14, gap: 12,
+            : DuoPosture.spotlightPlace(desktop: desktop, menus: menus, textSize: aa, width: w, fold: fold, padding: 14, gap: 12,
                                         buttonWidth: 64, compactButtonWidth: 64, thumbWidth: 92)
 }
-// The bar's room for its buttons and a thumbnail: MacMenuButton.fits's own sum, at its edge.
+// The bar's room for its buttons and a thumbnail, at its edge.
 check(DuoPosture.barHolds(width: 640, buttons: 7, buttonWidth: 64, gap: 12, thumbWidth: 92)
       && !DuoPosture.barHolds(width: 639.5, buttons: 7, buttonWidth: 64, gap: 12, thumbWidth: 92), "7 compact buttons and a thumbnail in 640")
 check(DuoPosture.barHolds(width: 564, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92)
       && !DuoPosture.barHolds(width: 563, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92), "6 compact buttons and a thumbnail in 564")
 check(DuoPosture.barButtons == 5, "Apps, Aa, Keyboard, Desktop and Settings")
+// A row too narrow for them (barRoom): no button goes, the thumbnails give way first.
+typealias Room = DuoPosture.BarRoom
+func upright(_ window: CGFloat, _ buttons: Int) -> Room {      // an iPad's window upright: the compact halves under 600 pt, else the regular
+    window < 600 ? DuoPosture.barRoom(width: window - 28, buttons: buttons, buttonWidth: 56, gap: 12, thumbWidth: 80)
+                 : DuoPosture.barRoom(width: window - 28, buttons: buttons, buttonWidth: 64, gap: 12, thumbWidth: 92)
+}
+check(upright(669, 5) == Room(buttonWidth: 64, gap: 12, strip: 261) && upright(669, 4) == Room(buttonWidth: 64, gap: 12, strip: 337), "the Duo's inner display upright: the bar as it was")
+check(DuoPosture.barRoom(width: 566, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92) == Room(buttonWidth: 64, gap: 12, strip: 110), "the Duo's cover on its side: as it was")
+check(upright(561, 5) == Room(buttonWidth: 56, gap: 12, strip: 193), "iPad mini's half window: as it was")
+check(upright(375, 5) == Room(buttonWidth: 52, gap: 8, strip: 47), "375 with Menus and Aa: all five, a part of a thumbnail: \(upright(375, 5))")
+check(upright(375, 4) == Room(buttonWidth: 54.75, gap: 8, strip: 96), "375 without Aa: all four and a whole thumbnail: \(upright(375, 4))")
+check(upright(320, 5) == Room(buttonWidth: 52, gap: 8, strip: nil), "320: all five, no thumbnail: \(upright(320, 5))")
+check(upright(464, 5) == Room(buttonWidth: 56, gap: 12, strip: 96) && upright(463, 5).gap == 8, "the edge: a whole thumbnail at the usual sizes")
+check([DuoPosture.tightGap, DuoPosture.leastBarButton, DuoPosture.leastStrip] == [8, 52, 44], "how tight a bar gets")
+for (button, thumb) in [(CGFloat(56), CGFloat(80)), (64, 92), (66, 104)] { for buttons in 3...7 { for w in stride(from: CGFloat(292), through: 1_400, by: 0.5) {
+    let r = DuoPosture.barRoom(width: w, buttons: buttons, buttonWidth: button, gap: 12, thumbWidth: thumb), n = CGFloat(buttons), at = "\(buttons) of \(button) in \(w): \(r)"
+    let used = n * r.buttonWidth + (r.strip.map { $0 + n * r.gap } ?? (n - 1) * r.gap)
+    var ok = abs(used - w) < 1e-6                                                                       // the row filled, nothing pushed off it
+    if DuoPosture.barHolds(width: w, buttons: buttons, buttonWidth: button, gap: 12, thumbWidth: thumb) { ok = ok && r.buttonWidth == button && r.gap == 12 && r.strip != nil }
+    else if let strip = r.strip { ok = ok && r.gap == 8 && strip >= 44 && r.buttonWidth >= 52 && r.buttonWidth <= button && (strip >= thumb + 16 - 1e-6 || r.buttonWidth == 52) }
+    else { ok = ok && r.gap == 8 && w - n * 60 < 44 }                                                   // none only where even the narrowest buttons leave it no touch target
+    if !ok { check(false, "a bar's room: \(at)") }
+    checks += 1
+} } }
 // Only while the Desktop streams, as upright.
 for (w, fold, regular) in [(CGFloat(951), FoldInfo.known(nil), true), (951, .known(bookFold), true), (594, .known(nil), false),
                            (1194, .inferred, true), (400, .inferred, false)] {
@@ -286,6 +310,19 @@ check(spot(592, .known(nil), regular: false, menus: false) == .bar && spot(591, 
       "no menus: the sixth button's edge")
 // A fold across (the laptop pose's) is not the book pose's: the bar where the row holds it.
 check(spot(951, .known(laptopFold)) == .bar, "a fold across: the row's room alone")
+// Without Aa (Hide Aa When It Can’t Be Used, AaButton): its room is Spotlight's, on the cover with menus too, and at 867 in
+// the book pose, where the group stays five; the edges a button further in; still only over the Desktop.
+check(spot(594, .known(nil), regular: false, aa: false) == .bar && spot(867, .known(bookFold), aa: false) == .bar, "no Aa: the bar where it was the pull-down")
+check(spot(592, .known(nil), regular: false, aa: false) == .bar && spot(591, .known(nil), regular: false, aa: false) == .menus
+      && spot(516, .known(nil), regular: false, aa: false) == .menus && spot(515, .known(nil), regular: false, aa: false) == .none
+      && spot(516, .known(nil), regular: false, menus: false, aa: false) == .bar && spot(515, .known(nil), regular: false, menus: false, aa: false) == .none,
+      "no Aa: the edges, one button further in")
+check(spot(951, .known(nil), desktop: false, aa: false) == .none, "no Aa, a window in the Mac's full screen: no Spotlight")
+for w in stride(from: CGFloat(300), through: 1400, by: 0.5) { for regular in [true, false] { for fold in [FoldInfo.known(nil), .known(bookFold)] { for menus in [true, false] {
+    let with = spot(w, fold, regular: regular, menus: menus), without = spot(w, fold, regular: regular, menus: menus, aa: false)
+    if with == .bar && without != .bar || with == .menus && without == .none { check(false, "\(w): Spotlight worse off without Aa") }
+    checks += 1
+} } } }
 // Every width and pose: the bar only where the row holds every button with it and a thumbnail, and the book pose's group
 // keeps its size; Menus' item only where Menus shows (the Mac sends menus and the row holds Menus).
 for w in stride(from: CGFloat(300), through: 1400, by: 0.5) {
@@ -663,25 +700,6 @@ func standInAssumed(_ height: Double) -> String {
     let s = standIn(glass(455.5, read: rect(0, 951 - CGFloat(height), 669, CGFloat(height))))
     return s?.row != nil ? "row" : s?.toggle == true ? "toggle" : "none"
 }
-// The keyboard's fold (2026-12-20, Noah's Duo: "keys flash above streamed picture"): UIKit reports its laptop page, from
-// the fold's top edge (455.5), while the layouts still read the fold flat; the stand-in then goes by the fold across.
-let flatTilNow = FoldInfo.known(nil)
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 455.5) == .known(laptopFold), "the page: the fold across")
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 456.3) == .known(laptopFold)
-      && DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 454.6) == .known(laptopFold), "within a point")
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 457) == flatTilNow
-      && DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 454) == flatTilNow, "more than a point off: flat")
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 555) == flatTilNow, "open flat, a keyboard as itself: flat")
-check(DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: nil) == flatTilNow, "no keyboard: flat")
-check(DuoPosture.keyboardFold(flatTilNow, band: nil, reportedTop: 455.5) == flatTilNow, "no fold reported: flat")
-check(DuoPosture.keyboardFold(.known(nil), band: rect(455.5, 0, 40, 669), reportedTop: 0) == .known(nil), "a fold down the screen: as it is")
-check(DuoPosture.keyboardFold(.known(laptopFold), band: rect(0, 400, 669, 40), reportedTop: 400) == .known(laptopFold),
-      "a fold in the way already: as it reads")
-check(DuoPosture.keyboardFold(.inferred, band: laptopFold, reportedTop: 455.5) == .inferred, "inferred (before iOS 27.1): as it is")
-check(DuoPosture.keyboardControlsTop(.known(laptopFold), controlsTop: 412) == 496, "under the band's foot, 495.5 up to 496")
-check(DuoPosture.keyboardControlsTop(.known(laptopFold), controlsTop: 500) == 500, "never above the split's")
-check(DuoPosture.keyboardControlsTop(.known(nil), controlsTop: 412) == 412 && DuoPosture.keyboardControlsTop(.inferred, controlsTop: 475) == 475,
-      "no fold across: the split's")
 // Where the fold lies, in the way or not: open flat too; never on the cover or without a hinge; clipped to the screen.
 check(DuoPosture(hinge: .fullyOpen, fold: laptopFold).foldBand(in: upright) == laptopFold
       && DuoPosture(hinge: .partiallyOpen, fold: laptopFold).foldBand(in: upright) == laptopFold, "open flat and folded: the band")
@@ -689,28 +707,6 @@ check(DuoPosture(hinge: .closed, fold: laptopFold).foldBand(in: upright) == nil 
       && DuoPosture(hinge: .fullyOpen).foldBand(in: upright) == nil, "the cover, no hinge, no fold: none")
 check(DuoPosture(hinge: .fullyOpen, fold: rect(-10, 455.5, 700, 40)).foldBand(in: upright) == rect(0, 455.5, 669, 40)
       && DuoPosture(hinge: .fullyOpen, fold: rect(0, 1000, 669, 40)).foldBand(in: upright) == nil, "clipped to the screen")
-// The whole rule, as PortraitStreamScreen runs it: the fold still read flat, the picture's pane at the picture's shape
-// (412), the page reported and the English keyboard read at 555: the key row under the fold, 500–551, exactly where it is
-// once the fold reads in the way; the flat rule alone put the toggle on the picture (photos1, kb-stale).
-func staleStandIn(read: CGRect?, paneFoot: CGFloat = 412) -> DuoPosture.KeyboardStandIn? {
-    let fold = DuoPosture.keyboardFold(flatTilNow, band: laptopFold, reportedTop: 455.5)
-    let top = DuoPosture.keyboardControlsTop(fold, controlsTop: paneFoot)
-    return standIn(glass(455.5, read: read, laptop: fold.horizontalBand != nil, controls: top), controls: top, fold: fold)
-}
-check(staleStandIn(read: rect(0, 555, 669, 396)) == row(500, 51) && standIn(glass(455.5, read: rect(0, 555, 669, 396))) == row(500, 51),
-      "the stale fold: the row under the fold, where the fold in the way puts it")
-check(staleStandIn(read: nil) == toggleAlone && staleStandIn(read: rect(0, 506, 669, 445)) == toggleAlone,
-      "the stale fold, no reading or the emoji keyboard: the toggle, as in the laptop pose")
-check(standIn(glass(455.5, laptop: false, controls: 412), controls: 412, fold: flatTilNow) == toggleAlone
-      && standIn(glass(455.5, laptop: false, controls: 383), controls: 383, fold: flatTilNow) == .init(row: rect(14, 400.5, 641, 51), toggle: false),
-      "the flat rule alone with the page: the toggle on the picture, or a row on the upper page (what this rule keeps from showing)")
-for top in stride(from: CGFloat(300), through: 495, by: 1) {
-    for glassTop in stride(from: CGFloat(500), through: 950, by: 5) {
-        let s = staleStandIn(read: rect(0, glassTop, 669, 951 - glassTop), paneFoot: top)
-        check((s?.row?.minY ?? 1000) >= 495.5, "the pane's foot at \(top), the glass at \(glassTop): nothing of the row above the fold's foot")
-    }
-}
-
 // Through the stand-in: what is assumed decides like a reading, until a reading replaces it.
 check(standInAssumed(396) == "row" && standInAssumed(445) == "toggle", "assumed English: the row; assumed emoji: the toggle")
 // Noah's numbers (2026-10-27, "A"): under the fold the caps the room less 8, at most 58, the black above

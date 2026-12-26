@@ -51,6 +51,13 @@ enum MockCatalog {
         AppInfo(name: "Music", bundleID: "com.apple.Music"),
     ]
 
+    /// `-SillAppsMore 1`: hours since each was used and updated, nil for no date.
+    private typealias MoreApp = (name: String, used: Double?, updated: Double?)
+    private static let moreApps: [MoreApp] = [
+        ("App Store", nil, 120), ("Books", 336, 120), ("Chess", 1200, 120), ("Clock", nil, 120), ("Keynote", 60, 50), ("Maps", 26, 120),
+        ("Numbers", nil, 1), ("Pages", 3, 1), ("Photos", 0.2, 120), ("Preview", 30, 120), ("Reminders", 100, 120), ("Weather", 9000, 120),
+    ]
+
     /// A client populated as if a Mac had just sent its whole catalog. Main thread.
     ///
     /// `active` is what the Mac would be streaming: the default is Code's window, as the boards
@@ -68,8 +75,30 @@ enum MockCatalog {
         client.status = "Connected to \(macName)"
         client.macName = macName
         client.windows = mockWindows
+        // `-SillWindowFullScreen N`: the Nth of them is in the Mac's own full screen (`WindowInfo.fullScreen`), 1 the first.
+        let inFullScreen = UserDefaults.standard.integer(forKey: "SillWindowFullScreen")
+        if inFullScreen > 0, inFullScreen <= client.windows.count { client.windows[inFullScreen - 1].fullScreen = true }
+        // `-SillWindowMinimized N`: the Nth is minimized to the Mac's Dock (`WindowInfo.minimized`), with the last picture of
+        // it; and `-SillWindowNoPicture 1`: the Mac has none, so its app's icon shows.
+        let inDock = UserDefaults.standard.integer(forKey: "SillWindowMinimized")
+        if inDock > 0, inDock <= client.windows.count { client.windows[inDock - 1].minimized = true }
         client.active = active
+        // `-SillAppsFewOpen 1`: two apps open alone (Code and Notes), so the Apps list's other sections are in view.
+        if UserDefaults.standard.bool(forKey: "SillAppsFewOpen") { client.windows = Array(client.windows[1...2]) }
         client.apps = mockApps
+        // `-SillAppsMore 1`: a Mac's worth of apps in the Apps list, with a day each for its sorts by date (kind 63), as a Mac
+        // answers; `-SillAppDatesOld 1`: a Mac from before the dates.
+        if UserDefaults.standard.bool(forKey: "SillAppsMore") {
+            client.apps += moreApps.map { AppInfo(name: $0.name, bundleID: "com.apple." + $0.name.replacingOccurrences(of: " ", with: "")) }
+            let now = Date().timeIntervalSince1970
+            func dates(_ of: String, _ hours: (MoreApp) -> Double?) -> AppDates {
+                AppDates(of: of, dates: Dictionary(uniqueKeysWithValues: zip(client.apps.suffix(moreApps.count), moreApps).compactMap { app, m in
+                    hours(m).map { (app.bundleID, now - $0 * 3600) }
+                }), system: of == AppDates.updated ? client.apps.suffix(moreApps.count).filter { !["Pages", "Numbers", "Keynote"].contains($0.name) }.map(\.bundleID) : nil)
+            }
+            client.appDates = [AppDates.used: dates(AppDates.used, \.used), AppDates.updated: dates(AppDates.updated, \.updated)]
+        }
+        client.hostAppDates = UserDefaults.standard.bool(forKey: "SillAppDatesOld") ? nil : AppDates.generation
         client.videoSize = CGSize(width: 2800, height: 1800)
         // `-SillVideoSize 848x844`: the mock's frame at another shape, so the harness draws a phone's
         // Larger Picture pane as a window the Mac fitted to its room would make it (or a taller one).
@@ -81,15 +110,17 @@ enum MockCatalog {
                 print("-SillVideoSize \(raw): not WxH")
             }
         }
+        // `-SillMockVirtualDesktop 1`: its Desktop is the Virtual Desktop, which follows this device's picture.
+        MockVirtualDesktop.seed(client)
 
         var icons: [String: UIImage] = [:]
-        for app in mockWindows.map({ ($0.bundleID, $0.appName) }) + mockApps.map({ ($0.bundleID, $0.name) }) {
+        for app in mockWindows.map({ ($0.bundleID, $0.appName) }) + client.apps.map({ ($0.bundleID, $0.name) }) {
             icons[app.0] = icon(colour: boardColours[app.0] ?? 0x3A3D44, initials: String(app.1.prefix(2)))
         }
         client.icons = icons
 
         var thumbnails: [UInt32: UIImage] = [:]
-        for (index, window) in mockWindows.enumerated() {
+        for (index, window) in mockWindows.enumerated() where !(index == inDock - 1 && UserDefaults.standard.bool(forKey: "SillWindowNoPicture")) {
             thumbnails[window.id] = thumbnail(seed: index)
         }
         client.thumbnails = thumbnails
@@ -146,6 +177,8 @@ enum MockCatalog {
         // away); neither goes away by itself here.
         if ClipboardPolicy.hostTakes(client.hostClipboard) {
             if UserDefaults.standard.bool(forKey: "SillClipboardChip") { client.clipboardChip = true }
+            // `-SillClipboardScript '<t> <step>; …'`: a clipboard of the app's own played through the chip's rule.
+            if let script = UserDefaults.standard.string(forKey: "SillClipboardScript") { client.runClipboardScript(script) }
             switch UserDefaults.standard.string(forKey: "SillClipboardNote") {
             case "sent":
                 client.clipboardNote = ClipboardNote(text: ClipboardPolicy.Copy.sent(mac: "Mac mini"), spoken: ClipboardPolicy.Copy.sentSpoken(mac: "Mac mini"),
@@ -170,8 +203,8 @@ enum MockCatalog {
             }
         }
         // Share Camera (docs/camera-plan.md §13.3, G1 and G2): what the mock Mac says of this device's camera and what
-        // the camera does, for the Settings rows (`-SillCameraCase`, with `-Sill.shareCamera 1` for the switch on) and
-        // the indicator over the stream (`-SillCameraChip`). Nothing captures: the mock's camera is never decided.
+        // the camera does, for the Settings rows and the key row's Camera (`-SillCameraCase`, with `-Sill.shareCamera 1` for
+        // the switch on). Nothing captures: the mock's camera is never decided.
         seedCamera(client)
         // Recording the stream (#284): `-SillRecording count|starting|on|low` the mock's recording (its count, Starting…,
         // the light, the light low on space; no recorder runs), `-SillRecordingNote saved|parts|left|ended|space|failed|
@@ -200,7 +233,7 @@ enum MockCatalog {
         switch c {
         case "ready": break
         case "waiting": on = true
-        case "inuse": on = true; state = MicrophoneState(state: MicrophoneState.inUse, codecs: codecs); MicrophoneLight.debugShown = true
+        case "inuse": on = true; state = MicrophoneState(state: MicrophoneState.inUse, codecs: codecs); StreamClient.debugMicrophoneHeard = true
         case "another": on = true; state = MicrophoneState(state: MicrophoneState.another, codecs: codecs, device: "Noah’s iPhone")
         case "anotheroff": state = MicrophoneState(state: MicrophoneState.another, codecs: codecs, device: "Noah’s iPhone")
         case "off": list = 0; state = MicrophoneState(state: MicrophoneState.off)
@@ -209,7 +242,7 @@ enum MockCatalog {
         case "refused": on = true; state = MicrophoneState(state: MicrophoneState.refused)
         case "older": list = nil; state = nil
         case "denied": permission = .denied
-        case "interrupted": on = true; client.micInterrupted = true
+        case "interrupted": on = true; client.micHold.began()
         case "noinput": on = true; MicrophoneHub.debugNoInput = true
         case "window": on = true; MicrophoneHub.debugOtherWindow = true
         default: print("-SillMicCase \(c): not a case")
@@ -222,8 +255,7 @@ enum MockCatalog {
         #endif
     }
 
-    /// `-SillCameraCase <case>` (the Settings rows) and `-SillCameraChip on|paused` (the indicator; with
-    /// `-SillFullScreen 1` the symbol alone). The cases: `off` (the Mac's Use iPhone and iPad cameras off: its list
+    /// `-SillCameraCase <case>` (the Settings rows and the key row's Camera). The cases: `off` (the Mac's Use iPhone and iPad cameras off: its list
     /// says 0), `update` (a Sill.app from before the camera: "Update Sill"), `notready` (Sill Camera not ready there),
     /// `unpaired`, `idle` (nothing on the Mac uses it), `inuse` (FaceTime does), `another` (iPhone is the Mac's
     /// camera), and the device's pauses while FaceTime wants it: `denied` (with Open Settings), `multitasking`,
@@ -231,11 +263,10 @@ enum MockCatalog {
     /// shows what it shows with `-Sill.shareCamera 1`. A locked mock Mac (`-SillMacLocked`) shows none.
     private static func seedCamera(_ client: StreamClient) {
         let defaults = UserDefaults.standard
-        let chip = defaults.string(forKey: "SillCameraChip")
-        guard let raw = defaults.string(forKey: "SillCameraCase") ?? chip.map({ $0 == "paused" ? "busy" : "inuse" }) else { return }
+        guard let raw = defaults.string(forKey: "SillCameraCase") else { return }
         client.cameraSession.mocked = true
         guard !client.macLocked else { return }
-        let on = StreamClient.shareCameraOn || chip != nil
+        let on = StreamClient.shareCameraOn
         func state(_ s: String, holder: String? = nil, app: String? = nil) -> CameraState { CameraState(state: s, holder: holder, app: app) }
         var look = CameraLook()
         switch raw {
@@ -258,7 +289,7 @@ enum MockCatalog {
             return
         }
         client.cameraLook = look
-        print("harness: camera case \(raw), the switch \(on ? "on" : "off"), chip \(CameraChip.chip(client))")
+        print("harness: camera case \(raw), the switch \(on ? "on" : "off"), \(look.capturing ? "capturing" : "not capturing")")
     }
 
     /// Files and photos (docs/files-plan.md §12.3): `-SillFilesHost off|old|none|gives` the Mac's `files` (its
@@ -267,9 +298,11 @@ enum MockCatalog {
     /// the chip over the stream (and the Settings panel's line under the Files rows) in that state, or a
     /// file shared into Sill asking to be sent; `incoming|picking|receiving|received|received3|photosSaved|
     /// receiveStopped` a transfer from the Mac (the Mac then gives files: Get Files and the receiving switches
-    /// show). Neither goes away by itself here.
+    /// show; `pickingpicture`: the Mac's Open panel in the picture; `pickcancelled`, `picktime`: closed with nothing chosen,
+    /// or after its 3 minutes). Neither goes away by itself here. The Sill Folder's below.
     private static func seedFiles(_ client: StreamClient) {
         let defaults = UserDefaults.standard
+        seedSync(client)
         switch defaults.string(forKey: "SillFilesHost") {
         case "off"?: client.hostFiles = 0
         case "old"?: client.hostFiles = nil; client.hostVersion = "0.6.3"
@@ -299,7 +332,8 @@ enum MockCatalog {
             client.filesShared = FilesShared(sources: [DeviceFiles.Source(url: url, name: "Quarterly report.pdf", scoped: true)], at: 0)
         // From the Mac (docs/files-plan.md §8.4): its question, Get Files waiting, receiving, received, saved to
         // Photos, stopped. Nothing is written: the folder is named only, for Show and Save to Photos.
-        case "incoming", "picking", "receiving", "received", "received3", "photosSaved", "receiveStopped":
+        case "incoming", "picking", "pickingpicture", "pickcancelled", "picktime", "receiving", "received", "received3", "photosSaved",
+             "receiveStopped":
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(DeviceFilesCopy.folderName(mac: client.macName))
             func inc(_ phase: IncomingFiles.Phase, _ names: [String], written: UInt64 = 0) -> IncomingFiles {
                 IncomingFiles(serial: 1, phase: phase, names: names, total: 48_000_000, written: written, since: 0, asked: false, folder: folder)
@@ -308,6 +342,11 @@ enum MockCatalog {
             switch state {
             case "incoming": client.fileIn = inc(.asking, one)
             case "picking": client.fileIn = inc(.picking, [])
+            case "pickingpicture":
+                client.fileIn = inc(.picking, [])
+                client.fileIn?.inPicture = true
+            case "pickcancelled": client.fileIn = inc(.stopped(reason: FileReason.nothingChosen.rawValue, message: nil, byPeer: true, name: nil), [])
+            case "picktime": client.fileIn = inc(.stopped(reason: FileReason.tookTooLong.rawValue, message: nil, byPeer: true, name: nil), [])
             case "receiving": client.fileIn = inc(.receiving, one, written: 20_160_000)
             case "received": client.fileIn = inc(.done(one), one, written: 48_000_000)
             case "received3": client.fileIn = inc(.done(three), three, written: 48_000_000)
@@ -316,8 +355,54 @@ enum MockCatalog {
             }
         default:
             print("-SillFiles \(state): not a state (preparing, offering, sending, finishing, saved, saved3, cancelled, refused, lost, folder, ask, "
-                  + "incoming, picking, receiving, received, received3, photosSaved, receiveStopped)")
+                  + "incoming, picking, pickingpicture, pickcancelled, picktime, receiving, received, received3, photosSaved, receiveStopped)")
         }
+    }
+
+    /// The Sill Folder (docs/files-sync-plan.md): `-SillSyncHost on|off|old` the Mac's word (its switch on, off, an older
+    /// Sill), with `-Sill.syncFolder 1` this device's switch on and in sync, for Settings' rows. And `-SillSyncNotice <what>`
+    /// what its sync did, on the chip over the stream (§12), in the words SyncNotices gives for the events named here; it
+    /// does not go away by itself.
+    private static func seedSync(_ client: StreamClient) {
+        let defaults = UserDefaults.standard
+        switch defaults.string(forKey: "SillSyncHost") {
+        case "on"?:
+            client.hostSync = SyncPolicy.current
+            client.syncStatus = DeviceFiles.SyncStatus(skipped: 0)
+        case "off"?: client.hostSync = 0
+        case "old"?: client.hostSync = nil; client.hostVersion = "0.6.3"
+        default: break
+        }
+        #if DEBUG
+        guard let what = defaults.string(forKey: "SillSyncNotice") else { return }
+        typealias E = SyncNotices.Event
+        let mac = client.macName.isEmpty ? "the Mac" : client.macName, device = StreamClient.deviceWord
+        let events: [E]
+        switch what {
+        case "added": events = [E(.added, "Test/a.txt")]
+        case "folder": events = [E(.added, "Test", folder: true)] + (1...12).map { E(.added, "Test/Photo \($0).heic") }
+        case "updated": events = [E(.updated, "Quarterly report.pdf")]
+        case "renamed": events = [E(.renamed(to: "Trial"), "Test", folder: true)]
+        case "moved": events = [E(.renamed(to: "Test/a.txt"), "a.txt")]
+        case "deleted": events = [E(.deleted, "Test", folder: true)]
+        case "deletedfile": events = [E(.deleted, "Test/a.txt")]
+        case "many": events = (1...400).map { E(.added, "File \($0).txt") }
+        case "mixed": events = (1...3).map { E(.added, "File \($0).txt") } + [E(.updated, "a.txt"), E(.deleted, "b.txt"), E(.deleted, "Old", folder: true)]
+        case "both": events = [E(.keptBoth(copy: "notes (Noah’s iPhone Duo).txt"), "notes.txt")]
+        case "noroom": events = [E(.failed(FileReason.noRoom.rawValue, byMac: false), "Holiday.mov")]
+        case "toomany": events = [E(.stopped(FileReason.tooMany.rawValue), "")]
+        case "own": events = [E(.deleted, "Test", folder: true, onMac: true)]
+        case "moving": events = []
+        default:
+            print("-SillSyncNotice \(what): not one (added, folder, updated, renamed, moved, deleted, deletedfile, many, mixed, both, noroom, toomany, "
+                  + "own, moving)")
+            return
+        }
+        client.syncNoticeHeld = true
+        client.syncNotice = what == "moving"
+            ? SyncNotices.moving(SyncNotices.Moving(transfer: 1, paths: ["Holiday.mov"], updates: 0, total: 1_000_000_000, written: 420_000_000))
+            : SyncNotices.notices(events, mac: mac, device: device).first
+        #endif
     }
 
     /// `-SillPointer <state>`: the mock's pointer in one of the plan's states (see the harness's
@@ -527,6 +612,13 @@ enum MockCatalog {
         case vdeskappsoff    // the Virtual Desktop on and shown, Open Apps on the Virtual Desktop off
         case bringold        // a Mac on Sill 0.7.x: the Virtual Desktop on and shown, Open Apps on it on, no kind 54 (its
                              // Bring Windows to the Desktop dimmed, with its line, and the old row shown)
+        // Color, HDR's row (with `-SillHDRScreen 1`, the simulator's screen showing none):
+        case hdroff          // the Virtual Desktop on and shown, Color SDR (its default)
+        case hdron           // HDR chosen and streaming
+        case hdrother        // HDR chosen, an iPad mini connected that can't show it: the line, today's picture
+        case hdrnovd         // the Virtual Desktop off: the row there and not dimmed, HDR chosen, a window of an HDR screen streaming
+        case hdrbehind       // HDR at 120 fps and the encoder holds about 90: the notice over the stream, the callout in Settings
+        case filloff         // Virtual Display on and Fill the Picture off (issue #518; on in every other case)
         case nosound         // a Mac without sound (Sill for Mac 0.5.1): the row off and disabled, "Update Sill…", no Mute
     }
 
@@ -544,10 +636,13 @@ enum MockCatalog {
         let controls = atHome ? home : awayPair
         state.settings.bitrate = controls.bitrate
         state.settings.captureScale = controls.scale
-        // What runs: the away pair while every device is away, else the home one.
+        // What runs: the away pair while every device is away, else the home one; at the rate this device then asks
+        // for away: 60, or 120 with `-SillScreenFPS 120 -Sill.highFrameRateAway 1` (High Frame Rate Away).
         let runs = running ? awayPair : home
-        state.stream = runs.scale >= 1.5 ? RunningStream(width: 2880, height: 1800, fps: 60, mbps: runs.bitrate / 1_000_000, onVirtualDisplay: false)
-                                         : RunningStream(width: 1440, height: 900, fps: 60, mbps: runs.bitrate / 1_000_000, onVirtualDisplay: false)
+        let fps = running ? StreamClient.wantedFPS(route: .vpn("Tailscale"), highFrameRateAway: StreamClient.highFrameRateAwayOn) : 60
+        let mbps = StreamRate.bitrate(per60: runs.bitrate, fps: fps) / 1_000_000
+        state.stream = runs.scale >= 1.5 ? RunningStream(width: 2880, height: 1800, fps: fps, mbps: mbps, onVirtualDisplay: false)
+                                         : RunningStream(width: 1440, height: 900, fps: fps, mbps: mbps, onVirtualDisplay: false)
         client.macInfo = macInfo()
         client.macInfoSaved = true
         // At home a saved Mac's session speaks TLS since pairing at home, as `paired`'s does.
@@ -590,7 +685,7 @@ enum MockCatalog {
 
     /// Lays a case's state into the client as if the Mac had sent it on this connection.
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
-        client.connectedAt = Date().addingTimeInterval(c == .legacy ? -10 : -60)
+        client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.
@@ -620,12 +715,22 @@ enum MockCatalog {
             client.hostKeyLegends = KeyLegends(bare: "qbcdefghijkl,noparstuvzxyw&é\"'(§è!çà)-^$`mù<;:=".map(String.init),
                                                shifted: "QBCDEFGHIJKL?NOPARSTUVZXYW1234567890°_¨*£M%>./+".map(String.init))
         }
+        // …and has native touch (`WindowList.nativeTouch`) only with `-SillMockNativeTouch N` (0 not now, 1 it can, 2 ready):
+        // no Mac has it turned on yet.
+        client.hostNativeTouch = c == .legacy || defaults.object(forKey: "SillMockNativeTouch") == nil ? nil : defaults.integer(forKey: "SillMockNativeTouch")
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1
         // …and brings a window to the Desktop a device shows (`WindowList.desktopPick` 1, kind 54): the panel's Bring Windows
         // to the Desktop, which `legacy` and `bringold` dim. `-bringWindowsToDesktop 0` and `-bringWindowsFill 0` (launch
         // arguments, never saved) show the switches off.
         client.hostDesktopPick = c == .legacy || c == .bringold ? nil : DesktopPick.generation
+        // …and says where taps land in text fields (`WindowList.textFocus` 1, kind 64): Keyboard for Text Fields, which
+        // `legacy` dims.
+        client.hostTextFocus = c == .legacy ? nil : TextFocus.generation
+        // …and starts a device on the Virtual Desktop (`WindowList.desktopStart` 1): Start on the Virtual Desktop, dimmed by
+        // `bringold` and while the case's Virtual Desktop is off. `-startOnVirtualDesktop 1` (a launch argument, never saved)
+        // shows it on, and the Desktop button counting from the Virtual Desktop.
+        client.hostDesktopStart = c == .legacy || c == .bringold ? nil : DesktopDisplays.startGeneration
         // …and says its battery (`WindowList.macBattery`): 64%, or `-SillMockBattery 57,charging|none|unknown` (SILL_TEST_
         // BATTERY's words: a Mac without one, or one that says nothing, as an older Mac). The Duo's Mac Battery style.
         let battery = defaults.string(forKey: "SillMockBattery").flatMap(MacBattery.test) ?? .some(MacBattery(percent: 64))
@@ -645,6 +750,8 @@ enum MockCatalog {
             sessionPaired: true)
         // A Mac from 0.7.1 on takes 30 fps (#489); `nodirect` and `nosound` are older Macs, which say nothing.
         state.frameRates = c == .nodirect || c == .nosound ? nil : SettingsChoices.maxFPS
+        // Fill the Picture (issue #518), on as a Mac has it; none from an older Mac (`nodirect`, `nosound`).
+        state.settings.fillPicture = true
         switch c {
         case .cli:
             state.persistent = false
@@ -672,6 +779,7 @@ enum MockCatalog {
         case .nodirect:
             state.settings.directWireless = nil
             state.settings.sendAudio = nil
+            state.settings.fillPicture = nil
             state.sessionPaired = nil
         case .remote, .remoteslow:
             client.remoteRoute = .vpn("Tailscale")
@@ -710,6 +818,10 @@ enum MockCatalog {
             state.audioNote = "Couldn’t capture the sound of Safari: the stream did not start within 2 s."
         case .nosound:
             state.settings.sendAudio = nil
+            state.settings.fillPicture = nil
+        case .filloff:
+            state.settings.virtualDisplay = true
+            state.settings.fillPicture = false
         case .vdesk:
             state.settings.virtualDesktop = false
             state.settings.virtualDesktopApps = true
@@ -718,6 +830,15 @@ enum MockCatalog {
             state.settings.virtualDesktop = true
             state.settings.virtualDesktopApps = true
             state.virtualDesktopState = VirtualDesktopState(available: true, shown: true, size: "1218x800@2", hz: 60)
+        case .hdroff, .hdron, .hdrother, .hdrnovd, .hdrbehind:
+            state.settings.virtualDesktop = c != .hdrnovd
+            state.settings.virtualDesktopApps = true
+            state.virtualDesktopState = VirtualDesktopState(available: true, shown: c != .hdrnovd, size: "1402x850@2", hz: 120)
+            state.settings.hdr = (c == .hdroff ? HDRChoice.off : .pq).rawValue
+            state.stream = RunningStream(width: 2804, height: 1700, fps: 120, mbps: 30, onVirtualDisplay: false)
+            state.hdr = HDRState(running: c == .hdron || c == .hdrbehind || c == .hdrnovd ? "pq" : nil,
+                                 without: c == .hdrother ? "iPad mini" : nil, keepsUpAt: c == .hdrbehind ? 90 : nil,
+                                 choices: HDRChoice.offered.map(\.rawValue))
         case .vdeskunpaired:
             state.settings.virtualDesktop = false
             state.settings.virtualDesktopApps = true
@@ -765,6 +886,7 @@ enum MockCatalog {
             client.mockFrozen = true
         }
         client.settings = ledger
+        client.hdrNotice.heard(ledger.host?.hdr)
         if c == .timeout { client.settingsProblem = "Mac mini didn’t answer. Try again." }
     }
 
@@ -786,7 +908,7 @@ enum MockCatalog {
         case addcodeerror  // the typed path after a wrong code: "That code didn’t work…"
         case pairing       // "Pairing with Mac mini…"
         case remotedial    // "Connecting to Mac mini remotely…"
-        case remotefail    // a remote dial's failure, -SillRemoteFailure vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff
+        case remotefail    // a remote dial's failure, -SillRemoteFailure vpnoff|timeout|timeoutip|nocellular|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff
         case camera        // Add a Mac with the camera refused
         case externalpair  // an outside sill://pair link waiting for its confirmation
         case addaddress    // a saved Mac's Add an Address card, empty, over its Remote rows
@@ -924,7 +1046,9 @@ enum MockCatalog {
             client.status = "Connecting to Mac mini remotely…"
         case .remotefail:
             client.macs = remoteRows
-            client.status = failureCopy(UserDefaults.standard.string(forKey: "SillRemoteFailure") ?? "timeout")
+            let kind = UserDefaults.standard.string(forKey: "SillRemoteFailure") ?? "timeout"
+            client.status = failureCopy(kind)
+            client.dialNote = dialNote(kind, status: client.status)
         case .externalpair:
             client.pendingLink = mockLink
         case .addaddress:
@@ -1080,7 +1204,31 @@ enum MockCatalog {
         case "removed": return GoodbyePolicy.outcome(Goodbye(reason: Goodbye.removed), mac: "Mac mini", device: device, saved: true).text
         case "remoteoff": return GoodbyePolicy.outcome(Goodbye(reason: Goodbye.remoteOff), mac: "Mac mini", device: device, saved: true).text
         case "timeoutip": return copy(.noAnswer, router)
+        case "noaddress": return copy(.noAddress, nil)
         default: return copy(.noAnswer, vpn)
+        }
+    }
+
+    /// The line under a failure's words: which way its dial went (DialReport), in the words the device uses. A Mac whose VPN
+    /// address went over cellular and not through the VPN, one that went through it and got no answer, a home's address over
+    /// cellular, `nocellular` with cellular data off for Sill; none where the words need none.
+    static func dialNote(_ kind: String, status: String) -> DialNote? {
+        let vpn = RemoteDialPolicy.Candidate(host: "100.101.102.103", port: 7455, kind: MacAddress.vpn, via: "Tailscale")
+        let router = RemoteDialPolicy.Candidate(host: "203.0.113.9", port: 7455, kind: MacAddress.internet, via: "Router")
+        let cellular = DialReport.Way(cellular: true, names: ["pdp_ip0"]), tunnel = DialReport.Way(tunnel: true, names: ["utun4"])
+        let told: (failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate, way: DialReport.Way)
+        switch kind {
+        case "vpnoff": told = (.vpnOff, vpn, cellular)
+        case "nocellular": told = (.noAnswer, vpn, DialReport.Way(closed: .cellularOff))
+        case "refused": told = (.refused, vpn, tunnel)
+        case "notsill": told = (.notSill, router, cellular)
+        case "timeoutip": told = (.noAnswer, router, cellular)
+        case "timeout": told = (.noAnswer, vpn, tunnel)
+        default: return nil
+        }
+        let report = DialReport(attempts: [DialReport.Attempt(candidate: told.candidate, way: told.way, seconds: 10, end: .timeout)])
+        return report.line(failure: told.failure, candidate: told.candidate, device: StreamClient.deviceWord).map {
+            DialNote(status: status, line: $0, copied: report.copied(result: DialReport.result(told.failure), about: StreamClient.aboutThisApp, at: Date()))
         }
     }
 

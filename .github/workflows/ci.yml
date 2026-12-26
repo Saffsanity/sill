@@ -2,18 +2,18 @@
 # (Actions › CI › Run workflow).
 #
 # One macOS job builds the Mac side with SwiftPM (release: the host library, the CLI, Sill.app's
-# executable and the probes), runs the pure checks in Tests/checks, builds the iOS app for the
-# simulator without signing, and runs the CLI where it exits before capturing, encoding or
-# listening. Nothing here signs anything or uses a secret. Run by hand with "mutants" ticked, it
-# also runs every check's mutants, one job per check: the checks are read from the folders that have
+# executable and the probes), makes the app bundle with Sill Camera inside (signed for nobody) and
+# checks it, runs the pure checks in Tests/checks, builds the iOS app for the simulator without
+# signing, and runs the CLI where it exits before capturing, encoding or listening. Nothing here
+# signs for anyone or uses a secret. Run by hand with "mutants" ticked, it also runs every check's mutants, one job per check: the checks are read from the folders that have
 # a mutants.py (Tests/checks/mutant-checks.py), and the run fails before any of them starts if that
 # list is empty or leaves a check out, so adding a check, or mutants to one, edits nothing here.
 #
 # Cost: GitHub-hosted runners are free for a public repository. For a private one, macOS minutes
 # count against the account's included minutes and are then billed per minute ($0.062 on
-# 2026-09-25). The build job takes about an hour since 0.7.1 (50 minutes of it the pure checks);
-# the mutants, many hours of macOS time in all (a job per check with mutants, each allowed 120
-# minutes; remote-rules' alone takes about an hour). docs/release-checklist.md, "Releasing from
+# 2026-09-25). The build job took 99 minutes on 2026-12-24 (85 of them the pure checks), before
+# the app bundle's build came on top; the mutants, many hours of macOS time in all (a job per check
+# with mutants, each allowed 120 minutes; remote-rules' alone takes about an hour). docs/release-checklist.md, "Releasing from
 # GitHub Actions", has the details.
 name: CI
 
@@ -59,7 +59,7 @@ jobs:
     # 60 since set B (2026-12-08): the pure checks alone took 21 minutes on main and over 26 with set B's,
     # so the 30 this had cancelled the job before the iOS build. 90 since 0.7.1's tested build (2026-12-21): the
     # checks took 50 minutes with its 136, the whole job 57, before the iOS app's Release build came on top.
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,19 +80,28 @@ jobs:
       # again; the cache mainly keeps what depends only on the toolchain and the SDK, the SDK's
       # precompiled modules and the module cache (about 200 MB in all). The pure checks' binaries
       # stay out of it: .build/* with an exclusion, because actions/cache archives each path it
-      # lists whole, so ".build" with "!.build/checks" would still take .build/checks.
+      # lists whole, so ".build" with "!.build/checks" would still take .build/checks. So do the app
+      # bundle's two builds, one per architecture (.build/universal), which would triple it.
       - name: Restore SwiftPM's build folder
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             .build/*
             !.build/checks
+            !.build/universal
+            !.build/camera-check
           key: spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.toolchain }}-${{ hashFiles('Package.swift', 'Package.resolved') }}
           restore-keys: |
             spm-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.toolchain }}-
 
       - name: Build the Mac host, the CLI and the probes (swift build -c release)
         run: swift build -c release
+
+      # Sill.app as a release and a nightly make it (make-app.sh with Sill Camera, both architectures), so
+      # what breaks the bundle shows on the pull request, not on release day. Ad hoc, checked and removed:
+      # nothing is installed, run or kept. Before the pure checks: it answers in minutes, they in over an hour.
+      - name: Make the app bundle with Sill Camera and check it (Scripts/camera-check/package.sh)
+        run: Scripts/camera-check/package.sh --universal
 
       - name: Pure checks (Tests/checks/run-all.sh)
         run: Tests/checks/run-all.sh

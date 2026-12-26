@@ -71,6 +71,27 @@ enum WindowOrderKeys {
     static func loads(was: String, now: String) -> Bool { was.isEmpty && !now.isEmpty }
 }
 
+/// The network row a running session's Mac is listed under now, for the session's moves between the cable and Wi-Fi (and
+/// off Direct): a Mac given a new name while a device streams is listed under it from then on, and its old row goes. Only
+/// where to look: the move itself still checks that the same launch of Sill answers there. Pure: Tests/checks/names.
+enum SessionRow {
+    /// Of the network's `rows` (`macID`: the saved Mac its tag proves), the session's Mac: `pinned` to a saved Mac, the row
+    /// proven to be it, under the name the session goes by (`known`) if it still is, else any; a session of any other Mac,
+    /// or one whose rows prove nothing, by its name: `known` while it is listed, else the one the Mac gives itself in its
+    /// window list (`said`); never a row proven to be another saved Mac. `proven`: by its tag. Nil: not listed.
+    static func find(_ rows: [(name: String, macID: String?)], pinned: String?, known: String, said: String) -> (name: String, proven: Bool)? {
+        if let pinned {
+            let its = rows.filter { $0.macID == pinned }
+            if let row = its.first(where: { $0.name == known }) ?? its.first(where: { $0.name == said }) ?? its.first { return (row.name, true) }
+        }
+        let open = rows.filter { $0.macID == nil }
+        if open.contains(where: { $0.name == known }) { return (known, false) }
+        if pinned == nil, rows.contains(where: { $0.name == known }) { return (known, false) }
+        if !said.isEmpty, open.contains(where: { $0.name == said }) { return (said, false) }
+        return nil
+    }
+}
+
 enum MacTitles {
     static let nicknamesKey = "Sill.macNicknames"
 

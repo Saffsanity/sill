@@ -21,6 +21,13 @@ M = [
      "        if let last = entries.last, last.call == call, last.range == range {"),
     ("the time never kept", R, "        lastAt = now\n", ""),
     ("clear keeps the time", R, "        entries = []\n        lastAt = nil\n", "        entries = []\n"),
+    ("a line sent again not seen after the one between", R, "$0.hash == said.suffix($0.count).hashValue", "$0.hash == said[...].hashValue"),
+    ("a line sent again never seen", R, "again = before.count", "_ = before.count"),
+    ("short lines too", R, "static let shortestLine = 6", "static let shortestLine = 1"),
+    ("backspaces not counted", R, "        line.removeLast(min(max(erased, 0), line.count))\n", ""),
+    ("lines kept for good", R, "        ended.removeAll { now - $0.at > againWithin }\n", ""),
+    ("capitals make another line", R, "Array(line.lowercased().filter", "Array(line.filter"),
+    ("clear keeps the lines", R, "        line = \"\"\n        ended = []\n", ""),
 ]
 ok = module.mutate("dictation-record", M, sys.argv[1])
 

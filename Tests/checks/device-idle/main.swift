@@ -129,6 +129,32 @@ do {
     eq(P.holdEnds([Win(foregroundActive: false, streaming: true, lastUsedAt: used)], now: 950), nil,
        "the camera's use holds nothing with Sill in the background (where the camera never runs)")
 }
+// Share Microphone (docs/microphone-plan.md §3.3 rule 9, question 10): now while it records, its end after. A phone on the
+// desk as the Mac's microphone locked itself ten minutes after its last touch, and the call lost the person's voice.
+eq(P.lastUse(Uses(input: nil, control: nil, session: nil, front: nil, microphone: 4)), 4, "the microphone alone")
+eq(P.lastUse(Uses(input: 1, control: 5, session: 3, front: 2, camera: 6, microphone: 9)), 9, "the latest of the six: the microphone")
+eq(P.lastUse(Uses(input: 9, control: 5, session: 3, front: 2, microphone: 4)), 9, "a microphone that stopped earlier leaves the latest")
+do {
+    // An hour's call, nobody touching the phone: held at every look, then the usual ten minutes after its end.
+    var heldEvery = true, heldBefore = 0
+    for t in stride(from: 0.0, through: 3_600, by: 10) {
+        let uses = Uses(input: 0, control: nil, session: 0, front: 0, microphone: t)
+        if P.holdEnds([Win(foregroundActive: true, streaming: true, lastUsedAt: P.lastUse(uses))], now: t) == nil { heldEvery = false }
+        let before = Uses(input: 0, control: nil, session: 0, front: 0)
+        if P.holdEnds([Win(foregroundActive: true, streaming: true, lastUsedAt: P.lastUse(before))], now: t) != nil { heldBefore += 1 }
+    }
+    check("an hour's call with the microphone, nobody touching the phone: held at every look", heldEvery)
+    check("the rule before gave the phone its auto-lock back after 10 minutes of it: held at \(heldBefore) of 361 looks", heldBefore == 60)
+    let used = P.lastUse(Uses(input: 0, control: nil, session: 0, front: 0, microphone: 3_600))
+    eq(P.holdEnds([Win(foregroundActive: true, streaming: true, lastUsedAt: used)], now: 4_199), 4_200, "the call over: held 10 minutes more")
+    eq(P.holdEnds([Win(foregroundActive: true, streaming: true, lastUsedAt: used)], now: 4_200), nil, "and then the device's own")
+}
+// What a session in use is: a call goes on with nothing streaming.
+check("connected, a source streaming: in use", P.inUse(connected: true, streams: true, camera: false, microphone: false))
+check("connected, nothing streaming, the microphone heard: in use", P.inUse(connected: true, streams: false, camera: false, microphone: true))
+check("connected, nothing streaming, the camera seen: in use", P.inUse(connected: true, streams: false, camera: true, microphone: false))
+check("connected, nothing at all: not", !P.inUse(connected: true, streams: false, camera: false, microphone: false))
+check("not connected: never", !P.inUse(connected: false, streams: true, camera: true, microphone: true))
 // The window's recording (#284, docs/recording-plan.md, decision 9): now while it records, so it holds.
 eq(P.lastUse(Uses(input: nil, control: nil, session: nil, front: nil, recording: 11)), 11, "a recording alone")
 eq(P.lastUse(Uses(input: 5, control: 6, session: 7, front: 8, recording: 12)), 12, "the latest of the five: the recording")

@@ -9,9 +9,9 @@
 # hardened runtime on both; the same slices in both (arm64 and x86_64 with --universal); the app's camera words
 # (NSCameraUsageDescription, docs/camera-plan.md §17 V2) and no camera entitlement in an ad hoc build. Then (step 8)
 # the same make-app.sh without SILL_CAMERA_EXTENSION:
-# the bundle every release and nightly has been until now, nothing of Sill Camera in it (no Contents/Library, no camera
+# what every release and nightly was until 2026-12-24 and a test build may still be, nothing of Sill Camera in it (no SystemExtensions, no camera
 # words, no camera or install entitlement), signed strictly. It never copies anything to /Applications, never activates
-# or runs what it built, and installs nothing: each bundle is removed after its checks (--keep keeps them in OUT).
+# or runs what it built, and installs nothing (CI runs it on every pull request, --universal): each bundle is removed after its checks (--keep keeps them in OUT).
 #   Scripts/camera-check/package.sh [--universal] [--keep] [OUT]   (OUT: .build/camera-check by default)
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -63,6 +63,11 @@ judge "$( [ -n "$(plist "$info" NSSystemExtensionUsageDescription)" ]; echo $?)"
 for key in CFBundleShortVersionString CFBundleVersion LSMinimumSystemVersion; do
     judge "$(is "$(plist "$info" "$key")" "$(plist "$app/Contents/Info.plist" "$key")")" "the app's $key ($(plist "$info" "$key"))"
 done
+# Its stamp (docs/camera-plan.md §25): its sources' alone, so an update of Sill that leaves them as they are keeps the
+# Sill Camera that is installed.
+stamp="$(plist "$info" SillCameraStamp)"
+judge "$( [[ "$stamp" =~ ^[0-9a-f]{64}$ ]]; echo $?)" "its stamp, a SHA-256 ($stamp)"
+judge "$(is "$stamp" "$(Scripts/camera-stamp.sh $(lipo -archs "$exe"))")" "the stamp its sources give (Scripts/camera-stamp.sh)"
 
 # Entitlements, read from the signatures.
 codesign -d --entitlements - --xml "$ext" > "$out/ext-entitlements.plist" 2>/dev/null || true
@@ -110,18 +115,18 @@ fi
 
 if [ "$keep" = 1 ]; then echo "kept: $app"; else rm -rf "$app"; echo "removed $app"; fi
 
-# Without SILL_CAMERA_EXTENSION: the Sill.app every release and nightly has been, nothing of Sill Camera in it.
+# Without SILL_CAMERA_EXTENSION: a Sill.app with nothing of Sill Camera in it (release.sh ships none such).
 plain="$out/plain/Sill.app"
 rm -rf "$out/plain"; mkdir -p "$out/plain"
 env -u SILL_CAMERA_EXTENSION SILL_SIGN_IDENTITY=- SILL_APP_OUT="$plain" SILL_UNIVERSAL="$both" \
     Scripts/make-app.sh > "$out/make-app-plain.log" 2>&1 || { tail -30 "$out/make-app-plain.log"; echo "FAIL make-app.sh without the extension"; exit 1; }
 grep -E '^Built ' "$out/make-app-plain.log" || true
-judge "$( [ ! -e "$plain/Contents/Library" ]; echo $?)" "without it: no Contents/Library"
+judge "$( [ ! -e "$plain/Contents/Library/SystemExtensions" ]; echo $?)" "without it: no Contents/Library/SystemExtensions"
 judge "$( [ -z "$(plist "$plain/Contents/Info.plist" NSCameraUsageDescription)" ]; echo $?)" "without it: no camera words"
 codesign -d --entitlements - --xml "$plain" > "$out/plain-entitlements.plist" 2>/dev/null || true
 judge "$( ! grep -qE 'security.device.camera|system-extension.install' "$out/plain-entitlements.plist"; echo $?)" "without it: neither entitlement"
-files="$(cd "$plain" && find . -type f -not -path './Contents/_CodeSignature/*' | sort | xargs)"
-judge "$(is "$files" "./Contents/Info.plist ./Contents/MacOS/Sill ./Contents/PkgInfo ./Contents/Resources/AppIcon.icns ./Contents/Resources/Assets.car")" "without it: the bundle's files as ever ($files)"
+files="$(cd "$plain" && find . -type f -not -path './Contents/_CodeSignature/*' -not -path './Contents/Library/Audio/*' | sort | xargs)"
+judge "$(is "$files" "./Contents/Info.plist ./Contents/MacOS/Sill ./Contents/PkgInfo ./Contents/Resources/AppIcon.icns ./Contents/Resources/Assets.car")" "without it: the bundle's files as ever, beside Sill Microphone's ($files)"
 judge "$(codesign --verify --strict --deep "$plain" >/dev/null 2>&1; echo $?)" "without it: the signature, strictly and deep"
 if [ "$keep" = 1 ]; then echo "kept: $plain"; else rm -rf "$out/plain"; echo "removed $plain"; fi
 

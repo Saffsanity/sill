@@ -489,6 +489,48 @@ do {
     check(gone.last(.offer) == nil, "the panel's late answer offers nothing")
 }
 
+do {
+    // Where the panel is, told to the device that asked and to no other; a pick ended from the main actor; the panel's time.
+    let rig = Rig("pick-shown")
+    let closed = PickBox()
+    rig.hub.onPickClosed = { id, transfer in closed.add(id, transfer) }
+    let pad = connection(), phone = connection()
+    rig.context(gives: true, takers: [pad, phone], peers: [pad: ("iPad", true), phone: ("iPhone", true)])
+    func said() -> [(FileTransfer, ObjectIdentifier)] { rig.flush(); return rig.box.all.filter { $0.0.knownOp == .picking } }
+    rig.hub.pickShown(pad, transfer: 90, inPicture: true)
+    check(said().isEmpty, "no pick: nothing said of a panel")
+    rig.offer(.pick(transfer: 90), from: pad)
+    rig.hub.pickShown(phone, transfer: 90, inPicture: true)
+    rig.hub.pickShown(pad, transfer: 91, inPicture: true)
+    check(said().isEmpty, "another device, another transfer: nothing said")
+    rig.hub.pickShown(pad, transfer: 90, inPicture: true)
+    check(said().map(\.0) == [.picking(transfer: 90, inPicture: true)] && said().first?.1 == ObjectIdentifier(pad), "in the picture: the device that asked is told")
+    rig.hub.pickShown(pad, transfer: 90, inPicture: false)
+    check(said().last?.0 == .picking(transfer: 90, inPicture: false), "on the Mac's own screen: told that")
+    rig.hub.endPick(phone, transfer: 90, .nothingChosen); rig.hub.endPick(pad, transfer: 91, .nothingChosen); rig.flush()
+    check(rig.last(.cancel) == nil && closed.all.isEmpty, "another device's or another pick ended: this one goes on")
+    rig.hub.endPick(pad, transfer: 90, .nothingChosen); rig.flush()
+    check(rig.last(.cancel).map { $0.transfer == 90 && $0.reason == "nothingChosen" && $0.message == nil } == true && closed.all.map(\.1) == [90],
+          "ended from the main actor: the device told, the panel closed")
+    rig.hub.pickShown(pad, transfer: 90, inPicture: true)
+    check(said().count == 2, "over: nothing more said of the panel")
+    // Its time runs out: a reason of its own, with words for a device from before it.
+    let slow = Rig("pick-time")
+    let shut = PickBox()
+    slow.hub.onPickClosed = { id, transfer in shut.add(id, transfer) }
+    slow.hub.panelLimit = 1
+    var c = FileHub.Context()
+    c.share = true; c.gives = true; c.folder = slow.folder; c.mac = "Mac mini"
+    c.peers[ObjectIdentifier(pad)] = FileHub.Peer(name: "iPad", paired: true, takesFiles: true)
+    slow.hub.update(c); slow.flush()
+    slow.offer(.pick(transfer: 92), from: pad)
+    let end = Date().addingTimeInterval(20)
+    while Date() < end, slow.last(.cancel) == nil { usleep(50_000) }
+    check(slow.last(.cancel).map { $0.transfer == 92 && $0.reason == "tookTooLong"
+        && $0.message == "Nobody chose files on Mac mini for 3 minutes, so it stopped asking." } == true, "nobody chose in its time: said so (\(String(describing: slow.last(.cancel))))")
+    check(shut.all.map(\.1) == [92], "and the panel closed")
+}
+
 // MARK: - Sill's menu: each transfer as it shows it, Stop Transfer, a package zipped, an app refused, a dark pick
 
 /// Waits (up to 20 s) for the hub's offer after a package's zip, made off its queue.
@@ -642,6 +684,54 @@ do {
     check(personOffer != nil && personOffer?.sync == nil && personOffer?.files?.map(\.name) == ["yield-mine.txt"],
           "…and the person's own files offered, not refused: \(String(describing: personOffer))")
     check(!after.contains { $0.knownOp == .cancel && $0.transfer == personOffer?.transfer }, "…never refused busy")
+}
+
+// MARK: - A device that lists its Sill Folder without end: a listing a second, the newest
+
+do {
+    let r = Rig("listings")
+    let c = NWConnection(host: "127.0.0.1", port: 9, using: .tcp), other = NWConnection(host: "127.0.0.1", port: 9, using: .tcp)
+    let syncDir = scratch.appendingPathComponent("listings-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir, withIntermediateDirectories: true)
+    try! Data("the folder's".utf8).write(to: syncDir.appendingPathComponent("a.txt"))
+    var ctx = FileHub.Context()
+    ctx.share = true; ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesSync: true, key: "listings-key")
+    ctx.peers[ObjectIdentifier(other)] = FileHub.Peer(name: "Test iPhone", paired: true, takesSync: true, key: "listings-other")
+    r.hub.update(ctx); r.flush()
+    let sha = Base64URL.encode(Data(SHA256.hash(data: Data("the folder's".utf8))))
+    func plans(_ from: NWConnection) -> Int { r.flush(); return r.box.all.filter { $0.0.knownOp == .syncPlan && $0.1 == ObjectIdentifier(from) }.count }
+    // Both sides the same but for the last listing's one file, which this Mac lacks: it asks for that one.
+    let t0 = ProcessInfo.processInfo.systemUptime
+    for n in 0..<200 {
+        let extra = n == 199 ? [SyncEntry(name: "newest.txt", size: 3, sha256: sha)] : []
+        r.offer(.syncList(folder: "0123456789abcdef", entries: [SyncEntry(name: "a.txt", size: 12, sha256: sha)] + extra, skipped: 0), from: c)
+    }
+    r.offer(.syncList(folder: "fedcba9876543210", entries: [SyncEntry(name: "a.txt", size: 12, sha256: sha)], skipped: 0), from: other)
+    if ProcessInfo.processInfo.systemUptime - t0 < 0.9 {
+        check(plans(c) == 1 && plans(other) == 1, "200 listings at once: one answered, the others wait; another device's is its own (\(plans(c)), \(plans(other)))")
+    }
+    let end = Date().addingTimeInterval(5)
+    while Date() < end, plans(c) < 2 { usleep(20_000) }
+    usleep(1_300_000)
+    let answers = r.box.all.filter { $0.0.knownOp == .syncPlan && $0.1 == ObjectIdentifier(c) }.map(\.0)
+    check(answers.count == 2 && answers.last?.steps?.map(\.name) == ["newest.txt"], "then one more, a second later, of the newest (\(answers.count): \(String(describing: answers.last?.steps)))")
+    // One alone that came too soon: planned too, when its turn comes.
+    let planned = plans(other)
+    r.offer(.syncList(folder: "fedcba9876543210", entries: [SyncEntry(name: "a.txt", size: 12, sha256: sha)], skipped: 0), from: other)
+    r.offer(.syncList(folder: "fedcba9876543210", entries: [SyncEntry(name: "a.txt", size: 12, sha256: sha)], skipped: 0), from: other)
+    let soon = Date().addingTimeInterval(5)
+    while Date() < soon, plans(other) < planned + 2 { usleep(20_000) }
+    check(plans(other) == planned + 2, "a second listing right after the first, alone: planned a second later (\(plans(other) - planned) of 2)")
+    usleep(1_100_000)
+    // Unpaired while one waits: never planned.
+    r.offer(.syncList(folder: "0123456789abcdef", entries: [], skipped: 0), from: other)
+    r.offer(.syncList(folder: "0123456789abcdef", entries: [], skipped: 0), from: other)
+    let before = r.box.all.count
+    ctx.peers[ObjectIdentifier(other)]?.paired = false
+    r.hub.update(ctx); r.flush()
+    usleep(1_300_000); r.flush()
+    check(!r.box.all.dropFirst(before).contains { $0.1 == ObjectIdentifier(other) && $0.0.steps != nil }, "a device unpaired while its listing waits: no plan")
 }
 
 print("file-hub: \(checks - failures)/\(checks) checks passed")

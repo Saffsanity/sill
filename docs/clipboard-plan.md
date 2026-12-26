@@ -97,9 +97,19 @@ dependency, the device through the local package).
   "Didn’t reach ‹Mac›. Try Paste again." and the copy not dealt with.
 - **The chip's time** (`chipCounts`, after the review): its 20 s run only while it is on screen, Sill is
   active and VoiceOver is off.
-- **The chip** (`offersChip`): connected, the Mac says 1 or more, the switch on, the device's clipboard
-  has text (`hasStrings`), and its change count is not the one Sill last handled (sent, wrote from the
-  Mac, or dismissed). When Sill becomes active, or when a session's first list says 1 or more within
+- **The chip** (`chipLook`, since 2026-12-22; before, any change count but the handled one with text there):
+  only for something the person copied on this device since Sill last dealt with its clipboard. Connected, the
+  Mac says 1 or more, the switch on, and the change count above the handled one (sent, written by Sill, the chip
+  dismissed or seen, or a copy the chip is never for). Never with no handled count yet, nor with a lower count
+  (iOS counts from the start again after a restart): what is there may be old, so it counts as dealt with and
+  the next copy is offered. Except when the last thing dealt with was the Mac's copy Sill wrote and its ten minutes
+  are up (`ownIsGone`): iOS took it away, the count can go back with it, and whatever is there now is new. Never for what Universal Clipboard brought (`com.apple.is-remote-clipboard` among
+  its types, most often the Mac's own copy), nor what an app marked as a secret (`org.nspasteboard.ConcealedType`).
+  Only for text (`hasStrings`), or an image with Include Images on. A look that offers nothing takes away a chip
+  still up. A chip on screen for 5 s (`chipSeen`) when Sill goes to the background or the session ends has been
+  seen: not offered again; one seen for less goes on with what is left of its 20 s. What Sill reads: the change
+  count at each look; `types`, `hasStrings` and `hasImages` only for a new one, none of which iOS announces or
+  asks about (Apple's UIPasteboard page lists them); never the content before a tap on Paste. When Sill becomes active, or when a session's first list says 1 or more within
   15 s after Sill became active (`looksAtSessionStart`: an app switch long enough for the Mac to evict
   the suspended device brings a reconnect first). Shown for 20 s at most (`chipLifetime`).
 - **The words** (`Copy`): the chip's title, subtitle and spoken label, the confirmation, the too-long
@@ -200,8 +210,8 @@ dependency, the device through the local package).
 6. **Universal Clipboard.** Both of Sill's writes are local (`.currentHostOnly`, `.localOnly`), so neither
    bounces. What reaches the Mac through Universal Clipboard is not sent on (found while building:
    reading it would fetch it from the other device for every copy made there). A Mac copy that also
-   reaches the iPad through Universal Clipboard can bring the chip once (the device cannot read its
-   own clipboard to compare without asking): known, for Noah.
+   reaches the iPad through Universal Clipboard brought the chip until 2026-12-22; its type tells it apart
+   without reading it, and it is never offered now (`chipLook`).
 7. **Text over 256 KB.** A Mac copy stays on the Mac, silently (one TEST ONLY line); the device says
    "too long" when Paste is tapped.
 8. **The chip's lifetime.** 20 s, the dismiss button or a tap; each counts as handled for that change

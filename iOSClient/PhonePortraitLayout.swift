@@ -162,7 +162,10 @@ struct PhonePortraitLayout: Equatable {
     let picture: CGRect
     /// Row 1's buttons, across the row and 50 pt tall (their band is 6 pt more above and below).
     let row1: CGRect
-    /// Row 1's buttons, in `Button` order.
+    /// Whether row 1 has Aa: not while Hide Aa When It Can’t Be Used is on and it cannot (AaButton). The others then share
+    /// the row, `gap` apart, Menus under Settings follows its width, and nothing but the two rows' insides changes.
+    let textSize: Bool
+    /// Row 1's buttons, in `Button` order; without Aa (`textSize`) its rect has no width, at Keyboard's leading edge.
     let buttons: [CGRect]
     /// Row 1's buttons while the Mac sent its menus, in `Button` order: as `buttons`, but with Larger
     /// Picture, where the Menus button joins row 1 after Apps (the strip, its usual row, is gone),
@@ -216,9 +219,10 @@ struct PhonePortraitLayout: Equatable {
     }
 
     /// `keyboard`: Larger Picture above a software keyboard this tall (`PhonePortraitLayout.keyboard(for:…)`),
-    /// or nil for the standard arrangement. `column`: the Duo's cover upright, `size` with its column.
-    init(size: CGSize, keyboard: CGFloat? = nil, column: Column? = nil) {
+    /// or nil for the standard arrangement. `column`: the Duo's cover upright, `size` with its column. `textSize`: row 1 has Aa.
+    init(size: CGSize, keyboard: CGFloat? = nil, column: Column? = nil, textSize: Bool = true) {
         self.size = size
+        self.textSize = textSize
         self.keyboard = keyboard
         self.column = column
         // `width`: the screen less the cover's column, as before it; each row then reaches into the column
@@ -241,7 +245,8 @@ struct PhonePortraitLayout: Equatable {
         let rowWidth = max(0, width - 2 * Self.side)
         row1 = CGRect(x: Self.side, y: picture.maxY + Self.margin + Self.underPicture + Self.band,
                       width: rowWidth, height: Self.buttonHeight).reaching(column)
-        buttons = Self.split(row1, count: Button.allCases.count, gap: Self.gap)
+        let shown = Button.allCases.count - (textSize ? 0 : 1)      // without Aa, four
+        buttons = Self.inOrder(Self.split(row1, count: shown, gap: Self.gap), textSize: textSize)
 
         let settingsButton = buttons[Button.settings.rawValue]
         if footprint == nil {
@@ -258,13 +263,13 @@ struct PhonePortraitLayout: Equatable {
         } else {
             // Larger Picture: no strip, so the key row comes straight under row 1's band; the Menus
             // button joins row 1 after Apps, six sharing the row.
-            let six = Self.split(row1, count: Button.allCases.count + 1, gap: Self.gap)
+            let six = Self.split(row1, count: shown + 1, gap: Self.gap)
             let gone = CGRect(origin: CGPoint(x: Self.side - Self.stripInset, y: row1.maxY + Self.band),
                               size: CGSize(width: max(0, width - 2 * (Self.side - Self.stripInset)), height: 0)).reaching(column)
             strip = gone
             stripBesideMenus = gone
             menus = six[1]
-            buttonsBesideMenus = [six[0]] + six.dropFirst(2)
+            buttonsBesideMenus = Self.inOrder([six[0]] + six.dropFirst(2), textSize: textSize)
         }
 
         // Row 3: six equal caps, `gap` apart.
@@ -317,7 +322,7 @@ struct PhonePortraitLayout: Equatable {
     /// This arrangement with nothing reaching into the Duo's cover column: every row as without it
     /// (PhoneKeyboardLift, while the keyboard would lift a row that reaches into it up beside what iOS keeps).
     var narrowed: PhonePortraitLayout {
-        PhonePortraitLayout(size: size, keyboard: keyboard, column: column.map { Column(width: $0.width, takenTo: nil) })
+        PhonePortraitLayout(size: size, keyboard: keyboard, column: column.map { Column(width: $0.width, takenTo: nil) }, textSize: textSize)
     }
 
     /// Whether `rect` stays out of what iOS keeps of the Duo's cover column (always, without one): no area in common,
@@ -443,6 +448,15 @@ struct PhonePortraitLayout: Equatable {
         let rulerStep = max(0, min(maxRulerStep, room / rulerSpans))
         let rulerWidth = rulerStep * rulerSpans + 2 * rulerInset
         return (CGRect(x: aa.midX - rulerWidth / 2, y: row.minY, width: rulerWidth, height: buttonHeight), rulerStep)
+    }
+
+    /// Row 1's buttons as they stand (`shown`), one for each `Button`: without Aa an empty rect in its place.
+    private static func inOrder(_ shown: [CGRect], textSize: Bool) -> [CGRect] {
+        guard !textSize else { return shown }
+        let next = shown[Button.textSize.rawValue]
+        var all = shown
+        all.insert(CGRect(x: next.minX, y: next.minY, width: 0, height: next.height), at: Button.textSize.rawValue)
+        return all
     }
 
     /// `count` equal parts of `row`, `gap` apart, filling it.

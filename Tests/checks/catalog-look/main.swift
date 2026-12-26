@@ -160,5 +160,22 @@ eq(p4, 0, "P4: no look yet is always looked at again")
 eq(p5, 0, "P5: an empty list of displays never makes the display the reason")
 eq(p6, 0, "P6: the reason is the display whenever it is the trouble, else the age's")
 
+// The windows' thumbnails: when one is taken again, and when it is sent.
+func takes(_ age: TimeInterval?, changed: Bool = false, streamed: Bool = false, repainted: TimeInterval? = nil, taken: TimeInterval = 100) -> Bool {
+    L.takesThumbnail(age: age, changed: changed, interval: 6, streamed: streamed, repaintedAt: repainted, takenAt: taken)
+}
+check(takes(nil) && takes(nil, streamed: true, repainted: 1), "every device needs it: taken")
+check(takes(0.1, changed: true) && takes(0.1, changed: true, streamed: true, repainted: 1), "its title or size changed: taken")
+check(!takes(5.9) && takes(6), "a window not streamed: every 6 s")
+check(!takes(5.9, repainted: 200), "…whatever the stream does")
+check(takes(2, streamed: true, repainted: 100.5) && takes(2, streamed: true, repainted: 100), "the streamed window, a frame since its thumbnail (or just then): every pass")
+check(!takes(2, streamed: true, repainted: 99.9) && !takes(29.9, streamed: true, repainted: 99.9), "it stood still since: left alone")
+check(takes(30, streamed: true, repainted: 99.9), "…but looked at every 30 s")
+check(takes(2, streamed: true, repainted: nil), "no frame tells: every pass, as before")
+let one = Data([1, 2, 3]), other = Data([1, 2, 4])
+check(!L.sendsThumbnail(one, last: one, first: false), "the same picture is not sent again")
+check(L.sendsThumbnail(other, last: one, first: false) && L.sendsThumbnail(one, last: nil, first: false), "a new one is, and the first of a window")
+check(L.sendsThumbnail(one, last: one, first: true), "a device that joined gets it, the same or not")
+
 print("\(passes) passed, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

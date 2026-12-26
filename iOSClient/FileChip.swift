@@ -8,8 +8,8 @@ import StreamProtocol
 /// and a file shared into Sill, "Send ‹name› to ‹Mac›?" with Send and Cancel. From the Mac: its question ("‹Mac›
 /// wants to send you…", Accept, Decline), this device's Get Files waiting for the Mac's panel, the percentage and
 /// Cancel, and the end with Show (Quick Look, which carries the system's Share) and Save to Photos. Which transfer
-/// shows when both directions have one is DeviceFilesCopy.chip's. Placed and hidden by StreamScreen; takes no
-/// touch outside itself.
+/// shows when both directions have one is DeviceFilesCopy.chip's. While no transfer has it, what the Sill Folder's sync
+/// did (SyncNotices, docs/files-sync-plan.md §12). Placed and hidden by StreamScreen; takes no touch outside itself.
 struct FileChip: View {
     @ObservedObject var client: StreamClient
     /// The kept file Quick Look shows (Show).
@@ -20,27 +20,38 @@ struct FileChip: View {
     /// Whether the chip shows: a transfer, its end, or a file shared into Sill, asked about while the session
     /// takes files and said why not while it cannot (an older Sill, its switch off, not paired). A locked Mac's
     /// cover says why on its own.
-    static func shows(_ client: StreamClient) -> Bool {
+    static func shows(_ client: StreamClient) -> Bool { transferShows(client) || syncShows(client) }
+
+    static func transferShows(_ client: StreamClient) -> Bool {
         DeviceFilesCopy.chip(out: client.fileOut, incoming: client.fileIn) != .none
             || (client.filesShared != nil && client.filesOffering != .hidden)
+    }
+
+    /// The Sill Folder's notice gives way at once to a recording's note and a Paste's, which answer something the person just
+    /// did, and its line for files on their way to the clipboard's offer too, which a big file would hold up for minutes.
+    static func syncShows(_ client: StreamClient) -> Bool {
+        guard let n = client.syncNotice, client.recordingNote == nil, client.clipboardNote == nil else { return false }
+        return n.kind != .moving || !client.clipboardChip
     }
 
     var body: some View {
         let which = DeviceFilesCopy.chip(out: client.fileOut, incoming: client.fileIn)
         ZStack(alignment: .trailing) {
             if which == .incoming, let i = client.fileIn, i.phase == .asking || i.phase == .picking {
-                incoming(i).transition(.opacity)
+                incoming(i).transition(.opacity.lettingGo)
             } else if let shared = client.filesShared, client.filesOffering == .yes, !OutgoingFiles.holdsMoves(client.fileOut) {
                 question(shared)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             } else if let shared = client.filesShared, [.older, .off, .notPaired].contains(client.filesOffering),
                       let why = DeviceFilesCopy.footnote(client.filesOffering, mac: mac, device: StreamClient.deviceWord) {
                 blocked(shared, why)
-                    .transition(.opacity)
+                    .transition(.opacity.lettingGo)
             } else if which == .incoming, let i = client.fileIn {
-                incoming(i).transition(.opacity)
+                incoming(i).transition(.opacity.lettingGo)
             } else if which == .outgoing, let out = client.fileOut {
-                if out.isOver { result(out).transition(.opacity) } else { running(out).transition(.opacity) }
+                if out.isOver { result(out).transition(.opacity.lettingGo) } else { running(out).transition(.opacity.lettingGo) }
+            } else if Self.syncShows(client), let n = client.syncNotice {
+                syncNote(n).transition(.opacity.lettingGo)
             }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -50,6 +61,7 @@ struct FileChip: View {
         .animation(.easeOut(duration: 0.2), value: client.fileIn?.serial)
         .animation(.easeOut(duration: 0.2), value: client.fileIn?.isOver)
         .animation(.easeOut(duration: 0.2), value: client.filesShared)
+        .animation(.easeOut(duration: 0.2), value: client.syncNotice?.id)
         .quickLookPreview($preview, in: keptURLs)
     }
 
@@ -291,6 +303,90 @@ struct FileChip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(DeviceFilesCopy.title(out, mac: mac, device: StreamClient.deviceWord))
         .accessibilityAddTraits(.isStaticText)
+    }
+
+    /// What the Sill Folder's sync did (SyncNotices), in the transfers' own form with a sync's arrows for their tick, so it
+    /// never reads as one a person started: while files come, the line with its percentage and a way to hide it; else a
+    /// result's. It says when it is on the screen, where alone its time runs (`syncNoticeSeen`).
+    private func syncNote(_ n: SyncNotices.Notice) -> some View {
+        Group {
+            if n.kind == .moving { syncMoving(n) } else { syncResult(n) }
+        }
+        .id(n.id)
+        .onAppear { client.syncNoticeSeen(n.id, true) }
+        .onDisappear { client.syncNoticeSeen(n.id, false) }
+    }
+
+    private func syncResult(_ n: SyncNotices.Notice) -> some View {
+        let warns = n.kind == .problem
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: warns ? "exclamationmark.triangle.fill" : n.kind == .both ? "doc.on.doc" : "arrow.triangle.2.circlepath")
+                .foregroundStyle(warns ? Color.orange : Palette.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(n.text)
+                    .foregroundStyle(Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail = n.detail {
+                    Text(detail)
+                        .font(.caption)
+                        .foregroundStyle(Palette.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .font(.footnote)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .chipBackground(corner: 18)     // a capsule at one line, and at three its ends never cut into the words
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(n.spoken)
+        .accessibilityAddTraits(.isStaticText)
+    }
+
+    private func syncMoving(_ n: SyncNotices.Notice) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "arrow.triangle.2.circlepath")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Palette.muted)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(n.text)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.text)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                if let detail = n.detail {
+                    Text(detail)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(Palette.muted)
+                        .lineLimit(1)
+                }
+                ProgressView(value: n.fraction ?? 0)
+                    .tint(Palette.accent)
+                    .frame(maxWidth: 160)
+            }
+            .layoutPriority(-1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(n.spoken)
+            .accessibilityValue(n.detail ?? "")
+            .accessibilityAddTraits(.updatesFrequently)
+            Button(action: { client.hideSyncNotice() }) {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.muted)
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(SyncNotices.hideSpoken)
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .chipBackground()
+        .accessibilityElement(children: .contain)
     }
 
     /// A shared file this session cannot send: why (the rows' footnote's words), and Cancel.

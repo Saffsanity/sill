@@ -8,6 +8,13 @@ L = "iOSClient/SessionLink.swift"
 M = [
     # The person's own files go first (polish-071)
     ("a person's send behind the folder's transfer (dropped)", D, "        if !sources.isEmpty { yieldSync(outgoing: true) }\n", ""),
+    # Sync the Sill Folder off stops what moves (review-071-ios-input, 6)
+    ("the folder's file to the Mac goes on with the switch off", D, "                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: true), o) }\n", ""),
+    ("the Mac's file goes on with the switch off", D, "                if let i = inn, i.sync != nil { perform(i.receiver.stop(.off, tellPeer: true), i) }\n", ""),
+    ("the switch off stops the person's own file", D, "                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: true), o) }\n",
+     "                if let o = out { perform(o.sender.stop(.off, tellPeer: true), o) }\n"),
+    ("the Mac not told of the switch", D, "                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: true), o) }\n",
+     "                if let o = out, o.sync { perform(o.sender.stop(.off, tellPeer: false), o) }\n"),
     # The window and the uplink ledger
     ("the window ignored", D, "guard let action = o.sender.next(window: window(now: Self.clock())) else { return }",
      "guard let action = o.sender.next(window: Int.max) else { return }"),
@@ -75,5 +82,17 @@ M = [
      "                    return\n"),
     ("the device's stop of a pick not told", D, "        if tellPeer, let payload = FileTransfer.cancel(transfer: p.transfer, reason: .cancelled).payload {",
      "        if false, let payload = FileTransfer.cancel(transfer: p.transfer, reason: .cancelled).payload {"),
+    ("where the Mac's panel is never heard", D, "                if let p = pick, p.connection === connection, p.transfer == t.transfer {\n                    onIncoming?",
+     "                if let p = pick, p.connection === connection, p.transfer == t.transfer, false {\n                    onIncoming?"),
+    # What the Sill Folder's sync says it did (SyncNotices).
+    ("a file placed, nothing said", D, "                            if let came = SyncNotices.came(move, conflicts: syncKeptTwice.keys) { say([came]) }\n", ""),
+    ("a conflict forgotten at the next plan", D, "        for e in events {\n            guard case .keptBoth(let copy) = e.what else { continue }", "        syncKeptTwice = ([], [])\n        for e in events {\n            guard case .keptBoth(let copy) = e.what else { continue }"),
+    ("a file kept twice never said by its old name again", D, "                            syncKeptTwice.keys.remove(SyncPaths.key(move.target))\n", ""),
+    ("the Mac's half of a conflict said as a new file", D, "            syncKeptTwice.keys.insert(SyncPaths.key(e.path)); syncKeptTwice.copies.insert(copy)", "            syncKeptTwice.copies.insert(copy)"),
+    ("this device's half of a conflict said as a file sent", D, "            syncKeptTwice.keys.insert(SyncPaths.key(e.path)); syncKeptTwice.copies.insert(copy)",
+     "            syncKeptTwice.keys.insert(SyncPaths.key(e.path)); _ = copy"),
+    ("what the Mac did itself never read", D, " + SyncNotices.macSteps(t.did ?? [], depth: syncListedDepth)", ""),
+    ("the Mac never says what it did", "Sources/SillHost/FolderSync.swift", "unreadable: mine.unreadable, did: done), c)", "unreadable: mine.unreadable, did: []), c)"),
+    ("the files' way never ends", D, "            onSyncMoving?(nil)\n", ""),
 ]
 sys.exit(0 if module.mutate("device-files", M, sys.argv[1]) else 1)

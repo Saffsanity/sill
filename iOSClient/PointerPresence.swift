@@ -380,7 +380,13 @@ struct PadCursor: Equatable {
 /// (TrackpadView) laid over it, its pointer carried on from wherever it is (PadCursor) and this device's own arrow
 /// shown in every layout. This device's own, stored under `Sill.touchMode` (`-Sill.touchMode trackpad` for one run),
 /// never sent: nothing goes to the Mac that the on-screen trackpad does not already send.
+///
+/// Native Touch (2026-12-25; NativeTouchStroke): the fingers go to the Mac as fingers, for a touchscreen it makes, and its
+/// apps decide what they do. A third choice only with a Mac that says it has it (`WindowList.nativeTouch`), which none does
+/// unless its hidden switch is on (the host's NativeTouchPolicy.key). While it is chosen and the Mac cannot at that moment,
+/// or with any other Mac, a finger is Direct Touch's.
 enum TouchMode: String, CaseIterable, Equatable, Sendable {
+    case native
     case direct
     case trackpad
 
@@ -389,14 +395,30 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// The segmented control's words.
     var title: String {
         switch self {
+        case .native: "Native Touch"
         case .direct: "Direct Touch"
         case .trackpad: "Trackpad"
         }
     }
 
-    /// What `Sill.touchMode` holds: "trackpad" is Trackpad, and anything else, nothing included, Direct Touch.
-    static func stored(_ raw: String?) -> TouchMode {
-        raw.flatMap(TouchMode.init(rawValue:)) ?? .direct
+    /// The mode of a device that never chose one, with a Mac that has native touch. Noah, 2026-12-25: "Native touch should be
+    /// the default. Once we test the lock screen, of course." His test of that day passed (real touches on the main display
+    /// and on the Virtual Desktop; at the lock screen they reach the lock screen alone, and he keeps them there).
+    static let defaultWhereOffered: TouchMode = .native
+
+    /// What the Mac says of native touch (`WindowList.nativeTouch`) that makes it a choice: anything at all.
+    static func offersNative(_ mac: Int?) -> Bool { mac != nil }
+
+    /// The segments Settings shows with a Mac that says `mac`.
+    static func choices(mac: Int?) -> [TouchMode] { offersNative(mac) ? allCases : [.direct, .trackpad] }
+
+    /// What `Sill.touchMode` holds, with a Mac that says `mac` of native touch: "trackpad" is Trackpad; "native" is Native Touch
+    /// with a Mac that has it; anything else, and "native" with any other Mac, is Direct Touch. Nothing chosen is
+    /// `defaultWhereOffered` with a Mac that has it, else Direct Touch.
+    static func stored(_ raw: String?, mac: Int? = nil) -> TouchMode {
+        guard let raw, !raw.isEmpty else { return offersNative(mac) ? defaultWhereOffered : .direct }
+        let mode = TouchMode(rawValue: raw) ?? .direct
+        return mode == .native && !offersNative(mac) ? .direct : mode
     }
 
     /// Whether the sprite may show this device's own trackpad pointer (`PointerPresence.portrait`, through
@@ -430,8 +452,10 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// "iPhone"): what each mode does (the review's words, 2026-11-18); that a pinch zooms nothing in Trackpad mode,
     /// while the trackpad lies over the picture; and on an iPad, that the Pencil and a connected trackpad keep
     /// clicking where they point (`taker`).
-    static func footnote(mac: String, device: String) -> String {
-        "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
+    /// With a Mac that has native touch (`native`), its sentence first.
+    static func footnote(mac: String, device: String, native: Bool = false) -> String {
+        (native ? "Native Touch: apps on \(mac) feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. " : "")
+            + "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
             + " In Trackpad mode, a pinch doesn’t zoom the picture."
             + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
     }
@@ -454,40 +478,106 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     static let holdThenDragInTrackpadMode = "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad."
     /// After Follow the Pointer's footnote, in Trackpad mode.
     static let followPointerInTrackpadMode = "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow."
+
+    /// After Hold, Then Drag's and Follow the Pointer's footnotes, in the mode they do not act in; nil in Direct Touch.
+    static func holdThenDragNote(_ mode: TouchMode, mac: String) -> String? {
+        switch mode {
+        case .native: "In Native Touch, \(mac) decides what a touch does."
+        case .direct: nil
+        case .trackpad: holdThenDragInTrackpadMode
+        }
+    }
+    static func followPointerNote(_ mode: TouchMode) -> String? {
+        switch mode {
+        case .native: "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow."
+        case .direct: nil
+        case .trackpad: followPointerInTrackpadMode
+        }
+    }
 }
 
 /// Trackpad Speed (issues #86 and #428; PR #172 by addhumal, built on here): how far the Mac's pointer moves for a
 /// stroke on Sill's trackpad, the pane below the picture and the whole picture in Trackpad mode (TouchMode), both
-/// `TrackpadSurface`. This device's own, stored under `Sill.trackpadSpeed` (`-Sill.trackpadSpeed slow` for one run),
-/// read as each stroke begins, never sent: the Mac sees the pointer's positions as before. Normal, the default, is
-/// exactly the movement before the setting (1.25 frames for a stroke across the pad's width), and each step scales a
-/// stroke the same across and down, so a picture taller than wide (#538's span, the pad's `verticalSpan`) and Follow
-/// the Pointer's zoom (`StreamZoom.FollowPointer.padStep`, applied after) keep their own rules. Linear, as before: no
-/// acceleration. Two-finger scrolling is not changed. A trackpad connected to an iPad points with the iPad's own
-/// pointer, at its own Tracking Speed, never through this.
-enum TrackpadSpeed: String, CaseIterable, Equatable, Sendable {
-    case slowest, slow, normal, fast, fastest
+/// `TrackpadSurface`. This device's own, stored under `Sill.trackpadSpeed` (`-Sill.trackpadSpeed 1.3` for one run),
+/// read at each move, so a stroke under way feels the slider at once, never sent: the Mac sees the pointer's positions as
+/// before.
+///
+/// A slider since 2026-12-22 (Noah: "I just wish it was a slider with numbers shown instead."): a multiple of 1.0×, which
+/// is exactly the movement before the setting (1.25 frames for a stroke across the pad's width), from 0.5× to 1.8× in
+/// tenths, the reach of the five steps it replaces. 1.0× stands in the slider's middle: the half below it runs from 0.5×,
+/// the half above to 1.8×, each evenly (`position`), and a finger near the middle takes it (`detent`).
+///
+/// Each speed scales a stroke the same across and down, so a picture taller than wide (#538's span, the pad's
+/// `verticalSpan`) and Follow the Pointer's zoom (`StreamZoom.FollowPointer.padStep`, applied after) keep their own rules.
+/// Linear, as before: no acceleration. Two-finger scrolling is not changed. A trackpad connected to an iPad points with the
+/// iPad's own pointer, at its own Tracking Speed, never through this.
+struct TrackpadSpeed: Equatable, Sendable {
+    /// The multiple in tenths: 5 (0.5×) to 18 (1.8×).
+    let tenths: Int
 
     static let defaultsKey = "Sill.trackpadSpeed"
-    /// The default, and what a device that never chose or holds a stray value moves at: today's movement.
-    static let standard: TrackpadSpeed = .normal
+    static let range: ClosedRange<Int> = 5...18
+    /// The default, and what a device that never chose or holds a stray value moves at: the movement before the setting.
+    static let standard = TrackpadSpeed(tenths: 10)
 
-    /// What `Sill.trackpadSpeed` holds: one of the five raw values, and anything else, nothing included, Normal.
+    init(tenths: Int) { self.tenths = min(max(tenths, Self.range.lowerBound), Self.range.upperBound) }
+
+    // MARK: Stored
+
+    /// The five steps' words, as builds of 0.7.1's tests before 2026-12-22 stored them, and their places on the slider
+    /// (Slow was ¾×: 0.8×, the nearest tenth above).
+    static let steps = ["slowest": 5, "slow": 8, "normal": 10, "fast": 14, "fastest": 18]
+
+    /// What `Sill.trackpadSpeed` holds: a number as text ("1.3"), kept in the range and to a tenth; one of the five steps'
+    /// words; anything else, nothing included, 1.0×. (A build with the five steps reads a number as Normal, its own rule for
+    /// a word it does not know; no public build ever had the steps.)
     static func stored(_ raw: String?) -> TrackpadSpeed {
-        raw.flatMap(TrackpadSpeed.init(rawValue:)) ?? standard
+        guard let raw else { return standard }
+        if let step = steps[raw] { return TrackpadSpeed(tenths: step) }
+        guard let number = Double(raw), number.isFinite else { return standard }
+        let kept = min(max(number, Double(range.lowerBound) / 10), Double(range.upperBound) / 10)
+        return TrackpadSpeed(tenths: Int((kept * 10).rounded(.toNearestOrAwayFromZero)))
     }
 
-    /// Frames of pointer travel for one stroke across the pad's width (and down its span): Normal's 1.25 is the
-    /// constant the pad had before the setting; the others are ½×, ¾×, 1.4× and 1.8× of it.
-    var travel: CGFloat {
-        switch self {
-        case .slowest: return 0.625
-        case .slow: return 0.9375
-        case .normal: return 1.25
-        case .fast: return 1.75
-        case .fastest: return 2.25
-        }
+    /// The text stored: "0.5", "1.0", "1.8".
+    var raw: String { "\(tenths / 10).\(tenths % 10)" }
+
+    // MARK: The slider
+
+    /// Within this of the slider's middle (its whole length is 1), a finger takes 1.0×.
+    static let detent = 0.04
+
+    /// Where this speed stands on the slider, 0 to 1: 1.0× in the middle.
+    var position: Double {
+        let low = Double(Self.range.lowerBound), high = Double(Self.range.upperBound), middle = Double(Self.standard.tenths)
+        let t = Double(tenths)
+        return t <= middle ? 0.5 * (t - low) / (middle - low) : 0.5 + 0.5 * (t - middle) / (high - middle)
     }
+
+    /// The speed at a place on the slider: the nearest tenth, 1.0× for anything within `detent` of the middle.
+    init(position: Double) {
+        guard position.isFinite else { self = .standard; return }
+        let p = min(max(position, 0), 1)
+        guard abs(p - 0.5) > Self.detent else { self = .standard; return }
+        let low = Double(Self.range.lowerBound), high = Double(Self.range.upperBound), middle = Double(Self.standard.tenths)
+        let t = p < 0.5 ? low + p / 0.5 * (middle - low) : middle + (p - 0.5) / 0.5 * (high - middle)
+        self.init(tenths: Int(t.rounded()))
+    }
+
+    /// A tenth faster or slower, no further than the ends: VoiceOver's swipe up and down.
+    func stepped(up: Bool) -> TrackpadSpeed { TrackpadSpeed(tenths: tenths + (up ? 1 : -1)) }
+
+    /// Whether a change on the slider is felt: it came to 1.0×, or went over it.
+    static func felt(from old: TrackpadSpeed, to new: TrackpadSpeed) -> Bool {
+        let a = old.tenths - standard.tenths, b = new.tenths - standard.tenths
+        return a != 0 && (b == 0 || (a < 0) != (b < 0))
+    }
+
+    // MARK: The pointer
+
+    /// Frames of pointer travel for one stroke across the pad's width (and down its span): 1.0×'s 1.25 is the constant the
+    /// pad had before the setting.
+    var travel: CGFloat { 1.25 * CGFloat(tenths) / 10 }
 
     /// One move of a finger on the pad, `dx` across a pad `width` wide and `dy` down its span `ySpan` (its height, or
     /// the layout's span for the picture's shape), as fractions of the frame the pointer moves: the pointer's whole
@@ -497,16 +587,11 @@ enum TrackpadSpeed: String, CaseIterable, Equatable, Sendable {
         return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)
     }
 
-    /// The picker's words.
-    var title: String {
-        switch self {
-        case .slowest: return "Slowest"
-        case .slow: return "Slow"
-        case .normal: return "Normal"
-        case .fast: return "Fast"
-        case .fastest: return "Fastest"
-        }
-    }
+    /// The number a person sees, "1.3×", and what VoiceOver says for it.
+    var label: String { raw + "×" }
+    var spoken: String { raw + " times" }
+
+    static let reset = "Reset"
 
     /// The row's title in Settings › This ‹device›.
     static let rowTitle = "Trackpad Speed"

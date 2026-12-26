@@ -161,8 +161,9 @@ package struct GamepadHostPolicy: Sendable {
 
     /// Why `session`'s controllers are refused now, or nil when they are taken.
     package func refusal(_ session: Session) -> PadStatus.State? {
-        if !mac.on { return .off }
+        // First what no switch changes: a device is never sent to turn on a switch that would do nothing.
         if !mac.canMake { return .notReady }
+        if !mac.on { return .off }
         if mac.lock == .offConsole { return .offConsole }
         if mac.lock == .screenLocked { return .locked }
         guard let peer = peers[session], peer.paired, peer.key != nil else { return .unpaired }

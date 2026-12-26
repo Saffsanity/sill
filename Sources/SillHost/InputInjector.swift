@@ -131,8 +131,8 @@ final class InputInjector {
             scroll(at: point(x, y, in: rect), dx: dx * rect.width, dy: dy * rect.height)
         case .text(let string):
             type(string, from: device)
-        case .scrollGesture(let phase, let x, let y):
-            scrollGesture(phase, at: point(x, y, in: rect))
+        case .scrollGesture(let phase, let x, let y, let reversed):
+            scrollGesture(phase, at: point(x, y, in: rect), reversed: reversed)
         case .key(let hidUsage, let down, let modifiers):
             key(hidUsage: hidUsage, down: down, modifiers: modifiers, from: device)
         case .magnify(let phase, let x, let y, let amount):
@@ -165,6 +165,7 @@ final class InputInjector {
     /// was posted. Noted first (OwnPosts, run 9 of PR #400), so the darkening never takes it for a person's.
     private func post(_ event: CGEvent) -> Bool {
         OwnPosts.posted(keyDown: event.type == .keyDown)
+        LeftBehind.posted(event.type)
         if Self.isKeyboard(event.type) { lastKeyFlags = event.flags.rawValue & (KeyStrokes.capsLock | Self.modifierBits) }
         if dryRun {
             if testLog, !quietLog { logTest(event) }
@@ -256,11 +257,11 @@ final class InputInjector {
     /// deltas, vertical first as the event's axes are (`postScroll`'s wheel1 and wheel2, the device's dy
     /// and dx in points: positive moves the content down or right), and where it is in a gesture: its
     /// scroll phase (began, changed, ended), its momentum phase (the coast's begin, continue, end), or
-    /// neither (a wheel's plain delta).
+    /// neither (a wheel's plain delta); and "against the fingers" where a gesture says so (ScrollMark).
     private static func scrollTestText(_ event: CGEvent) -> String {
         let dy = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
         let dx = event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2)
-        let phase: String
+        var phase: String
         switch (event.getIntegerValueField(.scrollWheelEventScrollPhase), event.getIntegerValueField(.scrollWheelEventMomentumPhase)) {
         case (Int64(CGScrollPhase.began.rawValue), _): phase = "gesture began"
         case (Int64(CGScrollPhase.changed.rawValue), _): phase = "gesture changed"
@@ -271,6 +272,7 @@ final class InputInjector {
         case (0, 0): phase = "wheel"
         case (let scroll, let momentum): phase = "phase \(scroll)/\(momentum)"
         }
+        if phase != "wheel", !ScrollMark.isSet(on: event) { phase += ", against the fingers" }
         return "scroll dy \(dy) dx \(dx), \(phase)"
     }
 
@@ -525,7 +527,8 @@ final class InputInjector {
     /// same result as a natural-scrolling trackpad swipe downwards. Axis 2 works the same way
     /// (positive scrolls left, so the content slides right), so neither value is negated. The
     /// system's natural-scrolling preference flips the hardware driver's deltas, not ours, so a
-    /// synthetic event means the same thing whichever way the Mac is set.
+    /// synthetic event means the same thing whichever way the Mac is set. Which way the fingers went
+    /// is said beside them (ScrollMark).
     ///
     /// Inside a gesture the delta is stamped with the phase the Mac expects from a trackpad (see
     /// `ScrollState`); outside one it goes out exactly as before, a bare pixel wheel event.
@@ -586,6 +589,8 @@ final class InputInjector {
 
     private var scrollState = ScrollState.idle
     private var scrollRemainder = CGPoint.zero
+    /// The gesture's or coast's own word that its deltas go against the fingers (ScrollMark), from its beginning.
+    private var scrollReversed: Bool?
     /// Where the last scroll event went, for the closing event the watchdog posts.
     private var lastScrollLocation = CGPoint.zero
     private var scrollWatchdog: Task<Void, Never>?
@@ -597,12 +602,13 @@ final class InputInjector {
     private static let gestureIdleTimeout: Double = 2
     private static let momentumIdleTimeout: Double = 0.5
 
-    private func scrollGesture(_ phase: ScrollPhase, at location: CGPoint) {
+    private func scrollGesture(_ phase: ScrollPhase, at location: CGPoint, reversed: Bool?) {
         Stats.shared.bump("in.scrollPhase")
         switch phase {
         case .began:
             closeScroll(at: location)   // defensive: anything still open ends first
             scrollState = .gesture(begun: false)
+            scrollReversed = reversed
             scrollRemainder = .zero
         case .ended:
             if case .gesture(begun: true) = scrollState {
@@ -612,6 +618,7 @@ final class InputInjector {
         case .momentumBegan:
             closeScroll(at: location)
             scrollState = .momentum(begun: false)
+            scrollReversed = reversed
         case .momentumEnded:
             if case .momentum(begun: true) = scrollState {
                 postScroll(at: location, wheel1: 0, wheel2: 0, phase: nil, momentum: .end)
@@ -696,6 +703,8 @@ final class InputInjector {
             event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase?.rawValue ?? 0))
             event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(momentum?.rawValue ?? 0))
         }
+        // Which way the fingers went, for the Mac's swipes (#334).
+        ScrollMark.set(ScrollMark.followsFingers(phased: phase != nil || momentum != nil, reversed: scrollReversed), on: event)
         // Whether a scroll event posted with a location moves the cursor is not known: the note
         // comes first either way (see `watch`).
         watch?.sillMoved()
@@ -734,7 +743,14 @@ final class InputInjector {
             posted.flags = CGEventFlags(rawValue: event.flags)
             _ = post(posted)
         }
-        if !dryRun { for _ in string { Stats.shared.bump("in.text") } }
+        if !dryRun { countTyped("in.text", string.count) }
+    }
+
+    /// Counts what was typed, but never at this Mac's locked screen: what is typed there is the password, and the log
+    /// prints the counters every second, so they would say how long it is (the security review of 2026-12-21).
+    private func countTyped(_ counter: String, _ n: Int = 1) {
+        guard lockReading?().locked != true else { return }
+        Stats.shared.bump(counter, by: n)
     }
 
     /// The Mac's keyboard layout and input source, for typed text (LayoutReader), and the unlock's password's keys.
@@ -821,10 +837,11 @@ final class InputInjector {
                              at: Self.clock(), timing: stroke.down ? Self.macTiming() : nil)
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: stroke.virtualKey, keyDown: stroke.down) else { continue }
             event.flags = CGEventFlags(rawValue: keyFlags.posting(stroke))
+            LeftBehind.key(stroke.virtualKey, down: stroke.down)
             // A dry run reads no table: what it would hold is the last event's flags, none of them the Mac's own.
             let table = stroke.down && !dryRun ? CGEventSource.flagsState(.hidSystemState).rawValue : lastKeyFlags
             let check = upCheck.posting(stroke, table: table, posted: lastKeyFlags)
-            if post(event) { Stats.shared.bump(letGo ? "in.keyLetGo" : "in.key") }
+            if post(event) { countTyped(letGo ? "in.keyLetGo" : "in.key") }
             guard let check else { continue }
             if !dryRun { checkKeyModifiersLeft(check.id, key: stroke.virtualKey); continue }
             // A dry run's table is its own: the check reads it at once, and it holds nothing it should not.
@@ -987,7 +1004,7 @@ final class InputInjector {
         guard let event = CGEvent(keyboardEventSource: source, virtualKey: virtualKey, keyDown: true) else { return }
         event.flags = CGEventFlags(rawValue: keyFlags.repeating(virtualKey, flags: flags))
         event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
-        if post(event) { Stats.shared.bump("in.keyRepeat") }
+        if post(event) { countTyped("in.keyRepeat") }
     }
 
     // MARK: Gestures
@@ -1144,7 +1161,7 @@ final class InputInjector {
         print("""
         Input needs Accessibility permission, and it is not granted yet: CGEvents will be \
         dropped silently until it is.
-        System Settings › Privacy & Security › Accessibility, then enable \(launchingAppName()) \
+        \(AccessibilityPlace.current.path), then enable \(launchingAppName()) \
         (the app this host was launched from — Terminal, iTerm, or the Claude app's terminal — \
         not SillHost itself). Restart the host afterwards.
         """)
@@ -1158,7 +1175,7 @@ final class InputInjector {
         guard now - Self.lastReminder > 30 else { return }
         Self.lastReminder = now
         print("Input is arriving but Accessibility is still off: enable \(Self.launchingAppName()) "
-              + "in System Settings › Privacy & Security › Accessibility.")
+              + "in \(AccessibilityPlace.current.path).")
     }
 
     /// The parent process, which is the app the permission actually attaches to. Launched by

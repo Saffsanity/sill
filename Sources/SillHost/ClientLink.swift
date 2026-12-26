@@ -13,7 +13,8 @@ import Foundation
 /// endpoint is the device's address, and a link-local address carries the interface it lives on,
 /// in the log's own text: "fe80::8425:bdff:fe62:8930%awdl0.63101" over AWDL,
 /// "fe80::47b:5945:e0aa:d0ac%en0.55690" over Wi-Fi, "fe80::18fe:abff:febb:459f%anri0.61390" over
-/// the USB cable, and no scope at all over IPv4 ("127.0.0.1:64431"). AWDL carries IPv6 link-local
+/// the USB cable, and no scope at all over IPv4 ("127.0.0.1:64431"), where the interface that owns
+/// the address the device came in at says it (`arrival`). AWDL carries IPv6 link-local
 /// addresses only, so a device on it always shows its scope. The path is the weaker witness: a
 /// local connection to this Mac's own address lists both en0 and lo0 (the probe, again on
 /// 2026-09-24: to its Wi-Fi IPv4 address, fe80::…%en0 and a global IPv6 address alike, while one
@@ -21,11 +22,14 @@ import Foundation
 package enum ClientLink {
     /// The kind of link a device's connection runs over, from this Mac's side: the word the menu
     /// card gives it (StatusText). Each end names its own link, so a device on Wi-Fi streaming
-    /// from a Mac on Ethernet says "Wi-Fi" in its panel while the card here says "Wired"; over the
-    /// USB cable or AWDL both ends agree.
+    /// from a Mac on Ethernet says "Wi-Fi" in its panel while the card here says "Ethernet"; over the
+    /// USB cable or AWDL both ends agree. The device hears it too (`HostSettingsState.cameInOn`): it
+    /// cannot tell which of the Mac's links it reached by itself.
     package enum Route: Equatable, Sendable {
-        /// The USB cable to the device (anri0 here), or a wired Ethernet interface.
+        /// The USB cable to the device (anri0 here).
         case wired
+        /// This Mac's Ethernet, its own port or an adapter's: the device is on the network's Wi-Fi, or on a cable of its own.
+        case ethernet
         /// Wi-Fi that is not peer-to-peer.
         case wifi
         /// Peer-to-peer Wi-Fi (awdl0, llw0): Direct Wireless Connection.
@@ -73,13 +77,19 @@ package enum ClientLink {
     /// that turning Direct Wireless off would disconnect is always `.direct`. The address's scope
     /// decides when it names an interface, typed by the entry of that name in `interfaces` (the
     /// address's own interface first, then the path's; none: judged by its name alone). Without a
-    /// scope the path's interfaces decide, and only when they all say the same: a local connection
+    /// scope the interface that owns the address it came in at does (`arrival`, OriginPolicy's), when
+    /// the path lists it, so its type is known: with Ethernet and Wi-Fi on one network a path may
+    /// list both. A connection from this Mac itself lists lo0 beside it, and none of this is its.
+    /// Without either the path's interfaces decide, and only when they all say the same: a local connection
     /// lists en0 and lo0, and a word for it would be a guess. Nil, no word, whenever the interfaces
     /// do not say (loopback, a VPN, cellular, a kind this code does not know, nothing reported).
-    static func route(endpoint: String, interfaces: [Interface],
+    static func route(endpoint: String, interfaces: [Interface], arrival: String? = nil,
                       peerToPeer: (String) -> Bool = isPeerToPeer(interface:)) -> Route? {
         if let scope = scope(ofEndpoint: endpoint) {
             return route(name: scope, type: interfaces.first { $0.name == scope }?.type, peerToPeer: peerToPeer)
+        }
+        if let arrival, !interfaces.contains(where: { $0.type == .loopback }), let own = interfaces.first(where: { $0.name == arrival }) {
+            return route(name: own.name, type: own.type, peerToPeer: peerToPeer)
         }
         let each = interfaces.map { route(name: $0.name, type: $0.type, peerToPeer: peerToPeer) }
         guard let first = each.first, each.allSatisfy({ $0 == first }) else { return nil }
@@ -87,14 +97,16 @@ package enum ClientLink {
     }
 
     /// One interface's route. Peer-to-peer by name first (awdl0 and llw0 report .wifi). Wired: the
-    /// USB cable, which this Mac names anri0 (2026-09-24, above) whatever type it reports, and any
-    /// wired Ethernet interface (the cable can also come up as an enN USB Ethernet interface, an
-    /// adapter, a desktop Mac's own port). Wi-Fi for the rest of .wifi. Nil for everything else and
-    /// for an interface of unknown type.
+    /// USB cable, which this Mac names anri0 (2026-09-24, above) whatever type it reports. Ethernet for
+    /// any other wired Ethernet interface (an adapter, a desktop Mac's own port); the cable can also come
+    /// up as an enN one, which only what is at its other end tells apart (CableLink), so StreamServer
+    /// says Wired for a session that is on it (`onCable`). Wi-Fi for the rest of .wifi. Nil for
+    /// everything else and for an interface of unknown type.
     static func route(name: String, type: Interface.Kind?,
                       peerToPeer: (String) -> Bool = isPeerToPeer(interface:)) -> Route? {
         if peerToPeer(name) { return .direct }
-        if name.hasPrefix("anri") || type == .wiredEthernet { return .wired }
+        if name.hasPrefix("anri") { return .wired }
+        if type == .wiredEthernet { return .ethernet }
         if type == .wifi { return .wifi }
         return nil
     }

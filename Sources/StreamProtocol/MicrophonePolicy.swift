@@ -227,6 +227,17 @@ public enum MicrophonePolicy {
         }
     }
 
+    /// Whether the key row has Mic (PhoneKeyRow, ShareKeys): while this Mac takes this device's microphone, its switch on, Sill
+    /// Microphone set up and this device paired, whatever Share Microphone says here: the key is what turns that on and off.
+    /// Never dimmed: where the row in Settings would be, or would say why not, there is no key.
+    public static func offersKey(_ d: Device) -> Bool {
+        guard d.connected, !d.locked, let list = d.list, list >= MicrophoneCodec.generation else { return false }
+        switch d.state?.knownState {
+        case MicrophoneState.off?, MicrophoneState.notReady?, MicrophoneState.unpaired?: return false
+        default: return true
+        }
+    }
+
     // MARK: - The Mac
 
     /// The Mac's rule as a reducer: the receiver pushes in what happens (a session joins or leaves, a kind 48's
@@ -238,9 +249,11 @@ public enum MicrophonePolicy {
 
         /// How long a device's offer outlives its session without a word from another of its sessions.
         public static let grace: Double = 10
-        /// Type 1 a second, per session; epochs (type 1 with a codec) a minute, per session.
+        /// Type 1 a second, per session; epochs (type 1 with a codec) a minute, per session. An epoch every two seconds: a
+        /// person who pulls down Control Center or glances at another app starts a new one at each return, and until
+        /// 2026-12-22 the seventh in a minute cost them the microphone for a minute, in the middle of a call.
         public static let maxOffersPerSecond = 10
-        public static let maxEpochsPerMinute = 6
+        public static let maxEpochsPerMinute = 30
         /// Seconds of sound a second, measured over `soundWindow` seconds: a device sends one a second, and a
         /// burst after a stall a little more.
         public static let maxSoundPerSecond = 1.5
@@ -424,6 +437,9 @@ public enum MicrophonePolicy {
             return id
         }
 
+        /// No session and no offer: time changes nothing here (`tick`), so nobody need count it.
+        public var resting: Bool { sessions.isEmpty && offers.isEmpty }
+
         // MARK: Events
 
         public mutating func handle(_ event: Event, at now: Double) -> [Effect] {
@@ -522,9 +538,10 @@ public enum MicrophonePolicy {
             // The limits: type 1 a second, epochs a minute.
             if now - s.secondStart >= 1 { s.secondStart = now; s.offersThisSecond = 0 }
             s.offersThisSecond += 1
-            if f.isEpoch {
-                s.epochTimes = s.epochTimes.filter { now - $0 < 60 } + [now]
-            }
+            // Forgotten at every type 1, not only at the next epoch: until 2026-12-22 the first plain offer after a refusal's
+            // minute was judged by the epochs that had led to it, and refused for another, for as long as the session lasted.
+            s.epochTimes.removeAll { now - $0 >= 60 }
+            if f.isEpoch { s.epochTimes.append(now) }
             sessions[id] = s
             if s.offersThisSecond > Self.maxOffersPerSecond {
                 return refuse(id, line: Copy.tooManyOffers(name: s.name), at: now) + [.count("mic.refused.refused")]
@@ -669,7 +686,7 @@ public enum MicrophonePolicy {
         public static let rowTitle = "Share Microphone"
         public static func rowSpoken(mac: String, device: String) -> String { "Send this \(device)’s microphone to \(mac)" }
         public static func ready(mac: String, device: String) -> String {
-            "Turn this on to use this \(device)’s microphone on \(mac): choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes."
+            "Turn this on to use this \(device)’s microphone on \(mac): choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac."
         }
         public static func waiting(mac: String) -> String {
             "Ready: \(mac) hears this microphone once an app there uses Sill Microphone."
@@ -694,14 +711,14 @@ public enum MicrophonePolicy {
         }
         public static func olderMac(mac: String) -> String { "Update Sill on \(mac) to use this." }
         public static func refused(mac: String, device: String) -> String {
-            "\(mac) stopped taking this \(device)’s microphone for a minute."
+            "\(mac) stopped taking this \(device)’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."
         }
         public static let denied = "Sill isn’t allowed to use the microphone. You can allow it in Settings."
         public static let openSettings = "Open Settings"
-        /// The sign over the stream while ‹Mac› hears this device's microphone (MicrophoneLight), and what VoiceOver
-        /// says of it.
-        public static let light = "Microphone"
-        public static func lightSpoken(mac: String) -> String { "\(mac) hears this microphone" }
+        /// The state VoiceOver reads after "Share Microphone" on the key row's Mic; `heard`: an app on ‹Mac› uses it now.
+        public static func keySpoken(on: Bool, heard: Bool, mac: String) -> String {
+            on ? (heard ? "On. \(mac) hears this microphone." : "On") : "Off"
+        }
         public static func paused(device: String) -> String { "Paused during the call on this \(device)." }
         public static func noInput(device: String) -> String { "This \(device) has no microphone to use right now." }
         public static let otherWindow = "Your other Sill window sends the microphone."

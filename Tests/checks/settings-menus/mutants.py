@@ -6,45 +6,77 @@ ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
 OUT = os.path.join(ROOT, ".build", "checks", "settings-menus")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"model": "iOSClient/SettingsMenus.swift", "panel": "iOSClient/HostSettingsPanel.swift",
-         "project": "iOSClient/Sill.xcodeproj/project.pbxproj"}
-M, P, X = "model", "panel", "project"
+         "project": "iOSClient/Sill.xcodeproj/project.pbxproj", "pager": "iOSClient/SettingsPager.swift",
+         "recording": "iOSClient/RecordingPolicy.swift"}
+M, P, X, G, R = "model", "panel", "project", "pager", "recording"
 MUTANTS = [
     # Which page, and the first screen.
-    ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .microphone]", "case .sound: return [.sendAudio, .microphone, .pinch]"),
+    ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .camera, .microphone]", "case .sound: return [.sendAudio, .camera, .microphone, .pinch]"),
     ("A2 a row on none", M, "case .controllers: return [.gameController]", "case .controllers: return []"),
     ("A3 a row on the first screen too", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
      "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .smoothing, .menus, .version]"),
-    ("A4 a row moved to another page", M, "case .look: return [.appIcon, .cameraCorner]", "case .look: return [.appIcon, .cameraCorner, .name]"),
+    ("A4 a row moved to another page", M, "case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa]", "case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa, .name]"),
     ("A5 Full Screen off the first screen", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
      "static let firstScreenRows: [Row] = [.notices, .stream, .menus, .version]"),
+    ("A6 the camera with the files, as before 2026-12-22", M,
+     "case .sound: return [.sendAudio, .camera, .microphone]\n", "case .sound: return [.sendAudio, .microphone]\n",
+     "case .files: return [.sendFiles, .getFiles, .syncFolder]", "case .files: return [.sendFiles, .getFiles, .syncFolder, .camera]"),
+    ("A7 the microphone before the camera", M, "case .sound: return [.sendAudio, .camera, .microphone]", "case .sound: return [.sendAudio, .microphone, .camera]"),
     # The menus.
     ("B1 two menus the other way round", M, "case picture, sound, touch, keyboard,", "case sound, picture, touch, keyboard,"),
     ("B2 a menu renamed", M, 'case .look: return "Look"', 'case .look: return "Appearance"'),
     ("B3 the heading renamed", M, 'static let moreSettings = "More Settings"', 'static let moreSettings = "More"'),
+    ("B4 the camera's menu by its old name", M, 'case .sound: return "Sound, Camera and Microphone"', 'case .sound: return "Sound and Microphone"'),
+    ("B5 the files' menu by its old name", M, 'case .files: return "Files and Photos"', 'case .files: return "Files, Photos and Camera"'),
     # The order rules.
-    ("C1 this device's row before the Mac's", M, "case .connection: return [.directWireless, .sillHostNote, .awayFromHome, .name,",
-     "case .connection: return [.name, .directWireless, .sillHostNote, .awayFromHome,"),
-    ("C2 Picture in Picture not next to last", M, ".smoothing, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]",
-     ".smoothing, .largerPicture, .pictureInPicture, .startInFullScreen, .shake, .statsForNerds]"),
+    ("C1 this device's row before the Mac's", M, "case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name,",
+     "case .connection: return [.connectionTest, .name, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway,"),
+    ("C2 Picture in Picture not next to last", M, ".smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]",
+     ".smoothing, .evenMotion, .largerPicture, .pictureInPicture, .startInFullScreen, .shake, .statsForNerds]"),
     ("C6 Stats for Nerds before Picture in Picture", M, ".shake, .pictureInPicture, .statsForNerds]", ".shake, .statsForNerds, .pictureInPicture]"),
-    ("C7 Stats for Nerds counted the Mac's", M, "                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
-     "                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome, .statsForNerds:"),
+    ("C7 Stats for Nerds counted the Mac's", M, "                 .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
+     "                 .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome, .statsForNerds:"),
+    ("C9 Even Motion over Picture Smoothing", M, ".smoothing, .evenMotion, .largerPicture, .startInFullScreen", ".evenMotion, .smoothing, .largerPicture, .startInFullScreen"),
+    ("C10 Even Motion counted the Mac's", M, "                 .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
+     "                 .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome, .evenMotion:"),
+    ("D11 Even Motion on a screen of 60", M, "        case .evenMotion: return h.fastScreen\n", "        case .evenMotion: return true\n"),
+    ("E8 Even Motion in the summary where it is not", M, 'add("Even Motion", h.fastScreen)', 'add("Even Motion")'),
+    ("F6 the evenmotion key dropped", M, 'case "evenmotion": return .evenMotion\n', ''),
+    ("G10 Even Motion's switch tells no picture", P, "                FrameClock.setEven(on)\n", ""),
+    ("G11 Even Motion's words not said to VoiceOver", P, "Footnote(text: EvenMotion.footnote).accessibilityLabel(EvenMotion.footnoteSpoken)", "Footnote(text: EvenMotion.footnote)"),
     ("C8 Stats for Nerds on another page", M, ".shake, .pictureInPicture, .statsForNerds]", ".shake, .pictureInPicture]"),
     ("C3 Touch Mode not first", M, "case .touch: return [.touchMode, .trackpadSpeed,", "case .touch: return [.trackpadSpeed, .touchMode,"),
     ("C4 Bring Windows before what it hangs under", M,
-     "return [.virtualDisplay, .virtualDesktop, .prioritizeSpeed, .appliesNote, .bringWindows,",
-     "return [.virtualDisplay, .bringWindows, .virtualDesktop, .prioritizeSpeed, .appliesNote,"),
-    ("C5 Bring Windows counted this device's", M, "                 .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
-     "                 .sendAudio, .directWireless, .sillHostNote, .awayFromHome:"),
+     "return [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows,",
+     "return [.virtualDisplay, .bringWindows, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual,"),
+    ("C5 Bring Windows counted this device's", M, "                 .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
+     "                 .startOnVirtual, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:"),
+    ("C9 Start on the Virtual Desktop after Bring Windows", M, ".appliesNote, .startOnVirtual, .bringWindows,", ".appliesNote, .bringWindows, .startOnVirtual,"),
+    ("C10 Start on the Virtual Desktop over the note that says every device", M, ".prioritizeSpeed, .appliesNote, .startOnVirtual,",
+     ".prioritizeSpeed, .startOnVirtual, .appliesNote,"),
+    ("C11 Start on the Virtual Desktop counted this device's", M, "                 .startOnVirtual, .bringWindows, .sendAudio,", "                 .bringWindows, .sendAudio,"),
     # What shows.
     ("D1 Apple Pencil on an iPhone", M, "case .pencil: return h.iPad", "case .pencil: return true"),
-    ("D2 Laptop Keyboard named on every device", M, 'add("Laptop Keyboard", h.duo)', 'add("Laptop Keyboard")'),
-    ("D2 Around the Camera off the Duo", M, "case .cameraCorner: return h.duo", "case .cameraCorner: return true"),
-    ("D3 Files' menu without its rows", M, "case .camera: return h.camera", "case .camera: return true"),
+    ("D2b Laptop Keyboard named on every device", M, 'add("Laptop Keyboard", h.duo)', 'add("Laptop Keyboard")'),
+    ("D2 Around the Camera off the Duo", M, "case .cameraCorner, .hingeDown: return h.duo", "case .cameraCorner: return true\n        case .hingeDown: return h.duo"),
+    ("D11 Hinge Down When Sideways off the Duo", M, "case .cameraCorner, .hingeDown: return h.duo", "case .cameraCorner: return h.duo\n        case .hingeDown: return true"),
+    ("D15 the Aa button not in Look's summary", M, '            add("the Aa button")\n', ""),
+    ("D16 Hide Aa on the Duo alone", M, ".thanks, .statsForNerds, .hideAa:\n            return true", ".thanks, .statsForNerds:\n            return true\n        case .hideAa: return h.duo"),
+    ("C12 Hide Aa first on Look", M, "[.appIcon, .cameraCorner, .hingeDown, .hideAa]", "[.hideAa, .appIcon, .cameraCorner, .hingeDown]"),
+    ("F8 the aa key dropped", M, '        case "aa": return .hideAa\n', ""),
+    ("G13 Hide Aa without its words", P, "        Footnote(text: AaButton.Copy.footnote)\n", ""),
+    ("D12 turning sideways not in Look's summary", M, '            add("turning sideways", h.duo)\n', ""),
+    ("D13 the row's key lands on Around the Camera", M, 'case "hinge": return .hingeDown', 'case "hinge": return .cameraCorner'),
+    ("D3 Files' menu without its rows", M, "case .syncFolder: return h.syncFolder", "case .syncFolder: return true"),
+    ("D3b Share Camera whatever the Mac", M, "case .camera: return h.camera", "case .camera: return true"),
     ("D4 the Mac's pages hidden for an older Mac", M, "rows(page).contains { $0.kind == .setting && (shows($0, h) || ($0.macs && !h.macSettings)) }",
      "rows(page).contains { $0.kind == .setting && shows($0, h) }"),
-    ("D5 the Virtual Desktop whatever the Mac", M, "case .virtualDesktop: return h.macSettings && h.virtualDesktop",
-     "case .virtualDesktop: return h.macSettings"),
+    ("D5 the Virtual Desktop whatever the Mac", M, "case .virtualDesktop, .startOnVirtual: return h.macSettings && h.virtualDesktop",
+     "case .virtualDesktop, .startOnVirtual: return h.macSettings"),
+    ("DH1 HDR whatever the device's screen", M, "case .hdr: return h.macSettings && h.hdr", "case .hdr: return h.macSettings"),
+    ("DH2 HDR only with the Virtual Desktop", M, "case .hdr: return h.macSettings && h.hdr", "case .hdr: return h.macSettings && h.virtualDesktop && h.hdr"),
+    ("D11 Start on the Virtual Desktop beside a Mac without it", M, "case .virtualDesktop, .startOnVirtual: return h.macSettings && h.virtualDesktop",
+     "case .startOnVirtual: return h.macSettings\n        case .virtualDesktop: return h.macSettings && h.virtualDesktop"),
     ("D6 This iPad over a page of its own rows", M, "device: mac.isEmpty || device.isEmpty ? device : [.deviceHeading] + device",
      "device: device.isEmpty ? device : [.deviceHeading] + device"),
     ("D7 no line while the Mac's rows load", M, "if hasMacs { mac = h.macSettings ? [.problem] + mac : [.macStatus] }",
@@ -54,53 +86,76 @@ MUTANTS = [
     ("D8b a device-only page's odd row on the trailing page", M, "let half = (device.count + 1) / 2", "let half = device.count / 2"),
     ("D8c a device-only page all on the leading page", M, "return (Array(device.prefix(half)), Array(device.dropFirst(half)))",
      "return (device, [])"),
-    ("D10 Stats for Nerds on an iPad alone", M, ".name, .keepInBackground, .tour, .thanks, .statsForNerds:\n            return true",
-     ".name, .keepInBackground, .tour, .thanks:\n            return true\n        case .statsForNerds: return h.iPad"),
+    ("D11 High Frame Rate Away on a 60 Hz screen", "model", "        case .highFrameRateAway: return h.fastScreen\n", "        case .highFrameRateAway: return true\n"),
+    ("D10 Stats for Nerds on an iPad alone", M, ".name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:\n            return true",
+     ".name, .keepInBackground, .tour, .thanks, .hideAa:\n            return true\n        case .statsForNerds: return h.iPad"),
     ("D9 Full Screen without the stream screen's", M,
      "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : [])",
      "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + [.fullScreen]"),
     # The summaries.
     ("E1 Larger Picture named where it is not", M, 'add("Larger Picture", h.largerPicture)', 'add("Larger Picture")'),
-    ("E2 a summary's word changed", M, 'add("the microphone to your Mac", h.microphone)', 'add("the microphone", h.microphone)'),
-    ("E3 no capital", M, "return capitalized(items.joined(separator: \", \"))", "return items.joined(separator: \", \")"),
-    ("E4 joined with and", M, "return capitalized(items.joined(separator: \", \"))", "return capitalized(items.joined(separator: \" and \"))"),
+    ("E2 a summary's word changed", M, 'case (true, true): add("the camera and microphone")', 'case (true, true): add("Share Camera, Share Microphone")'),
+    ("E2b the microphone named where it is not", M, 'case (true, false): add("the camera")', 'case (true, false): add("the camera and microphone")'),
+    ("E3 no capital", M, "{ capitalized(items.joined(separator: \", \")) }", "{ items.joined(separator: \", \") }"),
+    ("E4 joined with and", M, "{ capitalized(items.joined(separator: \", \")) }", "{ capitalized(items.joined(separator: \" and \")) }"),
     ("E5 the Pencil's rows named while hidden", M, 'add("Ignore Fingers", h.iPad && h.pencilRowsUnder)', 'add("Ignore Fingers", h.iPad)'),
     ("E6 files: get alone said as send", M, 'case (false, true): add("get files and photos")', 'case (false, true): add("send files and photos")'),
     ("E7 Stats for Nerds left out of the summary", M, '            add("Stats for Nerds")\n', ''),
     # Opening at a row.
     ("F1 a key on the wrong row", M, 'case "mic": return .microphone', 'case "mic": return .sendAudio'),
     ("F2 a key dropped", M, 'case "gamepad": return .gameController\n', ''),
+    ("C9 Keyboard for Text Fields not first on its page", M, "case .keyboard: return [.textFields, .hideThumbnails,",
+     "case .keyboard: return [.hideThumbnails, .textFields,"),
+    ("D11 Keyboard for Text Fields counted the Mac's", M, "                 .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome:",
+     "                 .startOnVirtual, .bringWindows, .sendAudio, .directWireless, .sillHostNote, .awayFromHome, .textFields:"),
+    ("E8 text fields left out of the summary", M, '            add("text fields")\n', ''),
+    ("F6 the text fields' key on another row", M, 'case "textfields": return .textFields', 'case "textfields": return .keys'),
     ("F5 the stats key dropped", M, 'case "stats": return .statsForNerds\n', ''),
+    ("E9 function keys left out of the summary", M, '            add("function keys")\n', ''),
     ("F3 the page argument ignored", M, "if let page, let p = Page(rawValue: page) { return p }", ""),
     ("F4 the scroll's page ignored", M, "return scroll.flatMap(anchor).flatMap { self.page(of: $0) }", "return nil"),
     # The panel.
     ("G1 a row drawn without its AnyView", P, "case .pinch: return AnyView(pinchRows)", "case .pinch: return AnyView(gesturesRows)"),
     ("G2 Disconnect on every page", P, "let foot = page == nil", "let foot = true"),
-    ("G3 the first screen's rows by hand", P, "let content = page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)",
+    ("G3 the first screen's rows by hand", P, "let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)",
      "let content = SettingsMenus.firstScreen(here)"),
     ("G4 the swipe in holding the scroll back", P, "pan.cancelsTouchesInView = false", "pan.cancelsTouchesInView = true"),
     ("G5 VoiceOver's escape closing from a page", P, ".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }",
      ".accessibilityAction(.escape, close)"),
-    ("G6 the summary left off", P, "MenuRow(title: p.title, summary: SettingsMenus.summary(p, h, device: device)) { open(p) }",
-     "MenuRow(title: p.title, summary: \"\") { open(p) }"),
+    ("G6 the summary left off", P, "MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }",
+     "MenuRow(title: p.title, lines: []) { open(p) }"),
+    ("G10 no ⌘[ back", G, "                    .keyboardShortcut(\"[\", modifiers: .command)\n", ""),
+    ("G11 no swipe back", G, "        .background(SettingsBackSwipe(active: open && !covered, moved:", "        .background(SettingsBackSwipe(active: false, moved:"),
+    ("G12 the pager given no way back", P, "motion: pageMotion, back: goBack, held:", "motion: pageMotion, back: {}, held:"),
     ("G7 the swipe in by another rule", P, "return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe", "return true"),
     ("G8 Stats for Nerds' switch tells the client nothing", P, ".onChange(of: statsForNerds) { _, _ in client.noteAction() }", ""),
     ("G9 Stats for Nerds' footnote dropped", P, "        Footnote(text: StatsForNerds.Copy.footnote(device: device))\n", ""),
+    ("G13 Recording's footnote naming the menu as it was", R, "turn on Send Audio under Sound, Camera and Microphone.", "turn on Send Audio under Sound and Microphone."),
+    ("G14 Mirror Camera's row gone", P, "                    RowDivider()\n                    cameraMirrorRow\n", ""),
+    ("G15 Mirror Camera tells the camera nothing", P, "            client.cameraMirrorChanged()\n", ""),
+    ("G16 Mirror Camera on by default", P, "private var cameraMirrored = CameraPolicy.mirrorDefaultOn", "private var cameraMirrored = true"),
+    ("G17 Mirror Camera's line shown with the switch off", P, "            if sharing, row == .enabled {\n                Footnote(", "            if row == .enabled {\n                Footnote("),
     # The stack.
+    ("T1 Connection Test not first", M, "if all.contains(.connectionTest) { mac = [.connectionTest] + mac }", "if all.contains(.connectionTest) { mac += [.connectionTest] }"),
+    ("T2 the test runs on behind another page", P, "            if top == .test { client.connectionTester.stop() }\n", ""),
+    ("T3 All Figures goes back to Connection", M, "self == .test ? \"Connection\" : \"Test\"", "\"Connection\""),
     ("H1 the 16 MB stack gone from one build", X, '"-Wl,-stack_size,0x1000000",', '"-Wl,-dead_strip",'),
 ]
 originals = {k: open(os.path.join(ROOT, v), encoding="utf-8").read() for k, v in FILES.items()}
 exe = os.path.join(OUT, "mutant")
 caught = 0
-for name, which, old, new in MUTANTS:
-    text = originals[which]
-    n = text.count(old)
-    if n < 1 or (n != 1 and which != X):
-        print(f"{name}: NOT APPLIED (pattern found {n} times)"); continue
+for name, which, *changes in MUTANTS:
+    text, missing = originals[which], None
+    for old, new in zip(changes[::2], changes[1::2]):       # one change, or a few that only together are a mistake
+        n = text.count(old)
+        if n < 1 or (n != 1 and which != X): missing = n
+        text = text.replace(old, new, 1)
+    if missing is not None:
+        print(f"{name}: NOT APPLIED (pattern found {missing} times)"); continue
     paths = {}
     for k in FILES:
         p = os.path.join(OUT, "mutant-" + os.path.basename(FILES[k]))
-        open(p, "w", encoding="utf-8").write(text.replace(old, new, 1) if k == which else originals[k])
+        open(p, "w", encoding="utf-8").write(text if k == which else originals[k])
         paths[k] = p
     model = os.path.join(OUT, "SettingsMenus.swift")
     open(model, "w", encoding="utf-8").write(open(paths[M], encoding="utf-8").read())
@@ -108,7 +163,7 @@ for name, which, old, new in MUTANTS:
     c = subprocess.run(["swiftc", "-O", model, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe, paths[P], paths[X]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

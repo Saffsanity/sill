@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """TEST ONLY: the devices' cameras on the Mac against synthetic test hosts on loopback (docs/camera-plan.md §13.2,
-gates H1 to H12, H2 as a frame that does not decode). Each case starts .build/release/SillHost
+gates H1 to H13, H2 as a frame that does not decode). Each case starts .build/release/SillHost
 --synthetic --pairing (a throwaway identity in a folder of
 the test's own) with SILL_TEST_LOOPBACK, SILL_TEST_SOFTWARE_ENCODER, SILL_TEST_NO_ROUTER and SILL_TEST_NO_SCREEN, so
 nothing touches the hardware encoder, the router or ScreenCaptureKit, and SILL_TEST_CAMERA (a counter, or PNGs in a
@@ -18,9 +18,11 @@ Sill.app's receiver without the test hook: Use iPhone and iPad cameras off, then
 Sill Camera installation and feed TEST ONLY dry runs that ask macOS nothing and never touch CoreMediaIO; `dryrun` plays
 the dry run's approval and activation (-SillCameraDryRun). `pacing` (H11) puts Scripts/sillrelay.py --up-rate-mbps 2 in
 front of a test host and times keys sent while the camera runs, with sillclient.py's stand-in for the device's
-pacing and without it.
+pacing and without it. `seen` (H13, docs/camera-plan.md §24) counts what an app would show, second by second: the device's
+frames go through Sill's code and Sill Camera's own to a stand-in app (SILL_TEST_CAMERA=app); CAMERA_HOST names another
+tree's SillHost to count with, as it was before.
 
-    python3 Scripts/camera-check/live.py OUT [live|two|lock|unpaired|hostile|nohook|corrupt|move|stdout|removed|app|dryrun|pacing|all]
+    python3 Scripts/camera-check/live.py OUT [live|seen|two|lock|unpaired|hostile|nohook|corrupt|move|stdout|removed|app|dryrun|pacing|all]
 
 stdout (H9) compares this build's CLI with main's, whose SillHost SILL_MAIN_HOST names (a release build of origin/main
 made beside this one); without it, `stdout` fails and `all` skips it, saying so."""
@@ -28,7 +30,7 @@ import difflib, os, re, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-HOST = os.path.join(ROOT, ".build/release/SillHost")
+HOST = os.environ.get("CAMERA_HOST", os.path.join(ROOT, ".build/release/SillHost"))
 APP = os.path.join(ROOT, ".build/release/SillMenuBar")
 RELAY = os.path.join(ROOT, "Scripts/sillrelay.py")
 CLIENT = os.path.join(ROOT, "Scripts/sillclient.py")
@@ -142,8 +144,9 @@ def paired(host, out, name):
 
 
 def named(device):
-    """A paired device as the host's lines name it: its name, then its model in parentheses ("ipadA (sillclient)")."""
-    return re.escape(device) + r" \(sillclient\)"
+    """A paired device as the host's lines name it (DeviceNames.shown): a name of its own bare ("ipadA"); one that only says
+    what it is with its model ("ipad (sillclient)")."""
+    return re.escape(device) + r"(?: \(sillclient\))?"
 
 
 def states(text):
@@ -181,6 +184,40 @@ def case_live(out):
         dropped = h.all(r"cam\.(refused|dropped)")
         verdict(not dropped, f"nothing refused or dropped: {dropped[:2]}")
         verdict(bool(h.all(rf"^Test camera: Sill Camera shows {named('ipad')}\.$")), "Sill Camera showed the holder")
+    finally:
+        h.stop()
+
+
+def case_seen(out):
+    print("== seen (H13): what an app would show: Photo Booth from 5 s to 12 s, a call from 13 s to 19 s", flush=True)
+    dump = os.path.join(out, "seen.frames"); os.makedirs(dump, exist_ok=True)
+    h = Host(out, "seen", camera=f"app:{dump}", env={"SILL_TEST_CAMERA_DEMAND": "5 on 1920x1080@30 PhotoBooth; 12 off; 13 on 1280x720@30 Zoom; 19 off"})
+    try:
+        ident = paired(h, out, "ipad")
+        if not ident: return
+        text, code = client(h, "session", 19, "--tls", "--stats", "--device=ipad", f"--camera={FIXTURE}", identity=ident)
+        h.next_tick()
+        uses = {"PhotoBooth": [], "Zoom": []}; app = None
+        for _, l in h.lines:
+            m = re.match(r"^Test camera: (\w+) opens Sill Camera at", l)
+            if m: app = m.group(1)
+            m = re.match(r"^Test camera: an app got (\d+) pictures and (\d+) of Sill Camera's words, (\S*)$", l)
+            if m and app in uses: uses[app].append((int(m.group(1)), int(m.group(2)), m.group(3)))
+        c = camera_line(text)
+        print(f"     the device sent {c and c[0]} frames; an app got, second by second (pictures, words): "
+              + "; ".join(f"{a}: " + " ".join(f"{p},{w}" for p, w, _ in u) for a, u in uses.items()), flush=True)
+        for name, size in (("PhotoBooth", "1920×1080"), ("Zoom", "1280×720")):
+            u = uses[name]; pictures = sum(p for p, _, _ in u); words = sum(w for _, w, _ in u)
+            steady = [p for p, _, _ in u[1:-1]]
+            verdict(len(u) >= 5 and all(s == size for _, _, s in u), f"{name}: {len(u)} seconds of a stream of {size}")
+            verdict(bool(steady) and min(steady) >= 25 and sum(w for _, w, _ in u[1:]) == 0,
+                    f"{name} shows the device's picture from its second second on: {pictures} pictures, {words} of Sill Camera's words; the least in a second {min(steady) if steady else 0}")
+            verdict(bool(h.all(rf"^Camera: {name} shows {named('ipad')}'s picture: (2\d|3[0-2]) fps arriving of 30 asked, \d+\.\d Mbps, 640×360 scaled to {size}\.$")),
+                    f"the log says so in one line: {h.all(rf'^Camera: {name} shows ')[:2]}")
+        verdict(not h.all(r"^Camera: .* shows Sill Camera's words"), "and no line of words in its place")
+        verdict(not h.all(r"^Test camera: (no sample|a picture could not|Sill Camera: )"), "every picture made a sample, at both ends")
+        pngs = sorted(f for f in os.listdir(dump) if f.endswith(".png"))
+        verdict("app-1-words.png" in pngs and "app-1-picture.png" in pngs and "app-2-picture.png" in pngs, f"its first words and pictures as PNGs: {pngs}")
     finally:
         h.stop()
 
@@ -434,6 +471,9 @@ def case_app(out):
     try:
         text, code = client(h, "session", 13, "--tls", "--stats", "--device=ipad", f"--camera={FIXTURE}", identity=ident)
         lists = re.findall(r"windowList: [^\n]*", text)
+        # A device that connects before Sill.app has its first catalog gets an empty list that says nothing yet, as from a Mac
+        # that takes no camera; from the first that says it, each does.
+        while lists and " camera=" not in lists[0]: lists.pop(0)
         cams = sorted({c for l in lists for c in re.findall(r" camera=(\d+)", l)})
         verdict(cams == ["0"] and all(" camera=" in l for l in lists if " locked=1" not in l),
                 f"every window list says camera=0 (Sill.app with a receiver, its Sill Camera never ready here): {cams}")
@@ -519,7 +559,7 @@ def case_pacing(out):
         h.stop()
 
 
-CASES = {"live": case_live, "two": case_two, "lock": case_lock, "unpaired": case_unpaired, "hostile": case_hostile, "nohook": case_nohook,
+CASES = {"live": case_live, "seen": case_seen, "two": case_two, "lock": case_lock, "unpaired": case_unpaired, "hostile": case_hostile, "nohook": case_nohook,
          "corrupt": case_corrupt, "move": case_move, "stdout": case_stdout, "removed": case_removed, "app": case_app,
          "dryrun": case_dryrun, "pacing": case_pacing}
 

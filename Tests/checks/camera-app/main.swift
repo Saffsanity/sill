@@ -79,9 +79,10 @@ do {
     check(same.request == .activating(.start) && X.shown(same, sink: .looking, use: nil) == .starting, "installed, this build: starting")
     var older = X.Model(facts: facts(installed: "1650"))
     _ = X.handle(.switchChanged(true), &older)
-    check(older.request == .activating(.update) && X.shown(older, sink: .looking, use: nil) == .updating, "installed, another build: updating")
+    check(older.request == .activating(.start) && X.shown(older, sink: .looking, use: nil) == .starting, "installed, another build: starting, until macOS asks")
     e = X.handle(.replacing(from: "1650", to: "1700"), &older)
-    check(e == [.line("Camera extension: replacing build 1650 with 1700.")] && older.request == .activating(.update), "macOS asks to replace: replaced, said")
+    check(e == [.line("Camera extension: replacing build 1650 with 1700.")] && older.request == .activating(.update)
+          && X.shown(older, sink: .looking, use: nil) == .updating, "macOS asks to replace: replaced, said, updating")
     var notAsked = X.Model(facts: facts())
     check(X.handle(.replacing(from: "1", to: "2"), &notAsked).isEmpty && notAsked.request == .none, "a replacement outside an activation: nothing")
     check(X.handle(.needsApproval, &notAsked).isEmpty && notAsked.request == .none, "an approval outside an activation: nothing")
@@ -125,15 +126,23 @@ do {
           "macOS 14: Privacy & Security (\(w14))")
 
     e = X.handle(.completed, &m)
-    check(e == [.remember("1700"), .line("Camera extension: activated (build 1700).")] && m.request == .activated && m.facts.installedBuild == "1700",
+    check(e == [.remember("1700"), .active, .line("Camera extension: activated (build 1700).")] && m.request == .activated && m.facts.installedBuild == "1700",
           "approved: activated, remembered (\(e))")
     check(X.shown(m, sink: .looking, use: nil) == .starting, "activated, the feed not there yet: starting")
     check(X.shown(m, sink: .feeding, use: nil) == .ready, "the feed reaches Sill Camera: ready")
     check(X.shown(m, sink: .feeding, use: X.Use(app: "FaceTime", device: "iPad")) == .inUse(app: "FaceTime", device: "iPad"), "an app uses it: in use")
+    // 2026-12-22: the app sees words though the pictures go in. Said while an app uses it; without one there is nothing to see.
+    let unseen = X.shown(m, sink: .unseen, use: X.Use(app: "Photo Booth", device: "iPhone Duo"))
+    check(unseen == .noPicture(app: "Photo Booth", device: "iPhone Duo") && X.shown(m, sink: .unseen, use: nil) == .ready, "pictures that no app sees: said (\(unseen))")
+    let wu = X.words(unseen, macOS: 27)
+    check(wu.line == "Photo Booth shows Sill Camera’s words, not iPhone Duo’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why."
+          && wu.attention && wu.button == nil && wu.remove, "its words: \(wu)")
+    check(X.words(.noPicture(app: nil, device: "iPad"), macOS: 27).line?.hasPrefix("An app shows") == true && X.words(.noPicture(app: "", device: "iPad"), macOS: 27).line?.hasPrefix("An app shows") == true, "an app Sill Camera cannot name")
+    check(X.extensionRow(unseen, macOS: 27) == .allowed && X.failure(.unseen, activated: true) == nil, "allowed in Permissions, and no failure of the feed")
     check(X.shown(m, sink: .refused(nil), use: nil) == .notFed(.unknown), "activated but the feed refused, no reason: said")
     check(X.shown(m, sink: .cameraDenied, use: nil) == .cameraDenied, "camera access denied: said")
     // 2026-11-29: never "Starting…" in silence. Each reason Sill Camera gives, no answer, no device, an older Sill Camera.
-    for (reason, why) in [("notSill", X.Why.notSill), ("elsewhere", .elsewhere), ("unchecked", .unchecked), ("busy", .busy), ("later", .unknown)] {
+    for (reason, why) in [("notSill", X.Why.notSill), ("changed", .changed), ("elsewhere", .elsewhere), ("unchecked", .unchecked), ("busy", .busy), ("later", .unknown)] {
         check(X.shown(m, sink: .refused(reason), use: nil) == .notFed(why), "activated, refused (\(reason)): \(X.shown(m, sink: .refused(reason), use: nil))")
     }
     check(X.shown(m, sink: .noAnswer, use: nil) == .notFed(.noAnswer), "activated, no answer: said")
@@ -148,6 +157,7 @@ do {
           "before macOS says it is active: no device, or an older one, is not yet a problem")
     var updating = X.Model(facts: facts(installed: "1650"))
     _ = X.handle(.switchChanged(true), &updating)
+    _ = X.handle(.replacing(from: "1650", to: "1700"), &updating)
     check(X.shown(updating, sink: .oldExtension, use: nil) == .updating && X.shown(updating, sink: .refused("notSill"), use: nil) == .updating,
           "an update under way: the older Sill Camera's refusal is the update's to end (updating)")
     // Every reason Sill Camera can give is one Sill words as its own, each different.
@@ -263,7 +273,153 @@ do {
     let ds = X.words(.disabledInSettings, macOS: 27)
     check(ds.line == "Sill Camera is turned off in System Settings › General › Login Items & Extensions." && ds.button == .openSettings(.loginItems), "its words")
     e = X.handle(.enabledInSettings(true), &s)
-    check(!s.disabledInSettings && e == [.line("Camera extension: turned on in System Settings.")], "turned on there again")
+    check(!s.disabledInSettings && e == [.line("Camera extension: turned on in System Settings."), .lookAgain], "turned on there again: said, and looked for at once (\(e))")
+    check(X.handle(.enabledInSettings(true), &s) == [.lookAgain], "on, its off never heard: looked for all the same, nothing said twice")
+    // macOS says off and on too while it replaces one (2026-12-24, 00:00:29): the new one is not there yet, and a look then
+    // would read the cameras too early (§21.1).
+    var r = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &r)
+    _ = X.handle(.replacing(from: "1650", to: "1700"), &r)
+    check(X.handle(.enabledInSettings(false), &r) == [.line("Camera extension: turned off in System Settings.")]
+          && X.handle(.enabledInSettings(true), &r) == [.line("Camera extension: turned on in System Settings.")], "off and on inside a replacement: no look")
+    check(X.handle(.completed, &r).contains(.active) && r.request == .activated && !r.disabledInSettings, "then active: the wait begins")
+    _ = X.handle(.switchChanged(false), &r)
+    _ = X.handle(.enabledInSettings(false), &r)
+    check(!X.handle(.enabledInSettings(true), &r).contains(.lookAgain), "on in System Settings while Sill's switch is off: no look")
+}
+
+// MARK: - Kept, or replaced (2026-12-24, docs/camera-plan.md §25)
+
+let stampA = String(repeating: "0a", count: 32), stampB = String(repeating: "0b", count: 32)
+do {
+    func installed(_ stamp: String?, enabled: Bool = true, awaiting: Bool = false, uninstalling: Bool = false) -> X.Installed {
+        X.Installed(build: "3105", stamp: stamp, enabled: enabled, awaitingApproval: awaiting, uninstalling: uninstalling)
+    }
+    check(X.isStamp(stampA) && X.isStamp(String(repeating: "9f", count: 32)), "a SHA-256 in lowercase")
+    for bad in [nil, "", "3197", String(stampA.dropLast()), stampA + "0", stampA.uppercased(), String(stampA.dropLast()) + "g", String(stampA.dropLast()) + " "] {
+        check(!X.isStamp(bad), "no stamp: \(bad ?? "nil")")
+        check(!X.keeps(installed(bad), own: bad, mustReplace: false), "two of “\(bad ?? "nil")” are not the same Sill Camera: replaced")
+    }
+    check(X.keeps(installed(stampA), own: stampA, mustReplace: false), "built from the same: kept")
+    check(!X.keeps(installed(stampB), own: stampA, mustReplace: false), "built from something else: replaced")
+    check(!X.keeps(installed(nil), own: stampA, mustReplace: false), "none in the installed one (every build before): replaced")
+    check(!X.keeps(installed(stampA), own: nil, mustReplace: false), "none in this Sill's: replaced")
+    check(X.keeps(installed(stampA, enabled: false), own: stampA, mustReplace: false), "turned off in System Settings: kept, off")
+    check(!X.keeps(installed(stampA, awaiting: true), own: stampA, mustReplace: false), "never approved: replaced, so its approval is asked again")
+    check(!X.keeps(installed(stampA, uninstalling: true), own: stampA, mustReplace: false), "on its way out: replaced")
+    check(!X.keeps(installed(stampA), own: stampA, mustReplace: true), "kept once and it did not start: replaced")
+
+    // The installed one's stamp, from macOS's own copies.
+    func copy(_ folder: String, _ build: String?, _ stamp: String?, version: String = "0.7.1", id: String = X.identifier) -> X.Bundled {
+        X.Bundled(path: folder + "/me.saffer.sill.mac.camera.systemextension", identifier: id, build: build, version: version, stamp: stamp)
+    }
+    let sys = "/Library/SystemExtensions/"
+    let copies = [copy(sys + "A", "3058", stampB), copy(sys + "B", "3105", stampA), copy(sys + "C", "3030", nil)]
+    check(X.systemFolder == sys, "macOS's folder of the extensions it runs")
+    check(X.stamp(of: "3105", version: "0.7.1", among: copies) == stampA && X.stamp(of: "3058", version: "0.7.1", among: copies) == stampB, "by its build")
+    check(X.stamp(of: "3030", version: "0.7.1", among: copies) == nil && X.stamp(of: "1", version: "0.7.1", among: copies) == nil
+          && X.stamp(of: "3105", version: "0.7.1", among: []) == nil, "none there, or none in it")
+    check(X.stamp(of: "3105", version: "0.7.2", among: copies) == nil, "the same build of another version is another")
+    check(X.stamp(of: "3105", version: "0.7.1", among: [copy("/Applications/Sill.app/Contents/Library/SystemExtensions", "3105", stampA)]) == nil,
+          "the app's own copy never answers for the installed one")
+    check(X.stamp(of: "3105", version: "0.7.1", among: [copy(sys + "B", "3105", stampA, id: "io.example.camera")]) == nil, "nor another app's")
+    check(X.stamp(of: "3105", version: "0.7.1", among: [copy(sys + "B", "3105", "3105")]) == nil, "nor a build number for a stamp")
+    check(X.stamp(of: "3105", version: "0.7.1", among: copies + [copy(sys + "D", "3105", stampA)]) == stampA, "two copies of one build, the same")
+    check(X.stamp(of: "3105", version: "0.7.1", among: copies + [copy(sys + "D", "3105", stampB)]) == nil
+          && X.stamp(of: "3105", version: "0.7.1", among: copies + [copy(sys + "D", "3105", nil)]) == nil, "two of one build that differ: not known, so replaced")
+
+    // Kept: macOS answers the request as cancelled, and Sill Camera is active as one that was there.
+    var m = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &m)
+    check(X.handle(.keeping(build: "1650", enabled: true), &m).isEmpty && X.shown(m, sink: .looking, use: nil) == .starting, "kept: starting, no word of an update")
+    var e = X.handle(.failed(.systemExtension(11)), &m)
+    check(e == [.remember("1650"), .active, .line("Camera extension: unchanged since build 1650, kept.")] && m.request == .activated && m.kept && m.keeping == nil
+          && m.facts.installedBuild == "1650" && !m.disabledInSettings, "cancelled, as asked: active, no failure (\(e))")
+    check(X.shown(m, sink: .feeding, use: nil) == .ready && X.shown(m, sink: .notFound, use: nil) == .notFed(.notFound), "then as any other that is active")
+    // macOS cancelling a request Sill did not have cancelled is a failure, as it was.
+    var plain = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &plain)
+    _ = X.handle(.failed(.systemExtension(11)), &plain)
+    check(plain.request == .failed(.systemExtension(11)) && !plain.kept, "cancelled unasked: a failure")
+    // Another failure after keeping is one, and leaves nothing behind for the next request.
+    var other = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &other)
+    _ = X.handle(.keeping(build: "1650", enabled: true), &other)
+    _ = X.handle(.failed(.systemExtension(10)), &other)
+    check(other.request == .failed(.systemExtension(10)) && other.keeping == nil && !other.kept, "another failure stays one")
+    // Completed all the same: what runs is still the one that was kept.
+    var done = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &done)
+    _ = X.handle(.keeping(build: "1650", enabled: true), &done)
+    check(remembered(X.handle(.completed, &done)) == .some("1650") && done.kept, "completed after keeping: the kept build remembered")
+    // Turned off in System Settings: kept, off, said; on again: looked for.
+    var off = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &off)
+    _ = X.handle(.keeping(build: "1650", enabled: false), &off)
+    e = X.handle(.failed(.systemExtension(11)), &off)
+    check(lines(e) == ["Camera extension: unchanged since build 1650, kept (turned off in System Settings)."] && X.shown(off, sink: .notFound, use: nil) == .disabledInSettings,
+          "kept, its switch off: said so, in Settings too (\(e))")
+    check(X.handle(.enabledInSettings(true), &off).contains(.lookAgain) && X.shown(off, sink: .looking, use: nil) == .starting, "its switch on: looked for at once")
+    // The switch off, or Remove, before macOS answered.
+    var late = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &late)
+    _ = X.handle(.keeping(build: "1650", enabled: true), &late)
+    _ = X.handle(.switchChanged(false), &late)
+    e = X.handle(.failed(.systemExtension(11)), &late)
+    check(late.request == .none && remembered(e) == .some("1650") && X.shown(late, sink: .stopped, use: nil) == .off(installed: true), "kept after the switch went off: installed, off")
+    var going = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &going)
+    _ = X.handle(.keeping(build: "1650", enabled: true), &going)
+    _ = X.handle(.remove, &going)
+    _ = X.handle(.failed(.systemExtension(11)), &going)
+    check(going.request == .removing && !going.kept, "Remove before the answer: still being removed")
+    var nobody = X.Model(facts: facts(installed: "1650"))
+    check(X.handle(.keeping(build: "1650", enabled: true), &nobody).isEmpty && nobody.keeping == nil, "kept outside an activation: nothing")
+
+    // Kept, and it never starts: this Sill's takes its place, once.
+    check(X.handle(.notStarting, &off).isEmpty == false, "one kept that is on now and does not start: replaced")
+    e = X.handle(.notStarting, &m)
+    check(e == [.line("Camera extension: the one kept (build 1650) doesn't start; Sill puts its own in its place."), .activate, .line("Camera extension: activation requested.")]
+          && m.mustReplace && m.request == .activating(.start), "kept and not started: asked again (\(e))")
+    check(X.handle(.notStarting, &m).isEmpty, "said again while that request runs: nothing")
+    _ = X.handle(.replacing(from: "1650", to: "1700"), &m)
+    _ = X.handle(.completed, &m)
+    check(m.request == .activated && !m.kept && m.facts.installedBuild == "1700" && X.handle(.notStarting, &m).isEmpty, "replaced, and still not started: never again")
+    var fresh = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &fresh)
+    _ = X.handle(.replacing(from: "1650", to: "1700"), &fresh)
+    _ = X.handle(.completed, &fresh)
+    check(X.handle(.notStarting, &fresh).isEmpty && fresh.request == .activated, "one just replaced: nothing Sill can ask makes macOS start it")
+    var disabled = X.Model(facts: facts(installed: "1650"))
+    _ = X.handle(.switchChanged(true), &disabled)
+    _ = X.handle(.keeping(build: "1650", enabled: false), &disabled)
+    _ = X.handle(.failed(.systemExtension(11)), &disabled)
+    check(X.handle(.notStarting, &disabled).isEmpty, "turned off by the person: not there by choice, never replaced for it")
+}
+
+// MARK: - macOS did not start it (2026-12-24)
+
+do {
+    for (listed, elapsed, want) in [(false, 0.0, S.Missing.no), (false, 9.9, .no), (false, 9.95, .say), (false, 10, .say), (false, 29.9, .say), (false, 30, .notStarting), (false, 4_000, .notStarting),
+                                    (true, 40, .no), (nil, 40, .no)] as [(Bool?, Double, S.Missing)] {
+        check(S.missing(listed: listed, elapsed: elapsed) == want, "listed \(String(describing: listed)) after \(elapsed) s: \(S.missing(listed: listed, elapsed: elapsed)), not \(want)")
+    }
+    let w = X.words(.notFed(.notFound), macOS: 27)
+    check(w.button == .openSettings(.loginItems) && w.attention && w.remove && X.words(.notFed(.notFound), macOS: 15) == w, "with the button to its switch, macOS 15 and later")
+    let w14 = X.words(.notFed(.notFound), macOS: 14)
+    check(w14.line == "Sill Camera didn’t start. Quit Sill and open it again. If it still doesn’t start, restart this Mac." && w14.button == nil && w14.attention && w14.remove,
+          "macOS 14 has no switch for it (\(w14))")
+    let restart = w.line?.range(of: "restart this Mac"), toggle = w.line?.range(of: "off and on again")
+    check(restart != nil && toggle != nil && toggle!.upperBound < restart!.lowerBound, "the switch first, a restart only after it")
+    check(X.extensionRow(.notFed(.notFound), macOS: 27) == .button("Open System Settings…", warning: true, pane: .loginItems)
+          && X.extensionRow(.notFed(.notFound), macOS: 14) == .words("Didn’t start"), "its row in Permissions: not Allowed, the button to its switch")
+    check(X.extensionExplanation(.notFed(.notFound), macOS: 27) == "It’s allowed but didn’t start. Click ⓘ beside Camera Extensions, then turn Sill Camera off and on again.", "the row says what to do there")
+    check(X.extensionExplanation(.notFed(.notFound), macOS: 14) == X.RowCopy.extensionExplanation && X.extensionExplanation(.ready, macOS: 27) == X.RowCopy.extensionExplanation
+          && X.extensionExplanation(.disabledInSettings, macOS: 27) == X.RowCopy.extensionExplanation, "in every other state, what it is for")
+    check(X.menuNotice(.notFed(.notFound))?.title == "Sill Camera Didn’t Start" && X.menuNotice(.notFed(.notFound))?.subtitle == "Settings › Streaming says how to start it.", "the menu's line")
+    for s in [CameraExtensionState.off(installed: true), .starting, .updating, .disabledInSettings, .awaitingApproval, .ready, .notFed(.stale), .notFed(.noAnswer), .notFed(.old), .failed("x")] {
+        check(X.menuNotice(s) == nil, "\(s): nothing in the menu")
+    }
 }
 
 // MARK: - What shows, whatever the request
@@ -271,7 +427,7 @@ do {
 do {
     let requests: [X.Request] = [.none, .activating(.install), .activating(.start), .activating(.update), .needsApproval, .activated, .rebootNeeded,
                                  .failed(.systemExtension(8)), .failed(.systemExtension(3)), .removing, .removed, .removeFailed(.systemExtension(13))]
-    let sinks: [X.Sink] = [.stopped, .looking, .notFound, .stale, .oldExtension, .connecting, .feeding, .refused(nil), .refused("notSill"), .refused("busy"),
+    let sinks: [X.Sink] = [.stopped, .looking, .notFound, .stale, .oldExtension, .connecting, .feeding, .unseen, .refused(nil), .refused("notSill"), .refused("busy"),
                            .noAnswer, .cameraDenied]
     for f in [facts(), facts(apps: false), facts(inside: false), facts(real: false)] {
         for r in requests { for sink in sinks { for disabled in [false, true] { for on in [false, true] {
@@ -285,6 +441,8 @@ do {
                 check(offStates, "off shows nothing working: \(shown) (\(r), \(sink))")
             } else if sink == .feeding {
                 check(shown == .ready && used == .inUse(app: "Zoom", device: "iPhone"), "Sill's feed reaches Sill Camera: it works, whatever was asked (\(r), \(shown))")
+            } else if sink == .unseen {
+                check(shown == .ready && used == .noPicture(app: "Zoom", device: "iPhone"), "fed, and the app sees none of it: said, whatever was asked (\(r), \(used))")
             } else {
                 check(shown != .ready, "no feed, never ready (\(r), \(sink))")
                 if case .inUse = shown { check(false, "no feed, never in use (\(r), \(sink))") }
@@ -345,7 +503,7 @@ do {
 }
 
 do {
-    let whys: [X.Why] = [.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale]
+    let whys: [X.Why] = [.notSill, .changed, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale]
     let all: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating, .awaitingApproval,
                                        .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied]
         + whys.map { CameraExtensionState.notFed($0) }
@@ -371,12 +529,13 @@ do {
         (.inUse(app: nil, device: "iPhone"), "In use by an app, with iPhone’s camera."), (.inUse(app: "", device: "iPhone"), "In use by an app, with iPhone’s camera."),
         (.removing, "Removing Sill Camera…"),
         (.notFed(.notSill), "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app."),
+        (.notFed(.changed), "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again."),
         (.notFed(.elsewhere), "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again."),
         (.notFed(.unchecked), "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again."),
         (.notFed(.busy), "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on."),
         (.notFed(.unknown), "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again."),
         (.notFed(.noAnswer), "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac."),
-        (.notFed(.notFound), "Sill Camera is installed but hasn’t shown up as a camera. Restart this Mac to start it."),
+        (.notFed(.notFound), "Sill Camera didn’t start. In System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions, then turn Sill Camera off and on again. If it still doesn’t start, restart this Mac."),
         (.notFed(.old), "An older Sill Camera is still running. Restart this Mac to finish updating it."),
         (.notFed(.stale), "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again."),
         (.removed(afterRestart: false), "Sill Camera was removed."), (.removed(afterRestart: true), "Sill Camera will be removed when this Mac restarts."),
@@ -398,11 +557,11 @@ do {
 do {
     let allStates: [CameraExtensionState] = [.off(installed: false), .off(installed: true), .installing, .starting, .updating,
         .awaitingApproval, .needsApplications, .disabledInSettings, .forbidden, .unsupportedBuild, .needsRestart, .cameraDenied,
-        .notFed(.notSill), .notFed(.elsewhere), .notFed(.unchecked), .notFed(.busy), .notFed(.unknown), .notFed(.noAnswer),
+        .notFed(.notSill), .notFed(.changed), .notFed(.elsewhere), .notFed(.unchecked), .notFed(.busy), .notFed(.unknown), .notFed(.noAnswer),
         .notFed(.notFound), .notFed(.old), .notFed(.stale), .ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"),
         .failed("x"), .removing, .removed(afterRestart: false), .removed(afterRestart: true), .removeFailed("x")]
     for s in [CameraExtensionState.ready, .inUse(app: "FaceTime", device: "iPad"), .inUse(app: nil, device: "iPad"), .cameraDenied]
-        + [X.Why.notSill, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .notFound, .old, .stale].map({ CameraExtensionState.notFed($0) }) {
+        + [X.Why.notSill, .changed, .elsewhere, .unchecked, .busy, .unknown, .noAnswer, .old, .stale].map({ CameraExtensionState.notFed($0) }) {
         check(X.extensionRow(s, macOS: 27) == .allowed && X.extensionRow(s, macOS: 14) == .allowed,
               "\(s): Sill Camera runs, so the row says Allowed (whether it takes Sill's pictures is Streaming's line)")
     }
@@ -450,7 +609,8 @@ do {
     check(X.dryRunScript("1 disabled;2 enabled;3 removed;4 reboot;5 removedreboot")?.map(\.event)
           == [.enabledInSettings(false), .enabledInSettings(true), .removeCompleted(afterRestart: false), .completesAfterReboot, .removeCompleted(afterRestart: true)],
           "the other answers")
-    for bad in ["", "1", "x complete", "1 approve", "1 fail:0", "1 fail:100", "1 fail:x", "-1 complete", "601 complete", "1 replace:>2", "1 replace:1>",
+    check(X.dryRunScript("1 keep:1650; 2 fail:11")?.map(\.event) == [.keeping(build: "1650", enabled: true), .failed(.systemExtension(11))], "keep:1650")
+    for bad in ["1 keep:", "1 keep:12345678901234567", "", "1", "x complete", "1 approve", "1 fail:0", "1 fail:100", "1 fail:x", "-1 complete", "601 complete", "1 replace:>2", "1 replace:1>",
                 "1 replace:12345678901234567>1", "1 complete extra"] {
         check(X.dryRunScript(bad) == nil, "refused: “\(bad)”")
     }
@@ -459,13 +619,38 @@ do {
     check(X.dryRunScript("2 approval; 2 complete")?.map(\.event) == [.needsApproval, .completed], "one time: written order")
 }
 
+// MARK: - How a picture goes into the app's frame (2026-12-22, CameraFitPolicy)
+
+do {
+    typealias F = CameraFitPolicy
+    let wide = (width: 1920, height: 1080), small = (width: 1280, height: 720)
+    // Upright, from any device in any pose: cropped to fill, or whole with the switch off.
+    for (w, h) in [(1080, 1920), (720, 1280), (1440, 1920), (1079, 1080)] {
+        for into in [wide, small] {
+            check(F.fit(width: w, height: h, into: into, fillsUpright: true) == .fill, "\(w)×\(h) upright: fills \(into)")
+            check(F.fit(width: w, height: h, into: into, fillsUpright: false) == .bars, "\(w)×\(h) with the switch off: whole")
+        }
+    }
+    // Sideways, square, or an upright frame: never cropped, whatever the switch says.
+    for (w, h) in [(1920, 1080), (1280, 720), (1920, 1440), (1080, 1080)] {
+        for on in [true, false] { check(F.fit(width: w, height: h, into: wide, fillsUpright: on) == .bars, "\(w)×\(h): whole") }
+    }
+    check(F.fit(width: 1080, height: 1920, into: (1080, 1920), fillsUpright: true) == .bars, "a tall picture into a tall frame: whole")
+    func words(_ w: Int, _ h: Int, _ on: Bool) -> String { F.words(width: w, height: h, into: wide, fillsUpright: on) }
+    check(words(1080, 1920, true) == "1080×1920 cropped to fill 1920×1080", "the log's words, upright: \(words(1080, 1920, true))")
+    check(words(1080, 1920, false) == "1080×1920 whole in 1920×1080, black around it", "with the switch off: \(words(1080, 1920, false))")
+    check(words(1920, 1080, true) == "1920×1080" && words(1280, 720, true) == "1280×720 scaled to 1920×1080", "sideways: \(words(1920, 1080, true)), \(words(1280, 720, true))")
+    check(words(1920, 1440, true) == "1920×1440 whole in 1920×1080, black around it", "another shape: \(words(1920, 1440, true))")
+    check(F.Copy.toggle == "Crop an upright picture to fill the frame" && F.Copy.footnote.contains("Continuity Camera"), "the switch")
+}
+
 // MARK: - The sink: what it writes, the app it names, its frames
 
 do {
     check(S.state(.unavailable) == "{\"show\":\"unavailable\"}" && S.state(.waiting) == "{\"show\":\"waiting\"}", "nothing of anyone, and waiting")
     check(S.show(.device(name: "iPad", pause: nil)) == .device(name: "iPad", paused: false), "a live device")
-    check(S.show(.device(name: "iPad", pause: "background")) == .device(name: "iPad", paused: true), "a pause")
-    check(CameraFeedPolicy.decode(S.state(.device(name: "iPad\n(x)", pause: "busy"))) == .device(name: "iPad (x)", paused: true), "round trip, cleaned")
+    check(S.show(.device(name: "iPad", pause: "background")) == .device(name: "iPad", paused: true, why: "background"), "a pause, and why")
+    check(CameraFeedPolicy.decode(S.state(.device(name: "iPad\n(x)", pause: "busy"))) == .device(name: "iPad (x)", paused: true, why: "busy"), "round trip, cleaned")
     check(S.lastPart("com.apple.FaceTime") == "FaceTime" && S.lastPart("Zoom") == "Zoom", "an identifier's last part")
 
     let named: [Int32: String] = [10: "FaceTime", 11: "zoom.us", 12: "Google Chrome", 13: "FaceTime"]
@@ -498,9 +683,9 @@ do {
           "nothing, not JSON, a size Sill Camera never offers: no use")
 
     // The answer (2026-11-29): taken only when Sill Camera names this Sill's pid; refused with its reason when it names
-    // this pid as refused; an older Sill Camera (no `v`) is never fed; anything else is no answer yet.
-    func v2(feeder: Int32? = nil, refused: CameraFeedPolicy.Refused? = nil, v: Int? = 2) -> String {
-        CameraFeedPolicy.encode(CameraFeedPolicy.Demand(running: false, width: 1280, height: 720, fps: 30, apps: [], feeder: feeder, refused: refused, v: v))
+    // this pid as refused; an older Sill Camera (`v` under 3, or none) is never fed; anything else is no answer yet.
+    func v2(feeder: Int32? = nil, refused: CameraFeedPolicy.Refused? = nil, v: Int? = 3, told: Bool? = nil) -> String {
+        CameraFeedPolicy.encode(CameraFeedPolicy.Demand(running: false, width: 1280, height: 720, fps: 30, apps: [], feeder: feeder, refused: refused, v: v, told: told))
     }
     check(S.answer(v2(feeder: 500), me: 500) == .taken, "it names this Sill as its feeder: taken")
     check(S.answer(v2(feeder: 501), me: 500) == .nothing, "another Sill feeds it: not this one's answer")
@@ -510,6 +695,15 @@ do {
     check(S.answer(v2(), me: 500) == .nothing && S.answer(nil, me: 500) == .nothing && S.answer("{", me: 500) == .nothing, "nothing yet, or no demand")
     check(S.answer(demand(false, 1280, 720, 30, []), me: 500) == .old && S.answer(v2(v: nil), me: 500) == .old,
           "a demand with no `v` (an older Sill Camera, 1799's): old, never fed")
+    check(S.answer(v2(feeder: 500, v: 2), me: 500) == .old && S.answer(v2(v: 2), me: 500) == .old && S.answer(v2(v: 0), me: 500) == .old,
+          "`v` 2 (its words from any program, none through the feed): old, even where it takes the feed")
+    check(S.answer(v2(feeder: 500, v: 4), me: 500) == .taken, "a later Sill Camera: read as this one")
+    // Fed for five seconds and none of Sill's words there: said, for this Sill's feed alone.
+    check(S.unheard(v2(feeder: 500), me: 500, since: 10, at: 15) && !S.unheard(v2(feeder: 500), me: 500, since: 10, at: 14.9),
+          "Sill's words have not come in the time an answer may take")
+    check(!S.unheard(v2(feeder: 500, told: true), me: 500, since: 10, at: 99) && !S.unheard(v2(feeder: 501), me: 500, since: 10, at: 99)
+          && !S.unheard(v2(), me: 500, since: 10, at: 99) && !S.unheard(nil, me: 500, since: 10, at: 99) && !S.unheard("{", me: 500, since: 10, at: 99),
+          "they have; another Sill feeds it; nobody does; nothing read")
     // The older Sill Camera's own demand, as it wrote it: no feeder, no refusal, no `v`.
     check(S.answer("{\"apps\":[],\"fps\":30,\"height\":720,\"running\":false,\"width\":1280}", me: 500) == .old, "1799's demand: old")
     // A later reason, unknown here, still reads (the reason is a string on the wire).
@@ -520,6 +714,25 @@ do {
     check(Set(CameraFeedPolicy.Refusal.allCases.map { S.refusalWords($0.rawValue) }).count == CameraFeedPolicy.Refusal.allCases.count, "each reason its own words")
     check(S.refusalWords(nil) == "it gave no reason" && S.refusalWords("lat\ner\"x") == "it said \"later\"x\"", "no reason; an unknown one, cleaned (\(S.refusalWords("lat\ner\"x")))")
     check(S.answerWait == 5 && S.deviceWait == 10, "the waits: an answer within 5 s, the device within 10 s")
+
+    // 2026-12-22: an app holds the camera's control for a moment, and macOS refuses every other write (-50): the pass goes again.
+    var tries = 1
+    while let wait = S.passAgain(after: -50, tries: tries) { check(wait == 0.05, "50 ms apart"); tries += 1; if tries > 99 { break } }
+    check(tries == 12, "twelve tries in all, 0.55 s: longer than any hold seen (\(tries))")
+    check(S.passAgain(after: 0, tries: 1) == nil && S.passAgain(after: -67050, tries: 1) == nil && S.passAgain(after: -50, tries: 12) == nil, "it went, or failed otherwise: once")
+    check(Double(S.passTries) * 0.05 < S.callWait, "well inside the call's own bound")
+    // Not checked for want of a pass: asked again a few times; any other refusal stands.
+    check((0..<5).allSatisfy { S.asksAgain(refusedFor: "unchecked", tries: $0) == 5 } && S.asksAgain(refusedFor: "unchecked", tries: 5) == nil, "unchecked: five times, 5 s apart")
+    for reason in ["notSill", "changed", "elsewhere", "busy", "later", nil] as [String?] {
+        check(S.asksAgain(refusedFor: reason, tries: 0) == nil, "\(reason ?? "no reason"): not asked again")
+    }
+    // Why the app sees none of the pictures, in the log's words.
+    check(S.whyWords(nil) == nil, "no reason said: none")
+    check(S.whyWords("size") == "they aren't of the size the app takes" && S.whyWords("format") == "they aren't in the format apps take"
+          && S.whyWords("notLive") == "Sill's word that this camera is live hasn't reached it", "Sill Camera's reasons")
+    check(S.whyWords("status -12743") == "macOS made no picture of them for apps (-12743)", "a status (\(S.whyWords("status -12743") ?? "nil"))")
+    check(S.whyWords("later") == "it says \"later\"" && S.whyWords("status x") == "it says \"status x\"", "a later reason, as it came")
+    check(S.unseenAfter == 3, "three seconds of words before Settings says so")
 
     var q = S.Slots()
     check(q.arrive(count: 0, capacity: 2, at: 0) == .enqueue && q.pendingSince == nil, "room: in")
@@ -540,20 +753,147 @@ do {
     check(fresh.arrive(count: 0, capacity: 0, at: 0) == .enqueue, "a queue that says no capacity yet: one goes in")
 }
 
+// MARK: - The sink: this account off the Mac's screen (2026-12-21, docs/camera-plan.md §22)
+
+do {
+    check(S.backSettle == 3 && S.suspendedPoll == 2 && S.leftCheck == 4, "3 s after a return, every 2 s while suspended, a check 4 s after a leaving")
+    var screen = S.Screen()
+    check(screen.here && screen.backAt == nil && screen.ask(at: 0) == .now, "on the screen until told otherwise: Sill asks at once")
+    check(!screen.saw(here: true, at: 5) && screen.ask(at: 5) == .now, "told it is where it was: nothing changed, nothing to wait for")
+    check(screen.saw(here: false, at: 10), "it left")
+    check(!screen.here && screen.ask(at: 10) == .whenBack && screen.ask(at: 100_000) == .whenBack, "away: nothing is asked, however long")
+    check(!screen.saw(here: false, at: 20), "told again: no change")
+    check(screen.saw(here: true, at: 30) && screen.backAt == 30, "it is back")
+    check(screen.ask(at: 30) == .wait(3) && screen.ask(at: 32) == .wait(1), "Sill waits out the return's three seconds: \(screen.ask(at: 30)), \(screen.ask(at: 32))")
+    check(screen.ask(at: 33) == .now && screen.ask(at: 5_000) == .now, "then asks")
+    check(!screen.saw(here: true, at: 31) && screen.backAt == 30, "the return's time is its first word")
+    // Away again within the settle: no feed starts, and the next return counts afresh.
+    check(screen.saw(here: false, at: 31) && screen.ask(at: 33) == .whenBack && screen.backAt == nil, "away again inside the settle")
+    check(screen.saw(here: true, at: 40) && screen.ask(at: 41) == .wait(2), "the next return's own three seconds")
+}
+
+// MARK: - The sink: the bound on every call
+
+do {
+    typealias C = S.Call
+    check(S.callWait == 5 && S.callWait == S.answerWait, "a call has five seconds")
+    check(C.allCases.count == 6 && Set(C.allCases.map(\.rawValue)).count == 6, "each call has its own words")
+    check(C.allCases.filter(\.waitsItsTurn) == [.stop], "only a stop waits behind a stuck call")
+    var c = S.Calls()
+    check(C.allCases.allSatisfy { c.takes($0) } && c.late(at: 100) == nil && c.dueIn(at: 100) == nil && c.ended(at: 100) == nil, "none runs: all taken, none late")
+    // In time.
+    c.began(.read, at: 10)
+    check(c.running == .read && c.dueIn(at: 12) == 3 && c.late(at: 14.9) == nil && !c.stuck, "runs, not late yet: due in 3 s")
+    check(c.ended(at: 14.95) == nil && c.running == nil, "came back in time: nothing to say")
+    // The stop of 2026-12-21, as a call of Sill's own would have shown it.
+    c.began(.stop, at: 20)
+    let late = c.late(at: 25)
+    check(late?.call == .stop && late?.seconds == 5, "five seconds: late, which and how long: \(String(describing: late))")
+    check(c.stuck && c.late(at: 30) == nil && c.dueIn(at: 30) == nil, "said once")
+    check(C.allCases.filter { c.takes($0) } == [.stop], "stuck: nothing is queued behind it but a stop")
+    let back = c.ended(at: 47.5)
+    check(back?.call == .stop && back?.seconds == 27.5, "it came back: which, after how long: \(String(describing: back))")
+    check(!c.stuck && c.running == nil && C.allCases.allSatisfy { c.takes($0) }, "everything is taken again")
+    // A call that waited behind another is timed from when it began.
+    c.began(.look, at: 50)
+    _ = c.ended(at: 54)
+    c.began(.devices, at: 54)
+    check(c.late(at: 58.9) == nil && c.dueIn(at: 58) == 1 && c.late(at: 59)?.call == .devices, "timed from its own beginning")
+    // Overdue and not looked at yet: due now, never below zero.
+    c = S.Calls()
+    c.began(.check, at: 0)
+    check(c.dueIn(at: 9) == 0, "overdue: due now")
+}
+
+// MARK: - The sink: the lines of both
+
+do {
+    check(S.leftLine == "Camera: this account is no longer on the Mac's screen; Sill stops feeding Sill Camera until it is back.", S.leftLine)
+    check(S.backLine == "Camera: this account is back on the Mac's screen; Sill feeds Sill Camera again in 3 s.", S.backLine)
+    check(S.suspendedLine == "Camera: macOS still counts this account as switched away; Sill feeds Sill Camera once it does not.", S.suspendedLine)
+    check(S.lateLine(.read, seconds: 5.6, onScreen: true) == "Camera: CoreMediaIO has not come back from reading what Sill Camera asks for in 5 s; Sill asks it nothing more until it does. If Sill Camera stays silent, quit Sill and open it again.",
+          S.lateLine(.read, seconds: 5.6, onScreen: true))
+    check(S.lateLine(.check, seconds: 5, onScreen: false) == "Camera: CoreMediaIO has not come back from a check that it still answers in 5 s; Sill asks it nothing more until it does. Sill may stop answering devices once this account is back on the Mac's screen: quit Sill and open it again.",
+          S.lateLine(.check, seconds: 5, onScreen: false))
+    check(S.cameBackLine(.stop, seconds: 27.9) == "Camera: CoreMediaIO came back from stopping Sill's feed after 27 s.", S.cameBackLine(.stop, seconds: 27.9))
+    for l in [S.leftLine, S.backLine, S.suspendedLine] + S.Call.allCases.flatMap({ [S.lateLine($0, seconds: 5, onScreen: true), S.lateLine($0, seconds: 5, onScreen: false), S.cameBackLine($0, seconds: 9)] }) {
+        check(l.hasPrefix("Camera: ") && l.hasSuffix(".") && !l.contains("\n") && !l.contains("’"), "a log line like the others: \(l)")
+    }
+}
+
+// MARK: - Random lives: the sink through user switches and stuck calls
+
+do {
+    // A model of CameraSink's rule: a feed may start only when `ask` says now, so none starts or runs while the account is
+    // away; a call goes in only when `takes` says so, one runs at a time, and each stuck one is said once and ends once.
+    var rng = Rand(state: 0x5C_4EE2)
+    var lives = 0, switches = 0, starts = 0, stuckOnes = 0, refusedCalls = 0
+    outer: for life in 0..<20_000 {
+        var screen = S.Screen(), calls = S.Calls(), now = 0.0, here = true, back = -100.0, feeding = false
+        var running: (call: S.Call, since: Double)?, said = false, stops = 0
+        for _ in 0..<rng.int(5...60) {
+            now += Double(rng.int(1...40)) / 10
+            switch rng.int(0...5) {
+            case 0:
+                let to = rng.chance(0.5)
+                if screen.saw(here: to, at: now) != (to != here) { check(false, "life \(life): a change of the screen misread"); break outer }
+                if to != here { switches += 1; if to { back = now } else { feeding = false } }
+                here = to
+            case 1:
+                switch screen.ask(at: now) {
+                case .now:
+                    if !here || now - back < S.backSettle { check(false, "life \(life): asked \(here ? "inside the settle" : "while away")"); break outer }
+                    feeding = true; starts += 1
+                case .wait(let s):
+                    if !here || s <= 0 || abs(now + s - (back + S.backSettle)) > 0.0001 { check(false, "life \(life): waits \(s) at \(now), back at \(back)"); break outer }
+                case .whenBack:
+                    if here { check(false, "life \(life): waits for a return while here"); break outer }
+                }
+            case 2:
+                let call = S.Call.allCases[rng.int(0...S.Call.allCases.count - 1)]
+                let takes = calls.takes(call)
+                if takes != (!said || call == .stop) { check(false, "life \(life): \(call) \(takes ? "taken" : "refused") with \(said ? "a" : "no") stuck call"); break outer }
+                if !takes { refusedCalls += 1 } else if running != nil { stops += call == .stop ? 1 : 0 } else { calls.began(call, at: now); running = (call, now) }
+            case 3:
+                let r = calls.ended(at: now)
+                if (r != nil) != said || r.map({ $0.call != running!.call || abs($0.seconds - (now - running!.since)) > 0.0001 }) == true {
+                    check(false, "life \(life): an end misread: \(String(describing: r))"); break outer
+                }
+                running = nil; said = false
+            default:
+                let l = calls.late(at: now)
+                let due = running.map { !said && now - $0.since >= S.callWait } ?? false
+                if (l != nil) != due { check(false, "life \(life): \(String(describing: l)) at \(now) for \(String(describing: running))"); break outer }
+                if l != nil { said = true; stuckOnes += 1 }
+            }
+            if feeding, !here { check(false, "life \(life): fed while away"); break outer }
+            if calls.stuck != said || calls.running != running?.call { check(false, "life \(life): the calls' state"); break outer }
+        }
+        lives += 1
+    }
+    check(lives == 20_000 && switches > 50_000 && starts > 20_000 && stuckOnes > 5_000 && refusedCalls > 5_000,
+          "every life ran (\(lives)), reaching every part: \(switches) switches, \(starts) starts, \(stuckOnes) stuck, \(refusedCalls) refused")
+    print("screen and call lives: \(switches) switches of the screen, \(starts) starts, \(stuckOnes) stuck calls, \(refusedCalls) refused behind one")
+}
+
 // MARK: - Random lives: the request
 
 do {
     var rng = Rand(state: 0xCA4E_2A00)
-    var lives = 0, asked = 0, removed = 0, feeding = 0
+    var lives = 0, asked = 0, removed = 0, feeding = 0, keptOnes = 0, cured = 0
     outer: for life in 0..<20_000 {
         let f = facts(real: rng.chance(0.7), apps: rng.chance(0.85), inside: rng.chance(0.9), entitled: rng.chance(0.9),
                       installed: rng.chance(0.3) ? (rng.chance(0.5) ? "1700" : "1650") : nil)
         var m = X.Model(facts: f)
         var lastRemembered: String?? = .none
+        var cures = 0
         for _ in 0..<rng.int(1...30) {
             let before = m
-            let event: X.Event
-            switch rng.int(0...12) {
+            var event: X.Event
+            switch rng.int(0...15) {
+            case 13: event = .keeping(build: "1650", enabled: rng.chance(0.8))
+            case 14: event = .notStarting
+            case 15: event = .failed(.systemExtension(11))
             case 0, 1: event = .switchChanged(rng.chance(0.6))
             case 2: event = .tryAgain
             case 3: event = .remove
@@ -566,6 +906,8 @@ do {
             case 10: event = .removeFailed(.systemExtension(rng.chance(0.5) ? 4 : rng.int(1...13)))
             default: event = .enabledInSettings(rng.chance(0.5))
             }
+            // macOS's answer to a request Sill had it cancel, more often than chance would bring it.
+            if before.keeping != nil, rng.chance(0.6) { event = .failed(.systemExtension(11)) }
             let effects = X.handle(event, &m)
             if asks(effects) {
                 asked += 1
@@ -573,6 +915,7 @@ do {
                 switch event {
                 case .switchChanged(true): allowed = !before.switchOn
                 case .tryAgain: allowed = before.switchOn
+                case .notStarting: allowed = before.switchOn && before.request == .activated && before.kept && !before.disabledInSettings && cures == 0; cures += 1; cured += 1
                 default: allowed = false
                 }
                 if !allowed || X.refusal(f) != nil || !m.switchOn { check(false, "life \(life): asked on \(event) (before \(before), refusal \(String(describing: X.refusal(f))))"); break outer }
@@ -585,13 +928,17 @@ do {
                 lastRemembered = r
                 let ok: Bool
                 switch event {
-                case .completed, .completesAfterReboot: ok = r == f.build
+                case .completed: ok = r == (before.keeping?.build ?? f.build)
+                case .completesAfterReboot: ok = r == f.build
+                case .failed(.systemExtension(11)): ok = before.keeping != nil && r == before.keeping!.build; keptOnes += 1
                 case .removeCompleted: ok = r == nil
                 case .removeFailed(let failure): ok = failure == .systemExtension(4) && r == nil
                 default: ok = false
                 }
                 if !ok { check(false, "life \(life): remembered \(String(describing: r)) on \(event)"); break outer }
             }
+            if effects.contains(.lookAgain), !(event == .enabledInSettings(true) && m.request == .activated && m.switchOn) { check(false, "life \(life): looked again on \(event) (\(before))"); break outer }
+            if effects.contains(.active) != (event == .completed || (event == .failed(.systemExtension(11)) && before.keeping != nil)) { check(false, "life \(life): active on \(event)"); break outer }
             if case .switchChanged(false) = event, asks(effects) || removes(effects) { check(false, "life \(life): off asked macOS for something"); break outer }
             for sink in [X.Sink.looking, .feeding, .refused(nil), .noAnswer] {
                 let shown = X.shown(m, sink: sink, use: nil)
@@ -608,8 +955,8 @@ do {
         if case .some(let r) = lastRemembered, m.facts.installedBuild != r { check(false, "life \(life): installed \(String(describing: m.facts.installedBuild)), remembered \(String(describing: r))"); break }
         lives += 1
     }
-    check(lives == 20_000 && asked > 5_000 && removed > 5_000 && feeding > 20_000, "every life ran (\(lives)), reaching every part: \(asked) asks, \(removed) removals, \(feeding) fed")
-    print("request lives: \(asked) asks, \(removed) removals, \(feeding) fed states judged")
+    check(lives == 20_000 && asked > 5_000 && removed > 5_000 && feeding > 20_000 && keptOnes > 500 && cured > 20, "every life ran (\(lives)), reaching every part: \(asked) asks, \(removed) removals, \(feeding) fed")
+    print("request lives: \(asked) asks, \(removed) removals, \(feeding) fed states judged, \(keptOnes) kept, \(cured) kept ones replaced after all")
 }
 
 // MARK: - Random lives: the sink's frames

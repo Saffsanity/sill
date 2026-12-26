@@ -171,9 +171,10 @@ struct AppIconPicker: View {
         failed = false
         guard case .set(let target) = AppIconChoice.request(choice, from: name) else { return }
         #if DEBUG
-        if Self.standIn != nil {
-            Self.standIn = .some(target)
+        if AppIconNow.standIn != nil {
+            AppIconNow.standIn = .some(target)
             name = target
+            AppIconNow.refresh()
             print("app icon: the stand-in now \(target ?? "the primary icon") (no change asked of iOS)")
             return
         }
@@ -193,16 +194,12 @@ struct AppIconPicker: View {
             }
             changing = false
             name = Self.currentName()
+            AppIconNow.refresh()
         }
     }
 
     /// iOS's alternate icon name, or the harness's stand-in for it.
-    private static func currentName() -> String? {
-        #if DEBUG
-        if let standIn { return standIn }
-        #endif
-        return UIApplication.shared.alternateIconName
-    }
+    private static func currentName() -> String? { AppIconNow.alternateName() }
 
     /// A row's first offset, set once and in that row alone: iOS 18's initial offset, so a row that fits keeps to its
     /// leading edge and the pane around it never moves (a ScrollViewReader's scrollTo here scrolled the whole pane to
@@ -220,14 +217,50 @@ struct AppIconPicker: View {
     }
 
     #if DEBUG
-    /// `-SillAppIcon`'s stand-in: none without it; `original` the primary icon (nil), another choice's raw value
-    /// its alternate, any other word that name.
-    private static var standIn: String?? = {
-        guard let word = UserDefaults.standard.string(forKey: "SillAppIcon") else { return nil }
-        return .some(AppIconChoice(rawValue: word).map(\.alternateIconName) ?? word)
-    }()
     private static let startsFailed = UserDefaults.standard.bool(forKey: "SillAppIconFailed")
     #else
     private static let startsFailed = false
+    #endif
+}
+
+/// This device's app icon: iOS's own word for it, and its name as the Mac hears it (`Hello.appIcon`,
+/// `ClientStats.appIcon`; issue #495: Sill for Mac's menu bar icon can match it). iOS is asked on the main thread
+/// (`refresh`: as the client is made, and as a choice in Settings changes the icon, the only way it changes); a hello is
+/// written from the network's queue too, so the name is kept here. The name is AppIconChoice's raw value: the original's
+/// for an icon this build does not ship, which iOS shows then.
+enum AppIconNow {
+    private static let lock = NSLock()
+    private static var said = AppIconChoice.standard.rawValue
+
+    /// The name to tell a Mac. Any thread.
+    static var name: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return said
+    }
+
+    /// Asks iOS (or the harness's stand-in) again. Main thread.
+    static func refresh() {
+        let now = AppIconChoice.current(alternateIconName: alternateName()).rawValue
+        lock.lock()
+        defer { lock.unlock() }
+        said = now
+    }
+
+    /// iOS's alternate icon name (nil: the primary icon), or the harness's stand-in for it. Main thread.
+    static func alternateName() -> String? {
+        #if DEBUG
+        if let standIn { return standIn }
+        #endif
+        return UIApplication.shared.alternateIconName
+    }
+
+    #if DEBUG
+    /// `-SillAppIcon`'s stand-in: none without it; `original` the primary icon (nil), another choice's raw value
+    /// its alternate, any other word that name.
+    static var standIn: String?? = {
+        guard let word = UserDefaults.standard.string(forKey: "SillAppIcon") else { return nil }
+        return .some(AppIconChoice(rawValue: word).map(\.alternateIconName) ?? word)
+    }()
     #endif
 }

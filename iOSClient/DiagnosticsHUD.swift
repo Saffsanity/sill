@@ -23,7 +23,7 @@ final class ClientStatsReporter: ObservableObject {
     func attach(to client: StreamClient) {
         guard self.client !== client else { return }
         self.client = client
-        subscription = client.$linkStats
+        subscription = client.linkSecond.$stats
             .compactMap { $0 }   // nil is "not measured yet" or a teardown, never a report
             .sink { [weak self] stats in self?.report(stats) }
     }
@@ -49,6 +49,25 @@ final class ClientStatsReporter: ObservableObject {
                                                             pinned: client.sessionPinnedMacID != nil))
         // Share Camera's second, once the camera has run this session (StreamClient+Camera).
         client.cameraStatsFields(&stats)
+        // A line for the Mac's log (StreamClient.noteForMac), to a paired Mac alone.
+        stats.note = client.takeNoteForMac()
+        // The picture between arriving and this screen (FramePace.Second), for the Mac's log: only what is known, and
+        // nothing for a second without a frame.
+        if let pace = s.pace, pace.handed > 0 {
+            stats.shown = pace.shown
+            stats.screenHz = pace.screen
+            stats.overtaken = pace.overtaken
+            stats.showMs = pace.toShown.map { Int($0.typical.rounded()) }
+            stats.showMaxMs = pace.toShown.map { Int($0.worst.rounded()) }
+            if let even = pace.even, let longest = even.longest {       // the picture ran
+                stats.repeats = even.repeats
+                stats.macSkips = even.macs
+                stats.longestMs = Int(longest.rounded())
+                stats.held = even.held
+            }
+        }
+        // The app icon, which only a session's Settings change: the Mac's menu bar can match it (issue #495).
+        stats.appIcon = AppIconNow.name
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 
