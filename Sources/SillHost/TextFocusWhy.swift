@@ -65,7 +65,7 @@ struct TextFocusWhy: Equatable, Sendable {
     /// A role as the log says it. It is the app's own word, so one that is not made as macOS's are is not repeated.
     static func said(_ role: String?) -> String {
         guard let role, !role.isEmpty else { return "no role" }
-        guard role.hasPrefix("AX"), role.count <= 40, role.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) || ("A"..."Z").contains($0) }) else { return "a role of the app's own" }
+        guard role.hasPrefix("AX"), role.count <= 40, !role.contains("Secure"), role.unicodeScalars.allSatisfy({ ("a"..."z").contains($0) || ("A"..."Z").contains($0) }) else { return "a role of the app's own" }
         return role
     }
 
@@ -119,13 +119,21 @@ struct TextFocusWhy: Equatable, Sendable {
 struct TextFocusLines {
     static let most = 60
     private var budget = LineBudget(most: most)
+    /// The last word said that the cursor stands in a field, or in none; nil where the log is to begin anew (`withheld`).
+    private var inField: Bool?
 
     /// `why`: the reason's words; `joined`: told to one device as it begins to ask, as last found.
+    /// A field after a word that already says one has no line: the log has it, and that a second word went out is not for it.
     mutating func told(_ focus: TextFocus, why: String?, joined: Bool = false, at now: Double) -> [String] {
-        guard let left = budget.take(at: now) else { return [] }
+        let again = focus.editable && inField == true && focus.tap != true && !joined
+        inField = focus.editable
+        guard !again, let left = budget.take(at: now) else { return [] }
         let word = focus.tap == true ? "a tap in a text field" : focus.editable ? "editable" : "none"
         let reason = joined ? "a device begins to ask; " + (why.map { "last found: \($0)" } ?? "nothing is found yet") : why
         return (left > 0 ? ["Text focus: \(left) words before this one not written (at most \(Self.most) a minute are)."] : [])
             + ["Text focus: \(word)" + (reason.map { ": \($0)" } ?? "")]
     }
+
+    /// Nothing is told while the Mac is locked: the first word after it has its line, whatever the last one was.
+    mutating func withheld() { inField = nil }
 }

@@ -258,6 +258,7 @@ window's title, an app, or what a field holds.
 | `Text focus: a tap in a text field: …; the tap is on it` | The same, and how the tap was known: `the tap is on it`, `the tap is inside its frame` or `the Mac shows its text cursor at the tap`. |
 | `…; 2 looks before it had no answer in time` | So many looks since the last word that the app did not answer. |
 | `Text focus: none: a device begins to ask; last found: …` | Told to one device as it begins. |
+| (no line) | A second `editable` after an `editable` or a tap, with no `none` and no lock between: the log has it already. |
 | `Text focus: 12 words before this one not written (at most 60 a minute are).` | A busy minute. |
 
 ## The iOS side and the wire's tests

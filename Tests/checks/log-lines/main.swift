@@ -139,6 +139,7 @@ eq(words(look("AXTextField", true, cursor: true), tapped: true), "what has the k
 eq(words(look("AXTextField", true), tapped: true), "what has the keyboard takes text (AXTextField, its value can be set); the tap is inside its frame", "by its frame")
 eq(words(look("AXGroup", false), settled: 0.1304, unanswered: 1), "what has the keyboard takes no text (AXGroup, its value can't be set); so for 130 ms; 1 look before it had no answer in time", "how long it was so, and a look that had no answer")
 eq(words(look("AXGroup", false), unanswered: 3), "what has the keyboard takes no text (AXGroup, its value can't be set); 3 looks before it had no answer in time", "three")
+eq(["AXSecureTextField", "AXSecure"].map { Why.said($0) }, ["a role of the app's own", "a role of the app's own"], "nor one that says what kind of field it is")
 eq(["AXTextArea", "", nil, "my secret", "AXDear Ann", "AX" + String(repeating: "a", count: 39), "AXWebArea2"].map { Why.said($0) },
    ["AXTextArea", "no role", "no role", "a role of the app's own", "a role of the app's own", "a role of the app's own", "a role of the app's own"], "only a role made as macOS's are is repeated")
 do {
@@ -181,6 +182,30 @@ do {
     for i in 0..<500 { written += l.told(off, why: "x", at: 6 + Double(i) / 50).count }
     eq(written, 54, "60 a minute")
     eq(l.told(off, why: "x", at: 90), ["Text focus: 446 words before this one not written (at most 60 a minute are).", "Text focus: none: x"], "then how many are missing")
+}
+
+do {
+    // One word for one field: what the log says is the same whatever kind of field the cursor goes to next.
+    let off = TextFocus(editable: false), plain = TextFocus(editable: true), other = TextFocus(editable: true, secure: true)
+    /// The words the devices are told, as the server hands them over: the state's when it differs, a tap's always.
+    func said(_ words: [TextFocus]) -> [String] {
+        var l = TextFocusLines()
+        return words.enumerated().flatMap { l.told($1, why: "x", at: Double($0)) }
+    }
+    eq(said([off, plain, other, plain, off]), said([off, plain, off]), "from field to field: one line, as when nothing new is told")
+    eq(said([off, plain.tapped, other]), said([off, plain.tapped]), "after a tap in one too")
+    eq(said([off, plain.tapped, plain]), said([off, plain.tapped]), "and what the others are told of that tap")
+    eq(said([plain, other.tapped, other]), said([plain, plain.tapped]), "a tap has its line, once, whatever the field")
+    eq(said([other, off, plain, off, off]).count, 5, "none in between, and none after none: a line each")
+    var l = TextFocusLines()
+    _ = l.told(plain, why: "x", at: 0)
+    eq(l.told(other, why: "x", joined: true, at: 1).count, 1, "a device that begins has its line")
+    l.withheld()
+    eq(l.told(other, why: "y", at: 2), ["Text focus: editable: y"], "and the first word after a lock")
+    var full = TextFocusLines()
+    for i in 0..<60 { _ = full.told(off, why: "x", at: Double(i) / 100) }
+    _ = full.told(plain, why: "x", at: 1); _ = full.told(other, why: "x", at: 2)
+    eq(full.told(off, why: "x", at: 100).first, "Text focus: 1 words before this one not written (at most 60 a minute are).", "one that has no line is not counted among the missing")
 }
 
 print("\(checks) checks, \(failures) failed")

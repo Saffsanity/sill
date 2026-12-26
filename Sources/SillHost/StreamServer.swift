@@ -2105,6 +2105,7 @@ final class StreamServer {
         queue.async { [self] in
             guard !lockGate.withholds(.textFocus) else {
                 for client in clients.values { client.lastTextFocus = nil }
+                textFocusLines.withheld()
                 return
             }
             var sent = false

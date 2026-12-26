@@ -22,6 +22,7 @@ SCAN = [
     ("on the CLI's stdout", V, "at: ProcessInfo.processInfo.systemUptime).forEach { HostLog.shared.append($0) }", "at: ProcessInfo.processInfo.systemUptime).forEach { print($0) }"),
     ("the asks on the CLI's stdout", A, "CaptureAsks { HostLog.shared.append($0) }", "CaptureAsks { print($0) }"),
     ("a window's title", C, "        let display = Self.display(under: id)\n        return .window", "        let display = Self.display(under: id), title = catalog.window(id: id)?.title\n        return .window"),
+    ("the lines not begun anew after a lock", V, "                textFocusLines.withheld()\n", ""),
     ("an answer taken of an app no longer in front", S + "TextFocusWatcher.swift", "self.appToAsk() == .app(app) {", "self.appToAsk() != .no(.locked) {"),
 ]
 MODULE = [
@@ -58,6 +59,14 @@ MODULE = [
     ("how long it was so not told", W, "if let settled { out", "if let settled, settled > 9 { out"),
     ("looks without an answer not told", W, "if unanswered > 0 {", "if unanswered > 99 {"),
     ("the words without a limit", W, "static let most = 60", "static let most = 9999"),
+    ("a second word for a field written", W, "let again = focus.editable && inField == true && focus.tap != true && !joined", "let again = false"),
+    ("a second word after a tap written", W, "        inField = focus.editable\n", "        if focus.tap != true { inField = focus.editable }\n"),
+    ("a tap after a field left out", W, "inField == true && focus.tap != true && !joined", "inField == true && !joined"),
+    ("a device that begins left out", W, "inField == true && focus.tap != true && !joined", "inField == true && focus.tap != true"),
+    ("none after none left out", W, "let again = focus.editable && inField == true", "let again = focus.editable == inField"),
+    ("the first word after a lock left out", W, "mutating func withheld() { inField = nil }", "mutating func withheld() {}"),
+    ("a second word counted among the missing", W, "guard !again, let left = budget.take(at: now) else { return [] }", "guard let left = budget.take(at: now), !again else { return [] }"),
+    ("a role that says what kind of field it is", W, ', !role.contains("Secure")', ""),
     ("a tap said as a state", W, 'focus.tap == true ? "a tap in a text field" : ', ""),
     ("a device that begins told as a change", W, "let reason = joined ?", "let reason = joined && why == nil ?"),
     ("a tap's reason not kept", P, "                say(TextFocusWhy(look, assumed: assumed != nil, tapped: true, unanswered: unanswered))\n", ""),

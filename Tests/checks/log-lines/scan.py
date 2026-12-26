@@ -30,6 +30,7 @@ check("again: restartOf == source)" in at("StreamCoordinator.swift"), "a restart
 sends = [(r, m[0]) for r in rels for m in re.finditer(r"(?<!func )\bsendTextFocus\((?!to: connection\)).*", code[r])]
 check(len(sends) == 3 and all("why: why?.words)" in s or "why: textFocus.why?.words, joined: true)" in s for _, s in sends), f"each word of text focus goes with its reason: {len(sends)} places")
 told = re.search(r"func sendTextFocus\(.*?\n    }\n", at("StreamServer.swift"), re.S)[0]
+check("client.lastTextFocus = nil }\n                textFocusLines.withheld()\n                return" in told, "and anew after a lock")
 check("if sent { textFocusLines.told(focus, why: why, joined: joined" in told and "HostLog.shared.append" in told and "print(" not in told, "said once it is sent, in the log alone")
 check("if self.mayRead(), self.appToAsk() == .app(app) {" in at("TextFocusWatcher.swift"), "an answer is taken only of the app still in front")
 check(all("print(" not in at(n) for n in ("CaptureAsks.swift", "LineBudget.swift", "TextFocusWhy.swift")) and "CaptureAsks { HostLog.shared.append($0) }" in at("CaptureAsks.swift"), "no line on the CLI's stdout")
