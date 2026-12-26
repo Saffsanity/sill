@@ -8674,8 +8674,12 @@ package final class StreamCoordinator {
     }
 
     private func windowsChanged(_ infos: [WindowInfo]) async {
-        // The pointer's rectangle follows the catalog: the Desktop's display, a window's bounds.
-        defer { pointer.setGeometry(pointerGeometry(), fps: fps) }
+        // The pointer's rectangle follows the catalog: the Desktop's display, a window's bounds. So does the touchscreen, to the
+        // display the window is on now, so it is there before the next finger lands; never under one (it may be dragging the window).
+        defer {
+            pointer.setGeometry(pointerGeometry(), fps: fps)
+            if touching.isEmpty { pushNativeTouch() }
+        }
         // Locked, with no window streaming: the devices' list has no windows whatever changed, and no
         // launched app's window is picked (LockPolicy).
         if !lockAllowed.windows, !Self.isWindow(active) { return }
@@ -9218,7 +9222,7 @@ package final class StreamCoordinator {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         nativeTouch.update(NativeTouchPolicy.Mac(on: on, macOS: synthetic ? NativeTouchPolicy.macOS : (v.majorVersion, v.minorVersion),
                                                  entitled: nativeTouch.canMake, accessibility: synthetic || AXIsProcessTrusted(),
-                                                 lock: lockReading, dark: status.snapshot.privacyDark))
+                                                 lock: lockReading, lockRead: lockGate.established, dark: status.snapshot.privacyDark))
         nativeTouch.keep(Set(connections.keys))
         nativeTouch.update(shown: active != .none && !placeholderStreams, target: on ? nativeTouchTarget() : nil)
         if on, nativeTouchSaid == nil { nativeTouchSaid = NativeTouch.not }

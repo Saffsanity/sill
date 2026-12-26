@@ -65,7 +65,7 @@ final class NativeTouchHub: @unchecked Sendable {
             case .make(let target):
                 screen.make(target) { [weak self] taken in
                     guard let self else { return }
-                    self.apply(self.state.made(target, taken: taken))
+                    self.apply(self.state.made(target, taken: taken, at: self.now))
                 }
             case .remove: screen.remove()
             case .report(let fingers): screen.report(fingers)
