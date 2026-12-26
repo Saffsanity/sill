@@ -2902,12 +2902,12 @@ final class StreamServer {
         // While none hears it, as it would be for all of them.
         let quiet = !listeners.isEmpty && (hearing.isEmpty ? listeners : hearing).allSatisfy(\.soundRests)
         if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
-        let heard = listeners.isEmpty || !hearing.isEmpty
-        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
+        // The count first: when the last device leaves while muted there is nobody left to hear it, which `heard` calls heard,
+        // and heard first the coordinator could start a capture for the device that has just gone.
         let n = listeners.count
-        guard n != audioListeners else { return }
-        audioListeners = n
-        onAudioListenersChanged?(n)
+        if n != audioListeners { audioListeners = n; onAudioListenersChanged?(n) }
+        let heard = AudioIdle.heard(playing: listeners.count, hearing: hearing.count)
+        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
     }
 
     /// The format message of a new epoch (a whole kind 43): kept, and sent to each device before its

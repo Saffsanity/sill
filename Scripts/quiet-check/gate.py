@@ -9,6 +9,11 @@ SILL_TEST_NO_ROUTER, SILL_TEST_NO_SCREEN, SILL_TEST_LOCK_IGNORE_MAC), whose test
      keyframe comes within half a second.
   2  an older device beside such a one: both get every packet of the silence. The older one leaves: the other's rest begins.
      What the older one is sent in ten silent seconds is what every device was sent before.
+  3  nobody hears the sound (AudioIdle): muted for 2 s, the capture runs on; muted for longer, it stops 5 s after, and
+     unmuted it starts again, a new epoch from its first packet, five times over, the wait each time measured, a pick at the
+     moment of the last one; the picture goes on throughout.
+  4  two devices, one leaves its app: the capture runs on for the other. The other is muted too: it stops. Unmuted, the start
+     fails, and it is tried again 10 s after, as every start is (AudioSourceRule).
 The exit status is the number of failed gates. usage: gate.py ROOT OUT"""
 import json, os, re, signal, socket, struct, subprocess, sys, threading, time
 
@@ -173,12 +178,76 @@ try:
     until(gone + 4); new.close()
 finally:
     host.stop()
+
+# 3: nobody hears it: the capture stops, and starts again for the one that does.
+STARTED, STOPPED = "Audio: a test tone", "Audio stopped: no connected device can hear it."
+host = Host("idle", {})
+waits, cycles = [], []
+try:
+    d = Device(host.port, "quiet-idle", True)
+    while not d.sound and d.open: time.sleep(0.02)
+    began = time.time()
+    until(began + 1.5); d.send(TAKES, {"sound": False}); quick = time.time()
+    until(quick + 2); d.send(TAKES, {}); quickBack = time.time()
+    until(quickBack + 1); starts = [host.text().count(STARTED)]
+    for i in range(5):
+        d.send(TAKES, {"sound": False}); muted = time.time()
+        until(muted + 4); early = host.text().count(STOPPED)
+        until(muted + 6.2); stops = host.text().count(STOPPED)
+        d.send(TAKES, {}); back = time.time()
+        if i == 4: d.send(6, {"desktop": {}})
+        until(back + 1.2)
+        cycles.append((muted, back, early, stops))
+    end = time.time(); starts.append(host.text().count(STARTED))
+    d.close()
+finally:
+    host.stop()
+again = d.packets(quickBack, cycles[0][0])
+gate("muted for 2 s: the capture never stopped", starts[0] == 1 and bool(again) and again[0][2] == d.sound[0][2], (starts, again[:1]))
+print(f"     unmuted after 2 s: the first packet {1000 * (again[0][0] - quickBack) if again else -1:.0f} ms after")
+gate("muted for longer: it stops, not 4 s after but by 6.2 s", [(c[2], c[3]) for c in cycles] == [(i, i + 1) for i in range(5)], [c[2:] for c in cycles])
+gate("each unmute starts it once", starts[1] == 6, starts)
+for i, (muted, back, _, _) in enumerate(cycles):
+    after = d.packets(back, cycles[i + 1][0] if i < 4 else end)
+    gate(f"unmute {i + 1}: no packet while muted, then a new epoch from its first", len(d.packets(muted + 0.2, back)) == 0 and bool(after)
+         and after[0][3] == 0 and after[0][4] and len({p[2] for p in after}) == 1 and after[0][2] == d.sound[0][2] + i + 1, after[:1])
+    if after: waits.append(1000 * (after[0][0] - back))
+gate("…each within half a second", len(waits) == 5 and max(waits) < 500, waits)
+times = [g[0] for g in d.got if g[1] == FRAME and began <= g[0] < end]
+longest = max((b - a for a, b in zip(times, times[1:])), default=99)
+gate("the picture goes on throughout", longest < 1, longest)
+print("     unmuted after the stop: the first packet " + ", ".join(f"{w:.0f}" for w in waits) + f" ms after; the longest between two frames {1000 * longest:.0f} ms")
+
+# 4: two devices, and a start that fails.
+host = Host("refused", {"SILL_TEST_AUDIO_END": "1000,0"})
+try:
+    one, two = Device(host.port, "quiet-one", True), Device(host.port, "quiet-two", True)
+    while not (one.sound and two.sound) and one.open and two.open: time.sleep(0.02)
+    one.send(TAKES, {"picture": False, "sound": False}); left = time.time()
+    until(left + 7); kept = host.text().count(STOPPED)
+    two.send(TAKES, {"sound": False}); muted = time.time()
+    until(muted + 6.2); stopped = host.text().count(STOPPED)
+    two.send(TAKES, {}); back = time.time()
+    until(back + 13); end = time.time()
+    one.close(); two.close()
+finally:
+    host.stop()
+log = host.text()
+gate("one of two devices leaves its app: the capture runs on", kept == 0 and len(two.packets(left + 1, left + 7)) in range(585, 616), (kept, len(two.packets(left + 1, left + 7))))
+gate("the other is muted too: it stops", stopped == 1, stopped)
+gate("unmuted, and the start fails: said once, and tried again", log.count("could not capture the test tone") == 1 and log.count("Audio: trying the test tone again.") == 1,
+     (log.count("could not capture the test tone"), log.count("Audio: trying the test tone again.")))
+late = two.packets(back, end)
+gate("…10 s after", bool(late) and 9.8 < late[0][0] - back < 11, late[0][0] - back if late else "none")
+gate("…for the one that hears it alone", len(one.packets(left + 0.3, end)) == 0, len(one.packets(left + 0.3, end)))
+gate("…the picture going on throughout", two.count(back, back + 10, FRAME) > 100, two.count(back, back + 10, FRAME))
+
 gate("an older device: the silence comes to the end", len(old.packets(t0 + 12, t0 + 22)) in range(980, 1021), len(old.packets(t0 + 12, t0 + 22)))
 gate("…and to the other beside it", len(new.packets(t0 + 12, t0 + 22)) in range(980, 1021), len(new.packets(t0 + 12, t0 + 22)))
 gate("…with no segment started", not any(p[4] for p in old.packets(t0 + 1, t0 + 22)))
 gate("it leaves: the other's rest begins at once", len(new.packets(gone + 0.5, gone + 4)) == 0, len(new.packets(gone + 0.5, gone + 4)))
 was = old.bytes(t0 + 12, t0 + 22, AUDIO) / 10, len(old.packets(t0 + 12, t0 + 22)) / 10
-for name in ("rests", "older"):
+for name in ("rests", "older", "idle", "refused"):
     gate(f"{name}: the host never used the hardware encoder", "hardware HEVC" not in open(os.path.join(OUT, f"{name}.log")).read())
 print(f"A silent minute's sound: {60 * was[1]:.0f} messages and {60 * was[0] / 1000:.0f} kB before, {60 * quiet[1]:.0f} and {60 * quiet[0] / 1000:.0f} kB now.")
 print(f"A device whose person left: {awayBefore / 1000:.1f} kB/s before, {awayAfter / 1000:.2f} kB/s now (the test pattern's picture and tone).")

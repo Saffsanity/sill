@@ -934,7 +934,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   click at each whole second of the stamps' clock; pure) and `AudioSourceRule`
   (`AudioKey`, `AudioSourceRule` with the retry's wait, `PCMLayout`,
   `AudioBufferTally`: the host's rules around SillAudio's `AudioPacketizer` and
-  `AudioEncoder`; pure, `Tests/checks/audio-packetizer`). StreamServer sends
+  `AudioEncoder`; pure, `Tests/checks/audio-packetizer`), and `AudioIdle` (no
+  capture once no connected device has heard the sound for 5 s; pure,
+  `Tests/checks/audio-idle`). StreamServer sends
   kind 43 to the devices that play it on a send path of its own
   (`broadcastAudio`: never `inflight`; its bytes in every client's `pendingBytes`
   and `takenThisSecond`, so each device's LinkJudge sees them; `paceRemote`
@@ -1508,7 +1510,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `.build/display-modes-probe/p4/`.
   `Scripts/restore-probe/run.sh` (TEST ONLY; issue #57) drives the real
   `WindowSizer.resize` and a fitted window's way back (WindowRestore's `fit`
-  and `stop` through `WindowSizer.AXWindows`) against a window of its own
+  and `stop` through `WindowSizer.AXWindows`; `Neighbours.swift` stands in for
+  the list of windows, here and for menu-check's `close`) against a window of its own
   (`owner.swift`, built into a bundle that never activates and ordered behind
   every window), frames before, during and after, fourteen steps (its app
   stopped with SIGSTOP at a fit and at a stop among them); the front app must
@@ -2738,6 +2741,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   is not executable fails); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
   checks with mutants, read from the folders; `repo-rules` fails a check folder without its
   README.md, a static mutants list in ci.yml, and a step entry written back into CLAUDE.md;
+  `harness-lists` type-checks every harness outside this folder that compiles the apps' files from a
+  list kept by hand (`check.py`'s `HARNESSES`; a new one is added there), through its own script;
   `HISTORY.md` is the old README with its table, frozen. A change to a checked file updates its
   check (and a mutant's pattern) in the same commit.
 - `Tests/update-harness/` — Update Now's mechanism end to end (docs/one-click-update-plan.md

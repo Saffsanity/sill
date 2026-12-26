@@ -145,13 +145,15 @@ final class AudioPipeline: @unchecked Sendable {   // main-actor state, and stat
     func setQuietAllowed(_ on: Bool) { queue.async { self.quietAllowed = on } }
 
     /// Whether any device takes the sound now (the server: false while every one that plays it is muted, DeviceTakes).
-    /// None does: nothing is encoded, while the capture goes on, so an unmuted device hears the next chunk. Any thread.
+    /// None does: nothing is encoded. The capture goes on for a grace (AudioIdle), so a device unmuted within it hears the
+    /// next chunk; after it the coordinator asks for no sound (`follow`). Any thread.
     func setHeard(_ on: Bool) { queue.async { self.heard = on } }
 
     // MARK: The source (main actor)
 
     /// The sound should be of `key` (`.none`: no sound, `reason` saying why for the log's "Audio
-    /// stopped" line: "nothing streams", "no connected device plays sound", "Send Audio is off").
+    /// stopped" line: "nothing streams", "no connected device plays sound", "no connected device can hear
+    /// it", "Send Audio is off").
     /// Returns at once; the work runs in a Task, and a newer call replaces one not yet begun. The same
     /// source running is kept; one that ended by itself or failed is started again at most every 10 s
     /// (`AudioSourceRule`), and if no call comes, `onRetry` asks for it again (`scheduleRetry`); anything
