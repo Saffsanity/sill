@@ -16496,7 +16496,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Automática"
+            "value" : "Automático"
           }
         },
         "fr" : {
@@ -16520,7 +16520,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Automática"
+            "value" : "Automático"
           }
         },
         "zh-Hans" : {
