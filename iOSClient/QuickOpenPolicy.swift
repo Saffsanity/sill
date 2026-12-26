@@ -29,9 +29,12 @@ enum QuickOpenPolicy {
         return session == macID ? .here : .leaveFirst
     }
 
-    /// The Mac's row to dial: one a browser lists before the Remote one, which comes only once the network had its say.
-    static func row(_ rows: [(macID: String?, remote: Bool)], macID: String) -> Int? {
-        rows.firstIndex { $0.macID == macID && !$0.remote } ?? rows.firstIndex { $0.macID == macID }
+    /// The Mac's row to dial: one a browser lists before the Remote one, which comes only once the network had its say. A
+    /// listed row counts only once a tap on it would dial it pinned to the saved key (`pinned`). Until then it is waited for: a
+    /// browser can list a Mac a moment before that Mac's record, which says how its door speaks, and the row reads "Update
+    /// Sill" meanwhile. One that would ask to pair stays the person's to tap.
+    static func row(_ rows: [(macID: String?, remote: Bool, pinned: Bool)], macID: String) -> Int? {
+        rows.firstIndex { $0.macID == macID && !$0.remote && $0.pinned } ?? rows.firstIndex { $0.macID == macID && $0.remote }
     }
 
     // MARK: - On the Mac
@@ -63,8 +66,11 @@ enum QuickOpenPolicy {
         var target: QuickOpen.Target
         var macID: String
         var since: Double
-        /// Its Mac's row was dialled.
+        /// Its Mac's row was dialled, or there was a session with it already.
         var dialled = false
+        /// Whether the Mac is known to hear this device: false for a session from before the tap, until the Mac answers a ping
+        /// sent after it (`heard`). While Sill was away iOS may have closed its connection, which it says only a moment later.
+        var answers = true
         /// The Desktop button's steps sent, the stop the last one goes to and when it went.
         var steps = 0
         var expects: Int?
@@ -89,14 +95,37 @@ enum QuickOpenPolicy {
     /// A step the Mac has not shown by now is the last: the Mac refused it, or its display does not come.
     static let stepLasts = 6.0
 
+    /// A quick launch on the session there is already: nothing is asked of it before `answers`.
+    static func here(_ target: QuickOpen.Target, macID: String, since: Double) -> Pending {
+        Pending(target: target, macID: macID, since: since, dialled: true, answers: false)
+    }
+
+    /// Whether the person's click, key or scroll ends it. Not while nothing streams, when the Mac has nowhere to put one: a
+    /// finger on the black screen while the Virtual Desktop is made. Nor typed at the Mac's lock screen, on the way there.
+    static func inputEnds(streaming: Bool, locked: Bool) -> Bool { streaming && !locked }
+
+    /// The Mac's answer to a ping that this device sent at `sent` (uptime): one from before the tap says nothing of now.
+    static func heard(_ p: Pending, sent: Double) -> Pending {
+        var p = p
+        if sent >= p.since { p.answers = true }
+        return p
+    }
+
+    /// Its session ended: it goes on with the next one, which this device's reconnect makes, from the start. That one's
+    /// first list is the Mac's word.
+    static func sessionEnded(_ p: Pending) -> Pending {
+        Pending(target: p.target, macID: p.macID, since: p.since, dialled: p.dialled)
+    }
+
     static func expired(_ p: Pending, now: Double) -> Bool { now < p.since || now - p.since > lasts }
 
     /// What to ask at this list, and what is still to do after it (nil: done). Nothing before something streams: the device
-    /// starts on the Desktop by itself (DiscoveryPolicy.autoDesktop), and a request between would race it. Nothing on a
+    /// starts on the Desktop by itself (DiscoveryPolicy.autoDesktop), and a request between would race it. Nothing on a session
+    /// that may be gone (`answers`): it would be lost with it, and the reconnect would show the Desktop alone. Nothing on a
     /// locked Mac, whose list has no windows.
     static func decide(_ pending: Pending, list: List, last: Recent?, now: Double) -> (action: Action, next: Pending?) {
         guard !expired(pending, now: now) else { return (.none, nil) }
-        guard list.showing != .nothing, !list.locked else { return (.none, pending) }
+        guard pending.answers, list.showing != .nothing, !list.locked else { return (.none, pending) }
         let toDesktop: Action = list.showing == .desktop ? .none : .desktop
         switch pending.target {
         case .desktop:
@@ -171,6 +200,16 @@ enum QuickOpenPolicy {
         var next = memory
         next.recent = Array(([window] + memory.recent.filter { $0.app != window.app }).prefix(QuickOpen.appCap))
         return next
+    }
+
+    /// What to remember of a pick brought to the Desktop (Bring Windows to the Desktop, on by default): there the Desktop goes
+    /// on streaming, so no list ever names the window watched. A thumbnail's window; an app's window, as `window(of:)` finds
+    /// it, or the app alone, without a title, when it has none yet. Nil for a window or an app the Mac does not list.
+    static func brought(window: UInt32?, app: String?, windows: [Window], names: [String: String]) -> Recent? {
+        let id = window ?? app.flatMap { self.window(of: $0, title: nil, in: windows) }
+        if let w = windows.first(where: { $0.id == id }) { return Recent(app: w.app, name: names[w.app] ?? w.app, title: w.title) }
+        guard window == nil, let app, let name = names[app] else { return nil }
+        return Recent(app: app, name: name, title: "")
     }
 
     /// The favorites' names from the Mac's own list; one it does not list now (its disk is away) keeps the name it had.
