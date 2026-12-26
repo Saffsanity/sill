@@ -60,6 +60,7 @@ final class KeyboardTrap: NSObject {
     /// The picture's own view, found from the input view, and the input view it was found from.
     private weak var picture: HEVCDisplayView?
     private weak var pictureOf: InputOverlayView?
+    private var pictureSought = 0.0
     /// The first responder that answered `sillKeyboardTrapFirstResponder`.
     fileprivate weak var answered: UIResponder?
     private var clipAsked = false
@@ -333,14 +334,20 @@ final class KeyboardTrap: NSObject {
                     Self.place(layer.frame) + (window.isHidden ? " hidden" : " shown") + String(format: " a%.2f", Double(layer.opacity))
                     + (window.isKeyWindow ? " KEY" : "") + " level \(Int(window.windowLevel.rawValue)), its scene \(state)"
                 guard window !== own, !window.isHidden else { continue }
-                var level: [(view: UIView, path: String)] = window.subviews.enumerated().map { ($0.element, "\($0.offset)") }
+                // Its views, outermost first, 48 at most in all: each where it is drawn now, and how much of it shows through
+                // what is above it (the opacity handed down level by level, so each view's layer is read once).
+                let origin = window.frame.origin
+                var level: [(view: UIView, path: String, above: Double)] = window.subviews.enumerated().map { ($0.element, "\($0.offset)", Double(layer.opacity)) }
                 for _ in 0..<7 where views < 48 {
-                    var next: [(view: UIView, path: String)] = []
-                    for (view, path) in level where views < 48 {
-                        guard let drawn = Self.drawn(view), drawn.rect.width > 0.5 || drawn.rect.height > 0.5 else { continue }
+                    var next: [(view: UIView, path: String, above: Double)] = []
+                    for (view, path, above) in level where views < 48 {
+                        let shown = view.layer.presentation() ?? view.layer
+                        let rect = shown.convert(shown.bounds, to: layer).offsetBy(dx: origin.x, dy: origin.y)
+                        guard rect.width > 0.5 || rect.height > 0.5 else { continue }
+                        let opacity = shown.isHidden ? 0 : above * Double(shown.opacity)
                         views += 1
-                        seen["view \(Self.id(window))/\(path) \(NSStringFromClass(type(of: view)))"] = Self.words(drawn) + (view.isHidden ? " hidden" : "")
-                        next.append(contentsOf: view.subviews.enumerated().map { ($0.element, path + ".\($0.offset)") })
+                        seen["view \(Self.id(window))/\(path) \(NSStringFromClass(type(of: view)))"] = Self.words((rect, opacity)) + (view.isHidden ? " hidden" : "")
+                        next.append(contentsOf: view.subviews.enumerated().map { ($0.element, path + ".\($0.offset)", opacity) })
                     }
                     level = next
                 }
@@ -360,7 +367,12 @@ final class KeyboardTrap: NSObject {
         if overlay?.isFirstResponder != true {
             answered = nil
             UIApplication.shared.sendAction(#selector(UIResponder.sillKeyboardTrapFirstResponder(_:)), to: nil, from: self, for: nil)
-            seen["first responder"] = answered.map { Self.name($0) + (($0 as? UIView)?.window.map { " in " + Self.name($0) } ?? "") } ?? "nobody"
+            // A view that is no window: UIKit hands an action nobody is first responder for to the window and the app.
+            if let view = answered as? UIView, !(view is UIWindow) {
+                seen["first responder"] = Self.name(view) + (view.window.map { " in " + Self.name($0) } ?? "")
+            } else {
+                seen["first responder"] = "nobody"
+            }
         } else {
             seen["first responder"] = "the picture's input view"
         }
@@ -369,8 +381,9 @@ final class KeyboardTrap: NSObject {
             seen["row " + probe.name + " #" + Self.id(probe)] = Self.words(Self.drawn(probe))
         }
         // The picture's own layer.
-        if let overlay, pictureOf !== overlay || picture == nil {
+        if let overlay, pictureOf !== overlay || (picture == nil && Self.now() - pictureSought > 1) {
             pictureOf = overlay
+            pictureSought = Self.now()
             picture = Self.picture(near: overlay)
         }
         if let picture, picture.window != nil, let video = picture.layer as? AVSampleBufferDisplayLayer {
@@ -387,14 +400,16 @@ final class KeyboardTrap: NSObject {
         return seen
     }
 
-    /// The picture's view: the nearest one above the input view's own branch (they share a pane).
+    /// The picture's view: the first one found from the top of the input view's own window, 400 views looked at at most.
     private static func picture(near overlay: UIView) -> HEVCDisplayView? {
-        var top: UIView = overlay
-        for _ in 0..<4 { if let above = top.superview { top = above } }
-        var level = [top]
-        for _ in 0..<8 {
+        guard let top = overlay.window else { return nil }
+        var level: [UIView] = [top]
+        var looked = 0
+        for _ in 0..<24 {
             var next: [UIView] = []
             for view in level {
+                looked += 1
+                if looked > 400 { return nil }
                 if let found = view as? HEVCDisplayView { return found }
                 next.append(contentsOf: view.subviews)
             }

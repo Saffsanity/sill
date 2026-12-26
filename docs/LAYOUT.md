@@ -1996,6 +1996,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   is HardwareKeyboardPolicy's; pure, `Tests/checks/text-field-keyboard`; pbxproj A64A/F64A) with its glue `TextFieldKeyboardLink`
   (the InputOverlayProxy's: the session's kind 64 and clicks in, the keyboard up and away through the proxy;
   `TextFieldInView`, the picture's move; the client's side of kind 64; DEBUG `-SillTextField`; pbxproj A64B/F64B),
+  `KeyboardTrapRules` and `KeyboardTrap` (DEBUG alone, and only while Debug Mode is on, its key `debugMode`: the trap for the
+  keyboard's flash, docs/steps/2026-12-26-keyboard-flash-trap.md, which makes the Debug record of the keyboard,
+  `KeyboardRecorder`'s Documents/keyboard-flash.log, able to show it and finds nothing by itself. The rules, pure: when the
+  display link runs, never at rest; what a refresh writes, only what changed; which of the console's lines go in, never what
+  was typed; what a trim keeps, the seconds round each mark; a mark's video. The glue: the display link's look at every window,
+  the keyboard's own views, Sill's rows by `keyboardTrapProbe`, the first responder and the input views; `asked`, before each
+  of UIKit's calls that move a keyboard; the console read through a pipe, `ConsoleTee`; the mark, a screenshot; `trim`;
+  `KeyboardTrapClip`, the whole screen's last seconds at a mark by ScreenCaptureKit, iOS 27 on a device alone, with
+  `-SillKeyboardTrapClip 1`. `Tests/checks/keyboard-trap`; pbxproj A9F3/F9F3 and A9F4/F9F4. `Scripts/keyboard-record.py`
+  reads a record: each mark as a timeline, and what is worth a look),
   `DictatedLines` (with that switch on, each dictated line goes to the Mac once: iOS
   takes a finished phrase back whole and hands it over again, and of a text written on
   lines the Mac has for good only what follows them is typed, `rest`; what was taken
@@ -2613,7 +2623,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Documents directory, and `Tests/checks/recording` fails if one does (A289/F289).
   `Info-Debug.plist` is the Debug configuration's Info.plist: Info.plist's
   keys, with `_silltest._tcp` beside `_sill._tcp` for the harness's
-  `-SillServiceType` (Release declares `_sill._tcp` alone).
+  `-SillServiceType` (Release declares `_sill._tcp` alone), and `NSScreenCaptureUsageDescription`, the words iOS shows
+  before the keyboard trap's video (`KeyboardTrapClip`; Release has neither the words nor the video).
   `PrivacyInfo.xcprivacy`, a resource of the target, is the privacy manifest:
   it declares UserDefaults (CA92.1), `systemUptime` (35F9.1) and the active
   keyboards (54BD.1: `UITextInputMode.activeInputModes`, which decides whether ⌃Space is
