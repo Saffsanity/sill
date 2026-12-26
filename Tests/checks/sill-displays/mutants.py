@@ -78,6 +78,12 @@ MUTANTS = [
     (STAGE, "W14 the stage's display waited for without the guard", "let up = await displays.waitUntilUp(made, as: .stage, timeout: 3, mayMake: { mayMakeDisplay?() ?? true })",
      "let up = SillDisplays.Up(display: made, online: await made.waitUntilOnline(timeout: 3), shares: nil)"),
     # The Desktop's display (the coordinator)
+    (COORD, "H1 a Mac with no screen: never HDR", "refreshHz: Double(hz), hdr: hdr)\n            } catch {\n                if hdr { await makeHeadless", "refreshHz: Double(hz))\n            } catch {\n                if hdr { await makeHeadless"),
+    (COORD, "H2 left with no display", "        hdrDisplayRefused = true\n        await ensureHeadlessDisplayIfNeeded()\n", "        hdrDisplayRefused = true\n"),
+    (COORD, "H3 tried in HDR for ever", "        hdrDisplayRefused = true\n        await ensureHeadlessDisplayIfNeeded()\n", "        await ensureHeadlessDisplayIfNeeded()\n"),
+    (COORD, "H4 one that never came up not made again", "                if hdr { await makeHeadlessWithoutHDR(\"the display never came up\"); return }\n", ""),
+    (COORD, "H5 nothing said while it waits", "!saidNoScreenHDR, let line = HDRPolicy.noScreenLine(hdrSeen()) {", "false, let line = HDRPolicy.noScreenLine(hdrSeen()) {"),
+    (COORD, "H6 HDR decided before the hellos are in", "            let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))\n            saidNoScreenHDR = false\n", "            let hdr = HDRPolicy.displayHDR(hdrSeen())\n            saidNoScreenHDR = false\n"),
     (COORD, "W15 the coordinator makes the Desktop's display itself again", "                made = try displays.make(.desktop, widthPt:",
      "                made = try VirtualDisplay(name: \"Sill Desktop\", widthPt:"),
     (COORD, "W16 the Desktop's marker not written", "            displays.willMake(.desktop)\n            if testHeadlessFile != nil {",

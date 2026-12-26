@@ -22,6 +22,10 @@ import VideoToolbox
 ///   white. So a change between off and on makes the Virtual Desktop anew
 ///   (`VirtualDesktopLife.Why.hdr`). A window's display follows the same
 ///   rule, made anew by the switch that starts its stream again.
+/// - **A Mac with no screen** (Noah, 2026-12-25: "Why can't a Mac with no screen attached get HDR on the display"): the display Sill makes for
+///   it (HeadlessDesktopPolicy, #61) is an HDR one by the very rule of the Virtual Desktop (`displayHDR`), decided once, as it is made. It is the Mac's
+///   only display, so it is never taken away for a change of Color: one made as an HDR display is sent in SDR at once,
+///   one made without waits for its next make, and the log says so (`noScreenLine`).
 /// - **It is a reference display** (VirtualDisplay.referenceAPI). Measured 2026-12-24 (hdr-display6), an HDR video of 203, 1,000 and
 ///   4,000 nits as macOS puts it on the display: 204, 1,004 and 3,972 captured. On an HDR display that is not one, macOS tones
 ///   the video down to 5 times white first: 137, 496 and 496, or 83, 237 and 496 for a video that says how bright it gets.
@@ -121,6 +125,15 @@ enum HDRPolicy {
 
     /// Whether the Virtual Desktop there is has to be made anew.
     static func remakes(_ s: Seen) -> Bool { s.displayHDR.map { $0 != displayHDR(s) } ?? false }
+
+    /// Sill's display for a Mac with no screen (`s`: it is that one), made before HDR could be on it: what the log says, once
+    /// until it is made again or Color is chosen again. Nil while it is as it should be, and for an HDR one that is no longer
+    /// asked to be, whose picture is SDR at once.
+    static func noScreenLine(_ s: Seen) -> String? {
+        guard s.displayHDR == false, remakes(s) else { return nil }
+        return "HDR: Sill's display for this Mac, which has no screen, was made without HDR, and it is the only one: the picture stays SDR until "
+            + "it is made again (its switch in Settings › Virtual Display off and on, or Sill opened again)."
+    }
 
     // MARK: White
 

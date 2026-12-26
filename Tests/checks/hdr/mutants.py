@@ -20,6 +20,8 @@ M = [
     ("S5 HDR sent whatever shows", P, "!s.software && s.shown.isHDR && s.everyDevice", "!s.software && s.everyDevice"),
     ("S6 the Mac's own screens wait for Sill's display", P, "!s.software && s.shown.isHDR && s.everyDevice", "!s.software && s.canMake && s.shown.isHDR && s.everyDevice"),
     ("S7 a window's display HDR whatever screen it came from", P, "{ home.isHDR && displayHDR(s) }", "{ displayHDR(s) }"),
+    ("D5 a Mac with no screen: said of an HDR display that Color left", P, "guard s.displayHDR == false, remakes(s) else { return nil }", "guard remakes(s) else { return nil }"),
+    ("D6 a Mac with no screen: said of a display as it should be", P, "guard s.displayHDR == false, remakes(s) else { return nil }", "guard s.displayHDR == false else { return nil }"),
     ("S8 an HDR display made though it can't be", P, "s.wanted && s.canMake && (", "s.wanted && ("),
     ("S9 every screen said to be 5 times white", P, "if case .screen(let room) = self { return room } else { return sillsSaid }", "sillsSaid"),
     ("S10 an XDR screen's light said whole", P, "mostRoom = 8.0", "mostRoom = 16.0"),
