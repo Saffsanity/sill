@@ -59,15 +59,25 @@ CONTROLLER = [
     ("Players for one", '(players.count == 1 ? "Player " : "Players ")', '"Players "'),
     ("the warning with the switch off", "static func lineWarns(on: Bool, canMake: Bool) -> Bool { on && !canMake }", "static func lineWarns(on: Bool, canMake: Bool) -> Bool { !canMake }"),
 ]
+# Native Touch's words (NativeTouchPermission.swift), the same way.
+NF = os.path.join(WT, "Sources/SillMenuBar/NativeTouchPermission.swift")
+NATIVE = [
+    ("native touch: a version that can't reads Allowed", "        if !canMake { return .words(notApproved) }\n", ""),
+    ("native touch: an older macOS reads Allowed", "        if !macOSTakesIt { return .words(oldMacOS) }\n", ""),
+    ("native touch: no Accessibility reads Allowed", "accessibility ? .allowed : .words(noAccessibility)", ".allowed"),
+    ("native touch: macOS before the approval", "        if !canMake { return .words(notApproved) }\n        if !macOSTakesIt { return .words(oldMacOS) }\n",
+     "        if !macOSTakesIt { return .words(oldMacOS) }\n        if !canMake { return .words(notApproved) }\n"),
+    ("native touch: the row says a version number", '"Needs a newer macOS"', '"Needs macOS 27.3"'),
+]
 caught = 0
-for name, old, new in CONTROLLER:
+for CF, name, old, new in [(CF, *m) for m in CONTROLLER] + [(NF, *m) for m in NATIVE]:
     src = open(CF).read()
     if src.count(old) != 1:
         print(f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"); continue
     with tempfile.TemporaryDirectory() as t:
-        exe = os.path.join(t, "c"); mf = os.path.join(t, "ControllerPermission.swift")
+        exe = os.path.join(t, "c"); mf = os.path.join(t, os.path.basename(CF))
         open(mf, "w").write(src.replace(old, new, 1))
-        subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, f"ControllerPermission.swift={mf}"], capture_output=True, text=True)
+        subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, f"{os.path.basename(CF)}={mf}"], capture_output=True, text=True)
         if not os.path.exists(exe):
             print(f"{name}: did not compile"); continue
         r = subprocess.run([exe], capture_output=True, text=True, timeout=300)
@@ -94,6 +104,6 @@ for name, old, new in MUTANTS:
             print(f"{name}: caught ({failed[0][:100] if failed else f'exit {r.returncode}'})")
         else:
             print(f"{name}: NOT CAUGHT")
-total = len(MUTANTS) + len(CONTROLLER)
+total = len(MUTANTS) + len(CONTROLLER) + len(NATIVE)
 print(f"mutants caught: {caught} of {total}")
 sys.exit(0 if caught == total else 1)

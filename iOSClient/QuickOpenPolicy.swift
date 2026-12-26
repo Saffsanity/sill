@@ -202,6 +202,12 @@ enum QuickOpenPolicy {
         return next
     }
 
+    /// Whether the two differ in the windows' titles at most. A terminal's title changes for as long as it works, and no widget
+    /// shows a title, so that alone is written down only when Sill leaves or the session ends.
+    static func sameApps(_ a: Memory, _ b: Memory) -> Bool {
+        a.names == b.names && a.recent.map { [$0.app, $0.name] } == b.recent.map { [$0.app, $0.name] }
+    }
+
     /// What to remember of a pick brought to the Desktop (Bring Windows to the Desktop, on by default): there the Desktop goes
     /// on streaming, so no list ever names the window watched. A thumbnail's window; an app's window, as `window(of:)` finds
     /// it, or the app alone, without a title, when it has none yet. Nil for a window or an app the Mac does not list.

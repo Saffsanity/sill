@@ -2339,6 +2339,9 @@ final class StreamServer {
     private static func wireBytes(_ n: Int) -> Int { n + 22 * (n / 16_384 + 1) }
 
     /// Client → host messages share the same framing. Small and rare, so read them one at a time.
+    /// `"touches"`, as a kind 57 that carries fingers has it (TouchFrame).
+    private static let touchesKey = Data("\"touches\"".utf8)
+
     private func receiveLoop(_ client: Client) {
         let c = client.connection
         c.receive(minimumIncompleteLength: StreamMessage.headerLength, maximumLength: StreamMessage.headerLength) { [weak self] data, _, isComplete, error in
@@ -2377,7 +2380,7 @@ final class StreamServer {
                     } else if header.kind == .pen, let pen = Wire.decode(PenInput.self, from: payload)?.checked(),
                               PenTablet.mayLetGo(pen) {
                         self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
-                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad {
+                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad || header.kind == .touches {
                         // A revoked device's controllers: nothing more of them (PadHub lets its players go as the
                         // pairing's removal reaches it).
                         Stats.shared.bump("in.revoked")
@@ -2399,9 +2402,16 @@ final class StreamServer {
                                                     : PointerControl.movesPointer(payload: payload)
                     self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: moves)
                 }
-                // A controller's state is the person's input too: it keeps the ticks going, as kind 8 does, and moves
-                // no pointer.
-                if header.kind == .gamepad {
+                // A finger as a finger (kind 57) moves the Mac's pointer to where it lands and lifts (the coordinator's
+                // pointerFollowsFinger), so its device is the one moving the pointer, as with kind 8, and is sent no kind 26
+                // meanwhile: the Mac's arrow never shows under the finger. The count kind 26's `seen` carries stays kind 8's
+                // and 45's alone, on both sides. A message that only says the device's Touch Mode moves nothing.
+                if header.kind == .touches, NativeTouchSettings.pointerFollow != .off, payload.range(of: Self.touchesKey) != nil {
+                    self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: true)
+                }
+                // A controller's state, and a finger as a finger (kind 57), are the person's input too: they keep the ticks
+                // going, as kind 8 does.
+                if header.kind == .gamepad || header.kind == .touches {
                     self.lastInputAt = Date().timeIntervalSince1970
                     if self.tickTimer == nil { self.updateTicking() }
                 }
