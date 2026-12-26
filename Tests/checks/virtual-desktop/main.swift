@@ -2507,11 +2507,11 @@ func colored(_ hdr: Bool = true, size: VDS.Size = duoWide, backing: VDS.Backing 
 }
 func isDone(_ a: Color.Action) -> Bool { if case .done = a { return true } else { return false } }
 func whyNot(_ a: Color.Action) -> Color.Failure? { if case .swap(let w, _) = a { return w } else { return nil } }
-let bigger = VDS.Size(widthPt: 1434, heightPt: 882, scale: 2)
+let otherDuo = VDS.Size(widthPt: 1434, heightPt: 882, scale: 2)
 let wayB = colored()
-check(wayB.asked == [duoWide, bigger, duoWide] && isDone(wayB.end), "ways C, D and E: the apps not told of the plain change: another size and back, then done (\(wayB))")
+check(wayB.asked == [duoWide, otherDuo, duoWide] && isDone(wayB.end), "ways C, D and E: the apps not told of the plain change: another size and back, then done (\(wayB))")
 if case .done(let ms) = wayB.end { check(ms > 900 && ms < 1_600, "...in about a second and a quarter (\(ms) ms)") }
-check(colored(false).asked == [duoWide, bigger, duoWide] && isDone(colored(false).end), "HDR to SDR the same")
+check(colored(false).asked == [duoWide, otherDuo, duoWide] && isDone(colored(false).end), "HDR to SDR the same")
 var toldK = VDS.TestKnobs(); toldK.colorTold = true
 let wayA = colored(knobs: toldK)
 check(wayA.asked == [duoWide] && isDone(wayA.end), "way A: told of the plain change: nothing more is done (\(wayA))")
@@ -2522,25 +2522,25 @@ var noK = VDS.TestKnobs(); noK.colorRefused = true
 let no = colored(knobs: noK)
 check(no.asked == [duoWide] && whyNot(no.end) == .refused, "macOS answers NO: nothing changed, and another display's turn (\(no))")
 var untoldK = VDS.TestKnobs(); untoldK.colorUntold = true
-let untold = colored(knobs: untoldK)
-check(untold.asked == [duoWide, bigger, duoWide] && whyNot(untold.end) == .notTold, "the apps never told: back at its size, then another display's turn (\(untold))")
+let neverTold = colored(knobs: untoldK)
+check(neverTold.asked == [duoWide, otherDuo, duoWide] && whyNot(neverTold.end) == .notTold, "the apps never told: back at its size, then another display's turn (\(neverTold))")
 check(isDone(colored(toldAfter: 0.8).end), "told as late as the measurement read it: done")
 check(whyNot(colored(size: duoWide, knobs: noK).end) == .refused, "refused is refused")
-check(colored(noAt: 2).asked == [duoWide, bigger] && whyNot(colored(noAt: 2).end) == .notTold, "the other size refused: it is at its own still")
-check(whyNot(colored(noAt: 3).end) == .astray(bigger), "the way back refused: said, with where it is")
+check(colored(noAt: 2).asked == [duoWide, otherDuo] && whyNot(colored(noAt: 2).end) == .notTold, "the other size refused: it is at its own still")
+check(whyNot(colored(noAt: 3).end) == .astray(otherDuo), "the way back refused: said, with where it is")
 let lost = colored(astrayAt: 2)
-check(lost.asked == [duoWide, bigger, duoWide] && whyNot(lost.end) != .refused, "it went elsewhere: home (\(lost.asked))")
+check(lost.asked == [duoWide, otherDuo, duoWide] && whyNot(lost.end) != .refused, "it went elsewhere: home (\(lost.asked))")
 check(whyNot(colored(astrayAt: 3).end) == .astray(VDS.Size(widthPt: 1000, heightPt: 700, scale: 2)), "never home: said, with where it is")
 check(whyNot(colored(astrayAt: 1).end) == .astray(VDS.Size(widthPt: 1000, heightPt: 700, scale: 2)), "elsewhere after the plain change: another display's turn")
-let small = VDS.Size(widthPt: 1100, heightPt: 560, scale: 2)
-let nowhere = colored(size: small, backing: .init(wide: 2200, high: 1120))
-check(nowhere.asked == [small] && whyNot(nowhere.end) == .notTold, "no other size to go to: the plain change alone, then another display's turn")
+let smallDuo = VDS.Size(widthPt: 1100, heightPt: 560, scale: 2)
+let nowhere = colored(size: smallDuo, backing: .init(wide: 2200, high: 1120))
+check(nowhere.asked == [smallDuo] && whyNot(nowhere.end) == .notTold, "no other size to go to: the plain change alone, then another display's turn")
 // An app slower than Sill sees the other size too: it stays at least `stay` there.
-var dwell = Color(size: duoWide, other: bigger, hdr: true, at: 0)
+var dwell = Color(size: duoWide, other: otherDuo, hdr: true, at: 0)
 _ = dwell.applied(true, reading: duoWide, told: false, at: 0.3)
-check(dwell.saw(duoWide, told: false, at: 0.44) == .wait && dwell.saw(duoWide, told: false, at: 0.46) == .apply(bigger), "not told by 0.15 s: the other size")
-check(dwell.applied(true, reading: duoWide, told: false, at: 0.77) == .wait && dwell.saw(bigger, told: true, at: 0.8) == .wait
-      && dwell.saw(bigger, told: true, at: 0.94) == .wait && dwell.saw(bigger, told: true, at: 0.96) == .apply(duoWide), "told at the other size: 0.15 s there all the same")
+check(dwell.saw(duoWide, told: false, at: 0.44) == .wait && dwell.saw(duoWide, told: false, at: 0.46) == .apply(otherDuo), "not told by 0.15 s: the other size")
+check(dwell.applied(true, reading: duoWide, told: false, at: 0.77) == .wait && dwell.saw(otherDuo, told: true, at: 0.8) == .wait
+      && dwell.saw(otherDuo, told: true, at: 0.94) == .wait && dwell.saw(otherDuo, told: true, at: 0.96) == .apply(duoWide), "told at the other size: 0.15 s there all the same")
 check(dwell.applied(true, reading: duoWide, told: true, at: 1.27) == .done(ms: 1270) && dwell.saw(duoWide, told: true, at: 2) == .wait
       && dwell.applied(true, reading: duoWide, told: true, at: 2) == .wait, "back, and told: done, and nothing after")
 check(dwell.doneLine(id: 184, ms: 1390, held: true)
@@ -2550,7 +2550,7 @@ check(wayA.m.doneLine(id: nil, ms: 5, held: false).hasSuffix("(TEST ONLY: said.)
       && colored(false).m.doneLine(id: nil, ms: 5, held: false).contains("it is an SDR display now, in place in 5 ms."), "...a test host's, no picture held, and to SDR")
 check(no.m.failedLine(.refused, ms: 3) == "Virtual Desktop: Color could not be changed in place (applySettings: answered NO, after 3 ms): from now on another display takes its place. (1402×850 NO at +3 ms)", "refused: its line")
 check(no.m.failedLine(.astray(nil), ms: 3).contains("(the display did not come back to its size, but reads none, after 3 ms)")
-      && no.m.failedLine(.astray(bigger), ms: 3).contains("but reads 1434×882, after") && no.m.failedLine(.notTold, ms: 3).contains("(it changed, but macOS did not tell the apps that were open, after 3 ms)"), "the others'")
+      && no.m.failedLine(.astray(otherDuo), ms: 3).contains("but reads 1434×882, after") && no.m.failedLine(.notTold, ms: 3).contains("(it changed, but macOS did not tell the apps that were open, after 3 ms)"), "the others'")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-refused"], on: true).knobs.colorRefused
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-untold"], on: true).knobs.colorUntold
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-told"], on: true).knobs.colorTold, "the test host's words for it")

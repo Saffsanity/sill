@@ -7348,7 +7348,8 @@ package final class StreamCoordinator {
         if held { owed = source; await capture.stop(); await syntheticCapture.stop() }
         if inPlace {
             let made = old.map { VirtualDesktopSize.Size(widthPt: $0.madeSize.width, heightPt: $0.madeSize.height, scale: $0.scale) } ?? testVirtualDisplay?.made ?? size
-            let other = virtualDesktopNow.flatMap { VirtualDesktopColor.other(than: size, made: made, backing: $0.backing) }
+            let backing = old.map { VirtualDesktopSize.Backing(wide: $0.backing.wide, high: $0.backing.high) } ?? testVirtualDisplay?.backing
+            let other = backing.flatMap { VirtualDesktopColor.other(than: size, made: made, backing: $0) }
             var machine = VirtualDesktopColor(size: size, other: other, hdr: hdr, at: CFAbsoluteTimeGetCurrent())
             let outcome = await driveColor(&machine, on: old)
             // Gone meanwhile (macOS removed it, switched off, Quit): its own line said so.
