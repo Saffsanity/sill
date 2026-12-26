@@ -314,6 +314,10 @@ struct StreamScreen: View {
     /// The keyboard comes back when the tour ends: it was up when the tour came, or when the
     /// Settings panel that started it opened.
     @State private var tourKeyboardAfter = false
+    /// Set Up Sill Again (Settings › About and Help): the first-time setup over the stream, which takes no touch meanwhile, and
+    /// whether the keyboard was up before Settings opened, for Settings' own way back after it.
+    @State private var setupAgain = false
+    @State private var setupKeyboardAfter = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     /// The Duo's hinge (iOS 27.1, DuoPostureReader): with the fold, the book and laptop poses.
     @Environment(\.duoEnvironment) private var duoEnvironment
@@ -531,9 +535,9 @@ struct StreamScreen: View {
                 .animation(reduceMotion ? nil : chromeMotion, value: pillShows)
                 // Under the pairing overlay, the tour and Settings nothing takes a touch: not the bar, and
                 // not the stream's UIKit input view (nor, so, the Pencil, a hover or a key).
-                .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
+                .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen && !setupAgain)
                 // Under Settings, which covers all of it, nothing for VoiceOver either (the pane is modal too).
-                .modifier(HiddenUnderSettings(hidden: settingsOpen))
+                .modifier(HiddenUnderSettings(hidden: settingsOpen || setupAgain))
                 // The pointer sprite follows the layout and touch mode: the trackpad's arrow shows in
                 // the laptop layout (unless full screen hides the trackpad) or when Trackpad mode is chosen
                 // (#178), and a rotation or mode change re-renders it at once; the Mac's arrow stays.
@@ -551,7 +555,7 @@ struct StreamScreen: View {
                 // device or pose.
                 if duoEnvironment.hinge == .closed {
                     let ends = cornerEnds(geo, hidden: hidden, cover: cover, largerKeyboard: largerKeyboard)
-                    CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen,
+                    CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen && !setupAgain,
                                       bottom: ends.bottom, freeTo: ends.freeTo, fullScreen: hidden)
                 }
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
@@ -648,7 +652,7 @@ struct StreamScreen: View {
                 // 16 pt from the edge, in the home indicator's 34).
                 if settingsOpen {
                     HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
-                                      takeTour: takeTour, whatsNew: showWhatsNew, fullScreen: fullScreenRow, bottomInset: insets.bottom,
+                                      takeTour: takeTour, whatsNew: showWhatsNew, setUpAgain: setUpAgain, fullScreen: fullScreenRow, bottomInset: insets.bottom,
                                       startRow: settingsRow)
                         .transition(settingsTransition(height: geo.size.height, topInset: insets.top))
                         .zIndex(1)
@@ -674,6 +678,7 @@ struct StreamScreen: View {
                         .onChange(of: Self.tourRowsLine(run, copy, features), initial: true) { _, line in print(line) }
                         #endif
                 }
+                setupLayer
                 // A sibling in the same stack, not an `.overlay`: over the stream's UIKit input
                 // view, only a sibling drawn after it received the touches (measured on the
                 // simulator: an overlay's buttons were drawn but never tapped).
@@ -934,7 +939,7 @@ struct StreamScreen: View {
 
     /// Nothing open over the stream: the Settings panel (which has the callout), the drawer, the
     /// pairing overlay, the first-run tour (its dim and card; VoiceOver is on its card meanwhile).
-    private var linkLineAllowed: Bool { !settingsOpen && !drawerOpen && !overlayShown && !tourOnScreen }
+    private var linkLineAllowed: Bool { !settingsOpen && !drawerOpen && !overlayShown && !tourOnScreen && !setupAgain }
 
     /// The clipboard's chip shows where the link's line may, and not over a thumbnail's lights or the
     /// Aa ruler either (the Settings panel has its own Paste), nor while the files' chip shows in its place.
@@ -1486,7 +1491,7 @@ struct StreamScreen: View {
         var takers: Set<HardwareKeyboardPolicy.Taker> = []
         if settingsOpen { takers.insert(.settings) }
         if overlayShown { takers.insert(.pairing) }
-        if tour != nil { takers.insert(.tour) }
+        if tour != nil || setupAgain { takers.insert(.tour) }
         if drawerOpen { takers.insert(.drawer) }
         if menusOpen { takers.insert(.menus) }
         return takers
@@ -1519,6 +1524,8 @@ struct StreamScreen: View {
 
     private func putAwayForOverlay() {
         closeSettings(.overlay)
+        // A link from outside, or a tour, ends the setup as Not Now does.
+        if setupAgain { showSetup(false) }
         withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
         windowMenu = nil
         scaleOpen = false
@@ -1679,7 +1686,7 @@ struct StreamScreen: View {
     private var fullScreenSituation: FullScreenPolicy.Situation {
         FullScreenPolicy.Situation(coversScreen: coversScreen,
                                    streaming: client.active != .none,
-                                   somethingOpen: settingsOpen || drawerOpen || menusOpen || windowMenu != nil || scaleOpen,
+                                   somethingOpen: settingsOpen || setupAgain || drawerOpen || menusOpen || windowMenu != nil || scaleOpen,
                                    tour: tour != nil,
                                    pairing: overlayShown,
                                    linkLine: linkReportLine != nil,
@@ -2154,8 +2161,8 @@ struct StreamScreen: View {
                               standing: TouchPadRoom.standing(screen, touchPadLayout(screen, aspect: hidden ? shownAspect ?? aspect : aspect),
                                                               side: TouchPadDebug.side),
                               waiting: client.controllersWaiting, onState: { [client] in client.gamepads.touch($0) })
-                    .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
-                    .modifier(HiddenUnderSettings(hidden: settingsOpen))
+                    .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen && !setupAgain)
+                    .modifier(HiddenUnderSettings(hidden: settingsOpen || setupAgain))
             }
         }
         // The Duo open flat, upright: the trackpad begins under the picture's own shape, and a Virtual Desktop takes
@@ -2213,6 +2220,7 @@ struct StreamScreen: View {
     private var tourBusy: String? {
         if drawerOpen { return "the Apps list was open" }
         if settingsOpen { return "Settings was open" }
+        if setupAgain { return "the setup was open" }
         if windowMenu != nil { return "a window's lights were open" }
         if scaleOpen { return "the Aa ruler was open" }
         // The person's own keyboard: a hardware keyboard's hold is not theirs, so a person with a
@@ -2495,6 +2503,37 @@ struct StreamScreen: View {
         }
     }
 
+    /// Settings › Set Up Sill Again: as Take the Tour, the first-time setup's questions, each on what is so now (SetupPolicy).
+    private func setUpAgain() {
+        let keyboard = keyboardBeforeSettings
+        closeSettings(.tour)
+        afterSettings(.tour) {
+            setupKeyboardAfter = keyboard
+            showSetup(true)
+        }
+    }
+
+    /// Nothing reaches the Mac as input while it shows, as while a tour's card does.
+    private func showSetup(_ on: Bool) {
+        withAnimation(.easeOut(duration: 0.25)) { setupAgain = on }
+        client.inputPaused = on || tourCard != nil
+    }
+
+    /// The setup over the stream, behind an AnyView: this screen's type is large enough as it is.
+    @ViewBuilder private var setupLayer: some View {
+        if setupAgain, !overlayShown {
+            AnyView(SetupScreen(client: client, again: true) { _ in setupOver() })
+                .transition(.opacity.lettingGo)
+        }
+    }
+
+    /// Done, or Not Now on the last page: back in Settings, where it was opened from.
+    private func setupOver() {
+        showSetup(false)
+        openSettings(at: .tour)
+        keyboardBeforeSettings = setupKeyboardAfter
+    }
+
     /// What's New's Open Settings: its card is passed, as by Done, and Settings opens, the keyboard put back
     /// at its Done when it was up before the tour.
     private func tourOpenSettings() {
@@ -2512,7 +2551,7 @@ struct StreamScreen: View {
     /// pairing overlay), or the tour went or was put aside under that overlay.
     private func tourCardChanged(_ card: TourTopic?) {
         // Nothing reaches the Mac as input while a card shows (StreamClient.inputPaused).
-        client.inputPaused = card != nil
+        client.inputPaused = card != nil || setupAgain
         guard let run = tour else { return }
         if card != nil {
             let since = pictureAt.map { String(format: ", %.2f s after the picture", ProcessInfo.processInfo.systemUptime - $0) } ?? ""

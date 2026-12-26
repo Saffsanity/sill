@@ -26,6 +26,8 @@ struct CameraCornerLayer: View {
     var freeTo: CGFloat? = nil
     /// Full Screen: nothing is drawn round the camera and a swipe there changes nothing (CameraCorner.placement).
     var fullScreen = false
+    /// The first-time setup's page (SetupScreen): this style, whatever is stored, over that page's own colour, taking no swipe.
+    var preview: CameraCorner.Style? = nil
 
     @Environment(\.duoEnvironment) private var duoEnvironment
     @Environment(\.scenePhase) private var scenePhase
@@ -55,7 +57,7 @@ struct CameraCornerLayer: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                let style = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
+                let style = preview ?? CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
                 if style != .none {
                     corner(style, place)
                         .frame(width: place.area.width, height: place.area.height)
@@ -117,7 +119,7 @@ struct CameraCornerLayer: View {
         let animates = CameraCorner.animates(style, front: front && scenePhase == .active, reduceMotion: reduceMotion,
                                              lowPower: lowPower)
         ZStack(alignment: .topLeading) {
-            Color.black
+            if preview == nil { Color.black }
             // Upright nothing under iOS's pill: every shape lies outside its outline (CameraCorner's halo rules, checked),
             // so no mask is needed (a mask costs a pass of its own every frame).
             if style == .macBattery, let battery, let percent = battery.percent {

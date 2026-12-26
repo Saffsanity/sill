@@ -6,6 +6,8 @@ struct SillApp: App {
     @UIApplicationDelegateAdaptor(SillAppDelegate.self) var appDelegate
 
     init() {
+        // Whether this is a new person's device, for the first-time setup: before anything of Sill's is stored (SetupPolicy).
+        _ = SetupMemory.shared
         // Share Camera starts off at every launch: the camera runs only after the person turned it on since Sill
         // launched (StreamClient+Camera; the 2026-11-18 overview's decision 4).
         StreamClient.resetShareCameraAtLaunch()

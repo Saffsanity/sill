@@ -1,0 +1,122 @@
+import CoreGraphics
+
+/// Where the first-time setup's page goes on each screen (SetupPolicy; the mockup of 2026-12-26), measured from the screen's own
+/// top-leading corner, its safe area counted in (`safe`), so right to left mirrors it. Pure, checked by Tests/checks/setup.
+struct SetupLayout: Equatable {
+    enum Kind: String, CaseIterable, Equatable {
+        /// An iPhone held upright, and any narrow window: the picture takes the room the words leave.
+        case phone
+        /// The iPhone Duo's cover upright: the same, clear of the camera's column at the top.
+        case cover
+        /// Wider than tall: the picture on the left page, the question on the right one, round the open Duo's fold.
+        case book
+        /// Upright and wide: the picture over the middle, the question under it (the laptop pose's fold is the middle).
+        case tall
+        /// An iPhone on its side, and the Duo's cover: two columns, the choices' names alone.
+        case side
+    }
+
+    struct Safe: Equatable {
+        var top: CGFloat = 0, leading: CGFloat = 0, bottom: CGFloat = 0, trailing: CGFloat = 0
+    }
+
+    let size: CGSize
+    let kind: Kind
+    /// Back and the progress mark.
+    let top: CGRect
+    /// The picture's own page; nil where it shares the column (`phone`, `cover`).
+    let picture: CGRect?
+    /// The question, the choices and the buttons; the picture over them where it shares it.
+    let column: CGRect
+    /// What the picture keeps from the column's two sides (the cover: the camera's column).
+    var pictureLeading: CGFloat = 0
+    var pictureTrailing: CGFloat = 0
+    /// How far down the column the words start at the least (the cover: under the pill iOS draws).
+    var wordsFrom: CGFloat = 0
+    /// Not Now beside the large button, not under it.
+    let beside: Bool
+    /// A short screen: tighter.
+    let short: Bool
+
+    static let narrow: CGFloat = 600
+    static let low: CGFloat = 560
+    static let shortUnder: CGFloat = 760
+    /// The row of Back and the progress mark, and what follows it.
+    static let topHeight: CGFloat = 44
+    /// The camera's pill on the cover ends here (measured: 163), and what its column takes of the picture.
+    static let pillEnd: CGFloat = 170
+    /// The picture is left out rather than smaller than this.
+    static let leastPicture: CGFloat = 72
+
+    /// `fold`: what the Duo's fold takes of the screen, in the way or not; nil without one.
+    init(size: CGSize, safe: Safe, pose: DuoPosture.Pose = .unknown, fold: CGRect? = nil) {
+        self.size = size
+        let w = size.width, h = size.height
+        switch pose {
+        case .closedUpright: kind = .cover
+        case .closedSide: kind = .side
+        case .book, .flatLandscape: kind = .book
+        case .laptop, .flatPortrait: kind = .tall
+        case .unknown:
+            if w > h { kind = w < Self.low ? .phone : h < Self.low ? .side : .book } else { kind = w < Self.narrow ? .phone : .tall }
+        }
+        short = (kind == .phone || kind == .cover) && h < Self.shortUnder
+        beside = short || kind == .tall || kind == .side
+        switch kind {
+        case .phone, .cover:
+            let cover = kind == .cover
+            let y = max(cover ? 20 : 12, safe.top), left = cover ? 24 : max(24, safe.leading + 8), right = cover ? 24 : max(24, safe.trailing + 8)
+            let bottom = cover ? 22 : safe.bottom > 0 ? max(14, safe.bottom - 4) : 20
+            // The camera's column is at one side: the row and the picture keep out of it.
+            let atLeading = cover && safe.leading > safe.trailing
+            let column84 = cover ? max(safe.leading, safe.trailing) : 0
+            top = CGRect(x: 14 + (atLeading ? column84 : 0), y: y, width: w - 28 - column84, height: Self.topHeight)
+            picture = nil
+            column = CGRect(x: left, y: y + 46, width: max(0, w - left - right), height: max(0, h - y - 46 - bottom))
+            if cover {
+                pictureLeading = atLeading ? 74 : 0
+                pictureTrailing = atLeading ? 0 : 74
+                wordsFrom = max(0, Self.pillEnd + 6 - column.minY)
+            }
+        case .book:
+            let middle = fold.map(\.midX) ?? w / 2, y = max(24, safe.top)
+            top = CGRect(x: middle + 22, y: y, width: w - max(42, safe.trailing + 8) - middle - 22, height: Self.topHeight)
+            let left = max(46, safe.leading + 8)
+            picture = CGRect(x: left, y: max(46, safe.top + 8), width: middle - 26 - left, height: h - max(46, safe.top + 8) - 46)
+            column = CGRect(x: middle + 30, y: y + 54, width: w - max(50, safe.trailing + 8) - middle - 30, height: h - y - 54 - 30)
+        case .side:
+            let middle = w / 2, y = max(10, safe.top), left = max(64, safe.leading + 4), right = max(60, safe.trailing + 8)
+            top = CGRect(x: middle + 12, y: y, width: w - max(54, safe.trailing + 2) - middle - 12, height: Self.topHeight)
+            picture = CGRect(x: left, y: 20, width: middle - 10 - left, height: h - 40)
+            column = CGRect(x: middle + 20, y: y + 46, width: w - right - middle - 20, height: h - y - 46 - 16)
+        case .tall:
+            let middle = fold.map(\.midY) ?? h / 2, y = max(24, safe.top)
+            top = CGRect(x: 14, y: y, width: w - 28, height: Self.topHeight)
+            picture = CGRect(x: 48, y: y + 56, width: w - 96, height: middle - 24 - y - 56)
+            let left = max(48, w / 2 - 280)
+            column = CGRect(x: left, y: middle + 28, width: w - 2 * left, height: h - middle - 28 - 34)
+        }
+    }
+
+    // MARK: Sizes
+
+    var titleSize: CGFloat {
+        switch kind {
+        case .phone, .cover: return short ? 30 : 34
+        case .book: return 38
+        case .tall: return 36
+        case .side: return 25
+        }
+    }
+    /// The large button's height, and Not Now's beside it.
+    var buttonHeight: CGFloat { kind == .side ? 44 : 54 }
+    /// A choice's sentence under its name; else its name alone (the line under the choices says more).
+    var sentences: Bool { kind != .side }
+
+    /// How tall the picture is in the column it shares, `room` tall, over words `words` tall: what they leave it, or none
+    /// where that is under `leastPicture` (Larger Text), the page then scrolling under the buttons.
+    static func pictureHeight(room: CGFloat, words: CGFloat) -> CGFloat {
+        let left = room - words
+        return left >= leastPicture ? left : 0
+    }
+}

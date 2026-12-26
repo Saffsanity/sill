@@ -23,6 +23,8 @@ RULES = [
     ("a style's animation outside its pace", "CameraCornerView.swift", 'run(turn, duration: CameraCorner.rayTurn, offset: 0, on: wheel, "turn")', 'wheel.add(turn, forKey: "turn")'),
     ("a style's pace never changed", "CameraCornerView.swift", "            next.preferredFrameRateRange = Self.range(now)\n", ""),
     ("a style that starts again as its pace changes", "CameraCornerView.swift", "        animation.beginTime = epoch\n", ""),
+    ("the setup's pictures at iOS's 60", "SetupPicture.swift", "        animation.preferredFrameRateRange = ScreenPace.full\n        layer.add(animation, forKey: key)", "        layer.add(animation, forKey: key)"),
+    ("the setup's pictures without end", "SetupPicture.swift", "animation.repeatCount = Float(max(1, times))", "animation.repeatCount = .infinity"),
     ("the wave at iOS's 60", "MicrophoneMeterView.swift", "                slide.preferredFrameRateRange = ScreenPace.range()\n", ""),
     ("a layer moved by Core Animation of itself", "TouchPadView.swift", "        CATransaction.setDisableActions(true)\n", ""),
     ("a display link of its own", "UnlockChip.swift", "import SwiftUI\n", "import SwiftUI\nlet link = CADisplayLink(target: Ticker(), selector: #selector(Ticker.tick))\n"),

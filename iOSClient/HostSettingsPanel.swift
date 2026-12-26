@@ -67,6 +67,8 @@ struct HostSettingsPanel: View {
     var takeTour: () -> Void = {}
     /// What's New: the same, with What's New's one card (TourPolicy.whatsNewRun).
     var whatsNew: () -> Void = {}
+    /// Set Up Sill Again (SetupPolicy): the same, with the first-time setup's questions, each on what is so now.
+    var setUpAgain: () -> Void = {}
     /// Full Screen in This iPad (docs/full-screen-plan.md): the stream screen puts the panel away and hides
     /// its controls; nil where the panel shows no such row.
     var fullScreen: FullScreenRow? = nil
@@ -1270,6 +1272,7 @@ struct HostSettingsPanel: View {
         h.fullScreen = fullScreen != nil
         h.appIcon = AppIconPicker.offered
         h.duo = duoEnvironment.hinge != .unknown
+        h.setup = !Self.onAMac
         return h
     }
 
@@ -1508,15 +1511,19 @@ struct HostSettingsPanel: View {
     /// The last group: this device's, not the Mac's, so after everything about the Mac, and there
     /// whatever the Mac is (while settings load, and for a Mac without them). It sends nothing. It
     /// comes after This iPad's gestures and Pencil, under their footnote, so it needs no space of its own above
-    /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), one
-    /// footnote for both.
+    /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), then
+    /// Set Up Sill Again (Noah, 2026-12-26: "next to the tour button and the what's new button"), one footnote for all.
     @ViewBuilder private var tour: some View {
         Rows {
             tourButton(TourPolicy.takeTourTitle, hint: TourPolicy.takeTourHint(device: device), action: takeTour)
             RowDivider()
             tourButton(TourPolicy.whatsNewTitle, hint: TourPolicy.whatsNewHint, action: whatsNew)
+            if !Self.onAMac {
+                RowDivider()
+                tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)
+            }
         }
-        Footnote(text: TourPolicy.takeTourFootnote(device: device))
+        Footnote(text: !Self.onAMac ? SetupCopy.settingsFootnote(device: device) : TourPolicy.takeTourFootnote(device: device))
     }
 
     #if DEBUG

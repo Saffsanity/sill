@@ -1981,9 +1981,10 @@ final class StreamClient: ObservableObject {
     }
 
     /// Starts the network browser, once; from then on it is only made again (`rebuildBrowser`). The
-    /// nearby one follows the policy (`updateDiscovery`).
+    /// nearby one follows the policy (`updateDiscovery`). Not while a new person's setup holds it (SetupMemory): the first
+    /// browser is what makes iOS ask for the local network. ContentView calls again as the setup lets go.
     func startBrowsing() {
-        guard !browsing else { return }
+        guard !browsing, !SetupMemory.shared.holdsSearch else { return }
         browsing = true
         searchingSince = ProcessInfo.processInfo.systemUptime
         startPathMonitor()

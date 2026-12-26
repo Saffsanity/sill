@@ -98,14 +98,18 @@ rule(not re.search(r"withAnimation|\.animation\(|phaseAnimator", files.get("Than
 places = found(r"\bUIView\.(?:animate|transition|perform)\b|\bUIViewPropertyAnimator\b|\bUIDynamicAnimator\b|animated:\s*true")
 rule(not places, "nothing is animated by UIKit's hand", f"{said(places)}: animate it with SwiftUI, or tell Moves.moved() as it moves")
 only(r"\bCA(?:Basic|Keyframe|Spring)Animation\(|\bCATransition\(|\bCAAnimationGroup\(|\bCAEmitterLayer\(|\bCAReplicatorLayer\(",
-     {"CameraCornerView.swift": 11, "MicrophoneMeterView.swift": 2},
-     "Core Animation's animations are the camera's styles' and the microphone's level's", "give it preferredFrameRateRange = ScreenPace.range(), then count it here")
+     {"CameraCornerView.swift": 11, "MicrophoneMeterView.swift": 2, "SetupPicture.swift": 2},
+     "Core Animation's animations are the camera's styles', the microphone's level's and the first-time setup's", "give it preferredFrameRateRange = ScreenPace.range(), then count it here")
 corner, meter = files.get("CameraCornerView.swift", ""), files.get("MicrophoneMeterView.swift", "")
 rule(len(re.findall(r"\.add\(", corner)) == 2 and "animation.preferredFrameRateRange = Self.range(pace)\n        layer.add(animation, forKey: key)" in corner
      and "next.preferredFrameRateRange = Self.range(now)" in corner, "each of the styles' animations runs at the pace, and changes with it",
      "CameraCornerView.swift: add an animation with run(_:duration:offset:on:_:) alone")
 rule("animation.beginTime = epoch" in corner and "ScreenPace.changed" in corner, "a style stays where it is as its pace changes", "CameraCornerView.swift: beginTime = epoch")
 rule(meter.count("preferredFrameRateRange = ScreenPace.range()") == 2, "the microphone's level goes along with the screen", "MicrophoneMeterView.swift")
+setup = files.get("SetupPicture.swift", "")
+rule(len(re.findall(r"\.add\(", setup)) == 2 and setup.count("animation.preferredFrameRateRange = ScreenPace.full\n        layer.add(animation, forKey: key)") == 2
+     and "animation.repeatCount = Float(max(1, times))" in setup and "infinity" not in setup and "isRemovedOnCompletion" not in setup,
+     "the setup's pictures and lights move at the screen's full rate, and come to an end", "SetupPicture.swift: move(_:_:_:_:) and ease(_:_:from:to:_:) alone")
 implicit = {}
 for name, text in files.items():
     begun, still = len(re.findall(r"CATransaction\.begin\(\)", text)), len(re.findall(r"CATransaction\.setDisableActions\((?:true|seconds <= 0)\)", text))
