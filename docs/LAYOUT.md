@@ -1712,7 +1712,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pick, a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
   read asleep, a lock between tries (they go on) and another user on the screen (they end);
-  a verdict per rule.
+  a verdict per rule. `Scripts/capture-check/macos.py` (docs/steps/2026-12-26-log-readers.md; its README.md) reads
+  macOS's own log and Sill's afterwards and lists each start and stop the capture service was asked for, and what stood
+  still; `Scripts/keyboard-check/macos.py` the same for the app in front, the text cursor, the keys (counted) and what Sill
+  told a device, on one clock with the device's record. Both on `Scripts/maclog.py`; `Tests/checks/mac-log`.
   `Scripts/direct-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-23-direct-off.md) runs three synthetic test
   hosts on loopback, with no Bonjour service, so never AWDL: Direct Wireless resting under a device, offered again
   after it, left alone under a direct one, and silent while off; `Scripts/direct-check/hop.py` measures this Mac's own
