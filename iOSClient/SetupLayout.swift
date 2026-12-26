@@ -10,7 +10,8 @@ struct SetupLayout: Equatable {
         case cover
         /// Wider than tall: the picture on the left page, the question on the right one, round the open Duo's fold.
         case book
-        /// Upright and wide: the picture over the middle, the question under it (the laptop pose's fold is the middle).
+        /// Upright and wide: the picture over the middle, the question under it. In the laptop pose the fold is the middle and nothing
+        /// crosses it; flat, a longer question starts higher and the picture gives way (`split`).
         case tall
         /// An iPhone on its side, and the Duo's cover: two columns, the choices' names alone.
         case side
@@ -26,7 +27,7 @@ struct SetupLayout: Equatable {
     let device: SetupDevice
     /// Back and the progress mark.
     let top: CGRect
-    /// The picture's own page; nil where it shares the column (`phone`, `cover`).
+    /// The picture's own page; nil where it shares the column (`phone`, `cover`, `tall` flat).
     let picture: CGRect?
     /// The question, the choices and the buttons; the picture over them where it shares it.
     let column: CGRect
@@ -35,6 +36,10 @@ struct SetupLayout: Equatable {
     var pictureTrailing: CGFloat = 0
     /// How far down the column the words start at the least (the cover: under the pill iOS draws).
     var wordsFrom: CGFloat = 0
+    /// Flat and `tall`: where in the column the question's half begins, which it keeps to while it fits there, in its middle; and how
+    /// far the picture reaches past the column's sides.
+    var split: CGFloat? = nil
+    var pictureOver: CGFloat = 0
     /// Not Now beside the large button, not under it.
     let beside: Bool
     /// A short screen: tighter.
@@ -94,11 +99,17 @@ struct SetupLayout: Equatable {
             picture = CGRect(x: left, y: 20, width: middle - 10 - left, height: h - 40)
             column = CGRect(x: middle + 20, y: y + 46, width: w - right - middle - 20, height: h - y - 46 - 16)
         case .tall:
-            let middle = fold.map(\.midY) ?? h / 2, y = max(24, safe.top)
+            let middle = fold.map(\.midY) ?? h / 2, y = max(24, safe.top), left = max(48, w / 2 - 280)
             top = CGRect(x: 14, y: y, width: w - 28, height: Self.topHeight)
-            picture = CGRect(x: 48, y: y + 56, width: w - 96, height: middle - 24 - y - 56)
-            let left = max(48, w / 2 - 280)
-            column = CGRect(x: left, y: middle + 28, width: w - 2 * left, height: h - middle - 28 - 34)
+            if pose == .laptop {
+                picture = CGRect(x: 48, y: y + 56, width: w - 96, height: middle - 24 - y - 56)
+                column = CGRect(x: left, y: middle + 28, width: w - 2 * left, height: h - middle - 28 - 34)
+            } else {
+                picture = nil
+                column = CGRect(x: left, y: y + 56, width: w - 2 * left, height: h - y - 56 - 34)
+                split = middle + 28 - column.minY
+                pictureOver = left - 48
+            }
         }
     }
 
@@ -131,5 +142,32 @@ struct SetupLayout: Equatable {
     static func pictureHeight(room: CGFloat, words: CGFloat) -> CGFloat {
         let left = room - words
         return left >= leastPicture ? left : 0
+    }
+
+    /// Between the picture and the words where they part at the middle.
+    static let splitGap: CGFloat = 52
+    /// Where the picture ends and the words begin in a column `room` tall they share, the words `words` tall: with a `split` in the
+    /// middle of their half while they fit it, the picture filling its own; else as low as they go, the picture what is above them.
+    static func parts(room: CGFloat, words: CGFloat, split: CGFloat?) -> (picture: CGFloat, words: CGFloat) {
+        guard let split else { let p = pictureHeight(room: room, words: words); return (p, p) }
+        if words <= room - split { return (max(0, split - splitGap), split + (room - split - words) / 2) }
+        let y = max(0, room - words), picture = y - splitGap / 2
+        return (picture >= leastPicture ? picture : 0, y)
+    }
+
+    // MARK: Without scrolling
+
+    /// How much a page says at once, the first that fits its room (Noah, 2026-12-26: nobody "should … have to scroll"): as drawn; the same
+    /// in smaller steps; the choices' names, the picked one's sentence in the line under them; that line gone. With text larger
+    /// than standard a page keeps its sentences and scrolls instead (`scrolls`).
+    enum Fit: CaseIterable {
+        case full, snug, brief, least
+        static let scrolls: [Fit] = [.full, .snug]
+        /// The title's part of its size.
+        var title: CGFloat { self == .full ? 1 : self == .least ? 0.72 : 0.84 }
+        var tight: Bool { self != .full }
+        /// Each choice's sentence under its name.
+        var sentences: Bool { self == .full || self == .snug }
+        var note: Bool { self != .least }
     }
 }
