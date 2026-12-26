@@ -226,8 +226,20 @@ extension StreamClient {
     }
 
     #if DEBUG
-    /// `-SillQuickOpen <Mac ID>|first,desktop|virtual|last|app:<bundle ID>`: a quick launch at launch, without a widget.
+    /// `-SillQuickOpen <Mac ID>|first,desktop|virtual|last|app:<bundle ID>`: a quick launch at launch, without a widget. With
+    /// `-SillQuickOpenAgain 1` it waits for the word `notifyutil -p me.saffer.sill.quickopen` inside the simulator instead, each
+    /// time: a tap while Sill runs, on whatever it shows then (`simctl openurl` stops at iOS's own question).
     func quickOpenFromLaunchArgument() {
+        guard UserDefaults.standard.bool(forKey: "SillQuickOpenAgain") else { quickOpenAsArgument(); return }
+        Self.quickOpenAgain = { [weak self] in self?.quickOpenAsArgument() }
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { StreamClient.quickOpenAgain?() }
+        }, "me.saffer.sill.quickopen" as CFString, nil, .deliverImmediately)
+    }
+
+    private static var quickOpenAgain: (() -> Void)?
+
+    private func quickOpenAsArgument() {
         guard let raw = UserDefaults.standard.string(forKey: "SillQuickOpen") else { return }
         let parts = raw.split(separator: ",", maxSplits: 1).map(String.init)
         guard parts.count == 2, let macID = parts[0] == "first" ? savedMacs.first?.macID : parts[0] else { return }
