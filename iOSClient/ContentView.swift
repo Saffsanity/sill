@@ -62,6 +62,7 @@ struct ContentView: View {
             client.startRemote()                 // saved Macs without a key are cleared; DEBUG pairing arguments
             #if DEBUG
             client.connectFromLaunchArgument()   // -SillConnect host:port, for the off-Bonjour test hosts
+            client.quickOpenFromLaunchArgument() // -SillQuickOpen <Mac ID>|first,<what>
             Self.orientFromLaunchArgument()      // -SillOrientation landscape|portrait
             #endif
         }

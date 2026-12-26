@@ -87,9 +87,11 @@ enum SillDocuments {
     #endif
 
     /// Where files from a Mac are written until whole and checked (DeviceInbox).
-    static var incoming: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    static var incoming: URL { support.appendingPathComponent("Sill/Incoming", isDirectory: true) }
+
+    /// The app's own folder for what it keeps, which the Files app never shows.
+    static var support: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Application Support", isDirectory: true)
-        return support.appendingPathComponent("Sill/Incoming", isDirectory: true)
     }
 }

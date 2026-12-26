@@ -1,0 +1,110 @@
+"""Mutants of quick launch: each changes one file in one place, in a copy, and must make the check (main.swift, or rules.py
+for the sources around it) fail. A pattern that is not in its file exactly once is an error. usage: mutants.py [--text]
+--text: only that every pattern still matches."""
+import os, shutil, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+Q, P, W = "QuickOpen.swift", "QuickOpenPolicy.swift", "StreamClient+QuickOpen.swift"
+C, R = "StreamClient.swift", "StreamClient+Remote.swift"
+MUTANTS = [
+    ("the pass not compared", Q, ", same(given, pass) else", " else"),
+    ("the pass not asked for", Q, 'let given = values.removeValue(forKey: "pass"), same(given, pass) else', 'same(values.removeValue(forKey: "pass") ?? pass, pass) else'),
+    ("a short pass is one", Q, "guard let pass, isPass(pass), let given", "guard let pass, let given"),
+    ("same looks at the length alone", Q, "$0 | ($1.0 ^ $1.1) } == 0", "$0 | ($1.0 ^ $1.0) } == 0"),
+    ("same keeps the last byte alone", Q, "$0 | ($1.0 ^ $1.1) }", "0 & $0 | ($1.0 ^ $1.1) }"),
+    ("lengths not compared", Q, "        guard x.count == y.count else { return false }\n", ""),
+    ("a part may stand twice", Q, "guard let value = item.value, values.updateValue(value, forKey: item.name) == nil else", "guard let value = item.value, values.updateValue(value, forKey: item.name) != \"\" else"),
+    ("anything more is let be", Q, "return values.isEmpty ? Request(", "return true ? Request("),
+    ("any Mac ID read", Q, 'let mac = values.removeValue(forKey: "mac"), isMacID(mac)', 'let mac = values.removeValue(forKey: "mac")'),
+    ("any app ID read", Q, 'values.removeValue(forKey: "app"), isAppID(id) else', 'values.removeValue(forKey: "app") else'),
+    ("a path let be", Q, "parts.fragment == nil, parts.path.isEmpty,", "parts.fragment == nil,"),
+    ("a fragment let be", Q, "parts.fragment == nil, ", ""),
+    ("a user let be", Q, "parts.user == nil, ", ""),
+    ("a port let be", Q, "parts.port == nil, ", ""),
+    ("an unknown target is the Desktop", Q, "        default: return nil\n        }\n        return values", "        default: target = .desktop\n        }\n        return values"),
+    ("a link for any Mac ID", Q, "guard isMacID(request.macID), isPass(pass) else", "guard isPass(pass) else"),
+    ("a Mac twice on the shelf", Q, " && seen.insert(mac.id).inserted", ""),
+    ("an app twice on the shelf", Q, " && ids.insert(app.id).inserted", ""),
+    ("no cap on Macs", Q, "out.count < macCap && ", ""),
+    ("a last Mac not on the shelf", Q, "last.flatMap { id in out.contains { $0.id == id } ? id : nil }", "last"),
+    ("what is read is trusted", Q, "return shelf(pass: read.pass, macs: read.macs, last: read.last)", "return read"),
+    ("an unusable Mac dialled", P, "guard usable, !pairing else", "guard !pairing else"),
+    ("a pairing taken away", P, "guard usable, !pairing else", "guard usable else"),
+    ("another Mac's session taken for this one's", P, "return session == macID ? .here : .leaveFirst", "return session != nil ? .here : .leaveFirst"),
+    ("the Remote row first", P, "rows.firstIndex { $0.macID == macID && !$0.remote && $0.pinned } ?? ", "rows.firstIndex { $0.macID == macID && $0.remote } ?? "),
+    ("a row dialled before its Mac's record", P, "!$0.remote && $0.pinned }", "!$0.remote }"),
+    ("never over", P, "guard !expired(pending, now: now) else { return (.none, nil) }", ""),
+    ("acts before anything streams", P, "guard pending.answers, list.showing != .nothing, !list.locked else", "guard pending.answers, !list.locked else"),
+    ("asks a session that may be gone", P, "guard pending.answers, list.showing", "guard list.showing"),
+    ("a session already there dialled again", P, "since: since, dialled: true, answers: false)", "since: since, dialled: false, answers: false)"),
+    ("a ping from before the tap believed", P, "if sent >= p.since { p.answers = true }", "p.answers = true"),
+    ("no answer believed", P, "if sent >= p.since { p.answers = true }", "if sent < p.since { p.answers = true }"),
+    ("the reconnect's session waited for too", P, "since: p.since, dialled: p.dialled)", "since: p.since, dialled: p.dialled, answers: p.answers)"),
+    ("a session's end is a dial", P, "since: p.since, dialled: p.dialled)", "since: p.since, dialled: true)"),
+    ("the time begins again with the next session", P, "since: p.since, dialled: p.dialled)", "since: p.since + 60, dialled: p.dialled)"),
+    ("a finger on the black screen ends it", P, "{ streaming && !locked }", "{ !locked }"),
+    ("typing the Mac's password ends it", P, "{ streaming && !locked }", "{ streaming }"),
+    ("acts on a locked Mac", P, "guard pending.answers, list.showing != .nothing, !list.locked else", "guard pending.answers, list.showing != .nothing else"),
+    ("a window picked again", P, "guard let last, let id = window(of: last.app, title: last.title, in: list.windows) else { return (toDesktop, nil) }\n            return (list.showing == .window(id) ? .none : .pick(id), nil)",
+     "guard let last, let id = window(of: last.app, title: last.title, in: list.windows) else { return (toDesktop, nil) }\n            return (.pick(id), nil)"),
+    ("another app's title used", P, "title: last?.app == app ? last?.title : nil", "title: last?.title"),
+    ("any app's window", P, "windows.filter { $0.app == app }", "windows.filter { $0.app == app || $0.title == title }"),
+    ("the Dock's window before an open one", P, "let open = its.filter { !$0.minimized }", "let open = its"),
+    ("no window from the Dock", P, " ?? its.first { $0.title == title } ?? its.first)?.id", ")?.id"),
+    ("a stop out of range trusted", P, "let virtual = list.virtual, (1...stops).contains(virtual) else", "let virtual = list.virtual else"),
+    ("past the Virtual Desktop", P, "        if stop == virtual { return (.none, nil) }\n", ""),
+    ("no wait for a step", P, "        if let expects = p.expects, expects != stop { return (.none, now - p.stepAt > stepLasts ? nil : p) }\n", ""),
+    ("a refused step waited for longer", P, "static let stepLasts = 6.0", "static let stepLasts = 9.0"),
+    ("steps without end", P, "        guard p.steps < stops else { return (.none, nil) }\n", ""),
+    ("back from full screen again and again", P, "            guard !p.cameBack else { return (.none, now - p.stepAt > stepLasts ? nil : p) }\n", ""),
+    ("the Desktop asked for at every list", P, "            if p.expects != nil { return (.none, now - p.stepAt > stepLasts ? nil : p) }\n", ""),
+    ("an app twice in the memory", P, "memory.recent.filter { $0.app != window.app }", "memory.recent"),
+    ("a favorite's name forgotten", P, "listed[$1] ?? memory.names[$1]", "listed[$1]"),
+    ("a favorite doubled", P, "memory.recent.filter { !favorites.contains($0.app) }.map", "memory.recent.map"),
+    ("brought: any window for one that is gone", P, "guard window == nil, let app, let name = names[app] else { return nil }", "let app = app ?? windows[0].app, name = names[app] ?? app"),
+    ("brought: an app's window without its title", P, "name: names[w.app] ?? w.app, title: w.title)", 'name: names[w.app] ?? w.app, title: "")'),
+    ("brought: an app that has a window, by its name alone", P, "let id = window ?? app.flatMap { self.window(of: $0, title: nil, in: windows) }", "let id = window"),
+    ("a title on the shelf", P, "QuickOpen.App(id: $0.app, name: $0.name)", "QuickOpen.App(id: $0.app, name: $0.title)"),
+    ("R: a link without the pass counts", W, "pass: QuickOpen.decode(data)?.pass) else", "pass: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.last?.value) else"),
+    ("R: an unpaired row dialled", W, "homeDecision(row, macID: pending.macID, tap: true) == .pinned", "homeDecision(row, macID: pending.macID, tap: true) != .waitForTap"),
+    ("R: given up at a row that cannot be dialled yet", W, "            #endif\n            return\n        }\n        let row = macs[at]", "            #endif\n            quickOpening = nil\n            return\n        }\n        let row = macs[at]"),
+    ("R: a refused Mac usable", W, "$0.revoked != true && ", ""),
+    ("R: titles readable while locked", W, "to: QuickOpenShelf.memoryFile, protection: .complete)", "to: QuickOpenShelf.memoryFile, protection: .none)"),
+    ("R: the pass in backups", W, "isExcludedFromBackup = true", "isExcludedFromBackup = false"),
+    ("R: remembers without the App Group", W, "guard QuickOpenShelf.file != nil, !savedMacsSeeded", "guard !savedMacsSeeded"),
+    ("R: a quick launch's link read as a pairing link", R, "        if QuickOpen.isLink(url) { quickOpen(link: url); return }\n", ""),
+    ("R: lost with its session", C, "        quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)", "        quickOpening = nil"),
+    ("R: the Mac's answers do not reach it", C, "                self.quickOpenHeard(sent: sent)\n", ""),
+    ("R: a session from before asked at once", W, "since: pending.since)\n", "since: pending.since)\n            quickOpenList()\n"),
+    ("R: the device's own pointer move ends it", C, "if byPerson, QuickOpenPolicy.inputEnds", "if QuickOpenPolicy.inputEnds"),
+    ("R: what is brought is not remembered", C, "        rememberBrought(window: window, app: app)\n", ""),
+    ("R: Disconnect does not end it", C, "    func disconnect() {\n        endQuickOpen()\n", "    func disconnect() {\n"),
+    ("R: a pick does not end it", C, "    func select(_ source: StreamSource) {\n        endQuickOpen()\n", "    func select(_ source: StreamSource) {\n"),
+]
+sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in (Q, P, W, C, R)}
+for name, f, old, new in MUTANTS:
+    if sources[f].count(old) != 1 or old == new:
+        sys.exit(f"error: {name}: its pattern is in {f} {sources[f].count(old)} times")
+print(f"{len(MUTANTS)} patterns match")
+if "--text" in sys.argv: sys.exit(0)
+
+def fails(name, f, old, new):
+    with tempfile.TemporaryDirectory() as t:
+        os.mkdir(os.path.join(t, "iOSClient"))
+        for g, text in sources.items():
+            open(os.path.join(t, "iOSClient", g), "w", encoding="utf-8").write(text.replace(old, new) if g == f else text)
+        if f not in (Q, P):
+            return subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True).returncode != 0
+        shutil.copy(os.path.join(HERE, "main.swift"), t)
+        built = subprocess.run(["swiftc", "-Onone", f"iOSClient/{Q}", f"iOSClient/{P}", "main.swift", "-o", "check"], cwd=t, capture_output=True, text=True)
+        if built.returncode != 0:
+            print(built.stderr[:600]); return None
+        try: return subprocess.run(["./check"], cwd=t, capture_output=True, timeout=60).returncode != 0
+        except subprocess.TimeoutExpired: return True
+caught = 0
+for m in MUTANTS:
+    r = fails(*m)
+    caught += r is True
+    print(f"{m[0]}: " + ("caught" if r else "DOES NOT COMPILE" if r is None else "SURVIVED"))
+print(f"{caught} of {len(MUTANTS)} mutants caught")
+sys.exit(0 if caught == len(MUTANTS) else 1)
