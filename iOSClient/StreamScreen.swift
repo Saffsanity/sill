@@ -1778,7 +1778,9 @@ struct StreamScreen: View {
     /// space; the layer reads over the whole window).
     private func coverDecisions(_ geo: GeometryProxy, posture: DuoPosture, insets: FullScreenPolicy.Insets, hidden: Bool,
                                 sideTop: CGFloat) -> String {
-        func n(_ v: CGFloat) -> String { v == v.rounded() ? String(Int(v)) : String(format: "%.1f", Double(v)) }
+        // Nothing kept is a null rectangle, at infinity: Int(v) ended a Debug build there as a second window opened or Sill
+        // went to the background on the Duo (2026-12-22).
+        func n(_ v: CGFloat) -> String { !v.isFinite ? "–" : v == v.rounded() ? String(Int(v)) : String(format: "%.1f", Double(v)) }
         func r(_ c: CGRect) -> String { "(\(n(c.minX)),\(n(c.minY)) \(n(c.width))×\(n(c.height)))" }
         let read = DuoPosture.occlusions(geo, duoEnvironment)
         let occlusions = coverOcclusions(geo)

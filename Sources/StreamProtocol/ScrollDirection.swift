@@ -2,7 +2,7 @@ import Foundation
 
 /// Which way a scroll on the device moves the Mac's content: Reverse Scrolling (issue #143), the
 /// device's own switch (the Settings panel's This iPad or This iPhone group, `Sill.reverseScroll`),
-/// off unless turned on and never sent to the Mac.
+/// off unless turned on. The switch itself is never sent to the Mac; a gesture it turned around says so (`reversedMark`).
 ///
 /// `InputEvent.scroll` carries the natural direction: the content follows the fingers (positive dy
 /// moves the content down, as a finger dragged down does). With the switch on, a scroll made on the
@@ -41,4 +41,10 @@ public enum ScrollDirection {
     public static func factor(_ source: Source, reversed: Bool) -> Double {
         reversed && reversible(source) ? -1 : 1
     }
+
+    /// What the gesture's and the coast's beginning say of it (`InputEvent.scrollGesture`'s `reversed`): true when
+    /// `factor` turned the deltas around, else nothing. A connected trackpad's scroll says nothing either way: iPadOS
+    /// gives an app the deltas its own Natural Scrolling made, and no word of that setting (iOS 27.1's UIKit has none), so it
+    /// is taken as on, as it is unless someone turned it off.
+    public static func reversedMark(factor: Double) -> Bool? { factor < 0 ? true : nil }
 }

@@ -514,6 +514,15 @@ enum DebugHooks {
                 }
             }
         }
+        // Accessibility's row allowed, and not allowed at each macOS's place (pane-permissions-accessibility-<state>).
+        for (state, allowed, place) in [("allowed", true, AccessibilityPlace.protectionOverride), ("macos26", false, .accessibility),
+                                        ("macos270", false, .deviceControl), ("macos273", false, .protectionOverride)] {
+            for (name, appearance) in appearances {
+                render(Form { AccessibilityRow(allowed: allowed, asked: true, place: place) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-accessibility-\(state)-\(name).png"))
+            }
+        }
         // Run 9 of PR #400 (AGENT-RULES rule 16): System Audio Recording's row in each state it shows
         // (pane-permissions-audio-<state>); the live pane shows this Mac's own.
         for (state, access) in [("allowed", DarkenPolicy.Speakers.Access.allowed), ("notasked", .notAsked), ("denied", .denied),
@@ -1050,6 +1059,14 @@ enum DebugHooks {
         var blocksAll = blocked
         blocksAll.firewall = firewallSamples.first { $0.name == "all" }?.verdict
         list.append(Sample(name: "firewall-blocks-all", snapshot: blocksAll))
+        // Devices reach this Mac and something holds their connections before Sill sees a byte (StallRun, issue #314):
+        // "Devices Can’t Finish Connecting", with the macOS firewall on, and with it off.
+        var stall = blocked
+        stall.firewall = .allows
+        stall.remote?.connectionsStall = true
+        list.append(Sample(name: "connections-stall", snapshot: stall))
+        stall.firewall = .off
+        list.append(Sample(name: "connections-stall-no-firewall", snapshot: stall))
         return list
     }
 
