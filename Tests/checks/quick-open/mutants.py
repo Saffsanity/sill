@@ -5,7 +5,7 @@ import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 Q, P, W = "QuickOpen.swift", "QuickOpenPolicy.swift", "StreamClient+QuickOpen.swift"
-C, R, S = "StreamClient.swift", "StreamClient+Remote.swift", "StreamScreen.swift"
+C, R, S, G = "StreamClient.swift", "StreamClient+Remote.swift", "StreamScreen.swift", "SettingsPager.swift"
 MUTANTS = [
     ("the pass not compared", Q, ", same(given, pass) else", " else"),
     ("the pass not asked for", Q, 'let given = values.removeValue(forKey: "pass"), same(given, pass) else', 'same(values.removeValue(forKey: "pass") ?? pass, pass) else'),
@@ -80,7 +80,7 @@ MUTANTS = [
     ("a title counts as a change", P, "a.recent.map { [$0.app, $0.name] } == b.recent.map { [$0.app, $0.name] }", "a.recent == b.recent"),
     ("R: the reconnect kept for the return goes on", W, "            reconnectAtReturn = nil\n", ""),
     ("R: Settings stays over what a tap asked for", W, "            quickOpenTaps += 1\n", ""),
-    ("R: the stream screen does not hear of a tap", S, "        .onChange(of: client.quickOpenTaps) { _, _ in quickOpenShown() }\n", ""),
+    ("R: the stream screen does not hear of a tap", G, "            .onChange(of: client.quickOpenTaps) { _, _ in quickOpened() }\n", ""),
     ("R: the shelf from one window's own list", W, "let stored = QuickOpenShelf.savedMacs,", "let stored = savedMacs,"),
     ("R: every title written", W, "guard !QuickOpenPolicy.sameApps(memory, before) else {", "guard memory != before else {"),
     ("R: a title never written", C, "        publishQuickOpenShelf()     // what was watched, its titles too\n", ""),
@@ -105,7 +105,7 @@ MUTANTS = [
     ("R: Disconnect does not end it", C, "    func disconnect() {\n        endQuickOpen()\n", "    func disconnect() {\n"),
     ("R: a pick does not end it", C, "    func select(_ source: StreamSource) {\n        endQuickOpen()\n", "    func select(_ source: StreamSource) {\n"),
 ]
-sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in (Q, P, W, C, R, S)}
+sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in (Q, P, W, C, R, S, G)}
 for name, f, old, new in MUTANTS:
     if sources[f].count(old) != 1 or old == new:
         sys.exit(f"error: {name}: its pattern is in {f} {sources[f].count(old)} times")
