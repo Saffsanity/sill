@@ -257,6 +257,8 @@ package final class StreamCoordinator {
             pointer.setGeometry(pointerGeometry(), fps: fps)   // also on a restart of the same source
             menuTargetChanged()                     // the menus' app follows the source (only for devices that asked)
             audioFollow()                           // and the sound (the same app keeps its stream)
+            nativeTouch.sourceChanged()             // fingers that were on the picture before are taken back
+            pushNativeTouch()                       // and the touchscreen follows to the display shown
         }
     }
     /// The source `select` is going to and its caller's reason (SourceChange), while it runs; nil outside it.
@@ -793,6 +795,19 @@ package final class StreamCoordinator {
     /// Devices' game controllers (kind 55, PadHub; docs/game-controller-plan.md): every state on its own queue,
     /// `sill.pad`. The main actor pushes the switch, the lock and the sessions (`pushPadContext`).
     let pads: PadHub
+    /// Native touch (kind 57, NativeTouchHub): the touchscreen made for the display shown, for a device that asks. Does nothing
+    /// unless NativeTouchPolicy.key is set (`pushNativeTouch`).
+    let nativeTouch: NativeTouchHub
+    /// What the window list says of it: nil while it is not turned on.
+    private var nativeTouchSaid: Int?
+    /// Counts landings and lifts, so a pointer move that waits for a lift (`pointerFollowsFinger`) knows it is still the last.
+    private var nativeLift = 0
+    /// The pointer's way after a touch as last said in the log (`pointerFollowsFinger`).
+    private var nativeTouchPointerSaid: NativeTouchPolicy.PointerFollow?
+    /// The lock's reading at the last push to NativeTouchHub (`pushNativeTouch`).
+    private var nativeTouchLock: LockPolicy.Reading = .unlocked
+    /// The devices with a finger down as a finger, and where a touch that may be a tap landed.
+    private var touching: [ObjectIdentifier: (at: CFAbsoluteTime, x: Double, y: Double, one: Bool)] = [:]
     /// The devices whose hello says they send their controllers and read the Mac's answer (Hello.gamepads).
     private var padTakers = Set<ObjectIdentifier>()
     /// TEST ONLY (a test host): SILL_TEST_SYNC_FLAT=1, the list says `sync` 1 and every round is the top level alone, as
@@ -959,11 +974,13 @@ package final class StreamCoordinator {
         // Game controllers (PadHub): a synthetic host never makes a device (SILL_TEST_PADS=log prints each report);
         // any other makes one only with the entitlement in its own signature (VirtualPads).
         let padHook = PadHub.testHook(synthetic: synthetic, environment: env)
+        let touchHook = NativeTouchHub.testHook(synthetic: synthetic, environment: env)
+        nativeTouch = NativeTouchHub(synthetic: synthetic, testHook: touchHook.value)
         let focusHook = TextFocusTestApp.read(synthetic: synthetic, picture: Self.testPatternRect, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
                          guardHook.line, cameraHook.line, penClock.line, micHook.line, cable.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
-            + [padHook.line, focusHook.line].compactMap { $0 }
+            + [padHook.line, touchHook.line, focusHook.line].compactMap { $0 }
         status = HostStatus()
         isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
         let keptTest = isSillApp ? UserDefaults.standard.data(forKey: ConnectionTestNote.key).flatMap { Wire.decode(ConnectionTestNote.self, from: $0) } : nil     // as it was cleaned
@@ -1266,6 +1283,8 @@ package final class StreamCoordinator {
                 self.routes[id] = nil
                 self.lastPairingWanted[id] = nil
                 self.connections[id] = nil
+                self.touching[id] = nil
+                self.nativeTouch.gone(id)
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
                 self.linkReports[id] = nil
@@ -1421,6 +1440,13 @@ package final class StreamCoordinator {
         pads.onPlayers = { [weak self] players in
             let words = players.map { PadCopy.playerWords($0) }
             Task { @MainActor in self?.status.update { $0.controllerPlayers = words } }
+        }
+        nativeTouch.onSay = { [weak self] value in
+            Task { @MainActor in
+                guard let self, self.nativeTouchSaid != nil, self.nativeTouchSaid != value else { return }
+                self.nativeTouchSaid = value
+                self.broadcastList()
+            }
         }
         // A device's pick (its Get Files): the Open panel. A test host answers it with SILL_TEST_FILES_PICK's files.
         files.onPick = { [weak self] id, transfer in
@@ -2764,7 +2790,8 @@ package final class StreamCoordinator {
                 deliver(input, in: .null, from: sender)
             } else if let pen, injector.penStillGoes(pen) {
                 deliver(pen: pen, in: .null, from: sender)
-            } else if message.kind == .input || message.kind == .gesture || message.kind == .pen {
+            } else if message.kind == .input || message.kind == .gesture || message.kind == .pen || message.kind == .touches {
+                if message.kind == .touches { nativeTouch.gone(sender) }      // its fingers are taken back
                 Stats.shared.bump("in.revoked")
             }
             return
@@ -2898,6 +2925,9 @@ package final class StreamCoordinator {
             if landsElsewhere(), !injector.penStillGoes(pen) { Stats.shared.bump("in.away"); return }
             deliver(pen: pen, in: rect, from: device)
             if let event { textFocusInput(event, in: rect, from: device); desktopInputMayActivate(event) }
+        case .touches:
+            guard let frame = Wire.decode(TouchFrame.self, from: message.payload)?.checked() else { Stats.shared.bump("touch.skipped"); return }
+            tookTouches(frame, from: connection, reading: reading)
         case .gesture:
             // A three- or four-finger gesture (docs/trackpad-gestures-plan.md §7.4), which the Mac
             // turns into its own shortcut. At most `gesturesPerSecond` a second per connection: a
@@ -3418,6 +3448,10 @@ package final class StreamCoordinator {
             request = .gesture
         case .clipboard:
             request = LockPolicy.clipboardRequest(clip)
+        case .touches:
+            // Fingers are input as kind 8 is: a paired session's land at a locked screen (Noah, 2026-12-25), nobody's off
+            // console. Nothing of them lets anything go: a lock takes the touches back (NativeTouchState.update).
+            request = .input(letsGo: false)
         case .dictatedBreak:
             // Typing, as kind 8's text is: from whom the reading lets type, and nothing of it lets anything go.
             request = .input(letsGo: false)
@@ -6413,6 +6447,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()                 // every transfer stopped, its partial files deleted
         pads.quit()                  // every game controller removed
+        nativeTouch.quit()
         appDates.quit()              // when each app was last in front, as far as not written yet
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
@@ -8071,6 +8106,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()
         pads.quit()
+        nativeTouch.quit()
         injector.releaseAll()
         restoreFits(keeping: nil)
     }
@@ -8986,6 +9022,8 @@ package final class StreamCoordinator {
         // and this build can make one, else 0; nothing from a host without an identity (no device can pair with the
         // CLI's plain door, so its stdout is what it was), and none while locked or off console (LockPolicy.list).
         if filesIdentity { list.gamepads = padsOn && pads.canMake ? Gamepad.generation : 0 }
+        // Native touch (NativeTouchHub): nothing unless it is turned on, and none while locked (LockPolicy.list).
+        list.nativeTouch = nativeTouchSaid
         let stops = catalog.desktopCandidates
         if !synthetic || catalog.testDisplays != nil, stops.count > 1 {
             list.desktopDisplays = stops.count
@@ -9229,6 +9267,133 @@ package final class StreamCoordinator {
                                                 takes: padTakers.contains(id)), connection)
         }
         pads.update(peers: peers)
+        pushNativeTouch()
+    }
+
+    // MARK: Native touch (kind 57, NativeTouchHub; NativeTouchPolicy's rules)
+
+    /// What NativeTouchHub knows: the switch, the Mac, the sessions, and the display shown. Pushed at the controllers' moments,
+    /// as the source changes and as a finger lands. While it is not turned on, as for everyone today, one read of a default.
+    private func pushNativeTouch() {
+        let on = nativeTouch.testHook != nil || (isSillApp && UserDefaults.standard.bool(forKey: NativeTouchPolicy.key))
+        guard on || nativeTouchSaid != nil else { return }
+        // A lock, an unlock, another user: the touches were taken back, so what lifts after it is no tap of ours.
+        if lockReading != nativeTouchLock || lockReading == .offConsole { touching = [:] }
+        nativeTouchLock = lockReading
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        nativeTouch.update(NativeTouchPolicy.Mac(on: on, macOS: synthetic ? NativeTouchPolicy.macOS : (v.majorVersion, v.minorVersion),
+                                                 entitled: nativeTouch.canMake, accessibility: synthetic || AXIsProcessTrusted(),
+                                                 lock: lockReading, dark: status.snapshot.privacyDark))
+        nativeTouch.keep(Set(connections.keys))
+        nativeTouch.update(shown: active != .none && !placeholderStreams, target: on ? nativeTouchTarget() : nil)
+        if on, nativeTouchSaid == nil { nativeTouchSaid = NativeTouch.not }
+        if !on { nativeTouchSaid = nil; broadcastList() }
+    }
+
+    /// The streamed source's rectangle, as for every input; a test host's is its test pattern's.
+    private func nativeTouchRect() -> CGRect? { nativeTouch.testHook != nil ? Self.testPatternRect : currentSourceRect() }
+
+    /// The display that rectangle is on: the Desktop's stop, or the one a window's middle is on (Sill's own for a staged one).
+    private func nativeTouchTarget() -> NativeTouchPolicy.Target? {
+        guard active != .none, let rect = nativeTouchRect(), !rect.isNull else { return nil }
+        if nativeTouch.testHook != nil {
+            return NativeTouchPolicy.Target(displayID: 1, uuid: "00000000-0000-0000-0000-000000000001", bounds: Self.testPatternRect)
+        }
+        var display = active == .desktop ? desktopStreamDisplay ?? 0 : 0
+        if display == 0 {
+            var count: UInt32 = 0
+            guard CGGetDisplaysWithPoint(CGPoint(x: rect.midX, y: rect.midY), 1, &display, &count) == .success, count == 1 else { return nil }
+        }
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(display).map({ CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }) else { return nil }
+        let mm = CGDisplayScreenSize(display), mode = CGDisplayCopyDisplayMode(display)
+        let pixels = mode.map { CGSize(width: $0.pixelWidth, height: $0.pixelHeight) } ?? .zero
+        let own = [headlessDisplay, stage.display].compactMap { $0 }.first { $0.displayID == display }
+        return NativeTouchPolicy.Target(displayID: display, uuid: uuid, bounds: CGDisplayBounds(display), rotation: CGDisplayRotation(display),
+                                        pixels: pixels, backing: own.map { CGSize(width: $0.backing.wide, height: $0.backing.high) } ?? pixels,
+                                        widthMM: Double(mm.width), heightMM: Double(mm.height))
+    }
+
+    /// Whether another app's window lies over the streamed one where `event` lands. On the stage and in the Mac's full screen
+    /// nothing of another app stays in front (raiseIfInteracting).
+    private func anotherAppCovers(_ event: InputEvent) -> Bool {
+        guard case .window(let id) = active, !(virtualDisplay && stage.isStaged), asItIs == nil,
+              let point = injectorProbePoint(event), let cover = Self.topmostWindow(at: point), cover.id != id else { return false }
+        return cover.pid != catalog.window(id: id)?.owningApplication?.processID
+    }
+
+    /// A device's fingers (kind 57), from a paired device alone: a touchscreen reaches further than a posted click. A finger
+    /// that lands goes by kind 8's rules as the press it amounts to: it wakes a display that reads asleep and does no more, it
+    /// closes a view a gesture opened, and it brings the window streamed forward. Where another app's window lies over it there,
+    /// or it is on its way from another Space, this touch only brings it: a touchscreen's touches land on whatever is in front.
+    private func tookTouches(_ frame: TouchFrame, from connection: NWConnection, reading: LockPolicy.Reading) {
+        let id = ObjectIdentifier(connection)
+        guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { Stats.shared.bump("touch.refused"); return }
+        if let on = frame.on { nativeTouch.asks(on, id) }
+        guard let fingers = frame.touches else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        let first = fingers.first { $0.end == nil }
+        if let f = first, touching[id] == nil {
+            touching[id] = (now, f.x, f.y, fingers.count == 1)
+            let press = InputEvent.pointer(.leftDown, x: f.x, y: f.y)
+            let waking = displayWake.pass(press, from: id, at: now, asleep: { pressLandsAsleep(press) }).waking
+            deviceActive(waking ? .wakingPress : .message(.input, press), connection, reading: reading)
+            if waking {
+                Stats.shared.bump(DisplayWake.heldKey)
+                nativeTouch.bar(id)
+            } else {
+                pushNativeTouch()       // where the display is now, and whether it is dark
+                gestureChords.input(Self.gestureInput(press))
+                let covered = !synthetic && anotherAppCovers(press)
+                if !synthetic { raiseIfInteracting(press) }
+                if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
+                nativeLift += 1         // a move still waiting for an earlier lift is not made under this finger
+            }
+        } else if let f = first {
+            if fingers.count > 1 { touching[id]?.one = false }
+            deviceActive(.message(.input, .pointer(.move, x: f.x, y: f.y)), connection, reading: reading)
+        } else if let was = touching.removeValue(forKey: id) {
+            let last = fingers.first
+            _ = displayWake.pass(.pointer(.leftUp, x: last?.x ?? was.x, y: last?.y ?? was.y), from: id, at: now, asleep: { false })
+            pointerFollowsFinger(x: last?.x ?? was.x, y: last?.y ?? was.y, from: id)        // a moment later
+            // A tap, for Keyboard for Text Fields, which asks where a device clicked.
+            if let last, last.end == TouchFrame.Finger.up, was.one, now - was.at < 0.5, hypot(last.x - was.x, last.y - was.y) < 0.02, let rect = nativeTouchRect() {
+                for action in [PointerAction.leftDown, .leftUp] { textFocusInput(.pointer(action, x: last.x, y: last.y), in: rect, from: id) }
+                desktopInputMayActivate(.pointer(.leftDown, x: last.x, y: last.y))
+            }
+        }
+        nativeTouch.took(fingers, from: id, in: nativeTouchRect() ?? .null)
+    }
+
+    /// Whether, and how, the Mac's pointer goes where the last finger lifted. A touchscreen's touches leave the pointer where
+    /// it was, and an app that reads the pointer once the touch is over finds it on whatever display it was left on (Noah,
+    /// 2026-12-25, a card game on the Virtual Desktop: "pick up a card and decide not to use it, the arrow goes to the right
+    /// side"). Three builds that moved it (a posted move at the landing and the lift, then 0.3 s after the lift) went with
+    /// taps that no longer clicked in apps that take no touches themselves ("scrolling works in Claude but I cant click on
+    /// anything"), and whether the move was the cause is NOT known. So it is a hidden choice, read at every lift and so
+    /// changed while Sill runs (NativeTouchSettings.pointerFollow): off, the default, is the first build that worked
+    /// (17:52 that day: nothing of the pointer is touched); warp moves it with no input event; move posts a plain move
+    /// `NativeTouchPolicy.pointerAfterLift` after the lift. Never a test host's pointer, nor while locked or off console.
+    private func pointerFollowsFinger(x: Double, y: Double, from id: ObjectIdentifier) {
+        nativeLift += 1
+        let mode = NativeTouchSettings.pointerFollow
+        if mode != nativeTouchPointerSaid {
+            nativeTouchPointerSaid = mode
+            print("Native Touch: the pointer after a touch: \(mode.rawValue).")
+        }
+        guard mode != .off, !synthetic, !lockReading.locked, let rect = nativeTouchRect(), !rect.isNull, rect.width > 0, rect.height > 0 else { return }
+        switch mode {
+        case .off: return
+        case .warp:
+            pointer.sillMoved()
+            CGWarpMouseCursorPosition(CGPoint(x: rect.minX + CGFloat(InputLanding.unit(x)) * rect.width, y: rect.minY + CGFloat(InputLanding.unit(y)) * rect.height))
+        case .move:
+            let lift = nativeLift
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(NativeTouchPolicy.pointerAfterLift * 1_000_000_000))
+                guard let self, self.nativeLift == lift, self.touching[id] == nil, let rect = self.nativeTouchRect(), !rect.isNull else { return }
+                self.deliver(.pointer(.move, x: x, y: y), in: rect, from: id)
+            }
+        }
     }
 
     private func pushFilesContext() {

@@ -1130,9 +1130,7 @@ private struct PermissionsPane: View {
                               button: model.settings.askedScreenRecording ? "Open System Settings…" : "Allow…") {
                     permissions.requestScreenRecording()
                 }
-                PermissionRow(title: "Accessibility", allowed: permissions.accessibility,
-                              explanation: "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back.",
-                              button: model.settings.askedAccessibility ? "Open System Settings…" : "Allow…") {
+                AccessibilityRow(allowed: permissions.accessibility, asked: model.settings.askedAccessibility) {
                     permissions.requestAccessibility()
                 }
                 // Run 9 of PR #400 (AGENT-RULES rule 16): Silence this Mac's speakers too's, where it is offered (14.2 on).
@@ -1162,6 +1160,13 @@ private struct PermissionsPane: View {
                 // AGENT-RULES rule 16: Game Controllers, Apple's approval for devices' controllers (PadHub).
                 ControllersRow(canMake: PadEntitlement.present()) {
                     if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }
+                }
+                // AGENT-RULES rule 16: Native Touch, while its hidden switch is on (NativeTouchPolicy).
+                if NativeTouchSettings.on {
+                    NativeTouchRow(status: NativeTouchPermission.status(canMake: PadEntitlement.present(), macOSTakesIt: NativeTouchSettings.macOSTakesIt,
+                                                                        accessibility: permissions.accessibility)) {
+                        permissions.openPrivacyPane("Privacy_Accessibility")
+                    }
                 }
                 // AGENT-RULES rule 16: Sill Camera's approval and Sill's camera access (docs/camera-plan.md), as Settings ›
                 // Streaming offers Use iPhone and iPad cameras: every Sill for Mac with it.
@@ -1238,6 +1243,23 @@ struct PermissionRow: View {
     }
 }
 
+/// Accessibility's row (Settings › Permissions): while it is not allowed, where macOS keeps it if not under that name
+/// (AccessibilityPlace). DebugHooks draws it on each macOS.
+struct AccessibilityRow: View {
+    let allowed: Bool
+    let asked: Bool
+    var place = AccessibilityPlace.current
+    let action: () -> Void
+
+    private static let explanation = "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back."
+
+    var body: some View {
+        PermissionRow(title: "Accessibility", allowed: allowed,
+                      explanation: [Self.explanation, allowed ? nil : place.rowHint].compactMap { $0 }.joined(separator: " "),
+                      button: asked ? "Open System Settings…" : "Allow…", action: action)
+    }
+}
+
 /// Game Controllers' row (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow: "Allowed" for a
 /// version of Sill that carries Apple's approval, else plain words; the button opens System Settings › Game
 /// Controllers either way (ControllerPermission). DebugHooks draws it in each state.
@@ -1261,6 +1283,31 @@ struct ControllersRow: View {
         } label: {
             Text(ControllerPermission.title)
             Text(ControllerPermission.explanation)
+        }
+    }
+}
+
+/// Native Touch's row (Settings › Permissions; AGENT-RULES rule 16) in the form of Game Controllers' (NativeTouchPermission).
+struct NativeTouchRow: View {
+    let status: NativeTouchPermission.Status
+    let open: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                switch status {
+                case .allowed:
+                    Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                case .words(let words):
+                    Text(words)
+                        .foregroundStyle(.secondary)
+                }
+                Button(NativeTouchPermission.openSettings, action: open)
+            }
+        } label: {
+            Text(NativeTouchPermission.title)
+            Text(NativeTouchPermission.explanation)
         }
     }
 }
