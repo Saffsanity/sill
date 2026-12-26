@@ -121,6 +121,8 @@ final class StreamClient: ObservableObject {
             PictureInPictureHub.shared.update()      // Picture in Picture's offer (#291)
             gamepads.connectionChanged()             // game controllers: nothing in flight on a new session
             gamepadsChanged()
+            nativeTouchAsked = false
+            nativeTouchChanged()
             MicrophoneHub.shared.update()            // the window the microphone goes from
         }
     }
@@ -1428,12 +1430,17 @@ final class StreamClient: ObservableObject {
     /// Whether the Mac makes game controllers of this device's (`WindowList.gamepads`; GamepadPolicy): nil from a
     /// Mac before 2026-12-15 and while it is locked, 0 with its switch off or a version that can't, 1 when it does.
     @Published var hostGamepads: Int? { didSet { if hostGamepads != oldValue { gamepadsChanged() } } }
+    /// What the Mac says of native touch (`WindowList.nativeTouch`): nil from a Mac without it, 0 not now, 1 it can, 2 its
+    /// touchscreen is there.
+    @Published var hostNativeTouch: Int? { didSet { if hostNativeTouch != oldValue { nativeTouchChanged() } } }
+    /// This session's Mac was told that this device's fingers are fingers (kind 57's `on`).
+    private var nativeTouchAsked = false
     /// What the Mac makes of this device's controllers (kind 55 type 4): its reason, and each controller's player.
     @Published var padStatus: PadStatus?
     /// This device's controllers as Settings lists them (GamepadLink).
     @Published var padsSeen = GamepadPolicy.Seen()
     /// Sill's window is in front and active, for the controllers (GamepadPolicy.sends). Main thread.
-    var gamepadActive = true { didSet { if gamepadActive != oldValue { gamepadsChanged() } } }
+    var gamepadActive = true { didSet { if gamepadActive != oldValue { gamepadsChanged(); nativeTouchChanged() } } }
     /// Something covers the stream (Settings, the tour, pairing, the drawer, the menus: StreamScreen's takers), for
     /// the controllers. Main thread.
     var gamepadCovered = false { didSet { if gamepadCovered != oldValue { gamepadsChanged() } } }
@@ -3799,6 +3806,9 @@ final class StreamClient: ObservableObject {
         // And this device's game controllers per connection: the list goes again on the new one, or a controller nobody
         // touches is unplugged from the game 10 s after the old one closes (StreamClient+Gamepad).
         gamepads.connectionChanged()
+        // And that this device's fingers are fingers (kind 57), per connection.
+        nativeTouchAsked = false
+        nativeTouchChanged()
         // Its settings come afresh on this connection too, read by which Mac it is (StreamClient+Trust).
         settingsAsSent = nil
         macTrustChanged(always: true)
@@ -4821,6 +4831,7 @@ final class StreamClient: ObservableObject {
         hostCapsLockSwitches = false
         hostPencil = nil
         hostGamepads = nil
+        hostNativeTouch = nil
         padStatus = nil
         hostKeyRepeat = nil
         hostDictatedBreaks = nil
@@ -5418,6 +5429,62 @@ final class StreamClient: ObservableObject {
         }
     }
 
+    // MARK: - Native Touch (kind 57; NativeTouchStroke)
+
+    private var touchModeNow: TouchMode {
+        TouchMode.stored(UserDefaults.standard.string(forKey: TouchMode.defaultsKey), mac: hostNativeTouch)
+    }
+
+    /// A finger on the picture is a finger on the Mac now. Main thread.
+    var nativeTouchActs: Bool { NativeTouchStroke.begins(mode: touchModeNow, mac: hostNativeTouch) }
+
+    /// Tells the Mac that this device's Touch Mode is Native Touch, or no longer, when that changed: it then makes its
+    /// touchscreen, or takes it away. Main thread.
+    func nativeTouchChanged() {
+        let asks = NativeTouchStroke.asks(mode: touchModeNow, mac: hostNativeTouch, connected: connected, inFront: gamepadActive)
+        guard asks != nativeTouchAsked else { return }
+        nativeTouchAsked = asks
+        guard hostNativeTouch != nil else { return }        // a Mac that has none, or no longer: nothing to tell it
+        send(.touches, payload: Wire.encode(TouchFrame(on: asks)))
+    }
+
+    /// The fingers on the picture, to the Mac: a move goes as pointer moves do, the newest only; a finger that lands or
+    /// leaves at once, after a move still waiting. The Mac's pointer follows where a finger lands and lifts, so this device
+    /// is the one moving it, as with a finger in Direct Touch: the sprite stays hidden (PointerPresence). Main thread.
+    private func sendTouches(_ fingers: [TouchFrame.Finger], latest: Bool) {
+        guard hostNativeTouch != nil else { return }
+        lastInputAt = ProcessInfo.processInfo.systemUptime
+        lastPersonInputAt = lastInputAt
+        DeviceIdleTimer.shared.used()
+        PictureInPictureHub.shared.used(self)
+        MicrophoneHub.shared.used(self)
+        displayView.clock.used()
+        #if DEBUG
+        if inputPaused { print("tour: INPUT SENT WHILE THE TOUR SHOWED: \(fingers.count) fingers") }
+        #endif
+        // Keyboard for Text Fields comes up only after the person's own click (TextFieldKeyboard.click): a single finger that
+        // lifts is one, as a click's up is in Direct Touch. Without this the Mac's "a tap in a text field" found nobody who
+        // had clicked, and the keyboard never came in Native Touch (Noah, 2026-12-25).
+        if fingers.count == 1, let f = fingers.first, f.end == TouchFrame.Finger.up { textFieldInput(.pointer(.leftUp, x: f.x, y: f.y)) }
+        let payload = Wire.encode(TouchFrame(touches: fingers))
+        let place = fingers.first.map { CGPoint(x: $0.x, y: $0.y) }
+        queue.async { [weak self] in
+            guard let self else { return }
+            if let place { self.pointerNote(.pointer(place), "a finger") }
+            if latest {
+                self.sendLatest(.touches, payload)
+            } else {
+                self.flushPendingMove()
+                self.send(.touches, payload)
+            }
+        }
+    }
+
+    var nativeTouchLink: NativeTouchLink {
+        NativeTouchLink(begins: { [weak self] in self?.nativeTouchActs ?? false },
+                        send: { [weak self] in self?.sendTouches($0, latest: $1) })
+    }
+
     /// The Pencil's tip on the glass, for the fingers that say nothing meanwhile (PenStrokes.Palm):
     /// shared by the stream's overlay, which sees the Pencil, and the portrait trackpad under it,
     /// where the hand that holds it rests. Main thread.
@@ -5857,6 +5924,8 @@ final class StreamClient: ObservableObject {
                 if self.hostPencil != list.pencil { self.hostPencil = list.pencil }
                 // Game controllers: whether their states go (GamepadPolicy).
                 if self.hostGamepads != list.gamepads { self.hostGamepads = list.gamepads }
+                // Native Touch: whether it is a choice, and whether the Mac's touchscreen is there.
+                if self.hostNativeTouch != list.nativeTouch { self.hostNativeTouch = list.nativeTouch }
                 // Files and photos: what the rows and the share sheet's question offer.
                 self.hostFilesChanged(list.files)
                 self.hostSyncChanged(list.sync)
