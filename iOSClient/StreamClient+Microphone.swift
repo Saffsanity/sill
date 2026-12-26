@@ -418,6 +418,7 @@ extension StreamClient {
             self.microphoneLooksLater()
         }
         sound.onMicrophoneStarted = { [weak self] in self?.microphoneRunning() }
+        sound.onMicrophoneNote = { [weak self] line in self?.noteForMac(line) }     // to a paired Mac's log
         // iOS may never say that an interruption ended (a call, Siri), so the microphone is tried again whenever it may
         // be free: the switch turned on, Sill back in front, a headset come or gone; a new session does it itself
         // (`microphoneSessionStarted`); and every now and then while Sill stays in front (`microphoneLooksLater`).

@@ -788,6 +788,14 @@ start, 3 recordings in 26 s, with rests of 5, 15 and 60 s that the log names.
 try, two minutes: QuickTime Player, New Audio Recording, Sill Microphone, Share Microphone on: the level moves as you speak, and
 the log has one "is Sill Microphone’s input now" and one "sound goes into Sill Microphone" line.
 
+## 17. An iPad that said it had no microphone (2026-12-25)
+
+An iPad mini's voice engine started, stopped itself as the sound's configuration changed, and the one made in its place in that
+moment did not start; the first failure was the last, so each start ended within a second as "This iPad has no microphone to use right
+now." The engine is now started again where it is, then as a new one, with waits of 0.1 to 1.6 s (`DeviceMicrophone.Restarts`), a start
+without sound counts as failed, and the Mac's log has the device's line of each start (`DeviceMicrophone.Report`). Evidence, reasons and
+what is not known yet: docs/steps/2026-12-25-ipad-microphone.md.
+
 ## Progress
 
 **The first part (branch `microphone`, pull request #415, 2026-11-19): everything that needs nothing installed.**
