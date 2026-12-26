@@ -35,7 +35,8 @@ caught. PortraitStreamScreen.swift typechecked against the iOS SDK, debug and re
 
 - The photos, looked at one by one: ten of the iPad mini's, five of the iPad Pro's: no control on another in the narrowest, the half and
   the short window, the same places in Full Screen, the picture as tall as said, the controller off as before. The iPhone's three
-  are main's pixel for pixel, the Duo's as main's but for a few soft pixels in the picture (at most 12 of 255) in two of five.
+  are main's pixel for pixel, and so are three of the Duo's five; the cover's two differ faintly (12 of 255 at most) round iOS's own
+  pill at its camera, which iOS draws, and nowhere in Sill's screen.
 - All of the controller's mutants: 146 of 147. The one that got away, "the D-pad's angle not wrapped", was main's own, and main has
   a case for it since; with main merged in (8ac07f8) it is caught, the check passes (3,975,368) and every pattern matches once.
 - With #675 (Combine Controllers) and #651 it merges by itself. **With #671 (the trackpad in the controller's middle) five files
