@@ -2548,7 +2548,9 @@ final class InputOverlayProxy {
         for action in actions {
             switch action {
             case .take(let automatic): view?.take(automatic: automatic)
-            case .makeOwn: view?.setHoldsForHardwareKeyboard(false)
+            case .makeOwn:
+                keepKey()
+                view?.setHoldsForHardwareKeyboard(false)
             case .makeAutomatic: view?.setHoldsForHardwareKeyboard(true)
             case .letGo: if view?.isFirstResponder == true { _ = view?.resignFirstResponder() }
             case .claimWindow:
@@ -2572,6 +2574,7 @@ final class InputOverlayProxy {
                     #if DEBUG
                     KeyboardRecorder.note("swap: the person's keyboard, \(Int(HardwareKeyboardPolicy.placementWait * 1000)) ms after the view took the keyboard with nothing drawn")
                     #endif
+                    self.keepKey()
                     view.setHoldsForHardwareKeyboard(false)
                 }
             }
@@ -2591,6 +2594,21 @@ final class InputOverlayProxy {
                 deliverOwn()
             }
         }
+    }
+
+    /// Sill's window is the key one as the person's keyboard is asked for in it (the swap of its input views): UIKit gives
+    /// a keyboard's views to the key window's scene, whichever window the asking view is in
+    /// (HardwareKeyboardPolicy.pictureIsBack). It is the key one but for what Picture in Picture can leave behind (its own
+    /// window made the key one again after the claim of `claimWindow`); where it is not, it is made so here, and the
+    /// Debug record says it. Nothing is asked of UIKit where the window is the key one already.
+    private func keepKey() {
+        guard let window = view?.window, !window.isKeyWindow else { return }
+        window.makeKey()
+        #if DEBUG
+        let line = "Sill's window was NOT the key window as the person's keyboard was asked for: made key"
+        print("keyboard: " + line)
+        KeyboardRecorder.note(line + "  · " + KeyboardRecorder.windows())
+        #endif
     }
 
     /// What `onOwnChange` was last told, and a "shown" on its way (KeyboardShowPath).

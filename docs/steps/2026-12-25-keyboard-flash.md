@@ -94,6 +94,9 @@ The change:
 - `HardwareKeyboardPolicy.picture(out: false)` answers `claimWindow` first: the proxy makes the view's window the key window
   (asked whatever UIKit says it is), and the record says which it was (`Sill's window was the key window already: made key` or
   `was NOT the key window: made key`, with every window of the app). Then the hold is taken as before.
+- The same claim, only where Sill's window is not the key one, each time the person's keyboard is asked for (the proxy's `keepKey`):
+  for a claim that came too early. The record says when it happened (`was NOT the key window as the person's keyboard was asked
+  for`); where the window is the key one, which is always but for this, nothing is asked of UIKit.
 - Picture in Picture ended while Sill is behind (its close button, the device's lock, ten minutes paused): the rule is told that
   the picture is back only once the view is in a window whose scene is in front (`HardwareKeyboardPolicy.pictureIsBack`; the proxy
   asks again as a scene comes to the front and as a view joins a window). Until then the picture counts as out, so nothing takes
