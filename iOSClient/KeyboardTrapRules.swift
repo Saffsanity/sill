@@ -167,7 +167,11 @@ enum KeyboardTrapRules {
         static let longest = 400
 
         /// Whether `line` goes into the record.
-        static func takes(_ line: String) -> Bool {
+        static func takes(_ line: String) -> Bool { takes(line, beginning: prefixes) }
+
+        /// `takes` with other beginnings than `prefixes`: none of `prefixes` begins as `never` does today, so what `never` holds
+        /// back shows only with one that would let it in (the check tries that; the app asks with `prefixes` alone).
+        static func takes(_ line: String, beginning prefixes: [String]) -> Bool {
             guard !never.contains(where: line.hasPrefix), !line.hasPrefix(echo) else { return false }
             return prefixes.contains(where: line.hasPrefix)
         }

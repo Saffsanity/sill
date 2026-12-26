@@ -204,6 +204,13 @@ do {
     check(never.allSatisfy { !R.Console.takes($0) }, "never a line of what was typed or copied, nor any line that is not about these")
     check(!R.Console.takes("keyboard report WillShow: begin 0,0 0×0, end 0,428 951×241, 383 ms"), "nor the recorder's own echo of a report it has written already")
     check(R.Console.never.allSatisfy { word in !R.Console.takes(word + ": keyboard: text field: duo:") }, "a line that begins as one that never goes in stays out, whatever it says after")
+    // By name here, not by the rule's own list: and with beginnings that would let each of them in, so that it is `never` that holds it back.
+    let held = ["textinput: sent \"password\"", "hwkey: usage 4 down", "clipboard: copied 12 characters", "input script: key a", "dictation: heard"]
+    let wide = R.Console.prefixes + ["textinput", "hwkey", "clipboard", "input", "dictation"]
+    for line in held {
+        check(!R.Console.takes(line, beginning: wide), "held back even by a list that would let it in: \(line.prefix(while: { $0 != ":" }))")
+    }
+    check(R.Console.takes("keyboard: x", beginning: wide), "and that wider list does let in what may go in")
     check(R.Console.isSign("keyboard: the Keyboard button: automatic → own") && R.Console.isSign("text field: the keyboard comes up by itself")
           && !R.Console.isSign("duo: hinge flat 178.0°") && !R.Console.isSign("display: frozen") && !R.Console.isSign("textinput: keyboard"),
           "a line about the keyboard is a sign for the link; the fold's and the picture's are not, and never a line that stays out")

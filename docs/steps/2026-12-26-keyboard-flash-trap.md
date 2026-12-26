@@ -100,7 +100,12 @@ where they went before, none after it stopped); and the trim on a copy of the re
 hand (351 KB to 82 KB: the mark's seconds and the newest lines kept, a second trim changing nothing). It merges on paper with `keyboard-flash` (#673), `lifted-picture-touches` (#713),
 `laptop-keyboard-bar`, `key-row-pages`, `native-touch`, `debug-mode` (#678) and `hdr`.
 
-**Not verified:** the mutants (not run); the app built; anything on a device or in a simulator. In particular, by nobody yet:
+**The mutants, run 2026-12-26 04:33 by the unattended queue:** 74 of 78 caught. The four that lived (K1, K2, K3, K5) each let a
+line of what was typed, of a key or of the clipboard past `Console.never`. No such line ever got into a record: no beginning in
+`Console.prefixes` lets one in either, so `never` was a second lock nobody had tried by itself. The check now tries it with
+beginnings that would let them in (`takes(_:beginning:)`), names the five words itself, and has a mutant for each: 80 in all.
+
+**Not verified:** anything on a device or in a simulator. In particular, by nobody yet:
 that the display link's looking does not itself keep the flash away (on 2026-12-21 a probe that looked at every frame made it
 rarer: `-SillKeyboardTrapFrames 0` leaves the link out); how often the link fires on the Duo (it asks the screen for no rate);
 the console read through a pipe on a device; the video (iOS's picker, what it costs, whether iOS stops it as Sill goes to the

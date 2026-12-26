@@ -51,6 +51,8 @@ MUTANTS = [
     ("K1 what was typed goes in", 'static let never = ["textinput", "hwkey", "clipboard", "input", "dictation"]', 'static let never = ["hwkey", "clipboard", "input", "dictation"]'),
     ("K2 every key goes in", 'static let never = ["textinput", "hwkey", "clipboard", "input", "dictation"]', 'static let never = ["textinput", "clipboard", "input", "dictation"]'),
     ("K3 the clipboard goes in", 'static let never = ["textinput", "hwkey", "clipboard", "input", "dictation"]', 'static let never = ["textinput", "hwkey", "input", "dictation"]'),
+    ("K14 the input script goes in", 'static let never = ["textinput", "hwkey", "clipboard", "input", "dictation"]', 'static let never = ["textinput", "hwkey", "clipboard", "dictation"]'),
+    ("K15 what was dictated goes in", 'static let never = ["textinput", "hwkey", "clipboard", "input", "dictation"]', 'static let never = ["textinput", "hwkey", "clipboard", "input"]'),
     ("K4 every line goes in", "            return prefixes.contains(where: line.hasPrefix)\n", "            return true\n"),
     ("K5 what never goes in is not looked at", "            guard !never.contains(where: line.hasPrefix), !line.hasPrefix(echo) else { return false }\n", "            guard !line.hasPrefix(echo) else { return false }\n"),
     ("K6 the recorder's echo goes in twice", "            guard !never.contains(where: line.hasPrefix), !line.hasPrefix(echo) else { return false }\n", "            guard !never.contains(where: line.hasPrefix) else { return false }\n"),
