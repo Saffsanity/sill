@@ -122,6 +122,24 @@ check(act(.app("a"), .desktop, last: last("b", "three")) == (.pick(2), true), "a
 check(act(.app("a"), .window(2)) == (.none, true), "an app: streams already")
 check(act(.app("z"), .desktop) == (.open("z"), true) && act(.app("z"), .window(2)) == (.open("z"), true), "an app that is closed: opened")
 
+// A session from before the tap, which may be gone though nothing has said so yet.
+for t in targets {
+    let h = P.here(t, macID: mac, since: 100)
+    check(h.dialled && !h.answers, "\(t): on a session already there: no second dial, and no word of the Mac yet")
+    check(P.decide(h, list: .init(showing: .window(4), windows: ws, stops: 3, stop: 1, virtual: 3), last: last("a", "two"), now: 101) == (.none, h), "\(t): asks nothing of a session that may be gone")
+    check(P.heard(h, sent: 99.9) == h, "\(t): an answer to a ping from before the tap says nothing")
+    check(P.heard(h, sent: 100).answers && P.heard(h, sent: 100.2).answers, "\(t): an answer to one after it does")
+    check(P.decide(P.heard(h, sent: 100.2), list: .init(showing: .window(4), windows: ws), last: last("a", "two"), now: 101).action != .none, "\(t): then it asks")
+    let gone = P.sessionEnded(h)
+    check(gone.answers && gone.dialled && gone.target == t && gone.macID == mac && gone.since == 100, "\(t): the session was gone: the same request, for the reconnect's session")
+    check(P.decide(gone, list: .init(showing: .nothing), last: nil, now: 102) == (.none, gone), "\(t): which waits for its Desktop as any")
+    check(!P.sessionEnded(pend(t)).dialled, "\(t): one that waits for another Mac's session to end is still to dial")
+}
+check(P.decide(P.sessionEnded(P.here(.app("a"), macID: mac, since: 100)), list: .init(showing: .desktop, windows: ws), last: nil, now: 104) == (.pick(2), nil), "an app: brought on the reconnect's session")
+check(P.decide(P.sessionEnded(P.here(.app("a"), macID: mac, since: 100)), list: .init(showing: .desktop, windows: ws), last: nil, now: 161) == (.none, nil), "over 60 s after the tap whatever the sessions")
+check(P.sessionEnded(pend(.virtualDesktop) { $0.steps = 2; $0.expects = 3; $0.stepAt = 104; $0.cameBack = true; $0.dialled = true })
+      == pend(.virtualDesktop) { $0.dialled = true }, "the steps start again with the next session")
+
 // The Virtual Desktop. A Mac of `stops` whose button steps as the real one does; lists come once a second.
 func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop, returns: Bool = false, lag: Int = 0, refuses: Bool = false,
           names: Int? = nil, seconds: Int = 40) -> (steps: Int, desktops: Int, stop: Int?, done: Bool, at: Int) {

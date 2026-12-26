@@ -72,8 +72,7 @@ extension StreamClient {
         case .nothing:
             return
         case .here:
-            quickOpening = pending
-            quickOpenList()
+            quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, since: pending.since)
         case .connect:
             reconnect = nil
             quickOpening = pending
@@ -110,6 +109,13 @@ extension StreamClient {
     func endQuickOpen() {
         guard quickOpening != nil, !quickOpenActs else { return }
         quickOpening = nil
+    }
+
+    /// The Mac answered a ping sent at `sent` (uptime), four times a second: a quick launch on a session from before it goes on.
+    func quickOpenHeard(sent: Double) {
+        guard let pending = quickOpening, !pending.answers else { return }
+        quickOpening = QuickOpenPolicy.heard(pending, sent: sent)
+        if quickOpening?.answers == true { quickOpenList() }
     }
 
     /// The next thing a quick launch asks of its Mac, at a window list. True when it asked for a source.

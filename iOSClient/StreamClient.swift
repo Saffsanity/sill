@@ -4799,6 +4799,7 @@ final class StreamClient: ObservableObject {
         }
         firstListDeadline?.cancel()
         firstListDeadline = nil
+        quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)     // the next session's, unless the person left
         session = nil
         sessionKeyForgotten()
         goodbye = nil
@@ -6059,7 +6060,10 @@ final class StreamClient: ObservableObject {
             // For DiscoveryPolicy.pongSilence: over a cable the browser no longer lists, no pong means
             // no path.
             let at = ProcessInfo.processInfo.systemUptime
-            DispatchQueue.main.async { self.heardPong(at) }
+            DispatchQueue.main.async {
+                self.heardPong(at)
+                self.quickOpenHeard(sent: sent)
+            }
         case .macInfo:
             // Who this Mac is and how to reach it from afar (StreamClient+Remote), with the key the
             // connection it came on showed in its handshake (nil on a plain one): only a kind 18

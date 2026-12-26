@@ -27,6 +27,10 @@ rule(go.count("quickOpening = nil") == 1 and "expired(pending, now: ProcessInfo.
      "a tap still on its way to its Mac is given up for its time alone, never for what a row reads meanwhile")
 begin = body(wiring, "func quickOpen(_ request:")
 rule("$0.revoked != true && $0.newKey != true && $0.fingerprintData != nil" in begin, "a Mac that must be paired again is not usable")
+rule("quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, since: pending.since)\n" in begin and "quickOpenList()" not in begin,
+     "a session from before the tap is asked nothing at once")
+rule("quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)" in body(client, "func tearDown(") and "quickOpening = nil" not in client
+     and "self.quickOpenHeard(sent: sent)" in client, "a session's end leaves the request to the next, and the Mac's answers reach it")
 for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "func bringToDesktop(window", "func launch(bundleID", "func connect(to mac: FoundMac",
              "private func sendInput(_ event: InputEvent, byPerson"):
     rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")
