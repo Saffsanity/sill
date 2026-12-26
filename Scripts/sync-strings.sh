@@ -67,7 +67,9 @@ shared, mac, ios = (json.load(open(p, encoding="utf-8")) for p in sys.argv[2:])
 for key in shared["strings"]:
     entry = ios["strings"].setdefault(key, {})
     entry["extractionState"] = "manual"
+    if "comment" in shared["strings"][key]: entry["comment"] = shared["strings"][key]["comment"]
     for language, unit in mac["strings"].get(key, {}).get("localizations", {}).items():
+        if language == "en": entry.setdefault("localizations", {})[language] = unit      # a keyed word's English, as the source has it
         entry.setdefault("localizations", {}).setdefault(language, unit)
 for path, catalog in ((sys.argv[3], mac), (sys.argv[4], ios)):
     strings = catalog["strings"]

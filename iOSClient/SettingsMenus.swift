@@ -30,7 +30,7 @@ enum SettingsMenus {
             case .controllers: return String(localized: "Game Controllers")
             case .pencil: return String(localized: "Apple Pencil")
             case .files: return String(localized: "Files and Photos")
-            case .recording: return String(localized: "Recording")
+            case .recording: return String(localized: "Recording (Settings page)", defaultValue: "Recording", comment: "The title of the page with Start Recording and Record Sound")
             case .connection: return String(localized: "Connection and Security")
             case .look: return String(localized: "Look")
             case .about: return String(localized: "About and Help")

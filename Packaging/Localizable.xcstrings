@@ -4079,6 +4079,7 @@
       }
     },
     "Recording" : {
+      "comment" : "The stream is being recorded now",
       "localizations" : {
         "ja" : {
           "stringUnit" : {

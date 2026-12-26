@@ -2584,6 +2584,12 @@ is missing shows the English.
   are whole sentences too. An `Int` interpolated into a localized string is
   formatted for the locale (7,455), so ports, sizes and codes go in as
   `String(n)`, and a `SillVersion` as `String(describing:)`.
+- One English word at two places that need different words in another language
+  ("Recording", the page in Settings and what is happening now) has a key of its
+  own at one of them: `String(localized: "Recording (Settings page)",
+  defaultValue: "Recording", comment: "…")`. The screen says the defaultValue, a
+  translator sees both the English and the comment, and
+  `Tests/checks/localization` holds the catalogs to it.
 - What stays English: what a host sends on the wire for a device to show
   (`VirtualDesktopWords.note` and its parts, `virtualDesktopName`, the sound's
   notes), so a device and a Mac of different builds read each other as

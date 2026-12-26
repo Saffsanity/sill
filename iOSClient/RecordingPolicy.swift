@@ -461,7 +461,7 @@ enum RecordingPolicy {
         static let dimmedHint = String(localized: "Pick a window or the Desktop first.")
         static let starting = String(localized: "Starting…")
         static let startingSpoken = String(localized: "Starting the recording")
-        static let startSpoken = String(localized: "Recording")
+        static let startSpoken = String(localized: "Recording", comment: "The stream is being recorded now")
         static let folder = String(localized: "Files › Sill Recordings")
 
         /// "Noah’s MacBook Pro", or "the Mac".

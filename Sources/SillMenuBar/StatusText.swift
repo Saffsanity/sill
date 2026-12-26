@@ -459,7 +459,7 @@ enum StatusText {
         let name = d.name ?? d.endpoint
         let symbol = DeviceNames.symbol(model: d.model, name: name)   // from the model, never from a chosen name
         var parts: [String] = []
-        if d.recording { parts.append(String(localized: "Recording")) }
+        if d.recording { parts.append(String(localized: "Recording", comment: "The stream is being recorded now")) }
         if d.microphone { parts.append(MicrophoneSetup.Copy.rowWord) }
         if let link = d.link {
             parts.append(linkWords(link, fps: d.fps, rttMs: d.rttMs))
