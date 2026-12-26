@@ -77,6 +77,8 @@ check(refused?.words.hasPrefix("EXC_CRASH (SIGKILL (Code Signature Invalid)), La
 // Fourteen calls at most, and nothing that is not there.
 let deep = crash(report(["threads": [["frames": (0..<40).map { ["imageIndex": 0, "symbol": "call\($0)"] }]]]))
 check(deep?.words.hasSuffix("Sill call13") == true, "the fourteen innermost calls")
+let wordy = crash(report(["threads": [["frames": [["imageIndex": 0, "symbol": String(repeating: "x", count: 400)], ["imageIndex": 0, "symbol": "next"]]]]]))
+check(wordy?.words.hasSuffix("in Sill " + String(repeating: "x", count: 110) + "…, Sill next") == true, "a name of hundreds of characters is cut")
 check(crash(report(["faultingThread": 7]))?.words == "EXC_BAD_ACCESS (SIGSEGV)", "a thread that is not in it: none said")
 check(crash(report(["usedImages": NSNull()]))?.words.contains("? SLSCompleteDisplayConfiguration") == true, "no images: a question mark each")
 check(crash(report(["captureTime": NSNull()]))?.at == "", "no time: none")
