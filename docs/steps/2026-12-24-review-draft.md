@@ -15,3 +15,9 @@ everything Apple has to approve be ready ahead, so that a public build can go ou
 
 Verified: each claim read against the code at c325b0cff; the blocks measured by a script; `repo-rules`.
 Not verified: anything on a device. What the texts name that Noah has not tried is listed in section 10.
+
+**Read again on 2026-12-26 (main at 8ac07f8, and the open drafts of the next version).** Two things were no longer true: HDR is in main
+(#652, the day after the first draft), so What's New has a paragraph on it and the notes name Color; and releases and nightlies
+are built with Sill Camera (#648), so a reviewer's Mac download exists. New is section 5's "What changes in these blocks when more
+lands": Live Activities (#725) and the first-time setup (#724) each make sentences of the reviewer's notes untrue, and each other part
+gets its words, measured, with room for all of them. What's New 2,388 characters, the notes 3,902 bytes; with every part 3,713 and 3,944.
