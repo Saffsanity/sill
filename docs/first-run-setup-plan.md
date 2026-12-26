@@ -70,7 +70,7 @@ of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, s
 - **No page scrolls at the ordinary text size, on any device or pose** (Noah, 2026-12-26, of the Duo open upright: "you shouldn't have to
   scroll"). The picture gives way first and is left out under 64 points; on an iPad and a Duo that stand flat a longer question starts
   above the middle. Then a page says less at once, the first form that fits (`SetupLayout.Fit`): as drawn; in smaller steps; the names
-  alone with the picked one's sentence in the line under them; on the lowest screen alone (an iPhone SE with Display Zoom, on its side)
+  alone with the picked one's sentence in the line under them; on the lowest screens alone (an iPhone SE on its side)
   that line gone. With larger text it keeps every sentence and scrolls, fading out over the two buttons, which are outside what scrolls
   and whole on every screen. Measured off screen with every page and choice on 33 screens; a longer sentence, a language's for
   one, takes the next form by itself.
