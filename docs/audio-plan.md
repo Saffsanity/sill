@@ -754,6 +754,8 @@ epoch counter, and what the coordinator and the server see of them.
     (a filter of the same kind as the picture's, :1065-1074), or `.test` on a synthetic host;
     `.none` → `.none`. The picture always starts first.
   - On `onAudioListenersChanged`.
+  - **Since 2026-12-26:** when no device has heard the sound for 5 s, and when one hears it again
+    (`onAudioHeardChanged`, `AudioIdle`), unless a select is under way, whose end asks.
   - In `adopt` (:568-586), when `sendAudio` changed, with the one "Settings:" line every knob gets:
     at once when nothing is switching, else not (`switching`): the select committing the change
     sets `active` once its picture has started, and the didSet follows then.
@@ -801,7 +803,7 @@ Mac", "Test Tone"), `devices` (how many get it), `problem: String?`.
 | Its first buffer | `Audio: first buffer 1024 frames, 48000 Hz, 2 channels, 32-bit float, non-interleaved, 9 ms after its time stamp.` |
 | A minute after it | `Audio: first minute: 2812 buffers, time stamps at most 0.3 ms from contiguous, 0 gaps, 1406 silent.` ("silent": every sample zero) |
 | The encoder, each epoch | `Audio encoder: AAC-ELD 48 kHz stereo, 512 frames a packet (10.7 ms), 128 kbps, codec delay 256 frames.` |
-| It stops | `Audio stopped: nothing streams.` · `Audio stopped: no connected device plays sound.` · `Audio stopped: Send Audio is off.` · `Audio stopped: Sill is quitting.` |
+| It stops | `Audio stopped: nothing streams.` · `Audio stopped: no connected device plays sound.` · `Audio stopped: no connected device can hear it.` (since 2026-12-26: each muted or away for 5 s) · `Audio stopped: Send Audio is off.` · `Audio stopped: Sill is quitting.` |
 | A start fails | `Audio: could not capture Safari's sound: <error>. The picture is unaffected.` |
 | It ends by itself | `Audio capture ended: <error>. The picture is unaffected.` |
 | The same source again (since #365; by itself or at the next select) | `Audio: trying Safari's sound again.`, before its start line |
@@ -2483,6 +2485,25 @@ its sound hardware ran for whole sessions of silence, and the packets kept its W
 
 A muted device tells the Mac that it takes no sound now (kind 65, `DeviceTakes`: `{"sound":false}`), to a Mac whose window list says
 `deviceTakes`; `{}` when it is unmuted, or while it records the stream, whose movie has the sound whatever Mute says. The Mac sends
-that device none, and encodes none while every device that plays the sound is muted (`AudioPipeline.setHeard`, `aud.unheard`). The
-capture goes on, so unmuting costs one round trip and the start of the device's output: the sound is joined where it is, and what was
-played before it was ready is not made up. An older device never says it and an older Mac is never told: the sound is sent as before.
+that device none, and encodes none while every device that plays the sound is muted (`AudioPipeline.setHeard`, `aud.unheard`). For
+the first 5 s the capture goes on (the next section), so unmuting costs one round trip and the start of the device's output: the sound
+is joined where it is, and what was played before it was ready is not made up. An older device never says it and an older Mac is never
+told: the sound is sent as before.
+
+### Nobody hears it: the capture stops (2026-12-26, branch `sound-idle`)
+
+While every device was muted or away the Mac went on capturing its sound, 50 buffers a second here, and threw it away. Now
+(`AudioIdle`, asked by `StreamCoordinator.audioKey`):
+
+- **It stops** once no connected device has heard the sound for 5 s: each that plays it is muted, or its person has left Sill (kind 65).
+  Shorter than that and nothing changes. One device that hears it is enough to keep it, and an older device, which never says kind 65,
+  always hears it. The log: "Audio stopped: no connected device can hear it."
+- **It starts again** at once when one hears it, by the same way as every start (`AudioPipeline.follow`): bounded, one at a time, a new
+  epoch, and a start that fails tried again by `AudioSourceRule`. While nobody hears it nothing is started or tried.
+- **The picture comes first**: neither is asked for during a switch of what streams, whose end asks (`active`'s didSet). The picture is
+  never touched.
+- **What it costs**: after a stop, unmuting waits for a capture to start. The log of one Mac over four days, 178 starts: 0.15 s from
+  asking to the first buffer in the middle, 0.27 s at the 95th of a hundred, 0.48 s at most. What played meanwhile is not made up, also
+  for a recording begun while muted. And it is one more start of the sound for each longer mute, so one more chance of a start that
+  macOS never answers (#706).
+- While it rests, the Mac's menu does not say "sound" and no problem of the sound is shown, as with no device that plays it.
