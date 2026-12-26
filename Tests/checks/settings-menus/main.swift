@@ -319,7 +319,10 @@ check("the parts of one builder are gone (thisDevice1…8, macPart, devicePart)"
       !panel.contains("thisDevice1") && !panel.contains("var macPart") && !panel.contains("var devicePart") && !panel.contains("var thisDevice:"))
 check("the screen's rows come from SettingsMenus", panel.contains("let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)"))
 check("Disconnect on the first screen alone", panel.contains("let foot = page == nil") && panel.contains("if foot {\n            withDisconnect("))
-check("around a fold, the two parts as SettingsMenus splits them", panel.components(separatedBy: "let sides = content.aroundFold").count == 3)
+check("around a fold, the two parts as SettingsMenus splits them, in the book pose alone (Noah, 2026-12-25: one list in the laptop pose)",
+      panel.components(separatedBy: "content.aroundFold").count == 2
+      && panel.contains("case .twoColumns:\n            // The book pose: the header across both pages, each page's scroll view up to the fold's band.\n            let sides = content.aroundFold"))
+check("one column: the Mac's rows and this device's in one scroll view", panel.contains("rows(content.mac)\n                    rows(content.device)"))
 check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
       && panel.contains("SettingsMenus.startPage(page: UserDefaults.standard.string(forKey: \"SillSettingsPage\")"))
 check("the menus card from SettingsMenus, with each summary where the look has them (SettingsLook)", panel.contains("let shown = SettingsMenus.menus(h)")
