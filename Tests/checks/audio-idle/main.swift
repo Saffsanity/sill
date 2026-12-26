@@ -48,10 +48,11 @@ struct Session {
     var succeeds = true
     func wanted(_ now: TimeInterval) -> AudioKey { idle.rests(at: now) ? .none : .test }
     mutating func follow(_ now: TimeInterval) {
-        switch AudioSourceRule.decide(current: current, phase: phase, lastStartAt: lastStartAt, wanted: wanted(now), now: now) {
-        case .keep: break
-        case .stop: stops.append(now); current = .none; phase = .idle
-        case .start:
+        // Not a switch: an answer the rule may have besides these (a sound left off, #716) does nothing here.
+        let action = AudioSourceRule.decide(current: current, phase: phase, lastStartAt: lastStartAt, wanted: wanted(now), now: now)
+        if action == .stop {
+            stops.append(now); current = .none; phase = .idle
+        } else if action == .start {
             if !(current == .test && phase == .ended) { failures = 0 }
             starts.append(now); current = .test; lastStartAt = now
             phase = succeeds ? .running : .ended

@@ -11,8 +11,7 @@ encoding stopped.
 - Not chosen: keeping the capture but asking for fewer buffers. ScreenCaptureKit has no such setting for sound.
 - Beside the branch `sound-hang` (#716, issue #706: a sound start that macOS never answers holds the picture's): each longer mute is
   now one more start. With #716 merged, a start left without an answer leaves the sound off until a device connects, so unmuting does
-  not ask again; this branch is best merged after it. The two merge without a conflict; `Tests/checks/audio-idle/main.swift` then needs
-  `leftOff: false` in its calls of `AudioSourceRule.decide` and `retryIn`.
+  not ask again; this branch is best merged after it. The two merge without a conflict, and `audio-idle` compiles with either's rule.
 - Found on the way: the sound and pacing harnesses (Scripts/audio, Scripts/pacing) did not build on main since native touch (#682):
   StreamServer reads `NativeTouchSettings`. Their lists name NativeTouchPolicy, TouchscreenReports and CaptureScale now, and AudioIdle.
   That mend is branch `harness-lists`' (#735), merged here the same day; only AudioIdle's lines are this branch's.
