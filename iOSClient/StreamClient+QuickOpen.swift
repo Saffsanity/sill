@@ -70,8 +70,7 @@ extension StreamClient {
         case .nothing:
             return
         case .here:
-            quickOpening = pending
-            quickOpenList()
+            quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, since: pending.since)
         case .connect:
             reconnect = nil
             quickOpening = pending
@@ -87,10 +86,18 @@ extension StreamClient {
     func continueQuickOpen() {
         guard var pending = quickOpening, !pending.dialled, !connected else { return }
         guard !QuickOpenPolicy.expired(pending, now: ProcessInfo.processInfo.systemUptime) else { quickOpening = nil; return }
-        guard let at = QuickOpenPolicy.row(macs.map { (macID: $0.savedID, remote: $0.route == .remote) }, macID: pending.macID) else { return }
+        // Pinned to its key or not at all, and not given up for a row that is not yet: `discoveryChanged` calls this again.
+        let rows = macs.map { row in
+            (macID: row.savedID, remote: row.route == .remote,
+             pinned: row.savedID == pending.macID && homeDecision(row, macID: pending.macID, tap: true) == .pinned)
+        }
+        guard let at = QuickOpenPolicy.row(rows, macID: pending.macID) else {
+            #if DEBUG
+            if rows.contains(where: { $0.macID == pending.macID }) { print("quick open: its Mac is listed, not yet as one to dial: waiting") }
+            #endif
+            return
+        }
         let row = macs[at]
-        // Pinned to its key or not at all. A row that would ask to pair, or say to update, is the person's to tap.
-        guard row.route == .remote || homeDecision(row, macID: pending.macID, tap: true) == .pinned else { quickOpening = nil; return }
         pending.dialled = true
         quickOpening = pending
         connect(to: row, quick: true)
@@ -100,6 +107,13 @@ extension StreamClient {
     func endQuickOpen() {
         guard quickOpening != nil, !quickOpenActs else { return }
         quickOpening = nil
+    }
+
+    /// The Mac answered a ping sent at `sent` (uptime), four times a second: a quick launch on a session from before it goes on.
+    func quickOpenHeard(sent: Double) {
+        guard let pending = quickOpening, !pending.answers else { return }
+        quickOpening = QuickOpenPolicy.heard(pending, sent: sent)
+        if quickOpening?.answers == true { quickOpenList() }
     }
 
     /// The next thing a quick launch asks of its Mac, at a window list. True when it asked for a source.
@@ -114,7 +128,7 @@ extension StreamClient {
         }
         let list = QuickOpenPolicy.List(
             showing: showing,
-            windows: windows.map { .init(id: $0.id, app: $0.bundleID, title: $0.title, minimized: $0.minimized == true) },
+            windows: quickWindows,
             stops: hostDesktopDisplays, stop: hostDesktopDisplay, virtual: hostDesktopVirtual, returns: hostDesktopReturns, locked: macLocked)
         let last = quickMemory()?[pending.macID]?.recent.first
         let (action, next) = QuickOpenPolicy.decide(pending, list: list, last: last, now: ProcessInfo.processInfo.systemUptime)
@@ -153,14 +167,26 @@ extension StreamClient {
         return quickMemories
     }
 
-    /// The window that streams, and the favorites' names, as the connected saved Mac has them now.
-    func rememberForQuickOpen() {
+    /// A window or an app brought to the Desktop (`bringToDesktop`): watched from now on, though the Desktop is what streams.
+    func rememberBrought(window: UInt32?, app: String?) {
+        let names = Dictionary(apps.map { ($0.bundleID, $0.name) } + windows.map { ($0.bundleID, $0.appName) }, uniquingKeysWith: { $1 })
+        rememberForQuickOpen(QuickOpenPolicy.brought(window: window, app: app, windows: quickWindows, names: names))
+    }
+
+    /// The window list as the rules read it.
+    private var quickWindows: [QuickOpenPolicy.Window] {
+        windows.map { .init(id: $0.id, app: $0.bundleID, title: $0.title, minimized: $0.minimized == true) }
+    }
+
+    /// The window that streams, or the one just `brought`, and the favorites' names, as the connected saved Mac has them now.
+    func rememberForQuickOpen(_ brought: QuickOpenPolicy.Recent? = nil) {
         guard let id = session?.macID, savedMac(id) != nil, let all = quickMemory() else { return }
         let before = all[id] ?? .init()
         var memory = before
         if case .window(let window) = active, let w = windows.first(where: { $0.id == window }) {
             memory = QuickOpenPolicy.watching(.init(app: w.bundleID, name: w.appName, title: w.title), in: memory)
         }
+        if let brought { memory = QuickOpenPolicy.watching(brought, in: memory) }
         if !apps.isEmpty { memory = QuickOpenPolicy.naming(favorites, from: apps.map { (id: $0.bundleID, name: $0.name) }, in: memory) }
         guard memory != before else { return }
         storeQuickMemory(all.merging([id: memory]) { $1 })
@@ -250,8 +276,20 @@ extension StreamClient {
     }
 
     #if DEBUG
-    /// `-SillQuickOpen <Mac ID>|first,desktop|virtual|last|app:<bundle ID>`: a quick launch at launch, without a widget.
+    /// `-SillQuickOpen <Mac ID>|first,desktop|virtual|last|app:<bundle ID>`: a quick launch at launch, without a widget. With
+    /// `-SillQuickOpenAgain 1` it waits for the word `notifyutil -p me.saffer.sill.quickopen` inside the simulator instead, each
+    /// time: a tap while Sill runs, on whatever it shows then (`simctl openurl` stops at iOS's own question).
     func quickOpenFromLaunchArgument() {
+        guard UserDefaults.standard.bool(forKey: "SillQuickOpenAgain") else { quickOpenAsArgument(); return }
+        Self.quickOpenAgain = { [weak self] in self?.quickOpenAsArgument() }
+        CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
+            DispatchQueue.main.async { StreamClient.quickOpenAgain?() }
+        }, "me.saffer.sill.quickopen" as CFString, nil, .deliverImmediately)
+    }
+
+    private static var quickOpenAgain: (() -> Void)?
+
+    private func quickOpenAsArgument() {
         guard let raw = UserDefaults.standard.string(forKey: "SillQuickOpen") else { return }
         let parts = raw.split(separator: ",", maxSplits: 1).map(String.init)
         guard parts.count == 2, let macID = parts[0] == "first" ? savedMacs.first?.macID : parts[0] else { return }

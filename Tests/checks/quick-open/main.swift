@@ -92,9 +92,11 @@ for usable in [true, false] { for pairing in [true, false] { for connected in [t
     let want: P.Begin = !usable || pairing ? .nothing : !connected ? .connect : session == mac ? .here : .leaveFirst
     check(b == want, "begin usable \(usable) pairing \(pairing) connected \(connected) session \(session ?? "-"): \(b)")
 } } } }
-check(P.row([(other, false), (mac, true), (nil, false), (mac, false)], macID: mac) == 3, "a listed row before the Remote one")
-check(P.row([(other, false), (mac, true)], macID: mac) == 1, "the Remote row when it is the only one")
-check(P.row([(other, false), (nil, false)], macID: mac) == nil, "no row of another Mac's")
+check(P.row([(other, false, true), (mac, true, false), (nil, false, true), (mac, false, true)], macID: mac) == 3, "a listed row before the Remote one")
+check(P.row([(other, false, true), (mac, true, false)], macID: mac) == 1, "the Remote row when it is the only one")
+check(P.row([(other, false, true), (nil, false, true), (other, true, false)], macID: mac) == nil, "no row of another Mac's")
+check(P.row([(mac, false, false)], macID: mac) == nil, "a row listed before its Mac's record: waited for, not dialled")
+check(P.row([(mac, false, false), (mac, true, false)], macID: mac) == 1, "the Remote row beside one that cannot be dialled")
 
 // MARK: On the Mac
 func pend(_ t: Q.Target, _ change: (inout P.Pending) -> Void = { _ in }) -> P.Pending { var p = P.Pending(target: t, macID: mac, since: 100); change(&p); return p }
@@ -125,6 +127,27 @@ check(act(.app("a"), .desktop, last: last("a", "three")) == (.pick(3), true), "a
 check(act(.app("a"), .desktop, last: last("b", "three")) == (.pick(2), true), "an app: another app's title says nothing")
 check(act(.app("a"), .window(2)) == (.none, true), "an app: streams already")
 check(act(.app("z"), .desktop) == (.open("z"), true) && act(.app("z"), .window(2)) == (.open("z"), true), "an app that is closed: opened")
+
+// A session from before the tap, which may be gone though nothing has said so yet.
+for t in targets {
+    let h = P.here(t, macID: mac, since: 100)
+    check(h.dialled && !h.answers, "\(t): on a session already there: no second dial, and no word of the Mac yet")
+    check(P.decide(h, list: .init(showing: .window(4), windows: ws, stops: 3, stop: 1, virtual: 3), last: last("a", "two"), now: 101) == (.none, h), "\(t): asks nothing of a session that may be gone")
+    check(P.heard(h, sent: 99.9) == h, "\(t): an answer to a ping from before the tap says nothing")
+    check(P.heard(h, sent: 100).answers && P.heard(h, sent: 100.2).answers, "\(t): an answer to one after it does")
+    check(P.decide(P.heard(h, sent: 100.2), list: .init(showing: .window(4), windows: ws), last: last("a", "two"), now: 101).action != .none, "\(t): then it asks")
+    let gone = P.sessionEnded(h)
+    check(gone.answers && gone.dialled && gone.target == t && gone.macID == mac && gone.since == 100, "\(t): the session was gone: the same request, for the reconnect's session")
+    check(P.decide(gone, list: .init(showing: .nothing), last: nil, now: 102) == (.none, gone), "\(t): which waits for its Desktop as any")
+    check(!P.sessionEnded(pend(t)).dialled, "\(t): one that waits for another Mac's session to end is still to dial")
+}
+check(P.decide(P.sessionEnded(P.here(.app("a"), macID: mac, since: 100)), list: .init(showing: .desktop, windows: ws), last: nil, now: 104) == (.pick(2), nil), "an app: brought on the reconnect's session")
+check(P.decide(P.sessionEnded(P.here(.app("a"), macID: mac, since: 100)), list: .init(showing: .desktop, windows: ws), last: nil, now: 161) == (.none, nil), "over 60 s after the tap whatever the sessions")
+check(P.sessionEnded(pend(.virtualDesktop) { $0.steps = 2; $0.expects = 3; $0.stepAt = 104; $0.cameBack = true; $0.dialled = true })
+      == pend(.virtualDesktop) { $0.dialled = true }, "the steps start again with the next session")
+
+check(P.inputEnds(streaming: true, locked: false) && !P.inputEnds(streaming: false, locked: false) && !P.inputEnds(streaming: true, locked: true)
+      && !P.inputEnds(streaming: false, locked: true), "a click or a key ends it once something streams, never before, nor at the lock screen")
 
 // The Virtual Desktop. A Mac of `stops` whose button steps as the real one does; lists come once a second.
 func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop, returns: Bool = false, lag: Int = 0, refuses: Bool = false,
@@ -177,6 +200,15 @@ var m = P.Memory()
 for (i, a) in ["a", "b", "c", "a"].enumerated() { m = P.watching(last(a, "t\(i)"), in: m) }
 check(m.recent.map(\.app) == ["a", "c", "b"] && m.recent.first?.title == "t3", "the latest first, each app once, with its latest title")
 check(P.watching(last("", "x"), in: m) == m && P.watching(last("no id", "x"), in: m) == m, "a window without an app's ID is not one")
+let called = ["a": "Eh", "z": "Zed"]
+check(P.brought(window: 3, app: nil, windows: ws, names: called) == .init(app: "a", name: "Eh", title: "three"), "brought to the Desktop: a thumbnail's window")
+check(P.brought(window: nil, app: "a", windows: ws, names: called) == .init(app: "a", name: "Eh", title: "two"), "brought: an app's open window")
+check(P.brought(window: nil, app: "z", windows: ws, names: called) == .init(app: "z", name: "Zed", title: ""), "brought: an app without a window, by its name alone")
+check(P.brought(window: 99, app: nil, windows: ws, names: called) == nil && P.brought(window: nil, app: "y", windows: ws, names: called) == nil
+      && P.brought(window: nil, app: nil, windows: ws, names: called) == nil, "brought: nothing the Mac does not list")
+check(P.brought(window: 5, app: nil, windows: ws, names: [:])?.name == "c", "brought: an app without a name goes by its ID")
+let opened = P.watching(P.brought(window: nil, app: "a", windows: [], names: called)!, in: .init())
+check(P.decide(pend(.lastWindow), list: .init(showing: .desktop, windows: ws), last: opened.recent.first, now: 101) == (.pick(2), nil), "last window: of the app brought last, though the Desktop streamed")
 var big = P.Memory(); for i in 0..<12 { big = P.watching(last("a\(i)", ""), in: big) }
 check(big.recent.count == 8 && big.recent.first?.app == "a11", "eight at most, the oldest go")
 m = P.naming(["f", "g"], from: [("f", "Eff"), ("g", "Gee"), ("h", "Aitch")], in: m)

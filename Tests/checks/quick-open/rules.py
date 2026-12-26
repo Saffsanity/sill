@@ -21,10 +21,20 @@ link = body(wiring, "func quickOpen(link url: URL)")
 rule("QuickOpen.request(from: url, pass: QuickOpen.decode(data)?.pass) else" in link and link.count("quickOpen(request)") == 1,
      "a link counts only with the shelf's own pass")
 go = body(wiring, "func continueQuickOpen()")
-rule("guard row.route == .remote || homeDecision(row, macID: pending.macID, tap: true) == .pinned else { quickOpening = nil; return }" in go
+rule("pinned: row.savedID == pending.macID && homeDecision(row, macID: pending.macID, tap: true) == .pinned)" in go
      and wiring.count("connect(to:") == 1 and "dialSaved(" not in wiring and "dialRow(" not in wiring, "only a saved Mac's row is dialled, pinned to its key")
+rule(go.count("quickOpening = nil") == 1 and "expired(pending, now: ProcessInfo.processInfo.systemUptime) else { quickOpening = nil; return }" in go,
+     "a tap still on its way to its Mac is given up for its time alone, never for what a row reads meanwhile")
 begin = body(wiring, "func quickOpen(_ request:")
 rule("$0.revoked != true && $0.newKey != true && $0.fingerprintData != nil" in begin, "a Mac that must be paired again is not usable")
+rule("quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, since: pending.since)\n" in begin and "quickOpenList()" not in begin,
+     "a session from before the tap is asked nothing at once")
+rule("quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)" in body(client, "func tearDown(") and "quickOpening = nil" not in client
+     and "self.quickOpenHeard(sent: sent)" in client, "a session's end leaves the request to the next, and the Mac's answers reach it")
+rule("if byPerson, QuickOpenPolicy.inputEnds(streaming: active != .none, locked: macLocked) { endQuickOpen() }" in client,
+     "the person's input ends it by the rule alone")
+rule("rememberBrought(window: window, app: app)" in body(client, "func bringToDesktop(window") and "if let brought { memory = QuickOpenPolicy.watching(brought, in: memory) }" in wiring,
+     "what is brought to the Desktop is remembered as watched")
 for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "func bringToDesktop(window", "func launch(bundleID", "func connect(to mac: FoundMac",
              "private func sendInput(_ event: InputEvent, byPerson"):
     rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")
