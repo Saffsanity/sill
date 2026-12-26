@@ -202,86 +202,6 @@ struct CameraCornerLayer: View {
     }
 }
 
-/// The Mac Battery's percent under the pill, upright, its bolt before it while charging.
-private struct PercentUnder: View {
-    let percent: Int
-    let charging: Bool
-    var body: some View {
-        HStack(spacing: 2) {
-            if charging { Image(systemName: "bolt.fill").font(.system(size: 14, weight: .bold)) }
-            Text(CameraCorner.Copy.percent(percent))
-                .font(.system(size: 20, weight: .semibold))
-                .monospacedDigit()
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .padding(.horizontal, 3)
-    }
-}
-
-/// The same in the area's corner beside a lens.
-private struct PercentBeside: View {
-    let percent: Int
-    let charging: Bool
-    var body: some View {
-        HStack(spacing: 1) {
-            Text(CameraCorner.Copy.percent(percent))
-                .font(.system(size: 9, weight: .medium))
-                .monospacedDigit()
-            if charging { Image(systemName: "bolt.fill").font(.system(size: 7, weight: .bold)) }
-        }
-    }
-}
-
-/// A style as this device's screen has it, at `place` of a screen that is only drawn: the first-time setup's pictures of the
-/// device (SetupCameraPicture; Noah, 2026-12-26: "We want the tutorial to look like what's exactly in the app"). The same
-/// views and layers as CameraCornerLayer's, in their own size; whoever shows it scales it as a whole. No swipe, no name.
-struct CameraCornerPicture: View {
-    let style: CameraCorner.Style
-    let place: CameraCorner.Placement
-    let battery: MacBattery
-    let moves: Bool
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            if style == .macBattery, let percent = battery.percent {
-                if let pill = place.pillInArea {
-                    BatteryOutline(percent: percent, tint: CameraCorner.tint(battery), pill: pill)
-                } else {
-                    BatteryRing(percent: percent, tint: CameraCorner.tint(battery), place: place)
-                }
-                percentText(percent)
-            } else if style.moves {
-                CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
-                                              lensRadius: place.lensRadius, pill: place.pillInArea, animates: moves))
-            }
-        }
-        .frame(width: place.area.width, height: place.area.height)
-        .clipped()
-        .foregroundStyle(.white)
-    }
-
-    @ViewBuilder private func percentText(_ percent: Int) -> some View {
-        if place.pill == nil {
-            let corner: Alignment = switch place.corner {
-            case .topLeading: .topLeading
-            case .topTrailing: .topTrailing
-            case .bottomLeading: .bottomLeading
-            case .bottomTrailing: .bottomTrailing
-            }
-            PercentBeside(percent: percent, charging: battery.charging == true)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(3)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
-        } else if let words = place.words {
-            PercentUnder(percent: percent, charging: battery.charging == true)
-                .frame(width: words.width, height: words.height)
-                .offset(x: words.minX - place.area.minX, y: words.minY - place.area.minY)
-        }
-    }
-}
-
 /// The Mac Battery: still, drawn again only when the percent or its colour changes. The ring is the level, from the top clockwise, in
 /// its tint (CameraCorner.tint), over a faint full ring.
 private struct BatteryRing: View, Equatable {
@@ -713,6 +633,86 @@ private final class CornerLayersView: UIView {
             }
             holder.addSublayer(ray)
             root.addSublayer(holder)
+        }
+    }
+}
+
+/// The Mac Battery's percent under the pill, upright, its bolt before it while charging.
+private struct PercentUnder: View {
+    let percent: Int
+    let charging: Bool
+    var body: some View {
+        HStack(spacing: 2) {
+            if charging { Image(systemName: "bolt.fill").font(.system(size: 14, weight: .bold)) }
+            Text(CameraCorner.Copy.percent(percent))
+                .font(.system(size: 20, weight: .semibold))
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(.horizontal, 3)
+    }
+}
+
+/// The same in the area's corner beside a lens.
+private struct PercentBeside: View {
+    let percent: Int
+    let charging: Bool
+    var body: some View {
+        HStack(spacing: 1) {
+            Text(CameraCorner.Copy.percent(percent))
+                .font(.system(size: 9, weight: .medium))
+                .monospacedDigit()
+            if charging { Image(systemName: "bolt.fill").font(.system(size: 7, weight: .bold)) }
+        }
+    }
+}
+
+/// A style as this device's screen has it, at `place` of a screen that is only drawn: the first-time setup's pictures of the
+/// device (SetupCameraPicture; Noah, 2026-12-26: "We want the tutorial to look like what's exactly in the app"). The same
+/// views and layers as CameraCornerLayer's, in their own size; whoever shows it scales it as a whole. No swipe, no name.
+struct CameraCornerPicture: View {
+    let style: CameraCorner.Style
+    let place: CameraCorner.Placement
+    let battery: MacBattery
+    let moves: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if style == .macBattery, let percent = battery.percent {
+                if let pill = place.pillInArea {
+                    BatteryOutline(percent: percent, tint: CameraCorner.tint(battery), pill: pill)
+                } else {
+                    BatteryRing(percent: percent, tint: CameraCorner.tint(battery), place: place)
+                }
+                percentText(percent)
+            } else if style.moves {
+                CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
+                                              lensRadius: place.lensRadius, pill: place.pillInArea, animates: moves))
+            }
+        }
+        .frame(width: place.area.width, height: place.area.height)
+        .clipped()
+        .foregroundStyle(.white)
+    }
+
+    @ViewBuilder private func percentText(_ percent: Int) -> some View {
+        if place.pill == nil {
+            let corner: Alignment = switch place.corner {
+            case .topLeading: .topLeading
+            case .topTrailing: .topTrailing
+            case .bottomLeading: .bottomLeading
+            case .bottomTrailing: .bottomTrailing
+            }
+            PercentBeside(percent: percent, charging: battery.charging == true)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
+        } else if let words = place.words {
+            PercentUnder(percent: percent, charging: battery.charging == true)
+                .frame(width: words.width, height: words.height)
+                .offset(x: words.minX - place.area.minX, y: words.minY - place.area.minY)
         }
     }
 }

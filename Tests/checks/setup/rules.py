@@ -71,7 +71,7 @@ for key in ["TouchMode.defaultsKey", "TextFieldKeyboard.key", "CameraCorner.key"
     rule(key in panel, f"Settings reads {key} too", "HostSettingsPanel.swift")
 
 # The camera's page: the app's own drawing of each style (Noah, 2026-12-26: "exactly what's in the app"), never one made to resemble it.
-own = drawing[drawing.find("struct CameraCornerPicture: View"):drawing.find("/// The Mac Battery: still")]
+own = drawing[drawing.find("struct CameraCornerPicture: View"):drawing.find("/// Settings' Around the Camera group")]
 rule(all(f"{part}(" in own and drawing.count(f"{part}(") >= 2 for part in ["BatteryOutline", "BatteryRing", "CornerAnimation", "PercentUnder", "PercentBeside"]) and "                percentText(percent)\n" in own,
      "a style in the setup is made of the very views the cover shows", "CameraCornerView.swift, CameraCornerPicture")
 rule("CameraCornerPicture(style: style, place: shown.place, battery: battery, moves: moves)" in camera and "CameraCornerPreview(style: style, battery: SetupHarness.battery)" in screen
