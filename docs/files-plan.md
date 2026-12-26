@@ -462,7 +462,8 @@ chip waits while a file's shows), `InputOverlay.swift` (the drop's mapping throu
   what was partial.
 - Sill leaving the screen: a background task while a transfer runs; when iOS ends it, the transfer is cancelled
   (`background`) and the chip says so when Sill comes back. With Picture in Picture showing, the app runs and the
-  transfer goes on.
+  transfer goes on. From iOS 26, with Live Activities › Files on Their Way ticked (the default), iOS carries a transfer the
+  person began to its end instead, with a card of its own (docs/live-activities-plan.md).
 - The device's auto-lock stays off while a transfer runs (DeviceIdlePolicy's new input), as while a window streams
   and the person uses it.
 

@@ -21,13 +21,21 @@ enum LiveActivities {
         case files
         /// This device's microphone, while an app on the Mac listens and Share Microphone is on.
         case microphone
+        /// The Mac still keeps the session Sill was left with, for iOS's 30 seconds (BackgroundStay): how long, and a tap back.
+        case wayBack
     }
 
     // MARK: The switch and the ticks
 
     static let key = "Sill.liveActivities"
     static let defaultOn = true
-    static func tickKey(_ kind: Kind) -> String { "Sill.liveActivity." + kind.rawValue }
+    static func tickKey(_ kind: Kind) -> String {
+        switch kind {
+        case .files: return "Sill.liveActivity.files"
+        case .microphone: return "Sill.liveActivity.microphone"
+        case .wayBack: return "Sill.liveActivity.wayBack"
+        }
+    }
 
     /// What the person chose: on and every kind ticked unless they said otherwise. The ticks keep while the switch is off.
     struct Choice: Equatable {
@@ -152,6 +160,15 @@ enum LiveActivities {
         var mac: String
         var kind: String?
         var microphone = Microphone.none
+        /// It has a session.
+        var connected = false
+        /// Away from the screen that session has iOS's 30 seconds and no more: Stay Connected in the Background is on, and
+        /// no transfer, no microphone and no Picture in Picture keeps it, each of which shows itself.
+        var waits = false
+        /// Until when, once iOS has said.
+        var until: Date?
+        /// When the person last used it (systemUptime); nil when never.
+        var used: Double?
     }
 
     /// Everything the card depends on.
@@ -176,17 +193,23 @@ enum LiveActivities {
         /// iOS is asked for a new card; `Board.refused` when it says no.
         case start(Card)
         case change(Card)
+        /// Its last word: out of the island at once, off the Lock Screen `lastWordFor` seconds later.
+        case finish(Card)
         case end
     }
 
     /// Sill's one card over time: when it starts, changes and ends. The microphone's starts as the microphone does, in front,
     /// since iOS starts neither for an app that is away; it stands through every pause of a call and ends with the
     /// microphone. Away from the screen the microphone goes on only under its card (`goesOn`): no card, no microphone.
+    /// The way back's starts as Sill is left, since iOS starts none a moment later, and goes as the person is back. The
+    /// microphone's comes first, and turns into it when the microphone ends with Sill away.
     struct Board: Equatable, Sendable {
         private(set) var card: Card?
         /// Windows whose card went while their microphone went on (iOS ended it, or refused it): none again until Sill has been
         /// away and is back, or the microphone starts anew.
         private var spent: Set<Int> = []
+        /// The way back's went (swiped away, or iOS refused it): none again until Sill is back in front.
+        private var backSpent = false
         private var place = Place.front
 
         init() {}
@@ -194,18 +217,49 @@ enum LiveActivities {
         mutating func look(_ now: Now) -> Step {
             if now.place == .front, place == .away { spent = [] }
             place = now.place
+            if place == .front { backSpent = false }
             spent.formIntersection(now.windows.filter { $0.microphone != .none }.map(\.id))
-            guard now.allowed, now.wanted.contains(.microphone) else { return ends() }
-            if let card, let w = now.windows.first(where: { $0.id == card.window }), w.microphone != .none {
+            guard now.allowed else { return ends() }
+            return microphone(now) ?? wayBack(now)
+        }
+
+        /// The microphone's card; nil when it has none.
+        private mutating func microphone(_ now: Now) -> Step? {
+            guard now.wanted.contains(.microphone) else { return nil }
+            if let card, !card.face.held, let w = now.windows.first(where: { $0.id == card.window }), w.microphone != .none {
                 guard now.at < card.face.since.addingTimeInterval(LiveFace.longest) else {
                     spent.insert(card.window)
-                    return ends()
+                    return nil
                 }
                 return changes(to: Card(window: w.id, face: face(w, since: card.face.since, now)))
             }
-            guard let w = now.windows.first(where: { $0.microphone == .heard && !spent.contains($0.id) }), now.place != .away else { return ends() }
+            guard let w = now.windows.first(where: { $0.microphone == .heard && !spent.contains($0.id) }), now.place != .away else { return nil }
             let new = Card(window: w.id, face: face(w, since: now.at, now))
             guard card == nil else { return changes(to: new) }
+            card = new
+            return .start(new)
+        }
+
+        /// The way back's card: the session of the window used last, or the one it already shows.
+        private mutating func wayBack(_ now: Now) -> Step {
+            guard now.wanted.contains(.wayBack), now.place != .front, !backSpent else { return ends() }
+            let waiting = now.windows.filter { $0.connected && $0.waits }
+            guard let w = waiting.first(where: { $0.id == card?.window })
+                    ?? waiting.max(by: { ($0.used ?? -.infinity) < ($1.used ?? -.infinity) }) else {
+                // The session it told of is over, with Sill away: its last word. Kept by something else now, it just goes.
+                guard let last = card, last.face.what == .held, now.place == .away,
+                      now.windows.first(where: { $0.id == last.window })?.connected != true else { return ends() }
+                var over = last
+                over.face.what = .ended
+                over.face.until = nil
+                card = nil
+                backSpent = true
+                return .finish(over)
+            }
+            let since = card.map { $0.face.held && $0.window == w.id ? $0.face.since : now.at } ?? now.at
+            let new = Card(window: w.id, face: LiveFace(what: .held, mac: w.mac, kind: w.kind, device: now.device, since: since, until: w.until))
+            if card != nil { return changes(to: new) }
+            guard now.place == .leaving else { return .none }
             card = new
             return .start(new)
         }
@@ -228,24 +282,35 @@ enum LiveActivities {
 
         /// iOS would not start it, or ended it by itself.
         mutating func refused() {
-            if let card { spent.insert(card.window) }
+            if let card { if card.face.held { backSpent = true } else { spent.insert(card.window) } }
             card = nil
         }
 
-        /// The person swiped it off the Lock Screen: whether that turns Share Microphone off (the mockup's question 3).
+        /// The person swiped it off the Lock Screen: whether that turns Share Microphone off (the mockup's question 3), which
+        /// the microphone's does.
         mutating func swiped() -> Bool {
-            let stops = card != nil
+            let stops = card.map { !$0.face.held } ?? false
             refused()
             return stops
         }
 
         /// This window's microphone goes on although Sill is not in front.
-        func goesOn(_ window: Int) -> Bool { card?.window == window }
+        func goesOn(_ window: Int) -> Bool { card.map { $0.window == window && !$0.face.held } ?? false }
     }
+
+    /// Until when the session waits, from what iOS says it lets Sill run on (`remaining`, UIApplication's
+    /// backgroundTimeRemaining, asked for just now); nil while it says nothing of use (a time without end, or none).
+    static func until(remaining: Double, now: Date) -> Date? {
+        remaining > 1 && remaining <= 180 ? now.addingTimeInterval(remaining) : nil
+    }
+
+    /// How long "Your session has ended" stays on the Lock Screen.
+    static let lastWordFor: Double = 15 * 60
 
     /// How long the card counts as true without another word from Sill, and how often Sill says it again: iOS itself turns
     /// it to "Not up to date" when Sill is gone.
     static let trueFor: Double = 120
+    static func stale(_ face: LiveFace, now: Date) -> Date { face.until.map { $0.addingTimeInterval(5) } ?? now.addingTimeInterval(trueFor) }
     static let saidEvery: Double = 60
 
     // MARK: What keeps the session
@@ -266,16 +331,20 @@ enum LiveActivities {
             switch kind {
             case .files: return "Files on Their Way"
             case .microphone: return "Your Microphone"
+            case .wayBack: return "The Way Back"
             }
         }
 
-        /// What stands under a kind's name.
-        static func line(_ kind: Kind, mac: String, device: String) -> String {
+        /// What stands under a kind's name. `stays`: Stay Connected in the Background is on, without which nothing waits.
+        static func line(_ kind: Kind, mac: String, device: String, stays: Bool) -> String {
             switch kind {
             case .files:
                 return "Files and photos you send or get go on to the end after you leave Sill, and you see how far they are."
             case .microphone:
                 return "While an app on \(mac) listens, this \(device)’s microphone goes on after you leave Sill. Nothing is heard unless you turn on Share Microphone yourself."
+            case .wayBack:
+                return stays ? "While your session waits, about 30 seconds, you see the time left. One tap brings you back."
+                    : "Turn on Stay Connected in the Background to use this."
             }
         }
 

@@ -17,6 +17,10 @@ struct SillLiveActivity: Widget {
                     if let clock = face.clock(stale: stale) {
                         LiveClock(range: clock).font(.system(size: 27, weight: .semibold, design: .rounded)).foregroundStyle(paint.ink)
                             .frame(maxWidth: 110, alignment: .trailing).padding(.trailing, 4)
+                    } else if let ring = face.ring(stale: stale) {
+                        Text(timerInterval: ring, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing)
+                            .font(.system(size: 27, weight: .semibold, design: .rounded)).foregroundStyle(paint.ink)
+                            .frame(maxWidth: 80, alignment: .trailing).padding(.trailing, 4)
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) { LiveHeld(face: face, stale: stale) }

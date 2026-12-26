@@ -118,6 +118,11 @@ extension StreamClient {
         microphoneUpdate()
     }
 
+    // MARK: The way back
+
+    /// Away from the screen this session has iOS's 30 seconds and no more (LiveActivities.Window.waits).
+    var liveWaits: Bool { Self.keepInBackgroundOn && !liveKeeps && !pictureInPictureState.active }
+
     /// The kind of Mac this session is with, for its picture (MacIcon).
     var liveMacKind: String? { session?.macID.flatMap { savedMac($0)?.kind } }
 }

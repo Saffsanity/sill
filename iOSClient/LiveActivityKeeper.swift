@@ -23,8 +23,14 @@ final class LiveActivityKeeper: ObservableObject {
     /// iOS's words in the order they were said.
     private var said: Task<Void, Never>?
     private var looking = false
+    /// A card with its last word may still be on the Lock Screen.
+    private var lastWord = false
 
     private init() {
+        #if DEBUG
+        // `-SillLiveAllowed 0`: as if iOS's own switch for Sill were off (a photo of the rows).
+        if UserDefaults.standard.string(forKey: "SillLiveAllowed") == "0" { allowed = false; return }
+        #endif
         guard !StreamClient.liveActivityKinds.isEmpty else { return }       // the iPad app on a Mac
         // What an earlier run of Sill left standing says nothing true any more.
         for old in Activity<SillActivity>.activities { tell { await old.end(nil, dismissalPolicy: .immediate) } }
@@ -61,6 +67,11 @@ final class LiveActivityKeeper: ObservableObject {
         if LayoutHarness.Spec.fromLaunchArguments != nil, !UserDefaults.standard.bool(forKey: "SillLive") { return }     // a photo's mock
         #endif
         looking = true
+        if lastWord, UIApplication.shared.applicationState == .active {
+            lastWord = false                // the person is back: "Your session has ended" goes too
+            for old in Activity<SillActivity>.activities where old.id != activity?.id { tell { await old.end(nil, dismissalPolicy: .immediate) } }
+        }
+        let now = now
         carryOut(board.look(now))
         looking = false
         settle()
@@ -72,7 +83,8 @@ final class LiveActivityKeeper: ObservableObject {
         let state = UIApplication.shared.applicationState
         return LiveActivities.Now(
             windows: entries.compactMap { e in
-                e.client.map { LiveActivities.Window(id: e.id, mac: $0.macName, kind: $0.liveMacKind, microphone: $0.liveMicrophone) }
+                e.client.map { LiveActivities.Window(id: e.id, mac: $0.macName, kind: $0.liveMacKind, microphone: $0.liveMicrophone,
+                                                       connected: $0.connected, waits: $0.liveWaits, until: $0.liveUntil, used: $0.lastActionAt ?? $0.personSessionAt) }
             },
             wanted: Set(StreamClient.liveActivityKinds.filter(choice.wants)), allowed: allowed,
             place: state == .active ? .front : state == .inactive ? .leaving : .away,
@@ -102,6 +114,16 @@ final class LiveActivityKeeper: ObservableObject {
             #if DEBUG
             print("live: the card says \(card.face.what.rawValue)")
             #endif
+        case .finish(let card):
+            guard let old = activity else { return }
+            activity = nil
+            again?.cancel(); again = nil
+            lastWord = true
+            let content = ActivityContent(state: SillActivity.ContentState(face: card.face), staleDate: nil)
+            tell { await old.end(content, dismissalPolicy: .after(Date(timeIntervalSinceNow: LiveActivities.lastWordFor))) }
+            #if DEBUG
+            print("live: the card's last word: \(card.face.what.rawValue)")
+            #endif
         case .end:
             guard let old = activity else { return }
             activity = nil
@@ -123,7 +145,7 @@ final class LiveActivityKeeper: ObservableObject {
     }
 
     private func content(_ face: LiveFace) -> ActivityContent<SillActivity.ContentState> {
-        ActivityContent(state: .init(face: face), staleDate: Date(timeIntervalSinceNow: LiveActivities.trueFor))
+        ActivityContent(state: .init(face: face), staleDate: LiveActivities.stale(face, now: Date()))
     }
 
     private func say(_ face: LiveFace) {
@@ -143,6 +165,14 @@ final class LiveActivityKeeper: ObservableObject {
         }
         again = work
         DispatchQueue.main.asyncAfter(deadline: .now() + LiveActivities.saidEvery, execute: work)
+    }
+
+    /// `then`, once iOS has heard everything said so far, or a second later: what lets Sill go to sleep waits for it.
+    func afterWords(_ then: @escaping () -> Void) {
+        var done = false
+        let once = { if !done { done = true; then() } }
+        Task { @MainActor [said] in await said?.value; once() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: once)
     }
 
     private func tell(_ word: @escaping () async -> Void) {

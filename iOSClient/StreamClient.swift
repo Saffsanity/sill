@@ -122,6 +122,7 @@ final class StreamClient: ObservableObject {
             gamepads.connectionChanged()             // game controllers: nothing in flight on a new session
             gamepadsChanged()
             MicrophoneHub.shared.update()            // the window the microphone goes from
+            LiveActivityKeeper.shared.look()         // the way back, and the microphone's card
         }
     }
     /// The nearby (peer-to-peer) browser runs: the status line says so, or under the hint the line
@@ -1333,7 +1334,10 @@ final class StreamClient: ObservableObject {
     private(set) lazy var continuedFiles: ContinuedTransfer = {
         let c = ContinuedTransfer()
         c.onStopped = { [weak self] in self?.continuedFilesStopped() }
-        c.onChange = { [weak self] in self?.liveKeepChanged() }
+        c.onChange = { [weak self] in
+            LiveActivityKeeper.shared.look()        // the way back's card gives way to iOS's own
+            self?.liveKeepChanged()
+        }
         return c
     }()
     var continuedAskedFor: String?
@@ -1341,6 +1345,8 @@ final class StreamClient: ObservableObject {
     var photosSaveOwed = false
     /// This window's microphone has Sill's Live Activity (LiveActivityKeeper).
     var liveCard = false
+    /// Until when iOS lets this session wait in the background (`backgroundGrace`).
+    private(set) var liveUntil: Date?
     /// What `liveKeeps` said last (`liveKeepChanged`).
     private var liveKept = false
     /// While a transfer runs: the background task that lets it go on for a while after Sill leaves the screen.
@@ -1799,6 +1805,7 @@ final class StreamClient: ObservableObject {
         pictureBackInSill()
         endSessionIfAway(from: old, to: new)
         windowChanged()          // it keeps a window's session out of sight, for as long as it shows (#359)
+        LiveActivityKeeper.shared.look()    // and is a way back of its own
     }
 
     /// Picture in Picture ended with Sill in the background (PictureInPicturePolicy.endsSession, #379): the
@@ -1899,8 +1906,16 @@ final class StreamClient: ObservableObject {
             print("background: iOS's time is up; the session ends and reconnects when Sill is back")
             #endif
             if !self.appInForeground, !self.liveKeeps { self.endSessionInBackground() }
-            self.endBackgroundGrace(why: "iOS's time is up")
+            // Its card's last word first: iOS puts Sill to sleep as soon as the time is given back.
+            let task = self.backgroundGrace
+            LiveActivityKeeper.shared.afterWords { [weak self] in
+                guard let self, self.backgroundGrace == task else { return }
+                self.endBackgroundGrace(why: "iOS's time is up")
+            }
         }
+        liveUntil = backgroundGrace == .invalid ? nil
+            : LiveActivities.until(remaining: UIApplication.shared.backgroundTimeRemaining, now: Date())
+        LiveActivityKeeper.shared.look()
         #if DEBUG
         print("background: Sill left with a session; iOS gives it \(backgroundGrace == .invalid ? "no" : "its") time to keep it")
         #endif
@@ -1935,6 +1950,7 @@ final class StreamClient: ObservableObject {
         #endif
         UIApplication.shared.endBackgroundTask(backgroundGrace)
         backgroundGrace = .invalid
+        liveUntil = nil
     }
 
     /// The device's own input waits: the tour shows, or the picture shows only in Picture in Picture

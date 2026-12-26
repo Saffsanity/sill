@@ -140,20 +140,80 @@ do {        // two Sill windows
     check("the microphone moves to the other window: the same card says so", b.look(now(.none, .front, 7, others: [other])) == .change(L.Card(window: 2, face: face(.hears, since: 7, "Mac mini", "macmini"))) && b.goesOn(2) && !b.goesOn(1))
     check("but not out of sight", b.look(now(.heard, .away, 8, others: [L.Window(id: 2, mac: "Mac mini")])) == .end)
 }
+
+// MARK: The way back
+
+func left(_ place: L.Place, _ t: Double = 0, connected: Bool = true, waits: Bool = true, until: Double? = nil, _ m: L.Microphone = .none, wanted: Set<L.Kind> = Set(L.Kind.allCases),
+          others: [L.Window] = [], used: Double? = 1) -> L.Now {
+    L.Now(windows: [L.Window(id: 1, mac: "MacBook Pro", kind: "macbookpro", microphone: m, connected: connected, waits: waits, until: until.map(t0.addingTimeInterval), used: used)] + others,
+          wanted: wanted, allowed: true, place: place, device: "iPhone", at: t0.addingTimeInterval(t))
+}
+func held(_ what: LiveFace.What = .held, since: Double = 0, until: Double? = nil) -> LiveFace {
+    LiveFace(what: what, mac: "MacBook Pro", kind: "macbookpro", device: "iPhone", since: t0.addingTimeInterval(since), until: until.map(t0.addingTimeInterval))
+}
+do {        // a short trip away, and a long one
+    var b = L.Board()
+    check("in front there is no way back to show", b.look(left(.front)) == .none)
+    check("Sill is left: the card starts, no microphone with it", b.look(left(.leaving)) == .start(L.Card(window: 1, face: held())) && !b.goesOn(1))
+    check("iOS says how long", b.look(left(.away, 1, until: 30)) == .change(L.Card(window: 1, face: held(until: 30))))
+    check("back in front: it goes", b.look(left(.front, 9)) == .end)
+    _ = b.look(left(.leaving, 20)); _ = b.look(left(.away, 21, until: 50))
+    check("the time is up: its last word", b.look(left(.away, 50, connected: false)) == .finish(L.Card(window: 1, face: held(.ended, since: 20))) && b.card == nil)
+    check("said once", b.look(left(.away, 51, connected: false)) == .none)
+    check("connected again on the way in, none starts", b.look(left(.leaving, 60)) == .none)
+    check("the next time Sill is left, one does", b.look(left(.front, 61)) == .none && b.look(left(.leaving, 70)) == .start(L.Card(window: 1, face: held(since: 70))))
+}
+do {
+    for (name, n) in [("unticked", left(.leaving, wanted: [.files, .microphone])), ("no session", left(.leaving, connected: false)),
+                      ("nothing waits: a transfer, Picture in Picture, or Stay Connected off", left(.leaving, waits: false)), ("too late: Sill is away", left(.away))] {
+        var b = L.Board()
+        check("none: \(name)", b.look(n) == .none && b.card == nil)
+    }
+    var b = L.Board()
+    _ = b.look(left(.leaving))
+    check("something else keeps the session now: it goes, and says nothing of an end", b.look(left(.away, 1, waits: false)) == .end)
+    b = L.Board(); _ = b.look(left(.leaving))
+    check("swiped away, Share Microphone is left alone", !b.swiped())
+    check("and it stays away until Sill is seen", b.look(left(.leaving, 1)) == .none && b.look(left(.front, 2)) == .none && b.look(left(.leaving, 3)) != .none)
+    b = L.Board(); _ = b.look(left(.leaving)); b.refused()
+    check("refused by iOS, not asked at every look", b.look(left(.leaving, 1)) == .none)
+}
+do {        // with the microphone
+    var b = L.Board()
+    check("the microphone comes first", b.look(left(.front, waits: false, .heard)) == .start(L.Card(window: 1, face: face(.hears))) && b.look(left(.leaving, 5, waits: false, .heard)) == .none)
+    check("it ends with Sill away: the same card tells how long the session waits", b.look(left(.away, 60, until: 88)) == .change(L.Card(window: 1, face: held(since: 60, until: 88))) && !b.goesOn(1))
+    b = L.Board(); _ = b.look(left(.front, waits: false, .heard))
+    check("the session lost under it: it goes, with no last word", b.look(left(.away, 60, connected: false, waits: false)) == .end)
+    b = L.Board(); _ = b.look(left(.leaving))
+    check("an app on the Mac begins to listen as Sill is left: the microphone's takes its place", b.look(left(.leaving, 1, .heard)) == .change(L.Card(window: 1, face: face(.hears, since: 1))) && b.goesOn(1))
+}
+do {        // two windows
+    let mini = L.Window(id: 2, mac: "Mac mini", kind: "macmini", connected: true, waits: true, used: 5)
+    var b = L.Board()
+    check("the session of the window used last", b.look(left(.leaving, others: [mini])) == .start(L.Card(window: 2, face: LiveFace(what: .held, mac: "Mac mini", kind: "macmini", device: "iPhone", since: t0))))
+    check("and it stays with it", b.look(left(.away, 1, others: [mini], used: 9)) == .none)
+}
+check("how long, from what iOS says", L.until(remaining: 29.5, now: t0) == t0.addingTimeInterval(29.5) && L.until(remaining: .greatestFiniteMagnitude, now: t0) == nil && L.until(remaining: 0, now: t0) == nil)
+check("old five seconds after its time, or as any card", L.stale(held(until: 30), now: t0) == t0.addingTimeInterval(35) && L.stale(held(), now: t0) == t0.addingTimeInterval(120))
+check("the last word stays a quarter of an hour", L.lastWordFor == 900)
+
 do {        // whatever happens in whatever order: at most one card, never one without a microphone, none begun away
     var b = L.Board(), rng = SystemRandomNumberGenerator(), good = true, standing = false, t = 0.0
     for _ in 0..<40_000 {
         t += Double.random(in: 0...900, using: &rng)
         let m: [L.Microphone] = [.none, .heard, .paused], places: [L.Place] = [.front, .leaving, .away]
-        let n = now(m.randomElement()!, places.randomElement()!, t, wanted: Bool.random() || Bool.random() ? [.microphone, .files] : [.files], allowed: Int.random(in: 0..<9) > 0)
+        var n = left(places.randomElement()!, t, connected: Int.random(in: 0..<4) > 0, waits: Bool.random(), m.randomElement()!, wanted: Bool.random() || Bool.random() ? Set(L.Kind.allCases) : [.files])
+        n.allowed = Int.random(in: 0..<9) > 0
+        if !n.windows[0].connected { n.windows[0].microphone = .none }
         switch b.look(n) {
         case .start: good = good && !standing && n.place != .away; standing = true
         case .change, .none: break
-        case .end: good = good && standing; standing = false
+        case .end, .finish: good = good && standing; standing = false
         }
-        if Int.random(in: 0..<20) == 0 { if b.swiped() { standing = false } }
-        good = good && standing == (b.card != nil) && (b.card == nil || n.windows[0].microphone != .none && n.allowed && n.wanted.contains(.microphone))
-            && (b.card.map { ($0.face.what == .paused) == (n.windows[0].microphone == .paused) } ?? true)
+        if Int.random(in: 0..<20) == 0 { _ = b.swiped(); standing = false }
+        good = good && standing == (b.card != nil) && (b.card == nil || n.allowed && n.windows[0].connected && (b.card!.face.held
+                ? n.place != .front && n.windows[0].waits && n.wanted.contains(.wayBack) : n.windows[0].microphone != .none && n.wanted.contains(.microphone)))
+            && (b.card.map { $0.face.held || ($0.face.what == .paused) == (n.windows[0].microphone == .paused) } ?? true) && b.goesOn(1) == (b.card.map { !$0.face.held } ?? false)
     }
     check("40,000 random turns: one card at most, true at every one", good)
 }
@@ -166,19 +226,26 @@ check("heard", words(face(.hears)) == ["MacBook Pro hears you", "This iPhone’s
 check("a Mac with no name yet", words(face(.hears, "", nil))[0] == "Your Mac hears you")
 check("paused", words(face(.paused)) == ["Microphone paused", "Paused during the call on this iPhone."])
 check("Sill gone without a word: nothing is claimed", words(face(.hears), true) == ["Not up to date", "Tap to open Sill."] && words(face(.paused), true) == words(face(.hears), true))
+check("the way back", words(held()) == ["Connected to MacBook Pro", "Tap to go back"] && words(held(.ended)) == ["Your session has ended", "Tap to go back to MacBook Pro"])
+check("Sill gone without a word, its time is over all the same", words(held(until: 30), true) == words(held(.ended)))
+check("its ring: only while it counts", held(until: 30).ring(stale: false) == t0...t0.addingTimeInterval(30) && held().ring(stale: false) == nil && held(until: 30).ring(stale: true) == nil
+      && held(.ended, until: 30).ring(stale: false) == nil && held(since: 40, until: 30).ring(stale: false) == nil && face(.hears).ring(stale: false) == nil)
+check("no Stop and no clock on it", !held().stops(stale: false) && held().clock(stale: false) == nil && held().symbol(stale: false) == "macbook")
 check("Stop only where there is something to stop", LiveFace.stop == "Stop Microphone" && face(.hears).stops(stale: false) && !face(.hears).stops(stale: true) && !face(.paused).stops(stale: false))
 check("the clock, from its beginning to iOS's limit, while it is true", face(.hears).clock(stale: false) == t0...t0.addingTimeInterval(28_800) && face(.hears).clock(stale: true) == nil && face(.paused).clock(stale: false) == nil)
 check("the signs", face(.hears).symbol(stale: false) == "mic.fill" && face(.paused).symbol(stale: false) == "mic.slash.fill" && face(.hears).symbol(stale: true) == "macbook")
 for what in LiveFace.What.allCases {
-    let f = face(what), back = (try? JSONEncoder().encode(f)).flatMap { try? JSONDecoder().decode(LiveFace.self, from: $0) }
+    let f = held(what, until: 30), back = (try? JSONEncoder().encode(f)).flatMap { try? JSONDecoder().decode(LiveFace.self, from: $0) }
     check("\(what): the extension reads what the app wrote, well under iOS's 4 KB", back == f && (try! JSONEncoder().encode(f)).count < 400)
 }
 
 // MARK: Words in Settings
 
-func line(_ k: L.Kind) -> String { L.Copy.line(k, mac: "MacBook Pro", device: "iPhone") }
+func line(_ k: L.Kind) -> String { L.Copy.line(k, mac: "MacBook Pro", device: "iPhone", stays: true) }
 
-check("the names", L.Copy.title == "Live Activities" && L.Kind.allCases.map(L.Copy.name) == ["Files on Their Way", "Your Microphone"])
+check("the names", L.Copy.title == "Live Activities" && L.Kind.allCases.map(L.Copy.name) == ["Files on Their Way", "Your Microphone", "The Way Back"])
+check("the way back's sentence, and what it needs", line(.wayBack) == "While your session waits, about 30 seconds, you see the time left. One tap brings you back."
+      && L.Copy.line(.wayBack, mac: "Mac", device: "iPad", stays: false) == "Turn on Stay Connected in the Background to use this.")
 check("the files' sentence", line(.files) == "Files and photos you send or get go on to the end after you leave Sill, and you see how far they are.")
 for kind in L.Kind.allCases {
     check("\(kind): a plain sentence or two", line(kind).hasSuffix(".") && line(kind).filter { $0 == "." }.count <= 2)
@@ -191,7 +258,7 @@ check("an iPad has no island", L.Copy.footnote(on: true, device: "iPad", kinds: 
       == "See on your Lock Screen what goes on after you leave Sill. Each one uses battery only while it goes on.")
 check("off: what happens then", L.Copy.footnote(on: false, device: "iPhone", kinds: L.Kind.allCases)
       == "Turned off, files stop about 30 seconds after you leave Sill, and your microphone stops at once.")
-check("off, before iOS 26", L.Copy.footnote(on: false, device: "iPhone", kinds: [.microphone]) == "Turned off, your microphone stops as you leave Sill.")
+check("off, before iOS 26", L.Copy.footnote(on: false, device: "iPhone", kinds: [.microphone, .wayBack]) == "Turned off, your microphone stops as you leave Sill.")
 check("iOS's own switch", L.Copy.blocked(device: "iPhone") == "Live Activities are off for Sill in iOS’s Settings, so your microphone stops when you leave Sill."
       && L.Copy.blocked(device: "iPad").contains("iPadOS’s") && L.Copy.openSettings == "Open Settings")
 check("VoiceOver hears a tick as a switch", L.Copy.spoken(ticked: true) == "On" && L.Copy.spoken(ticked: false) == "Off")

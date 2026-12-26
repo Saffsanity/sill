@@ -617,6 +617,11 @@ will be: that saved Mac's row dialled once it is listed, then what it names; `la
 shelf and no Mac: the wide ones, `square` the square ones and the Lock Screen's, `low` at a small iPhone's and an iPad mini's
 sizes; Scripts/harness-photos/widgets.cases, with `-SillLayout device` as every harness photo has a layout. The extension itself, SillWidgets, is built and embedded with the Sill scheme; its
 form, the gallery and Control Center show only on a real Home Screen),
+`-SillLiveGallery light|dark` (Sill's own Live Activity in every state on one page, by its own views: the cards, the island's
+signs with and without room, the held island's words; Scripts/harness-photos/live-activities.cases, with the Settings rows:
+`-SillSettingsScroll live`, `-Sill.liveActivities 0` the switch off, `-Sill.liveActivity.files|microphone|wayBack 0` one
+unticked, `-SillLiveAllowed 0` as if iOS's own switch for Sill were off. The real card, the island and iOS's card for files show
+only on a device: the console says `live: …` and `files: iOS lets this transfer go on after Sill leaves`),
 `-SillConnectCase names` (this device's names for its saved Macs on proven rows; `-Sill.macNicknames '<JSON>'`
 seeds them for one run, nothing written back), `-SillSettingsScroll name` (This iPad's Name row), and
 `-SillConnectCase looking|hint|nearby|methods|versions|denied|update|notice` (the connect screen in a discovery
@@ -634,7 +639,7 @@ remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touc
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
 opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` among
 them, `cameracorner`, `hinge`, `aa`, `getfiles`, `sync`,
-`unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus, `awayrate` High Frame Rate Away's
+`unlock`, `background`, `live`, `direct`, `away`, `smoothing` and `tour` new with the menus, `awayrate` High Frame Rate Away's
 since 2026-12-22, whose row shows with `-SillScreenFPS 120`; `fullscreen` stays on the first
 screen; Settings itself always opens on its first screen), `-SillSettingsLook current|a|b|c` (since 2026-12-22, one of
 the four looks of Settings' first screen for this run: SettingsLook; the look Sill has is `SettingsLook.standard`),

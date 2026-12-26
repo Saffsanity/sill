@@ -2036,7 +2036,7 @@ struct HostSettingsPanel: View {
                 }
                 ForEach(kinds, id: \.self) { kind in
                     RowDivider()
-                    TickRow(title: LiveActivities.Copy.name(kind), line: LiveActivities.Copy.line(kind, mac: mac, device: device), ticked: !choice.unticked.contains(kind)) {
+                    TickRow(title: LiveActivities.Copy.name(kind), line: LiveActivities.Copy.line(kind, mac: mac, device: device, stays: keepInBackground), ticked: !choice.unticked.contains(kind)) {
                         UserDefaults.standard.set(choice.unticked.contains(kind), forKey: LiveActivities.tickKey(kind))
                         liveTicks += 1
                         client.liveActivitiesChosen()

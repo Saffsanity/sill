@@ -6,7 +6,7 @@ import WidgetKit
 // Lock Screen and in the island, and a Debug build of the app draws them on one page (LiveActivityGallery, `-SillLiveGallery`).
 // Nothing here moves but the clock, which iOS draws.
 
-/// The colours of a face: the microphone's orange, as iOS's own dot.
+/// The colours of a face: the microphone's orange, as iOS's own dot; the way back's in Sill's own blue.
 struct LivePaint {
     let first: Color
     let second: Color
@@ -16,6 +16,9 @@ struct LivePaint {
     init(_ face: LiveFace, stale: Bool, dark: Bool) {
         if stale {
             first = .gray; second = .gray; ink = dark ? Color(white: 0.75) : Color(white: 0.35)
+        } else if face.held {
+            first = Color(red: 0.608, green: 0.718, blue: 1); second = Color(red: 0.42, green: 0.9, blue: 0.77)
+            ink = dark ? first : Color(red: 0.16, green: 0.32, blue: 0.75)
         } else {
             first = Color(red: 1, green: 0.68, blue: 0.24); second = Color(red: 1, green: 0.4, blue: 0.5)
             ink = dark ? Color(red: 1, green: 0.624, blue: 0.04) : Color(red: 0.7, green: 0.34, blue: 0)
@@ -32,6 +35,28 @@ struct LiveClock: View {
             .multilineTextAlignment(.trailing)
             .lineLimit(1)
             .minimumScaleFactor(0.5)
+    }
+}
+
+/// The ring that empties while the session waits; iOS draws it. `counts`: the time left in it.
+struct LiveRing: View {
+    let range: ClosedRange<Date>
+    let ink: Color
+    var counts = false
+    var sign: String?
+    var body: some View {
+        ProgressView(timerInterval: range, countsDown: true) {
+            EmptyView()
+        } currentValueLabel: {
+            if counts {
+                Text(timerInterval: range, countsDown: true).font(.system(size: 13, weight: .bold, design: .rounded)).monospacedDigit()
+                    .multilineTextAlignment(.center).minimumScaleFactor(0.5)
+            } else if let sign {
+                Image(systemName: sign).font(.system(size: 10, weight: .semibold)).foregroundStyle(ink)
+            }
+        }
+        .progressViewStyle(.circular)
+        .tint(ink)
     }
 }
 
@@ -57,6 +82,11 @@ struct LiveCard: View {
                         .font(.system(size: 27, weight: .semibold, design: .rounded))
                         .foregroundStyle(paint.ink)
                         .frame(maxWidth: 96, alignment: .trailing)
+                } else if let ring = face.ring(stale: stale) {
+                    LiveRing(range: ring, ink: paint.ink, counts: true).frame(width: 42, height: 42)
+                } else if face.held, stale || face.what == .ended {
+                    Image(systemName: "arrow.clockwise").font(.system(size: 17, weight: .semibold)).foregroundStyle(paint.ink)
+                        .frame(width: 40, height: 40).background(Circle().fill(paint.first.opacity(0.27))).accessibilityHidden(true)
                 }
             }
             .frame(minHeight: 44)
@@ -80,7 +110,7 @@ struct LiveCard: View {
                     .foregroundStyle(stale ? AnyShapeStyle(.secondary) : AnyShapeStyle(Color.black))
             }
             .overlay(alignment: .bottomTrailing) {
-                if !stale {
+                if !stale, !face.held {
                     Image(systemName: face.symbol(stale: false)).font(.system(size: 10, weight: .bold)).foregroundStyle(paint.ink)
                         .frame(width: 21, height: 21)
                         .background(Circle().fill(scheme == .dark ? Color(red: 0.067, green: 0.075, blue: 0.11) : .white))
@@ -118,10 +148,15 @@ struct LiveSign: View {
     var body: some View {
         let paint = LivePaint(face, stale: stale, dark: true)
         Group {
-            if place != .trailing {
+            if place != .leading, let ring = face.ring(stale: stale) {
+                LiveRing(range: ring, ink: paint.ink, sign: place == .alone ? face.symbol(stale: stale) : nil)
+                    .frame(width: place == .alone ? 26 : 20, height: place == .alone ? 26 : 20)
+            } else if place != .trailing {
                 Image(systemName: face.symbol(stale: stale)).font(.system(size: 15, weight: .semibold))
             } else if !tight, let clock = face.clock(stale: stale) {
                 LiveClock(range: clock).font(.system(size: 15, weight: .semibold)).frame(maxWidth: 50, alignment: .trailing)
+            } else if face.held {
+                Image(systemName: "arrow.uturn.backward").font(.system(size: 13, weight: .semibold))
             } else {
                 Image(systemName: MacIcon.symbol(face.kind)).font(.system(size: 13, weight: .semibold))
             }
@@ -162,7 +197,8 @@ struct LiveActivityGallery: View {
     }
 
     private static func face(_ what: LiveFace.What, _ mac: String = "MacBook Pro", _ kind: String = "macbookpro", since: Double = 761) -> LiveFace {
-        LiveFace(what: what, mac: mac, kind: kind, device: "iPhone", since: Date(timeIntervalSinceNow: -since))
+        LiveFace(what: what, mac: mac, kind: kind, device: "iPhone", since: Date(timeIntervalSinceNow: what == .held ? -6 : -since),
+                 until: what == .held ? Date(timeIntervalSinceNow: 24) : nil)
     }
     private var cards: [(LiveFace, Bool)] {
         LiveFace.What.allCases.map { (Self.face($0), false) }
