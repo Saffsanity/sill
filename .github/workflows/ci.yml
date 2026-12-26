@@ -42,12 +42,16 @@ defaults:
   run:
     shell: bash
 
-# A newer push to the same pull request, or to main, cancels the run still going for the older one.
-# The event is in the group so that a push to main never cancels a run started by hand (the
-# mutants: hours of paid macOS time), nor the other way round.
+# A newer push to a pull request cancels the run its older commit still has, waiting or going. Never
+# on main: each push to it has a group of its own (the run's id), so every commit of main is checked
+# to the end. (Until 2026-12-26 a push to main cancelled the run of the one before: 16 of the 21 that
+# ended from 2026-12-23 on.) A group shared with cancel-in-progress off would not do: GitHub keeps one
+# waiting run a group and cancels the others. The event is in the group so that a push to main never
+# cancels a run started by hand (the mutants: hours of macOS time), nor the other way round.
+# Tests/checks/repo-rules holds this, and that no other workflow cancels a run of its own.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   build:
