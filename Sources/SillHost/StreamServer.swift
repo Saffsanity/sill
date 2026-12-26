@@ -2285,7 +2285,7 @@ final class StreamServer {
                 // pointerFollowsFinger), so its device is the one moving the pointer, as with kind 8, and is sent no kind 26
                 // meanwhile: the Mac's arrow never shows under the finger. The count kind 26's `seen` carries stays kind 8's
                 // and 45's alone, on both sides. A message that only says the device's Touch Mode moves nothing.
-                if header.kind == .touches, payload.range(of: Self.touchesKey) != nil {
+                if header.kind == .touches, NativeTouchSettings.pointerFollow != .off, payload.range(of: Self.touchesKey) != nil {
                     self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: true)
                 }
                 // A controller's state, and a finger as a finger (kind 57), are the person's input too: they keep the ticks

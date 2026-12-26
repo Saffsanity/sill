@@ -82,6 +82,11 @@ struct NativeTouchPolicy {
     /// where they are aimed" keeps this false; "OFF" by the ratio of the two sizes makes it true.
     static let spansBacking = false
 
+    /// What the Mac's pointer does after a finger's last lift (StreamCoordinator.pointerFollowsFinger; NativeTouchSettings).
+    enum PointerFollow: String { case off, warp, move }
+    /// For `move`: how long after the last lift, in seconds.
+    static let pointerAfterLift = 0.3
+
     /// Why there is no touchscreen now, or nil where one can be.
     static func why(_ mac: Mac, shown: Bool, target: Target?, refused: Set<String>) -> No? {
         if !mac.on { return .off }
@@ -126,6 +131,12 @@ struct NativeTouchPolicy {
 /// What Sill.app's Settings read of it.
 package enum NativeTouchSettings {
     package static var on: Bool { UserDefaults.standard.bool(forKey: NativeTouchPolicy.key) }
+    /// A hidden choice while it is being settled on Noah's Mac, read each time so it can be changed while Sill runs:
+    /// `defaults write me.saffer.sill.mac SillNativeTouchPointer -string off|warp|move`. Anything else, and nothing: off.
+    static let pointerKey = "SillNativeTouchPointer"
+    static var pointerFollow: NativeTouchPolicy.PointerFollow {
+        UserDefaults.standard.string(forKey: pointerKey).flatMap(NativeTouchPolicy.PointerFollow.init(rawValue:)) ?? .off
+    }
     package static var macOSTakesIt: Bool {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         return (v.majorVersion, v.minorVersion) >= (NativeTouchPolicy.macOS.major, NativeTouchPolicy.macOS.minor)

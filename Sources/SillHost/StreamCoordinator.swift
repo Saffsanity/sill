@@ -793,6 +793,8 @@ package final class StreamCoordinator {
     private var nativeTouchSaid: Int?
     /// Counts landings and lifts, so a pointer move that waits for a lift (`pointerFollowsFinger`) knows it is still the last.
     private var nativeLift = 0
+    /// The pointer's way after a touch as last said in the log (`pointerFollowsFinger`).
+    private var nativeTouchPointerSaid: NativeTouchPolicy.PointerFollow?
     /// The lock's reading at the last push to NativeTouchHub (`pushNativeTouch`).
     private var nativeTouchLock: LockPolicy.Reading = .unlocked
     /// The devices with a finger down as a finger, and where a touch that may be a tap landed.
@@ -9297,22 +9299,36 @@ package final class StreamCoordinator {
         nativeTouch.took(fingers, from: id, in: nativeTouchRect() ?? .null)
     }
 
-    /// The Mac's pointer goes where the last finger lifted: a touchscreen's touches leave the pointer where it was, and an app
-    /// that reads the pointer once the touch is over finds it on whatever display it was left on. Noah, 2026-12-25, in a card
-    /// game on the Virtual Desktop with the pointer on the screen to its right: "pick up a card and decide not to use it, the
-    /// arrow goes to the right side."
-    ///
-    /// By a WARP, which is no input event. An app that is not made for touches gets its click from macOS, which makes one of
-    /// a tap; a pointer MOVE posted by Sill took that click away, at the landing, at the lift, and still 0.3 s after the lift
-    /// (the same evening, three builds: "Can't click anything inside of Claude", "Like scrolling works in Claude but I cant
-    /// click on anything like the send icon", "Same with Chrome tabs"). Never a test host's pointer, nor while locked or off
-    /// console (the console's pointer, as for the Desktop's own warp).
+    /// Whether, and how, the Mac's pointer goes where the last finger lifted. A touchscreen's touches leave the pointer where
+    /// it was, and an app that reads the pointer once the touch is over finds it on whatever display it was left on (Noah,
+    /// 2026-12-25, a card game on the Virtual Desktop: "pick up a card and decide not to use it, the arrow goes to the right
+    /// side"). Three builds that moved it (a posted move at the landing and the lift, then 0.3 s after the lift) went with
+    /// taps that no longer clicked in apps that take no touches themselves ("scrolling works in Claude but I cant click on
+    /// anything"), and whether the move was the cause is NOT known. So it is a hidden choice, read at every lift and so
+    /// changed while Sill runs (NativeTouchSettings.pointerFollow): off, the default, is the first build that worked
+    /// (17:52 that day: nothing of the pointer is touched); warp moves it with no input event; move posts a plain move
+    /// `NativeTouchPolicy.pointerAfterLift` after the lift. Never a test host's pointer, nor while locked or off console.
     private func pointerFollowsFinger(x: Double, y: Double, from id: ObjectIdentifier) {
         nativeLift += 1
-        guard !synthetic, !lockReading.locked, let rect = nativeTouchRect(), !rect.isNull, rect.width > 0, rect.height > 0 else { return }
-        let to = CGPoint(x: rect.minX + CGFloat(InputLanding.unit(x)) * rect.width, y: rect.minY + CGFloat(InputLanding.unit(y)) * rect.height)
-        pointer.sillMoved()
-        CGWarpMouseCursorPosition(to)
+        let mode = NativeTouchSettings.pointerFollow
+        if mode != nativeTouchPointerSaid {
+            nativeTouchPointerSaid = mode
+            print("Native Touch: the pointer after a touch: \(mode.rawValue).")
+        }
+        guard mode != .off, !synthetic, !lockReading.locked, let rect = nativeTouchRect(), !rect.isNull, rect.width > 0, rect.height > 0 else { return }
+        switch mode {
+        case .off: return
+        case .warp:
+            pointer.sillMoved()
+            CGWarpMouseCursorPosition(CGPoint(x: rect.minX + CGFloat(InputLanding.unit(x)) * rect.width, y: rect.minY + CGFloat(InputLanding.unit(y)) * rect.height))
+        case .move:
+            let lift = nativeLift
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(NativeTouchPolicy.pointerAfterLift * 1_000_000_000))
+                guard let self, self.nativeLift == lift, self.touching[id] == nil, let rect = self.nativeTouchRect(), !rect.isNull else { return }
+                self.deliver(.pointer(.move, x: x, y: y), in: rect, from: id)
+            }
+        }
     }
 
     private func pushFilesContext() {
