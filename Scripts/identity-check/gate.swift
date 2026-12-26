@@ -44,7 +44,11 @@ struct Saw {
     var goodbye: String?, closed = false
     var sent: Data?                   // the proof this device sent
 }
-enum Sends { case none, own(QuantumSigner), replay(Data) }
+enum Sends {
+    case none, own(QuantumSigner), replay(Data)
+    /// The Mac's own proof, sent back to it as this device's.
+    case mirror
+}
 
 /// One session of `who`: its hello says `said` (nil: a Sill from before), `sends` once the list has come, then `seconds` more.
 func session(_ who: RemoteIdentity, said: Int?, _ sends: Sends, seconds: Double) -> Saw {
@@ -74,8 +78,10 @@ func session(_ who: RemoteIdentity, said: Int?, _ sends: Sends, seconds: Double)
                 note { $0.sent = proof }
                 send(.identityProof, proof)
             case .replay(let old): send(.identityProof, old)
+            case .mirror: break
             }
         case .identityProof:
+            if case .mirror = sends { send(.identityProof, payload) }
             let checked = QuantumIdentity.check(payload, signer: .mac, exporter: secret(), signerP256: RemoteTLS.peerFingerprint(c)!, readerP256: who.fingerprint, verify: QuantumKeys.verify)
             note {
                 switch checked {
@@ -135,7 +141,28 @@ say("enrolls", first, a, ["own": own])
 say("proves", session(a, said: 1, .own(key), seconds: 2), a, ["own": own])
 say("another key", session(a, said: 1, .own(other), seconds: 3), a, ["own": own])
 say("replayed", session(a, said: 1, .replay(first.sent ?? Data()), seconds: 3), a, ["own": own])
+say("mirrored", session(a, said: 1, .mirror, seconds: 3), a, ["own": own])
 say("still itself", session(a, said: 1, .own(key), seconds: 2), a, ["own": own])
+// A proof of a later form: nothing this Mac can judge, so as if none had come.
+let later = Wire.encode(IdentityProof(v: 2, alg: "ML-DSA-65", key: "AA", sig: "AA"))
+say("a later form", session(a, said: 1, .replay(later), seconds: 1.5), a, ["own": own])
+// Two connections of one device at once, as while a session moves to another network: each proves itself. Then a wrong key on
+// the second alone, which ends that one and no other.
+func beside(_ second: Sends, seconds: Double) -> (Saw, Saw) {
+    var one = Saw()
+    let done = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async { one = session(a, said: 1, .own(key), seconds: seconds + 1); done.signal() }
+    Thread.sleep(forTimeInterval: 1)
+    let two = session(a, said: 1, second, seconds: seconds)
+    done.wait()
+    return (one, two)
+}
+let (left, moved) = beside(.own(key), seconds: 2)
+say("moving, the old connection", left, a, ["own": own])
+say("moving, the new connection", moved, a, ["own": own])
+let (real, wrong) = beside(.own(other), seconds: 2.5)
+say("beside a wrong one", real, a, ["own": own])
+say("the wrong one beside it", wrong, a, ["own": own])
 say("an older Sill, never proved", session(b, said: nil, .none, seconds: 1.5), b)
 say("an older iOS", session(b, said: 0, .none, seconds: 1.5), b)
 say("wrong, no pin", session(b, said: 1, .replay(first.sent ?? Data()), seconds: 2), b)

@@ -1570,7 +1570,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   minute) and checks the host's own "key exchange" lines against the wire. `Scripts/identity-check/` (TEST ONLY;
   docs/post-quantum-plan.md, step 3): `gate.swift` (`build.sh`: with StreamProtocol, into `.build/identity-check/gate`) is
   the devices of a synthetic host that prove themselves, wrongly, twice, or not at all; `live.py OUT` runs it and reads the
-  host's trust list and log. `Scripts/desktop-check/live.py OUT` (TEST ONLY; docs/virtual-desktop-plan.md): the Desktop's
+  host's trust list and log; `device.swift` (`old.sh COMMIT OUT`: with that commit's StreamProtocol) is a device of any version and
+  `matrix.py OUT BIN` every version of the Mac against every version of the device, over time, over the roads and with a side whose
+  system has no hybrid. `Scripts/desktop-check/live.py OUT` (TEST ONLY; docs/virtual-desktop-plan.md): the Desktop's
   stops on a test host (SILL_TEST_DISPLAYS: steps, taps, rates, the lock, the span), and from phase 2b the Virtual
   Desktop on five more (SILL_TEST_VIRTUAL_DESKTOP, said and never made: the stop, a step onto it at the device's space, its
   turn followed in place as the probes measured a display, its grace, locked and off console, the span; a paired

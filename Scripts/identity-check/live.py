@@ -3,13 +3,14 @@
 up by gate.swift, over a synthetic host's own TLS home door on 127.0.0.1.
 
     swift build -c release && Scripts/identity-check/build.sh      (through the heavy lock)
-    Scripts/identity-check/live.py OUT
+    Scripts/identity-check/live.py OUT          (every version against every version: matrix.py)
 
 One synthetic host (SILL_TEST_LOOPBACK, SILL_TEST_SOFTWARE_ENCODER, SILL_TEST_NO_ROUTER, SILL_TEST_NO_SCREEN,
 SILL_TEST_LOCK_IGNORE_MAC; --pairing, with its identity and trust list in OUT's own folder, two test devices already in it), under
 a minute. Verdicts: the first good proof is pinned; the next session proves the same key, and so does the Mac each time; another
-key, and a proof replayed from an earlier session, get the goodbye "removed" and the pin stays; the device itself is then served
-again; a device that says nothing, or 0, gets no kind 66 and is served; a wrong proof without a pin changes nothing; and a
+key, a proof replayed from an earlier session, and the Mac's own sent back to it get the goodbye "removed" and the pin stays; the
+device itself is then served again, on two connections at once too, one of which stays when the other shows a wrong key; a proof of
+a later form changes nothing; a device that says nothing, or 0, gets no kind 66 and is served; a wrong proof without a pin changes nothing; and a
 device with a pin whose field was taken out is served, and the log says so. On a macOS before 26 only that nothing is sent."""
 import json, os, re, signal, subprocess, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -69,10 +70,16 @@ e, p = get("enrolls"), get("proves")
 verdict(served(e) and e.get("listSays") == 1 and e.get("pin") == e.get("own"), "the first good proof: served, and pinned beside the P-256 key")
 verdict(len(e.get("proofs", [])) == 1 and e["proofs"][0].startswith("good "), "the Mac proved its own key, once")
 verdict(served(p) and p.get("pin") == p.get("own") and p.get("proofs") == e.get("proofs"), "the next session: the same keys on both sides")
-for name, what in (("another key", "another key"), ("replayed", "a proof replayed from an earlier session")):
+for name, what in (("another key", "another key"), ("replayed", "a proof replayed from an earlier session"),
+                   ("mirrored", "the Mac's own proof sent back to it"), ("the wrong one beside it", "another key while the real device is connected")):
     d = get(name)
     verdict(d.get("goodbye") == "removed" and d.get("closed") and d.get("pin") == d.get("own"), f"{what}: the goodbye \"removed\", the session closed, the pin as it was")
 verdict(served(get("still itself")), "the device itself is served again after them")
+d = get("a later form")
+verdict(served(d) and d.get("pin") == d.get("own"), "a proof of a later form: served, the pin as it was")
+d, m = get("moving, the old connection"), get("moving, the new connection")
+verdict(served(d) and served(m) and d.get("proofs") == m.get("proofs") == e.get("proofs"), "two connections at once, as in a move: each served, the Mac's same key proved on both")
+verdict(served(get("beside a wrong one")), "a wrong key beside the real device: the real one goes on")
 d = get("an older Sill, never proved")
 verdict(served(d) and d.get("proofs") == [] and d.get("listSays") == 1 and d.get("pin") is None, "a device from before: served, sent no kind 66")
 d = get("an older iOS")
