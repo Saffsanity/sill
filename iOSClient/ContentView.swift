@@ -342,6 +342,8 @@ struct ContentView: View {
 ///   three-finger gestures (the Settings panel's last group, This iPad) off for one run, in the
 ///   normal app too. The mock Mac takes gestures (`WindowList.gestures` 1) in every settings case
 ///   but `legacy`, whose group then says to update Sill on the Mac.
+/// * `-SillMockNativeTouch 2` — the mock Mac has native touch (`WindowList.nativeTouch`), so Touch Mode has its third choice;
+///   with `-Sill.touchMode native` it is the one chosen. No real Mac has it turned on yet.
 /// * `-Sill.touchMode trackpad` — not a harness argument either: this device's Touch Mode (the Settings
 ///   panel's This iPad group, issue #178, TouchMode) at Trackpad for one run, in the normal app too: the
 ///   whole picture is the Mac's trackpad in every layout (the on-screen trackpad's surface laid over it,
