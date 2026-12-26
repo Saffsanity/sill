@@ -59,6 +59,8 @@ public final class SyncDisk {
     private var came: [String: (sha256: String, at: Double)] = [:]
     /// TEST ONLY (the folder-sync check): what happens between `place`'s look at a file and its move.
     var beforeSwap: (() -> Void)?
+    /// TEST ONLY (the folder-sync check): how the next name of an open folder is read, so a read can fail half way.
+    var nextName: (UnsafeMutablePointer<DIR>) -> UnsafeMutablePointer<dirent>? = { readdir($0) }
     /// The folders the last whole listing saw, and those made since: `make` makes none past SyncPolicy.maxFolders.
     private var folders = 0
 
@@ -109,6 +111,26 @@ public final class SyncDisk {
     }
 
     private func meta(_ path: String) -> Meta? { var m = false; return meta(path, missing: &m) }
+
+    /// The names in folder `dir` (nil: the folder itself), in UTF-8 order; nil when it cannot be read to its end (its
+    /// permissions, a read error, its volume gone). What it holds is then not known, which is never the same as nothing:
+    /// until 2026-12-25 it read as emptied, and the other side's copies of all it held were removed. Read by `readdir`,
+    /// whose end and whose failure errno tells apart (FileManager's listing does not say one that stopped half way).
+    private func names(in dir: String?) -> [String]? {
+        let fd = Darwin.open(dir.map(path) ?? folder.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return nil }
+        guard let stream = fdopendir(fd) else { Darwin.close(fd); return nil }
+        defer { closedir(stream) }
+        var found: [String] = []
+        while true {
+            errno = 0
+            guard let entry = nextName(stream) else { break }
+            let length = Int(entry.pointee.d_namlen)
+            found.append(withUnsafeBytes(of: &entry.pointee.d_name) { String(decoding: $0.prefix(length), as: UTF8.self) })
+        }
+        guard errno == 0 else { return nil }
+        return found.sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+    }
 
     /// The full path of `rel` (valid: checked by every caller).
     private func path(_ rel: String) -> String { folder.path + "/" + rel }
@@ -186,43 +208,54 @@ public final class SyncDisk {
         /// Sill would change, case twins, over SyncPolicy.maxFileBytes), each counted once (what a left-out folder
         /// holds is not looked at); hidden ones are not counted: they are never the person's to sync.
         public var skipped = 0
-        /// Files that are the folder's to sync but could not be read now (another app writing, a file protected while
-        /// the device is locked).
+        /// Items that are the folder's to sync but could not be read now (another app writing, a file protected while
+        /// the device is locked, a file or folder whose permissions were lost, a read error): a folder counts once.
         public var unreadable = 0
-        /// The files that are there but left out of this round: each over SyncPolicy.maxFileBytes (counted in
-        /// `skipped`) or that could not be read now (`unreadable`). The planner leaves them, and the other side's copy
-        /// of each, as they are (SyncPlanner.plan's `held`): a file missing from `entries` alone would read as deleted.
+        /// The items that are there but left out of this round: each file over SyncPolicy.maxFileBytes (counted in
+        /// `skipped`), and each file or folder that could not be read now (`unreadable`), a folder with all it holds.
+        /// The planner leaves them, and the other side's copy of each, as they are (SyncPlanner.plan's `held`): an item
+        /// missing from `entries` alone would read as deleted.
         public var held: [String] = []
         /// How many folders it lists.
         public var folders = 0
         /// More than SyncPolicy.maxEntries items or SyncPolicy.maxFolders folders: which of them are listed would shift
         /// with each new one.
         public var overflow = false
+        /// The folder itself could not be read to its end now: nothing it holds is known.
+        public var unknown = false
 
         /// Whether the listing says every item the folder syncs, or holds it back by name (`held`). One that does not
         /// is never sent or planned from: an item missing from it would read as deleted.
-        public var complete: Bool { !overflow }
+        public var complete: Bool { !overflow && !unknown }
     }
 
     /// The folder's items as the other side is told (SyncEntry), what was left out, and whether that is all of them
     /// (`Listing.complete`), for a round of `depth` (1: the top level alone, folders left out as items). A folder is
     /// listed, then what it holds, in UTF-8 order; at most SyncPolicy.maxEntries items and SyncPolicy.maxFolders
-    /// folders; a file over SyncPolicy.maxFileBytes, or that cannot be read now, is named in `held` instead of listed.
+    /// folders; a file over SyncPolicy.maxFileBytes, and a file or folder that cannot be read now, is named in `held`
+    /// instead of listed. What cannot be read is not known, never empty and never deleted.
     public func list(depth: Int = 1) -> Listing {
         let depth = min(max(depth, 1), SyncPaths.maxDepth)
         var l = Listing()
         var live = Set<String>()
-        /// Lists folder `dir` (nil: the folder itself) at `level` parts; true when it holds something left out.
-        @discardableResult
-        func walk(_ dir: String?, level: Int) -> Bool {
-            let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir.map(path) ?? folder.path)) ?? [])
-                .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+        /// Lists folder `dir` (nil: the folder itself) at `level` parts; true when it holds something left out, nil when
+        /// it cannot be read (nothing of it listed then).
+        func walk(_ dir: String?, level: Int) -> Bool? {
+            guard let names = self.names(in: dir) else { return nil }
             var keys = Set<String>()
             var leftOut = false
             for name in names where name.utf8.first != UInt8(ascii: ".") {
                 if l.overflow { break }
                 let rel = SyncPaths.join(dir, name)
-                guard SyncPaths.valid(rel, depth: level + 1), let m = meta(path(rel)), m.kind == .file || m.kind == .folder,
+                var missing = false
+                let look = meta(path(rel), missing: &missing)
+                if look == nil, !missing, SyncPaths.valid(rel, depth: level + 1) {
+                    // There, but not to be looked at now (its folder's permissions, a read error).
+                    guard l.entries.count + l.held.count < SyncPolicy.maxEntries else { l.overflow = true; break }
+                    l.unreadable += 1; l.held.append(rel); leftOut = true
+                    continue
+                }
+                guard SyncPaths.valid(rel, depth: level + 1), let m = look, m.kind == .file || m.kind == .folder,
                       keys.insert(SyncNames.key(name)).inserted else { l.skipped += 1; leftOut = true; continue }
                 if m.kind == .folder {
                     guard SyncPaths.validFolder(rel, depth: depth) else { l.skipped += 1; leftOut = true; continue }
@@ -230,7 +263,13 @@ public final class SyncDisk {
                     let index = l.entries.count
                     l.entries.append(.folder(rel))
                     l.folders += 1
-                    if walk(rel, level: level + 1) { l.entries[index].leftOut = true }
+                    guard let inside = walk(rel, level: level + 1) else {
+                        // Held back whole: neither listed nor, by its absence, gone.
+                        l.entries.remove(at: index)
+                        l.unreadable += 1; l.held.append(rel); leftOut = true
+                        continue
+                    }
+                    if inside { l.entries[index].leftOut = true }
                     continue
                 }
                 guard l.entries.count + l.held.count < SyncPolicy.maxEntries else { l.overflow = true; break }
@@ -248,8 +287,8 @@ public final class SyncDisk {
             }
             return leftOut
         }
-        walk(nil, level: 0)
-        if depth == SyncPaths.maxDepth {
+        l.unknown = walk(nil, level: 0) == nil
+        if depth == SyncPaths.maxDepth, !l.unknown {
             cache = cache.filter { live.contains($0.key) }
             folders = l.folders
         }
@@ -262,8 +301,7 @@ public final class SyncDisk {
         var h = Hasher()
         var seen = 0
         func walk(_ dir: String?, level: Int) {
-            let names = ((try? FileManager.default.contentsOfDirectory(atPath: dir.map(path) ?? folder.path)) ?? [])
-                .sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+            guard let names = self.names(in: dir) else { h.combine(false); return }      // so it moves once it can be read
             for name in names where name.utf8.first != UInt8(ascii: ".") {
                 seen += 1
                 guard seen <= 2 * SyncPolicy.maxEntries + 1 else { return }
@@ -288,13 +326,14 @@ public final class SyncDisk {
 
     /// What folder `rel` holds now, as SyncPaths.digest reads it (the same rules as the listing's): nil when it is not a
     /// real folder there, or it holds anything Sill leaves out but hidden items (a link, an alias, a package, a folder
-    /// too deep, a case twin, a file too big or unreadable now), or more than SyncPolicy.maxEntries items.
+    /// too deep, a case twin, a file too big), or more than SyncPolicy.maxEntries items, or it, a folder in it or a file
+    /// cannot be read now.
     public func folderDigest(_ rel: String) -> String? {
         guard SyncPaths.validFolder(rel, depth: SyncPaths.maxDepth), parentsReal(rel), meta(path(rel))?.kind == .folder else { return nil }
         var items: [(path: String, sha256: String?)] = []
         var clean = true
         func walk(_ dir: String) {
-            let names = ((try? FileManager.default.contentsOfDirectory(atPath: path(dir))) ?? []).sorted { $0.utf8.lexicographicallyPrecedes($1.utf8) }
+            guard let names = self.names(in: dir) else { clean = false; return }
             var keys = Set<String>()
             for name in names where name.utf8.first != UInt8(ascii: ".") {
                 guard clean, items.count <= SyncPolicy.maxEntries else { clean = false; return }

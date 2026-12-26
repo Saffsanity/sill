@@ -5,3 +5,5 @@
 **Compiles:** `iOSClient/DuoPosture.swift`
 
 **Also checks** (2026-12-21, docs/steps/2026-12-20-duo-real.md): the cover sideways (`CoverSide`): where the column is, what iOS keeps of it, how far the area under the bar reaches, what it leaves out, whether its panel goes edge to edge (where it reaches, from the bar's bottom), and Full Screen's room under the box where no camera is read; Full Screen on the inner display (`forLayout`): with the controls hidden the book and laptop poses lay out as open flat, the fold kept but not in the way, for every hinge both ways up; with them showing, on the cover and off the Duo, the posture as read.
+
+**And** (2026-12-24, docs/steps/2026-12-24-sim-fix-keyrow.md): a bar too narrow for its usual sizes (`barRoom`): every button stays, Menus among them, and the thumbnails give way first (closer, then narrower buttons down to 52 pt, a part of a thumbnail, none under 44 pt), the row always filled; the Duo's bars as they were.

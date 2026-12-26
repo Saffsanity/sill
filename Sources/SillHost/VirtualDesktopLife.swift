@@ -26,6 +26,8 @@ import Foundation
 /// - **Another display has its number** (`shares`: DisplayNumbers, #357; a monitor that came later, once the displays are
 ///   quiet): every stream of either then shows the same one's picture, so it goes, shown or not, but for a locked Mac
 ///   (until the unlock). A device that shows it has it made again at the spacing's end, with a number of its own.
+/// - **HDR turned on or off** (`remakes`; HDRPolicy: a display is HDR from its first settings or not at all): it goes, shown
+///   or not, but for a locked Mac, and a device that shows it has it made again at the spacing's end, as for a number.
 /// - **A real screen is the main display beside it** (open decision 7 (a), "never main beside a real screen"; the
 ///   2026-11-12 build 1411 night's shape, #357's suspect). macOS decides which display is the main one, and brings Sill's
 ///   up as it at times (MainDisplay says when and why). While a device shows it, it is never removed for that: Sill gives
@@ -88,6 +90,8 @@ struct VirtualDesktopLife: Equatable {
         var realScreens = 1
         /// Another display has its number (DisplayNumbers.sharing), and this Mac's displays have been quiet since.
         var shares = false
+        /// HDR was turned on or off, and it was made the other way (HDRPolicy.remakes).
+        var remakes = false
     }
 
     enum Role: Equatable { case headless, virtualDesktop }
@@ -104,6 +108,8 @@ struct VirtualDesktopLife: Equatable {
         case main
         /// Another display has its number.
         case shares
+        /// It is made anew for HDR, or without it.
+        case hdr
     }
 
     enum Change: Equatable {
@@ -207,6 +213,7 @@ struct VirtualDesktopLife: Equatable {
         }
         if s.locked { return .keep(until: nil) }
         if !s.switchOn { return spaced(.remove(.switchedOff), now: now) }
+        if s.remakes { return spaced(.remove(.hdr), now: now) }
         if s.shares { return spaced(.remove(.shares), now: now) }
         if s.shown { return .keep(until: nil) }
         let end = max(lastShown ?? madeAt ?? now, unlockedAt ?? -Double.infinity) + graceSeconds
@@ -298,6 +305,7 @@ struct VirtualDesktopLife: Equatable {
         case .offConsole: return "this session is off the console"
         case .main: return "no device shows it, and it was the main display beside a real screen"
         case .shares: return "another display came with its number, and a stream of either may show the other"
+        case .hdr: return "HDR was turned on or off, and it is made anew for that"
         }
     }
 

@@ -257,6 +257,8 @@ package final class StreamCoordinator {
             pointer.setGeometry(pointerGeometry(), fps: fps)   // also on a restart of the same source
             menuTargetChanged()                     // the menus' app follows the source (only for devices that asked)
             audioFollow()                           // and the sound (the same app keeps its stream)
+            nativeTouch.sourceChanged()             // fingers that were on the picture before are taken back
+            pushNativeTouch()                       // and the touchscreen follows to the display shown
         }
     }
     /// The source `select` is going to and its caller's reason (SourceChange), while it runs; nil outside it.
@@ -458,6 +460,34 @@ package final class StreamCoordinator {
     private var openedHidden: [String: DesktopBring.Hidden] = [:]
     /// The waited apps a look is out for (AppReach.waited): one look at a time for each.
     private var lookedFor = Set<String>()
+
+    // HDR (HDRPolicy, HostConfig.hdr): what each connected device's hello said of it (nil: none yet, since `at`),
+    // the curve that streams now, whether a stream or a display failed in it this run, whether the last second's look found
+    // it owed another way (`hdrLook`), how the encoder holds the rate, and a test host's hook with what its said displays are.
+    private var hdrDevices: [ObjectIdentifier: (said: Int??, at: Double)] = [:]
+    private var hdrRuns = HDRChoice.off
+    private var hdrRefused = false
+    private var hdrDisplayRefused = false
+    private var hdrOwed = false
+    private var hdrPace: HDRPolicy.Pace?
+    private var testHDR = false
+    private var testHDRSteps: [(choice: HDRChoice, at: Double)] = []
+    private var testHDRRooms: [(screen: Int, room: Double, at: Double)] = []
+    private var testRooms: [UInt32: Double] = [:]
+    private var testDisplayHDR: Bool?
+    /// Whether this Mac can stream HDR at all (HDRPolicy.macCan): looked up once, by a host that could capture one.
+    private lazy var hdrMacCan: Bool = {
+        if testHDR { return testVirtualDesktop }
+        guard appKitLoop, !synthetic else { return false }
+        #if arch(arm64)
+        let silicon = true
+        #else
+        let silicon = false
+        #endif
+        return HDRPolicy.macCan(macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion, appleSilicon: silicon)
+    }()
+    /// Whether it can make an HDR display of its own.
+    private lazy var hdrCanMake: Bool = testHDR || VirtualDisplay.hdrProblem() == nil
     /// The Desktop's display size in points as its capture was built (`desktopCapture`).
     private var desktopStreamPoints: CGSize?
     /// A restart of the active source is in flight (a settings change, a resize, a rate change,
@@ -469,6 +499,8 @@ package final class StreamCoordinator {
     /// Desktop request can land then (StreamClient's window list handling) and must not override
     /// the user's pick.
     private var pickArrivedWhileSwitching: StreamSource?
+    /// The window whose start is tried again (`startWindowAgain`): a pick of something else meanwhile is kept, and ends it.
+    private var startingAgain: StreamSource?
     /// Its reason, for the log's line (SourceChange).
     private var pickArrivedWhy: SourceChange.Why?
     /// The display the Desktop's capture was built on (`desktopCapture`). When the catalog's Desktop
@@ -511,6 +543,8 @@ package final class StreamCoordinator {
     }
     private var fullScreenFollow = FullScreenPick.Follow()
     private var screenRefused: CGWindowID?
+    /// The window came out of full screen and its picture is about to be made again (`restartForFullScreen`).
+    private var resting = false
     /// Its Accessibility window, for telling a close from the second it is off every list as it leaves full screen.
     private var streamedHandle: WindowSizer.Placement?
     /// A window a device asked to go in or out of full screen, and when: off every list for a second or two then
@@ -752,6 +786,19 @@ package final class StreamCoordinator {
     /// Devices' game controllers (kind 55, PadHub; docs/game-controller-plan.md): every state on its own queue,
     /// `sill.pad`. The main actor pushes the switch, the lock and the sessions (`pushPadContext`).
     let pads: PadHub
+    /// Native touch (kind 57, NativeTouchHub): the touchscreen made for the display shown, for a device that asks. Does nothing
+    /// unless NativeTouchPolicy.key is set (`pushNativeTouch`).
+    let nativeTouch: NativeTouchHub
+    /// What the window list says of it: nil while it is not turned on.
+    private var nativeTouchSaid: Int?
+    /// Counts landings and lifts, so a pointer move that waits for a lift (`pointerFollowsFinger`) knows it is still the last.
+    private var nativeLift = 0
+    /// The pointer's way after a touch as last said in the log (`pointerFollowsFinger`).
+    private var nativeTouchPointerSaid: NativeTouchPolicy.PointerFollow?
+    /// The lock's reading at the last push to NativeTouchHub (`pushNativeTouch`).
+    private var nativeTouchLock: LockPolicy.Reading = .unlocked
+    /// The devices with a finger down as a finger, and where a touch that may be a tap landed.
+    private var touching: [ObjectIdentifier: (at: CFAbsoluteTime, x: Double, y: Double, one: Bool)] = [:]
     /// The devices whose hello says they send their controllers and read the Mac's answer (Hello.gamepads).
     private var padTakers = Set<ObjectIdentifier>()
     /// TEST ONLY (a test host): SILL_TEST_SYNC_FLAT=1, the list says `sync` 1 and every round is the top level alone, as
@@ -882,6 +929,11 @@ package final class StreamCoordinator {
         let vdHook = VirtualDesktopLife.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks),
                                                  stops: displaysHook.stops != nil, wait: config.virtualDesktopWait.seconds)
         testVirtualDesktop = vdHook.on
+        let hdrHook = HDRPolicy.testHook(environment: env, testHost: DoorPolicy.isTestHost(advertises: !synthetic, bundled: !testHooks))
+        testHDR = hdrHook.on
+        testHDRSteps = hdrHook.steps
+        testHDRRooms = hdrHook.rooms
+        if let line = hdrHook.line { print(line) }
         testVirtualDesktopGrace = vdHook.grace
         desktopLife = VirtualDesktopLife(grace: vdHook.grace ?? config.virtualDesktopWait.seconds)
         let vdSteps = VirtualDesktopSize.testSteps(environment: env, on: vdHook.on || testHeadless.path != nil)
@@ -913,11 +965,13 @@ package final class StreamCoordinator {
         // Game controllers (PadHub): a synthetic host never makes a device (SILL_TEST_PADS=log prints each report);
         // any other makes one only with the entitlement in its own signature (VirtualPads).
         let padHook = PadHub.testHook(synthetic: synthetic, environment: env)
+        let touchHook = NativeTouchHub.testHook(synthetic: synthetic, environment: env)
+        nativeTouch = NativeTouchHub(synthetic: synthetic, testHook: touchHook.value)
         let focusHook = TextFocusTestApp.read(synthetic: synthetic, picture: Self.testPatternRect, environment: env)
         testHookLines = [path.line, software.line, inputLog.line, userActive.line, keyframeIgnore.line, desktopFail.line,
                          noScreen.line, firewallTest.line, displayAsleep.line, displaysHook.line, testHeadless.line,
                          guardHook.line, cameraHook.line, penClock.line, micHook.line, cable.line].compactMap { $0 } + vdHook.lines + [vdSteps.line, encoderHook.line, appsHook.line].compactMap { $0 } + fileHooks.lines
-            + [padHook.line, focusHook.line].compactMap { $0 }
+            + [padHook.line, touchHook.line, focusHook.line].compactMap { $0 }
         status = HostStatus()
         isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)
         let keptTest = isSillApp ? UserDefaults.standard.data(forKey: ConnectionTestNote.key).flatMap { Wire.decode(ConnectionTestNote.self, from: $0) } : nil     // as it was cleaned
@@ -1053,6 +1107,7 @@ package final class StreamCoordinator {
         injector.lockReading = { gate.reading }
         stage.mayWarp = { gate.reading != .offConsole }       // the cursor is the console's then, never moved from here
         stage.mayMakeDisplay = { !gate.locked }
+        stage.onHDRRefused = { [weak self] in self?.hdrDisplayRefused = true }
         displays.makeGuard = self.displayGuard
         catalog.remembersBuiltIn = displayGuard        // Sill.app's preference alone (#200's defect 10)
         SessionLock.shared.onChange = { [weak self] in Task { @MainActor in await self?.lockChanged() } }
@@ -1217,6 +1272,8 @@ package final class StreamCoordinator {
                 self.routes[id] = nil
                 self.lastPairingWanted[id] = nil
                 self.connections[id] = nil
+                self.touching[id] = nil
+                self.nativeTouch.gone(id)
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
                 self.linkReports[id] = nil
@@ -1230,6 +1287,8 @@ package final class StreamCoordinator {
                 self.filesTakers.remove(id)
                 self.desktopPickers.remove(id)
                 self.virtualStarters.remove(id)
+                self.hdrDevices[id] = nil
+                self.lookAtHDR()
                 self.syncTakers.remove(id)
                 self.padTakers.remove(id)
                 self.syncFolderTakers.remove(id)
@@ -1370,6 +1429,13 @@ package final class StreamCoordinator {
             let words = players.map { PadCopy.playerWords($0) }
             Task { @MainActor in self?.status.update { $0.controllerPlayers = words } }
         }
+        nativeTouch.onSay = { [weak self] value in
+            Task { @MainActor in
+                guard let self, self.nativeTouchSaid != nil, self.nativeTouchSaid != value else { return }
+                self.nativeTouchSaid = value
+                self.broadcastList()
+            }
+        }
         // A device's pick (its Get Files): the Open panel. A test host answers it with SILL_TEST_FILES_PICK's files.
         files.onPick = { [weak self] id, transfer in
             Task { @MainActor in
@@ -1425,7 +1491,15 @@ package final class StreamCoordinator {
             // Started again by the host, or nothing selected as before, by why it stopped (CaptureRestart).
             Task { @MainActor in await self?.captureStopped(error) }
         }
-        capture.onStarted = { [weak self] in Task { @MainActor in self?.captureRestartStarted() } }
+        // HDR: the first frame of a capture says another curve than the stream would, so it is no HDR to send.
+        capture.onWrongCurve = { [weak self] what in
+            Task { @MainActor in
+                guard let self, self.config.hdr.isOn, !self.hdrRefused else { return }
+                self.hdrRefused = true
+                print(HDRPolicy.refusedLine(what))
+                self.lookAtHDR()        // nothing while the start is still awaited: its end looks again
+            }
+        }
         // Status for the menu bar app. The server's callbacks hop here from its network queue; the
         // stats tick runs on the main queue, which under the CLI's dispatchMain is drained by a
         // worker thread, so it hops too instead of assuming main-actor isolation (that traps).
@@ -1481,6 +1555,13 @@ package final class StreamCoordinator {
                     guard let self, self.connections[id] != nil, self.active == .none || self.switching else { return }
                     self.virtualStarters.insert(id)
                 }
+            }
+            // Whether its screen shows HDR: the stream is 10-bit only while every device's does (HDRPolicy).
+            let hdr = hello.hdr
+            Task { @MainActor in
+                guard let self, self.connections[id] != nil else { return }
+                self.hdrDevices[id] = (.some(hdr), CFAbsoluteTimeGetCurrent())
+                self.lookAtHDR()
             }
             // Files from the Mac go only to a device whose hello takes them (FileHub, docs/files-plan.md §5.1).
             if (hello.files ?? 0) >= FilePolicy.deviceTakes {
@@ -1549,6 +1630,9 @@ package final class StreamCoordinator {
             let encoded = counts["enc.out"] ?? 0
             Task { @MainActor in
                 self?.status.update { $0.encodedFPS = encoded }
+                self?.hdrSecond(encoded: encoded, skipped: counts["enc.mailboxDrop"] ?? 0)
+                self?.hdrLook()
+                if self?.status.snapshot.hdr.without == "" { self?.publishHDR() }      // its name came with its stats
                 self?.sendMacStats(counts)
             }
         }
@@ -1827,6 +1911,25 @@ package final class StreamCoordinator {
             if !hardwareResponds { enterSoftwareFallback(afterHang: false) }
         }
         if virtualDisplay { enableVirtualDisplay() }
+        // TEST ONLY (SILL_TEST_HDR): HDR's choice changed as a person's.
+        for step in testHDRSteps {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(step.at))
+                var next = self.target
+                next.hdr = step.choice
+                self.setTarget(next)
+            }
+        }
+        // And a said screen's High Dynamic Range, as turned on or off in System Settings: the look once a second finds it.
+        for step in testHDRRooms {
+            let id = UInt32(100 + step.screen)      // DesktopDisplaysHook numbers its stops from 101
+            if step.at == 0 { testRooms[id] = step.room; continue }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(step.at))
+                self.testRooms[id] = step.room
+                print("Test HDR: screen \(step.screen) goes to \(step.room) times white now (TEST ONLY).")
+            }
+        }
         // The Virtual Desktop's chosen size: what this Mac's encoder carries of it (part B), once the launch probe is done.
         lookAtVirtualDesktopEncoder()
         // The Apps list: this Mac's own disk at once; its other volumes too once a device connects
@@ -2085,6 +2188,11 @@ package final class StreamCoordinator {
         // How long it stays once no device shows it (Settings › Displays; the Mac's alone): the rule looks again at once, so a
         // shorter wait already over removes it now (the spacing still holds), and a longer one keeps it. A test host's own
         // grace (SILL_TEST_VD_GRACE) stays.
+        // HDR: the Virtual Desktop made anew for off to on and back. A choice made again is tried again.
+        if old.hdr != next.hdr {
+            hdrRefused = false; hdrDisplayRefused = false
+            lookAtHDR()
+        }
         if old.virtualDesktopWait != next.virtualDesktopWait, testVirtualDesktopGrace == nil {
             desktopLife.graceSeconds = next.virtualDesktopWait.seconds
             lookAtVirtualDesktop()
@@ -2486,9 +2594,9 @@ package final class StreamCoordinator {
         display(under: id).flatMap { CGDisplayCopyDisplayMode($0) }.flatMap { StreamRate.usable($0.refreshRate) }
     }
 
-    /// The display that holds most of window `id`, read now from the window server.
-    private static func display(under id: CGWindowID) -> CGDirectDisplayID? {
-        guard let frame = liveBounds(of: id) else { return nil }
+    /// The display that holds most of window `id`, or of a `frame` said; nil for one on none.
+    private static func display(under id: CGWindowID) -> CGDirectDisplayID? { liveBounds(of: id).flatMap { display(under: $0) } }
+    private static func display(under frame: CGRect) -> CGDirectDisplayID? {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
         guard CGGetDisplaysWithRect(frame, 16, &ids, &n) == .success else { return nil }
         func share(_ d: CGDirectDisplayID) -> CGFloat { let r = CGDisplayBounds(d).intersection(frame); return r.isNull ? 0 : r.width * r.height }
@@ -2662,7 +2770,8 @@ package final class StreamCoordinator {
                 deliver(input, in: .null, from: sender)
             } else if let pen, injector.penStillGoes(pen) {
                 deliver(pen: pen, in: .null, from: sender)
-            } else if message.kind == .input || message.kind == .gesture || message.kind == .pen {
+            } else if message.kind == .input || message.kind == .gesture || message.kind == .pen || message.kind == .touches {
+                if message.kind == .touches { nativeTouch.gone(sender) }      // its fingers are taken back
                 Stats.shared.bump("in.revoked")
             }
             return
@@ -2796,6 +2905,9 @@ package final class StreamCoordinator {
             if landsElsewhere(), !injector.penStillGoes(pen) { Stats.shared.bump("in.away"); return }
             deliver(pen: pen, in: rect, from: device)
             if let event { textFocusInput(event, in: rect, from: device); desktopInputMayActivate(event) }
+        case .touches:
+            guard let frame = Wire.decode(TouchFrame.self, from: message.payload)?.checked() else { Stats.shared.bump("touch.skipped"); return }
+            tookTouches(frame, from: connection, reading: reading)
         case .gesture:
             // A three- or four-finger gesture (docs/trackpad-gestures-plan.md §7.4), which the Mac
             // turns into its own shortcut. At most `gesturesPerSecond` a second per connection: a
@@ -2934,6 +3046,7 @@ package final class StreamCoordinator {
             refreshVirtualDesktop()
             let (ok, refused) = DeviceSettings.accepted(change, virtualDisplayAvailable: appKitLoop,
                                                         virtualDesktopAvailable: status.snapshot.virtualDesktop.available,
+                                                        hdrAvailable: hdrMacCan,
                                                         fromRemote: routes[id].map { $0.isRemote } ?? true,
                                                         paired: sessionPaired(id))
             if !refused.isEmpty { print("Settings from \(who) refused: \(refused.joined(separator: ", "))") }
@@ -3315,6 +3428,10 @@ package final class StreamCoordinator {
             request = .gesture
         case .clipboard:
             request = LockPolicy.clipboardRequest(clip)
+        case .touches:
+            // Fingers are input as kind 8 is: a paired session's land at a locked screen (Noah, 2026-12-25), nobody's off
+            // console. Nothing of them lets anything go: a lock takes the touches back (NativeTouchState.update).
+            request = .input(letsGo: false)
         case .dictatedBreak:
             // Typing, as kind 8's text is: from whom the reading lets type, and nothing of it lets anything go.
             request = .input(letsGo: false)
@@ -3615,8 +3732,29 @@ package final class StreamCoordinator {
     /// Its picture made again. A restart: nothing comes forward on the Mac. Out of full screen it is any window again, on
     /// Sill's display with Virtual Display on.
     private func restartForFullScreen() async {
-        guard !switching, !shuttingDown, case .window = active, !(virtualDisplay && stage.isStaged) else { return }
+        guard !switching, !shuttingDown, !resting, case .window(let id) = active, !(virtualDisplay && stage.isStaged) else { return }
+        // Out of full screen: once macOS has put it where it goes (FullScreenExit.Rest). What streams goes on meanwhile.
+        if asItIs != nil, catalog.fullScreen[id] == nil {
+            resting = true
+            await restsOutOfFullScreen(id)
+            await catalog.refreshWindows()
+            resting = false
+            // Picked, locked or gone meanwhile, or in full screen again: the next look says what follows.
+            guard !switching, !shuttingDown, active == .window(id), !(virtualDisplay && stage.isStaged), catalog.window(id: id) != nil,
+                  !catalog.away.contains(id), catalog.fullScreen[id] == nil else { return }
+        }
         await select(active)
+    }
+
+    /// Waits, at most `FullScreenExit.Rest.longest`, until the window `id`, back from full screen, rests.
+    private func restsOutOfFullScreen(_ id: CGWindowID) async {
+        var rest = FullScreenExit.Rest()
+        let started = CFAbsoluteTimeGetCurrent()
+        while !shuttingDown, active == .window(id), !switching {
+            let full = streamedHandle.map { $0.windowID == id && WindowSizer.isFullScreen($0.element) } ?? false
+            if rest.rests(frame: Self.liveBounds(of: id), fullScreen: full, elapsed: CFAbsoluteTimeGetCurrent() - started) { return }
+            try? await Task.sleep(for: .milliseconds(Int(FullScreenExit.Rest.every * 1000)))
+        }
     }
 
     /// The Space of `w` onto its display, as a click on it in the Dock or Mission Control would (FullScreenPick.Coming: by
@@ -3674,6 +3812,10 @@ package final class StreamCoordinator {
         holdUntil = now + FullScreenPick.Coming.all + FullScreenPick.Coming.first + 0.5
         if catalog.fullScreen[w.windowID] != nil { catalog.openingFullScreen(w.windowID) }      // the person swiped away, and is back in it
         Task { @MainActor in
+            // On its way out of the Mac's full screen it comes by itself: nothing is raised in the middle of the slide.
+            while self.catalog.fullScreenExit.leaving?.window == w.windowID, self.active == .window(w.windowID), !self.shuttingDown,
+                  !WindowCatalog.isOnScreen(w.windowID) { try? await Task.sleep(for: .milliseconds(Int(FullScreenPick.Coming.look * 1000))) }
+            guard self.active == .window(w.windowID) else { return }
             let came = await self.bringSpaceForward(w)
             guard self.active == .window(w.windowID) else { return }     // another source meanwhile, whose select took the held input
             if came {
@@ -3848,7 +3990,7 @@ package final class StreamCoordinator {
     private func handlePick(_ source: StreamSource, why: SourceChange.Why?, caller: String = #function) async {
         captureRestartPicked(source)        // a pick of something else ends the host's own tries (CaptureRestart)
         if switching {
-            if let r = restartOf, source != r || stageHold?.blocksStaging == true {
+            if let r = restartOf ?? startingAgain, source != r || stageHold?.blocksStaging == true {
                 pickArrivedWhileSwitching = source; pickArrivedWhy = why
             }
             return
@@ -3959,8 +4101,9 @@ package final class StreamCoordinator {
             if pendingStageCaptureRefresh != nil {
                 Task { @MainActor in await self.refreshStageCaptureIfNeeded() }
             }
-            // The Virtual Desktop: shown now or no longer (its grace starts), looked at once this switch is over.
-            Task { @MainActor in self.lookAtVirtualDesktop() }
+            // The Virtual Desktop: shown now or no longer (its grace starts), looked at once this switch is over; and HDR,
+            // where a device came or went meanwhile.
+            Task { @MainActor in self.lookAtVirtualDesktop(); self.lookAtHDR() }
         }
 
         testPicture.stop(givesBack: false)      // a Connection Test's picture ends with the stream it measured
@@ -3998,6 +4141,7 @@ package final class StreamCoordinator {
         releaseKeysOfDevicesThatLeft()
         injector.stopRepeating()            // nor does a held key repeat into the next source (KeyRepeat)
         encoder = nil                  // deinit invalidates the VT session
+        hdrRuns = .off; hdrPace = nil
         server.resetForNewStream()          // every client waits for the next parameter sets + keyframe
         lastParameterSets = nil             // and the new stream's first go out as a new frame (DisplayWake)
         // New settings take effect here, between pipelines, before the rate, the scale and the
@@ -4097,6 +4241,7 @@ package final class StreamCoordinator {
             broadcastList()
             return
         case .window(let id):
+            await hdrHellos()
             // The off-console view (docs/off-console-plan.md): never Sill's virtual display; a window staged there
             // goes home first (Sill's own staging undone) and streams where it is.
             if virtualDisplay, lockAllowed.windows, !lockAllowed.virtualDisplay, stage.isStaged {
@@ -4161,6 +4306,8 @@ package final class StreamCoordinator {
                 // A window Sill sized in regular mode (the virtual display turned on while it
                 // streamed): the stage keeps the frame it would have gone back to as its way home.
                 let home = stageHome(for: id)
+                // On an HDR display where the screen the window came from is one (HDRPolicy.stageHDR).
+                stage.hdr = stageHDR(for: id, cameFrom: home ?? w.frame)
                 do {
                     // Sill's own display is 2x: the knob, as before (CaptureScale.virtualDisplay).
                     let stageScale = CaptureScale.effective(knob: captureScale, displayScale: CaptureScale.virtualDisplay)
@@ -4244,6 +4391,7 @@ package final class StreamCoordinator {
         case .desktop:
             // The Desktop asked for on the Virtual Desktop's stop: made first, so its capture is built on it (phase 2b; the
             // spacing may hold it back, and the Desktop shows the main display meanwhile).
+            await hdrHellos()
             await ensureVirtualDesktop()
             if !lockAllowed.display {
                 // A locked Mac's Desktop (LockPolicy): the placeholder, a black still and no capture.
@@ -4343,8 +4491,7 @@ package final class StreamCoordinator {
                                             width: pixels.width, height: pixels.height,
                                             describe: fallback, title: title, kind: kind, picture: .window)
                 } catch {
-                    print("Could not start streaming \(fallback): \(error)")
-                    active = .none
+                    await startWindowAgain(w.windowID, after: error, describe: fallback, title: title)
                 }
             } else if let shown = asItIs, shown.lands != nil, let w = picked, lockAllowed.windows {
                 // Its display's capture did not start: its window alone, as while another Space shows, until it is picked again.
@@ -4358,8 +4505,7 @@ package final class StreamCoordinator {
                                             height: pixels.height, describe: describe, title: title, kind: kind, picture: .window,
                                             asItIs: AsItIs(window: shown.window, picture: .window))
                 } catch {
-                    print("Could not start streaming \(describe): \(error)")
-                    active = .none
+                    await startWindowAgain(w.windowID, after: error, describe: describe, title: title)
                 }
             } else if picture == .placeholder {
                 // The placeholder's encoder refused (no capture to retry): nothing streams; the device asks
@@ -4370,9 +4516,11 @@ package final class StreamCoordinator {
                 // One more try, from a new look at the displays, with one line (CatalogLook.retryLine).
                 await startDesktopAgain(after: error, describe: describe, title: title, kind: kind,
                                         testPattern: (width: width, height: height))
+            } else if case .window(let id) = source {
+                if virtualDisplay { await stage.releaseHome() }   // nothing streams: never leave a window on the virtual display
+                await startWindowAgain(id, after: error, describe: describe, title: title)
             } else {
                 print("Could not start streaming \(describe): \(error)")
-                if virtualDisplay { await stage.releaseHome() }   // nothing streams: never leave a window on the virtual display
                 active = .none
             }
         }
@@ -4621,6 +4769,45 @@ package final class StreamCoordinator {
         }
     }
 
+    /// A window's start failed. While macOS slides it out of its full screen or into another Space it has nothing to show
+    /// ("The stream is nil"), so the window is looked for again and started where it now is, by itself, a few times
+    /// (FullScreenExit.Again); the devices keep their last picture. Any other failure, a window that is gone, or a
+    /// device's other pick meanwhile: nothing streams, as before.
+    private func startWindowAgain(_ id: CGWindowID, after first: Error, describe: String, title: String) async {
+        var error = first
+        var tries = 1
+        startingAgain = .window(id)
+        defer { startingAgain = nil }
+        while !shuttingDown {
+            let e = error as NSError
+            guard let wait = FullScreenExit.Again.wait(tries: tries, passes: FullScreenExit.Again.passes(domain: e.domain, code: e.code),
+                                                       open: Self.liveBounds(of: id) != nil,
+                                                       picked: pickArrivedWhileSwitching != nil || deselectWhenSettled) else { break }
+            print(FullScreenExit.Again.line(describe, error: "\(error)", wait: wait, tries: tries))
+            try? await Task.sleep(for: .milliseconds(Int(wait * 1000)))
+            await catalog.refreshWindows()
+            guard !shuttingDown, pickArrivedWhileSwitching == nil else { break }
+            if !lockAllowed.windows { await lockedMidSwitch(.window(id)); return }
+            guard let w = await catalog.resolveWindow(id: id) else { break }
+            if !lockAllowed.windows { await lockedMidSwitch(.window(id)); return }
+            let filter = SCContentFilter(desktopIndependentWindow: w)
+            let scale = Self.displayScale(of: filter)
+            let pixels = CaptureScale.windowSize(Self.liveBounds(of: id)?.size ?? w.frame.size, knob: captureScale, displayScale: scale)
+            windowHz = Self.displayHz(under: id)
+            run(at: streamRate(for: .window(id)))
+            do {
+                try await startPipeline(source: .window(id), filter: filter, sourceRect: nil, displayScale: scale,
+                                        width: pixels.width, height: pixels.height, describe: describe, title: title, kind: .window, picture: .window)
+                return
+            } catch let next {
+                error = next
+                tries += 1
+            }
+        }
+        print("Could not start streaming \(describe): \(error)")
+        active = .none
+    }
+
     /// Encoder, then capture (ScreenCaptureKit for a filter, the test pattern without one), then
     /// `active`. Throws with `active` untouched if either refuses; the caller decides what to do.
     /// `title` and `kind` describe the stream in the app's menu. `displayScale`: the source's display's
@@ -4629,10 +4816,33 @@ package final class StreamCoordinator {
     /// the server's gate (LockPolicy.withheld), which drops a window's and the display's from the moment
     /// the Mac reads locked; the placeholder's (a locked Mac's black still, `StillCapture`) always go.
     /// `asItIs`: a window streamed from the Mac's own full screen, and what of it is shown (FullScreenPick).
+    ///
+    /// In 10 bits where what shows is HDR and every device can show it (HDRPolicy); never a locked Mac's still. One that does
+    /// not start that way is tried once more in SDR: started so, HDR was the trouble, and is off until it is chosen again;
+    /// failing too, it was the source's own, which the caller deals with as ever, and HDR stays.
     private func startPipeline(source: StreamSource, filter: SCContentFilter?, sourceRect: CGRect?, displayScale: CGFloat?,
                                width: Int, height: Int, describe: String,
                                title: String, kind: HostStatusSnapshot.Stream.Kind, picture: LockPolicy.Picture,
                                asItIs: AsItIs? = nil) async throws {
+        let hdr = picture == .placeholder ? .off : HDRPolicy.runs(hdrSeen(of: source))
+        do {
+            try await startPipeline(source: source, filter: filter, sourceRect: sourceRect, displayScale: displayScale, width: width,
+                                    height: height, describe: describe, title: title, kind: kind, picture: picture, asItIs: asItIs, hdr: hdr)
+        } catch {
+            // Locked meanwhile, or quitting: nothing of the Mac's again; the caller's.
+            guard hdr.isOn, !shuttingDown, source == .desktop ? lockAllowed.display : lockAllowed.windows else { throw error }
+            try await startPipeline(source: source, filter: filter, sourceRect: sourceRect, displayScale: displayScale, width: width,
+                                    height: height, describe: describe, title: title, kind: kind, picture: picture, asItIs: asItIs, hdr: .off)
+            hdrRefused = true
+            print(HDRPolicy.refusedLine("the stream did not start in \(HDRPolicy.words(hdr)) (\(error)) and did in SDR"))
+            publishHDR()
+        }
+    }
+
+    private func startPipeline(source: StreamSource, filter: SCContentFilter?, sourceRect: CGRect?, displayScale: CGFloat?,
+                               width: Int, height: Int, describe: String,
+                               title: String, kind: HostStatusSnapshot.Stream.Kind, picture: LockPolicy.Picture,
+                               asItIs: AsItIs?, hdr: HDRChoice) async throws {
         let asked = (width: width, height: height)
         var width = width, height = height
         if !useSoftwareEncoder {
@@ -4648,9 +4858,10 @@ package final class StreamCoordinator {
                   + " (TEST ONLY: \(VirtualDesktopBudget.testEncoderVariable))")
             (width, height) = held
         }
-        let shown = shownHz(source, picture: picture, staged: sourceRect != nil), displayHz = shown.hz
+        let refresh = shownHz(source, picture: picture, staged: sourceRect != nil), displayHz = refresh.hz
+        let shown = hdrShown(source) ?? HDRPolicy.Shown.none
         let enc = try HEVCEncoder(width: width, height: height, fps: fps, bitrate: streamBitrate, prioritizeSpeed: prioritizeSpeed,
-                                  software: useSoftwareEncoder)
+                                  software: useSoftwareEncoder, hdr: hdr, room: shown.said)
         enc.onHung = { [weak self, weak enc] in
             Task { @MainActor in
                 guard let enc else { return }
@@ -4663,12 +4874,12 @@ package final class StreamCoordinator {
             let now = Date().timeIntervalSince1970
             if let ps = parameterSets {
                 let sets = ps.encoded()
-                server.broadcast(StreamMessage(kind: .parameterSets, timestamp: now, isKeyframe: true, payload: sets), picture: picture)
+                server.broadcast(StreamMessage(kind: .parameterSets, timestamp: now, isKeyframe: true, payload: sets), picture: picture, hdr: hdr.isOn)
                 // Every keyframe repeats them; a new frame size goes out with the first that differ.
                 let sentAt = CFAbsoluteTimeGetCurrent()
                 Task { @MainActor in self?.parameterSetsSent(sets, at: sentAt) }
             }
-            server.broadcast(StreamMessage(kind: .frame, timestamp: now, isKeyframe: isKey, payload: data), picture: picture)
+            server.broadcast(StreamMessage(kind: .frame, timestamp: now, isKeyframe: isKey, payload: data), picture: picture, hdr: hdr.isOn)
         }
         if source == .desktop, picture != .placeholder, desktopStartsToFail > 0 {
             // TEST ONLY (SILL_TEST_DESKTOP_FAIL, a --synthetic host): this start fails where the capture
@@ -4686,14 +4897,21 @@ package final class StreamCoordinator {
             stillCapture.start(width: width, height: height)
         } else if let filter {
             capture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
-            try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: shown.sills,
+            try await capture.start(filter: filter, width: width, height: height, fps: fps, displayHz: displayHz, sillsDisplay: refresh.sills,
                                     showsCursor: false, sourceRect: sourceRect,
-                                    scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale))
+                                    scaleWords: CaptureScale.words(knob: captureScale, displayScale: displayScale), hdr: hdr)
+            // Nothing is awaited from here to `active`: a stop of the stream before this line fails the start, one after it
+            // finds `active` set and is started again (CaptureStart, #646).
+            try capture.commit()
+            captureRestartStarted()
         } else {
             syntheticCapture.onFrame = { [testPicture] pixelBuffer, pts in if !testPicture.holds(pixelBuffer) { enc.encode(pixelBuffer, pts: pts) } }
-            syntheticCapture.start(width: width, height: height, fps: fps, displayHz: displayHz, sills: shown.sills)
+            syntheticCapture.start(width: width, height: height, fps: fps, displayHz: displayHz, sills: refresh.sills, hdr: hdr)
         }
         encoder = enc
+        hdrRuns = hdr
+        hdrPace = hdr.isOn ? HDRPolicy.Pace(rate: fps) : nil
+        publishHDR()
         encoderAsked = asked
         placeholderStreams = picture == .placeholder
         self.asItIs = asItIs             // before `active`, whose change asks where the pointer and input land
@@ -4703,7 +4921,8 @@ package final class StreamCoordinator {
         streamDisplayScale = displayScale
         streamDisplayHz = displayHz
         injector.displayScale = displayScale
-        print("Streaming \(describe) at \(width)×\(height), \(fps) fps, \(streamBitrate / 1_000_000) Mbps")
+        print("Streaming \(describe) at \(width)×\(height), \(fps) fps, \(streamBitrate / 1_000_000) Mbps" + (hdr.isOn ? ", \(HDRPolicy.words(hdr))" : ""))
+        if config.hdr.isOn, hdrMacCan, picture != .placeholder, let line = HDRPolicy.screenLine(shown, runs: hdr) { print(line) }
         // The card names Sill's own display when the Desktop shows it (a Mac with no working screen).
         let onSills = kind == .desktop && picture == .display && headlessDisplay != nil && desktopOnSills(desktopStreamDisplay)
         status.update {
@@ -4895,7 +5114,7 @@ package final class StreamCoordinator {
         switch event {
         case .pointer(let action, _, _): guard action == .leftDown || action == .rightDown else { return }; needsFocus = true
         case .scroll: needsFocus = false
-        case .scrollGesture(let phase, _, _): guard phase == .began else { return }; needsFocus = false
+        case .scrollGesture(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false
         case .magnify(let phase, _, _, _), .rotate(let phase, _, _, _): guard phase == .began else { return }; needsFocus = false
         case .key(_, let down, _): guard down else { return }; needsFocus = true
         // A switch of the input source is a key too: with macOS's per-window sources it belongs to the app in front.
@@ -5022,7 +5241,7 @@ package final class StreamCoordinator {
     private func injectorProbePoint(_ event: InputEvent) -> CGPoint? {
         guard let rect = currentSourceRect() else { return nil }
         switch event {
-        case .pointer(_, let x, let y), .scroll(let x, let y, _, _), .scrollGesture(_, let x, let y),
+        case .pointer(_, let x, let y), .scroll(let x, let y, _, _), .scrollGesture(_, let x, let y, _),
              .magnify(_, let x, let y, _), .rotate(_, let x, let y, _):
             return InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale)
         default: return nil
@@ -6208,6 +6427,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()                 // every transfer stopped, its partial files deleted
         pads.quit()                  // every game controller removed
+        nativeTouch.quit()
         appDates.quit()              // when each app was last in front, as far as not written yet
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
@@ -6269,6 +6489,7 @@ package final class StreamCoordinator {
             $0.virtualDesktop.available = note == nil
             $0.virtualDesktop.note = note
             $0.virtualDesktop.shown = shown
+            $0.hdrAvailable = hdrMacCan
         }
     }
 
@@ -6292,6 +6513,7 @@ package final class StreamCoordinator {
         s.guardHolds = displayGuard?.holds ?? false
         s.exists = displays.exists(.desktop)
         s.shares = virtualDesktopShares
+        s.remakes = HDRPolicy.remakes(hdrSeen())
         // A test host's screens are SILL_TEST_DISPLAYS' stops, unless SILL_TEST_HEADLESS scripts them.
         if testVirtualDesktop, testHeadlessFile == nil, let stops = catalog.testDisplays {
             s.realScreens = stops.filter { $0.role == .screen && $0.online }.count
@@ -6450,6 +6672,8 @@ package final class StreamCoordinator {
         let screen = follows ? vp.flatMap(Self.screen) : nil
         let works = follows ? vp.flatMap(worksSize) : nil
         let pixels = VirtualDesktopSize.pixelWords(asked, space: space, screen: screen)
+        // HDR from its first settings, or never in its life (HDRPolicy).
+        let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))
         sayVirtualDesktopWaited(.make, now: now)
         // The guard's marker from just before the private calls until Sill has lived with the display, or it failed (#380;
         // SillDisplays).
@@ -6459,6 +6683,7 @@ package final class StreamCoordinator {
             // TEST ONLY: said, never made (SillDisplays.say); one more test stop, at the size and rate a Mac's would be asked for.
             displays.say(.desktop)
             desktopLife.made(.virtualDesktop, at: now)
+            testDisplayHDR = hdr
             testVirtualDisplay = VirtualDesktopSize.TestDisplay(made: asked, backing: backing, hz: hz, knobs: testVirtualDesktopKnobs)
             // What it came up at, as Noah's probes P3 and P4 saw macOS make a size (nil: at no mode, as a Mac's that never
             // comes up): an iPhone's not kept is made again at the size that works, as a Mac's.
@@ -6483,8 +6708,9 @@ package final class StreamCoordinator {
         let made: VirtualDisplay
         do {
             made = try displays.make(.desktop, widthPt: asked.widthPt, heightPt: asked.heightPt, scale: asked.scale, refreshHz: Double(hz),
-                                     backing: (backing.wide, backing.high))
+                                     backing: (backing.wide, backing.high), hdr: hdr)
         } catch {
+            if hdr { await makeWithoutHDR("\(error)"); return }
             if await notKeptAtMake(asked, came: nil, works: works) { return }
             virtualDesktopFailed("\(error)")
             return
@@ -6506,12 +6732,16 @@ package final class StreamCoordinator {
         guard b.width > 0 else {
             displays.remove(.desktop)
             desktopLife.removed(at: CFAbsoluteTimeGetCurrent())
+            if hdr { await makeWithoutHDR("the display never came up"); return }
             if await notKeptAtMake(asked, came: nil, works: works) { return }
             virtualDesktopFailed("it never came up (asked \(asked.widthPt)×\(asked.heightPt) @\(asked.scale)× at \(hz) Hz)")
             return
         }
         let came = VirtualDesktopSize.Size(widthPt: Int(b.width), heightPt: Int(b.height), scale: newDisplay.currentScale)
         if await notKeptAtMake(asked, came: came, works: works) { return }
+        if hdr {
+            print(HDRPolicy.displayLine("the Virtual Desktop", id: newDisplay.displayID, reference: VirtualDisplay.isReference, room: VirtualStage.room(of: newDisplay.displayID)))
+        }
         let cameHz = CGDisplayCopyDisplayMode(newDisplay.displayID).map { Int($0.refreshRate.rounded()) }.flatMap { $0 > 0 ? $0 : nil } ?? hz
         _ = await displays.waitUntilListed(newDisplay, as: .desktop, timeout: 3)
         guard headlessDisplay === newDisplay, !shuttingDown else { return }
@@ -6532,6 +6762,156 @@ package final class StreamCoordinator {
         await catalog.refreshWindows()
         // The windows Sill moved off it before, back in their places (or the same share of its new area).
         bringVirtualDesktopWindowsBack(to: newDisplay.bounds)
+    }
+
+    // MARK: HDR (HDRPolicy)
+
+    /// What HDRPolicy's rules see now, of the stream of `source` (what streams, unless said). `making`: the Virtual Desktop is
+    /// about to be made, so there is no display yet.
+    private func hdrSeen(of source: StreamSource? = nil, making: Bool = false) -> HDRPolicy.Seen {
+        let now = CFAbsoluteTimeGetCurrent()
+        var s = HDRPolicy.Seen()
+        s.choice = config.hdr
+        s.macCan = hdrMacCan
+        s.refused = hdrRefused
+        s.canMake = hdrCanMake && !hdrDisplayRefused
+        s.software = useSoftwareEncoder && !testHDR
+        s.shown = hdrShown(source ?? active) ?? .none
+        s.displayHDR = making ? nil : testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr
+        s.devices = connections.keys.map { id in
+            hdrDevices[id].map { HDRPolicy.takes(helloSaid: $0.said, connectedFor: now - $0.at) } ?? .no
+        }
+        return s
+    }
+
+    /// The display that `source` shows; nil while that is not known (a window on no display, a display macOS lists no screen
+    /// for yet), when nothing is changed for it.
+    private func hdrShown(_ source: StreamSource) -> HDRPolicy.Shown? {
+        switch source {
+        case .none: return HDRPolicy.Shown.none
+        case .desktop:
+            guard !synthetic || testHDR, let id = desktopStreamDisplay else { return HDRPolicy.Shown.none }
+            return hdrShown(on: id)
+        case .window(let id):
+            guard !synthetic else { return HDRPolicy.Shown.none }
+            if let staged = stagedDisplay(of: id) { return .sills(hdr: staged.hdr) }
+            return Self.display(under: id).flatMap { hdrShown(on: $0) }
+        }
+    }
+
+    /// What display `id` is to HDR: Sill's as it was made, one of the Mac's own by what macOS says of it now.
+    private func hdrShown(on id: CGDirectDisplayID) -> HDRPolicy.Shown? {
+        if desktopOnSills(id) { return .sills(hdr: (testVirtualDesktop ? testDisplayHDR : headlessDisplay?.hdr) == true) }
+        if testHDR { return .screen(room: testRooms[id] ?? 1) }
+        return VirtualStage.room(of: id).map { .screen(room: $0) }
+    }
+
+    /// The display window `id` is staged on now.
+    private func stagedDisplay(of id: CGWindowID) -> VirtualDisplay? {
+        virtualDisplay && stage.isStaged && stage.placement?.windowID == id ? stage.display : nil
+    }
+
+    /// Whether the display window `id` is put on is to be an HDR one: where the screen it came from is (`cameFrom`: its frame
+    /// before Sill moved it, for one not staged yet). A screen not known now leaves the display as it is.
+    private func stageHDR(for id: CGWindowID, cameFrom frame: CGRect? = nil) -> Bool {
+        let made = stage.display.map(\.hdr)
+        let from = stage.placement.flatMap { $0.windowID == id ? $0.originalFrame : nil } ?? frame
+        guard let home = from.flatMap({ Self.display(under: $0) }).flatMap({ hdrShown(on: $0) }) else { return made ?? false }
+        var seen = hdrSeen(of: .window(id))
+        seen.displayHDR = made
+        return HDRPolicy.stageHDR(seen, home: home)
+    }
+
+    /// A device connected: its hello is waited for, and looked at again once it is late.
+    private func hdrArrived(_ id: ObjectIdentifier) {
+        guard hdrDevices[id] == nil else { return }
+        hdrDevices[id] = (nil, CFAbsoluteTimeGetCurrent())
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(HDRPolicy.helloWait + 0.05))
+            if let d = self.hdrDevices[id], d.said == nil { self.lookAtHDR() }
+        }
+    }
+
+    /// While HDR is chosen and something here is HDR (the Virtual Desktop about to show, or a screen), the hellos still on
+    /// their way, a second at most: a Virtual Desktop made before them would be an ordinary one, and made anew a moment later,
+    /// and a screen's stream would start twice.
+    private func hdrHellos() async {
+        guard hdrSeen().wanted, catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice || hdrScreens() else { return }
+        let end = CFAbsoluteTimeGetCurrent() + HDRPolicy.helloWait
+        while hdrSeen().devices.contains(.waiting), CFAbsoluteTimeGetCurrent() < end, !shuttingDown {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
+
+    /// Whether any screen of the Mac's own is an HDR one now.
+    private func hdrScreens() -> Bool {
+        if testHDR { return testRooms.values.contains { HDRPolicy.isHDR(room: $0) } }
+        guard !synthetic else { return false }
+        return NSScreen.screens.contains { HDRPolicy.isHDR(room: Double($0.maximumPotentialExtendedDynamicRangeColorComponentValue)) }
+    }
+
+    /// Once a second while a device is connected: whether what shows went to HDR or back under the stream (High Dynamic Range
+    /// turned on or off in System Settings, the window dragged to another screen, a monitor whose modes changed). macOS says none
+    /// of it for a window, and its display callback can come before its screens say the new room. The same answer in two looks
+    /// running, so that a window on its way across starts nothing.
+    private func hdrLook() {
+        guard config.hdr.isOn, hdrMacCan, !switching, hdrOwes() else { hdrOwed = false; return }
+        guard hdrOwed else { hdrOwed = true; return }
+        hdrOwed = false
+        lookAtHDR()
+    }
+
+    /// The stream runs another way than it should, or its window's display is to be made the other way.
+    private func hdrOwes() -> Bool {
+        guard active != .none, !placeholderStreams, hdrShown(active) != nil else { return false }
+        if case .window(let id) = active, let staged = stagedDisplay(of: id), staged.hdr != stageHDR(for: id) { return true }
+        return HDRPolicy.runs(hdrSeen()) != hdrRuns
+    }
+
+    /// The choice, a device or a display changed: the Virtual Desktop made anew when it has to be (its own rule, spaced as
+    /// every change of it), else the stream started again when it should run the other way. Nothing during a switch, whose end
+    /// looks again.
+    private func lookAtHDR() {
+        guard !shuttingDown else { return }
+        publishHDR()
+        guard !switching, !virtualDesktopChanging else { return }
+        if HDRPolicy.remakes(hdrSeen()), desktopLife.role == .virtualDesktop { lookAtVirtualDesktop(); if active == .desktop { return } }
+        // The last device leaving ends the stream anyway: never started again for that.
+        guard !connections.isEmpty, hdrOwes() else { return }
+        Task { @MainActor in
+            guard !self.connections.isEmpty, !self.switching, !self.virtualDesktopChanging, !self.shuttingDown, self.hdrOwes() else { return }
+            await self.select(self.active)      // a restart: nothing comes forward on the Mac
+        }
+    }
+
+    /// The second the stats line just closed, while HDR streams: whether the encoder holds the rate, told to every device.
+    private func hdrSecond(encoded: Int, skipped: Int) {
+        guard hdrPace != nil else { return }
+        let before = hdrPace?.keepsUpAt
+        hdrPace?.second(encoded: encoded, skipped: skipped)
+        guard hdrPace?.keepsUpAt != before else { return }
+        if let about = hdrPace?.keepsUpAt {
+            print("HDR: the encoder holds about \(about) of \(fps) frames a second in \(HDRPolicy.words(hdrRuns)); the devices are told.")
+        }
+        publishHDR()
+    }
+
+    /// Kind 16's `hdr` and Sill for Mac's status, when they changed.
+    private func publishHDR() {
+        guard hdrMacCan else { return }
+        let seen = hdrSeen()
+        var state = HDRState(running: hdrRuns.isOn ? hdrRuns.rawValue : nil, keepsUpAt: hdrPace?.keepsUpAt)
+        if seen.wanted {
+            // The first by name of those that can't; one not named yet only while no other is.
+            let now = CFAbsoluteTimeGetCurrent()
+            let names = connections.keys.filter { id in
+                hdrDevices[id].map { HDRPolicy.takes(helloSaid: $0.said, connectedFor: now - $0.at) == .no } ?? false
+            }.map { id in status.snapshot.devices.first { $0.id == id }?.name ?? "" }
+            state.without = names.filter { !$0.isEmpty }.min() ?? names.first
+        }
+        guard state != status.snapshot.hdr else { return }
+        status.update { $0.hdr = state }
+        publishSettings()
     }
 
     // MARK: The main display beside the Virtual Desktop (MainDisplay; #576, #535)
@@ -6629,6 +7009,14 @@ package final class StreamCoordinator {
         testVirtualDisplay = nil
         await makeVirtualDesktop(at: CFAbsoluteTimeGetCurrent())
         return true
+    }
+
+    /// The HDR display was not made or never came up (`why`): one line, no HDR display until it is chosen again, and the Virtual
+    /// Desktop made at once as the ordinary one it always was, so the Desktop never goes without it.
+    private func makeWithoutHDR(_ why: String) async {
+        print(HDRPolicy.displayRefusedLine("the Virtual Desktop could not be made as an HDR display (\(why))"))
+        hdrDisplayRefused = true
+        await makeVirtualDesktop(at: CFAbsoluteTimeGetCurrent())
     }
 
     /// The size that works for viewport `v`'s space when macOS does not keep an iPhone's pixel-for-pixel one: the 800-point
@@ -6935,6 +7323,7 @@ package final class StreamCoordinator {
         virtualDesktopNow = nil
         desktopFollow = nil
         testVirtualDisplay = nil
+        testDisplayHDR = nil
         headlessHz = nil
         catalog.sillsAsVirtualDesktop = false
         status.update { $0.sillDisplay = nil }
@@ -7652,6 +8041,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()
         pads.quit()
+        nativeTouch.quit()
         injector.releaseAll()
         restoreFits(keeping: nil)
     }
@@ -8318,7 +8708,9 @@ package final class StreamCoordinator {
                     missingPolls += 1
                     var windows = WindowSizer.AXWindows(sizer: sizer)
                     let pressed = pressedFullScreen.map { $0.window == id && CFAbsoluteTimeGetCurrent() - $0.at < Self.fullScreenChange } == true
-                    if WindowRestore.keepsStreaming(fits.entries[id]?.handle ?? streamedHandle, looks: missingPolls,
+                    // One the catalog waited for and gave up, or that closed as it left full screen (FullScreenExit): gone.
+                    if catalog.fullScreenExit.lost != id,
+                       WindowRestore.keepsStreaming(fits.entries[id]?.handle ?? streamedHandle, looks: missingPolls,
                                                     wasFullScreen: listedFullScreen == id || pressed, on: &windows) {
                         broadcastList(); return
                     }
@@ -8565,6 +8957,8 @@ package final class StreamCoordinator {
         // and this build can make one, else 0; nothing from a host without an identity (no device can pair with the
         // CLI's plain door, so its stdout is what it was), and none while locked or off console (LockPolicy.list).
         if filesIdentity { list.gamepads = padsOn && pads.canMake ? Gamepad.generation : 0 }
+        // Native touch (NativeTouchHub): nothing unless it is turned on, and none while locked (LockPolicy.list).
+        list.nativeTouch = nativeTouchSaid
         let stops = catalog.desktopCandidates
         if !synthetic || catalog.testDisplays != nil, stops.count > 1 {
             list.desktopDisplays = stops.count
@@ -8625,6 +9019,7 @@ package final class StreamCoordinator {
         server.send(settingsMessage(state), to: connection)
         lastPublished[id] = state
         connections[id] = connection
+        hdrArrived(id)
         pushFilesContext()       // before it can offer files: its name and its pairing (FileHub)
         // Who this Mac is and how to reach it from afar (kind 18, signed), on both doors, only from
         // a host with an identity. An older device skips it too.
@@ -8704,6 +9099,13 @@ package final class StreamCoordinator {
         // The camera's word for this connection (CameraReceiver), while the list says `camera`.
         if cameraAdvertised != nil { state.camera = cameraStates[id] }
         state.virtualDesktopState = virtualDesktopState(target: t, snapshot: s, viewport: viewports[id])
+        // HDR, only from a Mac that can: a device shows its row for no other.
+        if hdrMacCan {
+            state.hdr = s.hdr
+            state.hdr?.choices = HDRChoice.offered.map(\.rawValue)
+        } else {
+            state.settings.hdr = nil
+        }
         state.frameRates = SettingsChoices.maxFPS     // 30 (#489) and 90 too: a device offers them only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
@@ -8800,6 +9202,133 @@ package final class StreamCoordinator {
                                                 takes: padTakers.contains(id)), connection)
         }
         pads.update(peers: peers)
+        pushNativeTouch()
+    }
+
+    // MARK: Native touch (kind 57, NativeTouchHub; NativeTouchPolicy's rules)
+
+    /// What NativeTouchHub knows: the switch, the Mac, the sessions, and the display shown. Pushed at the controllers' moments,
+    /// as the source changes and as a finger lands. While it is not turned on, as for everyone today, one read of a default.
+    private func pushNativeTouch() {
+        let on = nativeTouch.testHook != nil || (isSillApp && UserDefaults.standard.bool(forKey: NativeTouchPolicy.key))
+        guard on || nativeTouchSaid != nil else { return }
+        // A lock, an unlock, another user: the touches were taken back, so what lifts after it is no tap of ours.
+        if lockReading != nativeTouchLock || lockReading == .offConsole { touching = [:] }
+        nativeTouchLock = lockReading
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        nativeTouch.update(NativeTouchPolicy.Mac(on: on, macOS: synthetic ? NativeTouchPolicy.macOS : (v.majorVersion, v.minorVersion),
+                                                 entitled: nativeTouch.canMake, accessibility: synthetic || AXIsProcessTrusted(),
+                                                 lock: lockReading, dark: status.snapshot.privacyDark))
+        nativeTouch.keep(Set(connections.keys))
+        nativeTouch.update(shown: active != .none && !placeholderStreams, target: on ? nativeTouchTarget() : nil)
+        if on, nativeTouchSaid == nil { nativeTouchSaid = NativeTouch.not }
+        if !on { nativeTouchSaid = nil; broadcastList() }
+    }
+
+    /// The streamed source's rectangle, as for every input; a test host's is its test pattern's.
+    private func nativeTouchRect() -> CGRect? { nativeTouch.testHook != nil ? Self.testPatternRect : currentSourceRect() }
+
+    /// The display that rectangle is on: the Desktop's stop, or the one a window's middle is on (Sill's own for a staged one).
+    private func nativeTouchTarget() -> NativeTouchPolicy.Target? {
+        guard active != .none, let rect = nativeTouchRect(), !rect.isNull else { return nil }
+        if nativeTouch.testHook != nil {
+            return NativeTouchPolicy.Target(displayID: 1, uuid: "00000000-0000-0000-0000-000000000001", bounds: Self.testPatternRect)
+        }
+        var display = active == .desktop ? desktopStreamDisplay ?? 0 : 0
+        if display == 0 {
+            var count: UInt32 = 0
+            guard CGGetDisplaysWithPoint(CGPoint(x: rect.midX, y: rect.midY), 1, &display, &count) == .success, count == 1 else { return nil }
+        }
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(display).map({ CFUUIDCreateString(nil, $0.takeRetainedValue()) as String }) else { return nil }
+        let mm = CGDisplayScreenSize(display), mode = CGDisplayCopyDisplayMode(display)
+        let pixels = mode.map { CGSize(width: $0.pixelWidth, height: $0.pixelHeight) } ?? .zero
+        let own = [headlessDisplay, stage.display].compactMap { $0 }.first { $0.displayID == display }
+        return NativeTouchPolicy.Target(displayID: display, uuid: uuid, bounds: CGDisplayBounds(display), rotation: CGDisplayRotation(display),
+                                        pixels: pixels, backing: own.map { CGSize(width: $0.backing.wide, height: $0.backing.high) } ?? pixels,
+                                        widthMM: Double(mm.width), heightMM: Double(mm.height))
+    }
+
+    /// Whether another app's window lies over the streamed one where `event` lands. On the stage and in the Mac's full screen
+    /// nothing of another app stays in front (raiseIfInteracting).
+    private func anotherAppCovers(_ event: InputEvent) -> Bool {
+        guard case .window(let id) = active, !(virtualDisplay && stage.isStaged), asItIs == nil,
+              let point = injectorProbePoint(event), let cover = Self.topmostWindow(at: point), cover.id != id else { return false }
+        return cover.pid != catalog.window(id: id)?.owningApplication?.processID
+    }
+
+    /// A device's fingers (kind 57), from a paired device alone: a touchscreen reaches further than a posted click. A finger
+    /// that lands goes by kind 8's rules as the press it amounts to: it wakes a display that reads asleep and does no more, it
+    /// closes a view a gesture opened, and it brings the window streamed forward. Where another app's window lies over it there,
+    /// or it is on its way from another Space, this touch only brings it: a touchscreen's touches land on whatever is in front.
+    private func tookTouches(_ frame: TouchFrame, from connection: NWConnection, reading: LockPolicy.Reading) {
+        let id = ObjectIdentifier(connection)
+        guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { Stats.shared.bump("touch.refused"); return }
+        if let on = frame.on { nativeTouch.asks(on, id) }
+        guard let fingers = frame.touches else { return }
+        let now = CFAbsoluteTimeGetCurrent()
+        let first = fingers.first { $0.end == nil }
+        if let f = first, touching[id] == nil {
+            touching[id] = (now, f.x, f.y, fingers.count == 1)
+            let press = InputEvent.pointer(.leftDown, x: f.x, y: f.y)
+            let waking = displayWake.pass(press, from: id, at: now, asleep: { pressLandsAsleep(press) }).waking
+            deviceActive(waking ? .wakingPress : .message(.input, press), connection, reading: reading)
+            if waking {
+                Stats.shared.bump(DisplayWake.heldKey)
+                nativeTouch.bar(id)
+            } else {
+                pushNativeTouch()       // where the display is now, and whether it is dark
+                gestureChords.input(Self.gestureInput(press))
+                let covered = !synthetic && anotherAppCovers(press)
+                if !synthetic { raiseIfInteracting(press) }
+                if covered || landsElsewhere() || !heldInput.isEmpty || now < holdUntil { Stats.shared.bump("in.away"); nativeTouch.bar(id) }
+                nativeLift += 1         // a move still waiting for an earlier lift is not made under this finger
+            }
+        } else if let f = first {
+            if fingers.count > 1 { touching[id]?.one = false }
+            deviceActive(.message(.input, .pointer(.move, x: f.x, y: f.y)), connection, reading: reading)
+        } else if let was = touching.removeValue(forKey: id) {
+            let last = fingers.first
+            _ = displayWake.pass(.pointer(.leftUp, x: last?.x ?? was.x, y: last?.y ?? was.y), from: id, at: now, asleep: { false })
+            pointerFollowsFinger(x: last?.x ?? was.x, y: last?.y ?? was.y, from: id)        // a moment later
+            // A tap, for Keyboard for Text Fields, which asks where a device clicked.
+            if let last, last.end == TouchFrame.Finger.up, was.one, now - was.at < 0.5, hypot(last.x - was.x, last.y - was.y) < 0.02, let rect = nativeTouchRect() {
+                for action in [PointerAction.leftDown, .leftUp] { textFocusInput(.pointer(action, x: last.x, y: last.y), in: rect, from: id) }
+                desktopInputMayActivate(.pointer(.leftDown, x: last.x, y: last.y))
+            }
+        }
+        nativeTouch.took(fingers, from: id, in: nativeTouchRect() ?? .null)
+    }
+
+    /// Whether, and how, the Mac's pointer goes where the last finger lifted. A touchscreen's touches leave the pointer where
+    /// it was, and an app that reads the pointer once the touch is over finds it on whatever display it was left on (Noah,
+    /// 2026-12-25, a card game on the Virtual Desktop: "pick up a card and decide not to use it, the arrow goes to the right
+    /// side"). Three builds that moved it (a posted move at the landing and the lift, then 0.3 s after the lift) went with
+    /// taps that no longer clicked in apps that take no touches themselves ("scrolling works in Claude but I cant click on
+    /// anything"), and whether the move was the cause is NOT known. So it is a hidden choice, read at every lift and so
+    /// changed while Sill runs (NativeTouchSettings.pointerFollow): off, the default, is the first build that worked
+    /// (17:52 that day: nothing of the pointer is touched); warp moves it with no input event; move posts a plain move
+    /// `NativeTouchPolicy.pointerAfterLift` after the lift. Never a test host's pointer, nor while locked or off console.
+    private func pointerFollowsFinger(x: Double, y: Double, from id: ObjectIdentifier) {
+        nativeLift += 1
+        let mode = NativeTouchSettings.pointerFollow
+        if mode != nativeTouchPointerSaid {
+            nativeTouchPointerSaid = mode
+            print("Native Touch: the pointer after a touch: \(mode.rawValue).")
+        }
+        guard mode != .off, !synthetic, !lockReading.locked, let rect = nativeTouchRect(), !rect.isNull, rect.width > 0, rect.height > 0 else { return }
+        switch mode {
+        case .off: return
+        case .warp:
+            pointer.sillMoved()
+            CGWarpMouseCursorPosition(CGPoint(x: rect.minX + CGFloat(InputLanding.unit(x)) * rect.width, y: rect.minY + CGFloat(InputLanding.unit(y)) * rect.height))
+        case .move:
+            let lift = nativeLift
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: UInt64(NativeTouchPolicy.pointerAfterLift * 1_000_000_000))
+                guard let self, self.nativeLift == lift, self.touching[id] == nil, let rect = self.nativeTouchRect(), !rect.isNull else { return }
+                self.deliver(.pointer(.move, x: x, y: y), in: rect, from: id)
+            }
+        }
     }
 
     private func pushFilesContext() {

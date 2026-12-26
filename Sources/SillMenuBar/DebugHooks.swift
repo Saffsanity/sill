@@ -25,7 +25,7 @@ import StreamProtocol
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|90|120,
-///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, deviceCamera, cameraFillsUpright,
+///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
@@ -430,6 +430,7 @@ enum DebugHooks {
             if let wait = Int(value).flatMap(HostConfig.DarkenWait.init(rawValue:)) { config.darkenWait = wait } else { print("SillSetAfter: darkenWait=5 or 30") }
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "fillPicture": config.fillPicture = flag
+        case "hdr": if let c = HDRChoice.typed(value) { config.hdr = c } else { print("SillSetAfter: hdr=sdr or hdr") }
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
         case "deviceControllers": config.deviceControllers = flag
@@ -512,6 +513,15 @@ enum DebugHooks {
                 }
             }
         }
+        // Accessibility's row allowed, and not allowed at each macOS's place (pane-permissions-accessibility-<state>).
+        for (state, allowed, place) in [("allowed", true, AccessibilityPlace.protectionOverride), ("macos26", false, .accessibility),
+                                        ("macos270", false, .deviceControl), ("macos273", false, .protectionOverride)] {
+            for (name, appearance) in appearances {
+                render(Form { AccessibilityRow(allowed: allowed, asked: true, place: place) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-accessibility-\(state)-\(name).png"))
+            }
+        }
         // Run 9 of PR #400 (AGENT-RULES rule 16): System Audio Recording's row in each state it shows
         // (pane-permissions-audio-<state>); the live pane shows this Mac's own.
         for (state, access) in [("allowed", DarkenPolicy.Speakers.Access.allowed), ("notasked", .notAsked), ("denied", .denied),
@@ -545,7 +555,7 @@ enum DebugHooks {
             let section = Form {
                 VirtualDesktopSection(on: .constant(sample.on), wait: .constant(sample.wait),
                                       size: .constant(sample.size), hz: .constant(sample.hz), snapshot: sample.status, accessibility: sample.accessibility,
-                                      tryAgain: nil, known: sample.known, draft: sample.draft)
+                                      tryAgain: nil, known: sample.known, hdr: .constant(sample.status.hdr.runs), draft: sample.draft)
             }
                 .formStyle(.grouped)
                 .frame(width: 520)
@@ -666,6 +676,16 @@ enum DebugHooks {
                 render(Form { ControllersRow(canMake: canMake) {} }
                     .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-controllers-\(state)-\(name).png"))
+            }
+        }
+        // AGENT-RULES rule 16: Native Touch's row in each state (pane-permissions-touch-<state>).
+        for (state, canMake, newEnough, accessibility) in [("allowed", true, true, true), ("notapproved", false, true, true),
+                                                           ("oldmacos", true, false, true), ("noaccessibility", true, true, false)] {
+            for (name, appearance) in appearances {
+                let status = NativeTouchPermission.status(canMake: canMake, macOSTakesIt: newEnough, accessibility: accessibility)
+                render(Form { NativeTouchRow(status: status) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-touch-\(state)-\(name).png"))
             }
         }
         let controllerSamples: [(String, Bool, Bool, [String])] = [
@@ -1030,6 +1050,14 @@ enum DebugHooks {
         var blocksAll = blocked
         blocksAll.firewall = firewallSamples.first { $0.name == "all" }?.verdict
         list.append(Sample(name: "firewall-blocks-all", snapshot: blocksAll))
+        // Devices reach this Mac and something holds their connections before Sill sees a byte (StallRun, issue #314):
+        // "Devices Can’t Finish Connecting", with the macOS firewall on, and with it off.
+        var stall = blocked
+        stall.firewall = .allows
+        stall.remote?.connectionsStall = true
+        list.append(Sample(name: "connections-stall", snapshot: stall))
+        stall.firewall = .off
+        list.append(Sample(name: "connections-stall-no-firewall", snapshot: stall))
         return list
     }
 
@@ -1130,7 +1158,16 @@ enum DebugHooks {
         var encoderHeld = available
         encoderHeld.virtualDesktop.encoder = VirtualDesktopBudget.Encoder(widest: 4096, fps: 38)
         encoderHeld.virtualDesktop.encoderFor = "7680x4320@1:60"
+        // Color, HDR's row, on a Mac that can stream it: SDR, and HDR on an iPhone Duo.
+        var hdrOff = available
+        hdrOff.hdrAvailable = true
+        var hdrShowing = showing
+        hdrShowing.hdrAvailable = true
+        hdrShowing.hdr = HDRState(running: "pq")
+        hdrShowing.sillDisplay = HostStatusSnapshot.SillDisplay(widthPt: 1402, heightPt: 850, scale: 2, hz: 120, device: "iPhone Duo", virtualDesktop: true)
         return [
+            ("hdr-sdr", true, .short, "device", 0, hdrOff, true, [], nil),
+            ("hdr-hdr", true, .short, "device", 0, hdrShowing, true, [], nil),
             ("off", false, .short, "device", 0, available, true, [], nil),
             ("on", true, .short, "device", 0, available, true, [], nil),
             ("on-5k", true, .short, "2560x1440@2", 60, available, true, [], nil),

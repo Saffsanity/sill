@@ -78,9 +78,9 @@ fi
 bundle_id="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Packaging/Info.plist)"
 
 # Sill Camera (docs/camera-plan.md §7, §13.4): with SILL_CAMERA_EXTENSION=1 the Core Media I/O camera extension is built
-# too and embedded at Contents/Library/SystemExtensions, signed before the app that seals it. Off by default: until the
-# developer portal's System Extension capability and the profile made again with it exist (the plan's §15, step 10), a
-# Sill.app can't install it, so every build stays what it was without it.
+# too and embedded at Contents/Library/SystemExtensions, signed before the app that seals it. Off by default: only a
+# Developer ID build whose profile has the System Extension capability can install it. Every release and nightly sets it
+# (release.yml, nightly.yml), and release.sh ships none without it; a test build may leave it out.
 camera=0
 if [ "${SILL_CAMERA_EXTENSION:-}" = 1 ]; then camera=1; fi
 
