@@ -167,6 +167,10 @@ struct HostSettingsPanel: View {
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
     /// stops the overlay and the Mac's figures with it.
     @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
+    #if DEBUG
+    /// DEBUG ONLY: this device's Debug Mode (MoveCount.swift): off unless turned on, never sent.
+    @AppStorage(DebugMode.key) private var debugMode = DebugMode.defaultOn
+    #endif
     /// This device's Even Motion (docs/frame-pacing-plan.md): on unless turned off, never sent; every window's picture hears of
     /// a change at once (FrameClock.setEven).
     @AppStorage(EvenMotion.key) private var evenMotion = EvenMotion.defaultOn
@@ -1982,6 +1986,17 @@ struct HostSettingsPanel: View {
             .onChange(of: statsForNerds) { _, _ in client.noteAction() }
         }
         Footnote(text: StatsForNerds.Copy.footnote(device: device))
+        #if DEBUG
+        // DEBUG ONLY (DebugMode): in this row's own view, so the rows' model (SettingsMenus) and every other build have none.
+        Rows {
+            Toggle(isOn: $debugMode) {
+                Text(DebugMode.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: debugMode) { _, _ in client.noteAction() }
+        }
+        Footnote(text: DebugMode.Copy.footnote)
+        #endif
     }
 
     /// Stay Connected in the Background: about leaving Sill with a session. On unless turned off, on every iPhone and

@@ -3,8 +3,9 @@ import QuartzCore
 import SwiftUI
 
 /// DEBUG: how many frames a second each of Sill's own moves draws (docs/full-rate-plan.md). Each move's line is on the console,
-/// and the latest three at the screen's foot (`MoveCountLine`) with `-SillMoveFrames 1`, or on a device while Stats for Nerds is
-/// on: "open settings 120 · scrolled 119 a second", the last one last.
+/// and the latest three at the screen's foot (`MoveCountLine`) with `-SillMoveFrames 1`, or on a device while Debug Mode is on:
+/// "open settings 120 · scrolled 119 a second", the last one last. Until 2026-12-25 Stats for Nerds showed it (Noah: "This seems a
+/// step above that, more like a debug mode").
 ///
 /// A frame is a refresh of the screen before which an animation of Sill's gave its place, or rows under a finger, or gliding
 /// after it, changed theirs. A move is named by the code that began it, or the view it is in. On a simulator the screen is the
@@ -185,11 +186,24 @@ import SwiftUI
     }
 }
 
+/// This device's Debug Mode, in Debug builds alone: a switch in Settings under Stats for Nerds, off unless turned on, for what is
+/// only of use while Sill is worked on (`MoveCountLine`). No other build has the switch, its key or its words
+/// (Tests/checks/full-rate/rules.py).
+enum DebugMode {
+    static let key = "debugMode"
+    static let defaultOn = false
+
+    enum Copy {
+        static let title = "Debug Mode"
+        static let footnote = "Shows how many frames a second Sill’s own animations draw, in orange at the bottom of the screen."
+    }
+}
+
 /// MoveCount's line, at the screen's foot in the home indicator's room.
 struct MoveCountLine: View {
     @ObservedObject private var count = MoveCount.shared
-    @AppStorage(StatsForNerds.key) private var stats = StatsForNerds.defaultOn
-    private var shows: Bool { MoveCount.shown || (stats && UserDefaults.standard.string(forKey: "SillLayout") == nil) }
+    @AppStorage(DebugMode.key) private var debugMode = DebugMode.defaultOn
+    private var shows: Bool { MoveCount.shown || (debugMode && UserDefaults.standard.string(forKey: "SillLayout") == nil) }
 
     var body: some View {
         Group {
