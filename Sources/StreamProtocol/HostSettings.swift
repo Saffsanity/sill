@@ -554,10 +554,10 @@ public enum QualityPreset: Int, CaseIterable, Identifiable, Sendable {
 
     public var name: String {
         switch self {
-        case .low: String(localized: "Low")
+        case .low: String(localized: "Low", comment: "The name of a Quality of the stream")
         case .efficient: String(localized: "Efficient")
         case .balanced: String(localized: "Balanced")
-        case .high: String(localized: "High")
+        case .high: String(localized: "High", comment: "The name of a Quality of the stream")
         case .pro: String(localized: "Pro")
         case .ultra: String(localized: "Ultra")
         case .extreme: String(localized: "Extreme")

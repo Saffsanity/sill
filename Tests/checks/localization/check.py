@@ -58,8 +58,10 @@ PROMPTS = {"Packaging/InfoPlist.xcstrings": "Packaging/Info.plist", "iOSClient/I
 found = {path: literals(read(path)) for path in shared + mac + device}
 catalogs = {path: catalog(path) for path, _ in SIDES.values()}
 
-# The keys Xcode's own reader finds, by file: {path: [(line, key)]}.
+# The keys Xcode's own reader finds, by file: {path: [(line, key)]}. A word that needs a translation of its own at one place
+# ("Home", a controller's button) has a key of its own there and its English beside it (defaultValue): {key: {English}}.
 keys = {path: [] for path in found}
+keyed = {}
 with tempfile.TemporaryDirectory() as out:
     run = subprocess.run(["xcrun", "xcstringstool", "extract", "--modern-localizable-strings", "--SwiftUI", "--output-directory", out]
                          + [os.path.join(root, p) for p in found], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
@@ -71,7 +73,10 @@ with tempfile.TemporaryDirectory() as out:
         with open(path, encoding="utf-8") as f:
             one = json.load(f)
         source = os.path.relpath(one["source"], root)
-        keys[source] += [(e["location"]["startingLine"], e["key"]) for table in one["tables"].values() for e in table]
+        for e in [e for table in one["tables"].values() for e in table]:
+            keys[source].append((e["location"]["startingLine"], e["key"]))
+            if "value" in e:
+                keyed.setdefault(e["key"], set()).add(e["value"])
 rule([] if sum(map(len, keys.values())) > 1000 else ["fewer than 1,000 keys"], "the source's keys are read")
 
 # Literals the compiler takes for keys by their type alone, which Xcode's reader does not see: the tour's spans and rows, and
@@ -82,6 +87,11 @@ BY_TYPE = {"iOSClient/TourPolicy.swift": r"^(plain|strong|row)$", "iOSClient/Con
 def by_type(path, l):
     return path in BY_TYPE and any(re.search(BY_TYPE[path], c.split(".")[-1]) for c in l["calls"][-1:]) and words(l["text"]) \
         and not (l["callee"] == "row" and l["label"] != "spoken")
+
+
+def says(key, e):
+    """The English of a key: its own words, or, for one with its English beside it, what the catalog has (rule 4 holds that)."""
+    return e.get("localizations", {}).get("en", {}).get("stringUnit", {}).get("value", key) if key in keyed else key
 
 
 def words(text):
@@ -150,12 +160,16 @@ rule(bad, "every sentence for people can be translated",
      "String(localized: \"…\"), a whole sentence; one that stays English goes in Tests/checks/localization/english.txt with why")
 rule([f"{p}: {t!r}" for p, t in english if (p, t) not in used], "english.txt holds nothing that is gone or can be translated by now", "take its line out")
 
-# 4. the English is the key: no catalog changes an English sentence, but for the order's numbers Xcode writes
-bad = []
+# 4. the English is the source's: no catalog changes an English sentence, but for the order's numbers Xcode writes, and a key
+# with its English beside it says the same everywhere
+bad = [f"{key!r} is said two ways: {', '.join(sorted(map(repr, said)))}" for key, said in keyed.items() if len(said) > 1]
 for path, strings in catalogs.items():
     for key, e in strings.items():
         own = e.get("localizations", {}).get("en", {}).get("stringUnit", {}).get("value")
-        if own is not None and key != "SentenceGap" and (shape(own) != shape(key) or placeholders(own) != placeholders(key)):
+        if own is None and key in keyed:
+            bad.append(f"{path}: {key!r} has no English")
+        elif own is not None and (shape(own) != shape(min(keyed[key])) if key in keyed else
+                                  shape(own) != shape(key) or placeholders(own) != placeholders(key)):
             bad.append(f"{path}: {key!r} is {own!r}")
 rule(bad, "the English stays the source's, byte for byte")
 
@@ -192,18 +206,18 @@ for path, strings in catalogs.items():
             for text in texts:
                 if not text.strip() and key != "SentenceGap":
                     empty.append(f"{path}: {language}: {key!r}")
-                elif placeholders(text) != placeholders(key) and not ("variations" in unit and set(placeholders(text)) < set(placeholders(key))):
+                elif placeholders(text) != placeholders(says(key, e)) and not ("variations" in unit and set(placeholders(text)) < set(placeholders(says(key, e)))):
                     broken.append(f"{path}: {language}: {key!r} is {text!r}")
 rule(broken, "every translation has its sentence's placeholders, no fewer and no more")
 rule(empty, "no translation is empty")
 rule(plural, "a count's translation has every form its language has")
 
 # 6. a number that is no amount is not grouped, a fraction not written to six places, and a count is a number, not text
-rule([f"{path}: {key!r}" for path, strings in catalogs.items() for key in strings if re.search(r"%(\d+\$)?(l?f)", key)],
+rule([f"{path}: {key!r}" for path, strings in catalogs.items() for key, e in strings.items() if re.search(r"%(\d+\$)?(l?f)", says(key, e))],
      "no sentence takes a fraction as it is", "\\(1.5) in a localized string shows 1.500000: write it first")
 FRACTIONS = {"%@ seconds"}          # "0.5 seconds" too, written first (PrivacyPolicy, ThumbnailHold)
 UNITS = r"(seconds|minutes|hours|days|files|items|devices|windows|frames)\b"
-rule([f"{path}: {key!r}" for path, strings in catalogs.items() for key in strings if re.search(r"(?<![\w’] )%(\d+\$)?@ " + UNITS, key)
+rule([f"{path}: {key!r}" for path, strings in catalogs.items() for key, e in strings.items() if re.search(r"(?<![\w’] )%(\d+\$)?@ " + UNITS, says(key, e))
       and key not in FRACTIONS], "a count goes in as a number, so a language can choose its form", "\\(n), not \\(String(n))")
 
 # 7. Sill's log and the wire stay English

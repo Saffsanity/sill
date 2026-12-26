@@ -243,9 +243,9 @@ enum GamepadPolicy {
     static func readout(_ s: PadState, ms: Double? = nil) -> String {
         let names: [(PadButtons, String)] = [(.south, "A"), (.east, "B"), (.west, "X"), (.north, "Y"), (.leftShoulder, "LB"),
                                              (.rightShoulder, "RB"), (.leftStick, "L3"), (.rightStick, "R3"), (.view, String(localized: "View")),
-                                             (.menu, String(localized: "Menu")), (.home, String(localized: "Home")), (.share, String(localized: "Share")), (.up, "↑"), (.down, "↓"),
+                                             (.menu, String(localized: "Menu")), (.home, String(localized: "Home (controller button)", defaultValue: "Home", comment: "A game controller’s Home button, as it is printed on it")), (.share, String(localized: "Share")), (.up, "↑"), (.down, "↓"),
                                              (.left, "←"), (.right, "→"), (.paddle1, "P1"), (.paddle2, "P2"), (.paddle3, "P3"),
-                                             (.paddle4, "P4"), (.touchpad, String(localized: "Touchpad")), (.mute, String(localized: "Mute"))]
+                                             (.paddle4, "P4"), (.touchpad, String(localized: "Touchpad")), (.mute, String(localized: "Mute (controller button)", defaultValue: "Mute", comment: "A game controller’s microphone button, as its maker names it"))]
         let held = names.filter { s.held.contains($0.0) }.map(\.1)
         func axis(_ v: Int16) -> String { String(format: "%.2f", Double(v) / 32767).replacingOccurrences(of: "-", with: "−") }
         func trigger(_ v: UInt16) -> String { String(format: "%.2f", Double(v) / 65535) }

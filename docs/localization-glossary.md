@@ -11,6 +11,34 @@ About thirty sentences stay English in every language because the source still b
 would show half English. They are translated once the source says them whole.
 
 
+## Words with an entry for each use
+
+The same English, a word or a form of its own at each place (2026-12-25; the Key and the Comment in the table say which):
+
+| English | Entries |
+|---|---|
+| Good, Fair, Poor | of the connection (the plain key), of a device or Mac, of the picture, of the internet |
+| Automatic | Caps Lock (the plain key), Picture Smoothing, Refresh Rate |
+| None | a Mac's group (the plain key), Picture Smoothing, Around the Camera, paired devices |
+| Low, High; Medium | a Quality (the plain key; no Medium there), Picture Smoothing |
+| Off | a switch (the plain key), Aa's text size, where there is room for three letters |
+| Home | the group of Macs at home (the plain key), a controller's button |
+| Mute | the switch (the plain key), F10, a controller's button |
+| Recording | it records now (the plain key), the page in Settings |
+| Starting… | Sill or its camera (the plain key), a recording |
+| Test | the way back to the page (the plain key), the button that starts it |
+| Window | the menu bar's menu (the plain key), the second line of Hold to Show Window Controls |
+| smoothing | the picture's, Apple Pencil's lines' |
+| a device | Sill Microphone hears it (the plain key), "On a device: …" |
+| … Connected | one device by its name (the plain key), two or more |
+| this Mac, this iPad; the Mac, the iPad in Connection Test | who does it, to whom it is done, after "to", "on", "of" |
+| ", " | a pause in the tour (the plain key), between the items of a list (ListSeparator) |
+
+One entry on purpose: On and Off of Share Camera and Share Microphone are the switch's state, as VoiceOver says it, and
+not the camera's; Allowed is the access that is allowed, whatever the permission; Direct, Wired and Remote are always
+the connection. "Skipped" is worded without a gender.
+
+
 ## Japanese (ja)
 
 Read from all 1,204 sentences of YoshiokaAsahi (#474), which stay exactly as written. The 767 drafted on 2026-12-25
@@ -82,7 +110,7 @@ Places named in the new sentences use the words of this Mac's macOS 27 resources
 - App or アプリ: the OS changed; all 1,971 sentences say App.
 - ピクチャ・イン・ピクチャ (the contributor's) where today's OS writes ピクチャインピクチャ; 「他のAppからのペースト」 where it
   writes 「ほかのアプリからペースト」.
-- The key "Home" is 自宅 (the address kind); a game controller's Home button shows the same word.
+- "Open now" was 今すぐ開く (open at once) in #474; it is a heading over the apps that are open, so 開いているApp.
 - New names of switches: 「映像いっぱいに表示」(Fill the Picture), 「ウインドウをデスクトップに表示」(Bring Windows to the
   Desktop), 「外出先でも高フレームレート」(High Frame Rate Away), 「均一な動き」(Even Motion), 「カメラを左右反転」(Mirror Camera).
 
@@ -129,7 +157,7 @@ Simplified Chinese ones: characters by ICU's Hans-Hant, then Taiwan's words and 
   trackpad 觸控式軌跡板, pointer 游標; away from home 在外; quit 結束, save 儲存, file 檔案, folder 檔案夾, video 影片;
   nightly build 每夜建置版, release 發行版本; Beta stays Beta.
 - #238 leaves the names of the qualities in English (Low, Efficient, Balanced, High, Pro, Extreme, Ultra), so the drafts
-  do too, and Picture Smoothing's Medium with them, so that one list reads one way.
+  do too. Picture Smoothing's choices are not qualities and are Chinese: 無, 低, 中, 高.
 - Apple's words from this Mac's macOS: 輔助使用, 螢幕錄影, 隱私權與安全性, 區域網路, 登入項目與延伸功能, 相機延伸功能,
   螢幕與系統錄音, 低耗電模式, 勿擾模式, 聽寫, 輸入方式, 功能鍵, 方向鍵, 變更鍵, 行動網路 / 行動數據, 主畫面, 鎖定畫面, 子母畫面,
   可卸除式卷宗, 指揮中心, Dock, Finder, 垃圾桶, Face ID, Touch ID, AirDrop, Caps Lock, Spotlight.
@@ -162,6 +190,8 @@ No contributor wrote German: all 1,972 sentences are drafts, marked "needs revie
   Kameraerweiterungen, Stromsparmodus, Nicht stören, Feststelltaste, Eingabequelle, Funktionstasten, Mobilfunk /
   mobile Daten, Home-Bildschirm, Sperrbildschirm, Bild-in-Bild, Entfernbare Volumes, Spielecontroller, Schlüsselbund,
   Papierkorb, Ordner „Programme“, Bildschirmfreigabe, Natürliches Scrollen, Wahltaste, Befehlstaste, Umschalttaste.
+- "the Mac" where no name is known, and "your Mac", are Mac without an article, as a Mac's name stands; in Connection
+  Test this Mac and this iPad have their case. Picture Smoothing: Keine, Gering, Mittel, Stark (Glättung).
 - For a reviewer: the tour's bold words are nouns or infinitives so that the pieces after them read as one sentence
   („Ziehen bewegt den Zeiger, Tippen klickt dort, wo er ist.“); „dieser Reihe“ for "this row" stands after "in".
 - Need a photo (the plan's l10n-room): Einstellungen and Schreibtisch under the bar's icons (the plan measured 73 and
@@ -187,7 +217,7 @@ No contributor wrote French: all 1,972 sentences are drafts, marked "needs revie
   toucher longuement (maintenir in titles), drag faire glisser, swipe balayer, pinch pincer; copy copier, paste
   coller, save enregistrer; lock verrouiller; Full Screen Plein écran, minimize réduire; update mettre à jour,
   nightly build version nocturne, release version (publiée); record enregistrer, video vidéo; Low Faible, Efficient
-  Efficace, Balanced Équilibrée, High Élevée, Extreme Extrême, Medium Moyenne.
+  Efficace, Balanced Équilibrée, High Élevée, Extreme Extrême.
 - English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift.
 - Apple's words, from this Mac's macOS: Réglages Système, Confidentialité et sécurité, Accessibilité, Enregistrement de
   l’écran (et des sons du système), Réseau local, Ouverture et extensions, Extensions de caméra, mode Économie
@@ -195,8 +225,8 @@ No contributor wrote French: all 1,972 sentences are drafts, marked "needs revie
   d’accueil, écran verrouillé, Image dans l’image, Volumes amovibles, Manettes de jeu, trousseau, coupe-feu, Corbeille,
   dossier Applications, Partage d’écran, Défilement naturel, Moniteurs, suspension d’activité.
 - For a reviewer: the camera is la caméra where a Mac uses it as a webcam and l’appareil photo where iOS's own
-  permission is named; the qualities are feminine (qualité), so Picture Smoothing's list reads Aucun, Faible, Moyenne,
-  Élevée; the tour's bold words are infinitives (Faire glisser déplace le pointeur…).
+  permission is named; the qualities are feminine (qualité), Picture Smoothing's choices masculine (lissage: Aucun,
+  Faible, Moyen, Fort); "the Mac" where no name is known is votre Mac, which can follow de and à; the tour's bold words are infinitives (Faire glisser déplace le pointeur…).
 - Need a photo: Réglages and Bureau fit the bar; Changer and Micro on the key row; Maintenir pour afficher les
   commandes de fenêtre (the Settings row measured in three lines); Mettre à jour maintenant on a button.
 
@@ -219,16 +249,17 @@ No contributor wrote Spanish: all 1,972 sentences are drafts, marked "needs revi
   fuera de casa; tap tocar, click hacer clic, touch and hold mantener pulsado, drag arrastrar, swipe deslizar, pinch
   pellizcar; copy copiar, paste pegar, save guardar; lock bloquear; Full Screen Pantalla completa; update actualizar,
   nightly build compilación nocturna, release versión (publicada); record grabar, video vídeo; game controller mando;
-  Low Baja, Efficient Eficiente, Balanced Equilibrada, High Alta, Extreme Extrema, Medium Media.
+  Low Baja, Efficient Eficiente, Balanced Equilibrada, High Alta, Extreme Extrema.
 - English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift.
 - Apple's words, from this Mac's macOS: Ajustes del Sistema, Privacidad y seguridad, Accesibilidad, Grabación de
   pantalla (y del audio del sistema), Red local, Ítems de inicio y extensiones, Extensiones de cámara, modo de bajo
   consumo, No molestar, Dictado, Bloqueo Mayúsculas, fuente de entrada, teclas de función, datos móviles, pantalla de
   inicio, pantalla de bloqueo, Imagen dentro de imagen, Volúmenes extraíbles, Mandos de videojuegos, llavero,
   Papelera, carpeta Aplicaciones, Compartir Pantalla, Desplazamiento natural, Pantallas, reposo.
-- For a reviewer: Spain's words where the two differ (enlazar, mando, ratón, vídeo, móvil); "de el iPad" can appear
-  where the piece "el %@" follows "de"; la Sill Folder is feminine (la carpeta).
-- Need a photo: Escritorio and Ajustes under the bar's icons; Micro and Girar on the key row; Mantener para mostrar
+- For a reviewer: Spain's words where the two differ (enlazar, mando, ratón, vídeo, móvil); "the Mac"
+  where no name is known is tu Mac, which can follow de and a; Picture Smoothing is masculine (suavizado: Bajo, Medio,
+  Alto), the qualities feminine; la Sill Folder is feminine (la carpeta).
+- Need a photo: Escritorio and Ajustes under the bar's icons; Micro and Cambiar on the key row; Mantener para mostrar
   controles de ventana (the Settings row measured in three lines).
 
 
@@ -284,7 +315,7 @@ marked "needs review", for a native speaker to correct.
   deslizar, pinch pinçar; copy copiar, paste colar, save salvar; lock bloquear (a modifier key: travar); Full Screen
   Tela Cheia; update atualizar, nightly build compilação noturna, release versão (publicada); record gravar, video
   vídeo; game controller controle; quit encerrar; Low Baixa, Efficient Eficiente, Balanced Equilibrada, High Alta,
-  Extreme Extrema, Medium Média, Standard Padrão.
+  Extreme Extrema, Medium (smoothing) Média, Standard Padrão.
 - English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift,
   and the spoken names of the keys (Command, Option, Control, Shift, Caps Lock), as Apple's Brazilian systems say them.
 - Apple's words, from this Mac's macOS: Ajustes do Sistema, Privacidade e Segurança, Acessibilidade, Gravação de Tela,
@@ -292,8 +323,9 @@ marked "needs review", for a native speaker to correct.
   Pouca Energia, Não Perturbe, Ditado, Teclas de Função, Dados Celulares, Tela de Início, Tela Bloqueada, PIP, Volumes
   Removíveis, Controles de Videogame, Chaves (the keychain), Lixo, pasta Aplicativos, Compartilhamento de Tela,
   Rolagem natural, Telas, repouso, autenticação (notarization).
-- For a reviewer: Mesa for the Desktop, as macOS in Brazil names it, where many people say "área de trabalho"; "em o
-  iPad" and "de este iPad" can appear where the pieces "o %@" and "este %@" follow a preposition; a Mac's name stands
+- For a reviewer: Mesa for the Desktop, as macOS in Brazil names it, where many people say "área de trabalho"; "this
+  iPad" and "the Mac" put after a preposition are seu iPad and seu Mac (em seu iPad), since em este and de o would have to
+  contract; a Mac's name stands
   after "em" and "de" without an article (em MacBook de Ana).
-- Need a photo: Mesa and Ajustes fit the bar; Mic and Virar on the key row; Manter Pressionado para Mostrar Controles da
+- Need a photo: Mesa and Ajustes fit the bar; Mic and Trocar on the key row; Manter Pressionado para Mostrar Controles da
   Janela (the Settings row measured in three lines); Seguinte and Pular in the tour.

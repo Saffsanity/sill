@@ -2586,6 +2586,15 @@ is missing shows the English.
   are whole sentences too. An `Int` interpolated into a localized string is
   formatted for the locale (7,455), so ports, sizes and codes go in as
   `String(n)`, and a `SillVersion` as `String(describing:)`.
+- One English word at two places that need different words, or different forms, in
+  another language ("Home", a group of Macs and a controller's button; "Low", a
+  quality and a smoothing) has a key of its own at one of them:
+  `String(localized: "Home (controller button)", defaultValue: "Home", comment:
+  "…")`. The screen says the defaultValue, a translator sees both the English and
+  the comment, and `Tests/checks/localization` holds the catalogs to it. The same
+  goes for a noun put into a sentence: `ConnectionTest.Viewer.Inside` has "this
+  Mac" as who does it, to whom it is done, and after a preposition. Never compare
+  a word a person reads with an English literal: it is another word there.
 - What stays English: what a host sends on the wire for a device to show
   (`VirtualDesktopWords.note` and its parts, `virtualDesktopName`, the sound's
   notes), so a device and a Mac of different builds read each other as
@@ -2613,7 +2622,8 @@ You need a spreadsheet, not Xcode. German (`de`) as the example:
    each once. In another order, number them as they come in the English:
    `%2$@ … %1$@`. Use Apple's own words for macOS and iOS (Settings,
    Accessibility, Screen Recording), never translate "Sill", and keep it plain
-   and short. State is `translated` for what someone who speaks the language has
+   and short. An English word that comes twice has another Key and a Comment on
+   where it shows: give each the word that fits there. State is `translated` for what someone who speaks the language has
    read, `needs review` for a draft. A row left empty shows the English.
 3. `Scripts/strings.py import de de.csv` puts them into the catalogs, or says
    which rows have a placeholder wrong and changes nothing.

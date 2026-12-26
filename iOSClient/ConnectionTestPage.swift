@@ -145,7 +145,7 @@ struct ConnectionTestRows: View {
                     VStack(alignment: .leading, spacing: 3) {
                         AdaptiveLine {
                             Text(Words.part(p, viewer)).foregroundStyle(Palette.text)
-                        } trailing: { TestVerdict(verdict: Test.verdict(p, r)) }
+                        } trailing: { TestVerdict(verdict: Test.verdict(p, r), of: p) }
                         Text(Words.line(p, r, viewer))
                             .font(.footnote)
                             .foregroundStyle(Palette.muted)
@@ -219,7 +219,7 @@ struct ConnectionTestRows: View {
         ForEach(Words.figures(r, viewer).filter { machines.contains($0.part) == first }, id: \.part) { s in
             AdaptiveLine {
                 Text(s.title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text).accessibilityAddTraits(.isHeader)
-            } trailing: { TestVerdict(verdict: s.verdict) }
+            } trailing: { TestVerdict(verdict: s.verdict, of: s.part) }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
             TestCard {
@@ -281,10 +281,12 @@ enum TestLook {
 
 private struct TestVerdict: View {
     let verdict: ConnectionTest.Verdict?
+    /// The part it stands beside; nil: the whole connection.
+    var of: ConnectionTest.Part?
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: TestLook.symbol(verdict)).font(.footnote).accessibilityHidden(true)
-            Text(ConnectionTest.Words.word(verdict))
+            Text(ConnectionTest.Words.word(verdict, of: of))
         }
         .foregroundStyle(TestLook.colour(verdict))
         .fixedSize()

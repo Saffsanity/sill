@@ -6,7 +6,8 @@
     Scripts/strings.py import de de.csv        the table's translations into the catalogs, once each is sound
     Scripts/strings.py add de                  a new language into the two apps' lists
 
-The table opens in any spreadsheet and can be attached to an issue. States: "translated", read by a person who speaks the
+The table opens in any spreadsheet and can be attached to an issue. The same English word can stand in it more than once,
+each time with its own Key and a Comment on where it shows: a language may need another word, or another form, at each. States: "translated", read by a person who speaks the
 language; "needs review", a draft; empty, not translated yet. A name or number in a sentence is a placeholder (%@ a name,
 %lld a number): the translation has each of them once, and where it puts them in another order it numbers them as they come
 in the English (%2$@ … %1$@). `import` changes nothing when a row fails that, and says which. Both apps' files change
@@ -44,9 +45,10 @@ def save(path, catalog):
 
 
 def english(path, key, entry):
-    if path.endswith("InfoPlist.xcstrings"):        # its keys are Info.plist's
-        return entry["localizations"]["en"]["stringUnit"]["value"]
-    return key
+    """A key's English: the key itself, or the English the catalog has for it: Info.plist's keys, and a word with a key of its
+    own at one place ("Home (controller button)" says "Home"). Xcode's numbers in a sentence with several names are no change."""
+    own = entry.get("localizations", {}).get("en", {}).get("stringUnit", {}).get("value")
+    return key if own is None or re.sub(r"%\d+\$", "%", own) == key else own
 
 
 def rows(language):

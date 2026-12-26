@@ -244,7 +244,7 @@ enum UnlockPolicy {
         }
 
         // The one-time dialog: a masked field, shown when the switch is turned on and by Change Password… only.
-        static func alertTitle(mac: String) -> String { String(localized: "\(macs(mac)) Password") }
+        static func alertTitle(mac: String) -> String { String(localized: "\(Copy.mac(mac))’s Password") }
         static func alertMessage(mac: String, method: Method, device: String) -> String {
             String(localized: "Kept on this \(device) only, behind \(method.name), and never shown again. \(Copy.mac(mac)) types it on its lock screen when you tap Unlock.")
         }

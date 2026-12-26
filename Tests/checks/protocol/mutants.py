@@ -36,7 +36,7 @@ MUTANTS = [
     ("Off is always offered", "TextScale.swift", "offered ? [off] + scales : scales", "[off] + scales"),
     ("an untouched Aa reads 1×", "TextScale.swift", "scale ?? (offered ? off : 1.0)", "scale ?? 1.0"),
     ("Off sends a scale", "TextScale.swift", "position == off ? nil : position", "position"),
-    ("Off is titled 1×", "TextScale.swift", 'position == off ? String(localized: "Off") : number(position) + "×"', 'number(position) + "×"'),
+    ("Off is titled 1×", "TextScale.swift", 'position == off ? offWord : number(position) + "×"', 'number(position) + "×"'),
     ("a decrement skips Off", "TextScale.swift", "detents[up ? min(i + 1, detents.count - 1) : max(i - 1, 0)]", "detents[up ? min(i + 1, detents.count - 1) : max(i - 1, offered ? 1 : 0)]"),
     ("a fit never ends", "TextScale.swift", "previous != nil && now == nil", "false"),
     ("any viewport without a scale ends a fit", "TextScale.swift", "previous != nil && now == nil", "now == nil"),

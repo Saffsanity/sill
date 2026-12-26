@@ -2157,13 +2157,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ está lista."
+            "value" : "Ya se puede instalar %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ est prêt."
+            "value" : "Vous pouvez installer %@."
           }
         },
         "ja" : {
@@ -2181,7 +2181,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ está pronta."
+            "value" : "Já dá para instalar %@."
           }
         },
         "zh-Hans" : {
@@ -2383,7 +2383,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%1$@ utilise le micro de %2$@. Désactivez puis réactivez cette option pour utiliser celui-ci à la place."
+            "value" : "%1$@ utilise %2$@ comme micro. Désactivez puis réactivez cette option pour utiliser celui-ci à la place."
           }
         },
         "ja" : {
@@ -3928,7 +3928,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Bei %1$@ ist die Schwachstelle: %2$@."
+            "value" : "%1$@ hat eine Schwachstelle: %2$@."
           }
         },
         "en" : {
@@ -3940,13 +3940,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "El punto débil de %1$@: %2$@."
+            "value" : "%1$@ tiene un punto débil: %2$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Le point faible de %1$@ : %2$@."
+            "value" : "%1$@ a un point faible : %2$@."
           }
         },
         "ja" : {
@@ -3964,7 +3964,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O ponto fraco de %1$@: %2$@."
+            "value" : "%1$@ tem um ponto fraco: %2$@."
           }
         },
         "zh-Hans" : {
@@ -4038,19 +4038,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Die Firewall von %@ hält Geräte draußen."
+            "value" : "%@ hält mit seiner Firewall Geräte draußen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "El firewall de %@ deja fuera a los dispositivos."
+            "value" : "%@ deja fuera a los dispositivos con su firewall."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Le coupe-feu de %@ bloque les appareils."
+            "value" : "%@ bloque les appareils avec son coupe-feu."
           }
         },
         "ja" : {
@@ -4068,7 +4068,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O firewall de %@ deixa os dispositivos de fora."
+            "value" : "%@ deixa os dispositivos de fora com o firewall dele."
           }
         },
         "zh-Hans" : {
@@ -4090,19 +4090,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Das Mikrofon von %@ begann immer wieder neu. Sill nimmt es binnen einer Minute wieder an."
+            "value" : "%@ hat das Mikrofon immer wieder neu gestartet. Sill nimmt es binnen einer Minute wieder an."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "El micrófono de %@ no dejaba de empezar de nuevo. Sill volverá a aceptarlo en menos de un minuto."
+            "value" : "%@ reiniciaba su micrófono una y otra vez. Sill volverá a aceptarlo en menos de un minuto."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Le micro de %@ recommençait sans cesse. Sill l’accepte de nouveau dans la minute."
+            "value" : "%@ relançait sans cesse son micro. Sill l’accepte de nouveau dans la minute."
           }
         },
         "ja" : {
@@ -4120,7 +4120,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "O microfone de %@ ficava recomeçando. O Sill o aceita de novo em até um minuto."
+            "value" : "%@ ficava reiniciando o microfone. O Sill o aceita de novo em até um minuto."
           }
         },
         "zh-Hans" : {
@@ -5265,17 +5265,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%llu 位元組"
-          }
-        }
-      }
-    },
-    ", " : {
-      "comment" : "Between the items of a list but the last two",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "、"
           }
         }
       }
@@ -9512,7 +9501,9 @@
         }
       }
     },
-    "Automatic" : {
+    "Automatic (Refresh Rate)" : {
+      "comment" : "Refresh Rate: the device’s own",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9520,10 +9511,16 @@
             "value" : "Automatisch"
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Automatic"
+          }
+        },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Automático"
+            "value" : "Automática"
           }
         },
         "fr" : {
@@ -9547,7 +9544,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Automático"
+            "value" : "Automática"
           }
         },
         "zh-Hans" : {
@@ -14235,6 +14232,7 @@
       }
     },
     "Custom…" : {
+      "comment" : "A choice of Resolution: a size of one’s own",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14269,7 +14267,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Personalizado…"
+            "value" : "Personalizada…"
           }
         },
         "zh-Hans" : {
@@ -14702,6 +14700,66 @@
         }
       }
     },
+    "Devices Connected (two or more)" : {
+      "comment" : "The menu’s first line while two or more are connected",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld Geräte verbunden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%lld Devices Connected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld dispositivos conectados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld appareils connectés"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld台のデバイスが接続中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld대의 기기 연결됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld Dispositivos Conectados"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld 台设备已连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld 部裝置已連線"
+          }
+        }
+      }
+    },
     "Devices can connect but can’t see any windows." : {
       "localizations" : {
         "de" : {
@@ -15015,6 +15073,7 @@
       }
     },
     "Direct" : {
+      "comment" : "How a device reaches the Mac: a direct connection",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15031,7 +15090,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Direct"
+            "value" : "Directe"
           }
         },
         "ja" : {
@@ -16397,6 +16456,7 @@
       }
     },
     "Fair" : {
+      "comment" : "Said of the connection, as a whole or between the two: “Connection Test: Fair”",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16413,7 +16473,187 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "Moyenne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "普通"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "보통"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Razoável"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一般"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一般"
+          }
+        }
+      }
+    },
+    "Fair (a device or Mac)" : {
+      "comment" : "Said of the iPhone’s, iPad’s or Mac’s own link, under its name: “This iPad: Fair”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mittel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fair"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Regular"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "Moyen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "普通"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "보통"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Razoável"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一般"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一般"
+          }
+        }
+      }
+    },
+    "Fair (the internet)" : {
+      "comment" : "Said of the internet: “Internet: Fair”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mittel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fair"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Regular"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Moyen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "普通"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "보통"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Razoável"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一般"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一般"
+          }
+        }
+      }
+    },
+    "Fair (the picture)" : {
+      "comment" : "Said of the picture: “The Picture: Fair”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mittel"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Fair"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Regular"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Moyenne"
           }
         },
         "ja" : {
@@ -18171,6 +18411,7 @@
       }
     },
     "Good" : {
+      "comment" : "Said of the connection, as a whole or between the two: “Connection Test: Good”",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18187,7 +18428,187 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "Bonne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "좋음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Boa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        }
+      }
+    },
+    "Good (a device or Mac)" : {
+      "comment" : "Said of the iPhone’s, iPad’s or Mac’s own link, under its name: “This iPad: Good”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gut"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Good"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bueno"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "Bon"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "좋음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bom"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        }
+      }
+    },
+    "Good (the internet)" : {
+      "comment" : "Said of the internet: “Internet: Good”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gut"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Good"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Buena"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bon"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "좋음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Boa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        }
+      }
+    },
+    "Good (the picture)" : {
+      "comment" : "Said of the picture: “The Picture: Good”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gut"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Good"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Buena"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bonne"
           }
         },
         "ja" : {
@@ -18795,6 +19216,7 @@
       }
     },
     "High" : {
+      "comment" : "The name of a Quality of the stream",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22204,6 +22626,66 @@
         }
       }
     },
+    "ListSeparator" : {
+      "comment" : "Between the items of a list but the last two",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ", "
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : ", "
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ", "
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ", "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "、"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ", "
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : ", "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "、"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "、"
+          }
+        }
+      }
+    },
     "Local Network" : {
       "localizations" : {
         "de" : {
@@ -22361,6 +22843,7 @@
       }
     },
     "Low" : {
+      "comment" : "The name of a Quality of the stream",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22937,7 +23420,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Bringe %1$@ näher an %2$@."
+            "value" : "Bringe %1$@ näher zu %2$@."
           }
         },
         "en" : {
@@ -24296,12 +24779,20 @@
         }
       }
     },
-    "None" : {
+    "None (paired devices)" : {
+      "comment" : "Beside Paired devices, where a number stands otherwise",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ohne"
+            "value" : "Keine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "None"
           }
         },
         "es" : {
@@ -24318,7 +24809,7 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "なし"
           }
         },
@@ -24336,13 +24827,13 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "无"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "無"
           }
         }
@@ -25608,6 +26099,66 @@
         }
       }
     },
+    "Off (Text size)" : {
+      "comment" : "Aa’s first place, beside 1× and 1.25×: very little room",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aus"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "オフ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "끔"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "关"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "關"
+          }
+        }
+      }
+    },
     "Off for this session: %@" : {
       "localizations" : {
         "de" : {
@@ -25707,7 +26258,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "開"
+            "value" : "已開啟"
           }
         }
       }
@@ -25973,7 +26524,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "開。%@ 能聽到這個麥克風。"
+            "value" : "已開啟。%@ 能聽到這個麥克風。"
           }
         }
       }
@@ -28827,7 +29378,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Schließe %@ per Kabel an den Router an oder stelle es näher heran."
+            "value" : "Schließe %@ per Kabel an den Router an oder rücke ihn näher heran."
           }
         },
         "es" : {
@@ -29031,6 +29582,7 @@
       }
     },
     "Poor" : {
+      "comment" : "Said of the connection, as a whole or between the two: “Connection Test: Poor”",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29047,7 +29599,187 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "Mauvaise"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不良"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "나쁨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ruim"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "较差"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "較差"
+          }
+        }
+      }
+    },
+    "Poor (a device or Mac)" : {
+      "comment" : "Said of the iPhone’s, iPad’s or Mac’s own link, under its name: “This iPad: Poor”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Schlecht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Poor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Malo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "Mauvais"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不良"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "나쁨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ruim"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "较差"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "較差"
+          }
+        }
+      }
+    },
+    "Poor (the internet)" : {
+      "comment" : "Said of the internet: “Internet: Poor”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Schlecht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Poor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mala"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mauvais"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不良"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "나쁨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ruim"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "较差"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "較差"
+          }
+        }
+      }
+    },
+    "Poor (the picture)" : {
+      "comment" : "Said of the picture: “The Picture: Poor”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Schlecht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Poor"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mala"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mauvaise"
           }
         },
         "ja" : {
@@ -29979,11 +30711,12 @@
       }
     },
     "Recording" : {
+      "comment" : "The stream is being recorded now",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Aufnahme"
+            "value" : "Aufnahme läuft"
           }
         },
         "es" : {
@@ -29995,7 +30728,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Enregistrement"
+            "value" : "Enregistrement en cours"
           }
         },
         "ja" : {
@@ -39493,13 +40226,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Omitido"
+            "value" : "Sin probar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ignoré"
+            "value" : "Sans test"
           }
         },
         "ja" : {
@@ -39517,7 +40250,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ignorado"
+            "value" : "Sem teste"
           }
         },
         "zh-Hans" : {
@@ -41516,24 +42249,32 @@
         }
       }
     },
-    "Test" : {
+    "Test (button)" : {
+      "comment" : "The button that starts the test over cellular data",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
+            "value" : "Testen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
             "value" : "Test"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Prueba"
+            "value" : "Probar"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Test"
+            "value" : "Tester"
           }
         },
         "ja" : {
@@ -41551,7 +42292,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Teste"
+            "value" : "Testar"
           }
         },
         "zh-Hans" : {
@@ -51978,6 +52719,66 @@
         }
       }
     },
+    "a device (on it)" : {
+      "comment" : "After “On”: “On a device: 1218 × 800, 60 Hz”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "einem Gerät"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "a device"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "un dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "un appareil"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "um dispositivo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一台设备"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一部裝置"
+          }
+        }
+      }
+    },
     "a nightly build installs only through Update Now, never by itself (Noah’s decision of 2026-11-12)" : {
       "localizations" : {
         "de" : {
@@ -52035,7 +52836,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "eine App"
+            "value" : "einer App"
           }
         },
         "es" : {
@@ -52140,7 +52941,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "ein anderes Gerät"
+            "value" : "einem anderen Gerät"
           }
         },
         "es" : {
@@ -53439,6 +54240,59 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "上次連線於%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "link" : {
+      "comment" : "How a device or a Mac is connected, of no known kind: “This iPad’s link is the weak spot.”",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Verbindung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "conexión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "liaison"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "연결"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "conexão"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "连接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "連線"
           }
         }
       }
@@ -55148,7 +56002,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "o %@"
+            "value" : "seu %@"
           }
         },
         "zh-Hans" : {
@@ -55176,13 +56030,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "el Mac"
+            "value" : "tu Mac"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "le Mac"
+            "value" : "votre Mac"
           }
         },
         "ja" : {
@@ -55200,12 +56054,192 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "o Mac"
+            "value" : "seu Mac"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "这台 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac"
+          }
+        }
+      }
+    },
+    "the Mac (after to, on, of)" : {
+      "comment" : "After “to”, “on”, “of”, “from”: “Speed to the Mac”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "dem Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "tu Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "votre Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "seu Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac"
+          }
+        }
+      }
+    },
+    "the Mac (to whom it is done)" : {
+      "comment" : "As whom it is done to: “Let the Mac cool down.”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "den Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "tu Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "votre Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "seu Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac"
+          }
+        }
+      }
+    },
+    "the Mac (who does it)" : {
+      "comment" : "As who does it: “when the Mac is less busy”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "der Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "tu Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "votre Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "seu Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "这台 Mac"
           }
         },
@@ -55265,6 +56299,186 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Sill 安裝期間 App 發生了變化"
+          }
+        }
+      }
+    },
+    "the device (after to, on, of)" : {
+      "comment" : "“the iPad” after “to”, “on”, “of”, “from”: “Speed to the iPad”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "dem %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "tu %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "l’%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "seu %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %@"
+          }
+        }
+      }
+    },
+    "the device (to whom it is done)" : {
+      "comment" : "“the iPad” as whom it is done to: “Move the iPad closer to the router.”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "das %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "tu %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "l’%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "seu %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %@"
+          }
+        }
+      }
+    },
+    "the device (who does it)" : {
+      "comment" : "“the iPad” as who does it: “60 fps: the iPad shows …”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "das %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "the %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "tu %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "l’%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "seu %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %@"
           }
         }
       }
@@ -56993,7 +58207,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "das Update"
+            "value" : "Das Update"
           }
         },
         "es" : {
@@ -57097,7 +58311,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "dieses %@"
+            "value" : "diesem %@"
           }
         },
         "es" : {
@@ -57127,7 +58341,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "este %@"
+            "value" : "seu %@"
           }
         },
         "zh-Hans" : {
@@ -57145,11 +58359,132 @@
       }
     },
     "this Mac" : {
+      "comment" : "After “to”, “on”, “of”, “from”: “Turn off Low Power Mode on this Mac.”",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ce Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMac"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "seu Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac"
+          }
+        }
+      }
+    },
+    "this Mac (to whom it is done)" : {
+      "comment" : "As whom it is done to: “Let this Mac cool down.”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "diesen Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "this Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ce Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMac"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac"
+          }
+        }
+      }
+    },
+    "this Mac (who does it)" : {
+      "comment" : "As who does it: “when this Mac is less busy”",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "dieser Mac"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "this Mac"
           }
         },
         "es" : {
@@ -57504,6 +58839,126 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "這個 Sill 沒有可用的更新金鑰"
+          }
+        }
+      }
+    },
+    "this device (to whom it is done)" : {
+      "comment" : "“this iPad” as whom it is done to: “Move this iPad closer to the router.”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "dieses %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "this %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "cet %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %@"
+          }
+        }
+      }
+    },
+    "this device (who does it)" : {
+      "comment" : "“this iPad” as who does it: “60 fps: this iPad shows …”",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "dieses %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "this %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "cet %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %@"
           }
         }
       }

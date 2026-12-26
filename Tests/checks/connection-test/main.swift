@@ -117,6 +117,10 @@ let weak = with {
 }
 check("the Mac's Wi-Fi is to blame, not what suffers from it", T.overall(weak) == T.Overall(verdict: .poor, weak: .mac, partly: false), T.overall(weak) as Any)
 check("and said", W.headline(weak) == "Poor" && W.answer(weak, phone) == "Mac mini’s Wi\u{2011}Fi is the weak spot." && W.answer(weak, macs) == "This Mac’s Wi\u{2011}Fi is the weak spot.")
+check("a verdict's word is one word in English, whatever it is said of",
+      [(T.Verdict.good, "Good"), (.fair, "Fair"), (.poor, "Poor")].allSatisfy { v, word in
+          W.word(v) == word && T.Part.allCases.allSatisfy { W.word(v, of: $0) == word }
+      } && T.Part.allCases.allSatisfy { W.word(nil, of: $0) == "Skipped" })
 check("its lines", W.line(.mac, weak, phone) == "5 GHz Wi\u{2011}Fi, weak signal · router in 22 ms, worst 140"
       && W.line(.between, weak, phone) == "26 ms round trip, worst 148 · 61 Mbps here, 48 back" && W.line(.picture, weak, phone) == "91 of 120 fps shown · 19 ms to this screen",
       [W.line(.mac, weak, phone), W.line(.between, weak, phone)])
