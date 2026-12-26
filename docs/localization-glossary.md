@@ -1,0 +1,232 @@
+# The glossary of Sill's translations
+
+One section a language: the tone, the punctuation, Sill's own words, Apple's words, and what a reviewer should look at
+first. A sentence marked "needs review" in the String Catalogs is a draft that no native speaker has read yet; a
+reviewer who has read it sets it to "translated" (docs/DEVELOPMENT.md, "Adding a language, or finishing one"). The
+names that stay English in every language: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, Removed
+from Sill Folder, the app icons' names, and the keys as printed (esc, tab, ctrl, opt, cmd, shift).
+
+About thirty sentences stay English in every language because the source still builds them from English pieces
+(Connection Test's lines, two of the file card's, four of Unlock's that take a ready-made "‹Mac›’s"): a translation
+would show half English. They are translated once the source says them whole.
+
+
+## Japanese (ja)
+
+Read from all 1,204 sentences of YoshiokaAsahi (#474), which stay exactly as written. The 767 drafted on 2026-12-25
+follow these choices and are marked "needs review" in the catalogs.
+
+### Tone and form
+- Polite form (です・ます) in sentences; requests end in 〜してください; a failure is 〜できませんでした.
+- Titles, buttons and menu items are noun phrases or plain verbs without a full stop: 「録画を開始」「今すぐ確認」.
+- "you/your" is left out; "your Mac" is just Mac, "this Mac" このMac, "this %@" この%@.
+- A switch or button named inside a sentence stands in 「」: 「今すぐアップデート」をクリック.
+
+### Punctuation and spacing
+- Full-width 、。：（）「」？ ; the colon after a lead-in is ： with no space after it.
+- No space between Japanese and Latin letters or digits: このMac, Sillの設定, 8台. A unit keeps its half-width
+  space as in English: 8 MB, 60 fps, 120 Hz, 5 Mbps.
+- Half-width digits. "…" stays the one character …; " · ", " — " and " › " stay as in the English.
+- A placeholder touches its neighbours: %@のSill. Reordered placeholders are numbered (%2$@の%1$@).
+- The gap between two joined sentences (the key "SentenceGap") is empty.
+
+### Sill's own words
+| English | Japanese |
+|---|---|
+| Mac / this Mac / the Mac | Mac / このMac / Mac |
+| device | デバイス |
+| pair, paired, not paired, pairing | ペアリング(する), ペアリング済み / ペアリングした, 未ペアリング |
+| code | コード |
+| Virtual Desktop / Virtual Display | 仮想デスクトップ / 仮想ディスプレイ |
+| the bar / the key row / controls | バー / キーの列 / コントロール |
+| picture (the stream on the device) | 映像 |
+| stream, streaming | ストリーミング (the stream as a thing: ストリーム) |
+| window / Desktop / Apps / Menus / Keyboard | ウインドウ / デスクトップ / App / メニュー / キーボード |
+| Settings (Sill's, iOS's) / System Settings | 設定 / システム設定 |
+| Permissions | アクセス権 |
+| Remote Access | リモートアクセス |
+| Direct Wireless Connection | ダイレクトワイヤレス接続 |
+| Send Audio / Mute / sound | オーディオを送信 / 消音 / サウンド |
+| Share Clipboard / Paste / Copy | クリップボードを共有 / ペースト / コピー |
+| Share Camera / Share Microphone (new) | カメラを共有 / マイクを共有 |
+| at home / away from home | 自宅 / 外出先 |
+| Quality: Low, Efficient, Balanced, High, Extreme, Ultra, Pro | 低, 省データ, バランス, 高, 最高, ウルトラ, プロ |
+| Resolution: Standard | 解像度：標準 |
+| Full Screen / Minimize / Close | フルスクリーン / しまう / 閉じる |
+| touch and hold / tap / swipe / pinch / drag | 長押し / タップ / スワイプ / ピンチ / ドラッグ |
+| lock (the Mac) / lock (a modifier key) | ロック / 固定 |
+| key (keyboard) / key (cryptography) | キー / 鍵 |
+| link (the connection's capacity) | 回線 |
+| record, recording, video | 録画 (sound: 録音), ビデオ |
+| update / Update Now / nightly build / release | アップデート / 今すぐアップデート / ナイトリービルド / (正式)リリース |
+| the tour / What’s New | ツアー / 新機能 |
+| forget (a Mac) / remove | 削除 |
+| Connection Test (new) | 接続テスト |
+| Stats for Nerds (new) | 詳細統計情報 |
+| Favorites (new) | お気に入り |
+| Game Controller (new) | ゲームコントローラ |
+| round trip (new) | 往復(時間) |
+
+Stay in English: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, Removed from Sill Folder, the app
+icons' names (Original, Lifted, Windowsill …), Tailscale, AirDrop, FaceTime, GitHub, HDR, SDR, Retina, ProMotion, Aa,
+and the keys as printed: esc, tab, ctrl, opt, cmd, shift (spoken: Command, Option, Control, Shift, Tab, Caps Lock).
+
+### Apple's words
+The contributor writes Apple's older style, and the drafts keep it so that one screen reads as one: App (today's macOS
+and iOS say アプリ), ユーザ, ウインドウ, サムネール, ポインタ, スライダ, エンコーダ, コントローラ (no long-vowel mark), but ルーター.
+Places named in the new sentences use the words of this Mac's macOS 27 resources: ログイン項目と機能拡張, カメラ機能拡張,
+プライバシーとセキュリティ, 画面収録, アクセシビリティ, ローカルネットワーク, 低電力モード, おやすみモード, 音声入力, 入力ソース,
+ファンクションキー, モバイル通信 / モバイルデータ通信, ホーム画面, パスコード, ゴミ箱, 輝度, 音量, Mission Control, アプリExposé.
+
+### For a reviewer to look at first
+- App or アプリ: the OS changed; all 1,971 sentences say App.
+- ピクチャ・イン・ピクチャ (the contributor's) where today's OS writes ピクチャインピクチャ; 「他のAppからのペースト」 where it
+  writes 「ほかのアプリからペースト」.
+- The key "Home" is 自宅 (the address kind); a game controller's Home button shows the same word.
+- New names of switches: 「映像いっぱいに表示」(Fill the Picture), 「ウインドウをデスクトップに表示」(Bring Windows to the
+  Desktop), 「外出先でも高フレームレート」(High Frame Rate Away), 「均一な動き」(Even Motion), 「カメラを左右反転」(Mirror Camera).
+
+
+## Simplified Chinese (zh-Hans)
+
+From the 721 sentences of zkkzkk (#308; 12 are Wangnov's from #238), which stay as written. The 1,252 drafts follow them.
+
+- Tone: 你 (never 您); requests begin 请…; progress is 正在…; plain and short.
+- Spacing: a space between Chinese and Latin letters, digits and placeholders (这台 Mac, 8 台设备, 在 %@ 上); none inside
+  a few fixed turns the contributor writes without (已%@连接, 无法读取%@).
+- Punctuation: full-width ，。：；（）？ and “ ” round the name of a switch or button; … and › and · as in the English.
+  The gap between two joined sentences is empty.
+- Mac 这台 Mac / 你的 Mac; device 设备; pair 配对, code 配对码, paired 已配对; the bar 栏, the key row 按键行, controls 控制;
+  picture 画面, stream 串流, quality 画质, resolution 分辨率, frame rate 帧率; window 窗口, Desktop 桌面, Apps App,
+  Menus 菜单; Virtual Desktop 虚拟桌面, Virtual Display 虚拟显示器; Settings 设置, Permissions 权限, Remote Access 远程访问,
+  Direct Wireless Connection 无线直连, Send Audio 传送声音, Mute 静音, Share Clipboard 共享剪贴板; at home 在家 / 家中,
+  away from home 不在家; tap 轻点, click 点按, touch and hold 按住, drag 拖移, swipe 轻扫, pinch 捏合; copy 拷贝, paste 粘贴,
+  save 存储 (Apple's words); lock 锁定, Full Screen 全屏幕, minimize 最小化; update 更新, nightly build 每夜构建版本,
+  release 发布版本; tour 导览; Beta 测试版; Low 低, Efficient 高效, Balanced 均衡, High 高, Pro 专业, Extreme 极致, Ultra 超高.
+- New: Share Camera 共享相机, Share Microphone 共享麦克风, Connection Test 连接测试, Stats for Nerds 详细统计信息,
+  Favorites 个人收藏, Game Controller 游戏控制器, recording 录制 / video 视频, Sync 同步, round trip 往返.
+- English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift.
+- Apple's words: the contributor's are those of macOS before 27 (辅助功能, 屏幕录制, 隐私与安全性) and the drafts keep them;
+  this Mac's macOS 27 says 无障碍, 录屏, 隐私与安全. Places new to Sill use this Mac's words: 登录项与扩展, 相机扩展,
+  录屏与系统录音, 低电量模式, 勿扰模式, 听写, 输入法, 功能键, 蜂窝网络 / 蜂窝数据, 主屏幕, 画中画, 可移除的宗卷, 调度中心, 程序坞, 访达,
+  废纸篓, 面容 ID, 触控 ID, 隔空投送.
+- For a reviewer: the three renamed places above; "main screen" of a Mac is 主显示器 so that it is not read as the Home
+  Screen (主屏幕); a passcode is 锁屏密码 where a Mac's 密码 stands in the same sentence.
+
+
+## Traditional Chinese (zh-Hant)
+
+From the 462 sentences of Wangnov and Ternence Fan (#238), which stay as written. The 1,511 drafts were made from the
+Simplified Chinese ones: characters by ICU's Hans-Hant, then Taiwan's words and #238's choices (a list of about 330 pairs), then read through sentence by sentence.
+
+- Tone 你; 「」 round a switch's or button's name; ⋯ (not …) at the end of a menu item or a progress line, as #238
+  writes; Wi-Fi with a plain hyphen; a space between Chinese and Latin letters, digits and placeholders.
+- Mac 這部 Mac; an iPhone or iPad named by kind 這台 %@; device 裝置 (一部裝置, 8 台裝置); pair 配對, code 配對碼;
+  window 視窗, Desktop 桌面, Menus 選單, the bar 工具列, the key row 按鍵列, controls 控制項; picture 畫面, stream 串流,
+  quality 畫質, resolution 解析度, frame rate 影格率; Settings 設定, Permissions 權限, Remote Access 遠端存取,
+  Direct Wireless Connection 無線直接連線, Send Audio 傳送音訊, clipboard 剪貼板, copy 拷貝, paste 貼上; network 網路,
+  internet 網際網路, address 位址, port 連接埠, keychain 鑰匙圈, key 金鑰; tap 點一下, click 按一下, swipe 滑動, scroll 捲動,
+  trackpad 觸控式軌跡板, pointer 游標; away from home 在外; quit 結束, save 儲存, file 檔案, folder 檔案夾, video 影片;
+  nightly build 每夜建置版, release 發行版本; Beta stays Beta.
+- #238 leaves the names of the qualities in English (Low, Efficient, Balanced, High, Pro, Extreme, Ultra), so the drafts
+  do too, and Picture Smoothing's Medium with them, so that one list reads one way.
+- Apple's words from this Mac's macOS: 輔助使用, 螢幕錄影, 隱私權與安全性, 區域網路, 登入項目與延伸功能, 相機延伸功能,
+  螢幕與系統錄音, 低耗電模式, 勿擾模式, 聽寫, 輸入方式, 功能鍵, 方向鍵, 變更鍵, 行動網路 / 行動數據, 主畫面, 鎖定畫面, 子母畫面,
+  可卸除式卷宗, 指揮中心, Dock, Finder, 垃圾桶, Face ID, Touch ID, AirDrop, Caps Lock, Spotlight.
+- For a reviewer: a converted draft can keep a mainland turn of phrase that the list did not know; the qualities in
+  English; 工具列 for Sill's bar.
+
+
+## German (de)
+
+No contributor wrote German: all 1,972 sentences are drafts, marked "needs review".
+
+- Tone: du, lower case, as Apple's German does; requests in the imperative (Tippe, Wähle, Schalte … ein); a state
+  is said plainly (… ist an, … wurde gestoppt). Lowercase reasons that stand inside another sentence stay lowercase.
+- Punctuation: „…“ round the name of a switch, button or pane; a no-break space before … (Apple's German:
+  „Optionen …“); a colon is followed by a capital when a sentence follows; decimal comma; 1.000.
+- Mac der Mac / dieser Mac / dein Mac; an iPhone or iPad named by kind: dieses %@; device Gerät; pair koppeln,
+  Kopplung, gekoppelt; code Code; the bar Leiste, the key row Tastenreihe, controls Bedienelemente; picture Bild,
+  stream streamen / Stream, quality Qualität, resolution Auflösung, frame rate Bildrate, refresh rate Bildwiederholrate;
+  window Fenster, Desktop Schreibtisch, Apps, Menüs, Tastatur, Trackpad, Zeiger; Virtual Desktop Virtueller
+  Schreibtisch, Virtual Display Virtuelles Display; Settings Einstellungen, Permissions Berechtigungen, Remote Access
+  Fernzugriff, Direct Wireless Connection Direkte Drahtlosverbindung, Send Audio Audio senden, Mute Stumm, Share
+  Clipboard Zwischenablage teilen, Share Camera Kamera teilen, Share Microphone Mikrofon teilen; at home zu Hause,
+  away from home unterwegs; tap tippen, click klicken, touch and hold gedrückt halten, drag ziehen, swipe streichen,
+  pinch auf- oder zuziehen; copy kopieren, paste einsetzen, save sichern; lock sperren (a modifier key: feststellen);
+  Full Screen Vollbild; update aktualisieren / Update, nightly build Nightly-Build, release Release; record aufnehmen,
+  video Video; Low Niedrig, Efficient Effizient, Balanced Ausgewogen, High Hoch, Extreme Extrem; Wi‑Fi WLAN.
+- English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift.
+- Apple's words, from this Mac's macOS: Systemeinstellungen, Datenschutz & Sicherheit, Bedienungshilfen,
+  Bildschirmaufnahme, Aufnahme von Bildschirm & Systemaudio, Lokales Netzwerk, Anmeldeobjekte & Erweiterungen,
+  Kameraerweiterungen, Stromsparmodus, Nicht stören, Feststelltaste, Eingabequelle, Funktionstasten, Mobilfunk /
+  mobile Daten, Home-Bildschirm, Sperrbildschirm, Bild-in-Bild, Entfernbare Volumes, Spielecontroller, Schlüsselbund,
+  Papierkorb, Ordner „Programme“, Bildschirmfreigabe, Natürliches Scrollen, Wahltaste, Befehlstaste, Umschalttaste.
+- For a reviewer: the tour's bold words are nouns or infinitives so that the pieces after them read as one sentence
+  („Ziehen bewegt den Zeiger, Tippen klickt dort, wo er ist.“); „dieser Reihe“ for "this row" stands after "in".
+- Need a photo (the plan's l10n-room): Einstellungen and Schreibtisch under the bar's icons (the plan measured 73 and
+  68 pt in a 66 pt button), Wechseln and Mikro on the key row, Überspringen in the tour, Auf- oder Zuziehen as a
+  gesture's name, Eingeschaltet lassen, Halten zeigt Fenstertasten (the Settings row measured in three lines).
+
+
+## French (fr)
+
+No contributor wrote French: all 1,972 sentences are drafts, marked "needs review".
+
+- Tone: vous; requests in the imperative (Touchez, Choisissez, Activez); a state is said plainly.
+- Typography: « … » with no-break spaces round the name of a switch or button where the sentence needs it; a
+  no-break space before : and a narrow one before ; ? !; … attached; decimal comma; 1 000.
+- Mac le Mac / ce Mac / votre Mac; an iPhone or iPad named by kind: cet %@ (both begin with a vowel sound), l’%@;
+  device appareil; pair jumeler, jumelage, jumelé; code; the bar la barre, the key row la rangée de touches, controls
+  commandes; picture image, stream diffuser / diffusion / flux, quality qualité, resolution résolution, frame rate
+  fréquence d’images (i/s for fps); window fenêtre, Desktop Bureau, Apps, Menus, Clavier, Trackpad, pointeur;
+  Virtual Desktop Bureau virtuel, Virtual Display Écran virtuel; Settings Réglages, Permissions Autorisations, Remote
+  Access Accès à distance, Direct Wireless Connection Connexion sans fil directe, Send Audio Envoyer l’audio, Mute
+  Couper le son, Share Clipboard Partager le presse-papiers, Share Camera Partager la caméra, Share Microphone
+  Partager le micro; at home à domicile, away from home en déplacement; tap toucher, click cliquer, touch and hold
+  toucher longuement (maintenir in titles), drag faire glisser, swipe balayer, pinch pincer; copy copier, paste
+  coller, save enregistrer; lock verrouiller; Full Screen Plein écran, minimize réduire; update mettre à jour,
+  nightly build version nocturne, release version (publiée); record enregistrer, video vidéo; Low Faible, Efficient
+  Efficace, Balanced Équilibrée, High Élevée, Extreme Extrême, Medium Moyenne.
+- English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift.
+- Apple's words, from this Mac's macOS: Réglages Système, Confidentialité et sécurité, Accessibilité, Enregistrement de
+  l’écran (et des sons du système), Réseau local, Ouverture et extensions, Extensions de caméra, mode Économie
+  d’énergie, Ne pas déranger, Dictée, Verr. maj., méthode de saisie, touches de fonction, données cellulaires, écran
+  d’accueil, écran verrouillé, Image dans l’image, Volumes amovibles, Manettes de jeu, trousseau, coupe-feu, Corbeille,
+  dossier Applications, Partage d’écran, Défilement naturel, Moniteurs, suspension d’activité.
+- For a reviewer: the camera is la caméra where a Mac uses it as a webcam and l’appareil photo where iOS's own
+  permission is named; the qualities are feminine (qualité), so Picture Smoothing's list reads Aucun, Faible, Moyenne,
+  Élevée; the tour's bold words are infinitives (Faire glisser déplace le pointeur…).
+- Need a photo: Réglages and Bureau fit the bar; Changer and Micro on the key row; Maintenir pour afficher les
+  commandes de fenêtre (the Settings row measured in three lines); Mettre à jour maintenant on a button.
+
+
+## Spanish (es)
+
+No contributor wrote Spanish: all 1,972 sentences are drafts, marked "needs review". Written as Apple's "es"
+(Spain), in words a reader in Latin America also follows.
+
+- Tone: tú; requests in the imperative (Toca, Elige, Activa); a result in the perfect (No se ha podido…).
+- Punctuation: “ ” round the name of a switch or button where the sentence needs it; ¿ ? and ¡ !; … attached;
+  decimal comma; 1.000.
+- Mac el Mac / este Mac / tu Mac; an iPhone or iPad named by kind: este %@, el %@; device dispositivo; pair enlazar,
+  enlace, enlazado; code código; the bar la barra, the key row la fila de teclas, controls controles; picture imagen,
+  stream transmitir / transmisión, quality calidad, resolution resolución, frame rate fotogramas por segundo (fps);
+  window ventana, Desktop Escritorio, Apps, Menús, Teclado, Trackpad, puntero; Virtual Desktop Escritorio virtual,
+  Virtual Display Pantalla virtual; Settings Ajustes, Permissions Permisos, Remote Access Acceso remoto, Direct
+  Wireless Connection Conexión inalámbrica directa, Send Audio Enviar audio, Mute Silenciar, Share Clipboard Compartir
+  portapapeles, Share Camera Compartir cámara, Share Microphone Compartir micrófono; at home en casa, away from home
+  fuera de casa; tap tocar, click hacer clic, touch and hold mantener pulsado, drag arrastrar, swipe deslizar, pinch
+  pellizcar; copy copiar, paste pegar, save guardar; lock bloquear; Full Screen Pantalla completa; update actualizar,
+  nightly build compilación nocturna, release versión (publicada); record grabar, video vídeo; game controller mando;
+  Low Baja, Efficient Eficiente, Balanced Equilibrada, High Alta, Extreme Extrema, Medium Media.
+- English stays: Sill, Sill Camera, Sill Microphone, Sill Folder, Sill Recordings, the icons' names, cmd opt ctrl shift.
+- Apple's words, from this Mac's macOS: Ajustes del Sistema, Privacidad y seguridad, Accesibilidad, Grabación de
+  pantalla (y del audio del sistema), Red local, Ítems de inicio y extensiones, Extensiones de cámara, modo de bajo
+  consumo, No molestar, Dictado, Bloqueo Mayúsculas, fuente de entrada, teclas de función, datos móviles, pantalla de
+  inicio, pantalla de bloqueo, Imagen dentro de imagen, Volúmenes extraíbles, Mandos de videojuegos, llavero,
+  Papelera, carpeta Aplicaciones, Compartir Pantalla, Desplazamiento natural, Pantallas, reposo.
+- For a reviewer: Spain's words where the two differ (enlazar, mando, ratón, vídeo, móvil); "de el iPad" can appear
+  where the piece "el %@" follows "de"; la Sill Folder is feminine (la carpeta).
+- Need a photo: Escritorio and Ajustes under the bar's icons; Micro and Girar on the key row; Mantener para mostrar
+  controles de ventana (the Settings row measured in three lines).

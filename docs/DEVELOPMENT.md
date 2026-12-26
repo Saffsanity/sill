@@ -2571,7 +2571,8 @@ Mac's row has Forget in its menu (touch and hold).
 
 ## Translations
 
-Both apps are in English and Japanese (ja), and follow the device's language
+Both apps are in English, Japanese (ja), Simplified and Traditional Chinese
+(zh-Hans, zh-Hant), German (de), French (fr) and Spanish (es), and follow the device's language
 (on the Mac, System Settings › General › Language & Region, or Sill alone
 under Applications). The English in the source is the key: a translation that
 is missing shows the English.
@@ -2619,7 +2620,9 @@ You need a spreadsheet, not Xcode. German (`de`) as the example:
 5. `Tests/checks/localization/run.sh`, then a pull request with the four
    catalogs, `Packaging/Info.plist` and the iOS project.
 
-`Scripts/strings.py missing ja` lists what a language still lacks. A language
+`Scripts/strings.py missing ja` lists what a language still lacks. A draft that no
+native speaker has read is `needs review`; docs/localization-glossary.md holds each
+language's words, and a reviewer follows it or corrects it there. A language
 whose nouns have more forms than one and many (Polish, Russian) needs its counts
 written as plural variations, in Xcode or in the catalog's JSON: the table leaves
 those out, and the check says when a form is missing. If you can't run the
