@@ -2,11 +2,13 @@
 # a finger that nobody has (`-SillSettingsGo`'s `finger`). Each case's console says "finger: … apart": 0.0 but where the row is at the
 # list's end, and the row's place.
 #   Scripts/harness-photos.sh Scripts/harness-photos/settings-favorites-drag-duo.cases
-# The cover, as Settings opens: the third favorite stands near the page's foot. A row up, and another.
+# The cover, as Settings opens: a row up, and another.
 cover-up                   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillFavorites many -SillSettingsGo '1 edit; 2 finger functionKeys -1 -44 -44' --pose=closed-upright --wait=7 --log=1
 # On to the page's foot, which goes along to the last place, and back.
 cover-foot                 -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillFavorites many -SillSettingsGo '1 edit; 2 finger touchMode 44 125 0 0 0 0 0 0 0 0' --pose=closed-upright --wait=11 --log=1
 cover-side-up              -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit; 3 finger recording -1 -44 -44' --pose=closed-side --wait=8 --log=1
+# A row near the page's foot, up: the page used to run down under it.
+cover-side-foot-up         -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit; 3 finger connectionTest -1 -44 -44' --pose=closed-side --wait=8 --log=1
 cover-side-top             -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit; 3 finger smoothing -44 -60 0 0 0 0 0 0' --pose=closed-side --wait=11 --log=1
 cover-ax3-up               -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit; 3 finger statsForNerds -1 -70 -70' --pose=closed-upright -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --wait=8 --log=1
 cover-ax3-top              -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit; 3 finger smoothing -70 -80 0 0 0 0 0 0' --pose=closed-upright -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --wait=11 --log=1

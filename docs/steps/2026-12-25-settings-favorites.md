@@ -42,7 +42,8 @@ settings-favorites' 52 and the three other checks' were matched by text, each fo
 settings, you have to move your finger a lot to just move an element up one or two levels. There's something wrong there, it doesn't
 follow your finger."
 - The page went along with a drag wherever the finger stood near its top or foot (88 and 48 pt), whichever way the finger was going, from
-  the first point it moved. On the cover the second and third favorite stand there as Settings opens. A finger that took one up had the
+  the first point it moved. With the search field over the list the third favorite stands there on the cover as Settings opens; on the
+  cover's side, most of the rows do. A finger that took one up had the
   page run down under it at up to 540 pt a second, and what it ran was added to the row's way, past its last place too. By the old sums
   a finger that rests 0.3 s, 34 pt over the foot, had to go 76 pt for the first place up, and 189 pt after a second; half a row, 22 pt,
   is right. Now the page waits until the finger has gone 8 pt on toward that end, and goes no further than the row's last place in sight.

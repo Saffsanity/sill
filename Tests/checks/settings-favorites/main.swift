@@ -183,7 +183,7 @@ func finger(_ d: FavoriteDrag, at y: CGFloat, to: CGFloat, rests: Int = 60, stay
     }
     return (d, page, under, first)
 }
-// A row near the page's foot, as the third is on the Duo's cover when Settings opens (Noah, 2026-12-25): half a row's way, and it is a place up.
+// A row near the page's foot, as most are on the Duo's cover on its side (Noah, 2026-12-25): half a row's way, and it is a place up.
 let up = finger(carried(0, from: 4), at: 366, to: 366 - 70)
 check("a row taken at the page's foot: each place up is one row of the finger's way", up.page == 0 && up.drag.to == 2 && up.under && (up.first ?? 99) < 24)
 let top = finger(carried(0, from: 0), at: 60, to: 130)

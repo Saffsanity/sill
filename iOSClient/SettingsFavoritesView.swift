@@ -459,16 +459,21 @@ struct FavoriteGrip: UIViewRepresentable {
                 print("finger: no handle of \(setting)")
                 return
             }
-            var at = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+            func middle(_ down: CGFloat = 0) -> CGPoint { view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY + down), to: nil) }
+            var at = middle()
+            // Down the pane, which an iPad's sideways photo has a quarter turn round.
+            let down = CGPoint(x: middle(1).x - at.x, y: middle(1).y - at.y)
             one.touched(.began, at: at, on: view)
             func say() {
-                let row = view.convert(CGPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil).y
-                print(String(format: "finger: %@: finger %.1f, its row %.1f, %.1f apart; its place %@", setting.rawValue, at.y, row, row - at.y,
+                let row = middle(), its = row.x * down.x + row.y * down.y, own = at.x * down.x + at.y * down.y
+                print(String(format: "finger: %@: finger %.1f, its row %.1f, %.1f apart; its place %@", setting.rawValue, own, its, its - own,
                              one.page.map { String(format: "%.1f with the page at %.1f", $0.convert(at, from: nil).y - one.start, $0.contentOffset.y) } ?? "on a page that stands"))
             }
             for way in ways {
-                for i in 1...max(1, Int(abs(way) / 3)) {
-                    at.y += i == max(1, Int(abs(way) / 3)) ? way - CGFloat(i - 1) * (way < 0 ? -3 : 3) : way < 0 ? -3 : 3
+                let steps = max(1, Int(abs(way) / 3))
+                for _ in 0..<steps {
+                    at.x += down.x * way / CGFloat(steps)
+                    at.y += down.y * way / CGFloat(steps)
                     one.touched(.changed, at: at, on: view)
                     try? await Task.sleep(for: .milliseconds(16))
                 }
