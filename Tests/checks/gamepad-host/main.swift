@@ -222,6 +222,72 @@ for heard in [0.28, 1.47] {
     let e = p.tick(now: 2.5)
     check(reports(e).count == 1 && reports(e)[0].1.isNeutral, "heard at \(heard), then nothing: let go a second after the clock moved again")
 }
+// A Mac so busy that every look comes late: the time nobody listened was put off whole each time, so a device that went silent kept its
+// button held for as long as its connection stood. Ten looks, late or not, are a second of listening.
+for gap in [0.55, 0.6, 1.0, 3.0] {
+    var p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.tick(now: 0)
+    _ = p.took(states(PadState(slot: 0, held: [.south])), from: ipad, now: 0)
+    var looks = 0, gone = false
+    while looks < 100, !gone { looks += 1; gone = reports(p.tick(now: Double(looks) * gap)).first?.1.isNeutral == true }
+    check(gone && (9...11).contains(looks), "looks \(gap) s apart, a silent device: let go after ten of them, got \(gone ? "\(looks)" : "never")")
+    // The same looks, and a device that goes on saying it: held throughout.
+    p = ready()
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.tick(now: 0)
+    var held = true
+    for k in 1...60 {
+        _ = p.took(states(PadState(slot: 0, held: [.south])), from: ipad, now: Double(k) * gap - 0.05)
+        if !p.tick(now: Double(k) * gap).isEmpty { held = false }
+    }
+    check(held, "looks \(gap) s apart, a device that says it: held")
+}
+
+// MARK: Two windows of one device (Sill's windows each have a connection of their own, and the device's one key)
+
+do {
+    let window = ipadAgain
+    let both = [ipad: peer("iPad", key: "K1"), window: peer("iPad", key: "K1")]
+    var p = ready()
+    _ = p.took(list([0], names: ["Touch Controller"]), from: ipad, now: 0)
+    _ = p.took(states(PadState(slot: 0, held: [.south])), from: ipad, now: 0.1)
+    // A second window opens on the same Mac: its first list has no touch controller, which only a window that shows it has.
+    _ = p.update(peers: both, now: 0.2)
+    var e = p.took(list([]), from: window, now: 0.2)
+    check(e.isEmpty && p.playing.map(\.number) == [1] && p.players[0].state.held == [.south], "a second window without it lets nothing go of the first's: \(e)")
+    e = p.took(list([1], names: ["DualSense"]), from: window, now: 0.3)
+    check(made(e) == [2] && p.playing.map(\.number) == [1, 2] && p.players[0].state.held == [.south], "a controller of its own beside it: two players, the first's untouched")
+    // Gone from the last list that had it: let go and kept, as ever.
+    e = p.took(list([]), from: ipad, now: 0.4)
+    check(reports(e).map(\.0) == [1] && reports(e)[0].1.isNeutral && removed(e).isEmpty && p.playing.map(\.number) == [2], "off the first's list too: let go and kept")
+    // The window that spoke last closes, the other still there with the same controller, at rest and so silent.
+    p = ready()
+    _ = p.update(peers: both, now: 0)
+    _ = p.took(list([0]), from: ipad, now: 0)
+    _ = p.took(list([0]), from: window, now: 0.1)
+    check(p.players[0].session == window, "the player is the one's that spoke last")
+    e = p.update(peers: [ipad: peer("iPad", key: "K1")], now: 1)
+    check(e.isEmpty && p.players[0].session == ipad && removed(p.tick(now: 60)).isEmpty, "one window closed: the other's player stays, without a word: \(lines(e))")
+    // It closes with a controller that the other does not have: kept as one without a controller, not counted out.
+    p = ready()
+    _ = p.update(peers: both, now: 0)
+    _ = p.took(list([]), from: ipad, now: 0)
+    _ = p.took(list([0], names: ["Touch Controller"]), from: window, now: 0.1)
+    _ = p.took(states(PadState(slot: 0, held: [.south])), from: window, now: 0.2)
+    e = p.update(peers: [ipad: peer("iPad", key: "K1")], now: 1)
+    check(reports(e).map(\.0) == [1] && reports(e)[0].1.isNeutral && removed(p.tick(now: 60)).isEmpty && p.players.count == 1 && p.playing.isEmpty,
+          "the window with the touch controller closed: let go, and kept while the device is connected: \(lines(e))")
+    // Another device's list says nothing of this one's.
+    p = ready()
+    _ = p.update(peers: [ipad: peer("iPad", key: "K1"), phone: peer("iPhone", key: "K2")], now: 0)
+    _ = p.took(list([0]), from: phone, now: 0)
+    _ = p.took(list([0]), from: ipad, now: 0)
+    check(lines(p.took(list([]), from: ipad, now: 1)).count == 1 && p.playing.map(PadCopy.playerWords) == ["1: iPhone (Xbox Wireless Controller)"], "another device's list keeps none of this one's")
+    _ = p.took(list([0]), from: ipad, now: 2)
+    e = p.update(peers: [phone: peer("iPhone", key: "K2")], now: 3)
+    check(lines(e) == ["Controllers: iPad left; player 2 goes in 10 s."], "nor does its connection take one over: \(lines(e))")
+}
 
 // MARK: Leaving, the grace, pairing removed
 
@@ -313,15 +379,17 @@ do {
         var p = Policy()
         var mac = Policy.Mac(on: true, canMake: true, lock: .unlocked)
         _ = p.update(mac, now: 0)
-        // Three devices (keys), each on one of two connections (a reconnect moves it).
+        // Three devices (keys), each on one of two connections (a reconnect moves it), or on both: two windows.
         var on: [Int: Int] = [:]   // device → connection index
+        var both: Set<Int> = []
+        func one(_ d: Int, _ ci: Int) -> ObjectIdentifier { ids[both.contains(d) && Bool.random(using: &rng) ? ci ^ 1 : ci] }
         var paired = [true, true, Bool.random(using: &rng)]
         var live: Set<Int> = []    // made, not removed
         var lastState: [Int: PadState] = [:]
         var now = 0.0
         func push() -> [Effect] {
             var peers: [ObjectIdentifier: Policy.Peer] = [:]
-            for (d, ci) in on { peers[ids[ci]] = peer("D\(d)", key: "K\(d)", paired: paired[d]) }
+            for (d, ci) in on { for c in both.contains(d) ? [ci, ci ^ 1] : [ci] { peers[ids[c]] = peer("D\(d)", key: "K\(d)", paired: paired[d]) } }
             return p.update(peers: peers, now: now)
         }
         func judge(_ e: [Effect], _ what: String) -> Bool {
@@ -352,7 +420,7 @@ do {
         for _ in 0..<40 where ok {
             now += Double.random(in: 0...1.5, using: &rng)
             let d = Int.random(in: 0..<3, using: &rng)
-            switch Int.random(in: 0..<12, using: &rng) {
+            switch Int.random(in: 0..<13, using: &rng) {
             case 0, 1:
                 if on[d] == nil { on[d] = d * 2 + Int.random(in: 0...1, using: &rng); ok = judge(push(), "join") }
             case 2:
@@ -364,7 +432,7 @@ do {
             case 5:
                 if let ci = on[d] {
                     let slots = (0..<4).filter { _ in Bool.random(using: &rng) }
-                    ok = judge(p.took(list(slots), from: ids[ci], now: now), "list")
+                    ok = judge(p.took(list(slots), from: one(d, ci), now: now), "list")
                 }
             case 6, 7, 8:
                 if let ci = on[d] {
@@ -372,13 +440,16 @@ do {
                     let pads = slots.map { PadState(slot: $0, held: PadButtons(rawValue: UInt32.random(in: 0...0xF, using: &rng)),
                                                     tapped: PadButtons(rawValue: UInt32.random(in: 0...0x3, using: &rng)),
                                                     lx: Int16.random(in: -32767...32767, using: &rng)) }
-                    ok = judge(p.took(PadStates(seq: 1, pads: pads), from: ids[ci], now: now), "states")
+                    ok = judge(p.took(PadStates(seq: 1, pads: pads), from: one(d, ci), now: now), "states")
                 }
             case 9:
                 mac.lock = [.unlocked, .unlocked, .screenLocked, .offConsole].randomElement(using: &rng)!
                 ok = judge(p.update(mac, now: now), "lock")
             case 10:
                 if Int.random(in: 0..<5, using: &rng) == 0 { mac.on.toggle(); ok = judge(p.update(mac, now: now), "switch") }
+            case 11:
+                if both.remove(d) == nil { both.insert(d) }
+                ok = judge(push(), "a second window")
             default:
                 ok = judge(p.tick(now: now), "tick")
             }
