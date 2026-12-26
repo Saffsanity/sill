@@ -218,13 +218,24 @@ function bytes(typed) {
 
 const BGR10 = 94;                                                    // MTLPixelFormat.bgr10a2Unorm, which is 'l10r' to Core Video
 
+// The HDR grade: `--hdr-rest`, the light the busiest day stands at on the finished wall (its brightest part, in nits), and `--hdr-peak`, the
+// light no channel of any pixel passes, a flash's included. As they are, the film is the one it was. A brighter one is a trial of the film's own
+// scripts, until ReelRenderer has an HDR path. The two numbers in `MORE` are measured on drawn frames: what the day would rest at unbent, and what
+// each unit of MORE adds. The bend begins where the busiest day rests (its reddest channel is 1.11 times its light), so only flashes are bent.
+const graded = o => {
+  const rest = +(o['hdr-rest'] || 643), peak = +(o['hdr-peak'] || 1000); if (rest === 643 && peak === 1000) return { peak, set: '' };
+  const knee = rest * 1.11; if (!(rest >= 643 && peak <= 10000 && peak >= knee * 1.02)) throw new Error('--hdr-rest is 643 or more, and --hdr-peak ' + Math.ceil(rest * 1.11 * 1.02) + ' or more with it: a warm light\'s red is brighter than the light');
+  return { peak, set: '#define PEAK_NITS ' + peak.toFixed(1) + '\n#define KNEE ' + (knee / 203).toFixed(4) + '\n#define MORE ' + ((rest - UNBENT) / EACH).toFixed(4) + '\n' };
+};
+const UNBENT = 666, EACH = 1018;
+
 class Stage {
   // `hdr`: ten bits a channel, BT.2020 and PQ, with the days' lamps as bright as they are (wall.metal, `beyond`).
   constructor(scale, samples, target, hdr) {
     this.hdr = !!hdr; if (hdr) target = BGR10;
     this.k = scale; this.w = 1920 * scale; this.h = 1080 * scale; this.samples = samples;
     this.dev = $.MTLCreateSystemDefaultDevice(); this.queue = this.dev.newCommandQueue;
-    const err = Ref(), lib = this.dev.newLibraryWithSourceOptionsError($(read(HERE + '/wall.metal')), $(), err);
+    const err = Ref(), lib = this.dev.newLibraryWithSourceOptionsError($((hdr ? hdr.set : '') + read(HERE + '/wall.metal')), $(), err);
     if (lib.isNil()) throw new Error(ObjC.unwrap(err[0].localizedDescription));
     const F16 = 115, RGBA8 = 70, sheet = lib.newFunctionWithName($('sheet'));
     this.pipe = {};
@@ -305,20 +316,20 @@ const BGRA = 1111970369, L10R = 1815162994, X420 = 2016686640, HALF = 1380411457
 // can; HLG would leave it to the screen. (README.md has the reasons and where they are written.)
 const COLOUR_HDR = { ColorPrimaries: 'ITU_R_2020', TransferFunction: 'SMPTE_ST_2084_PQ', YCbCrMatrix: 'ITU_R_2020' };
 // What an HDR10 file says of itself, big-endian as in HEVC's own messages: the screen it is meant for (P3's green, blue and red and D65
-// in steps of 0.00002; 1,000 and 0.005 nits in steps of 0.0001), and the brightest pixel and brightest whole frame, in nits.
-const MASTER = () => { const v = new DataView(new ArrayBuffer(24)); [13250, 34500, 7500, 3000, 34000, 16000, 15635, 16450].forEach((x, i) => v.setUint16(2 * i, x)); v.setUint32(16, 10000000); v.setUint32(20, 50); return bytes(new Uint8Array(v.buffer)); };
+// in steps of 0.00002; the grade's highest light and 0.005 nits in steps of 0.0001), and the brightest pixel and brightest whole frame, in nits.
+const MASTER = peak => { const v = new DataView(new ArrayBuffer(24)); [13250, 34500, 7500, 3000, 34000, 16000, 15635, 16450].forEach((x, i) => v.setUint16(2 * i, x)); v.setUint32(16, peak * 10000); v.setUint32(20, 50); return bytes(new Uint8Array(v.buffer)); };
 const LIGHT = (most, frame) => { const v = new DataView(new ArrayBuffer(4)); v.setUint16(0, most); v.setUint16(2, frame); return bytes(new Uint8Array(v.buffer)); };
 
 // Apple's software encoders, always: Sill streams on the Mac's one hardware encoder. H.264 (4K at 60 needs level 5.2); for HDR,
 // `light` = [brightest pixel, brightest frame], ten-bit HEVC.
 class Writer {
-  constructor(file, w, h, megabits, light) {
+  constructor(file, w, h, megabits, light, peak) {
     this.hdr = !!light;
     const url = $.NSURL.fileURLWithPath($(file)); $.NSFileManager.defaultManager.removeItemAtURLError(url, $());
     this.writer = AV('AVAssetWriter').assetWriterWithURLFileTypeError(url, $('public.mpeg-4'), $());
     this.input = AV('AVAssetWriterInput').assetWriterInputWithMediaTypeOutputSettings($('vide'), $(light ? {
       AVVideoCodecKey: 'hvc1', AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoColorPropertiesKey: COLOUR_HDR,
-      AVVideoCompressionPropertiesKey: { AverageBitRate: Math.round(megabits * 1e6), ProfileLevel: 'HEVC_Main10_AutoLevel', MaxKeyFrameInterval: 120, ExpectedFrameRate: 60, AllowFrameReordering: false, MasteringDisplayColorVolume: MASTER(), ContentLightLevelInfo: LIGHT(...light) },
+      AVVideoCompressionPropertiesKey: { AverageBitRate: Math.round(megabits * 1e6), ProfileLevel: 'HEVC_Main10_AutoLevel', MaxKeyFrameInterval: 120, ExpectedFrameRate: 60, AllowFrameReordering: false, MasteringDisplayColorVolume: MASTER(peak), ContentLightLevelInfo: LIGHT(...light) },
       AVVideoEncoderSpecificationKey: { EncoderID: 'com.apple.videotoolbox.videoencoder.hevc.vcp', EnableHardwareAcceleratedVideoEncoder: false },
     } : {
       AVVideoCodecKey: 'avc1', AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoColorPropertiesKey: COLOUR,
@@ -424,7 +435,7 @@ class Reading {
 function frames(file, film, o, first, count, what) {
   const hdr = inHDR(file, o);
   if (file === 'drawn') {
-    const stage = frames.stage || (frames.stage = new Stage(+(o.scale || 1), +(o.samples || 16), 80, hdr)), ref = Ref();
+    const stage = frames.stage || (frames.stage = new Stage(+(o.scale || 1), +(o.samples || 16), 80, hdr && graded(o))), ref = Ref();
     if (!frames.buffer) { if ($.CVPixelBufferCreate(null, stage.w, stage.h, hdr ? L10R : BGRA, $({ IOSurfaceProperties: {}, MetalCompatibility: true }), ref) !== 0) throw new Error('no pixel buffer'); frames.buffer = ref[0]; frames.target = stage.surface($.CVPixelBufferGetIOSurface(ref[0])); if (hdr) frames.reading = new Reading('readDrawn', stage.w, stage.h); }
     let i = first; return () => { if (i >= first + count) return null; stage.draw(film, i, frames.target); i += frames.every || 1; return hdr ? frames.reading.picture([frames.reading.plane(frames.buffer, 0, BGR10, stage.w, stage.h)], what) : $.CIImage.imageWithCVPixelBufferOptions(frames.buffer, asItIs()); };
   }
@@ -478,11 +489,11 @@ function run(argv) {
     }
     return;
   }
-  if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68] [--hdr] [--light 1000,120]
-    const film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16), 80 /* BGRA8 */, o.hdr), file = o._.shift();
+  if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68] [--hdr] [--light 1000,120] [--hdr-rest 643] [--hdr-peak 1000]
+    const film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16), 80 /* BGRA8 */, o.hdr && graded(o)), file = o._.shift();
     // Two hundred windows in the air take more to encode than a dark wall, and so do fifty names that come and go together:
     // the pieces with confetti, and those with the thanks, get a larger share. (At the small copy's plain rate the names left in steps.)
-    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), lively = to / 60 > film.S.pop && from / 60 < film.S.tease + 1.5, crowded = to / 60 > film.S.list && from / 60 < film.S.leave + 1.5, w = o.hdr ? new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 66 : 20)) * (lively ? 1.28 : crowded ? 1.15 : 1), String(o.light || '1000,200').split(',').map(Number)) : new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24)) * (lively ? (scale > 1 ? 1.4 : 2.6) : crowded ? (scale > 1 ? 1.2 : 2.6) : 1)), t0 = Date.now(), targets = {};
+    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), lively = to / 60 > film.S.pop && from / 60 < film.S.tease + 1.5, crowded = to / 60 > film.S.list && from / 60 < film.S.leave + 1.5, w = o.hdr ? new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 66 : 20)) * (lively ? 1.28 : crowded ? 1.15 : 1), String(o.light || graded(o).peak + ',200').split(',').map(Number), graded(o).peak) : new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24)) * (lively ? (scale > 1 ? 1.4 : 2.6) : crowded ? (scale > 1 ? 1.2 : 2.6) : 1)), t0 = Date.now(), targets = {};
     for (let i = from; i < to; i++) {
       w.append(buffer => { const s = $.CVPixelBufferGetIOSurface(buffer), id = $.IOSurfaceGetID(s); stage.draw(film, i, targets[id] || (targets[id] = stage.surface(s))); });
       if ((i - from + 1) % 60 === 0) say('  ' + (i + 1) + '/' + to + '  ' + ((i - from + 1) / (Date.now() - t0) * 1000).toFixed(1) + ' fps');
@@ -499,7 +510,7 @@ function run(argv) {
     const f = o._.shift(), a = asset(f), v = track(a, 'vide'), s = track(a, 'soun'), film = makeFilm(o), d = v.naturalSize, long = Math.min(film.frames, +(o.to || film.frames)) - +(o.start || 0), bad = [];
     let n = 0, last = null, step = [9, 0], keys = 0; const next = samples(a, v, null); let q; while ((q = next())) { if (last !== null) { step[0] = Math.min(step[0], q[1] - last); step[1] = Math.max(step[1], q[1] - last); } last = q[1]; n++; }
     say('  ' + f.split('/').pop() + ': ' + d.width + ' × ' + d.height + ', ' + n + ' frames, ' + seconds(a.duration).toFixed(3) + ' s, ' + (+v.nominalFrameRate).toFixed(2) + ' a second, ' + (v.estimatedDataRate / 1e6).toFixed(1) + ' Mbit/s, ' + (size(f) / 1e6).toFixed(1) + ' MB, step ' + step.map(x => x.toFixed(5)).join(' to ') + ' s' + (s ? ', sound ' + (s.estimatedDataRate / 1000).toFixed(0) + ' kbit/s' : ', NO SOUND'));
-    if (inHDR(f, o)) { const q = described(v), names = ['MasteringDisplayColorVolume', 'ContentLightLevelInfo'].map(k => q.get(k)); say('  HDR: ' + q.primaries + ', ' + q.transfer + ', ' + q.matrix + (names[1] ? ', brightest pixel and frame ' + (u => (u[0] << 8 | u[1]) + ' and ' + (u[2] << 8 | u[3]) + ' nits')(unpack(names[1], 4)) : '')); if (q.primaries !== 'ITU_R_2020' || q.matrix !== 'ITU_R_2020') bad.push('not BT.2020'); if (!names[0] || !names[1]) bad.push('no HDR10 metadata'); }
+    if (inHDR(f, o)) { const q = described(v), names = ['MasteringDisplayColorVolume', 'ContentLightLevelInfo'].map(k => q.get(k)); say('  HDR: ' + q.primaries + ', ' + q.transfer + ', ' + q.matrix + (names[0] ? ', made for a screen of ' + (u => ((u[16] << 24 | u[17] << 16 | u[18] << 8 | u[19]) / 10000))(unpack(names[0], 24)) + ' nits' : '') + (names[1] ? ', brightest pixel and frame ' + (u => (u[0] << 8 | u[1]) + ' and ' + (u[2] << 8 | u[3]) + ' nits')(unpack(names[1], 4)) : '')); if (q.primaries !== 'ITU_R_2020' || q.matrix !== 'ITU_R_2020') bad.push('not BT.2020'); if (!names[0] || !names[1]) bad.push('no HDR10 metadata'); }
     if (n !== long) bad.push('expected ' + long + ' frames'); if (step[1] - step[0] > 0.0002) bad.push('uneven frames'); if (!s) bad.push('no sound'); if (Math.abs(seconds(a.duration) - long / 60) > 0.05) bad.push('expected ' + (long / 60).toFixed(3) + ' s');
     if (bad.length) throw new Error('verify: ' + bad.join('; ')); const year = film.party && yearIsRight(f, film, o); if (year) say(year); say('  verify: passed (the ' + film.ending + ' ending)'); return;
   }
@@ -516,11 +527,11 @@ function run(argv) {
     }
     say('  compare: worst ' + worst.toFixed(1) + ' dB'); return;
   }
-  if (command === 'light') {                        // light --facts f.json [--every 6] [--scale 0.5] [--all] : how bright the HDR film gets, drawn: its brightest pixel and brightest whole frame, in nits
-    const film = makeFilm(o), from = +(o.start || 0), to = Math.min(film.frames, +(o.to || film.frames)); frames.every = +(o.every || 6); let most = [0, 0], full = [0, 0], i = from, im;
-    const next = frames('drawn', film, Object.assign({ scale: 0.5 }, o, { hdr: true }), from, to - from, 1);
-    while ((im = next())) { const q = n => { const f = $.CIFilter.filterWithName($(n)), m = $.NSMutableData.dataWithLength(16); f.setValueForKey(im, $('inputImage')); f.setValueForKey($.CIVector.vectorWithCGRect(im.extent), $('inputExtent')); plainly().renderToBitmapRowBytesBoundsFormatColorSpace(f.valueForKey($('outputImage')), m.mutableBytes, 16, $.CGRectMake(0, 0, 1, 1), $.kCIFormatRGBAf, null); return new Float32Array(unpack(m, 16).buffer)[0] * 203; }, a = q('CIAreaMaximum'), b = q('CIAreaAverage'); if (a > most[0]) most = [a, i]; if (b > full[0]) full = [b, i]; if (o.all) say((i / 60).toFixed(2) + ' ' + a.toFixed(0) + ' ' + b.toFixed(2)); i += frames.every; }
-    say('  brightest pixel ' + most[0].toFixed(0) + ' nits at ' + (most[1] / 60).toFixed(2) + ' s, brightest whole frame ' + full[0].toFixed(1) + ' nits at ' + (full[1] / 60).toFixed(2) + ' s'); say(Math.ceil(most[0]) + ',' + Math.ceil(full[0])); return;
+  if (command === 'light') {                        // light [film.mp4] --facts f.json [--every 6] [--scale 0.5] [--start …] [--all] : how bright the HDR film gets, drawn (or every frame of a file): its brightest pixel and brightest whole frame, in nits, by the largest channel as the metadata counts them, and the brightest pixel's light
+    const f = o._.shift() || 'drawn', film = makeFilm(o), [, from, long] = extent(f, film, o), to = from + long; frames.every = f === 'drawn' ? +(o.every || 6) : 1; let most = [0, 0], full = [0, 0], light = [0, 0], i = from, im;
+    const next = frames(f, film, Object.assign({ scale: 0.5 }, o, { hdr: true }), from, to - from, 1);
+    while ((im = next())) { const q = n => { const f = $.CIFilter.filterWithName($(n)), m = $.NSMutableData.dataWithLength(16); f.setValueForKey(im, $('inputImage')); f.setValueForKey($.CIVector.vectorWithCGRect(im.extent), $('inputExtent')); plainly().renderToBitmapRowBytesBoundsFormatColorSpace(f.valueForKey($('outputImage')), m.mutableBytes, 16, $.CGRectMake(0, 0, 1, 1), $.kCIFormatRGBAf, null); return Array.from(new Float32Array(unpack(m, 16).buffer)).map(x => x * 203); }, [a, y] = q('CIAreaMaximum'), [b] = q('CIAreaAverage'); if (y > light[0]) light = [y, i]; if (a > most[0]) most = [a, i]; if (b > full[0]) full = [b, i]; if (o.all) say((i / 60).toFixed(2) + ' ' + a.toFixed(0) + ' ' + b.toFixed(2)); i += frames.every; }
+    say('  brightest pixel ' + most[0].toFixed(0) + ' nits at ' + (most[1] / 60).toFixed(2) + ' s (the brightest light ' + light[0].toFixed(0) + ' at ' + (light[1] / 60).toFixed(2) + ' s), brightest whole frame ' + full[0].toFixed(1) + ' nits at ' + (full[1] / 60).toFixed(2) + ' s'); say(Math.ceil(most[0]) + ',' + Math.ceil(full[0])); return;
   }
   if (command === 'nits') {                         // nits <film.mp4|drawn> <seconds> <day>… --facts f.json [--start …] : the light of a day's window, and of the type, in nits (an ordinary file's as an Apple screen shows it, white at 203)
     const f = o._.shift(), film = makeFilm(o), at = +o._.shift(), i = Math.round(at * 60), [k] = extent(f, film, o), im = frames(f, film, o, i, 1)(), high = im.extent.size.height;

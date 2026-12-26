@@ -59,14 +59,24 @@ The mapping is written out at the top of `score.js`, in plain words. `score.txt`
 | 6 | 260 (the most) | 161 | 643 |
 | the type | | 182 | 181 |
 
-The rest of the way to 1,000 nits is for the instant a day lights up. Why it is made this way:
+The rest of the way to 1,000 nits is for the instant a day lights up (858 at the most). `--hdr-rest` and `--hdr-peak` make it brighter: the light of the busiest day on the finished wall, and the light no channel of a pixel passes. They are a trial in these scripts, until ReelRenderer has an HDR path. Drawn frames, in nits:
+
+| `--hdr-rest` `--hdr-peak` | 1 commit | 19 | 122 | 260 | the type | brightest instant, 38.6 to 48.6 s |
+|---|---|---|---|---|---|---|
+| 643 1000 (as it is) | 40 | 90 | 377 | 643 | 181 | 857 |
+| 1000 1600 | 40 | 90 | 445 | 998 | 181 | 1563 |
+| 1600 2000 | 40 | 91 | 567 | 1596 | 181 | 1990 |
+
+What is added grows with the square of a lamp's own light, so it goes to the busy days; up to the project's numbers no pixel outside a day's window changes at all (the windows that draw the numbers get brighter with the days'). A lamp is warm, so its red stands about 11 % over its light: that is why 1,600 nits at rest need a limit above 1,600.
+
+Why it is made this way:
 
 - **PQ, not HLG.** PQ says how many nits a pixel is; HLG leaves that to the screen. Graphics white is 203 nits by [ITU-R BT.2408](https://www.itu.int/pub/R-REP-BT.2408), and Core Image on this Mac reads PQ's 203 nits as exactly its own white (0.999), so the type is as bright as an ordinary window's beside it. YouTube takes both.
 - **1,000 nits at the most.** What [a MacBook Pro's screen](https://support.apple.com/en-us/111340) holds over its whole area, so no part of it is left to a screen's own judgement there. Without the metadata [YouTube](https://support.google.com/youtube/answer/7126552) would assume a studio monitor. The average of a whole frame stays under 25 nits, so no screen has to dim for it.
 - **Ten-bit HEVC (Main 10), BT.2020 primaries and matrix, with the mastering screen and the light levels in the file.** [Apple](https://developer.apple.com/av-foundation/High-Dynamic-Range-Metadata-for-Apple-Devices.pdf) asks for exactly these for HDR10, and YouTube recommends HEVC among others and asks for both pieces of metadata with PQ. 66 to 85 Mbit/s, YouTube's own range for 4K HDR at 60.
 - **People without an HDR screen** get an ordinary version that YouTube makes by itself from the HDR one. It is not our ordinary film. YouTube takes a lookup table as a hint; there is none yet.
 - **In the code.** `wall.metal` draws the lamps' extra light into a second float texture beside the wall (`beyond`), and `finishHDR` adds it under everything that lies over a window; `host.js` renders into 10-bit RGB buffers (`l10r`) and Apple's software HEVC encoder does the rest. The confetti, the year and the small windows beside the names are drawn with the type and stay at white.
-- **The checks** turn an HDR frame back into an ordinary film's levels first, where white is 255 and a bright window is over it, so the limits are the same; a step in a window brighter than ordinary ones counts as a share of its light. `nits` measures windows and type in a file, `light` finds the brightest pixel and frame.
+- **The checks** turn an HDR frame back into an ordinary film's levels first, where white is 255 and a bright window is over it, so the limits are the same; a step in a window brighter than ordinary ones counts as a share of its light. `nits` measures windows and type in a file, `light` finds the brightest pixel and frame, drawn or in a file.
 
 ## Stills, clips, checks, pieces
 

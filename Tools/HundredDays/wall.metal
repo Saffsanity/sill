@@ -120,16 +120,26 @@ static float3 encode(float3 c) { c = clamp(c, 0.0, 1.0); return select(1.055 * p
 // and as a share of white. An ember has nothing to add; from there it grows faster than the light, so a day of 1 commit stays
 // the ember it was (40 nits), one of 19 is at 90 (it was 69), one of 122 at 370 (130) and the busiest, 260, over three times white. No channel passes 1,000 nits:
 // from three times white on the light bends toward that, and only the instant a very busy day lights up gets near it.
+// A brighter grade (host.js, `graded`; a trial) sets these. MORE is added light that grows with the square of the light itself, so it goes to the
+// busy days: at MORE = 1 a day of 19 commits gets 5 % more of what HDR adds to it, one of 122 gets 80 %, one of 260 gets 200 %.
+#ifndef PEAK_NITS
+#define PEAK_NITS 1000.0
+#define KNEE 3.0
+#define MORE 0.0
+#define BEND(x) (1 - exp(-(x)))
+#else
+#define BEND(x) ((x) < 2 ? (x) * (1 - (x) / 4) : 1.0)      // gets all the way there, so a flash does
+#endif
 constant float3 LUMA = float3(0.2126, 0.7152, 0.0722);
-constant float WHITE_NITS = 203, PEAK = 1000 / WHITE_NITS, SCREEN = 1.961;
+constant float WHITE_NITS = 203, PEAK = PEAK_NITS / WHITE_NITS, SCREEN = 1.961;
 constant float3x3 TO_2020 = float3x3(float3(0.627404, 0.069097, 0.016391), float3(0.329283, 0.919540, 0.088013), float3(0.043313, 0.011362, 0.895595));
 constant float3x3 FROM_2020 = float3x3(float3(1.660491, -0.124550, -0.018151), float3(-0.587641, 1.132900, -0.100579), float3(-0.072850, -0.008349, 1.118730));
 static float most(float3 c) { return max(c.r, max(c.g, c.b)); }
 static float3 beyond(float3 lamp) {
     float3 plain = pow(encode(curve(lamp)), SCREEN);
     float over = max(0.0, dot(lamp, LUMA) - 0.2), y = max(1e-5, dot(plain, LUMA));
-    float3 c = plain * (1 + 1.5 * pow(over, 1.6) / y);
-    float m = max(1e-5, most(TO_2020 * c)), held = m > 3 ? 3 + (PEAK - 3) * (1 - exp(-(m - 3) / (PEAK - 3))) : m;
+    float3 c = plain * (1 + 1.5 * pow(over, 1.6) * (1 + MORE * over * over) / y);
+    float m = max(1e-5, most(TO_2020 * c)), held = m > KNEE ? KNEE + (PEAK - KNEE) * BEND((m - KNEE) / (PEAK - KNEE)) : m;
     return max(c * (held / m) - plain, 0.0);
 }
 static float3 toPQ(float3 nits) { float3 p = pow(clamp(nits / 10000, 0.0, 1.0), 0.1593017578125); return pow((0.8359375 + 18.8515625 * p) / (1 + 18.6875 * p), 78.84375); }
@@ -400,7 +410,7 @@ fragment float4 finishHDR(float4 at [[position]], texture2d<float> wall [[textur
     uint2 id = uint2(at.xy); float luma, through;
     float3 c = composed(id, wall, bloom, under, over, f, luma, through);
     float3 light = pow(clamp(c, 0.0, 1.0), SCREEN) + more.read(id).rgb * pow(max(through, 0.0), SCREEN);
-    float3 v = toPQ(clamp(TO_2020 * light * WHITE_NITS, 0.0, 1000.0)), near = smoothstep(0.0, 1.0 / 255, luma);
+    float3 v = toPQ(clamp(TO_2020 * light * WHITE_NITS, 0.0, PEAK_NITS)), near = smoothstep(0.0, 1.0 / 255, luma);
     return float4(clamp(v + dither(id, f) * near / 1023, 0.0, 1.0), 1);
 }
 
