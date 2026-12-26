@@ -89,10 +89,18 @@ extension StreamClient {
     func continueQuickOpen() {
         guard var pending = quickOpening, !pending.dialled, !connected else { return }
         guard !QuickOpenPolicy.expired(pending, now: ProcessInfo.processInfo.systemUptime) else { quickOpening = nil; return }
-        guard let at = QuickOpenPolicy.row(macs.map { (macID: $0.savedID, remote: $0.route == .remote) }, macID: pending.macID) else { return }
+        // Pinned to its key or not at all, and not given up for a row that is not yet: `discoveryChanged` calls this again.
+        let rows = macs.map { row in
+            (macID: row.savedID, remote: row.route == .remote,
+             pinned: row.savedID == pending.macID && homeDecision(row, macID: pending.macID, tap: true) == .pinned)
+        }
+        guard let at = QuickOpenPolicy.row(rows, macID: pending.macID) else {
+            #if DEBUG
+            if rows.contains(where: { $0.macID == pending.macID }) { print("quick open: its Mac is listed, not yet as one to dial: waiting") }
+            #endif
+            return
+        }
         let row = macs[at]
-        // Pinned to its key or not at all. A row that would ask to pair, or say to update, is the person's to tap.
-        guard row.route == .remote || homeDecision(row, macID: pending.macID, tap: true) == .pinned else { quickOpening = nil; return }
         pending.dialled = true
         quickOpening = pending
         connect(to: row, quick: true)

@@ -86,9 +86,11 @@ for usable in [true, false] { for pairing in [true, false] { for connected in [t
     let want: P.Begin = !usable || pairing ? .nothing : !connected ? .connect : session == mac ? .here : .leaveFirst
     check(b == want, "begin usable \(usable) pairing \(pairing) connected \(connected) session \(session ?? "-"): \(b)")
 } } } }
-check(P.row([(other, false), (mac, true), (nil, false), (mac, false)], macID: mac) == 3, "a listed row before the Remote one")
-check(P.row([(other, false), (mac, true)], macID: mac) == 1, "the Remote row when it is the only one")
-check(P.row([(other, false), (nil, false)], macID: mac) == nil, "no row of another Mac's")
+check(P.row([(other, false, true), (mac, true, false), (nil, false, true), (mac, false, true)], macID: mac) == 3, "a listed row before the Remote one")
+check(P.row([(other, false, true), (mac, true, false)], macID: mac) == 1, "the Remote row when it is the only one")
+check(P.row([(other, false, true), (nil, false, true), (other, true, false)], macID: mac) == nil, "no row of another Mac's")
+check(P.row([(mac, false, false)], macID: mac) == nil, "a row listed before its Mac's record: waited for, not dialled")
+check(P.row([(mac, false, false), (mac, true, false)], macID: mac) == 1, "the Remote row beside one that cannot be dialled")
 
 // MARK: On the Mac
 func pend(_ t: Q.Target, _ change: (inout P.Pending) -> Void = { _ in }) -> P.Pending { var p = P.Pending(target: t, macID: mac, since: 100); change(&p); return p }

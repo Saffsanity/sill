@@ -21,8 +21,10 @@ link = body(wiring, "func quickOpen(link url: URL)")
 rule("QuickOpen.request(from: url, pass: QuickOpen.decode(data)?.pass) else" in link and link.count("quickOpen(request)") == 1,
      "a link counts only with the shelf's own pass")
 go = body(wiring, "func continueQuickOpen()")
-rule("guard row.route == .remote || homeDecision(row, macID: pending.macID, tap: true) == .pinned else { quickOpening = nil; return }" in go
+rule("pinned: row.savedID == pending.macID && homeDecision(row, macID: pending.macID, tap: true) == .pinned)" in go
      and wiring.count("connect(to:") == 1 and "dialSaved(" not in wiring and "dialRow(" not in wiring, "only a saved Mac's row is dialled, pinned to its key")
+rule(go.count("quickOpening = nil") == 1 and "expired(pending, now: ProcessInfo.processInfo.systemUptime) else { quickOpening = nil; return }" in go,
+     "a tap still on its way to its Mac is given up for its time alone, never for what a row reads meanwhile")
 begin = body(wiring, "func quickOpen(_ request:")
 rule("$0.revoked != true && $0.newKey != true && $0.fingerprintData != nil" in begin, "a Mac that must be paired again is not usable")
 for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "func bringToDesktop(window", "func launch(bundleID", "func connect(to mac: FoundMac",

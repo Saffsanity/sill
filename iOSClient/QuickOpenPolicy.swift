@@ -29,9 +29,12 @@ enum QuickOpenPolicy {
         return session == macID ? .here : .leaveFirst
     }
 
-    /// The Mac's row to dial: one a browser lists before the Remote one, which comes only once the network had its say.
-    static func row(_ rows: [(macID: String?, remote: Bool)], macID: String) -> Int? {
-        rows.firstIndex { $0.macID == macID && !$0.remote } ?? rows.firstIndex { $0.macID == macID }
+    /// The Mac's row to dial: one a browser lists before the Remote one, which comes only once the network had its say. A
+    /// listed row counts only once a tap on it would dial it pinned to the saved key (`pinned`). Until then it is waited for: a
+    /// browser can list a Mac a moment before that Mac's record, which says how its door speaks, and the row reads "Update
+    /// Sill" meanwhile. One that would ask to pair stays the person's to tap.
+    static func row(_ rows: [(macID: String?, remote: Bool, pinned: Bool)], macID: String) -> Int? {
+        rows.firstIndex { $0.macID == macID && !$0.remote && $0.pinned } ?? rows.firstIndex { $0.macID == macID && $0.remote }
     }
 
     // MARK: - On the Mac
