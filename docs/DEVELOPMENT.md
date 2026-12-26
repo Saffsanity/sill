@@ -2577,7 +2577,9 @@ Mac's row has Forget in its menu (touch and hold).
 
 ## Translations
 
-Both apps are in English and Japanese (ja), and follow the device's language
+Both apps are in English, Japanese (ja), Simplified and Traditional Chinese
+(zh-Hans, zh-Hant), German (de), French (fr), Spanish (es), Korean (ko) and Brazilian
+Portuguese (pt-BR), and follow the device's language
 (on the Mac, System Settings › General › Language & Region, or Sill alone
 under Applications). The English in the source is the key: a translation that
 is missing shows the English.
@@ -2590,12 +2592,15 @@ is missing shows the English.
   are whole sentences too. An `Int` interpolated into a localized string is
   formatted for the locale (7,455), so ports, sizes and codes go in as
   `String(n)`, and a `SillVersion` as `String(describing:)`.
-- One English word at two places that need different words in another language
-  ("Recording", the page in Settings and what is happening now) has a key of its
-  own at one of them: `String(localized: "Recording (Settings page)",
-  defaultValue: "Recording", comment: "…")`. The screen says the defaultValue, a
-  translator sees both the English and the comment, and
-  `Tests/checks/localization` holds the catalogs to it.
+- One English word at two places that need different words, or different forms, in
+  another language ("Home", a group of Macs and a controller's button; "Low", a
+  quality and a smoothing) has a key of its own at one of them:
+  `String(localized: "Home (controller button)", defaultValue: "Home", comment:
+  "…")`. The screen says the defaultValue, a translator sees both the English and
+  the comment, and `Tests/checks/localization` holds the catalogs to it. The same
+  goes for a noun put into a sentence: `ConnectionTest.Viewer.Inside` has "this
+  Mac" as who does it, to whom it is done, and after a preposition. Never compare
+  a word a person reads with an English literal: it is another word there.
 - What stays English: what a host sends on the wire for a device to show
   (`VirtualDesktopWords.note` and its parts, `virtualDesktopName`, the sound's
   notes), so a device and a Mac of different builds read each other as
@@ -2623,7 +2628,8 @@ You need a spreadsheet, not Xcode. German (`de`) as the example:
    each once. In another order, number them as they come in the English:
    `%2$@ … %1$@`. Use Apple's own words for macOS and iOS (Settings,
    Accessibility, Screen Recording), never translate "Sill", and keep it plain
-   and short. State is `translated` for what someone who speaks the language has
+   and short. An English word that comes twice has another Key and a Comment on
+   where it shows: give each the word that fits there. State is `translated` for what someone who speaks the language has
    read, `needs review` for a draft. A row left empty shows the English.
 3. `Scripts/strings.py import de de.csv` puts them into the catalogs, or says
    which rows have a placeholder wrong and changes nothing.
@@ -2631,7 +2637,9 @@ You need a spreadsheet, not Xcode. German (`de`) as the example:
 5. `Tests/checks/localization/run.sh`, then a pull request with the four
    catalogs, `Packaging/Info.plist` and the iOS project.
 
-`Scripts/strings.py missing ja` lists what a language still lacks. A language
+`Scripts/strings.py missing ja` lists what a language still lacks. A draft that no
+native speaker has read is `needs review`; docs/localization-glossary.md holds each
+language's words, and a reviewer follows it or corrects it there. A language
 whose nouns have more forms than one and many (Polish, Russian) needs its counts
 written as plural variations, in Xcode or in the catalog's JSON: the table leaves
 those out, and the check says when a form is missing. If you can't run the

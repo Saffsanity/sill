@@ -212,7 +212,7 @@ struct RemoteAccessPane: View {
         Section {
             LabeledContent("Paired devices") {
                 HStack(spacing: 8) {
-                    Text(status.paired.isEmpty ? String(localized: "None") : "\(status.paired.count)").monospacedDigit()
+                    Text(status.paired.isEmpty ? String(localized: "None (paired devices)", defaultValue: "None", comment: "Beside Paired devices, where a number stands otherwise") : "\(status.paired.count)").monospacedDigit()
                     Button("Show Devices…") { actions.showDevices() }
                 }
             }

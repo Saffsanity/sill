@@ -287,7 +287,7 @@ enum StatusText {
         for a in r.addresses where a.kind == MacAddress.vpn && !ways.contains(a.via) { ways.append(a.via) }
         if r.internetAccess { ways.append(String(localized: "the internet")) }
         guard let last = ways.last else { return String(localized: "On · no VPN on this Mac") }
-        let first = ways.dropLast().joined(separator: String(localized: ", ", comment: "Between the items of a list but the last two"))
+        let first = ways.dropLast().joined(separator: String(localized: "ListSeparator", defaultValue: ", ", comment: "Between the items of a list but the last two"))
         let list = ways.count == 1 ? last : String(localized: "\(first) and \(last)", comment: "The last two items of a list")
         return String(localized: "On · \(list)")
     }
@@ -323,11 +323,12 @@ enum StatusText {
             let who = count == 1 ? (shortName(s.devices[0]) ?? String(localized: "a Device")) : String(localized: "\(count) Devices")
             // The off-console view (docs/off-console-plan.md): what the devices see is not this Mac's screen.
             if s.stream != nil { return (String(localized: "Streaming to \(who)"), s.offConsoleView ? offConsoleViewSubtitle : nil) }
-            let connected = count == 1 ? (shortName(s.devices[0]) ?? String(localized: "Device")) : String(localized: "\(count) Devices")
+            let connected = count == 1 ? String(localized: "\(shortName(s.devices[0]) ?? String(localized: "Device")) Connected")
+                : String(localized: "Devices Connected (two or more)", defaultValue: "\(count) Devices Connected", comment: "The menu’s first line while two or more are connected")
             // A device recording says so instead of "Pick a window…" (`present` puts it first); a capture macOS
             // stopped (CaptureRestart): what Sill does about it, else the usual ask.
             let pick = recordingSubtitle(s) == nil ? String(localized: "Pick a window on the device to start streaming.") : nil
-            return (String(localized: "\(connected) Connected"), s.offConsoleView ? offConsoleViewSubtitle : s.captureNote ?? pick)
+            return (connected, s.offConsoleView ? offConsoleViewSubtitle : s.captureNote ?? pick)
         }
         if case .advertising(let name) = s.network {
             return (String(localized: "Waiting for a Device"), String(localized: "Open Sill on your iPhone or iPad. This Mac appears as “\(name)”."))
@@ -517,7 +518,7 @@ enum StatusText {
         case .wired: return String(localized: "Wired")
         case .ethernet: return String(localized: "Ethernet")
         case .wifi: return String(localized: "Wi\u{2011}Fi")
-        case .direct: return String(localized: "Direct")
+        case .direct: return String(localized: "Direct", comment: "How a device reaches the Mac: a direct connection")
         }
     }
 
@@ -529,7 +530,7 @@ enum StatusText {
     /// screens" off; why it cannot be made; "On iPad mini: 1218 × 800, 60 Hz" while a device shows it; else how to reach it.
     private static func virtualDesktopNote(_ s: HostStatusSnapshot, on: Bool) -> String {
         let d = s.sillDisplay.flatMap { $0.virtualDesktop ? $0 : nil }
-        return VirtualDesktopWords.menuSubtitle(on: on, note: s.virtualDesktop.note, shownOn: s.virtualDesktop.shown ? (d?.device ?? String(localized: "a device")) : nil,
+        return VirtualDesktopWords.menuSubtitle(on: on, note: s.virtualDesktop.note, shownOn: s.virtualDesktop.shown ? (d?.device ?? String(localized: "a device (on it)", defaultValue: "a device", comment: "After “On”: “On a device: 1218 × 800, 60 Hz”")) : nil,
                                                 size: d.map { ($0.widthPt, $0.heightPt) }, hz: d?.hz)
     }
 

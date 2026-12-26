@@ -47,7 +47,8 @@ enum AppSort: String, CaseIterable {
 
 enum AppsList {
     enum Copy {
-        static let open = String(localized: "Open now"), favorites = String(localized: "Favorites"), all = String(localized: "All apps")
+        static let open = String(localized: "Open now", comment: "A heading: the apps that are open on the Mac at the moment, not a command")
+        static let favorites = String(localized: "Favorites"), all = String(localized: "All apps")
         static let button = String(localized: "Sort and Favorites")
         static let sortTitle = String(localized: "Sort All Apps By")
         static let show = String(localized: "Show Favorites"), edit = String(localized: "Edit Favorites"), done = String(localized: "Done")

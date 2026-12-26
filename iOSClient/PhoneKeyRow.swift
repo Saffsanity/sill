@@ -317,7 +317,7 @@ enum PhoneKeyRow {
             switch toggle {
             case .microphone: return String(localized: "Mic")
             case .camera: return String(localized: "Camera")
-            case .flip: return String(localized: "Flip")
+            case .flip: return String(localized: "Flip", comment: "Switches between the front and the back camera; it doesn’t mirror the picture")
             }
         }
         /// VoiceOver's hint on Flip while it is grey, after iOS's own "dimmed".

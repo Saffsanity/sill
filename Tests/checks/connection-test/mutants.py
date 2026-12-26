@@ -65,7 +65,8 @@ MUTANTS = [
     ("more lost than sent", R, " && (0...sent).contains(lost)", ""),
     ("the copy with the screen's names", W, "let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model))", "let v = Viewer.device(Viewer.kind(ofModel: clean.device.model), mac: \"Mac mini\")"),
     # The words.
-    ("a skipped part looks judged", W, "case nil: return skipped\n            }\n        }\n\n        public static func part", "case nil: return \"Good\"\n            }\n        }\n\n        public static func part"),
+    ("a skipped part looks judged", W, "case (nil, _): return skipped", "case (nil, _): return \"Good\""),
+    ("a part's word taken for another's verdict", W, "case (.poor?, .picture?): return String(localized: \"Poor (the picture)\", defaultValue: \"Poor\"", "case (.poor?, .picture?): return String(localized: \"Poor (the picture)\", defaultValue: \"Fair\""),
     ("the reason left out", W, "return because(why, v).dropLast() + \", so \\(what).\"", "return nil"),
     # What a line of advice needs (Noah's first runs, 2026-12-24).
     ("round trips that jump are fine", R, "away ? judge(t.most, 90, 180) : judge(t.most, 25, 60), ", ""),
@@ -83,10 +84,10 @@ MUTANTS = [
     ("a setting on already advised", W, "r.picture.standard == true ? nil : ", ""),
     ("Prioritize Encoding Speed on already advised", W, "r.picture.prioritized == true ? nil : ", ""),
     ("a setting blamed for a busy Mac", W, "e > 1000 / Double(max(fps, 1)) {", "e > 0, fps > 0 {"),
-    ("the Mac's Low Power Mode at any rate", W, "case .way:\n", "case .way, .device where r.mac?.lowPower == true: add(\"Turn off Low Power Mode on \\(v.macInside).\")\n                case .way:\n"),
+    ("the Mac's Low Power Mode at any rate", W, "case .way:\n", "case .way, .device where r.mac?.lowPower == true: add(\"Turn off Low Power Mode on \\(v.macInside.after).\")\n                case .way:\n"),
     ("a lower Quality never for lost frames", W, "if (speedJudged(r) ?? .good) > .good, let why", "if share > LimitsOfFit.most, let why"),
     ("the router for a cable's trouble", W, ": cable ? String(localized: \"Unplug the USB cable and plug it in again.\")", ""),
-    ("a device on Ethernet moved", W, "case Link.ethernet.rawValue: add(String(localized: \"Check \\(v.deviceInside)’s network cable, and restart the router.\"))\n", ""),
+    ("a device on Ethernet moved", W, "case Link.ethernet.rawValue: add(String(localized: \"Check \\(v.deviceInside.after)’s network cable, and restart the router.\"))\n", ""),
     # The steady seconds.
     ("the first seconds judged", R, "$0.at - 1 >= Limits.settle", "$0.at >= 1"),
     ("settled after one second", R, "static let settle = 3.0", "static let settle = 1.0"),

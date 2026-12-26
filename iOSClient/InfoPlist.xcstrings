@@ -4,10 +4,58 @@
     "NSCameraUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill scannt den Code auf deinem Mac, um damit zu koppeln. Ist „Kamera teilen“ an, können Apps auf deinem Mac diese Kamera über Sill verwenden."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill scans the code on your Mac to pair with it. With Share Camera on, apps on your Mac can use this camera through Sill."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill escanea el código de tu Mac para enlazarse con él. Con “Compartir cámara” activado, las apps de tu Mac pueden usar esta cámara mediante Sill."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill scanne le code sur votre Mac pour se jumeler avec lui. Si « Partager la caméra » est activé, les apps de votre Mac peuvent utiliser cet appareil photo via Sill."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは、Macに表示されたコードをスキャンしてペアリングします。「カメラを共有」がオンのときは、MacのAppがSillを通じてこのカメラを使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 Mac의 코드를 스캔하여 페어링합니다. ‘카메라 공유’가 켜져 있으면 Mac의 앱이 Sill을 통해 이 카메라를 사용할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill escaneia o código no seu Mac para emparelhar com ele. Com “Compartilhar Câmera” ativado, os apps do seu Mac podem usar esta câmera pelo Sill."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会扫描你 Mac 上的配对码以与它配对。打开“共享相机”后，你 Mac 上的 App 可以通过 Sill 使用这个相机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 需要使用相機掃描你 Mac 上的配對碼，以便與它配對。開啟「共享相機」後，你 Mac 上的 App 可以透過 Sill 使用這個相機。"
           }
         }
       }
@@ -15,10 +63,58 @@
     "NSFaceIDUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Entsperrt deinen Mac von diesem Gerät aus, indem es nach Face ID sein gesichertes Passwort eingibt."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unlocks your Mac from this device by typing its saved password after Face ID."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desbloquea tu Mac desde este dispositivo escribiendo su contraseña guardada tras Face ID."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Déverrouille votre Mac depuis cet appareil en saisissant son mot de passe enregistré après Face ID."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Face IDのあとに、保存したパスワードを入力して、このデバイスからMacのロックを解除します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Face ID 인증 후 저장된 암호를 입력하여 이 기기에서 Mac을 잠금 해제합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desbloqueia o seu Mac a partir deste dispositivo, digitando a senha salva depois do Face ID."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通过面容 ID 验证后，输入已保存的密码，从这台设备解锁你的 Mac。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "透過 Face ID 驗證後，輸入已儲存的密碼，從這台裝置解鎖你的 Mac。"
           }
         }
       }
@@ -26,10 +122,28 @@
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Findet deinen Mac im lokalen Netzwerk."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Finds your Mac on the local network."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Busca tu Mac en la red local."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trouve votre Mac sur le réseau local."
           }
         },
         "ja" : {
@@ -37,16 +151,88 @@
             "state" : "translated",
             "value" : "ローカルネットワーク上のMacを探します。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "로컬 네트워크에서 Mac을 찾습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Encontra o seu Mac na rede local."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于在本地网络中查找你的 Mac。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尋找區域網路中的 Mac。"
+          }
         }
       }
     },
     "NSMicrophoneUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill sendet, was dein Mikrofon hört, an deinen Mac, solange in den Einstellungen von Sill „Mikrofon teilen“ an ist, damit Apps dort es als Mikrofon verwenden können."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill sends what your microphone hears to your Mac while Share Microphone is on in Sill’s settings, so apps there can use it as a microphone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill envía a tu Mac lo que oye tu micrófono mientras “Compartir micrófono” esté activado en los ajustes de Sill, para que las apps de allí puedan usarlo como micrófono."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill envoie ce que votre micro entend à votre Mac tant que « Partager le micro » est activé dans les réglages de Sill, pour que les apps du Mac puissent l’utiliser comme micro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillの設定で「マイクを共有」がオンのあいだ、Sillはマイクの音をMacに送り、MacのAppがマイクとして使えるようにします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 설정에서 ‘마이크 공유’가 켜져 있는 동안 Sill이 마이크에 들리는 소리를 Mac으로 보내 Mac의 앱이 마이크로 사용할 수 있게 합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill envia o que o seu microfone ouve para o seu Mac enquanto “Compartilhar Microfone” estiver ativado nos ajustes do Sill, para que os apps de lá possam usá-lo como microfone."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Sill 的设置中打开“共享麦克风”期间，Sill 会把麦克风听到的声音发送到你的 Mac，让那里的 App 可以把它当作麦克风使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Sill 的設定中開啟「共享麥克風」期間，Sill 會把麥克風聽到的聲音傳送到你的 Mac，讓那裡的 App 可以把它當作麥克風使用。"
           }
         }
       }
@@ -54,16 +240,58 @@
     "NSPhotoLibraryAddUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill sichert Fotos und Videos von deinem Mac in deiner Mediathek."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill saves photos and videos from your Mac to your library."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill guarda en tu fototeca las fotos y los vídeos de tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill enregistre les photos et vidéos de votre Mac dans votre photothèque."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sillは、Macからの写真とビデオをライブラリに保存します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 Mac에서 온 사진과 비디오를 보관함에 저장합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill salva fotos e vídeos do seu Mac na sua fototeca."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会将来自你 Mac 的照片和视频存储到你的图库。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 會將來自你 Mac 的照片和影片儲存到你的圖庫。"
           }
         }
       }

@@ -648,6 +648,13 @@
 				en,
 				Base,
 				ja,
+				"zh-Hans",
+				"zh-Hant",
+				de,
+				fr,
+				es,
+				ko,
+				"pt-BR",
 			);
 			mainGroup = A1000001000000000000C001;
 			packageReferences = (

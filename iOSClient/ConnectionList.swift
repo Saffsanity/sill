@@ -13,7 +13,7 @@ enum ConnectionList {
 
     static let styleKey = "Sill.connectionStyle"
     static let groupsKey = "Sill.macGroups"
-    static let presetGroups = [String(localized: "Home"), String(localized: "Work"), String(localized: "Personal")]
+    static let presetGroups = ["Home", "Work", "Personal"]
     /// The section of the Macs with no group, once any Mac has one. Never a group's own name: a group
     /// called Other would be a second section of that title.
     static let otherTitle = String(localized: "Other")
@@ -21,7 +21,7 @@ enum ConnectionList {
     /// the person typed as typed. The names themselves stay English: they are stored and compared.
     static func displayName(_ group: String) -> String {
         switch group {
-        case "Home": String(localized: "Home")
+        case "Home": String(localized: "Home", comment: "A group of saved Macs: those at home")
         case "Work": String(localized: "Work")
         case "Personal": String(localized: "Personal")
         case otherTitle: String(localized: "Other")

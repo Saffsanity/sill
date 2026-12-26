@@ -333,7 +333,11 @@ enum SettingsMenus {
     static func summary(_ page: Page, _ h: Here, device: String) -> String { line(summaryItems(page, h, device: device)) }
 
     /// Some of it as a line: between commas, the first word a capital.
-    static func line(_ items: [String]) -> String { capitalized(items.joined(separator: ", ")) }
+    static func line(_ items: [String]) -> String { capitalized(items.joined(separator: listSeparator)) }
+
+    private static var listSeparator: String {
+        String(localized: "ListSeparator", defaultValue: ", ", comment: "Between the items of a list but the last two")
+    }
 
     /// What a menu's page holds here, in its order. New words for people (Noah reads them in the pull request).
     static func summaryItems(_ page: Page, _ h: Here, device: String) -> [String] {
@@ -344,7 +348,7 @@ enum SettingsMenus {
             add(String(localized: "Virtual Display"), h.macSettings)
             add(String(localized: "Virtual Desktop"), h.macSettings && h.virtualDesktop)
             add(String(localized: "encoding speed"), h.macSettings)
-            add("smoothing")
+            add(String(localized: "smoothing (the picture)", defaultValue: "smoothing", comment: "In the line under Picture and Display: Picture Smoothing"))
             add(String(localized: "Even Motion"), h.fastScreen)
             add(String(localized: "Larger Picture"), h.largerPicture)
             add(String(localized: "full screen"), h.fullScreen)
@@ -363,9 +367,9 @@ enum SettingsMenus {
             add(String(localized: "Touch Mode"), h.touchMode)
             add(String(localized: "Trackpad Speed"))
             add(String(localized: "Hold, Then Drag"))
-            add("scrolling")
-            add("gestures")
-            add("pinch")
+            add(String(localized: "scrolling", comment: "In the line under Touch and Trackpad: Reverse Scrolling"))
+            add(String(localized: "gestures", comment: "In the line under Touch and Trackpad: Three-Finger Gestures"))
+            add(String(localized: "pinch", comment: "In the line under Touch and Trackpad: what Pinch does"))
         case .keyboard:
             add(String(localized: "text fields"))
             add(String(localized: "the clipboard"), h.clipboard)
@@ -381,7 +385,7 @@ enum SettingsMenus {
         case .pencil:
             add(String(localized: "pressure and tilt"), h.iPad)
             add(String(localized: "Ignore Fingers"), h.iPad && h.pencilRowsUnder)
-            add("smoothing", h.iPad && h.pencilRowsUnder)
+            add(String(localized: "smoothing (Apple Pencil’s lines)", defaultValue: "smoothing", comment: "In the line under Apple Pencil: Smooth Pencil Lines"), h.iPad && h.pencilRowsUnder)
         case .files:
             switch (h.sendFiles, h.getFiles) {
             case (true, true): add(String(localized: "send and get files and photos"))
