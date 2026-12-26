@@ -433,12 +433,51 @@ check(TouchFrame(touches: stroke.fingers).checked() != nil, "and the Mac takes t
 _ = stroke.left(4, cancelled: false)
 check(stroke.landed(11, at: (0.1, 0.1))?.map(\.id) == Array(1...10), "a number left is used again when it is the only one")
 
+// A Debug build's line about a touch, and why one is not native: the two agree with `begins`.
+for mode in [TouchMode.direct, .trackpad, .native] { for mac in [nil, 0, 1, 2] {
+    check((NativeTouchStroke.whyNot(mode: mode, mac: mac) == nil) == NativeTouchStroke.begins(mode: mode, mac: mac), "why not, \(mode) \(String(describing: mac))")
+} }
+check(NativeTouchStroke.whyNot(mode: .native, mac: 1) == "the Mac's touchscreen is not there yet" && NativeTouchStroke.whyNot(mode: .native, mac: 0) == "the Mac says not now"
+      && NativeTouchStroke.whyNot(mode: .native, mac: nil) == "this Mac has no Native Touch" && NativeTouchStroke.whyNot(mode: .direct, mac: 2) == "Touch Mode is Direct Touch", "each its own reason")
+check(NativeTouchStroke.line(whyNot: nil, at: (0.42, 0.31), cancelled: false, seconds: 0.083, keyboard: true, top: -230)
+      == "picture: a touch native at 0.42,0.31, lifted after 83 ms; keyboard up, picture's top at -230", "a tap's line")
+check(NativeTouchStroke.line(whyNot: "the Mac says not now", at: nil, cancelled: true, seconds: 1, keyboard: false, top: 0)
+      == "picture: a touch not native (the Mac says not now) off the picture, CANCELLED by iOS after 1000 ms; keyboard down, picture's top at 0", "a cancelled one's")
+
 // The two together: a stroke through a move of the network ends clean on the Mac whatever is lost of its moves.
 s = ready(); stroke = NativeTouchStroke()
 _ = s.took(stroke.landed(1, at: (0.2, 0.2))!, from: A, in: full, at: 1)
 _ = stroke.moved([1: (0.4, 0.4)])           // lost
 e = s.took(stroke.left(1, cancelled: false)!, from: A, in: full, at: 1.2)
 check(reports(e) == [[R(id: 1, x: 0.4, y: 0.4, state: .lifted)]] && s.down.isEmpty, "a move lost: lifted where it was")
+
+// MARK: A touch the device cancelled, and the log's counts
+
+func cancelled(_ e: [E]) -> Int { e.filter { if case .cancelled(A) = $0 { return true }; return false }.count }
+s = ready()
+_ = s.took([F(id: 1, x: 0.5, y: 0.5)], from: A, in: full, at: 1)
+e = s.took([F(id: 1, x: 0.5, y: 0.5, end: F.cancel)], from: A, in: full, at: 1.1)
+check(cancelled(e) == 1 && reports(e).count == 2, "a touch its device cancelled is said once, after its two reports")
+_ = s.took([F(id: 2, x: 0.5, y: 0.5)], from: A, in: full, at: 2)
+check(cancelled(s.took([F(id: 2, x: 0.5, y: 0.5, end: F.up)], from: A, in: full, at: 2.1)) == 0, "a tap is not one, nor is the next after a cancel")
+_ = s.took([F(id: 3, x: 0.5, y: 0.5), F(id: 4, x: 0.6, y: 0.5)], from: A, in: full, at: 3)
+check(cancelled(s.took([F(id: 3, x: 0.5, y: 0.5, end: F.up), F(id: 4, x: 0.6, y: 0.5)], from: A, in: full, at: 3.1)) == 0
+      && cancelled(s.took([F(id: 4, x: 0.6, y: 0.5, end: F.cancel)], from: A, in: full, at: 3.2)) == 0, "one of two lifted: not all of it")
+_ = s.took([F(id: 5, x: 0.5, y: 0.5), F(id: 6, x: 0.6, y: 0.5)], from: A, in: full, at: 4)
+check(cancelled(s.took([F(id: 5, x: 0.5, y: 0.5, end: F.cancel), F(id: 6, x: 0.6, y: 0.5)], from: A, in: full, at: 4.1)) == 0
+      && cancelled(s.took([F(id: 6, x: 0.6, y: 0.5, end: F.cancel)], from: A, in: full, at: 4.2)) == 1, "both, one after the other: said at the last")
+_ = s.took([F(id: 7, x: 0.5, y: 0.5)], from: A, in: full, at: 5)
+check(cancelled(s.took([], from: A, in: full, at: 5.1)) == 0, "a finger no longer named is not the device's cancel")
+_ = s.took([F(id: 8, x: 0.5, y: 0.5)], from: A, in: full, at: 6)
+check(cancelled(s.sourceChanged()) == 0 && cancelled(s.took([F(id: 8, x: 0.5, y: 0.5, end: F.cancel)], from: A, in: full, at: 6.1)) == 0, "nor is what the Mac took back")
+check(cancelled(s.took([F(id: 9, x: 0.5, y: 0.5, end: F.cancel)], from: A, in: full, at: 7)) == 0, "nor one that never was on the touchscreen")
+
+var tally = NativeTouchTally()
+func counts(_ r: [R]) -> [Int] { let n = tally.took(r); return [n.landed, n.lifted, n.cancelled] }
+check(counts([R(id: 1, x: 0, y: 0)]) == [1, 0, 0] && counts([R(id: 1, x: 0.1, y: 0), R(id: 2, x: 0, y: 0)]) == [1, 0, 0], "each finger lands once")
+check(counts([R(id: 1, x: 0.1, y: 0, state: .lifted), R(id: 2, x: 0, y: 0)]) == [0, 1, 0], "one lifts")
+check(counts([R(id: 2, x: 0, y: 0, state: .cancelled)]) == [0, 0, 1] && counts([R(id: 2, x: 0, y: 0, state: .lifted)]) == [0, 0, 0], "a cancel is no lift")
+check(counts([R(id: 2, x: 0, y: 0)]) == [1, 0, 0], "and its number lands again")
 
 // MARK: Touch Mode
 

@@ -181,6 +181,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private var strokeIsNative = false
     /// While a finger is down: they go again, still or not (NativeTouch.repeats), so a Mac that hears nothing lifts them.
     private var nativeRepeat: Timer?
+    #if DEBUG
+    /// The touch under way, for its line (`noteTouch`).
+    private var touchNote: (why: String?, at: (x: Double, y: Double)?, began: TimeInterval, lifted: Bool)?
+    #endif
     private var penStrokes = PenStrokes()
     /// Smooth Pencil Lines' filter for the stroke under way (PenSmoothing), nil while it is off or between
     /// strokes.
@@ -521,6 +525,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// takes it (PinchRouting, read as the stroke's first finger lands), a pinch is the Mac's instead, by
     /// the same rule: its steps go out as the Mac's pinch and turn (`sendMacSteps`), and nothing zooms.
     private func zoomTouch(_ touch: StrokeObserver.Touch) {
+        #if DEBUG
+        defer { noteTouch(touch) }
+        #endif
         if nativeTouch(touch) { return }
         var z = zoom
         var changed = false
@@ -575,6 +582,26 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         return true
     }
+
+    #if DEBUG
+    /// One line for each touch on the picture, once its last finger has left (NativeTouchStroke.line). A palm beside the
+    /// Pencil says so. After `nativeTouch`, which has settled whether the stroke is one of Native Touch.
+    private func noteTouch(_ touch: StrokeObserver.Touch) {
+        switch touch {
+        case .down(_, let point):
+            guard strokeTouches.count == 1 else { return }
+            let why = strokeIsNative ? nil : native.whyNot() ?? "the Pencil's tip is on the glass"
+            touchNote = (why, normalized(point, clamped: false), ProcessInfo.processInfo.systemUptime, false)
+        case .moved: return
+        case .up: touchNote?.lifted = true
+        case .cancelled: break
+        }
+        guard strokeTouches.isEmpty, let n = touchNote else { return }
+        touchNote = nil
+        print(NativeTouchStroke.line(whyNot: n.why, at: n.at, cancelled: !n.lifted, seconds: ProcessInfo.processInfo.systemUptime - n.began,
+                                     keyboard: KeyboardFrameMonitor.shared.frame != nil, top: Double(convert(CGPoint.zero, to: nil).y)))
+    }
+    #endif
 
     /// What a stroke's pinch is for, as its first finger lands: the picture's zoom, or under Zoom on ‹Mac› for a
     /// Mac that takes it, the Mac's own pinch, and its turn with Rotate on ‹Mac› (PinchRouting).

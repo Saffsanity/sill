@@ -5472,6 +5472,7 @@ final class StreamClient: ObservableObject {
 
     var nativeTouchLink: NativeTouchLink {
         NativeTouchLink(begins: { [weak self] in self?.nativeTouchActs ?? false },
+                        whyNot: { [weak self] in self.flatMap { NativeTouchStroke.whyNot(mode: $0.touchModeNow, mac: $0.hostNativeTouch) } },
                         send: { [weak self] in self?.sendTouches($0, latest: $1) })
     }
 
