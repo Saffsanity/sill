@@ -391,7 +391,8 @@ on the cable, and the simulator's `-SillCableTest 1` for the device's side
 which SILL_TEST_LOOPBACK's 127.0.0.1 alone is not); `SILL_TEST_LOCKED=1` makes
 this session's screen locked for the run, and `SILL_TEST_LOCKED_FILE=<path>`
 read at each look (once a second while a device is connected): `1` the screen
-locked, `2` off console (another user), anything else nothing, so `echo 1 > $F`,
+locked, `2` off console (another user), `3` macOS not answering whether it is locked
+(with `SILL_TEST_LOCK_IGNORE_MAC`), anything else nothing, so `echo 1 > $F`,
 `echo 2 > $F` and `echo 0 > $F` lock, switch and unlock a running test host
 (docs/locked-mac-plan.md: a black placeholder, no windows, apps, menus, gestures,
 sound, clipboard, pointer or cursor shape, input only from a paired session at a

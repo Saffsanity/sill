@@ -139,7 +139,9 @@ device keeps working with Macs from the first public build on, or each says why
   as the same answer, which changes nothing, and keeps its own 5 s clock; a device of 2 says "still locked" only on
   the host's word. An older
   device never sends 51; an older host never says `unlockTyping`, so no device sends it 51, and one that came anyway
-  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off.
+  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off. A locked list also leaves
+  `unlockTyping` out while no witness of the host's says the screen is locked (`LockPolicy.lockSeen`), and says it again
+  in a new list once one does: every device reads a missing one as no Unlock to offer, so nothing new is on the wire.
 - Kind 56 (DictatedBreaks.swift's `DictatedBreak`, Dictated Line Breaks across a chat box's lines), once
   a public build carries it: a device sends it only to a host whose window list says `dictatedBreaks` 1 or
   more, and a host sends it only in answer to one. `{"ask":n}` follows the kind 8 ⇧Return of a dictated

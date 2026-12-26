@@ -2162,7 +2162,7 @@ struct HostSettingsPanel: View {
                 Footnote(text: why)
             } else {
                 Footnote(text: UnlockPolicy.Copy.footnote(mac: mac, method: availability.method ?? .faceID, device: device))
-                if !UnlockPolicy.hostTypes(client.hostUnlockTyping) {
+                if UnlockPolicy.saysTurnOn(unlockTyping: client.hostUnlockTyping, screenLocked: client.lockWhy == .screenLocked) {
                     Footnote(text: UnlockPolicy.Copy.turnOnMac(mac: mac), top: 0)
                 }
             }

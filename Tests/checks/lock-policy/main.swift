@@ -570,6 +570,51 @@ struct OlderReader: Decodable { var macName: String; var windows: [WindowInfo]; 
 check(Wire.decode(OlderReader.self, from: Wire.encode(P.list(full, reading: .offConsole))).map { $0.windows.isEmpty && $0.clipboard == nil } == true,
       "an older device reads a locked list (it skips both keys) and sees no windows")
 
+// The Unlock a device offers (Noah, 2026-12-26: "the Touch ID button will come up ... no password field showed up"): on a
+// locked list only when a witness says the screen is locked, never when macOS merely did not answer, nor in the settle.
+var unlockable = full
+unlockable.unlockTyping = 2
+check(sortedJSON(P.list(unlockable, reading: .unlocked, lockSeen: false)) == sortedJSON(unlockable), "unlocked: the list as it is, its unlockTyping too (Settings' row reads it)")
+check(P.list(unlockable, reading: .screenLocked, lockSeen: true).unlockTyping == 2 && P.list(unlockable, reading: .screenLocked).unlockTyping == 2,
+      "a lock a witness says: Unlock offered")
+var unseen = P.list(unlockable, reading: .screenLocked, lockSeen: false)
+check(unseen.unlockTyping == nil && !json(unseen).contains("unlockTyping"), "a lock nothing says: no Unlock (unlockTyping left out)")
+unseen.unlockTyping = 2
+check(sortedJSON(unseen) == sortedJSON(P.list(unlockable, reading: .screenLocked)), "a lock nothing says: every other word of the list a lock's, nothing more let out")
+check(P.list(unlockable, reading: .offConsole, lockSeen: false).unlockTyping == 2, "off console: as it was (a device offers nothing there)")
+// Every combination of the witnesses: seen only at a locked screen, and at every one but the unanswered read alone; an
+// unanswered read stays a lock in all that is withheld and refused.
+for c in consoles { for s in screens { for d in sessions { for n in [nil, P.Note.screenLocked] { for t in [nil, .unlocked, .screenLocked, .offConsole] as [Reading?] {
+    var w = P.Witnesses()
+    w.console = c; w.screen = s; w.session = d; w.screenNote = n; w.test = t
+    let alone = c == .thisUser && s == .unlocked && d == .unanswered && n == nil && (t == nil || t == .unlocked)
+    check(P.lockSeen(w) == (P.reading(w) == .screenLocked && !alone), "lockSeen: console \(c) screen \(s) session \(d) note \(n != nil) test \(String(describing: t))")
+    if alone { check(P.reading(w) == .screenLocked, "an unanswered read alone is still a lock") }
+} } } } }
+do {    // The spell as Noah's log has it nine times: unlocked; no answer in 0.5 s; the answer; the settle; unlocked.
+    var r = P.Reader()
+    r.console(.thisUser); r.screen(.unlocked); r.session(.unlocked, startedAt: 0)
+    _ = r.look(at: 0)
+    r.session(.unanswered, startedAt: 1)
+    check(r.look(at: 1.5) == P.Change(from: .unlocked, to: .screenLocked) && !P.lockSeen(r.witnesses), "no answer: locked at once, and no Unlock")
+    r.session(.unlocked, startedAt: 1)
+    check(r.look(at: 3) == nil && r.gate == .screenLocked && !P.lockSeen(r.witnesses), "the answer: still locked for the settle, and no Unlock")
+    r.session(.unlocked, startedAt: 5)
+    check(r.look(at: 5.1) == P.Change(from: .screenLocked, to: .unlocked), "then unlocked")
+    // A real lock begun while macOS does not answer: Unlock the moment a witness says so, with no change of the reading.
+    r.session(.unanswered, startedAt: 6); _ = r.look(at: 6.5)
+    r.screen(.locked)
+    check(r.look(at: 7) == nil && r.gate == .screenLocked && P.lockSeen(r.witnesses), "then a real lock: the reading as it was, Unlock offered")
+    r.screen(.unlocked); r.session(.screenLocked, startedAt: 8); _ = r.look(at: 8)
+    check(P.lockSeen(r.witnesses), "the session dictionary alone saying locked is a witness")
+}
+do {
+    let g = LockGate(.unlocked)
+    check(g.lockSeen && g.setLockSeen(false) && !g.setLockSeen(false) && !g.lockSeen, "the gate: lockSeen, and whether it changed")
+    g.set(.screenLocked)
+    check(g.locked && g.withholds(.thumbnail) && g.allowed == P.allowed(.screenLocked), "the gate: a lock nothing says withholds as any does")
+}
+
 // MARK: - The placeholder
 
 check(P.placeholderSize(display: nil) == (1280, 800), "no display (a test host): 1280×800")
@@ -660,6 +705,9 @@ check(notes?.count == 3 && notes?[0].at == 3 && notes?[0].name == "com.apple.scr
       && notes?[2].name == "NSWorkspaceSessionDidResignActiveNotification", "SILL_TEST_LOCK_NOTE: times and names")
 check(P.testNotes("3") == nil && P.testNotes("x screenIsLocked") == nil && P.testNotes("3 screenIsDim") == nil && P.testNotes("-1 screenIsLocked") == nil
       && P.testNotes("") == nil && P.testNotes(nil) == nil, "a part that does not parse: none")
+
+check(P.fileUnanswered("3") && P.fileUnanswered(" 3\n") && !P.fileUnanswered("1") && !P.fileUnanswered("0") && !P.fileUnanswered("33") && !P.fileUnanswered(nil),
+      "the file: 3 is a session dictionary that does not answer")
 
 // MARK: - The lines
 

@@ -695,6 +695,8 @@ package final class StreamCoordinator {
     /// The last window list built was a locked one (`listMessage`): an unlock `lockChanged` missed (its
     /// changes coalesced) still sends the devices the unlocked one.
     private var lockedListSent = false
+    /// Whether that list was built with a witness saying the lock (`LockGate.lockSeen`): only then does it offer Unlock.
+    private var lockSeenSent = true
     /// The Mac's battery as every window list says it (`WindowList.macBattery`): nil until the first reading, and
     /// under SILL_TEST_BATTERY's "unknown". MacBatteryWatch reads it, and a change sends the list again.
     private var macBattery: MacBattery?
@@ -1099,6 +1101,8 @@ package final class StreamCoordinator {
         SessionLock.shared.onUnlocking = { [weak self] in Task { @MainActor in self?.darken.unlockingChanged() } }
         // And each settled unlock, at the Mac or from a device, told to the lock (Not if you unlocked it here meanwhile).
         darken.onUnlockedHere = { [weak self] here in self?.privacy.unlocked(here: here) }
+        // The Unlock a device offers, once a witness says the lock is one (LockPolicy.lockSeen), or no longer.
+        SessionLock.shared.onLockSeen = { [weak self] in Task { @MainActor in self?.lockSeenChanged() } }
         SessionLock.shared.start(testHost: server.isTestHost)
         // The Mac's battery for the iPhone Duo's Mac Battery style: in every list, and the list sent again on a change.
         batteryWatch = MacBatteryWatch(testHost: server.isTestHost, environment: ProcessInfo.processInfo.environment) { [weak self] word in
@@ -3266,6 +3270,14 @@ package final class StreamCoordinator {
         } else if was != nil || catalog.clientCount > 0 {
             await afterUnlock()
         }
+    }
+
+    /// The gate's `lockSeen` changed while the reading stayed a locked one (macOS did not answer, then a witness said
+    /// locked, or all said unlocked): the list again, with the Unlock a device may offer or without it. Nothing else follows
+    /// it; a change of the reading sends its own list (`lockChanged`).
+    private func lockSeenChanged() {
+        guard lockReading == .screenLocked, lockedListSent, lockSeenSent != lockGate.lockSeen else { return }
+        broadcastList()
     }
 
     /// Locked: no picture of this Mac streams. A window gives way (it goes home: the stage's way on the
@@ -8938,7 +8950,8 @@ package final class StreamCoordinator {
         // (LockPolicy); unlocked, as it is, byte for byte. Which went last, for `lockChanged`.
         let reading = lockReading
         lockedListSent = reading.locked
-        var shown = LockPolicy.list(list, reading: reading, offConsoleView: offConsoleView)
+        lockSeenSent = lockGate.lockSeen         // after the reading: SessionLock sets it first
+        var shown = LockPolicy.list(list, reading: reading, offConsoleView: offConsoleView, lockSeen: lockSeenSent)
         // The lock screen on Sill's own display with no real screen working: a paired device says the password can be
         // typed though its field may not show there (LidLock.typesBlind, LockedMac.blindLine).
         lockOnSillsSent = lockOnSillsNow

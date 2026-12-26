@@ -78,6 +78,13 @@ the unlock; a switch-away notification until the switch back, or until the conso
 again (so a lost notification never holds it locked for good once a witness saw the change). Before
 every witness has been read once the reading is unknown, and the gate reads off console.
 
+A session dictionary that does not answer is the one unknown a busy Mac makes by itself, for 2 to 10 s at a
+time. It is a lock like any other in all that is withheld and refused, but not one a device offers to
+unlock: `lockSeen` (a witness says locked, and not every one unlocked again) goes with the reading, and
+without it the locked list leaves `unlockTyping` out, so no Unlock with Face ID or Touch ID comes up over
+a desktop that is not locked (Noah, 2026-12-26). The moment a witness says locked the list goes again,
+with it, though the reading did not change (`SessionLock.onLockSeen`).
+
 ### The effective reading
 
 `LockPolicy.Reader`: a lock, and a change between the two locked readings, at once; an unlock only once
@@ -204,7 +211,8 @@ lists them, and anywhere else each is ignored with one line):
 
 - `SILL_TEST_LOCKED=1`: this session's screen locked for the run.
 - `SILL_TEST_LOCKED_FILE=<path>`: read at each look (once a second while a device is connected): `1`
-  the screen locked, `2` off console, anything else nothing (the real witnesses decide).
+  the screen locked, `2` off console, `3` (with `SILL_TEST_LOCK_IGNORE_MAC`) a session dictionary that does not
+  answer, anything else nothing (the real witnesses decide).
 - `SILL_TEST_LOCK_NOTIFY=<name>`: the screen's lock state from a notify(3) name of the test's own
   (under `me.saffer.sill.test.`), which the test sets (`notify_set_state`, `notify_post`): the CLI's
   immediate path, end to end. Never a name another process listens to.
