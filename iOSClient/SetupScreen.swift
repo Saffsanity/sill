@@ -1043,10 +1043,10 @@ struct SetupKeptCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(SetupCopy.Kept.title(mac: mac)).fontWeight(.semibold).foregroundStyle(Palette.text)
-                .padding(.trailing, 36)
             Text(SetupCopy.Kept.body(device: StreamClient.deviceWord)).foregroundStyle(Palette.barLabel)
         }
         .fixedSize(horizontal: false, vertical: true)
+        .padding(.trailing, 32)         // clear of the X, which reaches past the title's line
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .font(.footnote)

@@ -1,4 +1,4 @@
-**The setup's Desktop page and its way to the Mac (2026-12-26, branch `first-run-desktop`, stacked on `first-run`).**
+**The setup's Desktop page and its way to the Mac (2026-12-26, branch `first-run-desktop`, pull request #726, stacked on `first-run`, #724).**
 Noah, 2026-12-26: "Anything we set up on the phone should be applied to the Mac"; "Virtual desktop should be the default option and on the
 top selected"; "A second Mac you pair later should get the same choices if nobody chose there"; "The one notice is right when a Mac
 keeps its own choice." docs/first-run-setup-plan.md, "The desktop, on its way to the Mac".
