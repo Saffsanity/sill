@@ -1,0 +1,160 @@
+"""Mutants of the first-time setup. RULES change one file of iOSClient/ as text, and rules.py must refuse it; CODE changes a rule, a
+word or a place, is compiled with the check as one module (../module.py) and must make it fail.
+usage: mutants.py [rules]   with `rules`, the text ones alone (seconds, nothing compiled)"""
+import contextlib, io, os, re, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import module
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+APP = os.path.join(ROOT, "iOSClient")
+S, W, H = "SetupScreen.swift", "StreamScreen.swift", "HostSettingsPanel.swift"
+RULES = [
+    ("decided after the camera's switch is reset", "SillApp.swift", "        _ = SetupMemory.shared\n", "        StreamClient.resetShareCameraAtLaunch()\n        _ = SetupMemory.shared\n"),
+    ("every default counts, iOS's and the arguments'", S, "defaults.persistentDomain(forName:)", "{ _ in defaults.dictionaryRepresentation() }"),
+    ("shown on a Mac", S, "onMac: ProcessInfo.processInfo.isiOSAppOnMac", "onMac: false"),
+    ("a setting of an existing person's written", S, "        shows = launch.shows\n", "        shows = launch.shows\n        defaults.set(\"direct\", forKey: TouchMode.defaultsKey)\n"),
+    ("over every harness photo", S, "SetupHarness.asked != nil && !harness", "true"),
+    ("iOS asks at the launch as before", "StreamClient.swift", "guard !browsing, !SetupMemory.shared.holdsSearch else", "guard !browsing else"),
+    ("the search never starts", "ContentView.swift", "if !holds { client.startBrowsing() }", "if holds { client.startBrowsing() }"),
+    ("Not Now on Welcome leaves it held", S, "        startSearch()\n        shows = false\n", "        shows = false\n"),
+    ("over a stream", "ContentView.swift", "            if client.connected {\n                StreamScreen(client: client)\n            } else if setup.shows {", "            if setup.shows {"),
+    ("a link waits behind it", "ContentView.swift", "            setup.end()\n            client.handleOpenURL($0)", "            client.handleOpenURL($0)"),
+    ("iOS asks after the page has gone", S, "            SetupMemory.shared.startSearch()\n            Task", "            Task"),
+    ("the camera's page on every iPhone", S, "var offersAroundCamera: Bool { hinge != .unknown }", "var offersAroundCamera: Bool { true }"),
+    ("Settings asks another question", H, "    @ViewBuilder private var cameraCorner: some View {\n        if duoEnvironment.hinge != .unknown {", "    @ViewBuilder private var cameraCorner: some View {\n        if duoEnvironment.hinge == .closed {"),
+    ("the icon's page where iOS cannot change it", S, "icon: AppIconPicker.offered", "icon: true"),
+    ("Touch Mode in another place", S, "forKey: TouchMode.defaultsKey)\n        case .keyboard", "forKey: \"Sill.touch\")\n        case .keyboard"),
+    ("Mute behind the client's back", S, "client.setSoundMuted(on)", "defaults.set(on, forKey: StreamClient.soundMutedKey)"),
+    ("the harness stores", S, "        if SetupHarness.mock { return }\n", ""),
+    ("Not Now stores", S, "        follow(run.declined(in: pages))", "        if let write = run.write { store(write) }\n        follow(run.declined(in: pages))"),
+    ("the icon changes at a tap", S, "        iconFailed = false\n        turn += 1\n", "        iconFailed = false\n        change(to: run.picks.icon)\n        turn += 1\n"),
+    ("a picture without end", "SetupPicture.swift", "Float(max(1, times))", ".infinity"),
+    ("moving under Reduce Motion", S, "{ !reduceMotion && !lowPower }", "{ !lowPower }"),
+    ("the row left out of Settings", H, "                tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)\n", ""),
+    ("the stream takes its touches", W, " && !settingsOpen && !setupAgain)", " && !settingsOpen)"),
+    ("keys go to the Mac under it", W, "client.inputPaused = on || tourCard != nil", "client.inputPaused = tourCard != nil"),
+    ("it ends on the stream", W, "        showSetup(false)\n        openSettings(at: .tour)", "        showSetup(false)"),
+]
+P, C, L = "iOSClient/SetupPolicy.swift", "iOSClient/SetupCopy.swift", "iOSClient/SetupLayout.swift"
+CODE = [
+    # Who sees it.
+    ("everybody is new", P, "keys.contains { $0.hasPrefix(prefix) } ?", "false ?"),
+    ("nobody is", P, "keys.contains { $0.hasPrefix(prefix) } ?", "true ?"),
+    ("iOS's keys count", P, "$0.hasPrefix(prefix)", "!$0.isEmpty"),
+    ("a saved Mac does not", P, "        if savedMac { return Launch(shows: false, write: version) }\n", ""),
+    ("left by quitting, gone for good", P, "if stored != nil { return Launch(shows: true, write: nil) }", "if stored != nil { return Launch(shows: false, write: version) }"),
+    ("owed is not kept", P, "Launch(shows: true, write: owed)", "Launch(shows: true, write: nil)"),
+    ("passed is not kept", P, "? Launch(shows: false, write: version) :", "? Launch(shows: false, write: nil) :"),
+    ("shown again when done", P, "if let stored, stored > owed {", "if let stored, stored > version {"),
+    ("shown on a Mac", P, "        if onMac { return Launch(shows: false, write: nil) }\n", ""),
+    ("another key", P, 'static let key = "Sill.setup"', 'static let key = "setup.done"'),
+    # The pages.
+    ("Welcome in a run from Settings", P, "case .welcome, .find: return !again", "case .welcome: return true\n            case .find: return !again"),
+    ("Find your Mac in a run from Settings", P, "case .welcome, .find: return !again", "case .find: return true\n            case .welcome: return !again"),
+    ("the camera's page everywhere", P, "case .camera: return camera", "case .camera: return true"),
+    ("the icon's page everywhere", P, "case .icon: return icon", "case .icon: return true"),
+    ("another order", P, "case welcome, touch, keyboard, sound, icon, camera, find", "case welcome, keyboard, touch, sound, icon, camera, find"),
+    ("a page that went is the first again", P, "return all[..<at].last { pages.contains($0) } ?? pages.first ?? page", "return pages.first ?? page"),
+    ("a page that stays moves", P, "        if pages.contains(page) { return page }\n", ""),
+    # Where each starts.
+    ("a new person starts in Trackpad", P, "var touch = TouchMode.direct", "var touch = TouchMode.trackpad"),
+    ("Native Touch chosen shows as Direct Touch", P, "touch.flatMap(TouchMode.init(rawValue:)) ?? TouchMode.stored(touch, mac: mac)", "TouchMode.stored(touch, mac: mac)"),
+    ("nothing chosen is always Direct Touch", P, "?? TouchMode.stored(touch, mac: mac)", "?? .direct"),
+    ("the keyboard's switch not read", P, "        keyboardByItself = TextFieldKeyboard.on(stored: keyboard)\n", ""),
+    ("Mute not read", P, "        self.muted = muted\n", ""),
+    ("the icon not read", P, "        icon = AppIconChoice.current(alternateIconName: iconName)\n", ""),
+    ("the style not read", P, "        self.camera = CameraCorner.stored(camera)\n", ""),
+    # The buttons.
+    ("Continue stores nothing on the touch page", P, "case .welcome, .find: return nil\n        case .touch: return .touch(picks.touch)", "case .welcome, .find, .touch: return nil"),
+    ("Continue stores the keyboard's the wrong way", P, "return .keyboard(picks.keyboardByItself)", "return .keyboard(!picks.keyboardByItself)"),
+    ("Continue mutes what plays", P, "return .mute(picks.muted)", "return .mute(!picks.muted)"),
+    ("Continue does not keep", P, "        kept.take(page, from: picks)\n", ""),
+    ("Not Now keeps the pick", P, "        picks.take(page, from: kept)\n", ""),
+    ("Not Now takes them all back", P, "        picks.take(page, from: kept)\n", "        picks = kept\n"),
+    ("Continue keeps them all", P, "        kept.take(page, from: picks)\n", "        kept = picks\n"),
+    ("Not Now on Welcome goes on", P, "        if page == .welcome { return .over(done: false) }\n", ""),
+    ("no search at the end", P, "        if page == .find { return .search }\n", ""),
+    ("Not Now at the end is done", P, "after(in: pages) ?? .over(done: false)", "after(in: pages) ?? .over(done: true)"),
+    ("Done is not done", P, "after(in: pages) ?? .over(done: true)", "after(in: pages) ?? .over(done: false)"),
+    ("Back two pages", P, "return pages[at - 1]", "return pages[max(0, at - 2)]"),
+    ("Back on the first", P, "at > 0 else { return nil }", "at >= 0 else { return nil }\n        if at == 0 { return page }"),
+    ("a page left out", P, "return .page(pages[at + 1])", "return .page(pages[min(at + 2, pages.count - 1)])"),
+    # The words.
+    ("Recommended on Native Touch", C, 'Where your Mac offers it.", badge: .experimental', 'Where your Mac offers it.", badge: .recommended'),
+    ("no word of where it is offered", C, 'nativeTouch.rawValue + " Where your Mac offers it."', "nativeTouch.rawValue"),
+    ("Native Touch first", C, "[.direct, .native, .trackpad]", "[.native, .direct, .trackpad]"),
+    ("this iPhone on an iPad", C, "You hear what you stream on this \\(device).", "You hear what you stream on this iPhone."),
+    ("Continue on the last page from Settings", C, 'return again && last ? "Done" : "Continue"', 'return "Continue"'),
+    ("Done on every page from Settings", C, "return again && last ?", "return again ?"),
+    ("Mute turned round", C, "        muted\n            ? Choice", "        !muted\n            ? Choice"),
+    ("no author", C, 'icon.credit.map { " · \\($0)" }', 'icon.credit.map { _ in "" }'),
+    ("the original changes too", C, "icon == .standard ?", "false ?"),
+    ("the badge not spoken", C, "[name, badge?.rawValue].compactMap { $0 }", "[name]"),
+    ("the battery moves", C, "It never moves.", "It moves."),
+    ("the picture not said", C, "switch picks.touch {\n            case .direct: return", "switch TouchMode.native {\n            case .direct: return"),
+    # The places.
+    ("the open Duo's picture over its fold", L, "width: middle - 26 - left", "width: middle - left"),
+    ("the open Duo's words over its fold", L, "column = CGRect(x: middle + 30,", "column = CGRect(x: middle + 10,"),
+    ("the laptop pose's words over its fold", L, "y: middle + 28, width: w - 2 * left", "y: middle + 8, width: w - 2 * left"),
+    ("the laptop pose's picture over its fold", L, "height: middle - 24 - y - 56", "height: middle - y - 56"),
+    ("the fold taken for the middle of the screen's height", L, "fold.map(\\.midX) ?? w / 2", "fold.map(\\.midY) ?? w / 2"),
+    ("the marks under the camera", L, "width: w - 28 - column84, height", "width: w - 28, height"),
+    ("the picture under the camera", L, "pictureTrailing = atLeading ? 0 : 74", "pictureTrailing = 0"),
+    ("the words under the camera", L, "wordsFrom = max(0, Self.pillEnd + 6 - column.minY)", "wordsFrom = 0"),
+    ("the camera at one side alone", L, "let atLeading = cover && safe.leading > safe.trailing", "let atLeading = false"),
+    ("the closed Duo as any phone", L, "case .closedUpright: kind = .cover", "case .closedUpright: kind = .phone"),
+    ("an iPhone on its side upright", L, "h < Self.low ? .side : .book", ".book"),
+    ("an iPad as a phone", L, "w < Self.narrow ? .phone : .tall", ".phone"),
+    ("under the status bar", L, "let y = max(cover ? 20 : 12, safe.top)", "let y: CGFloat = cover ? 20 : 12"),
+    ("under an iPhone's island on its side", L, "right = max(60, safe.trailing + 8)", "right: CGFloat = 40"),
+    ("Not Now under the button on a short screen", L, "beside = short || kind == .tall || kind == .side", "beside = kind == .tall || kind == .side"),
+    ("a picture however small", L, "return left >= leastPicture ? left : 0", "return max(0, left)"),
+    ("the words' room taken twice", L, "let left = room - words", "let left = room - 2 * words"),
+    ("sentences on a low screen", L, "var sentences: Bool { kind != .side }", "var sentences: Bool { true }"),
+]
+
+
+def rules():
+    caught = 0
+    with tempfile.TemporaryDirectory() as t:
+        for name in os.listdir(APP):
+            if name.endswith(".swift"):
+                os.symlink(os.path.join(APP, name), os.path.join(t, name))
+        for name, file, old, new in RULES:
+            text = open(os.path.join(APP, file), encoding="utf-8").read()
+            if old not in text:
+                print(f"NOT APPLIED {name}: pattern not found in {file}")
+                continue
+            path = os.path.join(t, file)
+            os.remove(path)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text.replace(old, new, 1))
+            r = subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True, text=True)
+            os.remove(path)
+            os.symlink(os.path.join(APP, file), path)
+            failed = [l[5:] for l in r.stdout.splitlines() if l.startswith("FAIL")]
+            hit = r.returncode == 1 and bool(failed)
+            caught += hit
+            print(f"{'caught' if hit else 'MISSED'} {name}{': ' + failed[0][:140] if failed else ''}", flush=True)
+    print(f"text: {caught} of {len(RULES)}")
+    return caught
+
+
+def code():
+    """module.mutate, its count added to the text ones' (one last line for run_mutants)."""
+    class Tee(io.StringIO):
+        def write(self, s):
+            if "mutants caught" not in s: sys.__stdout__.write(s); sys.__stdout__.flush()
+            return super().write(s)
+    out = Tee()
+    with contextlib.redirect_stdout(out):
+        module.mutate("setup", CODE, ROOT)
+    return int(re.search(r"(\d+) of \d+ mutants caught", out.getvalue()).group(1))
+
+
+text_only = sys.argv[1:] == ["rules"]
+caught, all_of_them = rules(), len(RULES)
+if not text_only:
+    caught, all_of_them = caught + code(), all_of_them + len(CODE)
+print(f"\n{caught} of {all_of_them} mutants caught")
+sys.exit(0 if caught == all_of_them else 1)

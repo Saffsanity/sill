@@ -1,0 +1,84 @@
+"""The first-time setup in the app's text (docs/first-run-setup-plan.md): what SetupPolicy decides is asked at the right moment and
+carried out. Prints `ok` or `FAIL` per rule; exits 1 on any FAIL. usage: rules.py iOSClient"""
+import os
+import re
+import sys
+
+folder = sys.argv[1]
+failed = passed = 0
+
+
+def rule(ok, what, detail=""):
+    global failed, passed
+    passed, failed = passed + bool(ok), failed + (not ok)
+    print(f"ok   {what}" if ok else f"FAIL {what}: {detail}")
+
+
+def text(name):
+    path = os.path.join(folder, name)
+    return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+
+
+app, content, client, screen, stream, panel, picture, corner = map(text, [
+    "SillApp.swift", "ContentView.swift", "StreamClient.swift", "SetupScreen.swift", "StreamScreen.swift", "HostSettingsPanel.swift",
+    "SetupPicture.swift", "CameraCorner.swift"])
+init = re.search(r"    init\(\) \{\n(.*?)\n    \}\n", app, re.S)
+first = [l.strip() for l in (init.group(1) if init else "").split("\n") if l.strip() and not l.strip().startswith("//")][:1]
+rule(first == ["_ = SetupMemory.shared"], "who sees it is decided before anything else of Sill's runs", "SillApp.init's first line")
+memory = screen[screen.find("final class SetupMemory"):screen.find("extension DuoEnvironment")]
+rule("defaults.persistentDomain(forName:)" in memory and "stored: own[SetupPolicy.key] as? Int, keys: Array(own.keys)" in memory
+     and "SavedMacs.decode(own[SavedMacs.defaultsKey] as? String)" in memory, "from Sill's own stored settings, not iOS's nor the launch arguments'", "SetupMemory.init")
+rule("onMac: ProcessInfo.processInfo.isiOSAppOnMac" in memory, "and not on a Mac", "SetupMemory.init")
+rule(memory.count(".set(") == 2 and memory.count("forKey: SetupPolicy.key)") == 2, "it writes its own key alone: nothing of an existing person's changes", "SetupMemory")
+debug = memory[memory.find("#if DEBUG"):memory.find("#endif")]
+rule("argumentDomain" in debug and "writes = false" in debug and "SetupHarness.asked != nil && !harness" in debug and memory.count("argumentDomain") == 1,
+     "no harness photo and no gate meets it unasked, in a Debug build alone", "SetupMemory.init's #if DEBUG")
+start = client[client.find("    func startBrowsing() {"):][:200]
+rule("guard !browsing, !SetupMemory.shared.holdsSearch else { return }" in start, "no search for a Mac while it holds it, so iOS does not ask", "StreamClient.startBrowsing")
+rule(".onChange(of: setup.holdsSearch) { _, holds in if !holds { client.startBrowsing() } }" in content, "the search starts as it lets go", "ContentView")
+rule(re.search(r"func end\(\) \{\n        guard shows else \{ return \}\n.*?\n        startSearch\(\)\n        shows = false\n", memory, re.S), "and however it ends", "SetupMemory.end")
+rule("if client.connected {\n                StreamScreen(client: client)\n            } else if setup.shows {\n                SetupScreen(client: client, again: false)" in content,
+     "it stands where the connect screen does", "ContentView")
+rule("            setup.end()\n            client.handleOpenURL($0)" in content, "a link or a file from outside ends it, then does what it always did", "ContentView's onOpenURL")
+asking = screen[screen.find("        case .search:"):screen.find("    private func finish(done: Bool)")]
+rule("SetupMemory.shared.startSearch()" in asking and "if asking, askShown { finish(done: true) }" in screen and "if asking, !askShown { finish(done: true) }" in asking,
+     "iOS asks over the page that says why, and its answer ends the setup", "SetupScreen.follow")
+
+# The camera's page: the very question of Settings' group, which changes for iPhones with a Dynamic Island.
+offers = re.search(r"var offersAroundCamera: Bool \{ (.*?) \}\n", screen)
+if "static func offers(duo:" in corner:
+    rule(offers and "CameraCorner.offers(duo: hinge != .unknown, island: island)" in offers.group(1), "the camera's page is offered where Settings offers Around the Camera",
+         "SetupScreen.swift, DuoEnvironment.offersAroundCamera: CameraCorner.offers(duo: hinge != .unknown, island: island), as HostSettingsPanel asks")
+else:
+    rule(offers and offers.group(1) == "hinge != .unknown" and re.search(r"var cameraCorner: some View \{\n        if duoEnvironment\.hinge != \.unknown \{", panel),
+         "the camera's page is offered where Settings offers Around the Camera", "DuoEnvironment.offersAroundCamera and HostSettingsPanel.cameraCorner ask two questions")
+rule("camera: duoEnvironment.offersAroundCamera || SetupHarness.camera" in screen and "icon: AppIconPicker.offered" in screen, "and the icon's where Settings offers App Icon", "SetupScreen.pages")
+
+store = screen[screen.find("    private func store("):screen.find("    /// The icon changes once, here")]
+for line, what in [("case .touch(let mode): defaults.set(mode.rawValue, forKey: TouchMode.defaultsKey)", "Touch Mode"),
+                   ("case .keyboard(let on): defaults.set(on, forKey: TextFieldKeyboard.key)", "Keyboard for Text Fields"),
+                   ("case .mute(let on): client.setSoundMuted(on)", "Mute"),
+                   ("case .camera(let style): defaults.set(style.rawValue, forKey: CameraCorner.key)", "Around the Camera")]:
+    rule(line in store, f"{what} stored in its own place", "SetupScreen.store")
+rule(store.count(".set(") == 3 and "if SetupHarness.mock { return }" in store and screen.count("store(write)") == 1, "and nothing else, nor anything in the harness", "SetupScreen.store")
+later = screen[screen.find("    private func notNow()"):screen.find("    private func follow(")]
+rule("store(" not in later and "change(to" not in later and ".set(" not in later, "Not Now and Back store nothing", "SetupScreen.notNow, back")
+rule(screen.count("setAlternateIconName(") == 1 and "if case .icon(let icon)? = run.write { change(to: icon); return }" in screen and screen.count("change(to: ") == 1,
+     "the icon changes at Continue alone, once", "SetupScreen.go")
+for key in ["TouchMode.defaultsKey", "TextFieldKeyboard.key", "CameraCorner.key"]:
+    rule(key in panel, f"Settings reads {key} too", "HostSettingsPanel.swift")
+
+# Battery: what moves comes to an end.
+rule(not re.search(r"repeatForever|\.infinity\b(?!\))|TimelineView|CADisplayLink|Timer\b", picture), "no picture and no light moves for ever", "SetupPicture.swift")
+rule("moves: moves && !SetupHarness.still, turn: turn)" in screen and "private var moves: Bool { !reduceMotion && !lowPower }" in screen,
+     "nothing moves under Reduce Motion or in Low Power Mode", "SetupScreen.moves")
+rule("static func dismantleUIView(_ view: SetupPictureView, coordinator: ()) { view.clear() }" in picture, "a picture that goes takes its layers along", "SetupPicture")
+
+# From Settings, over the stream.
+rule("tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)" in panel
+     and -1 < panel.find("action: whatsNew)") < panel.find("action: setUpAgain)") < panel.find("whatsNewHint, action: whatsNew)") + 400, "Set Up Sill Again under What's New, in the tour's group", "HostSettingsPanel.tour")
+rule(stream.count(".allowsHitTesting(!overlayShown && tour == nil && !settingsOpen && !setupAgain)") == 2 and "client.inputPaused = on || tourCard != nil" in stream
+     and "client.inputPaused = card != nil || setupAgain" in stream and "if tour != nil || setupAgain { takers.insert(.tour) }" in stream, "nothing it takes reaches the Mac", "StreamScreen")
+rule("SetupScreen(client: client, again: true)" in stream and "showSetup(false)\n        openSettings(at: .tour)" in stream, "and it ends back in Settings", "StreamScreen.setupOver")
+print(f"setup rules: {passed} of {passed + failed} hold")
+sys.exit(1 if failed else 0)
