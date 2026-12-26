@@ -306,7 +306,9 @@ function makeFilm(facts, words, options) {
     const card = (list, more, a, b, look) => {
       // As large as the space takes, 1,700 points wide, in the middle of what is left over the sill.
       let size = 56, font, all, pitch; const everyone = more ? list.concat([more]) : list;
-      do { size -= 2; font = { size, weight: 'medium', tracking: -size * 0.008 }; all = rows(everyone, font, size * 0.95, 1700, size * 0.86); pitch = Math.min(size * 2.0, 88); } while (all.rows * pitch > 520 && size > 22);
+      // A row takes a name that half fits, so one can come out wider than asked: none may come nearer than 78 points to the frame's edge.
+      const widest = () => { const r = []; all.forEach(q => r[q.row] = (r[q.row] || 0) + q.w + size * 0.95); return Math.max(...r) - size * 0.95; };
+      do { size -= 2; font = { size, weight: 'medium', tracking: -size * 0.008 }; all = rows(everyone, font, size * 0.95, 1700, size * 0.86); pitch = Math.min(size * 2.0, 88); } while ((all.rows * pitch > 520 || widest() > 1920 - 2 * 78) && size > 22);
       const top = (look === 'warm' ? 634 : 596) - (all.rows - 1) * pitch / 2 + size * 0.35, step = Math.min(0.055, 1.6 / all.length);
       all.forEach((q, i) => line(q.name, font, q.x, top + q.row * pitch, a + step * i, b, { on: 'thanks', color: q.name === more ? SOFT : WHITE, kind: 'credit', look: q.name === more ? null : look, in: 0.3, out: 0.45, rise: 5 }));
     };
