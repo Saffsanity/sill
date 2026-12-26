@@ -212,16 +212,16 @@ extension StreamClient {
         }
     }
 
-    /// The connected Mac's icon of an app, as a file beside the shelf: its name there. Written once for each picture.
+    /// The connected Mac's icon of an app, as a file beside the shelf: its name there. Made a file once for each picture, and
+    /// again when the app comes back to the shelf after its icon went with it.
     private func quickIcon(of app: String) -> String? {
         guard let image = icons[app] else { return nil }
-        if let kept = quickIcons[app], kept.image === image { return kept.name }
+        if let kept = quickIcons[app], kept.image === image, let file = QuickOpen.iconFile(kept.name),
+           FileManager.default.fileExists(atPath: file.path) { return kept.name }
         guard let png = image.pngData() else { return nil }
         let name = SHA256.hash(data: png).prefix(16).map { String(format: "%02x", $0) }.joined()
         guard let file = QuickOpen.iconFile(name) else { return nil }
-        if !FileManager.default.fileExists(atPath: file.path) {
-            QuickOpenShelf.write(png, to: file, protection: .completeUntilFirstUserAuthentication)
-        }
+        QuickOpenShelf.write(png, to: file, protection: .completeUntilFirstUserAuthentication)
         quickIcons[app] = (image, name)
         return name
     }
