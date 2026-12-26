@@ -59,7 +59,7 @@ The mapping is written out at the top of `score.js`, in plain words. `score.txt`
 | 6 | 260 (the most) | 161 | 643 |
 | the type | | 182 | 181 |
 
-The rest of the way to 1,000 nits is for the instant a day lights up (858 at the most). `--hdr-rest` and `--hdr-peak` make it brighter: the light of the busiest day on the finished wall, and the light no channel of a pixel passes. They are a trial in these scripts, until ReelRenderer has an HDR path. Drawn frames, in nits:
+The rest of the way to 1,000 nits is for the instant a day lights up (874 at the most). `--hdr-rest` and `--hdr-peak` make it brighter: the light of the busiest day on the finished wall, and the light no channel of a pixel passes. They are a trial in these scripts, until ReelRenderer has an HDR path. Drawn frames, in nits:
 
 | `--hdr-rest` `--hdr-peak` | 1 commit | 19 | 122 | 260 | the type | brightest instant, 38.6 to 48.6 s |
 |---|---|---|---|---|---|---|
