@@ -1,0 +1,8 @@
+# Sill's Live Activities (docs/live-activities-plan.md): the rows in Settings, and Sill's own card in every state on one page
+rows           -SillLayout device -SillSettings 1 -SillSettingsScroll live
+rows-unticked  -SillLayout device -SillSettings 1 -SillSettingsScroll live -Sill.liveActivity.microphone 0
+rows-off       -SillLayout device -SillSettings 1 -SillSettingsScroll live -Sill.liveActivities 0
+rows-blocked   -SillLayout device -SillSettings 1 -SillSettingsScroll live -SillLiveAllowed 0
+rows-no-stay   -SillLayout device -SillSettings 1 -SillSettingsScroll live -Sill.keepInBackground 0
+cards-dark     -SillLayout device -SillLiveGallery dark
+cards-light    -SillLayout device -SillLiveGallery light

@@ -13,6 +13,11 @@ struct SillApp: App {
         // files from a Mac that never came whole (SillDocuments.incoming).
         DeviceFiles.cleanOutbox()
         DeviceFiles.cleanIncoming()
+        DeviceFiles.protectOwed()
+        _ = LiveActivityKeeper.shared       // a card an earlier run left goes, and its button works with no window up
+        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
+            DeviceFiles.protectOwed()
+        }
     }
 
     var body: some Scene {

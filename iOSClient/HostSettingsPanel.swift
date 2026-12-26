@@ -133,6 +133,11 @@ struct HostSettingsPanel: View {
     /// This device's switch for Stay Connected in the Background (BackgroundStay): on unless turned off, read by
     /// StreamClient as Sill goes to the background (`keepInBackgroundOn`), never sent.
     @AppStorage(BackgroundStay.key) private var keepInBackground = BackgroundStay.defaultOn
+    /// Live Activities (LiveActivities): the switch, on unless turned off, and whether a tick was moved: the ticks
+    /// themselves are read through `LiveActivities.choice`.
+    @AppStorage(LiveActivities.key) private var liveActivities = LiveActivities.defaultOn
+    @State private var liveTicks = 0
+    @ObservedObject private var liveKeeper = LiveActivityKeeper.shared
     /// This device's switch for Larger Picture (docs/larger-picture-plan.md): off unless turned on,
     /// read by the stream screen, never sent.
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
@@ -1267,6 +1272,7 @@ struct HostSettingsPanel: View {
         h.camera = CameraPolicy.row(hostCamera: client.hostCamera, hostVersion: client.hostVersion, locked: client.macLocked) != .hidden
         h.unlock = client.session?.macID != nil && client.settings.host?.sessionPaired == true
         h.fullScreen = fullScreen != nil
+        h.liveActivities = !StreamClient.liveActivityKinds.isEmpty
         h.appIcon = AppIconPicker.offered
         h.duo = duoEnvironment.hinge != .unknown
         return h
@@ -1350,6 +1356,7 @@ struct HostSettingsPanel: View {
         case .awayFromHome: return AnyView(awayFromHome)
         case .name: return AnyView(nameRow)
         case .keepInBackground: return AnyView(keepInBackgroundRow)
+        case .liveActivities: return AnyView(liveActivityRows)
         case .highFrameRateAway: return AnyView(highFrameRateAwayRow)
         case .unlock: return AnyView(unlockRow)
         case .appIcon: return AnyView(appIcon)
@@ -2004,6 +2011,41 @@ struct HostSettingsPanel: View {
         // Where Sill opens several windows (an iPad, the iPhone Duo), that it keeps one behind the others too (#359).
         Footnote(text: BackgroundStay.footnote(mac: mac)
                  + (UIApplication.shared.supportsMultipleScenes ? WindowSessionPolicy.Copy.staysConnected : ""))
+    }
+
+    /// Live Activities (LiveActivities; Noah, 2026-12-26: "a switch in settings and there to be a checkbox menu"): the
+    /// switch, on unless turned off, and while it is on each kind this device has with its tick and its one sentence.
+    @ViewBuilder private var liveActivityRows: some View {
+        let _ = liveTicks               // a tick moved draws the rows again
+        let kinds = StreamClient.liveActivityKinds, choice = StreamClient.liveActivities
+        Rows {
+            Toggle(isOn: $liveActivities) {
+                Text(LiveActivities.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: liveActivities) { _, _ in client.liveActivitiesChosen() }
+            if liveActivities {
+                if !liveKeeper.allowed {
+                    RowDivider()
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        Text(LiveActivities.Copy.openSettings).foregroundStyle(Palette.accent)
+                    }
+                    .rowFrame()
+                }
+                ForEach(kinds, id: \.self) { kind in
+                    RowDivider()
+                    TickRow(title: LiveActivities.Copy.name(kind), line: LiveActivities.Copy.line(kind, mac: mac, device: device, stays: keepInBackground), ticked: !choice.unticked.contains(kind)) {
+                        UserDefaults.standard.set(choice.unticked.contains(kind), forKey: LiveActivities.tickKey(kind))
+                        liveTicks += 1
+                        client.liveActivitiesChosen()
+                    }
+                }
+            }
+        }
+        Footnote(text: (liveActivities && !liveKeeper.allowed ? LiveActivities.Copy.blocked(device: device) + " " : "")
+                 + LiveActivities.Copy.footnote(on: liveActivities, device: device, kinds: kinds))
     }
 
     /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this
@@ -3326,6 +3368,41 @@ private struct HardwareKeyRows: View {
                 }
             }
         }
+    }
+}
+
+/// A row of a list the person picks from: a tick or an empty circle, its name, and a sentence under it. The whole row is
+/// the button; VoiceOver hears the name, the sentence and whether it is on, as of a switch.
+private struct TickRow: View {
+    let title: String
+    let line: String
+    let ticked: Bool
+    let turn: () -> Void
+    var body: some View {
+        Button(action: turn) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: ticked ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 21))
+                    .foregroundStyle(ticked ? Palette.accent : Palette.muted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Palette.text)
+                    Text(line).font(.footnote).foregroundStyle(Palette.muted)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(.vertical, 10)
+            .rowFrame()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(LiveActivities.Copy.spoken(ticked: ticked))
+        .accessibilityHint(line)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityAction(.default, turn)
     }
 }
 

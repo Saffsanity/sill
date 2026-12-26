@@ -85,7 +85,8 @@ extension StreamClient {
         WindowSessionPolicy.Session(connected: connected,
                                     busy: connection != nil || remoteDial != nil || pairingDial != nil || searchesNearby,
                                     pictureInPicture: pictureInPictureState.active, staysConnected: Self.keepInBackgroundOn,
-                                    transferring: DeviceFilesCopy.movesWait(out: fileOut, incoming: fileIn))
+                                    transferring: DeviceFilesCopy.movesWait(out: fileOut, incoming: fileIn),
+                                    microphone: LiveActivityKeeper.shared.goesOn(self))
     }
 
     /// The look that is due: by the scene's own state first.

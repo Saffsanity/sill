@@ -129,7 +129,10 @@ enum SettingsMenus {
         /// High Frame Rate Away: this device's, right under it (#561).
         case highFrameRateAway
         /// This device's name.
-        case name, keepInBackground, unlock
+        case name, keepInBackground
+        /// Live Activities (LiveActivities; Noah, 2026-12-26): the switch, and under it each kind with its tick.
+        case liveActivities
+        case unlock
         // Look.
         /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Hide Aa When It Can’t
         /// Be Used (AaButton; Noah, 2026-12-23), every device's.
@@ -183,7 +186,7 @@ enum SettingsMenus {
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
-        case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
+        case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock]
         case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa]
         case .about: return [.tour, .thanks]
         }
@@ -238,6 +241,8 @@ enum SettingsMenus {
         var syncFolder = false
         var camera = false
         var unlock = false
+        /// This device has a kind of Live Activity (LiveActivities.kinds).
+        var liveActivities = false
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
@@ -277,6 +282,7 @@ enum SettingsMenus {
         case .syncFolder: return h.syncFolder
         case .camera: return h.camera
         case .unlock: return h.unlock
+        case .liveActivities: return h.liveActivities
         case .appIcon: return h.appIcon
         case .cameraCorner, .hingeDown: return h.duo
         }
@@ -399,6 +405,7 @@ enum SettingsMenus {
             add("away from home", h.macSettings && h.awayFromHome)
             add("this \(device)’s name")
             add("the background")
+            add("Live Activities", h.liveActivities)
             add("Unlock", h.unlock)
         case .look:
             add("App Icon", h.appIcon)
@@ -463,6 +470,7 @@ enum SettingsMenus {
         case "mic": return .microphone
         case "unlock": return .unlock
         case "background": return .keepInBackground
+        case "live": return .liveActivities
         case "direct": return .directWireless
         case "test": return .connectionTest
         case "away": return .awayFromHome
@@ -479,7 +487,7 @@ enum SettingsMenus {
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys",
                              "camera", "cameracorner", "hinge", "aa", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
-                             "name", "gamepad", "mic", "unlock", "background", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
+                             "name", "gamepad", "mic", "unlock", "background", "live", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
                              "stats"]
 
     /// DEBUG `-SillSettingsPage <page>` (a Page's raw value): Settings opens on that page, for a harness photo; else the

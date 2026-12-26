@@ -31,6 +31,8 @@ struct ContentView: View {
             HDRCompareView(right: right)    // -SillHDRCompare 2: one picture in two halves that say another brightness, with no Mac
         } else if let gallery = QuickWidgetGallery.asked {
             gallery                         // -SillWidgetGallery light|dark|tinted|clear: Sill's widgets on one page, with no Mac
+        } else if let gallery = LiveActivityGallery.asked {
+            gallery                         // -SillLiveGallery light|dark: Sill's Live Activity in every state on one page, with no Mac
         } else if let spec = LayoutHarness.Spec.fromLaunchArguments {
             // The harness gets the app's own client so `-SillLive 1` can put a real session inside
             // the fake screen; without that argument it never touches it.

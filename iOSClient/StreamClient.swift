@@ -122,6 +122,7 @@ final class StreamClient: ObservableObject {
             gamepads.connectionChanged()             // game controllers: nothing in flight on a new session
             gamepadsChanged()
             MicrophoneHub.shared.update()            // the window the microphone goes from
+            LiveActivityKeeper.shared.look()         // the way back, and the microphone's card
         }
     }
     /// The nearby (peer-to-peer) browser runs: the status line says so, or under the hint the line
@@ -788,7 +789,7 @@ final class StreamClient: ObservableObject {
     /// `startBrowsing` has run: this client looks for Macs (the harness's mock clients never do).
     private var browsing = false
     /// The app is in the background (UIApplication's notifications). Main thread.
-    private var appInBackground = UIApplication.shared.applicationState == .background
+    private(set) var appInBackground = UIApplication.shared.applicationState == .background
     /// Sill runs as in the foreground (PictureInPicturePolicy.running): the app is not in the background, or
     /// this window's picture is in Picture in Picture, which keeps it running (#291). The automatic reconnect
     /// dials a listed row, and a failed browser is made again, only then (issue #69); and a return from a
@@ -1328,6 +1329,26 @@ final class StreamClient: ObservableObject {
     @Published var filesShared: FilesShared?
     var fileOutExpiry: DispatchWorkItem?
     var filesSharedExpiry: DispatchWorkItem?
+    /// Files on their way after Sill has left (StreamClient+LiveActivities): iOS's own task and card for them, which transfers it
+    /// was last asked for, the one from the Mac the person accepted, and photos that wait for the unlock to be saved.
+    private(set) lazy var continuedFiles: ContinuedTransfer = {
+        let c = ContinuedTransfer()
+        c.onStopped = { [weak self] in self?.continuedFilesStopped() }
+        c.onChange = { [weak self] in
+            LiveActivityKeeper.shared.look()        // the way back's card gives way to iOS's own
+            self?.liveKeepChanged()
+        }
+        return c
+    }()
+    var continuedAskedFor: String?
+    var fileInAccepted: Int?
+    var photosSaveOwed = false
+    /// This window's microphone has Sill's Live Activity (LiveActivityKeeper).
+    var liveCard = false
+    /// Until when iOS lets this session wait in the background (`backgroundGrace`).
+    private(set) var liveUntil: Date?
+    /// What `liveKeeps` said last (`liveKeepChanged`).
+    private var liveKept = false
     /// While a transfer runs: the background task that lets it go on for a while after Sill leaves the screen.
     var filesBackgroundTask: UIBackgroundTaskIdentifier = .invalid
     /// Bumped by the chip's Cancel while the Photos picker's items still load (`showFilesLocally`): the send
@@ -1650,6 +1671,7 @@ final class StreamClient: ObservableObject {
             self?.endBackgroundGrace(why: "Sill is back")
             self?.resetLiveness()
             self?.cameForward()
+            self?.filesSeenAgain()
         }
         // And once the app is active, the network browser is looked at again (`becameActive`): the one made at
         // the return may have been made before Wi-Fi was back.
@@ -1661,6 +1683,8 @@ final class StreamClient: ObservableObject {
             self?.runningChanged()
             self?.beginBackgroundGrace()
         }
+        // Sill's one Live Activity hears of every window (LiveActivityKeeper).
+        LiveActivityKeeper.shared.add(self)
         // This window going out of sight, coming back and closing (StreamClient+Window).
         observeWindow()
         // The clipboard's chip looks when Sill becomes active (StreamClient+Clipboard).
@@ -1781,6 +1805,7 @@ final class StreamClient: ObservableObject {
         pictureBackInSill()
         endSessionIfAway(from: old, to: new)
         windowChanged()          // it keeps a window's session out of sight, for as long as it shows (#359)
+        LiveActivityKeeper.shared.look()    // and is a way back of its own
     }
 
     /// Picture in Picture ended with Sill in the background (PictureInPicturePolicy.endsSession, #379): the
@@ -1788,7 +1813,7 @@ final class StreamClient: ObservableObject {
     /// connection is still this one, so a return that lands just after the stop (the window's return
     /// button) keeps it. Main thread.
     private func endSessionIfAway(from old: PictureInPicturePolicy.State, to new: PictureInPicturePolicy.State) {
-        guard PictureInPicturePolicy.endsSession(from: old, to: new, appForeground: !appInBackground),
+        guard PictureInPicturePolicy.endsSession(from: old, to: new, appForeground: !appInBackground), !liveKeeps,
               connected, let c = connection else { return }
         #if DEBUG
         // Both looks on the console, so a device shows which order iOS used (the return button's stop before
@@ -1797,7 +1822,7 @@ final class StreamClient: ObservableObject {
         #endif
         DispatchQueue.main.asyncAfter(deadline: .now() + PictureInPicturePolicy.endSettle) { [weak self] in
             guard let self else { return }
-            guard self.connected, self.connection === c,
+            guard self.connected, self.connection === c, !self.liveKeeps,
                   PictureInPicturePolicy.endsSession(from: old, to: self.pictureInPictureState, appForeground: !self.appInBackground)
             else {
                 #if DEBUG
@@ -1867,9 +1892,11 @@ final class StreamClient: ObservableObject {
 
     /// Sill went to the background with a session: the time iOS grants is asked for (`backgroundGrace`).
     /// None while the device's switch is off (`keepInBackgroundOn`), none without a session,
-    /// none while Picture in Picture keeps Sill running anyway (`appInForeground`).
-    private func beginBackgroundGrace() {
-        guard BackgroundStay.asks(switchOn: Self.keepInBackgroundOn, connected: connected, runsAnyway: appInForeground,
+    /// none while Picture in Picture (`appInForeground`) or something with a Live Activity (`liveKeeps`) keeps Sill
+    /// running anyway.
+    /// `forCall`: a call has the microphone, whose card says so: asked for whatever the switch says.
+    private func beginBackgroundGrace(forCall: Bool = false) {
+        guard BackgroundStay.asks(switchOn: Self.keepInBackgroundOn || forCall, connected: connected, runsAnyway: appInForeground || liveKeeps,
                                   asked: backgroundGrace != .invalid) else { return }
         backgroundGrace = UIApplication.shared.beginBackgroundTask(withName: "Keep the Mac's session") { [weak self] in
             // iOS's time is up: the session ends cleanly now, rather than the Mac seeing a silent device
@@ -1878,13 +1905,43 @@ final class StreamClient: ObservableObject {
             #if DEBUG
             print("background: iOS's time is up; the session ends and reconnects when Sill is back")
             #endif
-            if !self.appInForeground { self.endSessionInBackground() }
-            self.endBackgroundGrace(why: "iOS's time is up")
+            if !self.appInForeground, !self.liveKeeps { self.endSessionInBackground() }
+            // Its card's last word first: iOS puts Sill to sleep as soon as the time is given back.
+            let task = self.backgroundGrace
+            LiveActivityKeeper.shared.afterWords { [weak self] in
+                guard let self, self.backgroundGrace == task else { return }
+                self.endBackgroundGrace(why: "iOS's time is up")
+            }
         }
+        liveUntil = backgroundGrace == .invalid ? nil
+            : LiveActivities.until(remaining: UIApplication.shared.backgroundTimeRemaining, now: Date())
+        LiveActivityKeeper.shared.look()
         #if DEBUG
         print("background: Sill left with a session; iOS gives it \(backgroundGrace == .invalid ? "no" : "its") time to keep it")
         #endif
     }
+
+    /// What keeps the session away from the screen began or ended (`liveKeeps`). Ended with Sill away: iOS's time is asked for
+    /// now, as when Sill leaves; without Stay Connected in the Background the session ends, once the transfer's last word is out.
+    func liveKeepChanged() {
+        guard liveKeeps != liveKept else { return }
+        liveKept = liveKeeps
+        guard appInBackground, !appInForeground else { return }
+        if liveKept { endBackgroundGrace(why: "a Live Activity keeps Sill running"); return }
+        guard connected else { return }
+        let forCall = liveMicrophone == .paused && LiveActivityKeeper.shared.goesOn(self)
+        if Self.keepInBackgroundOn || forCall { beginBackgroundGrace(forCall: forCall); return }
+        var task = UIBackgroundTaskIdentifier.invalid, over = false
+        let end = { [weak self] in
+            guard !over else { return }
+            over = true
+            if let self, self.appInBackground, !self.appInForeground, !self.liveKeeps { self.endSessionInBackground() }
+            if task != .invalid { UIApplication.shared.endBackgroundTask(task) }
+        }
+        task = UIApplication.shared.beginBackgroundTask(withName: "End the Mac's session", expirationHandler: end)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.lastWord, execute: end)
+    }
+    private static let lastWord = 1.0
 
     private func endBackgroundGrace(why: String) {
         guard backgroundGrace != .invalid else { return }
@@ -1893,6 +1950,7 @@ final class StreamClient: ObservableObject {
         #endif
         UIApplication.shared.endBackgroundTask(backgroundGrace)
         backgroundGrace = .invalid
+        liveUntil = nil
     }
 
     /// The device's own input waits: the tour shows, or the picture shows only in Picture in Picture

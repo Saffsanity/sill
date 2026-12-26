@@ -11,7 +11,8 @@ end says what is built.
 
 The overview of the night's six plans settled where they disagreed. Where it differs, it wins, and the code follows it:
 - **One rule for both sensors (the overview's decision 4).** The device records only while an app on the Mac uses
-  Sill Microphone, Sill is in front (never in the background or Picture in Picture), and its switch was turned on
+  Sill Microphone, Sill is in front (never in the background or Picture in Picture; since 2026-12-26 also away from the
+  screen under Sill's Live Activity, docs/live-activities-plan.md), and its switch was turned on
   since Sill last launched; the switch stays on through reconnects and moves. One device at a time, the last one
   turned on: its first offer after the switch comes on carries a `claim`. So kind 48's type 1 (kind 43's
   AudioFormat keys) carries two keys of its own beside them, `claim` and `pause`, and is the device's offer, and
@@ -122,7 +123,7 @@ streams in front and the Mac takes it, the device captures its microphone with i
 model (the floor, the jitter cover, drift by single frames) and plays it into the hidden device, so Sill
 Microphone hears the device about 150 ms after the person speaks. One device at a time: the one that
 turned it on last. Never while the Mac is locked or another user is on it, never from a removed device,
-never in the background. The Mac's **Microphones from devices** switch (on in Sill.app, once Sill
+never in the background but under Sill's Live Activity. The Mac's **Microphones from devices** switch (on in Sill.app, once Sill
 Microphone is set up) lets the Mac's user turn the whole thing off; the menu's card says which device's
 microphone is in use.
 
@@ -526,7 +527,7 @@ No Swift on a real-time thread on either side. Never `MainActor.assumeIsolated` 
   Sill Microphone; such a process already runs as the user. The C is bounds-checked against the ring's
   size on every IO call, and the `mic-plugin` check exercises it.
 - **The device:** the switch is the consent (asked only from it), off at every launch, the iOS indicator
-  while it records, nothing in the background, one window, one Mac. Sill never saves or transcribes it.
+  while it records, nothing in the background but under Sill's Live Activity, one window, one Mac. Sill never saves or transcribes it.
 - **Privacy:** the sound goes only to the person's own Mac: "Data Not Collected" stays true; the policy
   page says it (§11).
 
@@ -663,7 +664,8 @@ the app 1, the device 3, docs and review 2. Noah's P-list: about 3 hours.
    meet in `SharedSession`; a category change mid-play is one jump; Picture in Picture with a recording
    category is untried (the microphone stops in the background by default, so they rarely meet).
 6. **App Review** reads a recording app with an `audio` background mode closely (2.5.4): the microphone
-   never records in the background, and the review notes say so.
+   records in the background only under its Live Activity (docs/live-activities-plan.md), begun in front by the person's own
+   switch, and the review notes say so (docs/app-store-metadata.md).
 7. **The kind number** while three Pencil pull requests hold 45.
 8. **The shared target's move** touches the Mac's sound; commit 1 changes nothing else and runs every
    sound gate.
@@ -720,7 +722,8 @@ the plug-in sample's exact licence text (in its download, not read here).
    both.**
 8. **Leaving Sill.** The microphone stops when Sill's window leaves the front, Picture in Picture
    included, or keeps going while Picture in Picture plays (a call watched in the small window).
-   **Recommendation: stops**, no recording in the background in this version.
+   **Recommendation: stops**, no recording in the background in this version. Since 2026-12-26 it goes on under Sill's
+   Live Activity, which says which Mac hears the person and stops it, and never without one (docs/live-activities-plan.md).
 9. **Two devices.** The one that turned it on last takes over and the other is told, or the first keeps
    it. **Recommendation: the last takes over.**
 10. **Auto-lock during a call.** The microphone sending holds the device's auto-lock, or it locks as

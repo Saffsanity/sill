@@ -1847,7 +1847,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   inside Sill, and `QuickOpenDoor`, which hands it to the window used last). The extension alone, target SillWidgets
   (`iOSClient/SillWidgets/`, me.saffer.sill.widgets, embedded in Sill.app): SillWidgets.swift (the bundle), Choices.swift (what
   the forms offer), Widgets.swift (one Mac; a Mac and its apps; places first; several Macs), OpenMacControl.swift (iOS 18), its
-  Info.plist, privacy manifest and entitlements (the App Group alone, as Sill.entitlements); layout
+  Info.plist, privacy manifest and entitlements (the App Group alone, as Sill.entitlements); Sill's Live Activities
+  (docs/live-activities-plan.md; pbxproj A410 to A416, F410 to F416, and in the extension 57E1 to 57E5): `LiveActivities`
+  (LiveActivityPolicy.swift, pure: the switch and the ticks, `Sill.liveActivities` and `Sill.liveActivity.<kind>`, which kinds a
+  device has, when a transfer is carried on and what iOS's card says, `Board`, Sill's one card over time, what keeps the
+  session, every word in Settings) and `LiveFace` (what that card shows and says; in both targets), both
+  `Tests/checks/live-activities`; `ContinuedTransfer` (iOS 26's task and card for files), `LiveActivityKeeper` (the board
+  carried out with ActivityKit, one for the app), StreamClient+LiveActivities.swift (a window's side); in both targets
+  SillActivity.swift (the attributes, and Stop Microphone's intent) and LiveActivityViews.swift (how it is drawn, and
+  `LiveActivityGallery`, DEBUG); in the extension SillLiveActivity.swift (the Lock Screen and the Dynamic Island); layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`

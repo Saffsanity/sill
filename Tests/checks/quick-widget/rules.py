@@ -6,6 +6,8 @@ def read(p): return open(os.path.join(base, p), encoding="utf-8").read()
 def code(t): return "\n".join(re.sub(r"(^|\s)//.*", "", l) for l in t.split("\n"))
 own = {f: code(read("SillWidgets/" + f)) for f in ("SillWidgets.swift", "Choices.swift", "Widgets.swift", "OpenMacControl.swift")}
 shared = {f: code(read(f)) for f in ("MacIcon.swift", "QuickOpen.swift", "QuickWidget.swift", "QuickWidgetViews.swift", "OpenMacIntent.swift")}
+# Sill's Live Activity, in the same extension: what it keeps to is Tests/checks/live-activities' to say.
+live = {"SillLiveActivity.swift", "LiveFace.swift", "SillActivity.swift", "LiveActivityViews.swift"}
 views, widgets = shared["QuickWidgetViews.swift"], own["Widgets.swift"]
 drawn = views[:views.index("#if DEBUG")]
 everything = "\n".join(list(own.values()) + list(shared.values()))
@@ -16,7 +18,7 @@ def rule(ok, name): rules.append(bool(ok)); print(("ok   " if ok else "FAIL ") +
 # What the extension is made of: exactly these files, so that nothing else of the app's comes into it unseen.
 sources = project[project.index("A10000010000000000005741 /* Sources */ = {"):]
 sources = set(re.findall(r"/\* (\S+) in Sources \*/", sources[:sources.index("};")]))
-rule(sources == set(own) | set(shared), f"the extension compiles these files alone: {sorted(sources)}")
+rule(sources == set(own) | set(shared) | live, f"the extension compiles these files alone: {sorted(sources)}")
 rule(set(re.findall(r"^import (\w+)", everything, re.M)) == {"AppIntents", "Foundation", "SwiftUI", "UIKit", "WidgetKit"}, "Apple's drawing and intents alone, and none of Sill's packages")
 rule(not re.search(r"SecItem|kSec|UserDefaults|URLSession|NWConnection|NWBrowser|Network|recognitionKey|fingerprint|addresses|Pasteboard", everything.replace('UserDefaults.standard.string(forKey: "SillWidgetGallery")', "")),
      "no Keychain, settings, network, pin or address")
