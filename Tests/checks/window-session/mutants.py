@@ -3,14 +3,15 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 F = "iOSClient/WindowSessionPolicy.swift"
-KEEPS = "{ s.pictureInPicture || s.staysConnected || s.transferring }"
+KEEPS = "{ s.pictureInPicture || s.staysConnected || s.transferring || s.microphone }"
 M = [
     ("a hidden window's session ends at once", F, "static let hiddenGrace: Double = 10", "static let hiddenGrace: Double = 0.5"),
     ("a hidden window's session goes on for a minute", F, "static let hiddenGrace: Double = 10", "static let hiddenGrace: Double = 60"),
-    ("Picture in Picture keeps nothing", F, KEEPS, "{ s.staysConnected || s.transferring }"),
-    ("the switch keeps nothing", F, KEEPS, "{ s.pictureInPicture || s.transferring }"),
+    ("Picture in Picture keeps nothing", F, KEEPS, "{ s.staysConnected || s.transferring || s.microphone }"),
+    ("the microphone keeps nothing", F, KEEPS, "{ s.pictureInPicture || s.staysConnected || s.transferring }"),
+    ("the switch keeps nothing", F, KEEPS, "{ s.pictureInPicture || s.transferring || s.microphone }"),
     ("a transfer keeps nothing", F, KEEPS, "{ s.pictureInPicture || s.staysConnected }"),
-    ("a session keeps itself (0.7.0's)", F, KEEPS, "{ s.connected || s.pictureInPicture || s.staysConnected || s.transferring }"),
+    ("a session keeps itself (0.7.0's)", F, KEEPS, "{ s.connected || s.pictureInPicture || s.staysConnected || s.transferring || s.microphone }"),
     ("a hidden window dials", F, "case .hidden: return pictureInPicture", "case .hidden: return true"),
     ("Picture in Picture's window dials nothing", F, "case .hidden: return pictureInPicture", "case .hidden: return false"),
     ("a window that is gone dials", F, "case .gone: return false", "case .gone: return true"),

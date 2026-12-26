@@ -16,6 +16,7 @@ extension StreamClient {
 
     /// The person moved the switch or a tick: what is no longer wanted stops going on.
     func liveActivitiesChosen() {
+        LiveActivityKeeper.shared.look()
         if !Self.wantsLiveActivity(.files), !continuedFiles.idle { continuedFiles.end(success: true) }     // the transfer itself goes on
         noteAction()
     }
@@ -98,5 +99,25 @@ extension StreamClient {
     // MARK: What keeps the session
 
     /// Something with a card keeps Sill running with its session, away from the screen.
-    var liveKeeps: Bool { LiveActivities.keepsSession(filesCarried: continuedFiles.carries) }
+    var liveKeeps: Bool {
+        LiveActivities.keepsSession(filesCarried: continuedFiles.carries, microphone: liveMicrophone, goesOn: LiveActivityKeeper.shared.goesOn(self))
+    }
+
+    // MARK: Your microphone
+
+    /// This window's microphone, as its card tells it.
+    var liveMicrophone: LiveActivities.Microphone {
+        LiveActivities.microphone(shared: sharesMicrophone, listens: connected && lockWhy == nil && micState?.wanted == true, runs: micRuns,
+                                  call: micHold.told(starting: micRecording && !micRuns) == .call)
+    }
+
+    /// The card that lets this window's microphone go on came or went (`on`): the microphone follows, once a change.
+    func liveCardChanged(_ on: Bool) {
+        guard on != liveCard else { return }
+        liveCard = on
+        microphoneUpdate()
+    }
+
+    /// The kind of Mac this session is with, for its picture (MacIcon).
+    var liveMacKind: String? { session?.macID.flatMap { savedMac($0)?.kind } }
 }

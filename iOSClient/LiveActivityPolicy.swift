@@ -7,14 +7,20 @@ import Foundation
 /// every word of theirs in Settings. The device's own, never sent to a Mac.
 ///
 /// A kind is more than a card: it is what lets the thing under it go on. Unticked, or with the switch off, nothing of it
-/// runs and the thing ends as it did before there were Live Activities: a transfer after iOS's 30 seconds.
+/// runs and the thing ends as it did before there were Live Activities: a transfer after iOS's 30 seconds, the microphone as
+/// Sill leaves the screen.
 ///
-/// Pure: Foundation only (Tests/checks/live-activities). ContinuedTransfer and StreamClient+LiveActivities carry it out.
+/// The files' card is iOS's own. Sill shows one of its own at a time (`Board`), and it never outlives what it says.
+///
+/// Pure: Foundation and LiveFace (Tests/checks/live-activities). ContinuedTransfer, LiveActivityKeeper and
+/// StreamClient+LiveActivities carry it out.
 enum LiveActivities {
     /// Each kind, in the order of the list.
     enum Kind: String, CaseIterable, Hashable, Sendable {
         /// Files and photos to and from the Mac, to their end. The card is iOS's own (BGContinuedProcessingTask).
         case files
+        /// This device's microphone, while an app on the Mac listens and Share Microphone is on.
+        case microphone
     }
 
     // MARK: The switch and the ticks
@@ -118,11 +124,138 @@ enum LiveActivities {
         return new != last && now - at >= tellEvery
     }
 
+    // MARK: Your microphone
+
+    enum Microphone: Equatable, Sendable {
+        case none
+        /// It records, and an app on the Mac listens.
+        case heard
+        /// An app on the Mac listens, and a call on this device has the microphone.
+        case paused
+    }
+
+    /// `shared`: Share Microphone on for this Mac. `listens`: the Mac says an app uses it. `runs`: it records. `call`: one
+    /// holds it, or did as it was last tried.
+    static func microphone(shared: Bool, listens: Bool, runs: Bool, call: Bool) -> Microphone {
+        guard shared, listens else { return .none }
+        return runs ? .heard : call ? .paused : .none
+    }
+
+    // MARK: Sill's one card
+
+    /// Where Sill is: in front; leaving or half covered (UIKit's inactive), when iOS still lets a card start; or away.
+    enum Place: Equatable, Sendable { case front, leaving, away }
+
+    /// One Sill window's session, as the card needs it.
+    struct Window: Equatable, Sendable {
+        var id: Int
+        var mac: String
+        var kind: String?
+        var microphone = Microphone.none
+    }
+
+    /// Everything the card depends on.
+    struct Now: Equatable, Sendable {
+        var windows: [Window] = []
+        var wanted: Set<Kind> = []
+        /// iOS lets Sill show Live Activities (its own switch for Sill in Settings).
+        var allowed = true
+        var place = Place.front
+        var device = "iPhone"
+        var at = Date(timeIntervalSince1970: 0)
+    }
+
+    /// A card as it stands, and the window it is about.
+    struct Card: Equatable, Sendable {
+        var window: Int
+        var face: LiveFace
+    }
+
+    enum Step: Equatable, Sendable {
+        case none
+        /// iOS is asked for a new card; `Board.refused` when it says no.
+        case start(Card)
+        case change(Card)
+        case end
+    }
+
+    /// Sill's one card over time: when it starts, changes and ends. The microphone's starts as the microphone does, in front,
+    /// since iOS starts neither for an app that is away; it stands through every pause of a call and ends with the
+    /// microphone. Away from the screen the microphone goes on only under its card (`goesOn`): no card, no microphone.
+    struct Board: Equatable, Sendable {
+        private(set) var card: Card?
+        /// Windows whose card went while their microphone went on (iOS ended it, or refused it): none again until Sill has been
+        /// away and is back, or the microphone starts anew.
+        private var spent: Set<Int> = []
+        private var place = Place.front
+
+        init() {}
+
+        mutating func look(_ now: Now) -> Step {
+            if now.place == .front, place == .away { spent = [] }
+            place = now.place
+            spent.formIntersection(now.windows.filter { $0.microphone != .none }.map(\.id))
+            guard now.allowed, now.wanted.contains(.microphone) else { return ends() }
+            if let card, let w = now.windows.first(where: { $0.id == card.window }), w.microphone != .none {
+                guard now.at < card.face.since.addingTimeInterval(LiveFace.longest) else {
+                    spent.insert(card.window)
+                    return ends()
+                }
+                return changes(to: Card(window: w.id, face: face(w, since: card.face.since, now)))
+            }
+            guard let w = now.windows.first(where: { $0.microphone == .heard && !spent.contains($0.id) }), now.place != .away else { return ends() }
+            let new = Card(window: w.id, face: face(w, since: now.at, now))
+            guard card == nil else { return changes(to: new) }
+            card = new
+            return .start(new)
+        }
+
+        private func face(_ w: Window, since: Date, _ now: Now) -> LiveFace {
+            LiveFace(what: w.microphone == .paused ? .paused : .hears, mac: w.mac, kind: w.kind, device: now.device, since: since)
+        }
+
+        private mutating func changes(to new: Card) -> Step {
+            guard new != card else { return .none }
+            card = new
+            return .change(new)
+        }
+
+        private mutating func ends() -> Step {
+            guard card != nil else { return .none }
+            card = nil
+            return .end
+        }
+
+        /// iOS would not start it, or ended it by itself.
+        mutating func refused() {
+            if let card { spent.insert(card.window) }
+            card = nil
+        }
+
+        /// The person swiped it off the Lock Screen: whether that turns Share Microphone off (the mockup's question 3).
+        mutating func swiped() -> Bool {
+            let stops = card != nil
+            refused()
+            return stops
+        }
+
+        /// This window's microphone goes on although Sill is not in front.
+        func goesOn(_ window: Int) -> Bool { card?.window == window }
+    }
+
+    /// How long the card counts as true without another word from Sill, and how often Sill says it again: iOS itself turns
+    /// it to "Not up to date" when Sill is gone.
+    static let trueFor: Double = 120
+    static let saidEvery: Double = 60
+
     // MARK: What keeps the session
 
-    /// Sill has left the screen and something with a card of its own keeps it running: the session goes on past iOS's 30
-    /// seconds, without its picture. Files, while iOS carries them.
-    static func keepsSession(filesCarried: Bool) -> Bool { filesCarried }
+    /// Sill has left the screen and something with a card keeps it running: the session goes on past iOS's 30 seconds,
+    /// without its picture and the Mac's sound. Files, while iOS carries them; the microphone, while it records under its card.
+    /// Paused by a call it does not: iOS lets nothing run for that, so the session has iOS's 30 seconds until the call ends.
+    static func keepsSession(filesCarried: Bool, microphone: Microphone, goesOn: Bool) -> Bool {
+        filesCarried || (goesOn && microphone == .heard)
+    }
 
     // MARK: Words in Settings
 
@@ -132,14 +265,17 @@ enum LiveActivities {
         static func name(_ kind: Kind) -> String {
             switch kind {
             case .files: return "Files on Their Way"
+            case .microphone: return "Your Microphone"
             }
         }
 
-        /// The one sentence under a kind's name.
-        static func line(_ kind: Kind) -> String {
+        /// What stands under a kind's name.
+        static func line(_ kind: Kind, mac: String, device: String) -> String {
             switch kind {
             case .files:
                 return "Files and photos you send or get go on to the end after you leave Sill, and you see how far they are."
+            case .microphone:
+                return "While an app on \(mac) listens, this \(device)’s microphone goes on after you leave Sill. Nothing is heard unless you turn on Share Microphone yourself."
             }
         }
 
@@ -151,8 +287,15 @@ enum LiveActivities {
         }
 
         private static func without(_ kinds: [Kind]) -> String {
-            kinds.contains(.files) ? "files stop about 30 seconds after you leave Sill" : "nothing shows after you leave Sill"
+            kinds.contains(.files) ? "files stop about 30 seconds after you leave Sill, and your microphone stops at once"
+                : "your microphone stops as you leave Sill"
         }
+
+        /// iOS's own switch for Sill is off: before the footnote, with a button to it.
+        static func blocked(device: String) -> String {
+            "Live Activities are off for Sill in \(device == "iPad" ? "iPadOS" : "iOS")’s Settings, so your microphone stops when you leave Sill."
+        }
+        static let openSettings = "Open Settings"
 
         /// What VoiceOver says of a kind's row after its name and sentence.
         static func spoken(ticked: Bool) -> String { ticked ? "On" : "Off" }

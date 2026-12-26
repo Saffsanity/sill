@@ -1339,6 +1339,8 @@ final class StreamClient: ObservableObject {
     var continuedAskedFor: String?
     var fileInAccepted: Int?
     var photosSaveOwed = false
+    /// This window's microphone has Sill's Live Activity (LiveActivityKeeper).
+    var liveCard = false
     /// What `liveKeeps` said last (`liveKeepChanged`).
     private var liveKept = false
     /// While a transfer runs: the background task that lets it go on for a while after Sill leaves the screen.
@@ -1675,6 +1677,8 @@ final class StreamClient: ObservableObject {
             self?.runningChanged()
             self?.beginBackgroundGrace()
         }
+        // Sill's one Live Activity hears of every window (LiveActivityKeeper).
+        LiveActivityKeeper.shared.add(self)
         // This window going out of sight, coming back and closing (StreamClient+Window).
         observeWindow()
         // The clipboard's chip looks when Sill becomes active (StreamClient+Clipboard).
@@ -1883,8 +1887,9 @@ final class StreamClient: ObservableObject {
     /// None while the device's switch is off (`keepInBackgroundOn`), none without a session,
     /// none while Picture in Picture (`appInForeground`) or something with a Live Activity (`liveKeeps`) keeps Sill
     /// running anyway.
-    private func beginBackgroundGrace() {
-        guard BackgroundStay.asks(switchOn: Self.keepInBackgroundOn, connected: connected, runsAnyway: appInForeground || liveKeeps,
+    /// `forCall`: a call has the microphone, whose card says so: asked for whatever the switch says.
+    private func beginBackgroundGrace(forCall: Bool = false) {
+        guard BackgroundStay.asks(switchOn: Self.keepInBackgroundOn || forCall, connected: connected, runsAnyway: appInForeground || liveKeeps,
                                   asked: backgroundGrace != .invalid) else { return }
         backgroundGrace = UIApplication.shared.beginBackgroundTask(withName: "Keep the Mac's session") { [weak self] in
             // iOS's time is up: the session ends cleanly now, rather than the Mac seeing a silent device
@@ -1909,7 +1914,8 @@ final class StreamClient: ObservableObject {
         guard appInBackground, !appInForeground else { return }
         if liveKept { endBackgroundGrace(why: "a Live Activity keeps Sill running"); return }
         guard connected else { return }
-        if Self.keepInBackgroundOn { beginBackgroundGrace(); return }
+        let forCall = liveMicrophone == .paused && LiveActivityKeeper.shared.goesOn(self)
+        if Self.keepInBackgroundOn || forCall { beginBackgroundGrace(forCall: forCall); return }
         var task = UIBackgroundTaskIdentifier.invalid, over = false
         let end = { [weak self] in
             guard !over else { return }

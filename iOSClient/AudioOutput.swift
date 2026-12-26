@@ -585,6 +585,8 @@ final class AudioOutput {
     private func foregroundChanged() {
         updateSilence()
         if heard { quietSince = CACurrentMediaTime() }      // the Mac's sound comes back where it is, never held
+        // The microphone goes on away from Sill under its card (LiveActivities): its voice engine runs on, silent.
+        if !heard, micTap != nil { apply(model.reset(.playback)); kept = [:]; return }
         if !heard { stopEngine(reason: pictureInPicture.active ? "Picture in Picture paused" : "in the background", fade: true) }
     }
 

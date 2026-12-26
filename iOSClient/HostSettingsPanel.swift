@@ -137,6 +137,7 @@ struct HostSettingsPanel: View {
     /// themselves are read through `LiveActivities.choice`.
     @AppStorage(LiveActivities.key) private var liveActivities = LiveActivities.defaultOn
     @State private var liveTicks = 0
+    @ObservedObject private var liveKeeper = LiveActivityKeeper.shared
     /// This device's switch for Larger Picture (docs/larger-picture-plan.md): off unless turned on,
     /// read by the stream screen, never sent.
     @AppStorage(StreamClient.largerPictureKey) private var largerPicture = false
@@ -2024,9 +2025,18 @@ struct HostSettingsPanel: View {
             .rowFrame()
             .onChange(of: liveActivities) { _, _ in client.liveActivitiesChosen() }
             if liveActivities {
+                if !liveKeeper.allowed {
+                    RowDivider()
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    } label: {
+                        Text(LiveActivities.Copy.openSettings).foregroundStyle(Palette.accent)
+                    }
+                    .rowFrame()
+                }
                 ForEach(kinds, id: \.self) { kind in
                     RowDivider()
-                    TickRow(title: LiveActivities.Copy.name(kind), line: LiveActivities.Copy.line(kind), ticked: !choice.unticked.contains(kind)) {
+                    TickRow(title: LiveActivities.Copy.name(kind), line: LiveActivities.Copy.line(kind, mac: mac, device: device), ticked: !choice.unticked.contains(kind)) {
                         UserDefaults.standard.set(choice.unticked.contains(kind), forKey: LiveActivities.tickKey(kind))
                         liveTicks += 1
                         client.liveActivitiesChosen()
@@ -2034,7 +2044,8 @@ struct HostSettingsPanel: View {
                 }
             }
         }
-        Footnote(text: LiveActivities.Copy.footnote(on: liveActivities, device: device, kinds: kinds))
+        Footnote(text: (liveActivities && !liveKeeper.allowed ? LiveActivities.Copy.blocked(device: device) + " " : "")
+                 + LiveActivities.Copy.footnote(on: liveActivities, device: device, kinds: kinds))
     }
 
     /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this

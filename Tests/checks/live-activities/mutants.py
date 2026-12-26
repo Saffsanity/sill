@@ -5,7 +5,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 L, T, A, F, C, H = "LiveActivityPolicy.swift", "ContinuedTransfer.swift", "StreamClient+LiveActivities.swift", "StreamClient+Files.swift", "StreamClient.swift", "HostSettingsPanel.swift"
 I, D = "Info.plist", "Info-Debug.plist"
-PURE = [L]
+W, K, M, S, V, X = "LiveFace.swift", "LiveActivityKeeper.swift", "StreamClient+Microphone.swift", "AudioOutput.swift", "LiveActivityViews.swift", "SillWidgets/SillLiveActivity.swift"
+PURE = [L, W, "MacIcon.swift"]
 MUTANTS = [
     ("off by default", L, "static let defaultOn = true", "static let defaultOn = false"),
     ("a tick outlives the switch", L, "{ on && !unticked.contains(kind) }", "{ !unticked.contains(kind) }"),
@@ -31,6 +32,42 @@ MUTANTS = [
     ("a new title waits", L, "guard let last, new.title == last.title else", "guard let last else"),
     ("binary sizes", L, "(1e9, \"GB\")", "(1_073_741_824, \"GB\")"),
     ("the island promised to an iPad", L, 'device == "iPhone" ?', 'device != "" ?'),
+    ("heard with Share Microphone off", L, "guard shared, listens else", "guard listens else"),
+    ("heard though no app listens", L, "guard shared, listens else", "guard shared else"),
+    ("a call not told", L, "runs ? .heard : call ? .paused : .none", "runs || call ? .heard : .none"),
+    ("a card with it unticked", L, "guard now.allowed, now.wanted.contains(.microphone) else", "guard now.allowed else"),
+    ("a card iOS does not allow", L, "guard now.allowed, now.wanted.contains(.microphone) else", "guard now.wanted.contains(.microphone) else"),
+    ("begun out of sight", L, "!spent.contains($0.id) }), now.place != .away else", "!spent.contains($0.id) }) else"),
+    ("begun for a call", L, "$0.microphone == .heard && !spent", "$0.microphone != .none && !spent"),
+    ("the clock starts over at each change", L, "since: card.face.since, now)", "since: now.at, now)"),
+    ("longer than eight hours", L, "addingTimeInterval(LiveFace.longest) else", "addingTimeInterval(LiveFace.longest * 2) else"),
+    ("begun again after eight hours", L, "                    spent.insert(card.window)\n                    return ends()\n", "                    place = .away\n                    return ends()\n"),
+    ("the card outlives the microphone", L, "w.microphone != .none {\n                guard", "w.id > 0 {\n                guard"),
+    ("the microphone outlives the card", L, "func goesOn(_ window: Int) -> Bool { card?.window == window }", "func goesOn(_ window: Int) -> Bool { card?.window == window || spent.contains(window) }"),
+    ("another window's microphone goes on", L, "func goesOn(_ window: Int) -> Bool { card?.window == window }", "func goesOn(_ window: Int) -> Bool { card != nil }"),
+    ("asked at every look", L, "            if let card { spent.insert(card.window) }\n", ""),
+    ("never asked again", L, "            if now.place == .front, place == .away { spent = [] }\n            place", "            place"),
+    ("never again after a swipe", L, "            spent.formIntersection(now.windows.filter { $0.microphone != .none }.map(\\.id))\n", ""),
+    ("swiped away, it is heard", L, "let stops = card != nil", "let stops = false"),
+    ("a card ends twice", L, "guard card != nil else { return .none }\n            card = nil", "card = nil"),
+    ("told at every look", L, "guard new != card else { return .none }\n", ""),
+    ("paused shown as heard", L, "what: w.microphone == .paused ? .paused : .hears", "what: .hears"),
+    ("the session kept for nothing", L, "(goesOn && microphone == .heard)", "goesOn"),
+    ("the session kept with no card", L, "(goesOn && microphone == .heard)", "microphone == .heard"),
+    ("the microphone does not keep it", L, "filesCarried || (goesOn && microphone == .heard)", "filesCarried"),
+    ("old before it is said again", L, "static let trueFor: Double = 120", "static let trueFor: Double = 60"),
+    ("Share Microphone not named", L, " Nothing is heard unless you turn on Share Microphone yourself.", ""),
+    ("a stale card claims", W, "if stale { return (\"Not up to date\"", "if stale, what == .paused { return (\"Not up to date\""),
+    ("a stale card counts on", W, "!stale && what == .hears ? since", "what == .hears ? since"),
+    ("Stop on a paused card", W, "{ !stale && what == .hears }", "{ !stale }"),
+    ("R: the microphone goes on with no card", M, "d.foreground = sceneInFront || LiveActivityKeeper.shared.goesOn(self)", "d.foreground = true"),
+    ("R: swiped away, it goes on", K, "if self.board.swiped() { MicrophoneSwitch.shared.set(false) }", "_ = self.board.swiped()"),
+    ("R: an old card left standing", K, "        for old in Activity<SillActivity>.activities { tell { await old.end(nil, dismissalPolicy: .immediate) } }\n", ""),
+    ("R: a card that never grows old", K, "staleDate: Date(timeIntervalSinceNow: LiveActivities.trueFor)", "staleDate: nil"),
+    ("R: the engine stops as Sill leaves", S, "        if !heard, micTap != nil { apply(model.reset(.playback)); kept = [:]; return }\n", ""),
+    ("R: something moves", V, "        .accessibilityLabel(face.words(stale: stale).title)", "        .symbolEffect(.pulse)\n        .accessibilityLabel(face.words(stale: stale).title)"),
+    ("R: a clock that does not fit the Duo", X, "        @Environment(\\.isDynamicIslandLimitedInWidth) private var tight\n", "        private let tight = false\n"),
+    ("R: iOS's own switch not told", H, "                if !liveKeeper.allowed {\n", "                if false {\n"),
     ("R: iOS may run nothing", I, "<string>$(PRODUCT_BUNDLE_IDENTIFIER).files.*</string>", "<string>files</string>"),
     ("R: nor in Debug", D, "<string>$(PRODUCT_BUNDLE_IDENTIFIER).files.*</string>", "<string>files</string>"),
     ("R: a task that waits its turn", T, "request.strategy = .fail", "request.strategy = .queue"),
@@ -40,11 +77,11 @@ MUTANTS = [
     ("R: the card stops following one way", F, "            if was?.acked != s.acked || newPhase { DeviceIdleTimer.shared.used() }\n        }\n        carryFiles()\n", "            if was?.acked != s.acked || newPhase { DeviceIdleTimer.shared.used() }\n        }\n"),
     ("R: iOS's 30 seconds end what a card carries", F, "if LiveActivities.stopsAtLimit(carried: self.continuedFiles.carries) { self", "if true { self"),
     ("R: the session ends under it", C, "if !self.appInForeground, !self.liveKeeps { self", "if !self.appInForeground { self"),
-    ("R: a session nothing keeps goes on", C, "        if Self.keepInBackgroundOn { beginBackgroundGrace(); return }\n", "        beginBackgroundGrace(); return\n"),
+    ("R: a session nothing keeps goes on", C, "        if Self.keepInBackgroundOn || forCall { beginBackgroundGrace(forCall: forCall); return }\n", "        beginBackgroundGrace(); return\n"),
     ("R: the end gone before Sill is seen", A, "guard let self, !self.appInBackground, self.fileOut?", "guard let self, self.fileOut?"),
     ("R: the ticks shown with the switch off", H, "            if liveActivities {\n", "            if !kinds.isEmpty {\n"),
 ]
-KEEP = list(dict.fromkeys(m[1] for m in MUTANTS))
+KEEP = list(dict.fromkeys([m[1] for m in MUTANTS] + PURE + ["SillApp.swift", "StreamClient+Window.swift", "SillActivity.swift", "SillWidgets/SillWidgets.swift"]))
 sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in KEEP}
 for name, f, old, new in MUTANTS:
     if sources[f].count(old) != 1 or old == new:
