@@ -32,6 +32,8 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
     SillHost note, Away from home; then Disconnect;
   - this device's: This iPad (This iPhone) and its switches, Take the Tour, the version.
 - **Arranged by the screen and the fold** (the rule is `SettingsPane.Layout`'s):
+  - *Two pages side by side* on a large screen on its side, since 2026-12-25: "Two pages" at the end of this plan.
+    What follows about an iPad on its side, the Duo open flat on its side and the book pose is what they had until then.
   - *One column* on every screen without a fold to keep to (Noah, 2026-11-23: "Settings should not be 2
     columns, please make it 1 column"): an iPhone upright and on its side, an iPad either way round and in
     its narrow windows, the Duo's cover either way, and its inner display open flat either way. The header
@@ -306,3 +308,41 @@ grouped please, leaving the other section as Files and Photos".
   moving. While Settings covers the screen (`StreamClient.underSettings`) the pictures wait and are shown once it has gone; a window list
   publishes only what changed. The figures have an object of their own (`linkSecond`), which only what shows or counts them
   follows: Settings' header, the reports to the Mac, Stats for Nerds.
+
+## Two pages (2026-12-25, branch `settings-two-pages`)
+
+Noah, 2026-12-25: "I think settings folded could be improved. What I would do is have the important settings on the left and the
+settings menu on the right, the same way you'd have it now, but when you open a menu, that menu on the right side moves to the
+left and the new window opens on the right, and then when you go in reverse, it's vice versa." Then: "Disconnect should only live
+in the important settings menu. If you need to disconnect, you need to back out until the important settings menu slides in to the
+left side. Yes, iPads on their side and Duo open flat on its side should work the same way." Of the mockup he tapped through:
+"It's very close to perfect — the only problem is that there is a gray bar in the center of the screen, so when things transition
+you can see it … you should just remove it so that things just flow naturally through the screen". And: "2 pages only when the
+screen is wider than tall and at least 800 by 560 points."
+
+- **Where** (`SettingsPane.sideBySide`): Sill's whole area, its safe areas counted, wider than tall and at least 800 by 560 pt. The
+  Duo half open like a book and open flat on its side, every iPad on its side, an iPad's window that large. One list as before:
+  every device upright, an iPhone on its side, the Duo's cover, a smaller window. The laptop pose is taller than wide and not
+  touched here.
+- **The pages**: around the book pose's fold each keeps to its side of the band, 40 pt apart; elsewhere each is half the screen. A
+  column is its page less 16 pt each side, 600 at most and then centred: 423.5 pt in the book pose, 443.5 on the Duo open flat,
+  534.5 on an iPad mini, 600 from 1,264 pt across. A fold off the middle is not kept to (no device has one): a page would change
+  its width as it moves, and its words would wrap again.
+- **What stands where** (`SettingsMenus.leaves`): the important settings, the list of menus, the menu opened, what opened from
+  there, in a row; the screen shows the last two. A menu's page has all its rows, the Mac's and then this device's, as one list
+  has them. The row whose page is open beside it is marked (`OpenRow`, in the bars' colour of a button whose thing shows;
+  "selected" for VoiceOver): the menu, Connection Test, All Figures. Tapping another menu in the list changes the right page at
+  once. Disconnect is under the important settings alone.
+- **The slide** (`SettingsBook`): the whole row moves by a page, together, in the pane's own 0.45 s and curve
+  (`Animation.settingsMove`), with nothing over the middle. Each page is laid out at once where it comes to rest and drawn from
+  where it was (`Turned`), so its rows never move by themselves and take touches at once. Under Reduce Motion the pages change
+  and the one that comes fades in.
+- **Going back** is one page the other way: the way back at the top left, named for the page that comes in; ⌘[; VoiceOver's
+  escape; the swipe in from the leading edge, the pages under the finger. Done and the way back are pinned; each page's name is
+  over its own page. Done closes Settings from any page.
+- **Places**: a page keeps its scroll place while it is in the row, and a page opened anew begins at its top. A turn, a fold or a
+  window made smaller goes to one list, or back, with the same menu open and its rows where they were left.
+- **The list of menus begins at the important settings' height**, below the Mac's name and its lines, as before; moved to the left
+  it keeps that room under the way back.
+- **Recording's Stop** stands on the left page, whichever that is, so it is never slid away.
+- **Test Again** beside All Figures goes back a page as it starts: the figures are gone while a test runs.

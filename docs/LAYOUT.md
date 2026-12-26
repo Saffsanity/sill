@@ -2313,17 +2313,20 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   everything in the app that can be touched and leaves: no touch from then on; `Animation.settingsMove`;
   `SettingsRuler`, DEBUG `-SillSettingsRulers`; pbxproj A6B3/F6B3), `SettingsCovers` (in SettingsPager: tells StreamClient that
   Settings covers the stream screen, `underSettings`), `SettingsPlace` (its rules, pure:
-  `SettingsMotion`, how far each screen stands aside and how dark, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
-  by a distance, `SettingsStarts`, where each scroll view begins as Settings is opened again; `Tests/checks/settings-look`; pbxproj A6B1/F6B1), `SettingsLook` (the four looks of the first screen,
+  `SettingsMotion`, how far each screen stands aside and how dark, and how far two pages side by side have gone, `SettingsPlace` and `SettingsPlaceMemory`, a place told by a row and not
+  by a distance, `SettingsStarts`, where each scroll view begins as Settings is opened again; `Tests/checks/settings-look`; pbxproj A6B1/F6B1),
+  `SettingsBook` (since 2026-12-25, Settings on two pages side by side, which slide on as menus open: the Duo half open like a book
+  or flat on its side, an iPad on its side; `Turned`, the slide; `OpenRow`, the row whose page is open beside it; read by
+  `Tests/checks/settings-look`; pbxproj A7C1/F7C1), `SettingsLook` (the four looks of the first screen,
   `standard` the one Sill has, three offered to Noah on 2026-12-22: its footnotes, its menus' cards and the words under
   their names; pure, `Tests/checks/settings-look`; pbxproj A6B2/F6B2), `SettingsHarness` (DEBUG `-SillSettingsGo`: Settings' moves at
   set times for photos; pbxproj A6B0/F6B0), `SettingsMenus` (Settings' first screen and its menus: every group of rows, `Row`, on
   exactly one page or the first screen, each page's order, which menus show here, `Here`, their summaries, the two
-  parts of a screen and how they go around the fold, where each `-SillSettingsScroll` key and `-SillSettingsPage`
+  parts of a screen and how they go around the fold, the pages side by side, `Leaf` and `leaves`, where each `-SillSettingsScroll` key and `-SillSettingsPage`
   open; pure, `Tests/checks/settings-menus`; pbxproj A5ED/F5ED), `SettingsPane` (where the pane's two parts
-  go: one column on every screen without a fold to keep to, an iPad's and an
-  iPhone's either way round (Noah, 2026-11-23), a column on each page of the
-  book pose, the laptop pose's two pages, each part's scroll view across its
+  go: two pages side by side on a screen wider than tall and at least 800 by 560 pt
+  (`sideBySide`; Noah, 2026-12-25), around the book pose's fold or each half the screen, `turn` and `stands` how they
+  move on; the laptop pose's two pages; else one column (Noah, 2026-11-23), each part's scroll view across its
   page out to the screen's edges (`macScroll`, `deviceScroll`, `page(_:)`: the
   whole screen in one column, the side strips of the safe area included), nothing
   on the fold, right to left mirrored, the room under Disconnect, the home
@@ -2794,7 +2797,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
   beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; a case's `--log` keeps what the app printed; `clipboard-chip-duo.cases` (the chip's rule played), `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-two-pages-duo.cases` and `settings-two-pages-ipad.cases` its two pages side by side; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
   `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;
   `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the

@@ -634,7 +634,7 @@ screen; Settings itself always opens on its first screen), `-SillSettingsLook cu
 the four looks of Settings' first screen for this run: SettingsLook; the look Sill has is `SettingsLook.standard`),
 `-SillSettingsGo '<s> <step>[; …]'` (Settings' own moves, s seconds after the pane appears, each by the path a finger's
 takes, SettingsHarness: `open <page>`, `back`, `scroll <page>|<row>` that row to the middle, `swipe <0…1>` a finger
-holding the page drawn back that far, `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `touch` says whose
+holding the page drawn back that far (that share of the screen's width; two pages side by side go with the finger), `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `touch` says whose
 rows a finger in the middle would land on, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
 screen that size, folded or not, at the corner of this one; with `-SillSlowMotion 20` a photo at a wait shows one frame
 of a move), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
@@ -650,7 +650,7 @@ picture four times a second, as while a Mac streams), `-SillSettingsRulers 1` (e
 size), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
 views outlined in orange: where a drag scrolls the rows, the whole screen in one column out
-to its edges, each page around the fold; none where the rows fit), `-SillSettingsSystemEdge 1`
+to its edges, each page around the fold or of two side by side; none where the rows fit), `-SillSettingsSystemEdge 1`
 (Settings' scroll views keep iOS 26's own scroll edge effect, which the pane turns off on every
 edge: on the 13-inch iPad's sideways screen, drawn a quarter turn round, it blurs all but the
 last rows; for photos of what it does, never a device's look),

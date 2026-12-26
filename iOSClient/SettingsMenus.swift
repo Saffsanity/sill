@@ -61,6 +61,55 @@ enum SettingsMenus {
         var content: Content { Content(mac: [], device: rows) }
     }
 
+    // MARK: - Two pages side by side
+
+    /// What a page holds where Settings has two side by side (SettingsPane.Layout's `twoColumns`; Noah, 2026-12-25: "have the
+    /// important settings on the left and the settings menu on the right … when you open a menu, that menu on the right side
+    /// moves to the left and the new window opens on the right, and then when you go in reverse, it's vice versa").
+    enum Leaf: Hashable {
+        /// The important settings: the Mac's name, Quality, Resolution, Frame Rate, Full Screen, and Disconnect, there alone.
+        case first
+        /// "More Settings" and the version.
+        case menus
+        /// A menu's page, all its rows, the Mac's before this device's.
+        case page(Page)
+        case deep(Deep)
+    }
+
+    /// The pages in a row, from the important settings to the one opened last. The screen shows the last two.
+    static func leaves(_ page: Page?, _ deep: [Deep]) -> [Leaf] {
+        [.first, .menus] + (page.map { [.page($0)] + deep.map { .deep($0) } } ?? [])
+    }
+
+    /// A page's rows, in the order one list has them.
+    static func rows(_ leaf: Leaf, _ h: Here) -> [Row] {
+        switch leaf {
+        case .first: return firstScreen(h).mac
+        case .menus: return firstScreen(h).device
+        case .page(let page):
+            let all = content(page, h)
+            return all.mac + all.device
+        case .deep(let deep): return deep.rows
+        }
+    }
+
+    /// The way back, named for the page that comes back in on the left: over Connection Test the list of menus, "Settings",
+    /// since Connection and Security is in view.
+    static func back(_ leaves: [Leaf]) -> String {
+        guard leaves.count > 3 else { return back }
+        switch leaves[leaves.count - 3] {
+        case .first, .menus: return back
+        case .page: return Deep.test.back
+        case .deep: return Deep.figures.back
+        }
+    }
+
+    /// VoiceOver's hint on it: what it goes back to from the page opened last.
+    static func backHint(_ leaves: [Leaf]) -> String {
+        if case .deep(let deep)? = leaves.last { return deep.backHint }
+        return backHint
+    }
+
     // MARK: - The rows
 
     /// Every group of Settings' rows: a row (or a few that hang together, a switch and those under it) with its
