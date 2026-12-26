@@ -211,6 +211,14 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   home indicator. Upright its place already stands in from everything round it, so it takes no further margin: the sticks
   go from 37 to 45 points, sideways to full size. A place with the camera in it, and a device that says nothing of the
   camera, keep the whole column clear, as before.
+- **In an iPad's small window** (2026-12-24, branch `sim-fix-controller`; the photos of an iPad mini and an iPad Pro): the
+  halves kept half of the window for the picture, so the controller had 156 points of height in the mini's narrowest window
+  and its last resort drew the controls on one another. While Touch Controller is on the picture now gives the controller what
+  it needs (`TouchPadRoom.halves`, `leastRoom`: 224 points of height, 290 in the narrowest place), as an iPhone's picture,
+  never half its screen, does; both key rows stay, for the Keyboard key. It goes by the switch, so nothing moves as Settings
+  or Apps opens over the stream. Larger windows, an iPhone and the Duo are as they were. Where even that is too short (a
+  window under about 600 points tall) the picture keeps 100 points and the controller is drawn smaller as a whole
+  (`TouchPadLayout.shrunk`), never one control on another.
 - **It says why no game has it** (2026-12-22; Noah: "Can it even be used on a game?"): while the Mac's word is that it
   makes no controller of it (`GamepadPolicy.waiting`: this version can't, the Mac's switch is off, not paired, locked, four
   players already, an older Sill), one line stands in its middle (`TouchPadRoom.note`; none where there is no room, an

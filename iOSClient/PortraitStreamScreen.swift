@@ -192,6 +192,8 @@ struct PortraitStreamScreen: View {
     @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
     /// Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, never sent.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
+    /// Touch Controller's switch: the halves of an iPad's small window split for it (TouchPadRoom.halves).
+    @AppStorage(GamepadPolicy.touchSwitchKey) private var touchControllerOn = false
     /// Share Microphone's switch, Sill's one: the key row's Mic lights with it (ShareKeys).
     @ObservedObject private var microphoneSwitch = MicrophoneSwitch.shared
     /// Settings opened at a row (StreamScreen): where Mic or Camera was tapped and iOS refuses it.
@@ -230,8 +232,12 @@ struct PortraitStreamScreen: View {
     private func halves(_ size: CGSize, origin: CGPoint) -> some View {
         // At the middle, as before; on the Duo (iOS 27.1) at the fold's real band half-folded, and
         // open flat at the picture's own shape (docs/iphone-duo-plan.md, (b1) and (b2)).
-        let natural = DuoPosture.portraitSplit(size, duoFold, aspect: client.duoPaneAspect(textScale: textScale),
+        var natural = DuoPosture.portraitSplit(size, duoFold, aspect: client.duoPaneAspect(textScale: textScale),
                                                controls: metrics.controlsHeight)
+        // An iPad's small window with Touch Controller on: the picture gives the controller the room it needs.
+        if TouchPadDebug.shows(touchControllerOn) {
+            natural = TouchPadRoom.halves(natural, size: size, fold: duoFold, controls: metrics.controlsHeight, side: metrics.padSide)
+        }
         #if DEBUG
         let split = SmallTrackpadMock.upright(natural, size: size, metrics: metrics, fold: duoFold)
         #else

@@ -51,7 +51,8 @@ enum TouchPadRoom {
         case side(bar: CGFloat)
         /// Upright in halves (an iPad, the Duo open): the picture, then the controls, `controls` tall in all but for the
         /// trackpad (PortraitMetrics.controlsHeight), `side` in from the screen's sides and `foot` over its foot. `aspect`:
-        /// the picture's shape, which says where they begin on the Duo open flat (DuoPosture.portraitSplit).
+        /// the picture's shape, which says where they begin on the Duo open flat (DuoPosture.portraitSplit). In a small
+        /// window of an iPad's the picture gives way to the controller (TouchPadRoom.halves).
         case halves(controls: CGFloat, side: CGFloat, foot: CGFloat, aspect: CGFloat)
         /// A phone upright (an iPhone, the Duo's cover). `keyboard`: Larger Picture's (PhonePortraitLayout.keyboard);
         /// `keyRowShown`: TouchPadLayout.Placement.phoneKeyRowShown.
@@ -108,7 +109,8 @@ enum TouchPadRoom {
                                height: max(0, under.height - 2 * paneInset))
             }
         case .halves(let controls, let side, let foot, let aspect):
-            let from = DuoPosture.portraitSplit(shown.size, folded, aspect: aspect, controls: controls).controls
+            let natural = DuoPosture.portraitSplit(shown.size, folded, aspect: aspect, controls: controls)
+            let from = halves(natural, size: shown.size, fold: folded, controls: controls, side: side).controls
             place = CGRect(x: side, y: from + controls - foot, width: max(0, shown.width - 2 * side), height: max(0, shown.height - from - controls))
         case .phone(let keyboard, let keyRowShown):
             // The Duo's cover: the rows run on over the camera's column below it (PhonePortraitLayout.Column).
@@ -135,6 +137,31 @@ enum TouchPadRoom {
             out.insets.left = max(insets.left, CGFloat(EdgeSwipe.band) - (place.minX - window.minX) - TouchPadLayout.tightMargin)
         }
         return out
+    }
+
+    // MARK: An iPad's small window
+
+    /// The least height the controller gets under the key row in an iPad's window, for a place this wide: what every control
+    /// needs at its least size, over the home indicator. A narrow place needs more, since there the sticks go under the D-pad
+    /// and the face buttons, as on an iPhone upright.
+    static let wideRoom: CGFloat = 224, wideFrom: CGFloat = 420
+    static let narrowRoom: CGFloat = 290, narrowTo: CGFloat = 350
+    static func leastRoom(width: CGFloat) -> CGFloat {
+        let t = min(1, max(0, (width - narrowTo) / (wideFrom - narrowTo)))
+        return (narrowRoom + (wideRoom - narrowRoom) * t).rounded(.up)
+    }
+    /// The picture's pane never gives more than leaves it this.
+    static let leastPicture: CGFloat = 100
+
+    /// The upright halves' split while Touch Controller is on (its switch, so nothing moves as Settings or Apps opens over
+    /// the stream): `natural` (DuoPosture.portraitSplit), but in an iPad's window too short for the controller under half of
+    /// it (`leastRoom`) the picture gives the controller the rest, as an iPhone's does, whose picture is never half its
+    /// screen. In a larger window, and on the Duo, whose hinge says where the halves split (`fold` known), `natural`.
+    static func halves(_ natural: DuoPosture.PortraitSplit, size: CGSize, fold: FoldInfo, controls: CGFloat, side: CGFloat) -> DuoPosture.PortraitSplit {
+        guard case .inferred = fold else { return natural }
+        let left = (size.height - controls - leastRoom(width: size.width - 2 * side)).rounded(.down)
+        let picture = min(natural.picture, max(leastPicture, left))
+        return DuoPosture.PortraitSplit(picture: picture, controls: picture)
     }
 
     /// Whether two rectangles share more than a sliver (half a point: a place that starts right under the camera's is
