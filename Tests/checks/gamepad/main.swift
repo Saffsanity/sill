@@ -95,6 +95,33 @@ do {
     check(c.next(now: 12) != nil, "a reset (a new connection) lets the next go")
 }
 
+// MARK: The leave refused (a move's fence stands as Settings opens)
+
+do {
+    var c = G.Coalescer()
+    c.read(PadState(slot: 0, held: [.south])); c.read(PadState(slot: 1, lx: 30000)); _ = c.next(now: 0); c.taken()
+    _ = c.leave(now: 1); c.reset()
+    check(c.leaveAgain() == nil, "a leave the connection took is not said again")
+    c.read(PadState(slot: 0, held: [.south])); c.begin(); _ = c.next(now: 2); c.taken()
+    _ = c.leave(now: 3); c.reset(); c.leaveRefused()
+    c.read(PadState(slot: 0, held: [.east]))          // tried in Settings meanwhile
+    let again = c.leaveAgain()
+    check(again?.pads == [.neutral(slot: 0), .neutral(slot: 1)], "refused: neutral again, nothing of what is pressed in Settings: \(String(describing: again?.pads))")
+    check(c.leaveAgain() == nil, "once it went, no more")
+    c.leaveRefused(); c.detach(1)
+    check(c.leaveAgain()?.pads == [.neutral(slot: 0)], "a controller gone meanwhile is left out: a state of it would plug in a new one")
+    c.leaveRefused(); c.detach(0)
+    check(c.leaveAgain() == nil, "none left: nothing")
+    // Sending starts before it went: what each reads now, at once, though none of them changed.
+    c = G.Coalescer()
+    c.read(PadState(slot: 0, held: [.south])); _ = c.next(now: 0); c.taken()
+    _ = c.leave(now: 1); c.reset(); c.leaveRefused()
+    c.begin()
+    check(c.next(now: 2)?.pads == [.neutral(slot: 0)], "Settings closed before it went: let go with the first state")
+    c.taken()
+    check(c.leaveAgain() == nil && c.next(now: 3) == nil, "and nothing owed after")
+}
+
 // MARK: Sending starts again (review-071-ios-input, 2)
 
 do {
