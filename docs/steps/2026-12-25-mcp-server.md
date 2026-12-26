@@ -43,3 +43,9 @@ The gate's first run (2026-12-25, 20:23, ed36888f7): 21 of 23 held, "a lock ends
 
 2026-12-26: the gate's test host has no icon in the menu bar any more (`AgentHost.isGate`): the gate runs on the Mac somebody
 works at, and showed a second Sill there for as long as it ran. Sill.app is unchanged by it.
+
+The gate's second run (2026-12-26, 12:19, 91a6ae37e): 31 of 32 held, among them that a lock ends a step under way within 0.05 s, with a
+device and with none, and another user's screen within 0.02 s. The one: the agent did not go on at its first step after the other user
+left. The test's own fault: that stand-in is a file, which tells nobody, and with no device nothing looks at it; the step was the first
+to look, so the unlock's settle ran from there. The gate now says so (refused once, then on). And its hosts write their log beside the
+gate's own files (`-SillLogFile`), no longer into this Mac's Sill.log, where the test's device read as one of Noah's.

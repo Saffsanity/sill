@@ -35,7 +35,8 @@ class Host:
         if answer: self.env["SILL_TEST_AGENT_ANSWER"] = answer
         self.path = os.path.join(out, label + ".log")
         self.log = open(self.path, "w")
-        self.p = subprocess.Popen(["nice", "-n", "10", PROGRAM, "--synthetic", "-requirePairing", "NO", "-virtualDisplay", "0", "-SillQuitAfter", "50"],
+        self.p = subprocess.Popen(["nice", "-n", "10", PROGRAM, "--synthetic", "-requirePairing", "NO", "-virtualDisplay", "0", "-SillQuitAfter", "50",
+                                   "-SillLogFile", os.path.join(out, label + ".file.log")],   # never in this Mac's own Sill.log
                                   env=self.env, stdout=self.log, stderr=subprocess.STDOUT)
         self.until("AI agents: listening", 20)
         r = subprocess.run(["lsof", "-nP", "-a", "-p", str(self.p.pid), "-iTCP", "-sTCP:LISTEN"], capture_output=True, text=True).stdout
@@ -82,8 +83,10 @@ class Agent:
         try: return self.p.wait(5)
         except subprocess.TimeoutExpired: self.p.kill(); return None
 
-def locked(a, what, lock, unlock):
-    """A step under way as the Mac locks, by `lock`: it ends, no other begins, and after `unlock` the agent goes on."""
+def locked(a, what, lock, unlock, told=True):
+    """A step under way as the Mac locks, by `lock`: it ends, no other begins, and after `unlock` the agent goes on. `told` False: nothing
+    tells the host of the unlock (the test's file, with no device), so the agent's next step is the first to look: it is still refused,
+    and the unlock's settle runs from it."""
     n = a.start("wait", window=11, seconds=20)
     time.sleep(0.5)
     lock()
@@ -94,6 +97,10 @@ def locked(a, what, lock, unlock):
     verdict("locked" in said, "and holds", said)
     unlock()
     time.sleep(4)
+    if not told:
+        said = a.call("list_windows")
+        verdict("locked" in said, "unlocked with nobody told: the first step looks, and is refused", said)
+        time.sleep(3)
     said = a.call("list_windows")
     verdict("com.apple.TextEdit" in said, "unlocked: the agent goes on", said)
 
@@ -111,7 +118,7 @@ def lock(out):
         a = Agent(h.env)
         verdict("com.apple.TextEdit" in a.call("list_windows"), "no device: the windows, once allowed")
         locked(a, "no device: macOS's word of a lock", lambda: state(1), lambda: state(0))
-        locked(a, "no device: another user's screen", lambda: open(h.lock, "w").write("2"), lambda: open(h.lock, "w").write("0"))
+        locked(a, "no device: another user's screen", lambda: open(h.lock, "w").write("2"), lambda: open(h.lock, "w").write("0"), told=False)
         verdict("Client connected" not in h.text(), "and no device was there")
         a.quit()
     finally:
