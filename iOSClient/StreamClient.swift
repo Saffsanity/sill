@@ -5378,6 +5378,10 @@ final class StreamClient: ObservableObject {
         #if DEBUG
         if inputPaused { print("tour: INPUT SENT WHILE THE TOUR SHOWED: \(fingers.count) fingers") }
         #endif
+        // Keyboard for Text Fields comes up only after the person's own click (TextFieldKeyboard.click): a single finger that
+        // lifts is one, as a click's up is in Direct Touch. Without this the Mac's "a tap in a text field" found nobody who
+        // had clicked, and the keyboard never came in Native Touch (Noah, 2026-12-25).
+        if fingers.count == 1, let f = fingers.first, f.end == TouchFrame.Finger.up { textFieldInput(.pointer(.leftUp, x: f.x, y: f.y)) }
         let payload = Wire.encode(TouchFrame(touches: fingers))
         let place = fingers.first.map { CGPoint(x: $0.x, y: $0.y) }
         queue.async { [weak self] in
