@@ -466,6 +466,94 @@ check(counts([R(id: 1, x: 0.1, y: 0, state: .lifted), R(id: 2, x: 0, y: 0)]) == 
 check(counts([R(id: 2, x: 0, y: 0, state: .cancelled)]) == [0, 0, 1] && counts([R(id: 2, x: 0, y: 0, state: .lifted)]) == [0, 0, 0], "a cancel is no lift")
 check(counts([R(id: 2, x: 0, y: 0)]) == [1, 0, 0], "and its number lands again")
 
+// MARK: A finger at a window's top (NativeTouchTitleBar): the hidden choices, the strip, the click, the cure's place
+
+typealias Top = NativeTouchTitleBar
+check(Top.Choice() == Top.Choice(way: .touch, points: 52, cure: .off) && Top.Choice.read(way: nil, points: 0, cure: nil) == Top.Choice(), "nothing set: as before, a touch and no cure")
+check(Top.Choice.read(way: "click", points: 40, cure: "activate") == Top.Choice(way: .click, points: 40, cure: .activate) && Top.Choice.read(way: "touch", points: 200, cure: "click") == Top.Choice(way: .touch, points: 200, cure: .click), "each choice read")
+check(Top.Choice.read(way: "Click", points: -3, cure: "yes") == Top.Choice() && Top.Choice.read(way: "", points: .nan, cure: "") == Top.Choice() && Top.Choice.read(way: nil, points: 201, cure: nil).points == 52 && Top.Choice.read(way: nil, points: 0.5, cure: nil).points == 52, "anything else is the default")
+check(S.titleBarKey == "SillNativeTouchTitleBar" && S.titleBarPointsKey == "SillNativeTouchTitleBarPoints" && S.ghostCureKey == "SillNativeTouchGhostCure", "their keys, as TRIAL.md and docs/BUILD-AND-RUN.md have them")
+check(Top.Choice(way: .click, points: 40, cure: .click).line == "Native Touch: a finger in the top 40 pt of a window: click; after a tap there: click.", "the log's line")
+check(S.testTitleBar(synthetic: false, environment: ["SILL_TEST_TITLE_BAR": "click"]).choice == nil && S.testTitleBar(synthetic: true, environment: [:]).choice == nil, "the test hook on a test host alone")
+check(S.testTitleBar(synthetic: true, environment: ["SILL_TEST_TITLE_BAR": "click"]).choice == Top.Choice(way: .click) && S.testTitleBar(synthetic: true, environment: ["SILL_TEST_TITLE_BAR": "touch,30,click"]).choice == Top.Choice(points: 30, cure: .click), "and its three parts")
+
+let chrome = CGRect(x: 100, y: 33, width: 1200, height: 800)
+func depth(_ x: Double, _ y: Double, _ points: Double = 52) -> Double? { Top.depth(CGPoint(x: x, y: y), in: chrome, points: points) }
+check(depth(700, 56) == 23 && depth(700, 33) == 0 && depth(100, 84.9) != nil, "in the strip, from the window's own top")
+check(depth(700, 85) == nil && depth(700, 32) == nil && depth(99, 40) == nil && depth(1300, 40) == nil, "below it, above it, beside it: none")
+check(depth(700, 63, 30) == nil && depth(700, 62, 30) == 29, "as deep as the choice says")
+
+// The finger as Direct Touch's press.
+let pic = CGSize(width: 1512, height: 949)
+func ev(_ a: PointerAction, _ x: Double, _ y: Double) -> InputEvent { .pointer(a, x: x, y: y) }
+func click(_ steps: [(Double, [F])], from f: F = F(id: 3, x: 0.5, y: 0.02), slop: Double = 8) -> (events: [InputEvent], next: TitleBarStroke.Next) {
+    var k = TitleBarStroke(f, at: 10), all: [InputEvent] = [], next = TitleBarStroke.Next.goesOn
+    for (t, fingers) in steps { let r = k.took(fingers, at: 10 + t, picture: pic, slop: slop); all += r.events; next = r.next; if next != .goesOn { break } }
+    return (all, next)
+}
+func one(_ x: Double, _ y: Double = 0.02, _ end: String? = nil) -> [F] { [F(id: 3, x: x, y: y, end: end)] }
+var c = click([(0.1, one(0.5)), (0.12, one(0.501, 0.02, F.up))])
+check(c.events == [ev(.move, 0.501, 0.02), ev(.leftDown, 0.501, 0.02), ev(.leftUp, 0.501, 0.02)] && c.next == .over(.click), "a tap: the pointer's move, a press and a release, all at the lift: \(c)")
+check(click([(0.1, one(0.5)), (0.2, one(0.504))]).events.isEmpty, "nothing while it only rests")
+c = click([(0.1, one(0.52)), (0.2, one(0.6, 0.1)), (0.3, one(0.7, 0.2, F.up))])
+check(c.events == [ev(.move, 0.5, 0.02), ev(.leftDown, 0.5, 0.02), ev(.move, 0.52, 0.02), ev(.move, 0.6, 0.1), ev(.move, 0.7, 0.2), ev(.leftUp, 0.7, 0.2)] && c.next == .over(.drag),
+      "a drag begins where the finger landed, at once, and ends where it lifts: \(c)")
+c = click([(0.1, one(0.52)), (0.2, one(0.5)), (0.3, one(0.5, 0.02, F.up))])
+check(c.events.last == ev(.leftUp, 0.5, 0.02) && c.next == .over(.drag), "a drag that comes back is still a drag")
+c = click([(0.1, one(0.5, 0.05))])
+check(c.events.first == ev(.move, 0.5, 0.02) && c.events.count == 3, "down the frame too")
+check(click([(0.1, one(0.52))], slop: 40).events.isEmpty, "30 points are no drag where the device shows the Mac small")
+c = click([(0.46, one(0.5, 0.02, F.up))])
+check(c.events == [ev(.move, 0.5, 0.02), ev(.rightDown, 0.5, 0.02), ev(.rightUp, 0.5, 0.02)] && c.next == .over(.rightClick), "held, then lifted: a right click, as TouchHold's")
+check(click([(0.44, one(0.5, 0.02, F.up))]).next == .over(.click), "not held long enough: a click")
+c = click([(0.1, one(0.5, 0.02, F.cancel))])
+check(c.events.isEmpty && c.next == .over(nil), "taken back: nothing pressed")
+c = click([(0.1, one(0.52)), (0.2, one(0.6, 0.02, F.cancel))])
+check(c.events.last == ev(.leftUp, 0.52, 0.02) && c.next == .over(.drag), "a drag taken back lets the button go, where it was")
+let second2 = [F(id: 3, x: 0.5, y: 0.02), F(id: 4, x: 0.6, y: 0.02)]
+c = click([(0.05, second2)])
+check(c.events.isEmpty && c.next == .touches, "a second finger before anything is pressed: both are touches")
+c = click([(0.1, one(0.52)), (0.2, second2)])
+check(c.events.last == ev(.leftUp, 0.52, 0.02) && c.next == .barred, "under a drag: the button goes up and the fingers are none")
+c = click([(0.1, one(0.52)), (0.2, [F(id: 4, x: 0.6, y: 0.02)])])
+check(c.events.last == ev(.leftUp, 0.52, 0.02) && c.next == .barred, "the same where the device no longer names the first")
+check(click([(0.1, [])]).next == .over(nil) && click([(0.1, [F(id: 4, x: 0.6, y: 0.02)])]).next == .touches, "gone without a word: nothing pressed")
+var letting = TitleBarStroke(F(id: 3, x: 0.5, y: 0.02), at: 0)
+check(letting.letGo().isEmpty, "nothing to let go before a drag")
+_ = letting.took(one(0.6), at: 0.1, picture: pic, slop: 8)
+check(letting.dragging && letting.letGo() == [ev(.leftUp, 0.6, 0.02)] && letting.letGo().isEmpty, "a drag lets go once")
+check(TitleBarStroke.hold == TouchHold.press && TitleBarStroke.slop == Double(TouchHold.slop), "Direct Touch's own hold and slop")
+check(TitleBarStroke.slopOnMac(picture: pic, panel: nil) == 8 && TitleBarStroke.slopOnMac(picture: pic, panel: .zero) == 8, "a device that has not said its size")
+check(abs(TitleBarStroke.slopOnMac(picture: pic, panel: CGSize(width: 756, height: 800)) - 16) < 1e-9 && abs(TitleBarStroke.slopOnMac(picture: pic, panel: CGSize(width: 1512, height: 474.5)) - 16) < 1e-9, "a Mac shown at half its size: twice the points, by the tighter side")
+check(TitleBarStroke.slopOnMac(picture: pic, panel: CGSize(width: 3024, height: 3000)) == 8 && TitleBarStroke.slopOnMac(picture: pic, panel: CGSize(width: 100, height: 100)) == 40, "never under 8 nor over 40")
+
+// What macOS says after the lift.
+check(Top.line(.tap, depth: 23.4, app: "Google Chrome", buttons: Top.Buttons(session: [0]), before: chrome, now: chrome)
+      == "Native Touch: after a tap 23 pt under Google Chrome's top: macOS says buttons down: left (session), none (HID), none (AppKit); the window stays.", "the line")
+check(Top.Buttons(session: [2, 0], hid: [1], appKit: [4]).words == "left and middle (session), right (HID), button 4 (AppKit)", "each reading by itself")
+check(Top.line(.rightClick, depth: 5, app: "A", buttons: .init(), before: chrome, now: chrome.offsetBy(dx: 12, dy: -3)).contains("after a right click 5 pt") && Top.line(.tap, depth: 5, app: "A", buttons: .init(), before: chrome, now: chrome.offsetBy(dx: 12, dy: -3)).hasSuffix("the window moved 12,-3."), "a window that moves with no finger")
+check(Top.line(.tap, depth: 5, app: "A", buttons: .init(), before: chrome, now: chrome.insetBy(dx: 0, dy: 10)).hasSuffix("the window moved 0,10 and changed its size."), "or changes its size")
+check(Top.line(.tap, depth: 5, app: "A", buttons: .init(), before: chrome, now: nil).hasSuffix("the window is gone.") && Top.line(.tap, depth: 5, app: "A", buttons: .init(), before: nil, now: nil).hasSuffix("is not known."), "gone, or never known")
+
+// The empty stretch of the menu bar, on Noah's Mac's own numbers (2026-12-26: the bar, six menus, the camera).
+let menuBar = CGRect(x: 0, y: 0, width: 1512, height: 33), camera = CGRect(x: 663.5, y: 0, width: 185, height: 32)
+let menus = [CGRect(x: 10, y: 0, width: 34, height: 33), CGRect(x: 279, y: 0, width: 69, height: 33), CGRect(x: 193, y: 0, width: 50, height: 33)]
+func unsure(_ s: Top.Spot) -> String { if case .none(let w) = s { return w }; return "" }
+check(Top.spot(bar: menuBar, menus: menus, notch: camera, menuOpen: false) == .at(CGPoint(x: 380, y: 17)), "just right of the last menu: \(Top.spot(bar: menuBar, menus: menus, notch: camera, menuOpen: false))")
+let second3 = menuBar.offsetBy(dx: -1920, dy: 200)
+check(Top.spot(bar: second3, menus: menus.map { $0.offsetBy(dx: -1920, dy: 200) }, notch: nil, menuOpen: false) == .at(CGPoint(x: -1540, y: 217)), "on another display")
+check(unsure(Top.spot(bar: nil, menus: menus, notch: camera, menuOpen: false)).contains("no menu bar"), "full screen, or a bar that hides: none")
+check(unsure(Top.spot(bar: menuBar, menus: menus, notch: camera, menuOpen: true)).contains("a menu is open"), "never with a menu open, which the click would close")
+check(unsure(Top.spot(bar: menuBar, menus: [], notch: camera, menuOpen: false)).contains("could not be read") && unsure(Top.spot(bar: menuBar, menus: [.zero], notch: camera, menuOpen: false)).contains("could not be read"), "menus not read: none is sure")
+check(unsure(Top.spot(bar: second3, menus: menus, notch: nil, menuOpen: false)).contains("another display"), "the menus are on another display's bar")
+check(unsure(Top.spot(bar: menuBar, menus: [CGRect(x: 10, y: 0, width: 620, height: 33)], notch: camera, menuOpen: false)).contains("camera") && unsure(Top.spot(bar: menuBar, menus: [CGRect(x: 10, y: 0, width: 650, height: 33)], notch: camera, menuOpen: false)).contains("camera"), "no room before the camera")
+check(Top.spot(bar: menuBar, menus: [CGRect(x: 10, y: 0, width: 605, height: 33)], notch: camera, menuOpen: false) == .at(CGPoint(x: 647, y: 17)), "just enough")
+check(Top.spot(bar: menuBar, menus: menus + [CGRect(x: 860, y: 0, width: 40, height: 33)], notch: camera, menuOpen: false) == .at(CGPoint(x: 932, y: 17)), "menus that go on past the camera")
+check(unsure(Top.spot(bar: menuBar, menus: [CGRect(x: 10, y: 0, width: 1460, height: 33)], notch: nil, menuOpen: false)).contains("full"), "a full bar")
+check(Top.probes(CGPoint(x: 380, y: 17)) == [CGPoint(x: 380, y: 17), CGPoint(x: 364, y: 17), CGPoint(x: 396, y: 17)], "macOS is asked about the place and both its sides")
+check(Top.other(than: 5, finder: 9, running: [5, 7, 9]) == 9 && Top.other(than: 9, finder: 9, running: [9, 7]) == 7 && Top.other(than: 5, finder: nil, running: [5]) == nil, "the other app: Finder, another where the finger was in Finder, or none")
+check(Top.after >= 0.05 && Top.after <= 0.1 && Top.pause > 0, "about 60 ms after the lift")
+
 // MARK: Touch Mode
 
 check(TouchMode.choices(mac: nil) == [.direct, .trackpad] && TouchMode.choices(mac: 0) == [.native, .direct, .trackpad], "a third choice only with a Mac that has it, the first")

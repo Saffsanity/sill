@@ -15,7 +15,11 @@ refuse: macOS turns the touchscreen away: the list says 0, the log says why, and
 cannot: a build that can't: 0 and why.
 off: without the hook, as every Mac today: the list says nothing, and kind 57 changes nothing.
 locked: at the lock screen native touch stays (Noah, 2026-12-25): the lists still say it, and the finger down as the lock
-comes is taken back."""
+comes is taken back.
+top, topclick, topcure, topactivate: a finger at a window's top (SILL_TEST_TITLE_BAR; the test pattern is the window), for each
+hidden choice: a touch as any other and a line of what macOS says after it; a mouse's press, drag, right click and release
+instead (posted nowhere: SILL_TEST_INPUT_LOG prints them), and two fingers still touches; a click in the menu bar after the
+tap; another app made active, which is only printed."""
 import json, os, re, signal, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -126,6 +130,39 @@ def main():
     verdict(bool(lists) and all("nativeTouch=" in l for l in lists), f"locked: its lists still say it ({len(lists)} locked lists)")
     verdict(got == ["1 down 0.5000,0.5000", "1 cancelled 0.5000,0.5000", "1 lifted 0.5000,0.5000"],
             f"locked: the finger down as the lock comes is taken back, and counts for nothing until it leaves: {got}")
+
+    def mouse(lines): return [re.sub(r" delta .*", "", m.group(1)) for l in lines for m in [re.search(r"Test input: ((?:left|right) mouse .*)", l)] if m]
+    def lines_of(lines, text): return [l for l in lines if text in l]
+    top = [(3.0, {"touches": [f(1, .5, .02)]}), (3.08, {"touches": [f(1, .5, .02, "up")]})]
+    below = [(3.6, {"touches": [f(2, .5, .5)]}), (3.68, {"touches": [f(2, .5, .5, "up")]})]
+    touched = ["1 down 0.5000,0.0200", "1 lifted 0.5000,0.0200"]; under = ["2 down 0.5000,0.5000", "2 lifted 0.5000,0.5000"]
+    keys = {**log, "SILL_TEST_INPUT_LOG": "1"}
+
+    lines, text, said = play(out, "top", 6, [(2.0, {"on": True})] + top + below, keys)
+    verdict(reports(lines) == touched + under and mouse(lines) == [], f"top: with nothing set a tap there is a touch, and nothing is clicked: {reports(lines)} {mouse(lines)}")
+    said_after = lines_of(lines, "Native Touch: after a ")
+    verdict(len(said_after) == 1 and "after a tap 19 pt under Test App's top: macOS says buttons down: none (session)" in said_after[0], f"top: one line of what macOS says after it, none for the tap below: {said_after}")
+    verdict(len(lines_of(lines, "in the top 52 pt of a window: touch; after a tap there: off.")) == 1, "top: the choices are said once")
+
+    drag = [(4.2, {"touches": [f(3, .5, .02)]}), (4.3, {"touches": [f(3, .6, .1)]}), (4.4, {"touches": [f(3, .6, .1, "up")]})]
+    hold = [(4.8, {"touches": [f(4, .4, .02)]}), (5.4, {"touches": [f(4, .4, .02, "up")]})]
+    two = [(5.8, {"touches": [f(5, .4, .02)]}), (5.85, {"touches": [f(5, .4, .02), f(6, .6, .02)]}), (5.95, {"touches": [f(5, .4, .02, "up"), f(6, .6, .02, "up")]})]
+    lines, text, said = play(out, "topclick", 8, [(2.0, {"on": True})] + top + below + drag + hold + two, {**keys, "SILL_TEST_TITLE_BAR": "click"})
+    verdict(reports(lines) == under + ["5 down 0.4000,0.0200; 6 down 0.6000,0.0200", "5 lifted 0.4000,0.0200; 6 lifted 0.6000,0.0200"],
+            f"topclick: only the tap below and the two fingers are touches: {reports(lines)}")
+    want = ["left mouse down (none) at 756,19", "left mouse up (none) at 756,19", "left mouse down (none) at 756,19", "left mouse drag (none) at 907,95",
+            "left mouse up (none) at 907,95", "right mouse down (none) at 605,19", "right mouse up (none) at 605,19"]
+    verdict(mouse(lines) == want, "topclick: a tap, a drag and a hold are the mouse's" + ("" if mouse(lines) == want else f": {mouse(lines)}"))
+    went = [l.split("went as a ")[1] for l in lines_of(lines, "went as a ")]
+    verdict(went == ["click.", "drag.", "right click."], f"topclick: a line for each: {went}")
+
+    lines, text, said = play(out, "topcure", 6, [(2.0, {"on": True})] + top + below, {**keys, "SILL_TEST_TITLE_BAR": "touch,52,click"})
+    verdict(reports(lines) == touched + under and mouse(lines) == ["left mouse down (none) at 380,17", "left mouse up (none) at 380,17"],
+            f"topcure: the tap is a touch, then one click in the menu bar, none after the tap below: {mouse(lines)}")
+    verdict(len(lines_of(lines, "a click in the menu bar at 380,17 after the tap 19 pt under Test App's top")) == 1, "topcure: and its line")
+
+    lines, text, said = play(out, "topactivate", 6, [(2.0, {"on": True})] + top + below, {**keys, "SILL_TEST_TITLE_BAR": "touch,52,activate"})
+    verdict(reports(lines) == touched + under and mouse(lines) == [] and len(lines_of(lines, "would make Finder active, then Test App again")) == 1, "topactivate: the tap is a touch, and no click")
 
     print(f"{sum(verdicts)} of {len(verdicts)} ok")
     return 0 if all(verdicts) else 1

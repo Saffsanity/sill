@@ -6,6 +6,7 @@ WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 P = "Sources/SillHost/NativeTouchPolicy.swift"
 R = "Sources/SillHost/TouchscreenReports.swift"
 W = "Sources/StreamProtocol/NativeTouch.swift"
+B = "Sources/SillHost/NativeTouchTitleBar.swift"
 D = "iOSClient/NativeTouchStroke.swift"
 T = "iOSClient/PointerPresence.swift"
 MUTANTS = [
@@ -119,6 +120,39 @@ MUTANTS = [
     ("a cancel left out of the line", D, "(cancelled ? \"CANCELLED by iOS\" : \"lifted\")", "\"lifted\""),
     ("a touch before the touchscreen called native", D, "        if begins(mode: mode, mac: mac) { return nil }\n", "        if mode == .native, mac != nil { return nil }\n"),
     ("iOS's cancel sent as a lift", D, "cancelled ? Finger.cancel : Finger.up", "Finger.up"),
+    # A finger at a window's top
+    ("a click unless told otherwise", B, "way.flatMap(Way.init(rawValue:)) ?? .touch", "way.flatMap(Way.init(rawValue:)) ?? .click"),
+    ("a cure unless told otherwise", B, "cure.flatMap(Cure.init(rawValue:)) ?? .off", "cure.flatMap(Cure.init(rawValue:)) ?? .click"),
+    ("any depth taken", B, "points.isFinite && (1...200).contains(points) ? points : NativeTouchTitleBar.points", "points"),
+    ("the test hook on a real Mac", B, 'guard synthetic, let v = env["SILL_TEST_TITLE_BAR"]', 'guard let v = env["SILL_TEST_TITLE_BAR"]'),
+    ("the strip from the display's top", B, "let d = Double(point.y - window.minY)", "let d = Double(point.y)"),
+    ("the whole window is the strip", B, "return d < points ? d : nil", "return d"),
+    ("the strip beside the window too", B, "        guard window.contains(point) else { return nil }\n", ""),
+    ("a press before the finger moved", B, ") > slop {", ") >= 0 {"),
+    ("a drag down the frame unseen", B, "hypot((f.x - start.x) * Double(picture.width), (f.y - start.y) * Double(picture.height))", "abs((f.x - start.x) * Double(picture.width))"),
+    ("a drag from where the finger is", B, "[.pointer(.move, x: start.x, y: start.y), .pointer(.leftDown, x: start.x, y: start.y)]\n", "[.pointer(.move, x: f.x, y: f.y), .pointer(.leftDown, x: f.x, y: f.y)]\n"),
+    ("a drag never lets go", B, "        return [.pointer(.leftUp, x: last.x, y: last.y)]", "        return []"),
+    ("a drag lets go twice", B, "        dragging = false\n", ""),
+    ("a drag's lift clicks too", B, "        if dragging { return (events + letGo(), .over(.drag)) }\n", "        events += letGo()\n"),
+    ("a touch taken back clicks", B, "        guard end == Finger.up else { return ([], .over(nil)) }\n", ""),
+    ("a hold clicks", B, "if now - since >= Self.hold {", "if false {"),
+    ("another hold than Direct Touch's", B, "static let hold = 0.45", "static let hold = 0.451"),
+    ("a second finger changes nothing", B, "if fingers.contains(where: { $0.id != id && $0.end == nil }) {", "if false {"),
+    ("a second finger under a drag is a touch", B, "            let up = letGo()\n            return (up, up.isEmpty ? .touches : .barred)", "            let up = letGo()\n            return (up, .touches)"),
+    ("another finger named in its place is the end", B, "fingers.contains { $0.end == nil } ? (up.isEmpty ? .touches : .barred) : .over(nil)", ".over(nil)"),
+    ("the slop by the looser side", B, "max(picture.width / panel.width, picture.height / panel.height)", "min(picture.width / panel.width, picture.height / panel.height)"),
+    ("the slop without an end", B, "min(40, max(slop, slop *", "min(4000, max(slop, slop *"),
+    ("HID's buttons said as the session's", B, "\\(Self.words(hid)) (HID)", "\\(Self.words(session)) (HID)"),
+    ("a window that moved is said to stay", B, 'window = a == b ? "the window stays"', 'window = a.size == b.size ? "the window stays"'),
+    ("a click with a menu open", B, '        if menuOpen { return .none("a menu is open") }\n', ""),
+    ("a click on the camera", B, "if let notch, notch.width > 0, needs.minX < notch.maxX, notch.minX < needs.maxX", "if let notch, notch.contains(CGPoint(x: x, y: bar.midY))"),
+    ("a click past a full bar", B, '        guard needs.maxX <= bar.maxX else { return .none("the menu bar is full") }\n', ""),
+    ("a click by another display's menus", B, "guard menus.allSatisfy({ bar.insetBy(dx: -1, dy: -1).contains(CGPoint(x: $0.midX, y: $0.midY)) }) else", "guard true else"),
+    ("a click right of the first menu", B, "guard let last = menus.map(\\.maxX).max()", "guard let last = menus.map(\\.maxX).min()"),
+    ("a click where the menus were not read", B, 'else { return .none("the menus of the app in front could not be read") }', "?? bar.minX as CGFloat? else { return .none(\"\") }"),
+    ("one place asked about", B, "[p, CGPoint(x: p.x - clear.side, y: p.y), CGPoint(x: p.x + clear.side, y: p.y)]", "[p]"),
+    ("Finder made active where the finger was in Finder", B, "if let finder, finder != pid { return finder }", "if let finder { return finder }"),
+    ("the same app is the other one", B, "return running.first { $0 != pid }", "return running.first"),
     # Touch Mode
     ("Native Touch where nothing was chosen", T, "guard let raw, !raw.isEmpty else { return .direct }", "guard let raw, !raw.isEmpty else { return offersNative(mac) ? .native : .direct }"),
     ("a third choice with every Mac", T, "offersNative(mac) ? allCases : [.direct, .trackpad]", "allCases"),
