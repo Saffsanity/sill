@@ -548,11 +548,13 @@ function run(argv) {
     if (o.only === 'captions') return;
     write(dir + '/' + name + '-description.txt', film.description()); write(dir + '/' + name + '-title.txt', words['title-of-the-film'] + '\n'); return;
   }
-  if (command === 'words') {                        // words --facts f.json [--speed 19] [--quick 25] : is every line up long enough to read, and does no type touch other type or the wall?
+  if (command === 'words') {                        // words --facts f.json [--speed 19] [--quick 25] : is every line up long enough to read, and does no type touch other type or the wall, is every name large enough?
     // While the tune plays the words get what time it leaves: the check finds how quick a reader that asks for, and `quick` is the most it may ask.
     const film = makeFilm(o), speed = +(o.speed || 19), most = +(o.quick || 25), bad = [], hits = {}; let quick = speed; while (quick < most && film.reading(speed, quick).lines.some(l => l.up < film.S.track && l.spare <= -0.05)) quick = Math.min(most, quick + 0.1);
     const r = film.reading(speed, quick), hard = quick > speed ? film.reading(speed).lines.filter(l => l.up < film.S.track && l.spare <= -0.05) : [];
     r.lines.forEach(l => { const ok = l.spare > -0.05; if (!ok) bad.push('"' + l.text + '" is gone ' + (-l.spare).toFixed(2) + ' s too soon'); if (o.all || !ok) say('  ' + (ok ? ' ' : '!') + ' ' + l.up.toFixed(2).padStart(6) + ' to ' + l.gone.toFixed(2).padStart(6) + ' s, read by ' + l.done.toFixed(2).padStart(6) + ', ' + (l.spare >= 0 ? '+' : '') + l.spare.toFixed(2) + '  ' + l.text); });
+    film.crowded.forEach(s => bad.push(s + ': they no longer fit at ' + film.LEAST + ' points, the smallest that can be read on an iPhone')); const least = k => Math.min(...film.lines.filter(l => l.kind === k).map(l => l.font.size));
+    if (r.lists.length) say('  names: ' + least('name') + ' points at the least as they light, ' + least('credit') + ' in the thanks (' + film.LEAST + ' is the least that can be read)');
     r.lists.forEach(l => { say('  ' + l.head + ': ' + l.count + ' names, the first up for ' + l.first.toFixed(1) + ' s, all of them together for ' + l.whole.toFixed(1) + ' s'); if (l.whole < 2) bad.push(l.head + ' are all up for only ' + l.whole.toFixed(1) + ' s'); });
     film.lines.filter(l => l.kind === 'credit').forEach(l => { if (l.x - l.font.size * 0.86 < 76 || l.x + shape(l.text, l.font.size, l.font.weight, l.font.tracking).width > 1844) bad.push('"' + l.text + '" is too near the edge in the thanks'); });
     for (let i = 0; i < film.frames; i += 3) {

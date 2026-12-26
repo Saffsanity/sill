@@ -6,6 +6,7 @@
         [--no-network]            git only: no pull requests, no stars, no profile line (for a dry run)
         [--sponsors file.txt]     what cannot be read from here: how many support Sill on Ko-fi and Buy Me a Coffee, and
                                   names to add, one a line (finish.sh makes the file, with the lines to fill in)
+        [--against facts.json]    say what changed since these facts, a line each
         [--supporters N]          how many supporters there are in all, when somebody has counted them
 
 Writes <folder>/facts.json (read by film.js and score.js) and <folder>/FACTS.md (every number, where it came from,
@@ -389,6 +390,7 @@ def main():
     a.add_argument("--no-fetch", action="store_true", help="use origin/main and the tags as the clone has them")
     a.add_argument("--sponsors")
     a.add_argument("--supporters", type=int)
+    a.add_argument("--against")
     o = a.parse_args()
     today = dt.date(*map(int, o.as_of.split("-"))) if o.as_of else dt.date.today()
     last = min(day_of(today), DAYS)            # the last day that has happened
@@ -451,8 +453,12 @@ def main():
         "days": days, "commits": total, "releases": releases, "publicDay": public_day,
         "merged": len(pulls), "outside": len(outside), "people": sorted(people, key=str.lower), "peopleInOrder": people, "alsoOnSite": site,
         "firstOutside": first_outside and {k: first_outside[k] for k in ("number", "login", "day")}, "longestDark": dark, "github": github, "starsByDay": stars_by_day, "profile": profile, "profileLine": line,
-        "bugs": bugs, "supporters": supporters, **words,
+        "bugs": bugs, "supporters": supporters, "leftOut": [list(m) for m in notes.left_out], **words,
     }
+    before = None
+    if o.against and os.path.exists(o.against):
+        with open(o.against, encoding="utf-8") as f:
+            before = json.load(f)
     os.makedirs(o.out, exist_ok=True)
     with open(os.path.join(o.out, "facts.json"), "w") as f:
         json.dump(facts, f, indent=1, sort_keys=True, ensure_ascii=False)
@@ -461,6 +467,45 @@ def main():
     print("facts: day %d of %d; %s commits, %d merged, %d of them from %d other people, %d releases; stars %s; profile %s"
           % (last, DAYS, "{:,}".format(total), len(pulls), len(outside), len(people), len(releases), github.get("stars", "left out"),
              ", ".join("%s %s" % kv for kv in profile.items()) or "left out"))
+    if before:
+        lines = changes(before, facts)
+        print("facts: %s since they were read on %s%s" % ("%d changes" % len(lines) if len(lines) != 1 else "1 change", before["made"], ":" if lines else ""))
+        for line in lines:
+            print("  " + line)
+
+
+def changes(old, new):
+    """What a film made from `new` shows that one made from `old` did not, in words, a line each."""
+    out = []
+    comma = lambda v: "{:,}".format(v) if isinstance(v, int) else str(v)
+    sup = lambda f: f.get("supporters") or {}
+    rows = [("day", "lastDay"), ("commits", "commits"), ("changes merged", "merged"), ("of them from other people", "outside")]
+    pairs = [(what, old.get(k), new.get(k)) for what, k in rows]
+    pairs += [("people whose change is merged", len(old["people"]), len(new["people"])), ("releases", len(old["releases"]), len(new["releases"])),
+              ("supporters", sup(old).get("total"), sup(new).get("total")), ("public sponsors", len(sup(old).get("names", [])), len(sup(new).get("names", [])))]
+    pairs += [(k, (old.get("github") or {}).get(k), (new.get("github") or {}).get(k)) for k in ("stars", "forks")]
+    pairs += [(what, (old.get("profile") or {}).get(k), (new.get("profile") or {}).get(k)) for what, k in
+              (("App Store rating", "rating"), ("App Store reviews", "reviews"), ("channel views", "views"), ("users", "users"), ("Mac downloads", "downloads"))]
+    for what, a, b in pairs:
+        if a != b:
+            out.append("%s: %s, was %s" % (what, "LEFT OUT, it could not be read" if b is None else comma(b), "left out" if a is None else comma(a)))
+    for what, a, b in (("contributors", old["people"], new["people"]), ("sponsors", [n["name"] for n in sup(old).get("names", [])], [n["name"] for n in sup(new).get("names", [])])):
+        came, went = [n for n in b if n not in a], [n for n in a if n not in b]
+        if came:
+            out.append("new among the %s: %s" % (what, ", ".join(came)))
+        if went:
+            out.append("no longer among the %s: %s" % (what, ", ".join(went)))
+    lit = lambda f, d: f["days"][d - 1]["commits"]
+    days = [d for d in range(1, len(new["days"]) + 1) if lit(old, d) != lit(new, d)]
+    fresh, brighter = [d for d in days if not lit(old, d)], [d for d in days if lit(old, d)]
+    if fresh:
+        out.append("windows that are lit now: " + ", ".join("day %d (%d)" % (d, lit(new, d)) for d in fresh))
+    if brighter:
+        out.append("windows with another number of commits: " + ", ".join("day %d (%d, was %d)" % (d, lit(new, d), lit(old, d)) for d in brighter))
+    blue = [d for d in range(1, len(new["days"]) + 1) if new["days"][d - 1]["people"] and not old["days"][d - 1]["people"]]
+    if blue:
+        out.append("windows that are blue now: " + ", ".join("day %d (%s)" % (d, ", ".join(new["days"][d - 1]["people"])) for d in blue))
+    return out
 
 
 def longest_dark(days):

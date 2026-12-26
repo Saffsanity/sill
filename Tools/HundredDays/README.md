@@ -7,6 +7,7 @@ Everything in it is made here from the repository's own history. Run it on anoth
 ```
 Tools/HundredDays/finish.sh          # the whole film, 4K and small copy, stills, thumbnail, captions, description
 Tools/HundredDays/finish.sh --draft  # the 1080p copy only, to look at
+Tools/HundredDays/finish.sh --facts-only  # read the numbers and names now, say what they would change; make nothing
 Tools/HundredDays/finish.sh --help   # how the numbers and the days are shown, names on or off, another day, other folders
 ```
 
@@ -31,6 +32,8 @@ The films before this one were made by a Swift package. This one is drawn by scr
 ## The numbers
 
 `facts.py` counts everything on one clock, New York's. A number it cannot read is left out of the film; nothing is guessed, carried over or typed in. It reads `gh api` for the pull requests, the bug reports, the stars (only their dates), the forks and the sponsors, and one line of the owner's public GitHub profile for the App Store rating, the channel's views, the users and the downloads. It opens no key and no secret file.
+
+`finish.sh` reads them all at its start, whatever was read before, prints what changed since the last time (`--facts-only` does that alone), and stops if one could not be read (`--with-gaps` goes on without it) or if the names no longer fit at 30 points of the frame, which are 11 on an iPhone held sideways, the least Apple's guidelines allow. Today they are 40 in the thanks and 34 at the top.
 
 A day's light and note come from its commits, by a curve that keeps a one-commit day visible beside a 260-commit day.
 

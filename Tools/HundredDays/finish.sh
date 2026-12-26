@@ -26,6 +26,8 @@
 #     --as-of DATE   make it as on another day     (today, in New York)
 #     --draft        only the 1080p copy: quick, to look at
 #     --offline      use the facts already read
+#     --facts-only   read the facts, say what they would change in the film and whether every name still fits; make and change nothing
+#     --with-gaps    go on although a number could not be read; the film then leaves it out
 #     --fresh        start over, even if a run was stopped half way
 #
 # Nothing is built and nothing is installed: macOS's own osascript, jsc, git and gh. The video encoder is Apple's software
@@ -37,13 +39,13 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 HAND=$HOME/Downloads/sill-handoff
 OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days-2/work REPO=$HOME/Downloads/sill
-STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both
+STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both FACTSONLY= GAPS=
 while [ $# -gt 0 ]; do
   case $1 in
     --stats) STATS=$2; shift ;; --days) DAYS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;; --ending) ENDING=$2; shift ;;
     --supporters) SUPPORTERS=$2; shift ;; --sponsors) SPONSORS=$2; shift ;;
     --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
-    --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;; --fresh) FRESH=1 ;;
+    --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;; --facts-only) FACTSONLY=1 ;; --with-gaps) GAPS=1 ;; --fresh) FRESH=1 ;;
     -h|--help) awk 'NR>1&&!/^#/{exit} NR>1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "finish.sh: unknown option $1 (--help)" >&2; exit 2 ;;
   esac; shift
@@ -70,7 +72,8 @@ FILE
 REPOSITORY=$(cd "$HERE/../.." && pwd); CODE=$(mktemp -d "$WORK/code.XXXXXX"); trap 'rm -rf "${CODE:?}"' EXIT
 cp "$HERE"/*.{js,json,metal,py} "$REPOSITORY/site/app-store-badge.svg" "$CODE/"; HERE=$CODE
 say() { echo "[$(date +%H:%M:%S)] $*"; }
-FILM=(--facts "$WORK/facts.json" --stats "$STATS" --days "$DAYS" --names "$NAMES" --credits "$CREDITS" --without="$WITHOUT")
+FACTS=$WORK/facts.json
+FILM=(--facts "$FACTS" --stats "$STATS" --days "$DAYS" --names "$NAMES" --credits "$CREDITS" --without="$WITHOUT")
 host() { local command=$1; shift; osascript -l JavaScript "$HERE/host.js" "$command" "$@" "${FILM[@]}" 2> >(grep -v 'finishWriting should not be called' >&2); }
 # Nothing is encoded while a device is connected to Sill (the repository's own check; it reads Sill's log).
 # PATIENCE=600 in the environment gives up after ten minutes of that, for a run that holds something others wait for;
@@ -88,14 +91,26 @@ room() { # megabytes needed over the floor kept on this Mac
   free=$(df -m / | awk 'NR==2{print $4}'); [ "$free" -ge $((floor + $1)) ] || { echo "only $free MB free; this needs $1 MB over the floor of $floor MB" >&2; exit 1; }
 }
 
-# 1. The facts. A run that was stopped goes on with its own.
+# 1. The facts, read now: GitHub and main as they are at this moment, so whoever has a merged change or a public sponsorship is in it.
+# A run that was stopped goes on with its own.
+whole() { # stops for a number that could not be read: it is never guessed, and it should not go missing unnoticed
+  local gaps; gaps=$(/usr/bin/python3 -c 'import json, sys; print("; ".join("%s (%s)" % tuple(m) for m in json.load(open(sys.argv[1])).get("leftOut", [])))' "$1")
+  [ -z "$gaps" ] || { echo "could not be read: $gaps" >&2; [ -n "$GAPS" ] || { echo "nothing is made without them: try again, or give --with-gaps to leave them out" >&2; return 1; }; }
+}
+if [ -n "$FACTSONLY" ]; then
+  T=$CODE/facts; mkdir -p "$T"; FILM[1]=$T/facts.json
+  /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$T" --sponsors "$SPONSORS" --against "$FACTS" ${SUPPORTERS:+--supporters "$SUPPORTERS"} ${ASOF:+--as-of "$ASOF"}
+  whole "$T/facts.json"; for e in $ENDINGS; do say "the $e ending:"; host words --ending "$e"; done
+  say "nothing was made and nothing was changed"; exit 0
+fi
 CHOICES="$STATS $DAYS $NAMES $CREDITS $WITHOUT $SUPPORTERS $ASOF $(shasum < "$SPONSORS" | cut -c1-12)"
 if [ -z "$FRESH$OFFLINE" ] && [ -f "$WORK/facts.json" ] && [ "$(find "$WORK/unfinished" -mmin -720 -exec cat {} \; 2>/dev/null)" = "$CHOICES" ]; then
   OFFLINE=1; say "going on with the run that was stopped (--fresh starts over)"
 fi
 if [ -n "$OFFLINE" ] && [ -f "$WORK/facts.json" ]; then say "facts: as read before"; else
-  /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$WORK" --sponsors "$SPONSORS" ${SUPPORTERS:+--supporters "$SUPPORTERS"} ${ASOF:+--as-of "$ASOF"}
+  rm -f "$WORK/unfinished"; /usr/bin/python3 "$HERE/facts.py" --repo "$REPO" --out "$WORK" --sponsors "$SPONSORS" --against "$FACTS" ${SUPPORTERS:+--supporters "$SUPPORTERS"} ${ASOF:+--as-of "$ASOF"}
 fi
+whole "$FACTS"
 echo "$CHOICES" > "$WORK/unfinished"
 cp "$WORK/FACTS.md" "$OUT/FACTS.md"; cp "$WORK/facts.json" "$OUT/facts.json"
 for e in $ENDINGS; do host words --ending "$e"; done    # before anything is drawn: can every line be read, and does nothing overlap?

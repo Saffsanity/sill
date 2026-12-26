@@ -225,6 +225,9 @@ function makeFilm(facts, words, options) {
   const LEAD = 0.10, IN = 0.30, GAP = 0.33 + LEAD;                     // GAP: how long before the next line's cue a line starts to leave
   const line = (text, font, x, y, cue, b, more) => { const l = Object.assign({ text, font, x, y, cue, b, color: WHITE, align: -1, on: 'frame', rise: 9, out: 0.35 }, more); if (l.in === undefined) { l.in = IN; l.a = cue - LEAD; } else l.a = cue; lines.push(l); return l; };
   const mid = { align: 0 };
+  // The least a name may be: 30 points of the frame are 11 on an iPhone held sideways (393 points high shows 1,080), the smallest
+  // type Apple's guidelines allow there. What does not fit at that is written down here, and `words` stops the film for it.
+  const LEAST = 30, crowded = [];
   // The top of the frame, over the whole wall: the names' row, and under it a sentence, on one line or two.
   const ROW = 66, ONE = 174, UPPER = 152, LOWER = 215;
   const sentence = (a, b, text, second, color, veiled) => {
@@ -269,6 +272,7 @@ function makeFilm(facts, words, options) {
     // One row, no wider than the wall; only a very long one gets a second.
     let font = FONT.who, list = rows(r.who.map(p => p.name), font, font.size, 1e6); for (let z = 39; z >= 34 && list.reduce((n, q) => n + q.w + font.size, -font.size) > 1650; z--) { font = { size: z, weight: 'semibold', tracking: -0.01 * z }; list = rows(r.who.map(p => p.name), font, z, 1e6); }
     if (list.reduce((n, q) => n + q.w + font.size, -font.size) > 1700) list = rows(r.who.map(p => p.name), font, font.size, 1650);
+    if (list.rows > 2) crowded.push('the names of days ' + r.from + ' to ' + r.to + ', in ' + list.rows + ' rows at the top');
     const next = runs[i + 1] ? at[runs[i + 1].from] - 0.4 : 1e9, chars = r.who.reduce((n, p) => n + p.name.length, 0);
     const stays = bigDay > r.to ? at[bigDay] - 1.6 : S.back - 0.5, b = Math.min(Math.max(at[r.to] + 1.7, at[r.from] + 1.2 + chars / 17), next, stays);
     r.who.forEach((p, j) => line(p.name, font, list[j].x, list.rows > 1 ? 50 + 42 * list[j].row : ROW, at[p.days[0]] + 0.05 * r.who.filter(q => q.days[0] === p.days[0]).indexOf(p), b, { color: ACCENT, kind: 'name', top: true, lit: p.days.map(d => at[d]), in: 0.22 }));
@@ -312,7 +316,9 @@ function makeFilm(facts, words, options) {
       let size = 56, font, all, pitch; const everyone = more ? list.concat([more]) : list;
       // A row takes a name that half fits, so one can come out wider than asked: none may come nearer than 78 points to the frame's edge.
       const widest = () => { const r = []; all.forEach(q => r[q.row] = (r[q.row] || 0) + q.w + size * 0.95); return Math.max(...r) - size * 0.95; };
-      do { size -= 2; font = { size, weight: 'medium', tracking: -size * 0.008 }; all = rows(everyone, font, size * 0.95, 1700, size * 0.86); pitch = Math.min(size * 2.0, 88); } while ((all.rows * pitch > 520 || widest() > 1920 - 2 * 78) && size > 22);
+      const fits = () => all.rows * pitch <= 520 && widest() <= 1920 - 2 * 78;
+      do { size -= 2; font = { size, weight: 'medium', tracking: -size * 0.008 }; all = rows(everyone, font, size * 0.95, 1700, size * 0.86); pitch = Math.min(size * 2.0, 88); } while (!fits() && size > LEAST);
+      if (!fits()) crowded.push(list.length + (look === 'blue' ? ' contributors' : ' sponsors') + ' in the thanks');
       const top = (look === 'warm' ? 634 : 596) - (all.rows - 1) * pitch / 2 + size * 0.35, step = Math.min(0.055, 1.6 / all.length);
       all.forEach((q, i) => line(q.name, font, q.x, top + q.row * pitch, a + step * i, b, { on: 'thanks', color: q.name === more ? SOFT : WHITE, kind: 'credit', look: q.name === more ? null : look, in: 0.3, out: 0.45, rise: 5 }));
     };
@@ -526,7 +532,7 @@ function makeFilm(facts, words, options) {
   }
 
   return {
-    fps, BEAT, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, leaves, camera, stage, playing, firstDay, bigDay, bugDay, shipDay, videoDay, publicDay, quiet, manyDay, runs, starDay, party, whole, credited, sponsors, ending, strokes, bigNameAt, reading, boxes, wallTop, captions, chapters, description, beats, whereIs, passages, posterFilm, treatment,
+    fps, BEAT, duration: S.end, frames: Math.round(S.end * fps), focal: 1500, at, T, S, lines, stats, tap, lit, leaves, camera, stage, playing, firstDay, bigDay, bugDay, shipDay, videoDay, publicDay, quiet, manyDay, runs, starDay, party, whole, credited, sponsors, ending, strokes, crowded, LEAST, bigNameAt, reading, boxes, wallTop, captions, chapters, description, beats, whereIs, passages, posterFilm, treatment,
     state(t) {
       const c = camera(t), st = { exposure: 1, bloom: 0.16, spread: 0.62, grain: 0.012, glow: [960, 540, 900, 0], fade: ease(over(t, 0, T.fade)), vignette: 0.18, views: [], lights: wallLights(t) };
       const wall = { x: c.x, y: c.y, k: c.k, ambient: 1, spill: 1, plaster: 0.30, set: 0, way: WAY };
