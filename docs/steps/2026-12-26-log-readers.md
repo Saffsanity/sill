@@ -35,3 +35,11 @@ Verified: `mac-log` (64 cases, 46 of 46 mutants), `repo-rules`; both readers on 
 clocks bounded to 70 ms by 8 pairs).
 Not verified: another macOS than 27.3.1; a sound start that hangs (none did here in that time: the reader's lines for one are proved on
 a made log alone); a record with a MARK in it (none exists yet).
+
+**The lines Sill writes itself since `log-lines` (2026-12-26).** Sill now writes each start and stop it asks for (`Capture ask 12: …`)
+and why it tells a device "none", "editable" or a tap (that branch's docs/BUILD-AND-RUN.md, "Sill.log on a capture and on text focus").
+The capture reader lists an ask that stood, failed or was never answered, gives a start in the service the number of Sill's ask right
+before it, and counts them; it works an ask out from its late answer only where Sill has no line of it. The keyboard reader writes
+the reason beside each word and beside each "none" that went against macOS's cursor, and counts the reasons. A log of an older Sill
+reads as before (the kept lines of 2026-12-25 22:29 on: the same 23 "none", 7 of them taken back). `mac-log`: 74 cases, 56 of 56 mutants.
+Not read yet: a real log with these lines, which needs a Sill of that branch.

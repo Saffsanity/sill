@@ -31,6 +31,8 @@ KEY = re.compile(r"^destinations for Keyboard event: \(<keyboardFocus; (.*?)\.(\
 PEER = re.compile(r"activating connection.*CursorUIViewService\.peer\[(\d+)\]")
 CURSOR = re.compile(r"setTextCursorIsActive:\]: (YES|NO)")
 SILLS = re.compile(r"^(Text focus: |Client (connected|left)|Source: |Settings.*[Kk]eyboard)|^\[1s\] .*\bin\.(key|text|specialKey) \d")
+# What Sill told a device, and since 2026-12-26 why (TextFocusWhy).
+TOLD = re.compile(r"^Text focus: (editable|none|a tap in a text field)(?:: (.+))?$")
 TYPED = re.compile(r"\bin\.(?:key|text|specialKey) (\d+)")
 RECORD = re.compile(r"^(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)\.(\d{3}) (.*)$")
 SETTLED = 0.1       # s: a field left for another is an off and an on this close together
@@ -77,6 +79,7 @@ def clocks(device, sill):
 class Reading:
     def __init__(self):
         self.lines, self.names = [], {}                 # (when, whose, what)
+        self.why = {}                                   # (when, the word): Sill's reason
         self.begin = self.first = None
         self.front, self.cursor, self.told, self.typed, self.keys, self.joined, self.sources = [], [], [], [], [], [], []
 
@@ -94,10 +97,13 @@ def read(entries, uid):
         if not e.process:
             typed = sum(int(n) for n in TYPED.findall(e.text))
             if e.text.startswith("[1s]"): r.typed.append((e.at, typed)); continue
-            if e.text.startswith("Text focus: "): r.told.append((e.at, e.text[12:]))
+            told_ = TOLD.match(e.text)
+            if told_:
+                r.told.append((e.at, told_[1]))
+                if told_[2]: r.why[(e.at, told_[1])] = told_[2]
             elif e.text.startswith("Client connected"): r.joined.append(e.at)
             elif e.text.startswith("Source: "): r.sources.append(e.at)
-            r.lines.append((e.at, "Sill", ("told the device: " + e.text[12:]) if e.text in ("Text focus: editable", "Text focus: none", "Text focus: a tap in a text field") else e.text[:160]))
+            r.lines.append((e.at, "Sill", f"told the device: {told_[1]}" + (f" ({told_[2]})" if told_[2] else "") if told_ else e.text[:160]))
             continue
         if e.process == "launchservicesd":
             found = FRONT.match(e.text)
@@ -177,6 +183,14 @@ def against(r):
     return out
 
 
+def reasons(r, word):
+    """Sill's reasons for a word, the one it gave most first: (how often, the reason without how long it had been so)."""
+    many = {}
+    for (at, what), why in r.why.items():
+        if what == word: short = re.split(r"; (?:so for|\d+ looks? before|last found)", why)[0]; many[short] = many.get(short, 0) + 1
+    return sorted(((n, why) for why, n in many.items()), key=lambda m: (-m[0], m[1]))
+
+
 def told(r, device=(), around=None, counts=False):
     if r.begin is None and not device: return ["Nothing of the keyboard in either log for that time."]
     out, lines, marks = list(r.lines), [], []
@@ -211,7 +225,10 @@ def told(r, device=(), around=None, counts=False):
     if r.first:
         brief = [b for b in still if b[1] is not None]
         lines.append(f"“None” while macOS's cursor was on and nothing of macOS's had moved: {len(still)}, with “editable” or a tap again within {length(FLIP)}: {len(brief)}" + ("." if not still else ": " + ", ".join(
-            say(at) + (f" (back after {length(back)}" if back is not None else " (not back") + (f", {app})" if app else ")") for at, back, app in still[:MANY]) + ("…" if len(still) > MANY else "")))
+            say(at) + (f" (back after {length(back)}" if back is not None else " (not back") + (f", {app}" if app else "") + (f"; {r.why[(at, 'none')]}" if (at, "none") in r.why else "") + ")" for at, back, app in still[:MANY]) + ("…" if len(still) > MANY else "")))
+    for word in ("none", "editable"):
+        why = reasons(r, word)
+        if why: lines.append(f"Why Sill said “{word}”: " + "; ".join(f"{n} × {text}" for n, text in why[:MANY]) + ("; …" if len(why) > MANY else "") + ".")
     turned = flips(r)
     lines.append(f"One word and then the other within {length(FLIP)}: {len(turned)}" + ("." if not turned else ": " + ", ".join(f"{say(at)} {a} → {b} after {length(s)}" for at, a, b, s in turned[:MANY]) + ("…" if len(turned) > MANY else "")))
     return lines
@@ -237,19 +254,19 @@ def selftest():
         add(ms, "CursorUIViewService", f"-[TUICursorUIViewService setTextCursorIsActive:]: {'YES' if on else 'NO'}", uid)
     front(0, 11, 10); rules(2, "Some Notes 2.0", 11)
     cursor(1000, True, 11); cursor(1050, True); sill(1090, "Text focus: editable")
-    sill(1500, "Text focus: a tap in a text field")
+    sill(1500, "Text focus: a tap in a text field: what has the keyboard takes text (AXTextArea, its value can be set); the tap is on it")
     for ms in (2000, 2060, 2500, 2560): key(ms, "Some Notes 2.0", 11)
     sill(2900, "[1s] cap.complete 4  in.key 2  in.pointer 3  in.text 1 · 1 client")
     cursor(5000, False); cursor(5040, True, 11)                              # another field of the same app
     cursor(6000, False); sill(6400, "Text focus: none"); sill(7000, "Text focus: editable")
-    cursor(20000, True, 12); sill(22000, "Text focus: none"); sill(22300, "Text focus: editable"); front(24000, 11, 12); sill(24100, "Text focus: none")
-    cursor(30000, False); sill(33000, "Text focus: none")                    # no more than macOS says
+    cursor(20000, True, 12); sill(22000, "Text focus: none: what has the keyboard takes no text (AXGroup, its value can't be set); so for 130 ms"); sill(22300, "Text focus: editable"); front(24000, 11, 12); sill(24100, "Text focus: none")
+    cursor(30000, False); sill(33000, "Text focus: none: what has the keyboard takes no text (AXGroup, its value can't be set); so for 500 ms; 2 looks before it had no answer in time")                    # no more than macOS says
     cursor(6500, True, 99, uid=502)                                          # the other account's
     rules(8000, "Some Notes 2.0", 11, thief=12); rules(8200, "Some Notes 2.0", 11)
     add(8100, "WindowServer", "[<keyboardFocus> 0x79] setRules:forPID(11) generation: 8: []", uid=88)          # an app's own rules
     front(8300, 12, 11); front(8301, 12, 11)
     key(9000, "Search.app", 12)
-    sill(11000, "Client connected: x"); sill(11050, "Text focus: none"); sill(11300, "Text focus: editable"); sill(11900, "Text focus: none")
+    sill(11000, "Client connected: x"); sill(11050, "Text focus: none: a device begins to ask; nothing is found yet"); sill(11300, "Text focus: editable"); sill(11900, "Text focus: none")
     sill(12000, "Client left: x"); sill(12001, "Streaming the whole desktop")
     device = recorded(["==== Sill opened", "01-02 03:00:01.560 a text field on the Mac: automatic → own; make it the person's",
                        "01-02 03:00:01.700 report WillChangeFrame: begin 0,0 0×0", "01-02 03:00:01.701 report WillShow: begin 0,0 0×0, end 0,428 951×241, 383 ms",
@@ -268,7 +285,9 @@ def selftest():
         (has("4 key events to Some Notes 2.0, until 03:00:02.560; Sill typed in those seconds (3 of a device's messages)"), "a run of keys, and Sill's among them"),
         (has("1 key event to Search.app, until 03:00:09.000") and not has("Search.app, until 03:00:09.000;"), "a key that was not Sill's"),
         (has("the keyboard goes to Search.app, not to the app in front") and has("03:00:08.200  Mac    the keyboard goes to the app in front again"), "the keyboard taken from the app in front"),
-        (has("Sill   told the device: a tap in a text field"), "Sill's own word"),
+        (has("Sill   told the device: a tap in a text field (what has the keyboard takes text (AXTextArea, its value can be set); the tap is on it)"), "Sill's own word and why"),
+        (has("03:00:01.090  Sill   told the device: editable") and not has("editable ("), "a word of a Sill that gives no reason"),
+        (has("Why Sill said “none”: 2 × what has the keyboard takes no text (AXGroup, its value can't be set); 1 × a device begins to ask; nothing is found yet.") and not has("Why Sill said “editable”"), "how often each reason"),
         (not has("Streaming the whole desktop"), "Sill's other lines stay out"),
         (has("less the Mac's: between -20 and 60 ms (2 pairs of events); its times below are moved by -20 ms"), "the two clocks, bounded from both sides"),
         (has("03:00:01.681  DEVICE report WillShow") and not has("WillChangeFrame"), "the device's report on the Mac's clock, once"),
@@ -278,13 +297,13 @@ def selftest():
         (has("editable 4, none 6, a tap in a text field 1."), "what the device was told"),
         (has("came on: 1 times, 90 ms after as a rule, 90 ms at most; with no such line in the second before: 3."), "how long after macOS Sill said it"),
         (has("within 2.0 s: 4: 01-02 03:00:06.400 none → editable after 600 ms, 01-02 03:00:11.300 editable → none after 600 ms, 01-02 03:00:22.000 none → editable after 300 ms, 01-02 03:00:22.300 editable → none after 1.8 s"), "a word and then the other, the one at a connection aside"),
-        (has("had moved: 1, with “editable” or a tap again within 2.0 s: 1: 01-02 03:00:22.000 (back after 300 ms, Search.app)"), "none, against macOS's cursor"),
+        (has("had moved: 1, with “editable” or a tap again within 2.0 s: 1: 01-02 03:00:22.000 (back after 300 ms, Search.app; what has the keyboard takes no text (AXGroup, its value can't be set); so for 130 ms)"), "none, against macOS's cursor"),
         (has("macOS's lines reach back to 01-02 03:00:00.000."), "how far back macOS's lines go"),
         (clocks([(zero, "a text field on the Mac: x")], [maclog.Entry(zero + maclog.timedelta(seconds=9), "Text focus: a tap in a text field")])[2] == 0, "no pair out of reach"),
         (has("No event on both sides", told(r, device[2:3])), "a record with nothing to match"),
         (has("do not agree", told(r, [(zero + maclog.timedelta(milliseconds=1000), "a text field on the Mac"), (zero + maclog.timedelta(milliseconds=12100), "scene: in the background")])), "clocks that do not agree"),
         (told(read([], 501)) == ["Nothing of the keyboard in either log for that time."], "an empty log"),
-        (len(told(r, counts=True)) < 8, "the counts alone"),
+        (len(told(r, counts=True)) < 9, "the counts alone"),
     ])
 
 

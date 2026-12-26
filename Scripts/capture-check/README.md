@@ -19,7 +19,10 @@ python3 -I Scripts/capture-check/macos.py --start "2026-12-25 02:46:00" --end "2
 | `meanwhile 4 other starts went through` | Starts asked for and begun while that one stood. |
 | `REFUSED` | The window server made no stream of it (Sill's log then says "The stream is nil"). |
 | `NEVER TAKEN UP` | It reached the service and nothing more of it came: it waits behind another. |
-| `Sill asked for a picture start; the late answer: …` | Worked out from Sill's own "answered a start 53.7 s late": Sill writes no line as it asks. |
+| `HELD 58.6 s: Sill's ask 12 to start the picture of …` | Sill's own lines (`Capture ask 12: …`, since 2026-12-26; docs/BUILD-AND-RUN.md): when it asked and when the answer came. A start in the service says which ask it goes with ("Sill's ask 12"), the last one in the half second before it. |
+| `NO ANSWER: Sill's ask 12 to …` | Nothing came of it to the end of the time read. |
+| `FAILED: Sill's ask 12 to …` | With macOS's error. |
+| `Sill asked for a picture start; the late answer: …` | From a Sill before those lines: worked out from its "answered a start 53.7 s late". |
 | `the service heard of 17 display changes up to 13.6 s after WindowManager had` | Both write each change with its number; the service's writing stood still. |
 | `coreaudiod ENDED with sound tap … open` | From powerd, which notes each sound tap's hold on sleep. |
 | `Sill: …` | Sill.log's lines about capture, sound and the lock. |
@@ -48,5 +51,5 @@ Mac that has the fault and not this repository.
 
 ## Not in any log
 
-What the service waits for inside a step; coreaudiod's own work; who asked for a start in the older lines; when Sill asked, unless
-the answer was late or macOS's own line is still there.
+What the service waits for inside a step; coreaudiod's own work; who asked for a start in the older lines; when a Sill without the
+`Capture ask` lines asked, unless the answer was late or macOS's own line is still there.

@@ -20,7 +20,7 @@ python3 -I Scripts/keyboard-check/macos.py --last 8h --device keyboard-flash.log
 | `Mac  the keyboard goes to …, not to the app in front` | The window server's rules for the keyboard (a search panel, a system prompt). |
 | `Mac  text cursor on, in …` / `off` | macOS's own text cursor service, which an app tells of its cursor. |
 | `Mac  49 key events to …; Sill typed in those seconds` | The window server, a line for each press and each release; Sill's per-second counts beside it. |
-| `Sill told the device: editable / none / a tap in a text field` | Sill.log: every message of text focus (kind 64) that went out. |
+| `Sill told the device: editable / none / a tap in a text field` | Sill.log: every message of text focus (kind 64) that went out, and since 2026-12-26 why, in brackets (docs/BUILD-AND-RUN.md). The end counts the reasons. |
 | `DEVICE …` | With `--device`: the record a development build keeps (Documents/keyboard-flash.log). Its refresh lines (`f …`) are for the record's own reader. |
 
 The counts come last, with two lists of moments to look at, no more than that:
@@ -42,5 +42,5 @@ says so. Such a file holds app names, device names, window titles and the times 
 
 ## Not in any log
 
-Which field had the cursor, or its role (Sill logs a role only for a tap on text that says it takes none); why Sill said "none"; the
+Which field had the cursor, but for the role Sill read of it as it told a device; why a Sill before 2026-12-26 said "none"; the
 keyboard on the device's screen (its record has that, and nothing for a device without one).

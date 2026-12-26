@@ -22,6 +22,7 @@ from maclog import length, say  # noqa: E402
 HELD = 1.0          # s: an ordinary start is through in a few tenths of a second
 LATE_NEWS = 1.0     # s: display news the service hears this much later than another process does
 SMALL = 0.05        # s: Sill's ask and its arrival in the service
+NEAR = 0.5          # s: Sill's line of an ask and the first line of it in the service
 
 # A start's way through the service (replayd), in its order: the text of the line, and what it means. The first stretch is on one
 # thread; after the privacy check the second begins, often on another, and stays on it to the end.
@@ -67,7 +68,9 @@ PREDICATE = " OR ".join([
 
 NO_ANSWER = re.compile(r"didn’t answer a (start|stop) in ([\d.]+) s|did not (start|stop) within (\d+) s")
 LATE = re.compile(r"answered a start ([\d.]+) s late; (.*)")
-SILLS = re.compile(r"^(Capture started|Capture:|Capture stream stopped|Capture stopped|Audio|Could not start|Catalog: (macOS|Screen))|didn’t answer|^(Locked|Unlocked):")
+# Sill's own word on each ask (CaptureAsks, 2026-12-26): a number, then what was asked, or what came of it and what was asked.
+OWN = re.compile(r"^Capture ask (\d+): (?:((?:start|restart|stop) the .+)|answered after ([\d.]+) s|(failed|no answer yet) after ([\d.]+) s(?:, (.+?))? \((.+)\))\.$")
+SILLS = re.compile(r"^(Capture asks?[ :]|Capture started|Capture:|Capture stream stopped|Capture stopped|Audio|Could not start|Catalog: (macOS|Screen))|didn’t answer|^(Locked|Unlocked):")
 QUIET = re.compile(r"^(Audio encoder|Audio: (first|silent for)|Capture: (first frame|queue depth))")
 
 
@@ -79,6 +82,7 @@ class Start:
     def __init__(self, at, uid, pid):
         self.at, self.uid, self.pid = at, uid, pid
         self.steps = []                   # (when, which of STEPS)
+        self.ask = None                   # the number of Sill's own line
         self.asked = self.client = self.what = self.made = self.began = self.ended = None
         self.arrived = None               # nil: the line is not kept that long
         self.sound = self.refused = False
@@ -105,8 +109,19 @@ class Start:
         return ("a sound start" if self.sound else "a start") + (f" of {self.what}" if self.what else "")
 
 
+class Own:
+    """One ask by Sill's own lines. `at` is worked out where the ask's line was left out of a busy minute."""
+    def __init__(self, number, at, what):
+        self.number, self.at, self.what = number, at, what
+        self.answered = self.failed = self.stood = None
+
+    @property
+    def over(self): return self.answered or self.failed and self.failed[0]
+
+
 class Reading:
     def __init__(self):
+        self.own = []
         self.starts, self.stops, self.news, self.taps, self.marks, self.sill, self.waiting = [], [], [], [], [], [], []
         self.services, self.first_whole, self.begin, self.until = [], None, None, None
         self.asks = 0
@@ -196,7 +211,33 @@ def read(entries, uid):
             if open_: open_[0][1] = e.at; stops.remove(open_[0])
     r.waiting = [at for at, _ in arrivals]
     r.unmatched = [a.at for a in asks]
+    r.own = owns(r.sill)
+    # A start of the service's goes with Sill's ask right before it.
+    free = [o for o in r.own if not o.what.startswith("stop")]
+    for s in r.starts:
+        near = [o for o in free if -0.002 <= (s.first - o.at).total_seconds() < NEAR]
+        if near and (s.client is None or s.asked): s.ask = near[-1].number; free.remove(near[-1])
     return r
+
+
+def owns(lines):
+    """Sill's asks by its own lines. The numbers begin again at each launch."""
+    out, open_ = [], {}
+    for e in lines:
+        found = OWN.match(e.text)
+        if not found: continue
+        number = int(found[1])
+        if found[2]: open_[number] = Own(number, e.at, found[2]); out.append(open_[number]); continue
+        after = float(found[3] or found[5])
+        o = open_.get(number)
+        if o is None:
+            if not found[7]: continue                       # its answer alone: what was asked is not in this time
+            o = open_[number] = Own(number, e.at - maclog.timedelta(seconds=after), found[7]); out.append(o)
+        if found[3]: o.answered = e.at
+        elif found[4] == "failed": o.failed = (e.at, found[6] or "")
+        else: o.stood = after
+        if o.over: del open_[number]
+    return out
 
 
 def sills_asks(r):
@@ -219,7 +260,7 @@ def told(r, every=False, steps=False):
     out, held, whole = [], [], [s for s in r.starts if s.whole]
     for s in r.starts:
         wait, after, before = s.longest(r.until)
-        who = f", asked by process {s.client}" if s.client else ""
+        who = (f", asked by process {s.client}" if s.client else "") + (f", Sill's ask {s.ask}" if s.ask else "")
         if s.refused: out.append((s.first, f"REFUSED: {s.name()}{who}: the window server made no stream of it"))
         if wait >= HELD:
             held.append(s)
@@ -248,8 +289,18 @@ def told(r, every=False, steps=False):
     if late: out.append((late[0][0], f"the service heard of {len(late)} display change{'s' * (len(late) > 1)} up to {length(max(n[1] for n in late))} after WindowManager had"))
     for a, b in zip(r.services, r.services[1:]): out.append((b[0], f"the service is another process now: {a[1]} → {b[1]}"))
     asked, waits = sills_asks(r)
+    mine = [o for o in r.own if (o.over or r.until) and ((o.over or r.until) - o.at).total_seconds() >= HELD]
+    for o in r.own:
+        what = f"Sill's ask {o.number} to {o.what}"
+        took = length(((o.over or r.until) - o.at).total_seconds())
+        if o.failed: out.append((o.at, f"FAILED: {what}, after {took}: {o.failed[1]}"))
+        elif o.over is None: out.append((o.at, f"NO ANSWER: {what}: nothing came of it in the {took} to the end of this time"))
+        elif o in mine: out.append((o.at, f"HELD {took}: {what}; answered at {say(o.over, False)}"))
+        elif every: out.append((o.at, f"{what}: answered in {took}"))
+    asked = [a for a in asked if not any(abs((a[0] - o.at).total_seconds()) < NEAR for o in r.own)]
     for a, b, what in asked: out.append((a, f"Sill asked for {what} It came at {say(b, False)}, {length((b - a).total_seconds())} after the ask"))
     for e in r.sill:
+        if OWN.match(e.text): continue
         if every or not re.match(r"^(Capture started|Audio: (capturing|first minute)|Audio stopped)", e.text): out.append((e.at, "Sill: " + e.text[:200]))
     lines = [f"{say(at)}  {text}" for at, text in sorted(out, key=lambda o: o[0])]
     answered = [(s.answered - s.first).total_seconds() for s in whole if s.answered]
@@ -264,6 +315,12 @@ def told(r, every=False, steps=False):
                      + (f", {length(maclog.middle(gaps))} after as a rule and {length(max(gaps))} at most" if gaps else "") + ".")
     if r.news: lines.append(f"Display changes the service heard of: {len(r.news)}, {length(max(0, maclog.middle([n[1] for n in r.news])))} after WindowManager as a rule, {length(max(n[1] for n in r.news))} at most.")
     lines.append(f"Held {length(HELD)} or longer: {len(held)}. Refused: {sum(s.refused for s in r.starts)}. Sill's log: {len(waits)} waits given up on, {len(asked)} late answers.")
+    if r.own:
+        took = [(o.answered - o.at).total_seconds() for o in r.own if o.answered]
+        stops = sum(o.what.startswith("stop") for o in r.own)
+        lines.append(f"Sill's own asks: {len(r.own) - stops} starts and {stops} stops; {len(took)} answered"
+                     + (f", in {length(maclog.middle(took))} as a rule and {length(max(took))} at most" if took else "")
+                     + f"; {sum(bool(o.failed) for o in r.own)} failed, {sum(o.over is None for o in r.own)} without an answer in this time.")
     if steps: lines += where(whole)
     return lines
 
@@ -341,6 +398,13 @@ def selftest():
         add(ms + 210, "-[SCCaptureSession hasScreenCaptureBackgroundMode:]:1332 clientProcessPID=71 hasScreenCapture=0", thread=two, pid=8)
         add(ms + (3000 if display == 61 else 300), "-[RPClientProxy streamDidStartWithConfiguration:contentFilter:]:205", thread=two, pid=8)
     add(120000, "accepted client connection PID: 1", pid=8)
+    # Sill's own lines: ask 4 goes with the first whole start; 5 failed; 6 stood; 7's line was left out; then another launch.
+    window = "the picture of a window on Sill's display 5"
+    sill(99999, f"Capture ask 4: start {window}."); sill(100100, "Capture ask 4: answered after 0.101 s.")
+    sill(113000, "Capture ask 5: stop the sound of the whole Mac, display 5."); sill(113020, "Capture ask 5: failed after 0.020 s, com.x -3805 (stop the sound of the whole Mac, display 5).")
+    sill(114000, f"Capture ask 6: restart {window}."); sill(115000, f"Capture ask 6: no answer yet after 1.000 s (restart {window})."); sill(116500, "Capture ask 6: answered after 2.500 s.")
+    sill(116600, f"Capture ask 7: no answer yet after 1.000 s (stop {window})."); sill(116700, "Capture asks: 3 before this one not written (at most 30 a minute are).")
+    sill(117000, f"Capture ask 4: stop {window}."); sill(117030, "Capture ask 4: answered after 0.030 s."); sill(117100, "Capture ask 9: answered after 0.030 s.")
     lines += ["not a line", '{"count": 3}']
     entries = maclog.ordered([x for x in (maclog.sill_entry(l[6:]) if l.startswith("sill: ") else maclog.mac_entry(l) for l in lines) if x])
     r = read([e for e in entries if e.process or wanted(e.text)], 501)
@@ -370,6 +434,14 @@ def selftest():
         (has("Before that, only the window server's lines inside it: 4 streams made, 3 started, 19 ms after as a rule and 58.6 s at most."), "the counts of the older lines"),
         (has("Held 1.0 s or longer: 4. Refused: 1. Sill's log: 1 waits given up on, 1 late answers."), "the end's counts"),
         (not has("first frame", full), "Sill's quiet lines stay out"),
+        (len(r.own) == 5 and [s.ask for s in whole] == [4, None, None, None, None, None], "Sill's own asks, and the start that one goes with"),
+        (has("01-02 03:01:53.000  FAILED: Sill's ask 5 to stop the sound of the whole Mac, display 5, after 20 ms: com.x -3805"), "an ask that failed"),
+        (has("HELD 2.5 s: Sill's ask 6 to restart the picture of a window on Sill's display 5; answered at 03:01:56.500"), "an ask that stood"),
+        (has("01-02 03:01:55.600  NO ANSWER: Sill's ask 7 to stop the picture of a window on Sill's display 5: nothing came of it in the 4.4 s"), "an ask without its answer, whose own line was left out"),
+        (not has("Sill's ask 4 to") and has("Sill's ask 4 to stop the picture of a window on Sill's display 5: answered in 30 ms", full), "an ordinary ask with --all, its number used again by another launch"),
+        (has("Sill: Capture asks: 3 before this one not written") and not has("Sill: Capture ask 6"), "what Sill left out"),
+        (has("Sill's own asks: 2 starts and 3 stops; 3 answered, in 101 ms as a rule and 2.5 s at most; 1 failed, 1 without an answer in this time."), "their counts"),
+        (has("a start of display 5, asked by process 70, Sill's ask 4: answered in 100 ms", full), "a start with Sill's number"),
         (has("    the sound device answered", full) and has("a start without sound:", full), "where the time goes"),
         (told(read([], 501)) == ["Nothing of a capture in either log for that time."], "an empty log"),
         (maclog.moment("2026-12-25 02:46").minute == 46 and maclog.length(372.5) == "6 min 12 s", "times"),
