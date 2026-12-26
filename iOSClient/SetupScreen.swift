@@ -1085,7 +1085,7 @@ struct SetupKeptCard: View {
         .font(.footnote)
         .padding(.horizontal, 14)
         .padding(.vertical, 15)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.bar.opacity(0.95)))
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.bar))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
         .overlay(alignment: .topTrailing) {
             Button(action: close) {

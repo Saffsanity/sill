@@ -14,3 +14,6 @@ keeps its own choice." docs/first-run-setup-plan.md, "The desktop, on its way to
 - **Checked:** `Tests/checks/setup-carry` (new, with its mutants), `setup`, `compatibility`, `home-records`, `ledger`, `away-quality`.
 - **Not run here, for lack of a quiet Mac:** the release build and the gate `Scripts/desktop-check/setup.py` (never run), the compiled mutants,
   the photos. Nothing was tried between a real iPhone and a real Mac: Noah's.
+
+Photographed for the first time on 2026-12-26 (d58b5a16e: the iPhone and the Duo's cover): the page and the walk as the mockup. The notice
+that a Mac kept its own let the trackpad's words shine through it, faintly (its card was 95 percent opaque). It is opaque now.
