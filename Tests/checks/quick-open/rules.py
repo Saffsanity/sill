@@ -29,8 +29,14 @@ for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "
              "private func sendInput(_ event: InputEvent, byPerson"):
     rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")
 rule("endQuickOpen()" in body(remote, "func connectRemotely("), "Connect Remotely ends it too")
-rule("containerURL(forSecurityApplicationGroupIdentifier: group)?" in wiring and wiring.count("guard QuickOpenShelf.file != nil") == 1
-     and "guard let file = QuickOpenShelf.file, let all" in wiring, "asleep without the App Group")
+rule("containerURL(forSecurityApplicationGroupIdentifier: group)?" in shared and wiring.count("guard QuickOpen.file != nil") == 1
+     and "guard let file = QuickOpen.file, let all" in wiring, "asleep without the App Group")
+told = body(wiring, "func tellWidgets()")
+rule("UserDefaults.standard.data(forKey: QuickOpenShelf.toldKey) != face else { return }" in told and wiring.count("reloadAllTimelines()") == 1
+     and told.index("!= face") < told.index("reloadAllTimelines()"), "the widgets are told only when what they draw changed")
+rule(client.count("tellWidgets()") == 1 and "self.gamepadActive = false" in client.split("self.tellWidgets()")[0][-120:], "and only as Sill leaves the front")
+rule("now: here ? quickIcon(of: app.id) : nil" in wiring, "an icon is the connected Mac's own")
+rule("QuickOpenDoor.taker = { [weak self] request in self?.quickOpen(request) }" in wiring, "the button's action goes the same way as a link")
 rule("protection: .complete)" in wiring and "to: QuickOpenShelf.memoryFile, protection: .complete)" in wiring, "the windows' titles are unreadable while the device is locked")
 rule("isExcludedFromBackup = true" in wiring, "the pass is in no backup")
 print(f"rules: {sum(rules)} passed, {len(rules) - sum(rules)} failed")

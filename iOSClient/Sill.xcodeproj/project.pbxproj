@@ -192,7 +192,45 @@
 		A1000001000000000000AB01 /* DuoPosture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FB01 /* DuoPosture.swift */; };
 		A10000010000000000AD2202 /* DuoPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FD2202 /* DuoPane.swift */; };
 		A1000001000000000000AB02 /* DuoPostureReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FB02 /* DuoPostureReader.swift */; };
+		A1000001000000000000A405 /* QuickWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F405 /* QuickWidget.swift */; };
+		A1000001000000000000A406 /* QuickWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F406 /* QuickWidgetViews.swift */; };
+		A1000001000000000000A407 /* OpenMacIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F407 /* OpenMacIntent.swift */; };
+		A10000010000000000005794 /* MacIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F4C1 /* MacIcon.swift */; };
+		A10000010000000000005795 /* QuickOpen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F400 /* QuickOpen.swift */; };
+		A10000010000000000005796 /* QuickWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F405 /* QuickWidget.swift */; };
+		A10000010000000000005797 /* QuickWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F406 /* QuickWidgetViews.swift */; };
+		A10000010000000000005798 /* OpenMacIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F407 /* OpenMacIntent.swift */; };
+		A10000010000000000005725 /* SillWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000005705 /* SillWidgets.swift */; };
+		A10000010000000000005726 /* Choices.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000005706 /* Choices.swift */; };
+		A10000010000000000005727 /* Widgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000005707 /* Widgets.swift */; };
+		A10000010000000000005728 /* OpenMacControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000005708 /* OpenMacControl.swift */; };
+		A10000010000000000005729 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000570B /* PrivacyInfo.xcprivacy */; };
+		A1000001000000000000572A /* SillWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1000001000000000000570C /* SillWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A10000010000000000005761 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000010000000000008001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000010000000000005751;
+			remoteInfo = SillWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000010000000000005781 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1000001000000000000572A /* SillWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A1000001000000000000F001 /* SillApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SillApp.swift; sourceTree = "<group>"; };
@@ -381,6 +419,18 @@
 		A1000001000000000000FB01 /* DuoPosture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoPosture.swift; sourceTree = "<group>"; };
 		A10000010000000000FD2202 /* DuoPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoPane.swift; sourceTree = "<group>"; };
 		A1000001000000000000FB02 /* DuoPostureReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoPostureReader.swift; sourceTree = "<group>"; };
+		A1000001000000000000F405 /* QuickWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickWidget.swift; sourceTree = "<group>"; };
+		A1000001000000000000F406 /* QuickWidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickWidgetViews.swift; sourceTree = "<group>"; };
+		A1000001000000000000F407 /* OpenMacIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenMacIntent.swift; sourceTree = "<group>"; };
+		A10000010000000000005705 /* SillWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SillWidgets.swift; sourceTree = "<group>"; };
+		A10000010000000000005706 /* Choices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Choices.swift; sourceTree = "<group>"; };
+		A10000010000000000005707 /* Widgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgets.swift; sourceTree = "<group>"; };
+		A10000010000000000005708 /* OpenMacControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenMacControl.swift; sourceTree = "<group>"; };
+		A10000010000000000005704 /* Sill.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Sill.entitlements; sourceTree = "<group>"; };
+		A10000010000000000005709 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1000001000000000000570A /* SillWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SillWidgets.entitlements; sourceTree = "<group>"; };
+		A1000001000000000000570B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A1000001000000000000570C /* SillWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SillWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -390,6 +440,13 @@
 			files = (
 				A1000001000000000000A006 /* StreamProtocol in Frameworks */,
 				A1000001000000000000AA05 /* SillAudio in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000010000000000005742 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -407,6 +464,11 @@
 				A1000001000000000000F404 /* StreamClient+QuickOpen.swift */,
 				A1000001000000000000F403 /* QuickOpenPolicy.swift */,
 				A1000001000000000000F400 /* QuickOpen.swift */,
+				A1000001000000000000F405 /* QuickWidget.swift */,
+				A1000001000000000000F406 /* QuickWidgetViews.swift */,
+				A1000001000000000000F407 /* OpenMacIntent.swift */,
+				A10000010000000000005704 /* Sill.entitlements */,
+				A10000010000000000005731 /* SillWidgets */,
 				A1000001000000000000F091 /* StreamFrameRate.swift */,
 				A1000001000000000000F092 /* RemoteRoute.swift */,
 				A1000001000000000000F010 /* DiagnosticsHUD.swift */,
@@ -600,8 +662,23 @@
 			isa = PBXGroup;
 			children = (
 				A1000001000000000000F007 /* Sill.app */,
+				A1000001000000000000570C /* SillWidgets.appex */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A10000010000000000005731 /* SillWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				A10000010000000000005705 /* SillWidgets.swift */,
+				A10000010000000000005706 /* Choices.swift */,
+				A10000010000000000005707 /* Widgets.swift */,
+				A10000010000000000005708 /* OpenMacControl.swift */,
+				A10000010000000000005709 /* Info.plist */,
+				A1000001000000000000570A /* SillWidgets.entitlements */,
+				A1000001000000000000570B /* PrivacyInfo.xcprivacy */,
+			);
+			path = SillWidgets;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -614,10 +691,12 @@
 				A1000001000000000000B001 /* Sources */,
 				A1000001000000000000B002 /* Frameworks */,
 				A1000001000000000000B003 /* Resources */,
+				A10000010000000000005781 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A10000010000000000005762 /* PBXTargetDependency */,
 			);
 			name = Sill;
 			packageProductDependencies = (
@@ -627,6 +706,23 @@
 			productName = Sill;
 			productReference = A1000001000000000000F007 /* Sill.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A10000010000000000005751 /* SillWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000010000000000005773 /* Build configuration list for PBXNativeTarget "SillWidgets" */;
+			buildPhases = (
+				A10000010000000000005741 /* Sources */,
+				A10000010000000000005742 /* Frameworks */,
+				A10000010000000000005743 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SillWidgets;
+			productName = SillWidgets;
+			productReference = A1000001000000000000570C /* SillWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -638,6 +734,9 @@
 				LastSwiftUpdateCheck = 1500;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					A10000010000000000005751 = {
+						CreatedOnToolsVersion = 27.1;
+					};
 					A1000001000000000000E001 = {
 						CreatedOnToolsVersion = 15.0;
 					};
@@ -660,6 +759,7 @@
 			projectRoot = "";
 			targets = (
 				A1000001000000000000E001 /* Sill */,
+				A10000010000000000005751 /* SillWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -685,6 +785,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000010000000000005743 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000005729 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -700,6 +808,9 @@
 				A1000001000000000000A404 /* StreamClient+QuickOpen.swift in Sources */,
 				A1000001000000000000A403 /* QuickOpenPolicy.swift in Sources */,
 				A1000001000000000000A400 /* QuickOpen.swift in Sources */,
+				A1000001000000000000A405 /* QuickWidget.swift in Sources */,
+				A1000001000000000000A406 /* QuickWidgetViews.swift in Sources */,
+				A1000001000000000000A407 /* OpenMacIntent.swift in Sources */,
 				A1000001000000000000A091 /* StreamFrameRate.swift in Sources */,
 				A1000001000000000000A092 /* RemoteRoute.swift in Sources */,
 				A1000001000000000000A010 /* DiagnosticsHUD.swift in Sources */,
@@ -865,7 +976,31 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000010000000000005741 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000005794 /* MacIcon.swift in Sources */,
+				A10000010000000000005795 /* QuickOpen.swift in Sources */,
+				A10000010000000000005796 /* QuickWidget.swift in Sources */,
+				A10000010000000000005797 /* QuickWidgetViews.swift in Sources */,
+				A10000010000000000005798 /* OpenMacIntent.swift in Sources */,
+				A10000010000000000005725 /* SillWidgets.swift in Sources */,
+				A10000010000000000005726 /* Choices.swift in Sources */,
+				A10000010000000000005727 /* Widgets.swift in Sources */,
+				A10000010000000000005728 /* OpenMacControl.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000010000000000005762 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000010000000000005751 /* SillWidgets */;
+			targetProxy = A10000010000000000005761 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A10000010000000000009101 /* Debug */ = {
@@ -997,6 +1132,7 @@
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCommunity AppIconCommunity2 AppIconWindowsill AppIconIPadDesktop AppIconLaptopFold AppIconGlassPhone AppIconRetroBlue AppIconRetroSunshine AppIconHouseplant AppIconPointAndTouch";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Sill.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -1035,6 +1171,7 @@
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconCommunity AppIconCommunity2 AppIconWindowsill AppIconIPadDesktop AppIconLaptopFold AppIconGlassPhone AppIconRetroBlue AppIconRetroSunshine AppIconHouseplant AppIconPointAndTouch";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Sill.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_ASSET_PATHS = "";
@@ -1066,6 +1203,56 @@
 			};
 			name = Release;
 		};
+		A10000010000000000005771 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SillWidgets/SillWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SillWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Sill;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.7.1;
+				PRODUCT_BUNDLE_IDENTIFIER = me.saffer.sill.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A10000010000000000005772 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SillWidgets/SillWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = SillWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Sill;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.7.1;
+				PRODUCT_BUNDLE_IDENTIFIER = me.saffer.sill.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1083,6 +1270,15 @@
 			buildConfigurations = (
 				A10000010000000000009301 /* Debug */,
 				A10000010000000000009302 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000010000000000005773 /* Build configuration list for PBXNativeTarget "SillWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000010000000000005771 /* Debug */,
+				A10000010000000000005772 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

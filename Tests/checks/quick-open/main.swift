@@ -61,22 +61,28 @@ check(Q.isAppID(String(repeating: "a", count: 155)) && !Q.isAppID(String(repeati
 
 // MARK: The shelf
 let notes = Q.App(id: "com.a.notes", name: "Notes"), web = Q.App(id: "com.a.web", name: "Web")
-let full = Q.shelf(pass: pass, macs: [.init(id: mac, name: " Mac\nmini ", apps: [notes, web, notes, .init(id: "no id", name: "x")]),
-                                      .init(id: "bad", name: "x", apps: []), .init(id: mac, name: "again", apps: []),
-                                      .init(id: other, name: "\n", apps: [.init(id: "com.b", name: " ")])], last: other)
+let ink = String(repeating: "0f", count: 16)
+let full = Q.shelf(pass: pass, macs: [.init(id: mac, name: " Mac\nmini ", kind: "macmini", favorites: [notes, web, notes, .init(id: "no id", name: "x")], recent: [web]),
+                                      .init(id: "bad", name: "x"), .init(id: mac, name: "again"),
+                                      .init(id: other, name: "\n", kind: "Mac mini", favorites: [.init(id: "com.b", name: " ", icon: ink)],
+                                            recent: [.init(id: "com.c", name: "C", icon: "../../shelf")])], last: other)
 check(full?.macs.map(\.id) == [mac, other], "each Mac once, IDs only")
 check(full?.macs.first?.name == "Mac mini" && full?.macs.last?.name == "Mac", "names on one line; none is Mac")
-check(full?.macs.first?.apps == [notes, web], "each app once, IDs only")
-check(full?.macs.last?.apps == [.init(id: "com.b", name: "com.b")], "an app without a name shows its ID")
+check(full?.macs.first?.favorites == [notes, web] && full?.macs.first?.recent == [web], "each app once in each list, IDs only")
+check(full?.macs.last?.favorites == [.init(id: "com.b", name: "com.b", icon: ink)], "an app without a name shows its ID; its icon kept")
+check(full?.macs.last?.recent == [.init(id: "com.c", name: "C")], "an icon that is not a name of ours is none")
+check(full?.macs.map(\.kind) == ["macmini", nil], "a Mac's kind, only as MacKind spells one")
+check(Q.isIcon(ink) && !Q.isIcon(ink + "0") && !Q.isIcon(String(ink.dropLast())) && !Q.isIcon(ink.uppercased()) && !Q.isIcon(""), "an icon's name")
+check(Q.isKind("macmini") && Q.isKind("a1") && Q.isKind(String(repeating: "a", count: 24)) && !Q.isKind(String(repeating: "a", count: 25)) && !Q.isKind("") && !Q.isKind("Mac"), "a kind's word")
 check(full?.last == other, "the last Mac kept")
 check(Q.shelf(pass: pass, macs: [], last: mac)?.last == nil, "a last Mac that is not on it is none")
 check(Q.shelf(pass: "x", macs: [], last: nil) == nil, "no shelf without a pass")
 let many = Q.shelf(pass: pass, macs: (0..<20).map { .init(id: String(format: "%016d", $0), name: String(repeating: "n", count: 90),
-                                                          apps: (0..<12).map { .init(id: "a.\($0)", name: "A") }) }, last: nil)
-check(many?.macs.count == 16 && many?.macs.first?.apps.count == 8 && many?.macs.first?.name.count == 64, "the caps")
+                                                          favorites: (0..<12).map { .init(id: "a.\($0)", name: "A") }, recent: (0..<12).map { .init(id: "b.\($0)", name: "B") }) }, last: nil)
+check(many?.macs.count == 16 && many?.macs.first?.favorites.count == 8 && many?.macs.first?.recent.count == 8 && many?.macs.first?.name.count == 64, "the caps")
 check(Q.decode(full.flatMap(Q.encode)) == full && full != nil, "written and read back")
 check(Q.decode(nil) == nil && Q.decode(Data("[]".utf8)) == nil, "nothing readable, no shelf")
-check(Q.decode(Data("{\"pass\":\"\(pass)\",\"macs\":[{\"id\":\"bad\",\"name\":\"x\",\"apps\":[]}]}".utf8))?.macs == [], "what is read is held to the same")
+check(Q.decode(Data("{\"pass\":\"\(pass)\",\"macs\":[{\"id\":\"bad\",\"name\":\"x\",\"favorites\":[],\"recent\":[]}]}".utf8))?.macs == [], "what is read is held to the same")
 let words = full.flatMap(Q.encode).flatMap { String(data: $0, encoding: .utf8) } ?? ""
 check(Set((try? JSONSerialization.jsonObject(with: Data(words.utf8)) as? [String: Any])?.keys.map { $0 } ?? []) == ["pass", "macs", "last"], "the shelf's keys, and no more")
 
@@ -178,10 +184,27 @@ check(m.names == ["f": "Eff", "g": "Gee"], "the favorites' names alone")
 m = P.naming(["g", "f"], from: [("f", "Eff 2")], in: m)
 check(m.names == ["f": "Eff 2", "g": "Gee"], "a favorite not listed now keeps its name")
 check(P.naming(["f"], from: [], in: m).names == ["f": "Eff 2"], "one no longer a favorite goes")
-check(P.apps(favorites: ["g", "x", "f"], memory: m).map(\.id) == ["g", "f", "a", "c", "b"], "favorites in their order, then the latest; one without a name waits")
-check(P.apps(favorites: ["a", "g"], memory: m).map(\.id) == ["g", "c", "b"], "a favorite watched before is not doubled")
-check(P.apps(favorites: [], memory: big).count == 8, "eight on the shelf")
-check(!P.apps(favorites: [], memory: m).contains { $0.name.hasPrefix("t") }, "no title on the shelf")
+check(P.favorites(["g", "x", "f"], memory: m) == [.init(id: "g", name: "Gee"), .init(id: "f", name: "Eff 2")], "favorites in their order; one without a name waits")
+check(P.recent(m).map(\.id) == ["a", "c", "b"], "the latest first")
+var wide = P.Memory(); for i in 0..<12 { wide.names["f\(i)"] = "F"; wide.recent.append(last("r\(i)", "")) }
+check(P.favorites((0..<12).map { "f\($0)" }, memory: wide).count == 8 && P.recent(wide).count == 8, "eight of each on the shelf")
+check(!P.recent(m).contains { $0.name.hasPrefix("t") }, "no title on the shelf")
+
+// MARK: The icons, and when the widgets are told
+let was = Q.shelf(pass: pass, macs: [.init(id: mac, name: "M", favorites: [.init(id: "a", name: "A")], recent: [.init(id: "a", name: "A", icon: ink), .init(id: "b", name: "B")]),
+                                     .init(id: other, name: "O", favorites: [.init(id: "b", name: "B", icon: ink)])], last: nil)
+check(P.icon(of: "a", on: mac, now: "new", before: was) == "new", "the icon the Mac shows now")
+check(P.icon(of: "a", on: mac, now: nil, before: was) == ink, "else the one it had on the shelf, in either list")
+check(P.icon(of: "b", on: mac, now: nil, before: was) == nil && P.icon(of: "a", on: "x", now: nil, before: was) == nil && P.icon(of: "a", on: mac, now: nil, before: nil) == nil,
+      "never another Mac's")
+let another = was.map { var s = $0; s.pass = String(repeating: "0", count: 64); return s }
+check(was.flatMap(Q.face) == another.flatMap(Q.face) && was != another, "another pass changes nothing that is drawn")
+check(!(was.flatMap(Q.face).flatMap { String(data: $0, encoding: .utf8) } ?? pass).contains(pass), "what the app keeps of it has no pass")
+for change in [{ $0.macs[0].name = "N" }, { $0.macs[0].kind = "imac" }, { $0.macs[0].favorites.append(web) }, { $0.macs[0].recent.swapAt(0, 1) },
+               { $0.macs[0].recent[0].icon = String(repeating: "1", count: 32) }, { $0.macs.removeLast() }, { $0.last = mac }] as [(inout Q.Shelf) -> Void] {
+    var next = was!; change(&next)
+    check(Q.face(next) != Q.face(was!), "what is drawn changed: told")
+}
 
 print("quick-open: \(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

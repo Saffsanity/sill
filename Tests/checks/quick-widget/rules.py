@@ -1,0 +1,56 @@
+"""What the widget extension's sources keep to, which no compiled check sees. usage: rules.py [ROOT]"""
+import glob, os, plistlib, re, sys
+root = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+base = os.path.join(root, "iOSClient")
+def read(p): return open(os.path.join(base, p), encoding="utf-8").read()
+def code(t): return "\n".join(re.sub(r"(^|\s)//.*", "", l) for l in t.split("\n"))
+own = {f: code(read("SillWidgets/" + f)) for f in ("SillWidgets.swift", "Choices.swift", "Widgets.swift", "OpenMacControl.swift")}
+shared = {f: code(read(f)) for f in ("MacIcon.swift", "QuickOpen.swift", "QuickWidget.swift", "QuickWidgetViews.swift", "OpenMacIntent.swift")}
+views, widgets = shared["QuickWidgetViews.swift"], own["Widgets.swift"]
+drawn = views[:views.index("#if DEBUG")]
+everything = "\n".join(list(own.values()) + list(shared.values()))
+project = open(os.path.join(base, "Sill.xcodeproj", "project.pbxproj"), encoding="utf-8").read()
+rules = []
+def rule(ok, name): rules.append(bool(ok)); print(("ok   " if ok else "FAIL ") + name)
+
+# What the extension is made of: exactly these files, so that nothing else of the app's comes into it unseen.
+sources = project[project.index("A10000010000000000005741 /* Sources */ = {"):]
+sources = set(re.findall(r"/\* (\S+) in Sources \*/", sources[:sources.index("};")]))
+rule(sources == set(own) | set(shared), f"the extension compiles these files alone: {sorted(sources)}")
+rule(set(re.findall(r"^import (\w+)", everything, re.M)) == {"AppIntents", "Foundation", "SwiftUI", "UIKit", "WidgetKit"}, "Apple's drawing and intents alone, and none of Sill's packages")
+rule(not re.search(r"SecItem|kSec|UserDefaults|URLSession|NWConnection|NWBrowser|Network|recognitionKey|fingerprint|addresses|Pasteboard", everything.replace('UserDefaults.standard.string(forKey: "SillWidgetGallery")', "")),
+     "no Keychain, settings, network, pin or address")
+rule(everything.count("QuickOpen.read(") == 1 and everything.count("contentsOfFile:") == 1 and "contentsOfFile: file.path" in own["Choices.swift"]
+     and "QuickOpen.iconFile(name)" in own["Choices.swift"] and "write(" not in everything, "it reads the shelf and its icons, and writes nothing")
+rule(not re.search(r"thumbnail|preview(Picture|Image)|macPreviews", everything, re.I), "no picture of a Mac's screen")
+# Battery.
+rule(everything.count("policy:") == 1 and "policy: waits ? .after(date.addingTimeInterval(15 * 60)) : .never" in widgets, "a timeline never ends by a clock, but while the shelf cannot be read yet")
+rule(not re.search(r"TimelineView|\.timer|\.relative|withAnimation|\.animation\(", "\n".join(own.values()) + drawn), "nothing on it moves or counts")
+# The Lock Screen.
+for head in ("struct QuickRound: View {", "struct QuickLine: View {"):
+    part = drawn[drawn.index(head):]; part = part[:part.index("\n}\n")]
+    rule(not re.search(r"\bmark\b|QuickAppIcon|icons", part), f"no app's icon on the Lock Screen: {head[7:-8]}")
+# Three wide ones, all offered.
+for name in ("MacWidget()", "MacAppsWidget()", "MacPlacesWidget()", "MacsWidget()", "OpenMacControl()"):
+    rule(name in own["SillWidgets.swift"], f"offered: {name}")
+rule(widgets.count(".supportedFamilies([.systemMedium])") == 3 and ".supportedFamilies([.systemSmall, .accessoryCircular, .accessoryRectangular, .accessoryInline])" in widgets, "their sizes")
+rule('.favorites: "Favorites", .recent: "Used Last"' in own["Choices.swift"] and widgets.count('@Parameter(title: "Apps", default: .favorites)') == 2, "Favorites or Used Last, on both that show apps")
+rule("background = hex(dark ? 0x16181C : 0xFFFFFF)" in views, "white in Light")
+rule("MacIcon.symbol(" in shared["QuickWidget.swift"] and not re.search(r'"(desktopcomputer|macbook|macmini|macstudio|macpro)', "\n".join(own.values()) + shared["QuickWidget.swift"] + drawn), "a Mac is drawn by its kind")
+# The button.
+intent = shared["OpenMacIntent.swift"]
+rule("static let isDiscoverable = false" in intent and "if let request = QuickWidget.request(word: target.id) { QuickOpenDoor.open(request) }" in intent
+     and "OpenURLIntent" not in everything and "openURL" not in everything, "the button's action runs in Sill, with no link")
+# What Apple reads.
+group = ["group.me.saffer.sill"]
+for path in ("Sill.entitlements", "SillWidgets/SillWidgets.entitlements"):
+    rule(plistlib.load(open(os.path.join(base, path), "rb")) == {"com.apple.security.application-groups": group}, f"the App Group and nothing more: {path}")
+rule(f'static let group = "{group[0]}"' in shared["QuickOpen.swift"], "the same group in the code")
+rule(plistlib.load(open(os.path.join(base, "SillWidgets/Info.plist"), "rb")) == {"NSExtension": {"NSExtensionPointIdentifier": "com.apple.widgetkit-extension"}}, "a widget extension")
+rule(plistlib.load(open(os.path.join(base, "SillWidgets/PrivacyInfo.xcprivacy"), "rb")) == {"NSPrivacyAccessedAPITypes": [], "NSPrivacyCollectedDataTypes": [], "NSPrivacyTracking": False, "NSPrivacyTrackingDomains": []},
+     "its privacy manifest: nothing collected, no API that needs a reason")
+versions = {k: re.findall(rf"\b{k} = ([^;]+);", project) for k in ("MARKETING_VERSION", "CURRENT_PROJECT_VERSION")}
+rule(all(len(v) == 4 and len(set(v)) == 1 for v in versions.values()), f"the extension has the app's version and build: {versions}")
+rule(project.count("CODE_SIGN_ENTITLEMENTS = Sill.entitlements;") == 2 and project.count("CODE_SIGN_ENTITLEMENTS = SillWidgets/SillWidgets.entitlements;") == 2, "both are signed with it")
+print(f"rules: {sum(rules)} passed, {len(rules) - sum(rules)} failed")
+sys.exit(0 if all(rules) else 1)

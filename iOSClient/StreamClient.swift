@@ -202,6 +202,8 @@ final class StreamClient: ObservableObject {
     var quickOpening: QuickOpenPolicy.Pending?
     var quickOpenActs = false
     var quickMemories: [String: QuickOpenPolicy.Memory]?
+    /// The connected Mac's icons already beside the widgets' shelf, by app.
+    var quickIcons: [String: (image: UIImage, name: String)] = [:]
     /// The home door's pairing dial in flight (an ask, or a proof): one at a time.
     var homeDialer: HomeDialer?
     /// The Cancel of an ask the Mac answered "shown", on its way to the Mac (`withdrawAsk`): kept
@@ -1707,6 +1709,7 @@ final class StreamClient: ObservableObject {
                 self.keyframeRecovery.leftForeground()
                 self.keyframeAskWork?.cancel(); self.keyframeAskWork = nil
                 self.gamepadActive = false           // game controllers go neutral before Sill leaves (GamepadPolicy)
+                self.tellWidgets()                   // what they show changed: drawn again, once
             }
         }
     }
@@ -4799,6 +4802,7 @@ final class StreamClient: ObservableObject {
         }
         firstListDeadline?.cancel()
         firstListDeadline = nil
+        publishQuickOpenShelf()     // the widgets' icons of this Mac's apps, while there are any
         session = nil
         sessionKeyForgotten()
         goodbye = nil
@@ -4887,6 +4891,7 @@ final class StreamClient: ObservableObject {
         thumbnailData = [:]
         waitingThumbnails = [:]
         icons = [:]
+        quickIcons = [:]
         apps = []
         videoSize = .zero
         displayView.clear()

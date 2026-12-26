@@ -1,0 +1,103 @@
+// What Sill's widgets and its button show and open (QuickWidget): Tests/checks/quick-widget/README.md.
+import Foundation
+
+typealias Q = QuickOpen
+typealias W = QuickWidget
+var passes = 0, fails = 0
+func check(_ ok: Bool, _ name: String) {
+    if ok { passes += 1; print("ok   \(name)") } else { fails += 1; print("FAIL \(name)") }
+}
+
+let pass = String(repeating: "ab", count: 32)
+func id(_ n: Int) -> String { String(format: "%016d", n) }
+func app(_ s: String) -> Q.App { .init(id: "com.\(s)", name: s.uppercased()) }
+let (a, b, c, d, e) = (app("a"), app("b"), app("c"), app("d"), app("e"))
+let mini = Q.Mac(id: id(1), name: "Mac mini", kind: "macmini", favorites: [a, b, c], recent: [d, b, e])
+let book = Q.Mac(id: id(2), name: "Book", kind: "macbookair", favorites: [], recent: [c])
+let bare = Q.Mac(id: id(3), name: "Den", kind: nil)
+let more = (4...6).map { Q.Mac(id: id($0), name: "M\($0)", kind: "imac") }
+let shelf = Q.shelf(pass: pass, macs: [mini, book, bare] + more, last: id(2))!
+let empty = Q.shelf(pass: pass, macs: [], last: nil)!
+
+// MARK: Which Mac
+check(W.mac(id(3), on: shelf) == bare, "the Mac chosen")
+check(W.mac(nil, on: shelf) == book, "until one is chosen, the one used last")
+var fresh = shelf; fresh.last = nil
+check(W.mac(nil, on: fresh) == mini, "none used yet: the first paired")
+check(W.mac(id(9), on: shelf) == nil, "one chosen and forgotten is none, never another in its place")
+check(W.mac(nil, on: empty) == nil && W.mac(nil, on: nil) == nil && W.mac(id(1), on: nil) == nil, "no Mac, no shelf")
+
+// MARK: Which apps
+check(W.apps(mini, .favorites, atMost: 4) == [a, b, c, d], "Favorites: in their order, then the ones used last, none twice")
+check(W.apps(mini, .recent, atMost: 4) == [d, b, e, a], "Used Last: the latest first, then the favorites, none twice")
+check(W.apps(mini, .favorites, atMost: 2) == [a, b] && W.apps(mini, .recent, atMost: 2) == [d, b], "two")
+check(W.apps(book, .favorites, atMost: 4) == [c] && W.apps(bare, .recent, atMost: 4).isEmpty, "what there is, and no more")
+check(W.Apps.allCases.map(\.rawValue) == ["favorites", "recent"], "the two choices")
+
+// MARK: What opens
+let places: [W.Place] = [.desktop, .virtualDesktop, .lastWindow, .app(id: a.id, name: "Notes: mine")]
+for place in places { check(W.Place(id: place.id) == place, "kept by iOS and read back: \(place.id)") }
+check(Set(places.map(\.id)).count == 4, "each its own")
+check(places.prefix(3).map(\.id) == ["desktop", "virtual", "last"], "the places' words, never renamed")
+for bad in ["", "Desktop", "app", "app:com.a", "app:no id:X", "app::X", "win:com.a:X"] { check(W.Place(id: bad) == nil, "no place: \(bad)") }
+check(W.Place(id: "app:com.a:") == .app(id: "com.a", name: "com.a"), "an app without a name shows its ID")
+check(W.Place(id: "app:com.a:\n") == .app(id: "com.a", name: "com.a"), "nor a name of nothing")
+check(places.map(\.title) == ["Desktop", "Virtual Desktop", "Last Window", "Notes: mine"], "their titles")
+check(places.map(\.target) == [.desktop, .virtualDesktop, .lastWindow, .app("com.a")], "what each opens")
+check(W.places(on: nil) == [.desktop, .virtualDesktop, .lastWindow], "offered without a Mac")
+check(W.places(on: mini).map(\.id) == ["desktop", "virtual", "last", "app:com.a:A", "app:com.b:B", "app:com.c:C", "app:com.d:D", "app:com.e:E"], "offered on a Mac: its apps too, once each")
+
+// MARK: The square one, the Lock Screen's and the button
+let face = W.face(mini, .desktop)
+check(face == .init(symbol: "macmini", name: "Mac mini", detail: "Desktop", mark: .none, request: .init(macID: id(1), target: .desktop)), "a Mac on its Desktop: no mark")
+check(face.spoken == "Mac mini, Desktop", "as VoiceOver reads it")
+check(W.face(book, .virtualDesktop) == .init(symbol: "macbook", name: "Book", detail: "Virtual Desktop", mark: .symbol("rectangle.dashed"), request: .init(macID: id(2), target: .virtualDesktop)),
+      "the Virtual Desktop: the Mac still, and its mark")
+check(W.face(mini, .lastWindow).mark == .symbol("macwindow") && W.face(mini, .lastWindow).symbol == "macmini", "the last window: the Mac still, and its mark")
+let old = W.Place.app(id: "com.a", name: "Old Name")
+check(W.face(mini, old).detail == "A" && W.face(mini, old).mark == .app(a) && W.face(mini, old).request?.target == .app("com.a"), "an app: named as the shelf has it now")
+check(W.face(bare, old).detail == "Old Name" && W.face(bare, old).mark == .app(.init(id: "com.a", name: "Old Name")), "one no longer on the shelf keeps its name")
+check(W.face(bare, .desktop).symbol == MacIcon.unknown, "a Mac that has not said its kind is no particular Mac")
+check(places.allSatisfy { W.face(nil, $0) == W.pair } && W.pair.request == nil && W.pair.detail == "Pair a Mac", "no such Mac: pair one, and a tap opens Sill alone")
+check(W.waiting.request == nil && W.waiting != W.pair && W.waiting.symbol == MacIcon.unknown, "a shelf not readable yet says nothing of having no Mac")
+
+// MARK: The wide ones
+let apps = W.apps(on: mini, .favorites)
+check(apps.head == face && apps.hint == nil && apps.tiles.map(\.title) == ["A", "B", "C", "D"], "a Mac and its apps: four")
+check(apps.tiles.map(\.request.target) == [.app("com.a"), .app("com.b"), .app("com.c"), .app("com.d")] && apps.tiles.allSatisfy { $0.request.macID == id(1) }, "each opens its app, on that Mac")
+check(apps.tiles[0].picture == .app(a) && apps.tiles[0].spoken == "A on Mac mini", "its icon, and what VoiceOver says")
+check(W.apps(on: mini, .recent).tiles.map(\.title) == ["D", "B", "E", "A"], "Used Last")
+check(W.apps(on: bare, .recent).tiles.isEmpty && W.apps(on: bare, .recent).hint == "Apps you open on this Mac will show here." && W.apps(on: bare, .recent).head.request != nil,
+      "before any app is known: said so, and it still opens")
+let first = W.places(on: mini, .recent)
+check(first.tiles.map(\.title) == ["Desktop", "Virtual", "D", "B"] && first.hint == nil && first.head == face, "places first: the two, then two apps")
+check(first.tiles.map(\.picture).prefix(2) == [.symbol("macmini"), .symbol("rectangle.dashed")], "its Desktop is drawn as the Mac itself")
+check(first.tiles.map(\.request.target) == [.desktop, .virtualDesktop, .app("com.d"), .app("com.b")] && first.tiles.allSatisfy { $0.request.macID == id(1) }, "what each opens")
+check(first.tiles[1].spoken == "Virtual Desktop on Mac mini", "its whole name to VoiceOver")
+check(W.places(on: bare, .favorites).tiles.count == 2, "places first with no apps: the two places")
+for row in [W.apps(on: nil, .favorites), W.places(on: nil, .recent)] { check(row.head == W.pair && row.tiles.isEmpty && row.hint != nil, "no Mac: pair one") }
+
+// MARK: Several Macs
+check(W.macs([], on: shelf).map(\.name) == ["Mac mini", "Book", "Den", "M4"], "until any is chosen, the first four")
+check(W.macs([id(3), id(1)], on: shelf).map(\.name) == ["Den", "Mac mini"], "the chosen, in their order")
+check(W.macs([id(3), id(3), id(9), id(1)], on: shelf).map(\.name) == ["Den", "Mac mini"], "each once, a forgotten one gone")
+check(W.macs((1...6).map(id), on: shelf).count == 4, "four at most")
+check(W.macs([id(9)], on: shelf).isEmpty && W.macs([], on: empty).isEmpty && W.macs([], on: nil).isEmpty, "none left: none shown, never others in their place")
+check(W.macs([], on: shelf).map(\.symbol) == ["macmini", "macbook", MacIcon.unknown, "desktopcomputer"] && W.macs([], on: shelf).allSatisfy { $0.request?.target == .desktop }, "each its own kind, each on its Desktop")
+
+// MARK: A tap, read by the app
+let taps = apps.tiles.map(\.request) + first.tiles.map(\.request) + W.macs([], on: shelf).compactMap(\.request) + places.compactMap { W.face(mini, $0).request }
+check(taps.count == 16 && taps.allSatisfy { r in W.link(r, on: shelf).flatMap { Q.request(from: $0, pass: pass) } == r }, "every tap's link is read back as what was shown")
+check(W.link(nil, on: shelf) == nil && W.link(taps[0], on: nil) == nil, "no Mac, no link; no shelf, no link")
+check(W.link(taps[0], on: shelf).flatMap { Q.request(from: $0, pass: String(repeating: "cd", count: 32)) } == nil, "another device's pass opens nothing")
+
+// MARK: The button's word
+for place in places { check(W.request(word: W.word((id(1), place))) == .init(macID: id(1), target: place.target), "the button: \(place.id)") }
+check(W.word(nil) == "" && W.request(word: "") == nil, "no Mac: nothing asked for")
+for bad in ["desktop", id(1), id(1) + "/", id(1) + "/x", "short/desktop", "/desktop", id(1).lowercased() + "O/desktop"] { check(W.request(word: bad) == nil, "no request: \(bad)") }
+
+let kinds = [W.Kind.mac, W.Kind.apps, W.Kind.places, W.Kind.macs, W.Kind.control]
+check(kinds == ["me.saffer.sill.mac", "me.saffer.sill.apps", "me.saffer.sill.places", "me.saffer.sill.macs", "me.saffer.sill.open"], "the widgets' names to iOS, never renamed")
+
+print("quick-widget: \(passes) passed, \(fails) failed")
+exit(fails == 0 ? 0 : 1)
