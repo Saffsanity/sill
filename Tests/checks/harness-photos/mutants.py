@@ -26,6 +26,9 @@ MUTANTS = [
     ("nothing drawn turned", '    if h <= across and w <= down:\n        return True', '    if h <= across and w <= down:\n        return False'),
     ("a screen that fits drawn turned", '    if w <= across and h <= down:\n        return False\n', ''),
     ("a larger screen never turned", 'return min(across / (h + 2), down / (w + 2)) > min(across / (w + 2), down / (h + 2))', 'return False'),
+    ("a changed file with its commit's date", '"-rlpgoD", "--checksum"', '"-a", "--checksum"'),
+    ("every file dated anew", '"-rlpgoD", "--checksum"', '"-rlpgoD", "--ignore-times"'),
+    ("a file of the last commit left there", '"--checksum", "--delete"', '"--checksum"'),
     ("the iPad mini as wide as the Pro", '"ipad-mini": (744, 1133)', '"ipad-mini": (834, 1133)'),
 ]
 caught = 0
