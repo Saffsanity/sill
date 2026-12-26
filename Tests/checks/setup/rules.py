@@ -56,12 +56,14 @@ rule("camera: duoEnvironment.offersAroundCamera || SetupHarness.camera" in scree
 
 store = screen[screen.find("    private func store("):screen.find("    /// The icon changes once, here")]
 for line, what in [("case .touch(let mode): defaults.set(mode.rawValue, forKey: TouchMode.defaultsKey)", "Touch Mode"),
-                   ("case .keyboard(let on): defaults.set(on, forKey: TextFieldKeyboard.key)", "Keyboard for Text Fields"),
+                   ("case .keyboard(let on):\n            defaults.set(on, forKey: TextFieldKeyboard.key)", "Keyboard for Text Fields"),
                    ("case .mute(let on): client.setSoundMuted(on)", "Mute"),
                    ("defaults.set(own, forKey: SetupPolicy.desktopKey)", "the desktop picked, for the Mac,"),
                    ("if own || defaults.bool(forKey: SetupPolicy.desktopKey) { client.setStartsOnVirtualDesktop(own) }", "Start on the Virtual Desktop with it"),
                    ("case .camera(let style): defaults.set(style.rawValue, forKey: CameraCorner.key)", "Around the Camera")]:
     rule(line in store, f"{what} stored in its own place", "SetupScreen.store")
+rule("            client.updateTextFocusAsk() " in store[store.find("case .keyboard(let on):"):store.find("case .mute(let on):")] and panel.count(".onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }") == 1,
+     "Keyboard for Text Fields set over a stream is told to the Mac at once, as Settings' own switch is", "SetupScreen.store")
 rule(store.count(".set(") == 4 and store.count("client.set") == 2 and "if SetupHarness.mock { return }" in store and screen.count("store(write)") == 1, "and nothing else, nor anything in the harness", "SetupScreen.store")
 later = screen[screen.find("    private func notNow()"):screen.find("    private func follow(")]
 rule("store(" not in later and "change(to" not in later and ".set(" not in later, "Not Now and Back store nothing", "SetupScreen.notNow, back")

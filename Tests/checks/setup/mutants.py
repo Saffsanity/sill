@@ -24,6 +24,7 @@ RULES = [
     ("Settings asks another question", H, "    @ViewBuilder private var cameraCorner: some View {\n        if duoEnvironment.hinge != .unknown {", "    @ViewBuilder private var cameraCorner: some View {\n        if duoEnvironment.hinge == .closed {"),
     ("the icon's page where iOS cannot change it", S, "icon: AppIconPicker.offered", "icon: true"),
     ("Touch Mode in another place", S, "forKey: TouchMode.defaultsKey)\n        case .keyboard", "forKey: \"Sill.touch\")\n        case .keyboard"),
+    ("the Mac not told of the keyboard's switch", S, "            client.updateTextFocusAsk()     // run again", "            // run again"),
     ("the desktop picked not kept", S, "            defaults.set(own, forKey: SetupPolicy.desktopKey)\n", ""),
     ("the Mac's main screen first all the same", S, "            if own || defaults.bool(forKey: SetupPolicy.desktopKey) { client.setStartsOnVirtualDesktop(own) }\n", ""),
     ("Mute behind the client's back", S, "client.setSoundMuted(on)", "defaults.set(on, forKey: StreamClient.soundMutedKey)"),
