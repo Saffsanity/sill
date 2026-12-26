@@ -1910,7 +1910,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   its layouts as `\.duoFold` (and where the fold lies, in the way or not, as `\.duoFoldBand`, for the keyboard's
   rule alone) and hides the status bar with `duoStatusBar`;
   AB02/FB02), `CameraCorner` (2026-12-20, docs/steps/2026-12-20-duo-corner.md: the style
-  around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, Dots the default, kept under
+  around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, the Mac Battery the start and Dots with a Mac that has none, kept under
   `SillCameraCorner`; which are offered (the Mac Battery while the Mac says a battery), what shows, a swipe's step,
   when they move; the camera iOS reports and what of its column is kept, from the lens (`Camera`, `camera`, `kept`:
   on its side the lens and 8 pt round it, upright the box and the pill iOS draws, docs/steps/2026-12-20-duo-real.md),
@@ -1928,7 +1928,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `CameraCornerLayer` in the closed poses: Core Animation layers the render server animates at 15 to 30 fps, made
   again only when the style, place or motion changes, upright every shape outside the pill (no mask), the Mac
   Battery's still ring or outline and percent, the swipe and its name, VoiceOver's adjustable element; AC0D02/FC0D02; Settings' Around the
-  Camera group under App Icon on the Duo, `CameraCornerPicker`'s tiles and `CameraCornerPreview`'s still pictures),
+  Camera group under App Icon on the Duo and on an iPhone with a Dynamic Island, `CameraCornerPicker`'s tiles and
+  `CameraCornerPreview`'s still pictures),
+  `CameraIsland` (2026-12-26, docs/steps/2026-12-26-camera-island.md: the same style round an iPhone's Dynamic Island, upright and
+  sideways, nothing in Full Screen: the island from the regions iOS 27.1 reports, `read`, at rest whatever an app has on it, `now`,
+  its measure kept under `SillIslandAtRest`; where the style goes, its swipes, a lying pill turned to stand, `CameraCorner.placement(island:…)`;
+  pure, `Tests/checks/camera-corner`; pbxproj AC0D03/FC0D03; `DuoPostureReader` reads it into `\.duoEnvironment`'s `island`),
   `AaButton` (2026-12-23, docs/steps/2026-12-23-aa-hide.md: Hide Aa When It Can’t Be Used, Settings' last row on Look,
   off by default: when the bar has the Aa button, `hold`, its words; pure, `Tests/checks/aa-button`; pbxproj AC1E01/FC1E01;
   StreamScreen's `AaFollows` keeps what it holds, and the bars' room without it is DuoPosture's and PhonePortraitLayout's

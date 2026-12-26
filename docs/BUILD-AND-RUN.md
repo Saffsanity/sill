@@ -948,7 +948,7 @@ The style around the Duo's cover camera (CameraCorner, 2026-12-20): on the cover
 for the camera and its box on both sides, `-SillCoverBox none` for nothing read, which draws nothing),
 `-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses it for the run (the normal app too), and
 `-SillMockBattery 57,charging|57,lowpower|9|none|unknown` says the mock Mac's battery (64% without it; `none` a Mac without one,
-`unknown` an older one: no Mac Battery offered, Dots shown). The console prints `camera corner: layers …` each time
+`unknown` an older one: no Mac Battery offered, Dots shown; nothing chosen, the Mac Battery shows). The console prints `camera corner: layers …` each time
 its layers are made and `camera corner: swiped to …`, and (2026-12-20, docs/steps/2026-12-20-duo-real.md) on a device
 with a hinge, or one that reports a reserved region, `duo: cover: <connect screen|stream screen>: …` each time what it
 reads changes: the pose, the hinge, the size and where the view is in the window, its safe area, every reserved region
@@ -963,6 +963,13 @@ percent in the room under the pill, and `-SillCornerName 1` (DEBUG) holds the st
 area's corner) as a swipe shows it, for a photo, and `-SillPictureFill 1` (DEBUG) draws the mock's picture, black otherwise, blue with
 a white rim where the video would show, so a photo shows where a picture of `-SillVideoSize`'s shape goes
 (`desktop`: a Mac's desktop at its own size, HarnessDesktop).
+Round an iPhone's Dynamic Island (CameraIsland, 2026-12-26): `-SillLayout 402x874 -SillSafeArea 62,0,34,0
+-SillMockHardware 1` or `874x402 -SillSafeArea 0,62,21,62` (393x852 and 59 for the 14 Pro to the 16) draws an island and gives it to
+Sill as iOS would, `-SillCameraCorner` and `-SillMockBattery` as above; `-SillIsland trailing` puts it on the other side,
+`busy` with an app's thing on it, `none` leaves it out (a notch: nothing drawn, no group in Settings). On a real screen, a
+simulator's too (`-SillLayout device`, iOS 27.1 or later), it is what iOS reports, and the console prints `island: top
+(138.3,14.0 125.3×36.7), depth 62.0` (or `leading`, `trailing`, `…, something on it`, `none`) each time that changes:
+`Scripts/harness-photos/camera-island-iphone.cases`.
 `-SillAXDump <s>` lists the stream screen's accessibility elements in the
 tree's order (VoiceOver's), on a private simulator once `xcrun simctl spawn
 UDID defaults write com.apple.Accessibility ApplicationAccessibilityEnabled
@@ -979,7 +986,7 @@ view sees; `-SillKeyProbe 1` adds GameController's own view of each key,
 over Send ⌘ Shortcuts and on an iPad too (on by default only on a Mac running the iPad
 app with that switch on, #129; `keyboard: the ⌘ shortcuts' key commands …` says which
 at the first ask and at each change), and `-SillTurnAt <s>[,<s>…]` turns an iPhone's scene
-mid-session (iPadOS's windowing refuses). `-Sill.optionAsCommand off|left|right|both` and
+mid-session (iPadOS's windowing refuses; sideways the other way round with `-SillTurnTo left`). `-Sill.optionAsCommand off|left|right|both` and
 `-Sill.capsLock automatic|mac|hyper|device` set its Use Option as ⌘ and Caps Lock for
 a run, in the normal app too (#549 and #482, HardwareKeyMap): the `hwkey:` lines say what each
 key became, `textinput: the Mac's input source follows: zh-Hans` when the Mac is told of a

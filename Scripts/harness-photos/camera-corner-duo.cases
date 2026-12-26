@@ -3,8 +3,12 @@
 # panel's row, and the five other poses, unchanged.
 #   Scripts/harness-photos.sh Scripts/harness-photos/camera-corner-duo.cases --baseline origin/main
 side-none         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner none
+# Nothing chosen: the Mac Battery (2026-12-26; Dots before), Dots with a Mac that has none.
+side-start        -SillLayout 678x466 -SillHinge closed --pose=closed-side
+side-start-none   -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillMockBattery none
+up-start          -SillLayout 466x678 -SillHinge closed --pose=closed-upright
 side-ripples      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner ripples
-side-dots         -SillLayout 678x466 -SillHinge closed --pose=closed-side
+side-dots         -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner dots
 side-sunrays      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner sunRays
 side-battery      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery
 side-charging     -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery -SillMockBattery 57,charging
@@ -14,7 +18,7 @@ side-nobattery    -SillLayout 678x466 -SillHinge closed --pose=closed-side -Sill
 side-nothingread  -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner ripples -SillCoverBox none
 up-none           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner none
 up-ripples        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner ripples
-up-dots           -SillLayout 466x678 -SillHinge closed --pose=closed-upright
+up-dots           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner dots
 up-sunrays        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner sunRays
 up-battery        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery
 up-charging       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery -SillMockBattery 100,charging

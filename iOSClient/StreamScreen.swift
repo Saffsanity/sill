@@ -547,12 +547,14 @@ struct StreamScreen: View {
                     client.clipboardChipShown(onScreen)
                 }
                 // The iPhone Duo closed: Sill's style around the cover's camera (CameraCorner), in the column beside
-                // the layouts, under the panels; moving only while nothing is over this screen. Nothing on any other
-                // device or pose.
-                if duoEnvironment.hinge == .closed {
+                // the layouts, under the panels; moving only while nothing is over this screen. The same round the Dynamic
+                // Island of an iPhone, upright and sideways (CameraIsland; Noah, 2026-12-26). Nothing on any other device or pose.
+                if duoEnvironment.hinge == .closed || CameraCorner.offers(duo: false, island: duoEnvironment.island) {
                     let ends = cornerEnds(geo, hidden: hidden, cover: cover, largerKeyboard: largerKeyboard)
                     CameraCornerLayer(battery: client.macBattery, front: !overlayShown && tour == nil && !settingsOpen,
-                                      bottom: ends.bottom, freeTo: ends.freeTo, fullScreen: hidden)
+                                      bottom: ends.bottom, freeTo: ends.freeTo, fullScreen: hidden,
+                                      safe: duoEnvironment.island?.edge == .trailing ? insets.right : insets.left, foot: insets.bottom,
+                                      pictureTop: layout == .phone ? ends.pictureTop : nil)
                 }
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
@@ -1120,14 +1122,15 @@ struct StreamScreen: View {
         }
         // `-SillTurnAt <s>[,<s>…]`: at each second the scene is asked for the other orientation (upright
         // or sideways, from the screen's shape then), a turn mid-session with no hand on the simulator
-        // (an iPhone's; iPadOS's windowing refuses it, and says so).
+        // (an iPhone's; iPadOS's windowing refuses it, and says so); sideways the other way round with `-SillTurnTo left`.
         let turns = (defaults.string(forKey: "SillTurnAt") ?? "")
             .split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Double($0) }.filter { $0 >= 0 }
         for time in turns {
             after(time) {
                 for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
                     let bounds = scene.keyWindow?.bounds ?? .zero
-                    let mask: UIInterfaceOrientationMask = bounds.width > bounds.height ? .portrait : .landscapeRight
+                    let mask: UIInterfaceOrientationMask = bounds.width > bounds.height ? .portrait
+                        : defaults.string(forKey: "SillTurnTo") == "left" ? .landscapeLeft : .landscapeRight
                     print("turn: at \(Self.points(CGFloat(time))) s, asking for " + (mask == .portrait ? "portrait" : "landscape"))
                     scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { error in
                         print("turn: refused: \(error.localizedDescription)")
@@ -1729,21 +1732,22 @@ struct StreamScreen: View {
     /// Where the camera's style ends, for CameraCornerLayer, measured down from the screen's top, while the controls show
     /// (in Full Screen nothing is drawn there, CameraCorner.placement): `bottom`, on its side, the bar's bottom edge;
     /// `freeTo`, upright, the bottom of what is beside the column, where the style ends (the picture's pane's bottom edge,
-    /// Larger Picture's room included, the rows starting under it; else nil: the halo's own area).
+    /// Larger Picture's room included, the rows starting under it; else nil: the halo's own area). `pictureTop`: on an iPhone
+    /// held upright, where its picture's pane starts, which the style round a Dynamic Island ends at.
     private func cornerEnds(_ geo: GeometryProxy, hidden: Bool, cover: PhonePortraitLayout.Column?,
-                            largerKeyboard: CGFloat?) -> (bottom: CGFloat?, freeTo: CGFloat?) {
+                            largerKeyboard: CGFloat?) -> (bottom: CGFloat?, freeTo: CGFloat?, pictureTop: CGFloat?) {
         let top = -DuoPosture.screen(geo, duoEnvironment).minY
-        guard !hidden else { return (nil, nil) }
+        guard !hidden else { return (nil, nil, nil) }
         switch posture(geo).pose(geo.size) {
         case .closedSide:
-            return (top + BarMetrics.compact.height, nil)
+            return (top + BarMetrics.compact.height, nil, nil)
         case .closedUpright:
-            guard let cover else { return (nil, nil) }
+            guard let cover else { return (nil, nil, nil) }
             let rows = PhonePortraitLayout(size: CGSize(width: geo.size.width + cover.width, height: geo.size.height),
                                            keyboard: largerKeyboard, column: cover)
-            return (nil, top + rows.picture.maxY)
+            return (nil, top + rows.picture.maxY, nil)
         default:
-            return (nil, nil)
+            return (nil, nil, top + PhonePortraitLayout(size: geo.size, keyboard: largerKeyboard).picture.minY)
         }
     }
 
