@@ -13,3 +13,13 @@ encoding stopped.
   now one more start. With #716 merged, a start left without an answer leaves the sound off until a device connects, so unmuting does
   not ask again; this branch is best merged after it. The two merge without a conflict; `Tests/checks/audio-idle/main.swift` then needs
   `leftOff: false` in its calls of `AudioSourceRule.decide` and `retryIn`.
+- Found on the way: the sound and pacing harnesses (Scripts/audio, Scripts/pacing) did not build on main since native touch (#682):
+  StreamServer reads `NativeTouchSettings`. Their lists name NativeTouchPolicy, TouchscreenReports and CaptureScale now, and AudioIdle.
+
+Verified (2026-12-26): `audio-idle`, 31 checks, 17 of 17 mutants; `Scripts/quiet-check/run.sh` on the release build, 43 gates, none
+failed (cases 3 and 4 are this branch's). Unmuted after the capture had stopped, the first packet came 13, 14, 13, 15 and 12 ms after
+the device said so, with the test tone, whose start takes no time; unmuted within the grace, 11 ms. macOS's own start, from the log of
+one Mac: 0.15 s in the middle of 178, 0.48 s at most.
+Not verified: a real capture stopping and starting this way (no test captures a Mac's sound), what it saves in power, and a real
+device's own part of the wait. In four days of that Mac's log nobody heard the sound in 27 of 46,037 seconds of it, so there it would
+have saved next to nothing: it is for a device kept muted.

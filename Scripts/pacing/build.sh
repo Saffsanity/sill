@@ -41,6 +41,8 @@ audio_files_lib=(AudioPipeline AudioSourceRule SyntheticAudio TestTone)
 host_files+=(TextFocusPolicy)
 # Whether any device hears the sound (StreamServer, 2026-12-26) is AudioIdle's; a side before it lacks the file.
 host_files+=(AudioIdle)
+# What a device's hello says of native touch (kind 57, #682: StreamServer) is NativeTouchPolicy's, with the two files it needs; a side before it lacks the file.
+host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
 # When silence rests (AudioPipeline and StreamServer, 2026-12-23) is AudioQuiet's; a side before it lacks the file.
 host_files+=(AudioQuiet)
 
