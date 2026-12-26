@@ -151,6 +151,17 @@ for d in ["iPhone", "iPad"] {
 check("Find your Mac's", C.body(.find, device: "iPhone") == "Sill looks for your Mac on your Wi‑Fi network. iOS asks you to allow that next."
       && C.Mac.name == "Sill for Mac" && C.Mac.sentence == "Free at getsill.app. Your Mac needs it too." && C.Mac.send == "Send Link"
       && C.Mac.tour == "When your Mac’s picture first shows, a short tour points out the controls.")
+check("and on an iPad it is iPadOS that asks", C.body(.find, device: "iPad") == "Sill looks for your Mac on your Wi‑Fi network. iPadOS asks you to allow that next.")
+// Every sentence with a device in it, on an iPad: never its other device, never the other system's name.
+do {
+    let d = "iPad", picks = SetupPicks()
+    var said = SetupPage.allCases.flatMap { [C.title($0, device: d), C.body($0, device: d) ?? "", C.picture($0, picks, device: d)] }
+    said += [true, false].flatMap { [C.sound(muted: $0, device: d), C.desktop(own: $0, device: d), C.keyboard(byItself: $0)] }.flatMap { [$0.name, $0.sentence, $0.note] }
+    said += C.touchOrder.map(C.touch).flatMap { [$0.name, $0.sentence, $0.note] } + AppIconChoice.allCases.map { C.iconNote($0).rest } + CameraCorner.order.map(C.cameraNote)
+    said += [C.Mac.sentence, C.Mac.tour, C.desktopWaits, C.settingsHint(device: d), C.settingsFootnote(device: d)]
+    let slips = said.filter { $0.contains("iPhone") || $0.contains("iOS") }
+    check("no sentence of an iPad's setup says iPhone or iOS", slips.isEmpty, "\(slips)")
+}
 check("no words under the other titles", eight.filter { C.body($0, device: "iPad") != nil } == [.welcome, .desktop, .find])
 check("the touch page's order", C.touchOrder == [.direct, .native, .trackpad] && Set(C.touchOrder) == Set(TouchMode.allCases))
 check("Direct Touch: Noah's sentence, Recommended", C.touch(.direct) == .init(name: "Direct Touch", sentence: "Tap, drag, and pinch to zoom the entire screen. Three-finger gestures also supported.",
@@ -289,6 +300,12 @@ for s in screens + [smallest] where s.kind == .phone && s.size.height > s.size.w
         check("\(s.name)\(stacked ? ", the buttons one over the other" : ""): both buttons whole above the bottom, the words' room over them",
               foot >= (stacked ? 98 : 54) && room + foot + L.footGap <= l.column.height + 0.01 && l.column.maxY <= s.size.height - (s.safe.bottom > 0 ? 14 : 0) && room >= 260, "foot \(foot), room \(room)")
     }
+}
+// Their foot by the mockup: four points into the home bar's room, twenty above the edge of an iPhone with a Home button. Over the
+// stream the page is told the home bar's room (rules.py): without it the buttons stood ten points lower than in the first run.
+for s in screens where s.kind == .phone && s.size.height > s.size.width && s.name.hasPrefix("iPhone") {
+    let l = L(size: s.size, safe: s.safe, pose: s.pose, fold: s.fold)
+    check("\(s.name): the buttons end where the mockup has them", s.size.height - l.column.maxY == (s.safe.bottom > 0 ? 30 : 20), "\(s.size.height - l.column.maxY)")
 }
 
 // MARK: The device in the pictures: the one in the hand

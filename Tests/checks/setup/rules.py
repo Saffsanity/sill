@@ -107,6 +107,8 @@ rule("tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: d
      and -1 < panel.find("action: whatsNew)") < panel.find("action: setUpAgain)") < panel.find("whatsNewHint, action: whatsNew)") + 400, "Set Up Sill Again under What's New, in the tour's group", "HostSettingsPanel.tour")
 rule(stream.count(".allowsHitTesting(!overlayShown && tour == nil && !settingsOpen && !setupAgain)") == 2 and "client.inputPaused = on || tourCard != nil" in stream
      and "client.inputPaused = card != nil || setupAgain" in stream and "if tour != nil || setupAgain { takers.insert(.tour) }" in stream, "nothing it takes reaches the Mac", "StreamScreen")
-rule("SetupScreen(client: client, again: true)" in stream and "showSetup(false)\n        openSettings(at: .tour)" in stream, "and it ends back in Settings", "StreamScreen.setupOver")
+rule("SetupScreen(client: client, again: true, bottomInset: bottomInset)" in stream and "showSetup(false)\n        openSettings(at: .tour)" in stream, "and it ends back in Settings", "StreamScreen.setupOver")
+rule("                setupLayer(bottomInset: insets.bottom)\n" in stream and "bottom: max(e.bottom, bottomInset), trailing: e.trailing)" in screen and "        self.bottomInset = bottomInset\n" in screen,
+     "its buttons stand as high as in the first run: it is told the home bar's room, which the stream screen does not report", "StreamScreen.setupLayer, SetupScreen.body")
 print(f"setup rules: {passed} of {passed + failed} hold")
 sys.exit(1 if failed else 0)

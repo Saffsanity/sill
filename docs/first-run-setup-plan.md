@@ -44,7 +44,8 @@ Deleting the app deletes its settings, so whoever installs it again is new. Neve
 
 Not Now stores nothing and goes on. Back is the arrow, a swipe from the left edge, Esc and VoiceOver's escape gesture. A link or a
 file from outside ends the setup as Not Now does and is then handled as ever. From Settings: no Welcome, no Desktop, no Find your Mac, every
-page on what is so now, Done on the last, then back in Settings; the arrow on its first page goes back to Settings too.
+page on what is so now, Done on the last, then back in Settings; the arrow on its first page goes back to Settings too. It stands over the
+stream there, which reports no home bar, so it is told of it (`bottomInset`): its buttons stand where the first run has them.
 
 ## The local network
 
