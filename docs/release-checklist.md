@@ -1598,7 +1598,8 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
 - One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
   136; 100 minutes on 2026-12-24, 85 of them the pure checks, before the app bundle's build): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
-  runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
+  runs on Free. Each push to a pull request (drafts too) is a run, which cancels the one its older
+  commit still has; each push to main is a run nothing cancels. A busy day of pushes can still
   use a week's share; making the repository public ends the question. A verify-only release
   takes about the same (the disk image adds well under a minute). A signed release also waits for
   Apple's notary service twice (the zip, then the disk image), usually 15 to 30 minutes in all.
