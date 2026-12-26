@@ -49,7 +49,9 @@ rule("var offersAroundCamera: Bool { CameraCorner.offers(duo: hinge != .unknown,
      and "private var aroundCamera: Bool { CameraCorner.offers(duo: duoEnvironment.hinge != .unknown, island: duoEnvironment.island) }" in panel
      and re.search(r"var cameraCorner: some View \{\n        if aroundCamera \{", panel), "the camera's page is offered where Settings offers Around the Camera",
      "DuoEnvironment.offersAroundCamera and HostSettingsPanel.aroundCamera ask two questions")
-rule("camera: duoEnvironment.offersAroundCamera || SetupHarness.camera" in screen and "icon: AppIconPicker.offered" in screen, "and the icon's where Settings offers App Icon", "SetupScreen.pages")
+rule("camera: duoEnvironment.offersAroundCamera || cameraOffered || SetupHarness.camera" in screen and "icon: AppIconPicker.offered" in screen, "and the icon's where Settings offers App Icon", "SetupScreen.pages")
+rule("@State private var cameraOffered = false" in screen and "initial: true) { _, offered in if offered { cameraOffered = true } }" in screen,
+     "Around the Camera's page, once offered, stays while the iPhone turns", "SetupScreen.cameraOffered")
 
 store = screen[screen.find("    private func store("):screen.find("    /// The icon changes once, here")]
 for line, what in [("case .touch(let mode): defaults.set(mode.rawValue, forKey: TouchMode.defaultsKey)", "Touch Mode"),

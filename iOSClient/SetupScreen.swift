@@ -123,6 +123,9 @@ struct SetupScreen: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// The page is longer than its room: it scrolls, and fades out over the buttons.
     @State private var longer = false
+    /// Around the Camera's page was offered here: it stays while the setup is up. As the iPhone turns, iOS may say nothing of its
+    /// island for a moment, and the page made for turning it would be left for the one before.
+    @State private var cameraOffered = false
     @AccessibilityFocusState private var titleFocused: Bool
 
     @Environment(\.duoEnvironment) private var duoEnvironment
@@ -150,7 +153,8 @@ struct SetupScreen: View {
     }
 
     private var pages: [SetupPage] {
-        SetupPolicy.pages(icon: AppIconPicker.offered, camera: duoEnvironment.offersAroundCamera || SetupHarness.camera,
+        SetupPolicy.pages(icon: AppIconPicker.offered,
+                          camera: duoEnvironment.offersAroundCamera || cameraOffered || SetupHarness.camera || SetupHarness.asked?.page == .camera,
                           desktop: SetupPolicy.desktopOffered || SetupHarness.asked?.page == .desktop, again: again)
     }
     private var device: String { StreamClient.deviceWord }
@@ -217,6 +221,7 @@ struct SetupScreen: View {
         }
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(look.text)
+        .onChange(of: duoEnvironment.offersAroundCamera, initial: true) { _, offered in if offered { cameraOffered = true } }
         .onChange(of: pages, initial: true) { _, pages in run.go(to: SetupPolicy.settled(run.page, in: pages)) }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled

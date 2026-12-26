@@ -20,6 +20,8 @@ RULES = [
     ("over a stream", "ContentView.swift", "            if client.connected {\n                StreamScreen(client: client)\n            } else if setup.shows {", "            if setup.shows {"),
     ("a link waits behind it", "ContentView.swift", "            setup.end()\n            client.handleOpenURL($0)", "            client.handleOpenURL($0)"),
     ("iOS asks after the page has gone", S, "            SetupMemory.shared.startSearch()\n            Task", "            Task"),
+    ("the camera's page left as the iPhone turns", S, "offersAroundCamera || cameraOffered || ", "offersAroundCamera || "),
+    ("the camera's page never kept", S, "if offered { cameraOffered = true }", "if offered { cameraOffered = false }"),
     ("the camera's page on every iPhone", S, "var offersAroundCamera: Bool { CameraCorner.offers(duo: hinge != .unknown, island: island) }", "var offersAroundCamera: Bool { true }"),
     ("no page for an island", S, "island: island) }", "island: nil) }"),
     ("the halo round an island as the Duo's", "CameraCornerView.swift", "                                              beyond: place.beyond, animates: moves))", "                                              animates: moves))"),
