@@ -31,8 +31,21 @@ LB and Menu on RB; in the mini's half window R3 touched X and A ran into the hom
 Mutants: 15 new and 2 whose pattern moved, all
 caught. PortraitStreamScreen.swift typechecked against the iOS SDK, debug and release.
 
+## Run afterwards, and a review (2026-12-26)
+
+- The photos, looked at one by one: ten of the iPad mini's, five of the iPad Pro's: no control on another in the narrowest, the half and
+  the short window, the same places in Full Screen, the picture as tall as said, the controller off as before. The iPhone's three
+  are main's pixel for pixel, the Duo's as main's but for a few soft pixels in the picture (at most 12 of 255) in two of five.
+- All of the controller's mutants: 146 of 147. The one that got away, "the D-pad's angle not wrapped", was main's own, and main has
+  a case for it since; with main merged in (8ac07f8) it is caught, the check passes (3,975,368) and every pattern matches once.
+- With #675 (Combine Controllers) and #651 it merges by itself. **With #671 (the trackpad in the controller's middle) five files
+  conflict.** What counts there: in `TouchPadRoom.standing` the picture's pane has to come from the split that gave way
+  (`let split = halves(DuoPosture.portraitSplit(…), …)`), not from the natural one, else the controller counts as over the
+  picture in these windows, whose touches then go nowhere and whose trackpad hides. Settled so, the joint check passes
+  (4,172,117): every one of these windows has room for that trackpad, and over the 2,413 areas #671 froze not one control moved.
+- `shrunk` tries up to sixty sizes; the slowest window from 320 by 380 up takes 0.1 ms.
+
 ## Not checked
 
-The photos of this branch and all of the controller's mutants were queued, not awaited (the pull request names the logs).
 How small iPadOS 26 and later let a window get is not written down by Apple as far as found: under about 480 points tall and 450 across the
 face buttons are under 35 points across. No real iPad has shown it.
