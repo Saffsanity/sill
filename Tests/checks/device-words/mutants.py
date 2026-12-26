@@ -34,6 +34,9 @@ def catalog(english, language, translated):
     return change
 
 
+# A sentence for an iPad alone, and its choice written over three lines.
+PAD = '" A trackpad or mouse connected to the iPad follows its own Natural Scrolling setting."'
+CHOICE, LINES = f'(device == "iPad" ? {PAD} : "")', '(device == "%s"\n                ? ' + PAD + '\n                : "")'
 SENTENCE, LISTED, TRANSLATED = "names one kind of device", "no longer says", "no translation names"
 # (name, change, words of the rule that must fail; None: every rule must still pass)
 MUTANTS = [
@@ -41,8 +44,8 @@ MUTANTS = [
     ("iPadOS for both", text(PIP, SYSTEM, "iPadOS starts"), SENTENCE),
     ("the two systems the wrong way round", text(PIP, SYSTEM, '\\(device == "iPad" ? "iOS" : "iPadOS") starts'), SENTENCE),
     ("before: iOS in Stats for Nerds on an iPad", text("iOSClient/StatsForNerds.swift", '(f.deviceKind == "iPad" ? "iPadOS" : "iOS") + " \\(s)"', '"iOS \\(s)"'), SENTENCE),
-    ("a sentence for an iPad said on both", text(PANEL, '(device == "iPad" ? " A trackpad or mouse connected to the iPad follows its own Natural Scrolling setting." : "")',
-                                                '" A trackpad or mouse connected to the iPad follows its own Natural Scrolling setting."'), SENTENCE),
+    ("a sentence for an iPad said on both", text(PANEL, CHOICE, PAD), SENTENCE),
+    ("one chosen for the iPhone, over three lines", text(PANEL, CHOICE, LINES % "iPhone"), SENTENCE),
     ("a sentence for an iPad that says iPhone", text(PANEL, "trackpad’s gestures stay with iPadOS.", "trackpad’s gestures stay with the iPhone."), SENTENCE),
     ("the device's word the wrong way round", text(PANEL, 'phoneArrangement ? "iPhone" : "iPad"', 'phoneArrangement ? "iPad" : "iPhone"'), SENTENCE),
     ("a prompt that says iPhone", text("iOSClient/Info.plist", "Unlocks your Mac from this device by", "Unlocks your Mac from this iPhone by"), SENTENCE),
@@ -51,6 +54,7 @@ MUTANTS = [
     ("a Japanese one, no space round it", catalog("Turn it on in Settings.", "ja", "このiPhoneの設定でオンにします。"), TRANSLATED),
     ("one plural form of a translation", catalog("%lld files", "de", {"one": "%lld Datei", "other": "%lld Dateien auf dem iPad"}), TRANSLATED),
     ("fine: a translation that keeps its English's words", catalog("Pair iPhone or iPad…", "ja", "iPhoneまたはiPadをペアリング…"), None),
+    ("fine: the choice written over three lines", text(PANEL, CHOICE, LINES % "iPad"), None),
     ("fine: a new sentence for either", text(PIP, "tap it to come back to Sill. ", "tap it on your iPhone or iPad to come back to Sill. "), None),
     ("fine: a note for translators", text(PIP, 'static let title = "Picture in Picture"',
                                           'static let title = String(localized: "Picture in Picture", comment: "On an iPad and an iPhone")'), None),

@@ -48,7 +48,7 @@ PICKS = re.compile(r'(?P<iPad>\biPad\b"?|\.pad\b)|(?P<iPhone>\biPhone\b"?|\.phon
 
 
 def picked(before):
-    """The kind of device a literal is said on, where the line up to it chooses by the kind: `device == "iPad" ? "…" : "…"`,
+    """The kind of device a literal is said on, where the code up to it chooses by the kind: `device == "iPad" ? "…" : "…"`,
     `if device == "iPad" { text += "…"`. "compared" for the word a kind is compared with; None: said on both."""
     if re.search(r'([=!]=\s*|hasPrefix\()"$', before):
         return "compared"
@@ -79,9 +79,14 @@ for path in paths:
             continue
         seen += 1
         line = lines[l["line"] - 1]
+        # A choice written over several lines (the question, then `? "…"`, then `: "…"`) is read from where it begins.
+        first = l["line"] - 1
+        while first and lines[first].lstrip().startswith(("? ", ": ")):
+            first -= 1
+        asked = "".join(above.strip() + " " for above in lines[first:l["line"] - 1])
         start = re.split("\u25E6|\n", l["text"])[0]
         # Each place on the line where it may stand: a word twice there ("iPad" compared with, then said) is right if one is.
-        places = [picked(line[:m.start() + 1]) for m in re.finditer(re.escape('"' + start), line)] or [None]
+        places = [picked(asked + line[:m.start() + 1]) for m in re.finditer(re.escape('"' + start), line)] or [None]
         if any(p == "compared" or p and said <= SAYS[p] for p in places):
             continue
         entry = next((e for e in ((path, l["text"]), (path, "*")) if e in listed), None)
