@@ -64,7 +64,7 @@ enum SettingsLook: String, CaseIterable, Sendable {
         if fps > 60, showsNote == nil { parts.append(String(localized: "At \(fps) fps the stream gets twice Quality’s rate.")) }
         if fastLink { parts.append(fastLinkNote) }
         if let showsNote { parts.append(showsNote) }
-        return (parts + [applies]).joined(separator: " ")
+        return (parts + [applies]).joined(separator: sentenceGap)
     }
 
     /// Full Screen the last row of the everyday card, not a card of its own with its own footnote.
@@ -100,4 +100,9 @@ enum SettingsLook: String, CaseIterable, Sendable {
     }
     static let subjects: [[SettingsMenus.Page]] = [[.picture, .sound], [.touch, .keyboard, .controllers, .pencil],
                                                    [.files, .recording], [.connection, .look, .about]]
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

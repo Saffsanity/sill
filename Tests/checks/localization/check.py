@@ -2,11 +2,13 @@
 (docs/localization-plan.md, section 5). Reads the source and the catalogs; builds nothing. Prints `ok` or `FAIL` per rule,
 then what each language still lacks, which fails nothing: a missing translation shows the English.
 usage: check.py ROOT [--missing LANGUAGE]"""
+import csv
 import glob
 import json
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -65,7 +67,22 @@ both = ["Sources/SillMenuBar/Thanks.swift", "Sources/SillMenuBar/ColorSegments.s
 SIDES = {"Sill for Mac": ("Packaging/Localizable.xcstrings", shared + mac),
          "Sill for iPhone and iPad": ("iOSClient/Localizable.xcstrings", shared + device + both)}
 PROMPTS = {"Packaging/InfoPlist.xcstrings": "Packaging/Info.plist", "iOSClient/InfoPlist.xcstrings": "iOSClient/Info.plist"}
-found = {path: literals(read(path)) for path in shared + mac + device}
+# An extension of the device's app (its widgets) is a program of its own, with a bundle of its own: it finds its words only in a
+# catalog of its own. Its sources are its folder's and those of the app's that the project compiles into it too.
+project = read("iOSClient/Sill.xcodeproj/project.pbxproj")
+extensions, wordless = {}, []
+for folder in sorted({p.split("/")[1] for p in glob.glob("iOSClient/*/**/*.swift", root_dir=root, recursive=True) if ".xcodeproj/" not in p}):
+    own = sorted(glob.glob(f"iOSClient/{folder}/**/*.swift", root_dir=root, recursive=True))
+    target = re.search(r"/\* " + re.escape(folder) + r" \*/ = \{\s*isa = PBXNativeTarget;.*?buildPhases = \((.*?)\);", project, re.S)
+    phase = target and re.search(r"(\w+) /\* Sources \*/", target.group(1))
+    names = re.findall(r"/\* (\S+\.swift) in Sources \*/", project[project.index(phase.group(1) + " /* Sources */ = {"):].split("};", 1)[0]) if phase else []
+    extensions[folder] = own + [p for p in device if os.path.basename(p) in names]
+    if os.path.exists(os.path.join(root, f"iOSClient/{folder}/Localizable.xcstrings")):
+        SIDES[f"{folder}, inside it"] = (f"iOSClient/{folder}/Localizable.xcstrings", extensions[folder])
+    else:
+        wordless.append(folder)
+inside = sorted({p for own in extensions.values() for p in own} - set(device))
+found = {path: literals(read(path)) for path in shared + mac + device + inside}
 catalogs = {path: catalog(path) for path, _ in SIDES.values()}
 
 # The keys Xcode's own reader finds, by file: {path: [(line, key)]}. A word that needs a translation of its own at one place
@@ -122,6 +139,11 @@ for app, (path, sources) in SIDES.items():
     said = {shape(key) for s in sources for _, key in keys[s]} | {l["text"] for s in sources for l in found[s]}
     bad = [repr(k) for k, e in catalogs[path].items() if shape(k) not in said or e.get("extractionState") == "stale"]
     rule(bad, f"{path} holds nothing the source no longer says", "Scripts/sync-strings.sh --drop-stale, once its translations are moved")
+
+# 2b. an extension without a catalog shows the English in every language, whatever the app's own catalog holds
+rule([f"iOSClient/{folder}: {sum(1 for s in extensions[folder] for _, key in keys[s] if words(key))} sentences or more" for folder in wordless],
+     "every extension of Sill for iPhone and iPad has a catalog of its own",
+     "iOSClient/<the extension>/Localizable.xcstrings, in its target, and its words in String(localized:); Scripts/sync-strings.sh")
 
 # 3. every sentence for people can be translated: a literal in a type of words, or in a title or a line the screen shows, is a
 # key, or stands in english.txt with why it is not
@@ -270,15 +292,44 @@ def languages(path):
 
 with open(os.path.join(root, "Packaging/Info.plist"), "rb") as f:
     listed = {"Packaging": set(plistlib.load(f)["CFBundleLocalizations"])}
-regions = re.search(r"knownRegions = \((.*?)\);", read("iOSClient/Sill.xcodeproj/project.pbxproj"), re.S).group(1)
+regions = re.search(r"knownRegions = \((.*?)\);", project, re.S).group(1)
 listed["iOSClient"] = {r.strip(' "\n\t') for r in regions.split(",")} - {"", "Base"}
 bad = [f"{side}: lists {' '.join(sorted(has))}, {name}.xcstrings holds {' '.join(sorted(languages(f'{side}/{name}.xcstrings')))}"
        for side, has in listed.items() for name in ("Localizable", "InfoPlist") if languages(f"{side}/{name}.xcstrings") != has]
 rule(bad + ([] if listed["Packaging"] == listed["iOSClient"] else ["the two apps list different languages"]),
      "both apps list the languages their catalogs hold", "CFBundleLocalizations in Packaging/Info.plist, the iOS project's knownRegions")
 
+# 2c. two sentences joined into one are joined as the language joins them
+JOINED = re.compile(r'\+=? " " \+|[?:] " " \+ |(notes|applies\]\))\.joined\(separator: " "\)')
+NO_SENTENCES = re.compile(r'\b(print|log\w*|say)\(|^\s*//|String\(format|Date\(|\b(unit|command)\b')
+bad = [f"{path}:{n} {line.strip()[:110]}" for path in found for n, line in enumerate(read(path).split("\n"), 1)
+       if "DebugHooks" not in path and "Mock" not in path and JOINED.search(line) and not NO_SENTENCES.search(line)]
+rule(bad, "two sentences are joined by the language's own gap", "sentenceGap (\"SentenceGap\"), a space in English and nothing in Chinese and Japanese")
+
 # 9. each entry stands once: git puts a second one in when two branches add the same (seen 2026-12-26)
 rule(doubled, "no catalog holds an entry twice", "a merge did it: take one of the two out")
+
+# 10. a translator's table never puts a draft in the place of a sentence a person has translated (Scripts/strings.py)
+with tempfile.TemporaryDirectory() as copy:
+    for path in ["Scripts/strings.py", "Tests/checks/localization/swift_strings.py"] + list(catalogs)[:2] + list(PROMPTS):
+        os.makedirs(os.path.dirname(os.path.join(copy, path)), exist_ok=True)
+        shutil.copy(os.path.join(root, path), os.path.join(copy, path))
+    key, said = next((k, e["localizations"]["ja"]["stringUnit"]["value"]) for k, e in catalogs["Packaging/Localizable.xcstrings"].items()
+                     if e.get("localizations", {}).get("ja", {}).get("stringUnit", {}).get("state") == "translated" and k not in keyed and "%" not in k and words(k))
+
+    def table(translation, state):
+        """Whether the import takes a table of this one row, and what the Mac's catalog says then."""
+        with open(os.path.join(copy, "one.csv"), "w", encoding="utf-8", newline="") as f:
+            csv.writer(f).writerows([["English", "Translation", "State", "Where", "Comment", "Key"], [key, translation, state, "", "", key]])
+        run = subprocess.run([sys.executable, os.path.join(copy, "Scripts/strings.py"), "import", "ja", os.path.join(copy, "one.csv")], capture_output=True)
+        with open(os.path.join(copy, "Packaging/Localizable.xcstrings"), encoding="utf-8") as f:
+            return run.returncode == 0, json.load(f)["strings"][key]["localizations"]["ja"]["stringUnit"]
+
+    rule([what for what, ok in (("a draft took a translated sentence's place", table("下書き", "needs review") == (False, {"state": "translated", "value": said})),
+                                ("a row without a state did", table("下書き", "") == (False, {"state": "translated", "value": said})),
+                                ("the table as it was exported is refused", table(said, "translated")[0]),
+                                ("a translator's own correction is refused", table("直した文", "translated") == (True, {"state": "translated", "value": "直した文"}))) if not ok],
+         "a table never puts a draft in the place of a translated sentence")
 
 # --- what is still to translate: told, never a failure
 for language in sorted(listed["Packaging"] - {"en"}):

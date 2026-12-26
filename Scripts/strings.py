@@ -10,7 +10,7 @@ The table opens in any spreadsheet and can be attached to an issue. The same Eng
 each time with its own Key and a Comment on where it shows: a language may need another word, or another form, at each. States: "translated", read by a person who speaks the
 language; "needs review", a draft; empty, not translated yet. A name or number in a sentence is a placeholder (%@ a name,
 %lld a number): the translation has each of them once, and where it puts them in another order it numbers them as they come
-in the English (%2$@ … %1$@). `import` changes nothing when a row fails that, and says which. Both apps' files change
+in the English (%2$@ … %1$@). `import` changes nothing when a row fails that, or when a draft would take a translated sentence's place, and says which. Both apps' files change
 together; Tests/checks/localization holds them to the source.
 """
 import csv
@@ -87,6 +87,7 @@ def take(language, path):
     with open(path, encoding="utf-8-sig", newline="") as f:
         table = list(csv.DictReader(f))
     known = {(r[5], r[0]) for r in rows(language)}
+    read_by_a_person = {(r[5], r[0]): r[1] for r in rows(language) if r[2] == "translated"}
     bad, new = [], {}
     for number, row in enumerate(table, 2):
         key, said, state = row["Key"], row["Translation"], row["State"].strip().lower()
@@ -98,6 +99,8 @@ def take(language, path):
             bad.append(f"row {number}: {row['English']!r} and {said!r} differ in their placeholders")
         elif state not in ("translated", "needs review", ""):
             bad.append(f"row {number}: the state is {state!r}, not \"translated\" or \"needs review\"")
+        elif state != "translated" and read_by_a_person.get((key, row["English"]), said) != said:
+            bad.append(f"row {number}: {row['English']!r} is translated by a person who speaks the language, and this row is a draft. Leave it out, or say \"translated\" once you have read it")
         else:
             new[(key, row["English"])] = {"stringUnit": {"state": "translated" if state == "translated" else "needs_review", "value": said}}
     if bad:
