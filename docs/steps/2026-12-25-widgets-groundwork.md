@@ -26,3 +26,20 @@ Verified: `Tests/checks/quick-open` 154 cases and 17 source rules; every pattern
 type-checked for the simulator, Debug and Release. The pull request says what ran since.
 
 Not verified: nothing has run on a device or a simulator. `-SillQuickOpen first,virtual` is the way to try it without a widget.
+
+**What a tap asked for was lost on its way (Noah, 2026-12-25, with a widget set to Claude: "The widgets open Sill but didn't open
+Claude on the desktop it started me on (virtual, correct) for example when I picked it").** The Mac's log: a new connection, the
+device's own request for the Desktop, and never one for the app, so it was dropped on the device. The log cannot say which of these it was
+(a touch while nothing streams leaves no line on the Mac either); each drops it without a word, and each is mended with its cases and mutants:
+- The row was given up when it could not be dialled that instant. A browser can list a Mac a moment before its record (`p`, how its door
+  speaks), and a paired Mac's row reads "Update Sill" until then. `QuickOpenPolicy.row` now takes a row only once a tap would dial it
+  pinned, and waits, up to the tap's 60 s.
+- A session from before the tap was asked at once, though its connection could be gone without this device having heard of it: iOS or the Mac
+  closed it while Sill was away. The request was counted as done and the reconnect showed the Desktop alone. It now waits for the Mac's answer
+  to a ping sent after the tap (four pings a second), and a session's end hands the request to the next session (`here`, `heard`, `sessionEnded`).
+- A finger on the black screen ended it. The Virtual Desktop took 3.3 s to be made in Noah's log, and input has nowhere to land on the Mac
+  meanwhile. The person's input ends it only once something streams (`inputEnds`).
+- Beside it, found on the way: with Bring Windows to the Desktop on, its default, the Desktop goes on streaming after a pick, so no window
+  was ever remembered; Last Window opened the Desktop alone and Used Last stayed empty. What is brought is remembered now (`brought`).
+
+Tried by hand: `-SillQuickOpenAgain 1` with `-SillQuickOpen` makes the tap at a word inside the simulator, while Sill runs.
