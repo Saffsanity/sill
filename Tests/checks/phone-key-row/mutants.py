@@ -124,7 +124,7 @@ MUTANTS = [
     ("M69 Camera grey while it is off, so never on again", "{ toggle != .flip || sharing }", "{ toggle == .microphone || sharing }"),
     ("M70 all three grey", "{ toggle != .flip || sharing }", "{ sharing }"),
     ("M71 another reason", "\"Turn on Share Camera to switch cameras.\"", "\"Dimmed\""),
-    ("M73 Flip's word", "case .flip: return String(localized: \"Flip\")", "case .flip: return \"Camera\""),
+    ("M73 Flip's word", "case .flip: return String(localized: \"Flip\",", "case .flip: return String(localized: \"Camera\","),
     ("M74 Camera and Flip said as Mic too", "toggles.contains(.microphone) ? String(localized: \"Show the microphone and camera keys\") : String(localized: \"Show the camera keys\")", "String(localized: \"Show the microphone and camera keys\")"),
     # K8 the halves.
     ("M48 the second page without the gap", "var rests: [CGFloat] { [0, rowWidth + gap] }", "var rests: [CGFloat] { [0, rowWidth] }"),

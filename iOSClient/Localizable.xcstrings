@@ -25446,6 +25446,7 @@
       }
     },
     "Flip" : {
+      "comment" : "Switches between the front and the back camera; it doesn’t mirror the picture",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25456,7 +25457,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Girar"
+            "value" : "Cambiar"
           }
         },
         "fr" : {
@@ -25480,19 +25481,19 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Virar"
+            "value" : "Trocar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "翻转"
+            "value" : "切换"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "翻轉"
+            "value" : "切換"
           }
         }
       }
@@ -36134,6 +36135,7 @@
       }
     },
     "Open now" : {
+      "comment" : "A heading: the apps that are open on the Mac at the moment, not a command",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36155,8 +36157,8 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "今すぐ開く"
+            "state" : "needs_review",
+            "value" : "開いているApp"
           }
         },
         "ko" : {
@@ -51280,6 +51282,7 @@
       }
     },
     "Tap every box whose letters HDR shine brighter than its white frame. None is an answer too. Then Done." : {
+      "comment" : "“None”: tapping no box at all",
       "localizations" : {
         "de" : {
           "stringUnit" : {
