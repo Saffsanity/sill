@@ -3,6 +3,9 @@ import Foundation
 /// Every sentence of the first-time setup (SetupPolicy), as Noah approved them on 2026-12-26; `device` is "iPhone" or "iPad"
 /// (an iPhone Duo is an iPhone). Pure, checked word for word by Tests/checks/setup.
 enum SetupCopy {
+    /// What asks for the local network: iPadOS on an iPad, as Settings names it.
+    static func system(_ device: String) -> String { device == "iPad" ? "iPadOS" : "iOS" }
+
     // MARK: The pages
 
     static func title(_ page: SetupPage, device: String) -> String {
@@ -24,7 +27,7 @@ enum SetupCopy {
         case .welcome:
             return "Your Mac’s windows, on this \(device). A few choices first. They take about a minute, and you can change each one later in Settings."
         case .desktop: return "Single windows work either way."
-        case .find: return "Sill looks for your Mac on your Wi‑Fi network. iOS asks you to allow that next."
+        case .find: return "Sill looks for your Mac on your Wi‑Fi network. \(system(device)) asks you to allow that next."
         default: return nil
         }
     }

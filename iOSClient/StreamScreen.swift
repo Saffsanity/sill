@@ -678,7 +678,7 @@ struct StreamScreen: View {
                         .onChange(of: Self.tourRowsLine(run, copy, features), initial: true) { _, line in print(line) }
                         #endif
                 }
-                setupLayer
+                setupLayer(bottomInset: insets.bottom)
                 // A sibling in the same stack, not an `.overlay`: over the stream's UIKit input
                 // view, only a sibling drawn after it received the touches (measured on the
                 // simulator: an overlay's buttons were drawn but never tapped).
@@ -2521,10 +2521,11 @@ struct StreamScreen: View {
         client.inputPaused = on || tourCard != nil
     }
 
-    /// The setup over the stream, behind an AnyView: this screen's type is large enough as it is.
-    @ViewBuilder private var setupLayer: some View {
+    /// The setup over the stream, behind an AnyView: this screen's type is large enough as it is. `bottomInset`: the window's, as
+    /// Settings' pane takes it, so its buttons stand where they stood in the first run.
+    @ViewBuilder private func setupLayer(bottomInset: CGFloat) -> some View {
         if setupAgain, !overlayShown {
-            AnyView(SetupScreen(client: client, again: true) { _ in setupOver() })
+            AnyView(SetupScreen(client: client, again: true, bottomInset: bottomInset) { _ in setupOver() })
                 .transition(.opacity.lettingGo)
         }
     }
