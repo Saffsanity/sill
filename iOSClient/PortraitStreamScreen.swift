@@ -781,10 +781,9 @@ struct PortraitStreamScreen: View {
                              // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
                              fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
             }
-            // While the touch controller is on the picture takes no touch, upright too (TouchPadLayout.Placement).
-            if !TouchPadLayout.Placement.pictureTakesTouches(controllerOn: touchPadOn) {
-                PictureTouchSink()
-            }
+            // The touch controller, upright in the trackpad's place, leaves the picture its touches; in Full Screen, where
+            // the picture runs under it, it takes none (TouchPadRoom.pictureTakesTouches).
+            PictureTouchGate()
         }
         // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
         .background(hidden ? Color.black : Palette.panel)
