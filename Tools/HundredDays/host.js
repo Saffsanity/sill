@@ -216,25 +216,29 @@ function bytes(typed) {
 
 // MARK: - The GPU
 
+const BGR10 = 94;                                                    // MTLPixelFormat.bgr10a2Unorm, which is 'l10r' to Core Video
+
 class Stage {
-  constructor(scale, samples, target) {
+  // `hdr`: ten bits a channel, BT.2020 and PQ, with the days' lamps as bright as they are (wall.metal, `beyond`).
+  constructor(scale, samples, target, hdr) {
+    this.hdr = !!hdr; if (hdr) target = BGR10;
     this.k = scale; this.w = 1920 * scale; this.h = 1080 * scale; this.samples = samples;
     this.dev = $.MTLCreateSystemDefaultDevice(); this.queue = this.dev.newCommandQueue;
     const err = Ref(), lib = this.dev.newLibraryWithSourceOptionsError($(read(HERE + '/wall.metal')), $(), err);
     if (lib.isNil()) throw new Error(ObjC.unwrap(err[0].localizedDescription));
     const F16 = 115, RGBA8 = 70, sheet = lib.newFunctionWithName($('sheet'));
     this.pipe = {};
-    for (const [n, format] of [['wall', F16], ['down', F16], ['up', F16], ['finish', target || RGBA8]]) {
+    for (const [n, format] of [[hdr ? 'wallHDR' : 'wall', F16], ['down', F16], ['up', F16], [hdr ? 'finishHDR' : 'finish', target || RGBA8]]) {
       const e = Ref(), d = $.MTLRenderPipelineDescriptor.alloc.init;
-      d.vertexFunction = sheet; d.fragmentFunction = lib.newFunctionWithName($(n)); d.colorAttachments.objectAtIndexedSubscript(0).pixelFormat = format;
+      d.vertexFunction = sheet; d.fragmentFunction = lib.newFunctionWithName($(n)); d.colorAttachments.objectAtIndexedSubscript(0).pixelFormat = format; if (n === 'wallHDR') d.colorAttachments.objectAtIndexedSubscript(1).pixelFormat = F16;
       const p = this.dev.newRenderPipelineStateWithDescriptorError(d, e);
       if (p.isNil()) throw new Error(n + ': ' + ObjC.unwrap(e[0].localizedDescription));
       this.pipe[n] = p;
     }
-    this.wallTex = this.texture(this.w, this.h, F16);
+    this.wallTex = this.texture(this.w, this.h, F16); if (hdr) this.moreTex = this.texture(this.w, this.h, F16);
     this.chain = []; this.back = [];
     for (let i = 1; i <= 6 + Math.round(Math.log2(scale)); i++) { const w = this.w >> i, h = this.h >> i; this.chain.push(this.texture(w, h, F16)); this.back.push(this.texture(w, h, F16)); }
-    this.under = this.layer(RGBA8); this.over = this.layer(RGBA8); this.out = this.layer(RGBA8);
+    this.under = this.layer(RGBA8); this.over = this.layer(RGBA8); this.out = this.layer(hdr ? BGR10 : RGBA8);
     this.g = { under: new Canvas(this.under.buffer.contents, this.w, this.h, scale), over: new Canvas(this.over.buffer.contents, this.w, this.h, scale) };
   }
   texture(w, h, format) {
@@ -249,13 +253,13 @@ class Stage {
   }
   // A film frame's own memory as a render target.
   surface(s) {
-    const d = $.MTLTextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(80, this.w, this.h, false);
+    const d = $.MTLTextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(this.hdr ? BGR10 : 80, this.w, this.h, false);
     d.usage = 5; d.storageMode = 0; return this.dev.newTextureWithDescriptorIosurfacePlane(d, s, 0);
   }
   data(floats) { const d = bytes(new Float32Array(floats)); return this.dev.newBufferWithBytesLengthOptions(d.bytes, d.length, 0); }
   pass(commands, name, to, textures, buffers) {
-    const d = $.MTLRenderPassDescriptor.renderPassDescriptor, a = d.colorAttachments.objectAtIndexedSubscript(0);
-    a.texture = to; a.loadAction = 0; a.storeAction = 1;
+    const d = $.MTLRenderPassDescriptor.renderPassDescriptor;
+    [].concat(to).forEach((t, i) => { const a = d.colorAttachments.objectAtIndexedSubscript(i); a.texture = t; a.loadAction = 0; a.storeAction = 1; });
     const e = commands.renderCommandEncoderWithDescriptor(d); e.setRenderPipelineState(this.pipe[name]);
     textures.forEach((t, i) => e.setFragmentTextureAtIndex(t, i));
     buffers.forEach((b, i) => $.objc_msgSend(e, 'setFragmentBuffer:offset:atIndex:', b, 0, i));
@@ -270,13 +274,13 @@ class Stage {
     if (!views.length) for (let i = 0; i < 24; i++) views.push(0);
     const vb = this.data(views), lb = this.data(s.lights);
     const c = this.queue.commandBuffer;
-    this.pass(c, 'wall', this.wallTex, [], [frame, vb, lb]);
+    if (this.hdr) this.pass(c, 'wallHDR', [this.wallTex, this.moreTex], [], [frame, vb, lb]); else this.pass(c, 'wall', this.wallTex, [], [frame, vb, lb]);
     const size = t => this.data([+t.width, +t.height]);
     let from = this.wallTex;
     this.chain.forEach(to => { this.pass(c, 'down', to, [from], [size(to)]); from = to; });
     const n = this.chain.length, keep = this.data([s.spread]);
     for (let i = n - 2; i >= 0; i--) this.pass(c, 'up', this.back[i], [i === n - 2 ? this.chain[n - 1] : this.back[i + 1], this.chain[i]], [size(this.back[i]), keep]);
-    this.pass(c, 'finish', target || this.out.texture, [this.wallTex, this.back[0], this.under.texture, this.over.texture], [frame]);
+    const layers = [this.wallTex, this.back[0], this.under.texture, this.over.texture]; this.pass(c, this.hdr ? 'finishHDR' : 'finish', target || this.out.texture, this.hdr ? layers.concat(this.moreTex) : layers, [frame]);
     c.commit; c.waitUntilCompleted;
     if (+c.status !== 4) throw new Error('GPU: status ' + c.status + ' ' + (c.error.isNil() ? '' : ObjC.unwrap(c.error.description)));
   }
@@ -296,20 +300,33 @@ const AV = name => { if (!AV.loaded) { $.NSBundle.bundleWithPath('/System/Librar
 const pause = () => $.NSThread.sleepForTimeInterval(0.002);
 const fail = (what, w) => { throw new Error(what + ': ' + (w && w.error && !w.error.isNil() ? ObjC.unwrap(w.error.localizedDescription) + ' ' + ObjC.unwrap(w.error.description).slice(0, 300) : 'status ' + (w ? w.status : '?'))); };
 const COLOUR = { ColorPrimaries: 'ITU_R_709_2', TransferFunction: 'ITU_R_709_2', YCbCrMatrix: 'ITU_R_709_2' };
-const BGRA = 1111970369;
+const BGRA = 1111970369, L10R = 1815162994, X420 = 2016686640, HALF = 1380411457;
+// HDR: BT.2020 primaries and matrix, the PQ curve. PQ says how many nits a pixel is, so the type stands at 203 on every screen that
+// can; HLG would leave it to the screen. (README.md has the reasons and where they are written.)
+const COLOUR_HDR = { ColorPrimaries: 'ITU_R_2020', TransferFunction: 'SMPTE_ST_2084_PQ', YCbCrMatrix: 'ITU_R_2020' };
+// What an HDR10 file says of itself, big-endian as in HEVC's own messages: the screen it is meant for (P3's green, blue and red and D65
+// in steps of 0.00002; 1,000 and 0.005 nits in steps of 0.0001), and the brightest pixel and brightest whole frame, in nits.
+const MASTER = () => { const v = new DataView(new ArrayBuffer(24)); [13250, 34500, 7500, 3000, 34000, 16000, 15635, 16450].forEach((x, i) => v.setUint16(2 * i, x)); v.setUint32(16, 10000000); v.setUint32(20, 50); return bytes(new Uint8Array(v.buffer)); };
+const LIGHT = (most, frame) => { const v = new DataView(new ArrayBuffer(4)); v.setUint16(0, most); v.setUint16(2, frame); return bytes(new Uint8Array(v.buffer)); };
 
-// Apple's software H.264, always: Sill streams on the Mac's one hardware encoder. 4K at 60 needs level 5.2.
+// Apple's software encoders, always: Sill streams on the Mac's one hardware encoder. H.264 (4K at 60 needs level 5.2); for HDR,
+// `light` = [brightest pixel, brightest frame], ten-bit HEVC.
 class Writer {
-  constructor(file, w, h, megabits) {
+  constructor(file, w, h, megabits, light) {
+    this.hdr = !!light;
     const url = $.NSURL.fileURLWithPath($(file)); $.NSFileManager.defaultManager.removeItemAtURLError(url, $());
     this.writer = AV('AVAssetWriter').assetWriterWithURLFileTypeError(url, $('public.mpeg-4'), $());
-    this.input = AV('AVAssetWriterInput').assetWriterInputWithMediaTypeOutputSettings($('vide'), $({
+    this.input = AV('AVAssetWriterInput').assetWriterInputWithMediaTypeOutputSettings($('vide'), $(light ? {
+      AVVideoCodecKey: 'hvc1', AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoColorPropertiesKey: COLOUR_HDR,
+      AVVideoCompressionPropertiesKey: { AverageBitRate: Math.round(megabits * 1e6), ProfileLevel: 'HEVC_Main10_AutoLevel', MaxKeyFrameInterval: 120, ExpectedFrameRate: 60, AllowFrameReordering: false, MasteringDisplayColorVolume: MASTER(), ContentLightLevelInfo: LIGHT(...light) },
+      AVVideoEncoderSpecificationKey: { EncoderID: 'com.apple.videotoolbox.videoencoder.hevc.vcp', EnableHardwareAcceleratedVideoEncoder: false },
+    } : {
       AVVideoCodecKey: 'avc1', AVVideoWidthKey: w, AVVideoHeightKey: h, AVVideoColorPropertiesKey: COLOUR,
       AVVideoCompressionPropertiesKey: { AverageBitRate: Math.round(megabits * 1e6), ProfileLevel: h > 1080 ? 'H264_High_5_2' : 'H264_High_4_2', H264EntropyMode: 'CABAC', MaxKeyFrameInterval: 120, ExpectedFrameRate: 60, AllowFrameReordering: false },
       AVVideoEncoderSpecificationKey: { EncoderID: 'com.apple.videotoolbox.videoencoder.h264', EnableHardwareAcceleratedVideoEncoder: false },
     }));
     this.input.expectsMediaDataInRealTime = false;
-    this.adaptor = AV('AVAssetWriterInputPixelBufferAdaptor').assetWriterInputPixelBufferAdaptorWithAssetWriterInputSourcePixelBufferAttributes(this.input, $({ PixelFormatType: BGRA, Width: w, Height: h, IOSurfaceProperties: {}, MetalCompatibility: true }));
+    this.adaptor = AV('AVAssetWriterInputPixelBufferAdaptor').assetWriterInputPixelBufferAdaptorWithAssetWriterInputSourcePixelBufferAttributes(this.input, $({ PixelFormatType: light ? L10R : BGRA, Width: w, Height: h, IOSurfaceProperties: {}, MetalCompatibility: true }));
     this.writer.addInput(this.input);
     if (!this.writer.startWriting) fail('cannot start writing ' + file, this.writer);
     this.writer.startSessionAtSourceTime($.CMTimeMake(0, 60)); this.count = 0;
@@ -319,6 +336,7 @@ class Writer {
     while (!this.input.isReadyForMoreMediaData) { if (+this.writer.status !== 1) fail('the writer stopped', this.writer); pause(); }
     const ref = Ref(), st = $.CVPixelBufferPoolCreatePixelBuffer(null, this.adaptor.pixelBufferPool, ref);
     if (st !== 0) throw new Error('no pixel buffer: ' + st);
+    if (this.hdr) for (const [k, v] of [['ColorPrimaries', 'ColorPrimaries'], ['TransferFunction', 'TransferFunction'], ['YCbCrMatrix', 'YCbCrMatrix']]) $.CVBufferSetAttachment(ref[0], $('CVImageBuffer' + k), $(COLOUR_HDR[v]), 1);
     body(ref[0]);
     if (!this.adaptor.appendPixelBufferWithPresentationTime(ref[0], $.CMTimeMake(this.count, 60))) fail('frame ' + this.count, this.writer);
     $.CVPixelBufferRelease(ref[0]); this.count++;
@@ -381,15 +399,37 @@ function unpack(data, n) {
   for (let i = 0; i < s.length && w < n; i += 4) { const x = (B64.indexOf(s[i]) << 18) | (B64.indexOf(s[i + 1]) << 12) | ((B64.indexOf(s[i + 2]) & 63) << 6) | (B64.indexOf(s[i + 3]) & 63); raw[w++] = (x >> 16) & 255; if (w < n) raw[w++] = (x >> 8) & 255; if (w < n) raw[w++] = x & 255; }
   return raw;
 }
+// What a track says its pictures are: { ColorPrimaries, TransferFunction, YCbCrMatrix, codec, bits, … }.
+function described(t) { const d = t.formatDescriptions.objectAtIndex(0), all = ObjC.castRefToObject($.CMFormatDescriptionGetExtensions(d)), get = k => { const v = all.objectForKey($(k)); return v.isNil() ? null : v; }; return { get, transfer: (v => v ? v.js : null)(get('CVImageBufferTransferFunction')), primaries: (v => v ? v.js : null)(get('CVImageBufferColorPrimaries')), matrix: (v => v ? v.js : null)(get('CVImageBufferYCbCrMatrix')) }; }
+const inHDR = (file, o) => file === 'drawn' ? !!o.hdr : described(track(asset(file), 'vide')).transfer === 'SMPTE_ST_2084_PQ';
+// HDR frames turned into the levels an ordinary picture would have (white 1, a bright window over 2), so that one check, with its one
+// limit, serves both; or, `what` 1, into the light itself. (wall.metal, `seenAs`)
+class Reading {
+  constructor(name, w, h) {
+    this.dev = $.MTLCreateSystemDefaultDevice(); this.queue = this.dev.newCommandQueue; this.w = w; this.h = h; this.name = name;
+    const lib = this.dev.newLibraryWithSourceOptionsError($(read(HERE + '/wall.metal')), $(), $()), d = $.MTLRenderPipelineDescriptor.alloc.init; d.vertexFunction = lib.newFunctionWithName($('sheet')); d.fragmentFunction = lib.newFunctionWithName($(name)); d.colorAttachments.objectAtIndexedSubscript(0).pixelFormat = 115;
+    this.pipe = { [name]: this.dev.newRenderPipelineStateWithDescriptorError(d, $()) };
+    const ref = Ref(); if ($.CVPixelBufferCreate(null, w, h, HALF, $({ IOSurfaceProperties: {}, MetalCompatibility: true }), ref) !== 0) throw new Error('no pixel buffer');
+    this.buffer = ref[0]; this.target = this.plane(this.buffer, 0, 115, w, h);
+  }
+  plane(buffer, i, format, w, h) { const d = $.MTLTextureDescriptor.texture2DDescriptorWithPixelFormatWidthHeightMipmapped(format, w, h, false); d.usage = 5; d.storageMode = 0; return this.dev.newTextureWithDescriptorIosurfacePlane(d, $.CVPixelBufferGetIOSurface(buffer), i); }
+  data(floats) { return Stage.prototype.data.call(this, floats); }
+  picture(textures, what) {
+    const c = this.queue.commandBuffer; Stage.prototype.pass.call(this, c, this.name, this.target, textures, [this.data([what || 0])]); c.commit; c.waitUntilCompleted; if (+c.status !== 4) throw new Error('GPU: status ' + c.status);
+    return $.CIImage.imageWithCVPixelBufferOptions(this.buffer, asItIs());
+  }
+}
 // The film's frames from `first` on, `count` of them, one after another as pictures for Core Image: out of a finished file (whose
 // first frame is the film's frame --start), or, when the file is called `drawn`, as they are drawn now, before anything is encoded.
-function frames(file, film, o, first, count) {
+function frames(file, film, o, first, count, what) {
+  const hdr = inHDR(file, o);
   if (file === 'drawn') {
-    const stage = frames.stage || (frames.stage = new Stage(+(o.scale || 1), +(o.samples || 16), 80)), ref = Ref();
-    if (!frames.buffer) { if ($.CVPixelBufferCreate(null, stage.w, stage.h, BGRA, $({ IOSurfaceProperties: {}, MetalCompatibility: true }), ref) !== 0) throw new Error('no pixel buffer'); frames.buffer = ref[0]; frames.target = stage.surface($.CVPixelBufferGetIOSurface(ref[0])); }
-    let i = first; return () => { if (i >= first + count) return null; stage.draw(film, i++, frames.target); return $.CIImage.imageWithCVPixelBufferOptions(frames.buffer, asItIs()); };
+    const stage = frames.stage || (frames.stage = new Stage(+(o.scale || 1), +(o.samples || 16), 80, hdr)), ref = Ref();
+    if (!frames.buffer) { if ($.CVPixelBufferCreate(null, stage.w, stage.h, hdr ? L10R : BGRA, $({ IOSurfaceProperties: {}, MetalCompatibility: true }), ref) !== 0) throw new Error('no pixel buffer'); frames.buffer = ref[0]; frames.target = stage.surface($.CVPixelBufferGetIOSurface(ref[0])); if (hdr) frames.reading = new Reading('readDrawn', stage.w, stage.h); }
+    let i = first; return () => { if (i >= first + count) return null; stage.draw(film, i, frames.target); i += frames.every || 1; return hdr ? frames.reading.picture([frames.reading.plane(frames.buffer, 0, BGR10, stage.w, stage.h)], what) : $.CIImage.imageWithCVPixelBufferOptions(frames.buffer, asItIs()); };
   }
-  const a = asset(file), start = +(o.start || 0), next = samples(a, track(a, 'vide'), { PixelFormatType: BGRA }, $.CMTimeRangeMake($.CMTimeMake(first - start, 60), $.CMTimeMake(count, 60)));
+  const a = asset(file), start = +(o.start || 0), t = track(a, 'vide'), next = samples(a, t, hdr ? { PixelFormatType: X420, IOSurfaceProperties: {}, MetalCompatibility: true } : { PixelFormatType: BGRA }, $.CMTimeRangeMake($.CMTimeMake(first - start, 60), $.CMTimeMake(count, 60)));
+  if (hdr) { const w = +t.naturalSize.width, h = +t.naturalSize.height, r = new Reading('readFile', w, h); return () => { const q = next(); if (!q) return null; const b = $.CMSampleBufferGetImageBuffer(q[0]); return r.picture([r.plane(b, 0, 20, w, h), r.plane(b, 1, 60, w / 2, h / 2)], what); }; }
   return () => { const q = next(); return q ? $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(q[0]), asItIs()) : null; };
 }
 // How large they are, and which of the film's frames there are: [pixels to a point, first, how many].
@@ -421,6 +461,7 @@ function options(argv) {
   }
   return o;
 }
+const facts = o => JSON.parse(read(o.facts));
 function makeFilm(o) {
   const facts = JSON.parse(read(o.facts)), words = JSON.parse(read(o.words || HERE + '/words.json'));
   return load('film.js', 'makeFilm')(facts, words, { stats: o.stats, days: o.days, names: o.names, credits: o.credits, without: o.without, ending: o.ending, party: load('party.js', 'makeParty'), measure: (s, f) => shape(s, f.size, f.weight, f.tracking || 0, f.mono).width, devices: load('devices.js', 'makeDevices')(), marks: load('marks.js', 'makeMarks')(read(exists(HERE + '/app-store-badge.svg') ? HERE + '/app-store-badge.svg' : HERE + '/../../site/app-store-badge.svg')) });
@@ -437,11 +478,11 @@ function run(argv) {
     }
     return;
   }
-  if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68]
-    const film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16), 80 /* BGRA8 */), file = o._.shift();
+  if (command === 'render') {                       // render <file.mp4> --from <frame> --to <frame> --facts f.json [--scale 2] [--samples 16] [--rate 68] [--hdr] [--light 1000,120]
+    const film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16), 80 /* BGRA8 */, o.hdr), file = o._.shift();
     // Two hundred windows in the air take more to encode than a dark wall, and so do fifty names that come and go together:
     // the pieces with confetti, and those with the thanks, get a larger share. (At the small copy's plain rate the names left in steps.)
-    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), lively = to / 60 > film.S.pop && from / 60 < film.S.tease + 1.5, crowded = to / 60 > film.S.list && from / 60 < film.S.leave + 1.5, w = new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24)) * (lively ? (scale > 1 ? 1.4 : 2.6) : crowded ? (scale > 1 ? 1.2 : 2.6) : 1)), t0 = Date.now(), targets = {};
+    const from = +(o.from || 0), to = Math.min(film.frames, +(o.to || film.frames)), lively = to / 60 > film.S.pop && from / 60 < film.S.tease + 1.5, crowded = to / 60 > film.S.list && from / 60 < film.S.leave + 1.5, w = o.hdr ? new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 66 : 20)) * (lively ? 1.28 : crowded ? 1.15 : 1), String(o.light || '1000,200').split(',').map(Number)) : new Writer(file, stage.w, stage.h, +(o.rate || (scale > 1 ? 68 : 24)) * (lively ? (scale > 1 ? 1.4 : 2.6) : crowded ? (scale > 1 ? 1.2 : 2.6) : 1)), t0 = Date.now(), targets = {};
     for (let i = from; i < to; i++) {
       w.append(buffer => { const s = $.CVPixelBufferGetIOSurface(buffer), id = $.IOSurfaceGetID(s); stage.draw(film, i, targets[id] || (targets[id] = stage.surface(s))); });
       if ((i - from + 1) % 60 === 0) say('  ' + (i + 1) + '/' + to + '  ' + ((i - from + 1) / (Date.now() - t0) * 1000).toFixed(1) + ' fps');
@@ -454,29 +495,41 @@ function run(argv) {
   if (command === 'grab') {                         // grab <film.mp4> <dir> <seconds>… : stills out of the finished file
     const film = o._.shift(), dir = o._.shift(); mkdirs(dir); grab(film, o._.map(Number), (im, t) => { const f = dir + '/' + (o.prefix || 'film') + '-' + t.toFixed(2).padStart(6, '0') + '.' + (o.type || 'png'); save(im, f); say(f); }); return;
   }
-  if (command === 'verify') {                       // verify <film.mp4> --facts f.json : what the file really holds
-    const f = o._.shift(), a = asset(f), v = track(a, 'vide'), s = track(a, 'soun'), film = makeFilm(o), d = v.naturalSize, bad = [];
+  if (command === 'verify') {                       // verify <film.mp4> --facts f.json [--start <a clip's first frame> --to <its last>] : what the file really holds
+    const f = o._.shift(), a = asset(f), v = track(a, 'vide'), s = track(a, 'soun'), film = makeFilm(o), d = v.naturalSize, long = Math.min(film.frames, +(o.to || film.frames)) - +(o.start || 0), bad = [];
     let n = 0, last = null, step = [9, 0], keys = 0; const next = samples(a, v, null); let q; while ((q = next())) { if (last !== null) { step[0] = Math.min(step[0], q[1] - last); step[1] = Math.max(step[1], q[1] - last); } last = q[1]; n++; }
     say('  ' + f.split('/').pop() + ': ' + d.width + ' × ' + d.height + ', ' + n + ' frames, ' + seconds(a.duration).toFixed(3) + ' s, ' + (+v.nominalFrameRate).toFixed(2) + ' a second, ' + (v.estimatedDataRate / 1e6).toFixed(1) + ' Mbit/s, ' + (size(f) / 1e6).toFixed(1) + ' MB, step ' + step.map(x => x.toFixed(5)).join(' to ') + ' s' + (s ? ', sound ' + (s.estimatedDataRate / 1000).toFixed(0) + ' kbit/s' : ', NO SOUND'));
-    if (n !== film.frames) bad.push('expected ' + film.frames + ' frames'); if (step[1] - step[0] > 0.0002) bad.push('uneven frames'); if (!s) bad.push('no sound'); if (Math.abs(seconds(a.duration) - film.duration) > 0.05) bad.push('expected ' + film.duration.toFixed(3) + ' s');
-    if (bad.length) throw new Error('verify: ' + bad.join('; ')); if (film.party) say(yearIsRight(f, film, o)); say('  verify: passed (the ' + film.ending + ' ending)'); return;
+    if (inHDR(f, o)) { const q = described(v), names = ['MasteringDisplayColorVolume', 'ContentLightLevelInfo'].map(k => q.get(k)); say('  HDR: ' + q.primaries + ', ' + q.transfer + ', ' + q.matrix + (names[1] ? ', brightest pixel and frame ' + (u => (u[0] << 8 | u[1]) + ' and ' + (u[2] << 8 | u[3]) + ' nits')(unpack(names[1], 4)) : '')); if (q.primaries !== 'ITU_R_2020' || q.matrix !== 'ITU_R_2020') bad.push('not BT.2020'); if (!names[0] || !names[1]) bad.push('no HDR10 metadata'); }
+    if (n !== long) bad.push('expected ' + long + ' frames'); if (step[1] - step[0] > 0.0002) bad.push('uneven frames'); if (!s) bad.push('no sound'); if (Math.abs(seconds(a.duration) - long / 60) > 0.05) bad.push('expected ' + (long / 60).toFixed(3) + ' s');
+    if (bad.length) throw new Error('verify: ' + bad.join('; ')); const year = film.party && yearIsRight(f, film, o); if (year) say(year); say('  verify: passed (the ' + film.ending + ' ending)'); return;
   }
   if (command === 'year') { say(yearIsRight(o._.shift(), makeFilm(o), o)); return; }   // year <film.mp4|drawn> --facts f.json : the year's windows, just before they go out
-  if (command === 'compare') {                      // compare <film.mp4> <seconds>… --facts f.json [--scale 2] [--start <film's first frame>] : decoded against drawn again, code value for code value
-    const f = o._.shift(), film = makeFilm(o), scale = +(o.scale || 1), stage = new Stage(scale, +(o.samples || 16)), v = asset(f), t = track(v, 'vide'), start = +(o.start || 0); let worst = 99;
-    const plain = $.CIContext.contextWithOptions($({ working_color_space: $.NSNull.null, output_color_space: $.NSNull.null })), none = $({ CIImageColorSpace: $.NSNull.null });
+  if (command === 'compare') {                      // compare <film.mp4> <seconds>… --facts f.json [--scale 2] [--start <film's first frame>] : decoded against drawn again, level for level
+    const f = o._.shift(), film = makeFilm(o), q = Object.assign({}, o, { hdr: inHDR(f, o) }); let worst = 99;
     for (const at of o._.map(Number)) {
-      const i = Math.round(at * 60), r = AV('AVAssetReader').assetReaderWithAssetError(v, $()), out = AV('AVAssetReaderTrackOutput').assetReaderTrackOutputWithTrackOutputSettings(t, $({ PixelFormatType: BGRA }));
-      r.timeRange = $.CMTimeRangeMake($.CMTimeMake(i - start, 60), $.CMTimeMake(1, 60)); r.addOutput(out); if (!r.startReading) fail('cannot read', r);
-      const b = out.copyNextSampleBuffer, seen = $.CIImage.imageWithCVPixelBufferOptions($.CMSampleBufferGetImageBuffer(b), none);
-      stage.draw(film, i); const drawn = $.CIImage.imageWithBitmapDataBytesPerRowSizeFormatColorSpace($.NSData.dataWithBytesLength(stage.out.buffer.contents, stage.w * stage.h * 4), stage.w * 4, $.CGSizeMake(stage.w, stage.h), $.kCIFormatRGBA8, null);
+      const i = Math.round(at * 60), seen = frames(f, film, o, i, 1)(), drawn = frames('drawn', film, q, i, 1)();
       const use = (n, a) => { const q = $.CIFilter.filterWithName($(n)); for (const k in a) q.setValueForKey(a[k], $(k)); return q.valueForKey($('outputImage')); };
-      const d = use('CIDifferenceBlendMode', { inputImage: seen, inputBackgroundImage: drawn }), read = im => { const m = $.NSMutableData.dataWithLength(16); plain.renderToBitmapRowBytesBoundsFormatColorSpace(im, m.mutableBytes, 16, $.CGRectMake(0, 0, 1, 1), $.kCIFormatRGBAf, null); const hex = ObjC.unwrap(m.base64EncodedStringWithOptions(0)), raw = []; for (let k = 0; k < hex.length; k += 4) { const c = [0, 1, 2, 3].map(j => B64.indexOf(hex[k + j])), x = (c[0] << 18) | (c[1] << 12) | ((c[2] & 63) << 6) | (c[3] & 63); raw.push((x >> 16) & 255, (x >> 8) & 255, x & 255); } return new Float32Array(new Uint8Array(raw.slice(0, 16)).buffer); };
+      const d = use('CIDifferenceBlendMode', { inputImage: seen, inputBackgroundImage: drawn }), read = im => { const m = $.NSMutableData.dataWithLength(16); plainly().renderToBitmapRowBytesBoundsFormatColorSpace(im, m.mutableBytes, 16, $.CGRectMake(0, 0, 1, 1), $.kCIFormatRGBAf, null); return new Float32Array(unpack(m, 16).buffer); };
       const box = $.CIVector.vectorWithCGRect(seen.extent), mean = read(use('CIAreaAverage', { inputImage: d, inputExtent: box })), sq = read(use('CIAreaAverage', { inputImage: use('CIMultiplyBlendMode', { inputImage: d, inputBackgroundImage: d }), inputExtent: box })), top = read(use('CIAreaMaximum', { inputImage: d, inputExtent: box }));
       const db = -10 * Math.log10(Math.max(1e-12, (sq[0] + sq[1] + sq[2]) / 3)); worst = Math.min(worst, db);
       say('  ' + at.toFixed(2) + ' s: ' + db.toFixed(1) + ' dB, off by ' + ((mean[0] + mean[1] + mean[2]) / 3 * 255).toFixed(2) + ' levels on average, ' + (Math.max(top[0], top[1], top[2]) * 255).toFixed(0) + ' at most');
     }
     say('  compare: worst ' + worst.toFixed(1) + ' dB'); return;
+  }
+  if (command === 'light') {                        // light --facts f.json [--every 6] [--scale 0.5] [--all] : how bright the HDR film gets, drawn: its brightest pixel and brightest whole frame, in nits
+    const film = makeFilm(o), from = +(o.start || 0), to = Math.min(film.frames, +(o.to || film.frames)); frames.every = +(o.every || 6); let most = [0, 0], full = [0, 0], i = from, im;
+    const next = frames('drawn', film, Object.assign({ scale: 0.5 }, o, { hdr: true }), from, to - from, 1);
+    while ((im = next())) { const q = n => { const f = $.CIFilter.filterWithName($(n)), m = $.NSMutableData.dataWithLength(16); f.setValueForKey(im, $('inputImage')); f.setValueForKey($.CIVector.vectorWithCGRect(im.extent), $('inputExtent')); plainly().renderToBitmapRowBytesBoundsFormatColorSpace(f.valueForKey($('outputImage')), m.mutableBytes, 16, $.CGRectMake(0, 0, 1, 1), $.kCIFormatRGBAf, null); return new Float32Array(unpack(m, 16).buffer)[0] * 203; }, a = q('CIAreaMaximum'), b = q('CIAreaAverage'); if (a > most[0]) most = [a, i]; if (b > full[0]) full = [b, i]; if (o.all) say((i / 60).toFixed(2) + ' ' + a.toFixed(0) + ' ' + b.toFixed(2)); i += frames.every; }
+    say('  brightest pixel ' + most[0].toFixed(0) + ' nits at ' + (most[1] / 60).toFixed(2) + ' s, brightest whole frame ' + full[0].toFixed(1) + ' nits at ' + (full[1] / 60).toFixed(2) + ' s'); say(Math.ceil(most[0]) + ',' + Math.ceil(full[0])); return;
+  }
+  if (command === 'nits') {                         // nits <film.mp4|drawn> <seconds> <day>… --facts f.json [--start …] : the light of a day's window, and of the type, in nits (an ordinary file's as an Apple screen shows it, white at 203)
+    const f = o._.shift(), film = makeFilm(o), at = +o._.shift(), i = Math.round(at * 60), [k] = extent(f, film, o), im = frames(f, film, o, i, 1)(), high = im.extent.size.height;
+    const read = (x, y, w, h) => { const W = Math.round(w * k), H = Math.round(h * k), m = $.NSMutableData.dataWithLength(W * H * 16); plainly().renderToBitmapRowBytesBoundsFormatColorSpace(im, m.mutableBytes, W * 16, $.CGRectMake(Math.round(x * k), high - Math.round(y * k) - H, W, H), $.kCIFormatRGBAf, null); const a = new Float32Array(unpack(m, W * H * 16).buffer), out = []; for (let i = 0; i < W * H; i++) { const c = [0, 1, 2].map(j => Math.pow(Math.max(0, a[4 * i + j]), 1.961)); out.push(203 * (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2])); } return out.sort((p, q) => p - q); };
+    const line = (what, v) => say('  ' + what + ': brightest ' + v[Math.floor(v.length * 0.995)].toFixed(0) + ' nits, average ' + (v.reduce((p, q) => p + q, 0) / v.length).toFixed(0));
+    say('  ' + f.split('/').pop() + (inHDR(f, o) ? ', HDR' : ', ordinary') + ', at ' + at.toFixed(2) + ' s');
+    for (const d of o._.map(Number)) { const p = film.whereIs(d, i / 60), q = facts(o).days[d - 1]; line('day ' + d + ', ' + q.commits + ' commits', read(p.x - p.w * 0.45, p.y - p.h * 0.45, p.w * 0.9, p.h * 0.9)); }
+    for (const b of film.boxes(i / 60).filter(b => /^(100 days\.|More coming|[\d,]+)/.test(b[0])).slice(0, 3)) line('the type “' + b[0] + '”', read(b[1], b[2], b[3] - b[1], b[4] - b[2]));
+    line('the wall, between two windows', read(...(p => [p.x + p.w * 0.60, p.y - 2 * p.h / 88, p.w * 0.14, 4 * p.h / 88])(film.whereIs(20 * 4 + 8, i / 60)))); return;
   }
   if (command === 'motion') {                       // motion <film.mp4> --facts f.json [--start <a clip's first frame>] : a window's light followed through every move, against the camera's own path
     const f = o._.shift(), film = makeFilm(o), [k, start, long] = extent(f, film, o), size = { width: 1920 * k, height: 1080 * k }, plain = plainly(); let bad = 0, seen = 0;
@@ -508,12 +561,12 @@ function run(argv) {
     // camera is nearly still (a moving edge crosses cells), and not under the counters, whose digits are meant to change.
     // Confetti is meant to burst: from the cork to the end, the film is asked where every flying piece is (party.flying), and
     // only the cells those pieces cover, in that frame or the ones beside it, are let off. All the others still count.
-    const f = o._.shift(), film = makeFilm(o), [k, start, long] = extent(f, film, o), next = frames(f, film, o, start, long), W = 48, H = 27, rows = [], see = k > 1 || f === 'drawn' ? 2.2 : 6, plain = plainly(); let im;
+    const f = o._.shift(), film = makeFilm(o), [k, start, long] = extent(f, film, o), next = frames(f, film, o, start, long), W = 48, H = 27, rows = [], see = k > 1 || f === 'drawn' ? 2.2 : 6, plain = plainly(), hdr = inHDR(f, o); let im;
     while ((im = next())) {
-      const c = $.CIFilter.filterWithName('CILanczosScaleTransform'), m = $.NSMutableData.dataWithLength(W * H * 4);
+      const c = $.CIFilter.filterWithName('CILanczosScaleTransform'), m = $.NSMutableData.dataWithLength(W * H * (hdr ? 16 : 4));
       c.setValueForKey(im.imageByClampingToExtent, $('inputImage')); c.setValueForKey($(1 / (40 * k)), $('inputScale')); c.setValueForKey($(1), $('inputAspectRatio'));
-      plain.renderToBitmapRowBytesBoundsFormatColorSpace(c.valueForKey($('outputImage')), m.mutableBytes, W * 4, $.CGRectMake(0, 0, W, H), $.kCIFormatRGBA8, null);
-      const raw = unpack(m, W * H * 4), light = []; for (let i = 0; i < W * H; i++) light.push(raw[i * 4] * 0.2126 + raw[i * 4 + 1] * 0.7152 + raw[i * 4 + 2] * 0.0722); rows.push(light);
+      plain.renderToBitmapRowBytesBoundsFormatColorSpace(c.valueForKey($('outputImage')), m.mutableBytes, W * (hdr ? 16 : 4), $.CGRectMake(0, 0, W, H), hdr ? $.kCIFormatRGBAf : $.kCIFormatRGBA8, null);
+      const raw = hdr ? new Float32Array(unpack(m, W * H * 16).buffer).map(x => x * 255) : unpack(m, W * H * 4), light = []; for (let i = 0; i < W * H; i++) light.push(raw[i * 4] * 0.2126 + raw[i * 4 + 1] * 0.7152 + raw[i * 4 + 2] * 0.0722); rows.push(light);
     }
     const S = film.S, P = film.party, meant = [film.T.first, ...film.at.slice(1), S.statsEnd, ...film.stats.map((_, i) => film.tap(i)), P.crack]; film.stats.forEach((s, i) => s.cells.forEach(c => meant.push(film.lit(i, c))));
     const spots = t => t < S.back ? (c => [[40, 260], [1880, 260], [960, 780]].map(p => [(p[0] - c.x) * c.k + 960, (p[1] - c.y) * c.k + 540]))(film.camera(t)) : (c => [[400, 100], [1500, 100], [960, 840]].map(p => [(p[0] - c.x) * c.z + 960, (p[1] - c.y) * c.z + 540]))(film.stage(t));
@@ -524,7 +577,7 @@ function run(argv) {
       const t = (i + start) / 60, wall = t < S.back; if (t > S.fade || meant.some(e => t - e > -0.03 && t - e < 0.09)) continue;
       const A = spots(t - 1 / 60), B = spots(t); if (wall === (t - 1 / 60 < S.back) && Math.max(...A.map((p, j) => Math.hypot(p[0] - B[j][0], p[1] - B[j][1]))) > 1.2) continue;
       const off = flown(t); let worst = 0, at = 0;
-      for (let c = 0; c < W * H; c++) { if (wall && Math.floor(c / W) * 40 + 20 > 930) { if (t < S.back - 0.02) continue; } if (off[c]) { let_off++; continue; } looked++; const d = Math.abs(rows[i][c] - rows[i - 1][c]) - 1.6 * Math.max(Math.abs(rows[i - 1][c] - rows[i - 2][c]), Math.abs(rows[i + 1][c] - rows[i][c])); if (d > worst) { worst = d; at = c; } }
+      for (let c = 0; c < W * H; c++) { if (wall && Math.floor(c / W) * 40 + 20 > 930) { if (t < S.back - 0.02) continue; } if (off[c]) { let_off++; continue; } looked++; const d = Math.abs(rows[i][c] - rows[i - 1][c]) - 1.6 * Math.max(Math.abs(rows[i - 1][c] - rows[i - 2][c]), Math.abs(rows[i + 1][c] - rows[i][c])); /* a step is seen as a share of the light it is in: past an ordinary window's, an HDR one is let off in proportion */ const seenAs = hdr ? d / Math.max(1, rows[i][c] / 170) : d; if (seenAs > worst) { worst = seenAs; at = c; } }
       if (worst > see) odd.push('  a jump of ' + worst.toFixed(0) + ' levels at ' + t.toFixed(3) + ' s, near ' + ((at % W) * 40 + 20) + ', ' + (Math.floor(at / W) * 40 + 20));
     }
     odd.slice(0, 20).forEach(say); if (odd.length) throw new Error('pops: ' + odd.length + ' unexplained'); say('  pops: none in ' + rows.length + ' frames (' + (100 * let_off / (looked + let_off)).toFixed(1) + ' % of the cells looked at were let off, all under flying confetti)'); return;

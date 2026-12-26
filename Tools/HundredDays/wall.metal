@@ -105,11 +105,42 @@ static float standing(float2 p, float kind, float side) {
     return d;
 }
 
-struct Hit { float3 c; };
+// MARK: - Light: how it is squeezed into an ordinary picture, and the days' windows on a brighter screen
+
+static float3 curve(float3 x) {
+    // A soft shoulder: straight in the shadows, bending toward white, so a busy day glows instead of clipping.
+    x = max(x, 0.0);
+    return x * (1 + x / 7.0) / (1 + x * 0.98);
+}
+static float3 encode(float3 c) { c = clamp(c, 0.0, 1.0); return select(1.055 * pow(c, 1 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
+
+// HDR (host.js, --hdr). The picture is the ordinary one, value for value: everything in it, white type included, is read as an Apple
+// screen reads ordinary video (code value to the power 1.961) and put where its white is, at 203 nits. One thing is added: the
+// lamp in a day's window is not squeezed. `beyond` is what it gives over what the ordinary picture shows of it, in the same colour
+// and as a share of white. An ember has nothing to add; from there it grows faster than the light, so a day of 1 commit stays
+// the ember it was (40 nits), one of 19 is at 90 (it was 69), one of 122 at 370 (130) and the busiest, 260, over three times white. No channel passes 1,000 nits:
+// from three times white on the light bends toward that, and only the instant a very busy day lights up gets near it.
+constant float3 LUMA = float3(0.2126, 0.7152, 0.0722);
+constant float WHITE_NITS = 203, PEAK = 1000 / WHITE_NITS, SCREEN = 1.961;
+constant float3x3 TO_2020 = float3x3(float3(0.627404, 0.069097, 0.016391), float3(0.329283, 0.919540, 0.088013), float3(0.043313, 0.011362, 0.895595));
+constant float3x3 FROM_2020 = float3x3(float3(1.660491, -0.124550, -0.018151), float3(-0.587641, 1.132900, -0.100579), float3(-0.072850, -0.008349, 1.118730));
+static float most(float3 c) { return max(c.r, max(c.g, c.b)); }
+static float3 beyond(float3 lamp) {
+    float3 plain = pow(encode(curve(lamp)), SCREEN);
+    float over = max(0.0, dot(lamp, LUMA) - 0.2), y = max(1e-5, dot(plain, LUMA));
+    float3 c = plain * (1 + 1.5 * pow(over, 1.6) / y);
+    float m = max(1e-5, most(TO_2020 * c)), held = m > 3 ? 3 + (PEAK - 3) * (1 - exp(-(m - 3) / (PEAK - 3))) : m;
+    return max(c * (held / m) - plain, 0.0);
+}
+static float3 toPQ(float3 nits) { float3 p = pow(clamp(nits / 10000, 0.0, 1.0), 0.1593017578125); return pow((0.8359375 + 18.8515625 * p) / (1 + 18.6875 * p), 78.84375); }
+static float3 fromPQ(float3 v) { float3 p = pow(max(v, 0.0), 1 / 78.84375); return 10000 * pow(max(p - 0.8359375, 0.0) / (18.8515625 - 18.6875 * p), 1 / 0.1593017578125); }
+
 
 // The colour a ray meets: `p` in points of a 1920 × 1080 picture of the wall.
 // `shutter`, −½ to ½: when in the frame's exposure this sample is taken, so a moving camera blurs as a real one does.
-static float3 wallAt(float2 p, constant View &v, constant Light *lights, float shutter) {
+// `bright`: also find `more`, what a day's lamp gives over the ordinary picture (HDR).
+static float3 wallAt(float2 p, constant View &v, constant Light *lights, float shutter, bool bright, thread float3 &more) {
+    more = float3(0);
     float k = v.camera.z * exp(v.drift.z * shutter), F = v.camera.w, D = F / k;
     float2 dir = (p - float2(960, 540)) / F;          // per unit of depth
     float2 eye = v.camera.xy + v.drift.xy * shutter;
@@ -209,6 +240,7 @@ static float3 wallAt(float2 p, constant View &v, constant Light *lights, float s
             float2 atR = at0 + dir * (DEPTH + 13);
             float solid = standing(atR - o, l.b.x, seed > 0.5 ? 1.0 : -1.0);
             float cover = clamp(0.5 - solid / max(0.12, 1.4 / k), 0.0, 1.0);
+            if (bright) more = beyond(body - passing(u, l.b, way)) * (1 - cover);
             return cover > 0 ? mix(body, c * I * (0.055 + 0.10 * exp(min(solid, 0.0) * 0.55)), cover) : body;
         } else if (d0 < 2.6) {
             // The frame round the opening.
@@ -262,13 +294,12 @@ constant float2 PATTERN[16] = {
 vertex float4 sheet(uint i [[vertex_id]]) { return float4(i == 1 ? 3 : -1, i == 2 ? -3 : 1, 0, 1); }
 
 // The wall, wherever a picture of it is on the frame: linear light, and how much of the pixel it covers.
-fragment float4 wall(float4 at [[position]],
-                     constant Frame &f [[buffer(0)]], constant View *views [[buffer(1)]], constant Light *lights [[buffer(2)]]) {
-    uint2 id = uint2(at.xy);
+static float4 wallOn(float2 at, constant Frame &f, constant View *views, constant Light *lights, bool bright, thread float3 &more) {
+    uint2 id = uint2(at);
     int n = max(1, int(f.size.w));
     int count = int(f.fade.z);
     float px = 1 / f.size.z;
-    float4 sum = float4(0);
+    float4 sum = float4(0); more = float3(0);
     for (int i = 0; i < count; i++) {
         constant View &v = views[i];
         if (v.shape.z <= 0.001) continue;
@@ -278,11 +309,22 @@ fragment float4 wall(float4 at [[position]],
         for (int s = 0; s < n; s++) {
             float2 p = (float2(id) + PATTERN[s % 16] + 0.03125) * px;
             if (box(p, c, h, v.shape.x) > 0) continue;
-            float2 q = (p - v.middle.xy) / v.shape.y + float2(960, 540);
-            sum += float4(wallAt(q, v, lights + int(v.shape.w) * 100, (float((s * 7) % n) + 0.5) / float(n) - 0.5), 1) * v.shape.z;
+            float2 q = (p - v.middle.xy) / v.shape.y + float2(960, 540); float3 extra;
+            sum += float4(wallAt(q, v, lights + int(v.shape.w) * 100, (float((s * 7) % n) + 0.5) / float(n) - 0.5, bright, extra), 1) * v.shape.z;
+            more += extra * v.shape.z;
         }
     }
+    more = any(isnan(more)) || any(isinf(more)) ? float3(0) : more / float(n);
     return any(isnan(sum)) || any(isinf(sum)) ? float4(0) : sum / float(n);    // one bad sample would blacken the bloom around it
+}
+fragment float4 wall(float4 at [[position]],
+                     constant Frame &f [[buffer(0)]], constant View *views [[buffer(1)]], constant Light *lights [[buffer(2)]]) {
+    float3 none; return wallOn(at.xy, f, views, lights, false, none);
+}
+struct Bright { float4 wall [[color(0)]]; float4 more [[color(1)]]; };
+fragment Bright wallHDR(float4 at [[position]],
+                        constant Frame &f [[buffer(0)]], constant View *views [[buffer(1)]], constant Light *lights [[buffer(2)]]) {
+    float3 more; float4 c = wallOn(at.xy, f, views, lights, true, more); return { c, float4(more, 1) };
 }
 
 // MARK: - The lens's bloom: halved down a chain of textures, and added back up it
@@ -310,18 +352,10 @@ fragment float4 up(float4 at [[position]], texture2d<float> small [[texture(0)]]
 
 // MARK: - The finish
 
-static float3 curve(float3 x) {
-    // A soft shoulder: straight in the shadows, bending toward white, so a busy day glows instead of clipping.
-    x = max(x, 0.0);
-    return x * (1 + x / 7.0) / (1 + x * 0.98);
-}
-static float3 encode(float3 c) { c = clamp(c, 0.0, 1.0); return select(1.055 * pow(c, 1 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
-
 static float tri(int2 p, uint s) { return random(p, s * 2u) + random(p, s * 2u + 1u) - 1; }
 
-fragment float4 finish(float4 at [[position]], texture2d<float> wall [[texture(0)]], texture2d<float> bloom [[texture(1)]],
-                       texture2d<float> under [[texture(2)]], texture2d<float> over [[texture(3)]], constant Frame &f [[buffer(0)]]) {
-    uint2 id = uint2(at.xy);
+// The finished picture in display space, before it is rounded to levels. `through`: how much of the wall's light comes past what lies over it.
+static float3 composed(uint2 id, texture2d<float> wall, texture2d<float> bloom, texture2d<float> under, texture2d<float> over, constant Frame &f, thread float &luma, thread float &through) {
     float2 res = f.size.xy, p = (float2(id) + 0.5) / f.size.z;         // points
     float2 u = (float2(id) + 0.5) / res;
     // The stage: black, with the films' faint blue glow.
@@ -343,11 +377,45 @@ fragment float4 finish(float4 at [[position]], texture2d<float> wall [[texture(0
     float2 e = (p - float2(960, 540)) / length(float2(960, 540));
     c *= 1 - f.fade.y * dot(e, e);
     c *= f.fade.x;
-    float luma = dot(c, float3(0.2126, 0.7152, 0.0722));
+    through = (1 - ov.a) * (1 - f.fade.y * dot(e, e)) * f.fade.x;
+    luma = dot(c, float3(0.2126, 0.7152, 0.0722));
     uint now = uint(f.seed.x) * 8u + 100u;
     float n = tri(int2(floor(p)), now) * f.seed.w * 4 * luma * (1 - luma);
-    c += n;
+    return c + n;
+}
+static float3 dither(uint2 id, constant Frame &f) { uint now = uint(f.seed.x) * 8u + 100u; return float3(tri(int2(id), now + 1u), tri(int2(id), now + 2u), tri(int2(id), now + 3u)); }
+
+fragment float4 finish(float4 at [[position]], texture2d<float> wall [[texture(0)]], texture2d<float> bloom [[texture(1)]],
+                       texture2d<float> under [[texture(2)]], texture2d<float> over [[texture(3)]], constant Frame &f [[buffer(0)]]) {
+    uint2 id = uint2(at.xy); float luma, through;
+    float3 c = composed(id, wall, bloom, under, over, f, luma, through);
     float near = smoothstep(0.0, 1.0 / 255, luma);                    // true black stays black, everything else is dithered
-    c += float3(tri(int2(id), now + 1u), tri(int2(id), now + 2u), tri(int2(id), now + 3u)) * near / 255;
+    c += dither(id, f) * near / 255;
     return float4(clamp(c, 0.0, 1.0), 1);
+}
+
+// The same picture for HDR: BT.2020 primaries, the PQ curve, ten bits a channel. What lies over a window dims its light as it dims the window.
+fragment float4 finishHDR(float4 at [[position]], texture2d<float> wall [[texture(0)]], texture2d<float> bloom [[texture(1)]],
+                          texture2d<float> under [[texture(2)]], texture2d<float> over [[texture(3)]], texture2d<float> more [[texture(4)]], constant Frame &f [[buffer(0)]]) {
+    uint2 id = uint2(at.xy); float luma, through;
+    float3 c = composed(id, wall, bloom, under, over, f, luma, through);
+    float3 light = pow(clamp(c, 0.0, 1.0), SCREEN) + more.read(id).rgb * pow(max(through, 0.0), SCREEN);
+    float3 v = toPQ(clamp(TO_2020 * light * WHITE_NITS, 0.0, 1000.0)), near = smoothstep(0.0, 1.0 / 255, luma);
+    return float4(clamp(v + dither(id, f) * near / 1023, 0.0, 1.0), 1);
+}
+
+// MARK: - Reading an HDR picture back, for the checks
+
+// `what` 0: the levels an ordinary picture would have (its white is 1, a window may be over 2), so one check serves both.
+// `what` 1: the largest channel and the light itself, both as a share of white (MaxCLL and MaxFALL are made of the first).
+static float4 seenAs(float3 pq, float what) {
+    float3 wide = fromPQ(pq) / WHITE_NITS, c = max(FROM_2020 * wide, 0.0);
+    return what > 0.5 ? float4(most(wide), dot(c, LUMA), 0, 1) : float4(pow(c, 1 / SCREEN), 1);
+}
+fragment float4 readDrawn(float4 at [[position]], texture2d<float> in [[texture(0)]], constant float &what [[buffer(0)]]) { return seenAs(in.read(uint2(at.xy)).rgb, what); }
+// Out of a file: 10 bits in the top of 16, video range, BT.2020's matrix, a colour for every four pixels, sited at their left.
+fragment float4 readFile(float4 at [[position]], texture2d<float> luma [[texture(0)]], texture2d<float> chroma [[texture(1)]], constant float &what [[buffer(0)]]) {
+    float2 half_ = float2(chroma.get_width(), chroma.get_height()), u = (at.xy / 2 + float2(0.25, 0)) / half_;
+    float y = (luma.read(uint2(at.xy)).r * 65535 / 64 - 64) / 876; float2 q = (chroma.sample(smooth, u).rg * 65535 / 64 - 512) / 896;
+    return seenAs(clamp(float3(y + 1.4746 * q.y, y - 0.16455 * q.x - 0.57135 * q.y, y + 1.8814 * q.x), 0.0, 1.0), what);
 }

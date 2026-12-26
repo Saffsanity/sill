@@ -47,6 +47,27 @@ The mapping is written out at the top of `score.js`, in plain words. `score.txt`
 
 `--ending blue`, the one to publish: the year lands, turns amber, and three strokes of its own windows turn blue, one after another, each with a note; the words are "More coming soon." `--ending plain` is the fourth cut's: the year as it lands, and "Much more to come in 2027." `finish.sh` makes both unless told otherwise. Up to the first window that gathers they are one film and share every piece, so the second costs its last ten seconds. The plain one's files have `-plain` in their names.
 
+## HDR
+
+`finish.sh --hdr` makes one file more, `Sill-100-days-HDR-4K.mp4`; the ordinary film is made as always, to the byte. It is the ordinary picture, read as an Apple screen reads it and set down with its white at 203 nits, with one thing added: the lamps in the days' windows are not squeezed, so a day is as bright as it was busy. On the facts of December 26, the brightest part of a window on the finished wall, in nits (ordinary film, then HDR):
+
+| Day | Commits | Ordinary | HDR |
+|---|---|---|---|
+| 57 | 1 | 39 | 40 |
+| 37 | 19 (the middle of the lit days) | 69 | 89 |
+| 85 | 122 | 130 | 375 |
+| 6 | 260 (the most) | 161 | 643 |
+| the type | | 182 | 181 |
+
+The rest of the way to 1,000 nits is for the instant a day lights up. Why it is made this way:
+
+- **PQ, not HLG.** PQ says how many nits a pixel is; HLG leaves that to the screen. Graphics white is 203 nits by [ITU-R BT.2408](https://www.itu.int/pub/R-REP-BT.2408), and Core Image on this Mac reads PQ's 203 nits as exactly its own white (0.999), so the type is as bright as an ordinary window's beside it. YouTube takes both.
+- **1,000 nits at the most.** What a MacBook Pro's screen and the iPhones' reach, what HDR is usually made for, and what [YouTube](https://support.google.com/youtube/answer/7126552) takes for granted when a file says nothing. The average of a whole frame stays under 25 nits, so no screen has to dim for it.
+- **Ten-bit HEVC (Main 10), BT.2020 primaries and matrix, with the mastering screen and the light levels in the file.** [Apple](https://developer.apple.com/av-foundation/High-Dynamic-Range-Metadata-for-Apple-Devices.pdf) asks for exactly these for HDR10, and YouTube recommends HEVC among others and asks for both pieces of metadata with PQ. 66 to 85 Mbit/s, YouTube's own range for 4K HDR at 60.
+- **People without an HDR screen** get an ordinary version that YouTube makes by itself from the HDR one. It is not our ordinary film. YouTube takes a lookup table as a hint; there is none yet.
+- **In the code.** `wall.metal` draws the lamps' extra light into a second float texture beside the wall (`beyond`), and `finishHDR` adds it under everything that lies over a window; `host.js` renders into 10-bit RGB buffers (`l10r`) and Apple's software HEVC encoder does the rest. The confetti, the year and the small windows beside the names are drawn with the type and stay at white.
+- **The checks** turn an HDR frame back into an ordinary film's levels first, where white is 255 and a bright window is over it, so the limits are the same; a step in a window brighter than ordinary ones counts as a share of its light. `nits` measures windows and type in a file, `light` finds the brightest pixel and frame.
+
 ## Stills, clips, checks, pieces
 
 ```
@@ -63,6 +84,7 @@ osascript -l JavaScript host.js beside <dir> Sill-100-days --only thumbnail --fa
 osascript -l JavaScript host.js sheet <out.jpg> 5 480 <picture>…            # pictures side by side
 osascript -l JavaScript host.js motion <film.mp4> --facts $F                # a window's light followed through every camera move
 osascript -l JavaScript host.js pops <film.mp4> --facts $F                  # anything that comes or goes in one frame, unexplained
+osascript -l JavaScript host.js nits <film.mp4> 48.6 57 37 6 --facts $F     # the light of days 57, 37 and 6, and of the type, in nits
 osascript -l JavaScript host.js pops drawn --start 5440 --facts $F          # the same (motion and year too) on the frames as they are drawn, before anything is encoded
 ```
 

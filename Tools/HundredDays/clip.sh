@@ -4,6 +4,7 @@
 # the film's sections (host.js about prints them): stats, statsEnd, thanks, pop, tease, end …, with an offset if wanted: pop-1.5
 #
 #     Tools/HundredDays/clip.sh ~/Downloads/sill-handoff/next/video-100-days-2/work ~/Desktop/keys.mp4 stats-1.5 statsEnd+1.6 --stats keys
+#     Tools/HundredDays/clip.sh <work folder> <out.mp4> hundred-7.7 hundred+2.3 --hdr --light 1000,24 --scale 2 --rate 66      # in HDR, 4K
 #
 # The software encoder at low priority, and only while no device is connected to Sill, as finish.sh.
 set -euo pipefail

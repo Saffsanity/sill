@@ -20,6 +20,8 @@
 #     --ending blue|plain|both         the last seconds: blue, the year's windows and "More coming soon." (Sill-100-days-4K.mp4);
 #                                      plain, "Much more to come in 2027." as in the fourth cut (Sill-100-days-plain-4K.mp4);
 #                                      or both, which draws only the last pieces twice (both)
+#     --hdr                            also the 4K film in HDR (Sill-100-days-HDR-4K.mp4): the same picture, with the days' windows as
+#                                      bright as they were busy. The ordinary film is made as always; everything beside it comes from that
 #     --out DIR      where the finished files go   (~/Downloads/sill-handoff/video-100-days)
 #     --work DIR     where the pieces are kept     (~/Downloads/sill-handoff/next/video-100-days-2/work)
 #     --repo DIR     a clone of Saffsanity/sill    (~/Downloads/sill)
@@ -39,13 +41,13 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 HAND=$HOME/Downloads/sill-handoff
 OUT=$HAND/video-100-days WORK=$HAND/next/video-100-days-2/work REPO=$HOME/Downloads/sill
-STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both FACTSONLY= GAPS=
+STATS=windows DAYS=glow NAMES=on CREDITS=merged WITHOUT= SUPPORTERS= SPONSORS= ASOF= DRAFT= OFFLINE= FRESH= ENDING=both FACTSONLY= GAPS= HDR=
 while [ $# -gt 0 ]; do
   case $1 in
     --stats) STATS=$2; shift ;; --days) DAYS=$2; shift ;; --names) NAMES=$2; shift ;; --credits) CREDITS=$2; shift ;; --without) WITHOUT=$2; shift ;; --ending) ENDING=$2; shift ;;
     --supporters) SUPPORTERS=$2; shift ;; --sponsors) SPONSORS=$2; shift ;;
     --out) OUT=$2; shift ;; --work) WORK=$2; shift ;; --repo) REPO=$2; shift ;; --as-of) ASOF=$2; shift ;;
-    --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;; --facts-only) FACTSONLY=1 ;; --with-gaps) GAPS=1 ;; --fresh) FRESH=1 ;;
+    --draft) DRAFT=1 ;; --offline) OFFLINE=1 ;; --facts-only) FACTSONLY=1 ;; --with-gaps) GAPS=1 ;; --hdr) HDR=1 ;; --fresh) FRESH=1 ;;
     -h|--help) awk 'NR>1&&!/^#/{exit} NR>1' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "finish.sh: unknown option $1 (--help)" >&2; exit 2 ;;
   esac; shift
@@ -122,20 +124,20 @@ cp "$WORK/score-${ENDINGS%% *}.txt" "$OUT/SOUND.txt"
 # 3. The picture, in pieces of five seconds.
 SHARED=$(host about | sed -E 's/.*"tease":([0-9.]+).*/\1/' | awk '{print int($1 * 60)}')    # up to this frame the endings are one film, and so are their pieces
 KEY=$(cat "$HERE"/{film,devices,marks,party,host}.js "$HERE/wall.metal" "$HERE/words.json" "$WORK/facts.json" | cat - <(echo "$STATS $DAYS $NAMES $CREDITS $WITHOUT") | shasum | cut -c1-12)
-piece() { # scale megabits first last file ending
+piece() { # scale megabits first last file ending [more options for the frames]
   [ -s "$5" ] && return 0
   quiet || return 1; local t=$5.part.mp4; rm -f "$t"
-  taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$t" --from "$3" --to "$4" --scale "$1" --rate "$2" "${FILM[@]}" --ending "$6" > "$5.log" 2>&1 \
+  taskpolicy -c utility osascript -l JavaScript "$HERE/host.js" render "$t" --from "$3" --to "$4" --scale "$1" --rate "$2" "${FILM[@]}" --ending "$6" ${7:+$7} > "$5.log" 2>&1 \
     && mv "$t" "$5" || { echo "piece $3 to $4 failed:" >&2; tail -5 "$5.log" >&2; return 1; }
 }
-film() { # scale megabits file ending
-  local dir=$WORK/pieces/$KEY-x$1 list=() i n=0 pids=() t0=$SECONDS FRAMES; mkdir -p "$dir"; FRAMES=$(host about --ending "$4" | sed -E 's/.*"frames":([0-9]+).*/\1/')
+film() { # scale megabits file ending [options for HDR]
+  local dir=$WORK/pieces/$KEY-x$1${5:+-hdr} list=() i n=0 pids=() t0=$SECONDS FRAMES; mkdir -p "$dir"; FRAMES=$(host about --ending "$4" | sed -E 's/.*"frames":([0-9]+).*/\1/')
   name() { local last=$(($1 + 300)); [ $last -gt "$SHARED" ] && echo "$dir/$(printf %05d "$1")-$2.mp4" || echo "$dir/$(printf %05d "$1").mp4"; }
   for ((i = 0; i < FRAMES; i += 300)); do list+=("$(name "$i" "$4")"); done
-  say "drawing $FRAMES frames at $((1080 * $1))p in ${#list[@]} pieces, the $4 ending"
+  say "drawing $FRAMES frames at $((1080 * $1))p in ${#list[@]} pieces, the $4 ending${5:+, in HDR}"
   for ((i = 0; i < FRAMES; i += 300)); do
     local last=$((i + 300)); [ $last -gt "$FRAMES" ] && last=$FRAMES
-    piece "$1" "$2" "$i" "$last" "$(name "$i" "$4")" "$4" & pids+=($!); n=$((n + 1))
+    piece "$1" "$2" "$i" "$last" "$(name "$i" "$4")" "$4" "${5:-}" & pids+=($!); n=$((n + 1))
     if [ $((n % ${JOBS:-2})) = 0 ]; then for p in "${pids[@]}"; do wait "$p" || exit 1; done; pids=(); say "  $last of $FRAMES frames, $((SECONDS - t0)) s"; fi
   done
   for p in ${pids[@]+"${pids[@]}"}; do wait "$p" || exit 1; done
@@ -158,6 +160,16 @@ for e in $ENDINGS; do
   host motion "$FROM" --ending "$e" || FOUND="$FOUND motion-$e"
   host pops "$FROM" --ending "$e" || FOUND="$FOUND pops-$e"
   [ -n "$DRAFT" ] || host pops "$OUT/$SELF-1080p-phone.mp4" --ending "$e" || FOUND="$FOUND small-copy"       # compressed harder: what fades may step there first
+
+  if [ -n "$HDR" ] && [ -z "$DRAFT" ]; then
+    room 1800
+    # The brightest whole frame goes into the file with the 1,000 nits no pixel passes: some screens decide by them how far to go.
+    [ -n "${FRAME:-}" ] || FRAME=$(host light --every 4 | tail -1 | cut -d, -f2); say "HDR: the brightest whole frame is $FRAME nits"
+    film 2 66 "$OUT/$SELF-HDR-4K.mp4" "$e" "--hdr --light 1000,$FRAME"
+    host compare "$OUT/$SELF-HDR-4K.mp4" 12.5 31 48.5 64 72 85 $(host beats --ending "$e" | awk '{print $NF}') --scale 2 --ending "$e"
+    host motion "$OUT/$SELF-HDR-4K.mp4" --ending "$e" || FOUND="$FOUND HDR-motion-$e"
+    host pops "$OUT/$SELF-HDR-4K.mp4" --ending "$e" || FOUND="$FOUND HDR-pops-$e"
+  fi
 
   # 4. Beside the film: the storyboard's moments out of the finished file, the thumbnail, the captions, the description, a contact sheet.
   STILLS=$OUT/stills${SELF#"$NAME"}
