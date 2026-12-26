@@ -130,7 +130,7 @@ check("one moved down and up, the others closing up", List.moved([.mute, .pinch,
 
 // MARK: - The drag
 
-func carried(_ by: CGFloat, from: Int = 2, of count: Int = 5, height: CGFloat = 44) -> FavoriteDrag { FavoriteDrag(from: from, count: count, height: height, by: by) }
+func carried(_ by: CGFloat, from: Int = 2, of count: Int = 5, height: CGFloat = 44) -> FavoriteDrag { FavoriteDrag(from: from, heights: Array(repeating: height, count: count), by: by) }
 check("taken, it is where it was", carried(0).to == 2 && carried(0).offset == 0 && (0..<5).allSatisfy { carried(0).aside($0) == 0 })
 check("past the middle of the next it takes its place", carried(21).to == 2 && carried(23).to == 3 && carried(-23).to == 1 && carried(67).to == 4)
 check("those it passes make room, the others stay", (0..<5).map { carried(88).aside($0) } == [0, 0, 0, -44, -44] && (0..<5).map { carried(-88).aside($0) } == [44, 44, 0, 0, 0])
@@ -143,6 +143,19 @@ for by in stride(from: CGFloat(-200), through: 200, by: 7) {
     check("carried \(by): the new order stands where it was drawn", before.enumerated().allSatisfy { i, s in
         CGFloat(i) * 44 + (i == d.from ? d.landing : d.aside(i)) == CGFloat(order.firstIndex(of: s)!) * 44 })
 }
+// Rows of several heights (the largest type, a name with its Beta tag): the place is by the rows it passes, not by its own height.
+for from in 0..<5 {
+    for by in stride(from: CGFloat(-330), through: 330, by: 7) {
+        let tall: [CGFloat] = [44, 60, 52, 90, 44], d = FavoriteDrag(from: from, heights: tall, by: by)
+        let order = List.moved([.mute, .pinch, .hdr, .tour, .thanks], from: d.from, to: d.to), before: [Setting] = [.mute, .pinch, .hdr, .tour, .thanks]
+        func top(_ s: Setting) -> CGFloat { order[..<order.firstIndex(of: s)!].reduce(0) { $0 + tall[before.firstIndex(of: $1)!] } }
+        check("row \(from) of several heights carried \(by): the new order stands where it was drawn", before.enumerated().allSatisfy { i, s in
+            tall[..<i].reduce(0, +) + (i == from ? d.landing : d.aside(i)) == top(s) })
+    }
+}
+let tall = FavoriteDrag(from: 1, heights: [44, 60, 90, 44])
+check("half of the row it passes is its way there, tall or not", { var d = tall; d.by = 44; let a = d.to; d.by = 46; let b = d.to; d.by = -21; let c = d.to; d.by = -23
+    return a == 1 && b == 2 && c == 1 && d.to == 0 }() && tall.reach == (44, 134))
 check("no rows, no place", carried(50, from: 0, of: 0).to == 0 && carried(50, height: 0).offset == 0)
 func speed(_ y: CGFloat, taken: CGFloat = 200, room: CGFloat = 400) -> CGFloat { FavoriteDrag.scroll(at: y, taken: taken, room: room) }
 let speeds = stride(from: CGFloat(0), through: 400, by: 10).map { speed($0) }
@@ -317,6 +330,8 @@ check("the finger's way is counted among the rows, whatever the page scrolls, an
       views.contains("private var among: CGFloat { page?.convert(finger, from: nil).y ?? finger.y }") && views.contains("parent.moved(among - start)")
       && views.contains("scroll(at: high, taken: taken, room: page.bounds.height)") && views.contains("parent.goes(speed * seconds, high, grab, page.bounds.height)")
       && views.contains("goes: { drag?.page($0, at: $1, grab: $2, room: $3) ?? 0 }"))
+check("every row's height is known, whether or not Edit changed it", views.contains("action: { heights.of[setting] = $0 }")
+      && views.contains("heights: shown.map { heights.of[$0] ?? 44 }"))
 check("the pane asks that rule where the keyboard is", views.contains("        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n"))
 check("the page goes along only while it can", views.contains("guard way(1) != 0 else { stop(); return }") && views.contains("guard next != page.contentOffset.y else { stop(); return }"))
 check("nothing moves under Reduce Motion", panel.contains("private var favoritesMotion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }"))

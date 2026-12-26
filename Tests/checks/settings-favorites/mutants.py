@@ -33,7 +33,7 @@ MUTANTS = [
     ("C7 those not shown moved to the end", F, "names = names.map { moved.contains($0) ? next.next()?.rawValue ?? $0 : $0 }", "names = now.map(\\.rawValue) + names.filter { !moved.contains($0) }; _ = next.next()"),
     ("C8 any order taken", F, "        guard moved.count == now.count, moved.isSubset(of: names) else { return }\n", ""),
     # The drag.
-    ("D1 past a row at its edge", F, "from + Int((offset / height).rounded())", "from + Int(offset / height)"),
+    ("D1 past a row at its edge", F, "way >= heights[place + next] / 2 {", "way >= heights[place + next] {"),
     ("D2 those passed stay", F, "if i > from, i <= to { return -height }", "if i > from, i < to { return -height }"),
     ("D3 no end to it", F, "return min(max(by, -reach.up - Self.give), reach.down + Self.give)", "return by"),
     ("D4 the page goes along in the middle", F, "        if y > down { return fastest", "        if y > room / 2 { return fastest"),
@@ -43,6 +43,8 @@ MUTANTS = [
     ("D11 the page goes on past the last place", F, "return min(step, max(0, reach.down + max(0, middle + height / 2 + Self.foot - room) - by))", "return step"),
     ("D12 and past the first", F, "return max(step, min(0, -reach.up - max(0, Self.heading + height / 2 - middle) - by))", "return step"),
     ("D13 the last place half under the page's foot", F, "reach.down + max(0, middle + height / 2 + Self.foot - room) - by", "reach.down - by"),
+    ("D14 every row as tall as the one carried", F, "way >= heights[place + next] / 2 {", "way >= height / 2 {"),
+    ("G13 a row's height known only where Edit changed it", V, "action: { heights.of[setting] = $0 }", "action: { if editing { heights.of[setting] = $0 } }"),
     ("G12 the page's own way not counted", V, "parent.moved(among - start)", "parent.moved(finger.y - start)"),
     ("D7 a keyboard that floats ends the rows where it floats", F, "keyboard.minY < window.maxY - 1, keyboard.maxY >= window.maxY - 1 else", "keyboard.minY < window.maxY - 1 else"),
     ("D8 a keyboard under the screen ends the rows at the screen's foot", F, "guard keyboard.height > 0, keyboard.minY < window.maxY - 1, ", "guard keyboard.height > 0, "),

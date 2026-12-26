@@ -54,7 +54,12 @@ struct FavoritesSection: View {
     @State private var taken: Setting?
     @State private var drag: FavoriteDrag?
     @State private var lands = false
-    @State private var rowHeight: CGFloat = 44
+    @State private var heights = Heights()
+
+    /// How tall each row stands now; an object, so that nothing is drawn again for it.
+    private final class Heights {
+        var of: [Setting: CGFloat] = [:]
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -145,7 +150,7 @@ struct FavoritesSection: View {
         .offset(y: offset)
         // Under a finger the row is where the finger is; the others make room, and it lands, in a moment.
         .animation(mine && !lands ? nil : motion.map { _ in .easeOut(duration: Self.lands) }, value: offset)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if editing { rowHeight = $0 } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { heights.of[setting] = $0 }
         .id(SettingsPlace.Mark.favorite(setting))
         .modifier(SettingsMark(.favorite(setting)))
         .transition(.opacity.lettingGo)
@@ -247,7 +252,7 @@ struct FavoritesSection: View {
         guard drag == nil else { return }
         asked = nil
         taken = setting
-        drag = FavoriteDrag(from: i, count: shown.count, height: rowHeight)
+        drag = FavoriteDrag(from: i, heights: shown.map { heights.of[$0] ?? 44 })
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
     }
 

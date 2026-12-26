@@ -227,32 +227,39 @@ struct SettingsFavorites: Equatable {
 /// A favorite carried by its handle, while Edit is on: the row follows the finger, those it passes make room, and near an end of
 /// the page the page goes along.
 struct FavoriteDrag: Equatable {
-    /// Which row was taken, of how many, each `height` tall.
+    /// Which row was taken, and how tall each is.
     let from: Int
-    let count: Int
-    let height: CGFloat
+    let heights: [CGFloat]
     /// How far the finger has gone, what the page scrolled under it in it.
     var by: CGFloat = 0
 
     /// Past either end the row follows this much further, to be seen to end there.
     static let give: CGFloat = 6
 
-    /// How far it is to the first place and to the last.
+    private var height: CGFloat { heights.indices.contains(from) ? heights[from] : 0 }
+
+    /// How far it is to the first place and to the last: the rows over it, and those under it.
     var reach: (up: CGFloat, down: CGFloat) {
-        guard height > 0, count > 0 else { return (0, 0) }
-        return (CGFloat(from) * height, CGFloat(count - 1 - from) * height)
+        guard height > 0 else { return (0, 0) }
+        return (heights[..<from].reduce(0, +), heights[(from + 1)...].reduce(0, +))
     }
 
     /// How far from its place the row is drawn: where the finger is, to the point, but for either end.
     var offset: CGFloat {
-        guard height > 0, count > 0 else { return 0 }
+        guard height > 0 else { return 0 }
         return min(max(by, -reach.up - Self.give), reach.down + Self.give)
     }
 
     /// The place it is over: past the middle of a row is past that row.
     var to: Int {
-        guard height > 0, count > 0 else { return from }
-        return min(max(from + Int((offset / height).rounded()), 0), count - 1)
+        guard height > 0 else { return from }
+        var place = from, way = abs(offset)
+        let next = offset > 0 ? 1 : -1
+        while heights.indices.contains(place + next), way >= heights[place + next] / 2 {
+            place += next
+            way -= heights[place]
+        }
+        return place
     }
 
     /// How far the row at `i` stands aside.
@@ -263,7 +270,10 @@ struct FavoriteDrag: Equatable {
     }
 
     /// The row's own way to the place it is over.
-    var landing: CGFloat { CGFloat(to - from) * height }
+    var landing: CGFloat {
+        let to = to
+        return to > from ? heights[(from + 1)...to].reduce(0, +) : -heights[to..<max(to, from)].reduce(0, +)
+    }
 
     /// Points a second the page scrolls with the finger at `y` of a room from 0 to `room`: none in the middle, faster the nearer
     /// an end, up and down. The heading stands over the first `top` points.
