@@ -171,9 +171,10 @@ def pin(host, name): return (host.record(name) or {}).get("quantumPin")
 def pins(host, name):
     """Every record's pin under `name`, of which two devices may share one (M19's twin)."""
     return sorted(d.get("quantumPin") or "none" for d in json.load(open(os.path.join(host.identity, "paired.json"))) if d["name"] == name)
-def at_once(*calls):
+def at_once(*calls, apart=0.0):
+    """All at the same time, each begun `apart` seconds after the one before it."""
     out = [None] * len(calls)
-    def one(i): out[i] = calls[i]()
+    def one(i): time.sleep(i * apart); out[i] = calls[i]()
     ts = [threading.Thread(target=one, args=(i,)) for i in range(len(calls))]
     for t in ts: t.start()
     for t in ts: t.join()
@@ -331,7 +332,9 @@ def group_moments():
     with Host("head", folder("moments-many")) as h:
         many = [Device(v, "Test " + v, devs + "-many") for v in DEVICES]
         for d in many: d.pair(h)
-        got = at_once(*[lambda d=d: d.session(h, 4) for d in many])
+        # Half a second apart, all six here together for the last three: every test device dials from 127.0.0.1, and the door lets two
+        # connections of one address wait for their admission at once (DoorPolicy.placesPerSource). Real devices have an address each.
+        got = at_once(*[lambda d=d: d.session(h, 6) for d in many], apart=0.5)
         case("M26", all(served(s) for s in got) and all((proofs(s) == 1) == (d.version == "head") for s, d in zip(got, many)) and [d.version for d in many if pin(h, d.name)] == ["head"],
              "one Mac with devices of every version at once: all served, only the newest one's key taken", ", ".join(f"{d.version}: kind 66 x{proofs(s)}" for s, d in zip(got, many)), got)
 

@@ -31,3 +31,7 @@ Noah, 2026-12-25: "One agent thing that I do want you to work on tonight is addi
   keeps a connection from it. Away from home "Tap it to pair again" was no use, since a tap there only connects: the words send the person to the Mac.
 - The dial-report check did not compile on this branch alone: SavedMacs.swift, which it compiles, names `QuantumIdentity` now. Its
   module.txt has that file and the three it needs (ConnectionDetails, KeyExchange, TLSHello).
+
+Added 2026-12-26 10:20 (the unattended queue, on fdb29b7dc): the matrix, 79 of 80; the one not ok, M26 (a device of every version at once), was the test's: six
+connections from 127.0.0.1 in one instant, and the home door lets two of one address wait for admission (`DoorPolicy.placesPerSource`), as it
+should. They come half a second apart now.
