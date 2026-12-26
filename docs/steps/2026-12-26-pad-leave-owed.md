@@ -11,7 +11,7 @@ Found by reading (the review of the controller drafts, 2026-12-25, left it as a 
   first state carries what is held then.
 - The wire is as it was, and nothing runs unless something was refused.
 
-Verified: `gamepad` passes with nine new lines and its four new mutants, and the two whose pattern moved, are caught; the changed files type-check for the
+Verified: `gamepad` passes with seven new lines and its four new mutants, and the two whose pattern moved, are caught; the changed files type-check for the
 device, Debug and Release.
 
 Not verified: a real move with a button held. `GamepadLink` itself, which sends, has no check: the rule it goes by has.
