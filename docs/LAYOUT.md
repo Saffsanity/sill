@@ -2779,6 +2779,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a key: `13:down,wait:2,13:up`), `run.sh UDID point SCRIPT`;
   only a booted simulator of your own, by UDID (its README has what it showed:
   after its keys UIKit there counts a hardware keyboard for good).
+- `Tests/touchprobe/` — TEST ONLY, NOAH ONLY to run: Sill Touch Probe (`me.saffer.sill.touchprobe`, never
+  part of Sill.app): whether macOS takes a virtual touchscreen as a real one. One virtual HID digitizer at a time made
+  with IOKit's `IOHIDUserDevice` (as Sill's game controllers) and the label of the display it belongs to (`Descriptors.swift`), playing a tap, a
+  drag, a pinch, five taps for where touches land and a cancel at the probe's own window (`Script.swift`); every
+  touch, mouse, tablet and gesture event that arrives is logged with its time, place and display, and sorted
+  into a verdict per step (`Report.swift`) in `report.txt`, `events.log` and `summary.json`; `run.sh build
+  [--sign]`, `selftest` (pure, no device), `trials` (Noah, macOS 27.3, the signed build with the HID Virtual
+  Device entitlement and its development profile), `lock` (Noah: a touchscreen's touches while the Mac is locked),
+  `window` (no device: a Sidecar baseline), `displays`, `clean` (its README: signing, outcomes, the table to fill in).
 - `Scripts/harness-photos/` — the DEBUG harness photographed on the agents' shared simulators,
   never one an agent makes for itself: `Scripts/agent-simulators.sh create` makes them once ("Sill
   agents Duo", iPhone Duo on iOS 27.1, whose runtimes take only the Duo; since 2026-12-24, on iOS 27.3, "Sill agents
