@@ -54,6 +54,12 @@
             "state" : "new",
             "value" : "%1$@ Automatically update Sill is on: %2$@ %3$@, then installs it and restarts once no device has been connected for %4$lld minutes; it never disconnects anyone.%5$@ %6$@ Update Now checks it the same way, at once."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@「Sillを自動的にアップデート」がオンです：%2$@（%3$@）、デバイスが%4$lld分間接続されていないときにインストールして再起動します。誰かの接続を切ることはありません。%5$@%6$@「今すぐアップデート」も同じ方法で、すぐに確認します。"
+          }
         }
       }
     },
@@ -67,9 +73,36 @@
         }
       }
     },
-    "%@ GHz Wi‑Fi" : {},
-    "%@ Is Available…" : {},
-    "%@ Is Ready to Install…" : {},
+    "%@ GHz Wi‑Fi" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ GHz Wi‑Fi"
+          }
+        }
+      }
+    },
+    "%@ Is Available…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@が利用可能…"
+          }
+        }
+      }
+    },
+    "%@ Is Ready to Install…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@をインストールできます…"
+          }
+        }
+      }
+    },
     "%@ Mbps" : {
       "localizations" : {
         "ja" : {
@@ -106,6 +139,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@Sillが自分で何かをダウンロードしたりインストールしたりすることはありません。「今すぐアップデート」は、新しいバージョンをGitHubからダウンロードし、このコピーと置き換えてSillを再起動します。「リリースページを開く…」では、代わりにGitHub上でそのページを表示します。%2$@"
           }
         }
       }
@@ -163,7 +202,16 @@
         }
       }
     },
-    "%@ asked for files from this Mac. Choose what to send." : {},
+    "%@ asked for files from this Mac. Choose what to send." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@がこのMacのファイルを求めています。送るものを選んでください。"
+          }
+        }
+      }
+    },
     "%@ asked to pair." : {
       "localizations" : {
         "ja" : {
@@ -181,6 +229,12 @@
             "state" : "new",
             "value" : "%1$@ at %2$lld fps"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@、%2$lld fps"
+          }
         }
       }
     },
@@ -190,6 +244,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ can encode about %2$lld a second in HDR at this size."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@がこのサイズのHDRでエンコードできるのは、毎秒約%2$lldフレームです。"
           }
         }
       }
@@ -214,7 +274,16 @@
         }
       }
     },
-    "%@ can’t show HDR, so every device gets SDR while it’s connected." : {},
+    "%@ can’t show HDR, so every device gets SDR while it’s connected." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@はHDRを表示できないため、接続しているあいだはすべてのデバイスがSDRになります。"
+          }
+        }
+      }
+    },
     "%@ couldn’t be read" : {
       "localizations" : {
         "ja" : {
@@ -235,8 +304,26 @@
         }
       }
     },
-    "%@ couldn’t read it." : {},
-    "%@ couldn’t save it." : {},
+    "%@ couldn’t read it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@が読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "%@ couldn’t save it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@が保存できませんでした。"
+          }
+        }
+      }
+    },
     "%@ couldn’t save the files." : {
       "localizations" : {
         "ja" : {
@@ -278,7 +365,16 @@
         }
       }
     },
-    "%@ declined." : {},
+    "%@ declined." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@が断りました。"
+          }
+        }
+      }
+    },
     "%@ didn’t arrive whole. Send it again." : {
       "localizations" : {
         "ja" : {
@@ -332,11 +428,35 @@
             "state" : "new",
             "value" : "%1$@ hears this %2$@’s microphone as Sill Microphone. While it’s on, sound from %3$@ plays as on a call."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@に、この%2$@のマイクの音がSill Microphoneとして届いています。オンのあいだ、%3$@からのサウンドは通話時と同じように再生されます。"
+          }
         }
       }
     },
-    "%@ is available." : {},
-    "%@ is hot, which slows it down." : {},
+    "%@ is available." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@が利用可能です。"
+          }
+        }
+      }
+    },
+    "%@ is hot, which slows it down." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@が熱くなっていて、動作が遅くなっています。"
+          }
+        }
+      }
+    },
     "%@ is locked" : {
       "localizations" : {
         "ja" : {
@@ -348,7 +468,16 @@
       }
     },
     "%@ is locked." : {},
-    "%@ is locked. The folder syncs once it’s unlocked." : {},
+    "%@ is locked. The folder syncs once it’s unlocked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@はロックされています。ロックが解除されるとフォルダが同期されます。"
+          }
+        }
+      }
+    },
     "%@ is locked. Unlock it to see its windows." : {
       "localizations" : {
         "ja" : {
@@ -379,7 +508,16 @@
         }
       }
     },
-    "%@ is ready." : {},
+    "%@ is ready." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@の準備ができました。"
+          }
+        }
+      }
+    },
     "%@ is recording the stream." : {
       "localizations" : {
         "ja" : {
@@ -423,6 +561,12 @@
             "state" : "new",
             "value" : "%1$@ is using %2$@’s microphone. Turn this off and on again to use this one instead."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@は%2$@のマイクを使用中です。代わりにこのマイクを使うには、これをオフにしてからもう一度オンにしてください。"
+          }
         }
       }
     },
@@ -432,6 +576,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ is using %2$@’s microphone. Turn this on to use this %3$@’s instead."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@は%2$@のマイクを使用中です。代わりにこの%3$@のマイクを使うには、これをオンにしてください。"
           }
         }
       }
@@ -443,12 +593,45 @@
             "state" : "new",
             "value" : "%1$@ isn’t online, %2$@ says."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@によると、%1$@はオンラインではありません。"
+          }
         }
       }
     },
-    "%@ isn’t online, macOS says." : {},
-    "%@ isn’t online." : {},
-    "%@ isn’t paired with this Mac." : {},
+    "%@ isn’t online, macOS says." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOSによると、%@はオンラインではありません。"
+          }
+        }
+      }
+    },
+    "%@ isn’t online." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@はオンラインではありません。"
+          }
+        }
+      }
+    },
+    "%@ isn’t paired with this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@はこのMacとペアリングされていません。"
+          }
+        }
+      }
+    },
     "%@ isn’t signed with Sill’s nightly key yet, so it can’t be installed from here. Try again later." : {
       "localizations" : {
         "ja" : {
@@ -469,13 +652,28 @@
         }
       }
     },
-    "%@ ms" : {},
+    "%@ ms" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ ms"
+          }
+        }
+      }
+    },
     "%@ needs %lld Mbps, and %@ get through." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ needs %2$lld Mbps, and %3$@ get through."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@には%2$lld Mbps必要ですが、届くのは%3$@ Mbpsです。"
           }
         }
       }
@@ -486,6 +684,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ of %2$@ MB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ / %2$@ MB"
           }
         }
       }
@@ -508,6 +712,12 @@
             "state" : "new",
             "value" : "%1$@ shows Sill Camera’s words, not %2$@’s picture, though it comes. Quit Sill and open it again; Show Log… in Sill’s menu says why."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@の映像は届いていますが、%1$@にはその映像ではなくSill Cameraの文字が表示されています。Sillを終了して開き直してください。理由はSillメニューの「ログを表示…」で確認できます。"
+          }
         }
       }
     },
@@ -517,6 +727,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ stopped taking this %2$@’s microphone because it kept starting over. It tries again within a minute. To try now, disconnect and connect again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "何度もやり直しになったため、%1$@がこの%2$@のマイクの受け取りを停止しました。1分以内に再試行します。すぐに試すには、接続を解除してからもう一度接続してください。"
           }
         }
       }
@@ -680,6 +896,12 @@
             "state" : "new",
             "value" : "%1$@, from %2$@"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@（%2$@から）"
+          }
         }
       }
     },
@@ -693,7 +915,16 @@
         }
       }
     },
-    "%@. Sill is trying again." : {},
+    "%@. Sill is trying again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@。Sillが再試行しています。"
+          }
+        }
+      }
+    },
     "%@×%@ · %@ · %lld Mbps" : {
       "localizations" : {
         "en" : {
@@ -717,18 +948,57 @@
             "state" : "new",
             "value" : "%1$@’s %2$@ is the weak spot."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@の%2$@が弱点です。"
+          }
         }
       }
     },
-    "%@’s camera" : {},
-    "%@’s firewall keeps devices out." : {},
-    "%@’s microphone kept starting over. Sill takes it again within a minute." : {},
+    "%@’s camera" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のカメラ"
+          }
+        }
+      }
+    },
+    "%@’s firewall keeps devices out." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のファイアウォールがデバイスを遮断しています。"
+          }
+        }
+      }
+    },
+    "%@’s microphone kept starting over. Sill takes it again within a minute." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のマイクが何度もやり直しになりました。Sillは1分以内にもう一度受け取ります。"
+          }
+        }
+      }
+    },
     "%@’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on %@ when you’re at it." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on %2$@ when you’re at it."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@の画面が暗くなっているため、今はそちらでファイルを選べません。%2$@の前にいるときに、Sillメニューから送ってください。"
           }
         }
       }
@@ -743,7 +1013,16 @@
         }
       }
     },
-    "%lld KB" : {},
+    "%lld KB" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld KB"
+          }
+        }
+      }
+    },
     "%lld devices are recording the stream." : {
       "localizations" : {
         "ja" : {
@@ -764,7 +1043,16 @@
         }
       }
     },
-    "%lld fps" : {},
+    "%lld fps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld fps"
+          }
+        }
+      }
+    },
     "%lld fps · frame age %@ · RTT %@" : {
       "localizations" : {
         "en" : {
@@ -817,10 +1105,46 @@
         }
       }
     },
-    "%lld items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced." : {},
-    "%lld items are left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced." : {},
-    "%lld items can’t be read now and sync once they can." : {},
-    "%lld minimized" : {},
+    "%lld items are left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld項目が除外されています：フォルダ、リンク、エイリアス、不可視ファイル、2 GBを超えるファイルは同期されません。"
+          }
+        }
+      }
+    },
+    "%lld items are left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld項目が除外されています：リンク、エイリアス、パッケージ、不可視ファイル、2 GBを超えるファイル、8階層より深いフォルダは同期されません。"
+          }
+        }
+      }
+    },
+    "%lld items can’t be read now and sync once they can." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld項目は今は読み込めません。読み込めるようになると同期されます。"
+          }
+        }
+      }
+    },
+    "%lld minimized" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld個をしまい済み"
+          }
+        }
+      }
+    },
     "%lld minutes after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -864,6 +1188,12 @@
             "state" : "new",
             "value" : "%1$lld of %2$lld round trips never came back."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$lld回の往復のうち%1$lld回は戻ってきませんでした。"
+          }
         }
       }
     },
@@ -877,7 +1207,16 @@
         }
       }
     },
-    "%lld seconds left" : {},
+    "%lld seconds left" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "残り%lld秒"
+          }
+        }
+      }
+    },
     "%lld windows" : {
       "localizations" : {
         "ja" : {
@@ -888,7 +1227,16 @@
         }
       }
     },
-    "%llu bytes" : {},
+    "%llu bytes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lluバイト"
+          }
+        }
+      }
+    },
     ", " : {
       "comment" : "Between the items of a list but the last two",
       "localizations" : {
@@ -900,12 +1248,66 @@
         }
       }
     },
-    "--hdr takes sdr or hdr." : {},
-    "1 byte" : {},
-    "1 file" : {},
-    "1 item can’t be read now and syncs once it can." : {},
-    "1 item is left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced." : {},
-    "1 item is left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced." : {},
+    "--hdr takes sdr or hdr." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "--hdrにはsdrかhdrを指定してください。"
+          }
+        }
+      }
+    },
+    "1 byte" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1バイト"
+          }
+        }
+      }
+    },
+    "1 file" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1個のファイル"
+          }
+        }
+      }
+    },
+    "1 item can’t be read now and syncs once it can." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1項目は今は読み込めません。読み込めるようになると同期されます。"
+          }
+        }
+      }
+    },
+    "1 item is left out: folders, links, aliases, hidden files and files over 2 GB aren’t synced." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1項目が除外されています：フォルダ、リンク、エイリアス、不可視ファイル、2 GBを超えるファイルは同期されません。"
+          }
+        }
+      }
+    },
+    "1 item is left out: links, aliases, packages, hidden files, files over 2 GB and folders more than 8 deep aren’t synced." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1項目が除外されています：リンク、エイリアス、パッケージ、不可視ファイル、2 GBを超えるファイル、8階層より深いフォルダは同期されません。"
+          }
+        }
+      }
+    },
     "1 minute after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -926,7 +1328,16 @@
         }
       }
     },
-    "1 second left" : {},
+    "1 second left" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "残り1秒"
+          }
+        }
+      }
+    },
     "1 window" : {
       "localizations" : {
         "ja" : {
@@ -957,7 +1368,16 @@
         }
       }
     },
-    "A connected device" : {},
+    "A connected device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続中のデバイス"
+          }
+        }
+      }
+    },
     "A desktop for your devices, after your screens" : {
       "localizations" : {
         "ja" : {
@@ -988,7 +1408,16 @@
         }
       }
     },
-    "A device with Bring Windows to the Desktop on (in its own Settings) brings a window it picks to the Desktop it shows, this Mac’s screens or the Virtual Desktop, and makes it fill it with Fill the Desktop on. One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes." : {},
+    "A device with Bring Windows to the Desktop on (in its own Settings) brings a window it picks to the Desktop it shows, this Mac’s screens or the Virtual Desktop, and makes it fill it with Fill the Desktop on. One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「ウインドウをデスクトップに表示」を（デバイス自身の設定で）オンにしたデバイスは、選んだウインドウを、表示中のデスクトップ（このMacの画面または仮想デスクトップ）に呼び出します。「デスクトップいっぱいに表示」もオンなら、デスクトップいっぱいに広げます。仮想デスクトップに呼び出したウインドウは、仮想デスクトップがなくなると元の場所に戻ります。"
+          }
+        }
+      }
+    },
     "A file, the camera or the microphone is using the connection." : {},
     "A key or click on this Mac locks it" : {
       "localizations" : {
@@ -1000,12 +1429,66 @@
         }
       }
     },
-    "A moving picture" : {},
-    "A network filter or security app on this Mac may be holding them." : {},
-    "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad." : {},
-    "A newer Sill for Mac tests more here." : {},
-    "A nightly build installs only when you click Update Now." : {},
-    "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac." : {},
+    "A moving picture" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "動く映像"
+          }
+        }
+      }
+    },
+    "A network filter or security app on this Mac may be holding them." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのネットワークフィルタかセキュリティAppが妨げている可能性があります。"
+          }
+        }
+      }
+    },
+    "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "新しいサイズは、次に仮想デスクトップが作られるときに適用されます。リフレッシュレートを上げると作り直され、数秒かかります。「自動」はデバイス自体のレートです：ProMotion搭載のiPhoneやiPadでは120 Hz、それ以外では60 Hz、2台接続しているときは速いほうになります。フレームレートの上限が制限するのはSillが送る映像で、仮想デスクトップではありません。大きなサイズや120 fpsでは、Macによっては最大のフレームレートを保てないことがあります：Sillは映像を遅らせる代わりにフレームを落とします。120 fpsにはProMotion搭載のiPhoneまたはiPadが必要です。"
+          }
+        }
+      }
+    },
+    "A newer Sill for Mac tests more here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac用Sillが新しければ、ここでさらに詳しくテストできます。"
+          }
+        }
+      }
+    },
+    "A nightly build installs only when you click Update Now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ナイトリービルドは、「今すぐアップデート」をクリックしたときだけインストールされます。"
+          }
+        }
+      }
+    },
+    "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ペアリングしたデバイスは、ネットワーク上や近くから、またリモートアクセスがオンのあいだは離れた場所からも、このMacを表示・操作できます。デバイスを紛失した場合は、ここで削除してください。デバイスは、デバイス自身が名乗る名前で表示されます。ダブルクリックすると、このMacでの呼び名を変更できます。"
+          }
+        }
+      }
+    },
     "A paired device can see and control this Mac." : {
       "localizations" : {
         "ja" : {
@@ -1026,10 +1509,46 @@
         }
       }
     },
-    "A paired iPhone or iPad can send files to this Mac and get files you choose. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked." : {},
-    "A paired iPhone or iPad that keeps this Mac’s password can type it on the lock screen after Face ID or Touch ID, once this is on." : {},
-    "A paired iPhone or iPad that keeps this Mac’s password types it on the lock screen after Face ID or Touch ID. The password stays on that device; this Mac never keeps it." : {},
-    "A round trip takes %@, so what you do shows late." : {},
+    "A paired iPhone or iPad can send files to this Mac and get files you choose. Files from devices are marked as downloaded, so macOS checks them before they open. Never while this Mac is locked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ペアリングしたiPhoneやiPadは、このMacにファイルを送ったり、あなたが選んだファイルを受け取ったりできます。デバイスからのファイルにはダウンロードしたファイルの印が付くため、開く前にmacOSが確認します。このMacがロックされているあいだは使えません。"
+          }
+        }
+      }
+    },
+    "A paired iPhone or iPad that keeps this Mac’s password can type it on the lock screen after Face ID or Touch ID, once this is on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "これをオンにすると、このMacのパスワードを保存しているペアリング済みのiPhoneやiPadが、Face IDまたはTouch IDのあとにロック画面でパスワードを入力できます。"
+          }
+        }
+      }
+    },
+    "A paired iPhone or iPad that keeps this Mac’s password types it on the lock screen after Face ID or Touch ID. The password stays on that device; this Mac never keeps it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのパスワードを保存しているペアリング済みのiPhoneやiPadが、Face IDまたはTouch IDのあとにロック画面でパスワードを入力します。パスワードはそのデバイスに残り、このMacが保存することはありません。"
+          }
+        }
+      }
+    },
+    "A round trip takes %@, so what you do shows late." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "往復に%@かかるため、操作の結果が遅れて表示されます。"
+          }
+        }
+      }
+    },
     "A stop signed with Sill’s update key names Sill %@, so Sill won’t install it." : {
       "localizations" : {
         "ja" : {
@@ -1040,9 +1559,36 @@
         }
       }
     },
-    "A window or app you pick comes to the Desktop you’re showing, in front and filling it; the menu bar and Dock stay in view." : {},
-    "A window or app you pick comes to the Desktop you’re showing, in front, at its own size." : {},
-    "A window or app you pick shows by itself. Turn this on to bring it to the Desktop you’re showing instead." : {},
+    "A window or app you pick comes to the Desktop you’re showing, in front and filling it; the menu bar and Dock stay in view." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "選んだウインドウやAppは、表示中のデスクトップのいちばん手前に、デスクトップいっぱいに表示されます。メニューバーとDockは表示されたままです。"
+          }
+        }
+      }
+    },
+    "A window or app you pick comes to the Desktop you’re showing, in front, at its own size." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "選んだウインドウやAppは、表示中のデスクトップのいちばん手前に、元のサイズのまま表示されます。"
+          }
+        }
+      }
+    },
+    "A window or app you pick shows by itself. Turn this on to bring it to the Desktop you’re showing instead." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "選んだウインドウやAppは単独で表示されます。オンにすると、代わりに表示中のデスクトップに呼び出されます。"
+          }
+        }
+      }
+    },
     "A wrong code came from %@. %lld tries left." : {
       "localizations" : {
         "en" : {
@@ -1136,6 +1682,12 @@
             "state" : "new",
             "value" : "Adding %1$@ to %2$@"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@を%2$@に追加中"
+          }
         }
       }
     },
@@ -1179,7 +1731,16 @@
         }
       }
     },
-    "All Figures" : {},
+    "All Figures" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "すべての数値"
+          }
+        }
+      }
+    },
     "Allow Accessibility…" : {
       "localizations" : {
         "ja" : {
@@ -1240,8 +1801,26 @@
         }
       }
     },
-    "An app" : {},
-    "An app that can’t make its window as small as the picture shows black bars around it." : {},
+    "An app" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App"
+          }
+        }
+      }
+    },
+    "An app that can’t make its window as small as the picture shows black bars around it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ウインドウを映像のサイズまで小さくできないAppは、まわりに黒い帯が表示されます。"
+          }
+        }
+      }
+    },
     "An app you open from the Apps list while you’re on the Virtual Desktop opens there. One that’s open already moves its window over, and back when the Virtual Desktop goes." : {
       "localizations" : {
         "ja" : {
@@ -1252,7 +1831,16 @@
         }
       }
     },
-    "An audio device Sill installs once, with an administrator’s password, so apps on this Mac can use an iPhone’s or iPad’s microphone." : {},
+    "An audio device Sill installs once, with an administrator’s password, so apps on this Mac can use an iPhone’s or iPad’s microphone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillが管理者のパスワードで一度だけインストールするオーディオ装置です。このMacのAppがiPhoneやiPadのマイクを使えるようになります。"
+          }
+        }
+      }
+    },
     "An iPhone or iPad Needs Sill Updated" : {
       "localizations" : {
         "ja" : {
@@ -1263,7 +1851,16 @@
         }
       }
     },
-    "An older Sill Camera is still running. Restart this Mac to finish updating it." : {},
+    "An older Sill Camera is still running. Restart this Mac to finish updating it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "古いSill Cameraがまだ動いています。アップデートを完了するには、このMacを再起動してください。"
+          }
+        }
+      }
+    },
     "An update of Sill didn’t finish: the new version didn’t start the first time, and Sill’s watcher couldn’t leave a whole copy of Sill in its place. If this copy misbehaves, download Sill again from getsill.app." : {
       "localizations" : {
         "ja" : {
@@ -1274,9 +1871,36 @@
         }
       }
     },
-    "And %@ more who sponsor privately." : {},
-    "And one more who sponsors privately." : {},
-    "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on." : {},
+    "And %@ more who sponsor privately." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ほかに、非公開のスポンサーが%@人います。"
+          }
+        }
+      }
+    },
+    "And one more who sponsors privately." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ほかに、非公開のスポンサーが1人います。"
+          }
+        }
+      }
+    },
+    "Another Sill is feeding Sill Camera, perhaps another user’s on this Mac. Quit it, then turn this off and on." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "別のSill（このMacのほかのユーザのSillかもしれません）がSill Cameraに映像を送っています。それを終了してから、これをオフにしてオンにし直してください。"
+          }
+        }
+      }
+    },
     "Another copy of Sill is running. Quit it first, then update." : {
       "localizations" : {
         "ja" : {
@@ -1295,10 +1919,25 @@
             "state" : "new",
             "value" : "Another device on your network uses “%1$@”, so this Mac shows as “%2$@”."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ネットワーク上の別のデバイスが「%1$@」を使っているため、このMacは「%2$@」と表示されます。"
+          }
         }
       }
     },
-    "Another transfer with %@ is still going." : {},
+    "Another transfer with %@ is still going." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@との別の転送がまだ続いています。"
+          }
+        }
+      }
+    },
     "Another transfer with %@ is still going. Try again when it’s done." : {
       "localizations" : {
         "ja" : {
@@ -1399,9 +2038,36 @@
         }
       }
     },
-    "Apps can’t be sent. Documents saved as packages go as .zip files." : {},
-    "Apps on this Mac, such as FaceTime and Zoom, can choose “Sill Camera” to use the camera of a connected iPhone or iPad that has Share Camera on. Its camera turns on only while an app here uses it. Sill installs Sill Camera once, and an administrator allows it in System Settings." : {},
-    "As of %@. Sponsors who make their sponsorship public on GitHub are listed by the name they show there." : {},
+    "Apps can’t be sent. Documents saved as packages go as .zip files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Appは送れません。パッケージとして保存された書類は.zipファイルとして送られます。"
+          }
+        }
+      }
+    },
+    "Apps on this Mac, such as FaceTime and Zoom, can choose “Sill Camera” to use the camera of a connected iPhone or iPad that has Share Camera on. Its camera turns on only while an app here uses it. Sill installs Sill Camera once, and an administrator allows it in System Settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "FaceTimeやZoomなど、このMacのAppで「Sill Camera」を選ぶと、「カメラを共有」をオンにした接続中のiPhoneやiPadのカメラを使えます。カメラがオンになるのは、このMacのAppが使っているあいだだけです。SillはSill Cameraを一度だけインストールし、管理者がシステム設定で許可します。"
+          }
+        }
+      }
+    },
+    "As of %@. Sponsors who make their sponsorship public on GitHub are listed by the name they show there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@現在。GitHubでスポンサーであることを公開している方を、そこで表示されている名前で掲載しています。"
+          }
+        }
+      }
+    },
     "Asking your router…" : {
       "localizations" : {
         "ja" : {
@@ -1412,7 +2078,16 @@
         }
       }
     },
-    "Automatic" : {},
+    "Automatic" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "自動"
+          }
+        }
+      }
+    },
     "Automatically update Sill" : {
       "localizations" : {
         "ja" : {
@@ -1501,7 +2176,16 @@
         }
       }
     },
-    "Available once the window is out of full screen." : {},
+    "Available once the window is out of full screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ウインドウのフルスクリーンを解除すると使えます。"
+          }
+        }
+      }
+    },
     "Available once your account is back on this Mac’s screen." : {
       "localizations" : {
         "ja" : {
@@ -1552,8 +2236,26 @@
         }
       }
     },
-    "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets." : {},
-    "Back to the Result" : {},
+    "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "外出先では経路が長くなります。品質を「低」か「省データ」にすると、できるだけ短く抑えられます。"
+          }
+        }
+      }
+    },
+    "Back to the Result" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "結果に戻る"
+          }
+        }
+      }
+    },
     "Balanced" : {
       "localizations" : {
         "ja" : {
@@ -1564,10 +2266,46 @@
         }
       }
     },
-    "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it." : {},
-    "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key." : {},
-    "Beta. A controller connected to a paired iPhone or iPad appears on this Mac as a game controller while that device streams, for games and other apps that read controllers. Never while this Mac is locked." : {},
-    "Beta. An iPhone or iPad with Share Microphone on in its Sill settings sends what its microphone hears to this Mac as “Sill Microphone”: choose it in the app you use, as any microphone. One device at a time. Nothing is recorded or saved." : {},
+    "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "新しいバージョンをインストールする前に、Sillは2つの方法で確認します：Sillの開発者に対するAppleの署名と公証があること、そして正式リリースはSill独自のアップデート鍵で署名されていることです。ナイトリービルドは、ビルドしたGitHubが署名します。"
+          }
+        }
+      }
+    },
+    "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "新しいバージョンをインストールする前に、Sillは2つの方法で確認します：Sillの開発者に対するAppleの署名と公証があること、そしてリリースがSill独自のアップデート鍵で署名されていることです。"
+          }
+        }
+      }
+    },
+    "Beta. A controller connected to a paired iPhone or iPad appears on this Mac as a game controller while that device streams, for games and other apps that read controllers. Never while this Mac is locked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ベータ版。ペアリングしたiPhoneやiPadにつないだコントローラが、そのデバイスのストリーミング中、このMacでゲームコントローラとして認識され、ゲームなどコントローラに対応したAppで使えます。このMacがロックされているあいだは使えません。"
+          }
+        }
+      }
+    },
+    "Beta. An iPhone or iPad with Share Microphone on in its Sill settings sends what its microphone hears to this Mac as “Sill Microphone”: choose it in the app you use, as any microphone. One device at a time. Nothing is recorded or saved." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ベータ版。Sillの設定で「マイクを共有」をオンにしたiPhoneやiPadは、マイクの音を「Sill Microphone」としてこのMacに送ります：使用するAppで、ほかのマイクと同じように選んでください。一度に使えるデバイスは1台です。何も録音・保存されません。"
+          }
+        }
+      }
+    },
     "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded." : {
       "localizations" : {
         "ja" : {
@@ -1578,15 +2316,96 @@
         }
       }
     },
-    "Between Them" : {},
-    "Both are online, %@ and macOS say." : {},
-    "Bring Back" : {},
-    "Bring Windows to the Desktop" : {},
-    "Bring back from the Dock" : {},
-    "Calls itself “%@”" : {},
-    "Camera" : {},
-    "Camera and Microphone (beta)" : {},
-    "Camera: %@" : {},
+    "Between Them" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "両者のあいだ"
+          }
+        }
+      }
+    },
+    "Both are online, %@ and macOS say." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@とmacOSによると、どちらもオンラインです。"
+          }
+        }
+      }
+    },
+    "Bring Back" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "戻す"
+          }
+        }
+      }
+    },
+    "Bring Windows to the Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ウインドウをデスクトップに表示"
+          }
+        }
+      }
+    },
+    "Bring back from the Dock" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dockから戻す"
+          }
+        }
+      }
+    },
+    "Calls itself “%@”" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイス自身の名前：「%@」"
+          }
+        }
+      }
+    },
+    "Camera" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "カメラ"
+          }
+        }
+      }
+    },
+    "Camera and Microphone (beta)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "カメラとマイク（ベータ）"
+          }
+        }
+      }
+    },
+    "Camera: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "カメラ：%@"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "ja" : {
@@ -1627,7 +2446,16 @@
         }
       }
     },
-    "Carries %@ with plenty to spare." : {},
+    "Carries %@ with plenty to spare." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@を十分な余裕をもって送れます。"
+          }
+        }
+      }
+    },
     "Carries %@, which uses %lld of the %@ Mbps that get through." : {
       "localizations" : {
         "en" : {
@@ -1635,11 +2463,35 @@
             "state" : "new",
             "value" : "Carries %1$@, which uses %2$lld of the %3$@ Mbps that get through."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@を送れます。届く%3$@ Mbpsのうち%2$lld Mbpsを使います。"
+          }
         }
       }
     },
-    "Carries %@." : {},
-    "Cellular" : {},
+    "Carries %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@を送れます。"
+          }
+        }
+      }
+    },
+    "Cellular" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "モバイル通信"
+          }
+        }
+      }
+    },
     "Change It in Sharing Settings…" : {
       "localizations" : {
         "ja" : {
@@ -1660,7 +2512,16 @@
         }
       }
     },
-    "Changes in the Sill Folder sync without a word." : {},
+    "Changes in the Sill Folder sync without a word." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Folderの変更は、お知らせなしで同期されます。"
+          }
+        }
+      }
+    },
     "Change…" : {
       "localizations" : {
         "ja" : {
@@ -1671,7 +2532,16 @@
         }
       }
     },
-    "Check %@’s network cable, and restart the router." : {},
+    "Check %@’s network cable, and restart the router." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のネットワークケーブルを確認し、ルーターを再起動してください。"
+          }
+        }
+      }
+    },
     "Check Now" : {
       "localizations" : {
         "ja" : {
@@ -1692,9 +2562,36 @@
         }
       }
     },
-    "Checking" : {},
-    "Checking %@ with GitHub again…" : {},
-    "Checking %@…" : {},
+    "Checking" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "確認中"
+          }
+        }
+      }
+    },
+    "Checking %@ with GitHub again…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@をGitHubでもう一度確認中…"
+          }
+        }
+      }
+    },
+    "Checking %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@を確認中…"
+          }
+        }
+      }
+    },
     "Checking…" : {
       "localizations" : {
         "ja" : {
@@ -1722,6 +2619,12 @@
             "state" : "new",
             "value" : "Choose 60 fps: %1$@ shows %2$lld of the %3$lld frames a second that arrive."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "60 fpsを選んでください：%1$@が表示できているのは、届いている毎秒%3$lldフレームのうち%2$lldフレームです。"
+          }
         }
       }
     },
@@ -1741,6 +2644,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Choose a lower Quality: %1$lld of %2$lld frames a second arrive."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "品質を下げてください：届いているのは毎秒%2$lldフレームのうち%1$lldフレームです。"
           }
         }
       }
@@ -1825,10 +2734,46 @@
         }
       }
     },
-    "Color" : {},
-    "Connecting goes straight to the Virtual Desktop instead of %@’s main screen. If it can’t be made, the main screen shows." : {},
-    "Connection Test" : {},
-    "Contributors" : {},
+    "Color" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "カラー"
+          }
+        }
+      }
+    },
+    "Connecting goes straight to the Virtual Desktop instead of %@’s main screen. If it can’t be made, the main screen shows." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続すると、%@のメインの画面ではなく仮想デスクトップが直接表示されます。仮想デスクトップを作れない場合は、メインの画面が表示されます。"
+          }
+        }
+      }
+    },
+    "Connection Test" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続テスト"
+          }
+        }
+      }
+    },
+    "Contributors" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "コントリビュータ"
+          }
+        }
+      }
+    },
     "Copied" : {
       "localizations" : {
         "ja" : {
@@ -1839,7 +2784,16 @@
         }
       }
     },
-    "Copies every figure as text for a bug report, without names or addresses." : {},
+    "Copies every figure as text for a bug report, without names or addresses." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "すべての数値を、バグ報告用のテキストとしてコピーします。名前やアドレスは含まれません。"
+          }
+        }
+      }
+    },
     "Copies the command, to paste into Terminal" : {
       "localizations" : {
         "ja" : {
@@ -1860,7 +2814,16 @@
         }
       }
     },
-    "Copy Results" : {},
+    "Copy Results" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "結果をコピー"
+          }
+        }
+      }
+    },
     "Copy the %@ address" : {
       "localizations" : {
         "ja" : {
@@ -1981,8 +2944,26 @@
         }
       }
     },
-    "Couldn’t install Sill Camera: %@." : {},
-    "Couldn’t remove Sill Camera: %@." : {},
+    "Couldn’t install Sill Camera: %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraをインストールできませんでした：%@。"
+          }
+        }
+      }
+    },
+    "Couldn’t remove Sill Camera: %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraを削除できませんでした：%@。"
+          }
+        }
+      }
+    },
     "Couldn’t send the image you copied: it couldn’t be read." : {
       "localizations" : {
         "ja" : {
@@ -2019,7 +3000,16 @@
         }
       }
     },
-    "Creator and maintainer of Sill" : {},
+    "Creator and maintainer of Sill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillの作者・メンテナ"
+          }
+        }
+      }
+    },
     "Custom — %@ Mbps" : {
       "localizations" : {
         "ja" : {
@@ -2110,7 +3100,16 @@
         }
       }
     },
-    "Devices Can’t Finish Connecting" : {},
+    "Devices Can’t Finish Connecting" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスが接続を完了できません"
+          }
+        }
+      }
+    },
     "Devices can connect but can’t see any windows." : {
       "localizations" : {
         "ja" : {
@@ -2161,7 +3160,16 @@
         }
       }
     },
-    "Didn’t start" : {},
+    "Didn’t start" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "起動しませんでした"
+          }
+        }
+      }
+    },
     "Direct" : {
       "localizations" : {
         "ja" : {
@@ -2172,7 +3180,16 @@
         }
       }
     },
-    "Direct Wireless" : {},
+    "Direct Wireless" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ダイレクトワイヤレス"
+          }
+        }
+      }
+    },
     "Direct Wireless Connection" : {
       "localizations" : {
         "ja" : {
@@ -2183,7 +3200,16 @@
         }
       }
     },
-    "Direct Wireless Connection Isn’t Used" : {},
+    "Direct Wireless Connection Isn’t Used" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ダイレクトワイヤレス接続は使われていません"
+          }
+        }
+      }
+    },
     "Direct wireless connection" : {
       "localizations" : {
         "ja" : {
@@ -2243,6 +3269,12 @@
             "state" : "new",
             "value" : "Display %1$lld, %2$@, %3$lld of %4$lld"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ディスプレイ%1$lld、%2$@、%3$lld/%4$lld"
+          }
         }
       }
     },
@@ -2252,6 +3284,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Display %1$lld, %2$lld of %3$lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ディスプレイ%1$lld、%2$lld/%3$lld"
           }
         }
       }
@@ -2276,9 +3314,36 @@
         }
       }
     },
-    "Downloading" : {},
-    "Downloading %@…" : {},
-    "Downloading, %lld%%" : {},
+    "Downloading" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ダウンロード中"
+          }
+        }
+      }
+    },
+    "Downloading %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@をダウンロード中…"
+          }
+        }
+      }
+    },
+    "Downloading, %lld%%" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ダウンロード中、%lld%%"
+          }
+        }
+      }
+    },
     "Downloads › Sill" : {
       "localizations" : {
         "ja" : {
@@ -2329,7 +3394,16 @@
         }
       }
     },
-    "Ethernet" : {},
+    "Ethernet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ethernet"
+          }
+        }
+      }
+    },
     "Every frame came, though %@ can use %lld Mbps, and %@ get through." : {
       "localizations" : {
         "en" : {
@@ -2337,12 +3411,45 @@
             "state" : "new",
             "value" : "Every frame came, though %1$@ can use %2$lld Mbps, and %3$@ get through."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "すべてのフレームが届きましたが、%1$@は%2$lld Mbpsまで使うことがあり、届くのは%3$@ Mbpsです。"
+          }
         }
       }
     },
-    "Every number, for nerds" : {},
-    "Exit Full Screen" : {},
-    "Exit full screen" : {},
+    "Every number, for nerds" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "すべての数値（詳しく知りたい人向け）"
+          }
+        }
+      }
+    },
+    "Exit Full Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フルスクリーンを解除"
+          }
+        }
+      }
+    },
+    "Exit full screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フルスクリーンを解除"
+          }
+        }
+      }
+    },
     "Extreme" : {
       "localizations" : {
         "ja" : {
@@ -2353,7 +3460,16 @@
         }
       }
     },
-    "Fair" : {},
+    "Fair" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "普通"
+          }
+        }
+      }
+    },
     "Files go only between paired devices." : {
       "localizations" : {
         "ja" : {
@@ -2364,10 +3480,46 @@
         }
       }
     },
-    "Files › Sill › Sill Folder syncs with %@ while connected." : {},
-    "Fill the Desktop" : {},
-    "Fill the Picture" : {},
-    "Fill the picture" : {},
+    "Files › Sill › Sill Folder syncs with %@ while connected." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続中、「ファイル › Sill › Sill Folder」が%@と同期されます。"
+          }
+        }
+      }
+    },
+    "Fill the Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デスクトップいっぱいに表示"
+          }
+        }
+      }
+    },
+    "Fill the Picture" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "映像いっぱいに表示"
+          }
+        }
+      }
+    },
+    "Fill the picture" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "映像いっぱいに表示"
+          }
+        }
+      }
+    },
     "Find" : {
       "localizations" : {
         "ja" : {
@@ -2418,7 +3570,16 @@
         }
       }
     },
-    "For a Mac you can’t see: in Terminal or over SSH, run Sill ‑‑pair‑code (in Sill.app’s Contents/MacOS folder) and type this Mac’s password; the pairing code shows there. The pairing window opens on this Mac’s screen too." : {},
+    "For a Mac you can’t see: in Terminal or over SSH, run Sill ‑‑pair‑code (in Sill.app’s Contents/MacOS folder) and type this Mac’s password; the pairing code shows there. The pairing window opens on this Mac’s screen too." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "画面を見られないMac向け：ターミナルまたはSSH経由でSill ‑‑pair‑code（Sill.appのContents/MacOSフォルダ内）を実行し、このMacのパスワードを入力すると、ペアリングコードがそこに表示されます。ペアリングウインドウはこのMacの画面にも開きます。"
+          }
+        }
+      }
+    },
     "For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen." : {
       "localizations" : {
         "ja" : {
@@ -2505,7 +3666,16 @@
         }
       }
     },
-    "Game Controllers" : {},
+    "Game Controllers" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ゲームコントローラ"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "ja" : {
@@ -2516,7 +3686,16 @@
         }
       }
     },
-    "Getting %@ from GitHub…" : {},
+    "Getting %@ from GitHub…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "GitHubから%@を取得中…"
+          }
+        }
+      }
+    },
     "GitHub answered with an error (HTTP %@)" : {
       "localizations" : {
         "ja" : {
@@ -2527,7 +3706,16 @@
         }
       }
     },
-    "GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent." : {},
+    "GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "GitHubにはこのMacのIPアドレスとSillのバージョンが伝わりますが、それ以外は送信されません。"
+          }
+        }
+      }
+    },
     "GitHub sent the download somewhere Sill doesn’t download from" : {
       "localizations" : {
         "ja" : {
@@ -2598,14 +3786,86 @@
         }
       }
     },
-    "Glass Phone" : {},
-    "Goes back from the full-screen app to the desktop." : {},
-    "Good" : {},
-    "HDR at %lld fps, Standard Resolution" : {},
-    "HDR at 60 fps" : {},
-    "HDR can’t keep up at %lld fps" : {},
-    "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of %@ that’s HDR, with its windows. SDR is the standard picture." : {},
-    "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture." : {},
+    "Glass Phone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Glass Phone"
+          }
+        }
+      }
+    },
+    "Goes back from the full-screen app to the desktop." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フルスクリーンのAppからデスクトップに戻ります。"
+          }
+        }
+      }
+    },
+    "Good" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "良好"
+          }
+        }
+      }
+    },
+    "HDR at %lld fps, Standard Resolution" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR、%lld fps、標準解像度"
+          }
+        }
+      }
+    },
+    "HDR at 60 fps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR、60 fps"
+          }
+        }
+      }
+    },
+    "HDR can’t keep up at %lld fps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDRは%lld fpsに追いつけません"
+          }
+        }
+      }
+    },
+    "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of %@ that’s HDR, with its windows. SDR is the standard picture." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDRでは、HDRのビデオ、写真、ゲームのハイライトがより明るく表示されます。仮想デスクトップと、%@のHDR対応の画面（そのウインドウも含む）で使えます。SDRは標準の映像です。"
+          }
+        }
+      }
+    },
+    "HDR shows brighter highlights in HDR videos, photos and games. It works on the Virtual Desktop and on any screen of this Mac that’s HDR, with its windows. It needs an iPhone or iPad with an HDR screen; while one without is connected, every device gets SDR, the standard picture." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDRでは、HDRのビデオ、写真、ゲームのハイライトがより明るく表示されます。仮想デスクトップと、このMacのHDR対応の画面（そのウインドウも含む）で使えます。HDR画面を搭載したiPhoneまたはiPadが必要です。HDR非対応のデバイスが接続しているあいだは、すべてのデバイスがSDR（標準の映像）になります。"
+          }
+        }
+      }
+    },
     "Hardware Encoder Busy" : {
       "localizations" : {
         "ja" : {
@@ -2636,7 +3896,16 @@
         }
       }
     },
-    "Hidden from screen sharing." : {},
+    "Hidden from screen sharing." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "画面共有には表示されません。"
+          }
+        }
+      }
+    },
     "Hide the pointer too" : {
       "localizations" : {
         "ja" : {
@@ -2647,7 +3916,16 @@
         }
       }
     },
-    "Hide this notice" : {},
+    "Hide this notice" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このお知らせを隠す"
+          }
+        }
+      }
+    },
     "High" : {
       "localizations" : {
         "ja" : {
@@ -2658,7 +3936,16 @@
         }
       }
     },
-    "Houseplant" : {},
+    "Houseplant" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Houseplant"
+          }
+        }
+      }
+    },
     "How well %@ and %@ connect" : {
       "localizations" : {
         "en" : {
@@ -2666,11 +3953,35 @@
             "state" : "new",
             "value" : "How well %1$@ and %2$@ connect"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@と%2$@の接続状態"
+          }
         }
       }
     },
-    "Hz" : {},
-    "IPv6" : {},
+    "Hz" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hz"
+          }
+        }
+      }
+    },
+    "IPv6" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "IPv6"
+          }
+        }
+      }
+    },
     "If this folder is on an external drive, Sill can’t save files there. Allow Removable Volumes in Settings › Permissions." : {
       "localizations" : {
         "ja" : {
@@ -2721,7 +4032,16 @@
         }
       }
     },
-    "In %@" : {},
+    "In %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "保存先：%@"
+          }
+        }
+      }
+    },
     "In Sill on your iPhone or iPad, tap this Mac, or tap Add a Mac… when you’re away, then point it at this code." : {
       "localizations" : {
         "ja" : {
@@ -2732,14 +4052,38 @@
         }
       }
     },
-    "In Use" : {},
-    "In sync with %@." : {},
+    "In Use" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "使用中"
+          }
+        }
+      }
+    },
+    "In sync with %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@と同期済みです。"
+          }
+        }
+      }
+    },
     "In use by %@, with %@’s camera." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "In use by %1$@, with %2$@’s camera."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@が使用中（%2$@のカメラ）。"
           }
         }
       }
@@ -2754,7 +4098,16 @@
         }
       }
     },
-    "Include This %@’s Changes" : {},
+    "Include This %@’s Changes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@での変更も含める"
+          }
+        }
+      }
+    },
     "Include images" : {
       "localizations" : {
         "ja" : {
@@ -2765,17 +4118,116 @@
         }
       }
     },
-    "Install Now" : {},
-    "Install Sill Microphone…" : {},
-    "Install and Disconnect" : {},
-    "Installed" : {},
-    "Installing" : {},
-    "Installing %@…" : {},
-    "Installing Sill Camera…" : {},
-    "Installing it restarts Sill and disconnects %@." : {},
-    "Installing…" : {},
-    "Installs by itself while no device is connected" : {},
-    "Install…" : {},
+    "Install Now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "今すぐインストール"
+          }
+        }
+      }
+    },
+    "Install Sill Microphone…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneをインストール…"
+          }
+        }
+      }
+    },
+    "Install and Disconnect" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "インストールして接続を解除"
+          }
+        }
+      }
+    },
+    "Installed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "インストール済み"
+          }
+        }
+      }
+    },
+    "Installing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "インストール中"
+          }
+        }
+      }
+    },
+    "Installing %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@をインストール中…"
+          }
+        }
+      }
+    },
+    "Installing Sill Camera…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraをインストール中…"
+          }
+        }
+      }
+    },
+    "Installing it restarts Sill and disconnects %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "インストールするとSillが再起動し、%@の接続が切れます。"
+          }
+        }
+      }
+    },
+    "Installing…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "インストール中…"
+          }
+        }
+      }
+    },
+    "Installs by itself while no device is connected" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスが接続されていないときに自動でインストール"
+          }
+        }
+      }
+    },
+    "Install…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "インストール…"
+          }
+        }
+      }
+    },
     "Internet" : {
       "localizations" : {
         "ja" : {
@@ -2786,8 +4238,26 @@
         }
       }
     },
-    "It changes the next time one connects." : {},
-    "It didn’t arrive whole." : {},
+    "It changes the next time one connects." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "次にデバイスが接続したときに切り替わります。"
+          }
+        }
+      }
+    },
+    "It didn’t arrive whole." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "完全には届きませんでした。"
+          }
+        }
+      }
+    },
     "It paired by itself over the USB cable, and can connect over Wi‑Fi and nearby from now on too." : {
       "localizations" : {
         "ja" : {
@@ -2798,9 +4268,36 @@
         }
       }
     },
-    "It ran too briefly to judge." : {},
-    "It stopped moving." : {},
-    "It stopped." : {},
+    "It ran too briefly to judge." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "短すぎて判定できませんでした。"
+          }
+        }
+      }
+    },
+    "It stopped moving." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "転送が進まなくなりました。"
+          }
+        }
+      }
+    },
+    "It stopped." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "止まりました。"
+          }
+        }
+      }
+    },
     "It tried to connect with an older Sill." : {
       "localizations" : {
         "ja" : {
@@ -2811,7 +4308,16 @@
         }
       }
     },
-    "Its link, its way to the router and the internet" : {},
+    "Its link, its way to the router and the internet" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacの接続、ルーターまでの経路、インターネット"
+          }
+        }
+      }
+    },
     "Its size: %@ × %@ at %@ Hz." : {
       "localizations" : {
         "en" : {
@@ -2854,8 +4360,26 @@
         }
       }
     },
-    "It’s allowed but didn’t start. Click ⓘ beside Camera Extensions, then turn Sill Camera off and on again." : {},
-    "Keep On" : {},
+    "It’s allowed but didn’t start. Click ⓘ beside Camera Extensions, then turn Sill Camera off and on again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "許可されていますが、起動しませんでした。「カメラ機能拡張」の横のⓘをクリックし、Sill Cameraをオフにしてからもう一度オンにしてください。"
+          }
+        }
+      }
+    },
+    "Keep On" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "オンのままにする"
+          }
+        }
+      }
+    },
     "Keep it after no device shows it" : {
       "localizations" : {
         "ja" : {
@@ -2866,8 +4390,26 @@
         }
       }
     },
-    "Keeps Files › Sill › Sill Folder the same as the Sill Folder on %@ while connected." : {},
-    "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept." : {},
+    "Keeps Files › Sill › Sill Folder the same as the Sill Folder on %@ while connected." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続中、「ファイル › Sill › Sill Folder」を%@のSill Folderと同じ状態に保ちます。"
+          }
+        }
+      }
+    },
+    "Keeps the Sill Folder in your home folder the same on this Mac and on each iPhone or iPad that turns on Sync the Sill Folder, while it’s connected. What’s deleted or replaced on one side goes to the Trash on the Mac, or to Removed from Sill Folder on the device. When both sides changed a file, both copies are kept." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ホームフォルダにあるSill Folderの内容を、このMacと、「Sill Folderを同期」をオンにした各iPhoneやiPadとのあいだで、接続中に同じ状態に保ちます。一方で削除または置き換えられたものは、Macではゴミ箱に、デバイスでは「Removed from Sill Folder」に入ります。両方で同じファイルを変更した場合は、両方のコピーが残ります。"
+          }
+        }
+      }
+    },
     "Kept both versions of %lld files in %@." : {
       "localizations" : {
         "en" : {
@@ -2875,10 +4417,25 @@
             "state" : "new",
             "value" : "Kept both versions of %1$lld files in %2$@."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@にある%1$lld個のファイルは、両方のバージョンを残しました。"
+          }
         }
       }
     },
-    "Laptop Fold" : {},
+    "Laptop Fold" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Laptop Fold"
+          }
+        }
+      }
+    },
     "Last checked %@." : {
       "localizations" : {
         "ja" : {
@@ -2919,9 +4476,36 @@
         }
       }
     },
-    "Let %@ cool down." : {},
-    "Let Sill through the firewall in System Settings on %@, under Network." : {},
-    "Let devices unlock this Mac" : {},
+    "Let %@ cool down." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@の温度が下がるまで待ってください。"
+          }
+        }
+      }
+    },
+    "Let Sill through the firewall in System Settings on %@, under Network." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のシステム設定の「ネットワーク」で、Sillがファイアウォールを通過できるようにしてください。"
+          }
+        }
+      }
+    },
+    "Let devices unlock this Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスからこのMacのロックを解除"
+          }
+        }
+      }
+    },
     "Lets Sill capture the windows you pick on your iPhone or iPad, and their sound when Send Audio is on. Nothing is recorded or saved; frames and sound go straight to your devices." : {
       "localizations" : {
         "ja" : {
@@ -2932,7 +4516,16 @@
         }
       }
     },
-    "Lets Sill pass your iPhone’s or iPad’s camera to Sill Camera. Sill never uses this Mac’s own camera. macOS asks the first time an app uses Sill Camera." : {},
+    "Lets Sill pass your iPhone’s or iPad’s camera to Sill Camera. Sill never uses this Mac’s own camera. macOS asks the first time an app uses Sill Camera." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "SillがiPhoneやiPadのカメラをSill Cameraに渡せるようにします。SillがこのMac自体のカメラを使うことはありません。AppがSill Cameraを初めて使うときにmacOSが確認します。"
+          }
+        }
+      }
+    },
     "Lets Sill show the apps on your external drives on your iPhone or iPad, and save files from devices to a folder on one. macOS asks the first time Sill needs it." : {
       "localizations" : {
         "ja" : {
@@ -2953,8 +4546,26 @@
         }
       }
     },
-    "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming." : {},
-    "Lets games on this Mac see a controller connected to your iPhone or iPad. It needs Apple’s approval, which comes built into Sill; there is nothing to turn on here." : {},
+    "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "FaceTimeやZoomなど、このMacのAppがiPhoneやiPadのカメラを使えるようにします。「ストリーミング」で「iPhoneとiPadのカメラを使用」をオンにすると、macOSが承認を求めます。"
+          }
+        }
+      }
+    },
+    "Lets games on this Mac see a controller connected to your iPhone or iPad. It needs Apple’s approval, which comes built into Sill; there is nothing to turn on here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPadにつないだコントローラを、このMacのゲームから使えるようにします。Appleの承認が必要ですが、承認はSillに組み込まれるもので、ここでオンにするものはありません。"
+          }
+        }
+      }
+    },
     "Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive." : {
       "localizations" : {
         "ja" : {
@@ -2965,7 +4576,16 @@
         }
       }
     },
-    "Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi‑Fi network, the way AirDrop does. It rests while a device is connected another way, so it doesn’t slow your stream; no other device can connect directly until that one leaves. While no device is connected, this Mac’s Wi‑Fi pauses for a moment about twice a second. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off." : {},
+    "Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi‑Fi network, the way AirDrop does. It rests while a device is connected another way, so it doesn’t slow your stream; no other device can connect directly until that one leaves. While no device is connected, this Mac’s Wi‑Fi pauses for a moment about twice a second. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPadがこのMacの近くにあるとき、AirDropと同じように、共通のWi‑Fiネットワークがなくても接続できるようにします。デバイスが別の方法で接続しているあいだは休止するため、ストリーミングは遅くなりません。そのデバイスが離れるまで、ほかのデバイスは直接接続できません。デバイスが接続していないあいだ、このMacのWi‑Fiは1秒に2回ほど一瞬停止します。近くでSillを使っている人なら誰でもこのMacを見つけられますが、「ペアリングを必須にする」がオフでない限り、接続できるのはペアリングしたデバイスだけです。"
+          }
+        }
+      }
+    },
     "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back." : {
       "localizations" : {
         "ja" : {
@@ -2976,7 +4596,16 @@
         }
       }
     },
-    "Lifted" : {},
+    "Lifted" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lifted"
+          }
+        }
+      }
+    },
     "Local Network" : {
       "localizations" : {
         "ja" : {
@@ -3027,8 +4656,26 @@
         }
       }
     },
-    "Mac" : {},
-    "Mac in Hand" : {},
+    "Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
+    "Mac in Hand" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac in Hand"
+          }
+        }
+      }
+    },
     "Make a display when this Mac has no screen" : {
       "localizations" : {
         "ja" : {
@@ -3039,9 +4686,36 @@
         }
       }
     },
-    "Match the menu bar icon to your iPhone or iPad" : {},
-    "Menu bar icon" : {},
-    "Microphone" : {},
+    "Match the menu bar icon to your iPhone or iPad" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "メニューバーのアイコンをiPhoneやiPadに合わせる"
+          }
+        }
+      }
+    },
+    "Menu bar icon" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "メニューバーのアイコン"
+          }
+        }
+      }
+    },
+    "Microphone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "マイク"
+          }
+        }
+      }
+    },
     "Minimize" : {
       "localizations" : {
         "ja" : {
@@ -3062,7 +4736,16 @@
         }
       }
     },
-    "Minimized" : {},
+    "Minimized" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "しまい済み"
+          }
+        }
+      }
+    },
     "Move %@ closer to %@." : {
       "localizations" : {
         "en" : {
@@ -3070,12 +4753,45 @@
             "state" : "new",
             "value" : "Move %1$@ closer to %2$@."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@を%2$@に近づけてください。"
+          }
         }
       }
     },
-    "Move %@ closer to the router." : {},
-    "Move Sill to the Applications folder, open it from there, and turn this on again." : {},
-    "Move to where %@ has a better signal." : {},
+    "Move %@ closer to the router." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@をルーターに近づけてください。"
+          }
+        }
+      }
+    },
+    "Move Sill to the Applications folder, open it from there, and turn this on again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillをアプリケーションフォルダに移動し、そこから開いてから、もう一度これをオンにしてください。"
+          }
+        }
+      }
+    },
+    "Move to where %@ has a better signal." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@の電波が良い場所に移動してください。"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "ja" : {
@@ -3126,7 +4842,16 @@
         }
       }
     },
-    "Needs a newer Sill for Mac on %@." : {},
+    "Needs a newer Sill for Mac on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@に、より新しいMac用Sillが必要です。"
+          }
+        }
+      }
+    },
     "Needs attention" : {
       "localizations" : {
         "ja" : {
@@ -3137,7 +4862,16 @@
         }
       }
     },
-    "Neither is online, %@ and macOS say." : {},
+    "Neither is online, %@ and macOS say." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@とmacOSによると、どちらもオンラインではありません。"
+          }
+        }
+      }
+    },
     "New Code" : {
       "localizations" : {
         "ja" : {
@@ -3148,7 +4882,16 @@
         }
       }
     },
-    "Nightly builds are built and signed by GitHub from Sill’s newest code; nobody looks at them first. They are less tested than releases and may break. Sill tells you when one is out, and Update Now installs it; a nightly never installs by itself, even with Automatically update Sill on. Turning this off doesn’t go back to the last release: Sill keeps the nightly you have until a release that is at least as new." : {},
+    "Nightly builds are built and signed by GitHub from Sill’s newest code; nobody looks at them first. They are less tested than releases and may break. Sill tells you when one is out, and Update Now installs it; a nightly never installs by itself, even with Automatically update Sill on. Turning this off doesn’t go back to the last release: Sill keeps the nightly you have until a release that is at least as new." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ナイトリービルドは、Sillの最新のコードからGitHubがビルドして署名したもので、事前に誰も確認していません。正式リリースほどテストされておらず、不具合が起きることがあります。新しいものが出るとSillが知らせ、「今すぐアップデート」でインストールできます。「Sillを自動的にアップデート」がオンでも、ナイトリービルドが自動でインストールされることはありません。これをオフにしても直前の正式リリースには戻りません：同じかそれより新しい正式リリースが出るまで、Sillは今のナイトリービルドを使い続けます。"
+          }
+        }
+      }
+    },
     "No VPN is running on this Mac. Install one such as Tailscale on this Mac and on your iPhone or iPad, or allow connections from the internet below." : {
       "localizations" : {
         "ja" : {
@@ -3159,9 +4902,36 @@
         }
       }
     },
-    "No answer came." : {},
-    "No device connected that way in the last two weeks" : {},
-    "No device connected this way in the last two weeks. If you don’t need it, turn it off: this Mac’s Wi‑Fi then stays at full speed. You can turn it on again here." : {},
+    "No answer came." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "応答がありませんでした。"
+          }
+        }
+      }
+    },
+    "No device connected that way in the last two weeks" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この2週間、その方法で接続したデバイスはありません"
+          }
+        }
+      }
+    },
+    "No device connected this way in the last two weeks. If you don’t need it, turn it off: this Mac’s Wi‑Fi then stays at full speed. You can turn it on again here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この2週間、この方法で接続したデバイスはありません。不要ならオフにしてください：このMacのWi‑Fiが常に最大の速度で使えます。ここでいつでもオンに戻せます。"
+          }
+        }
+      }
+    },
     "No display is on. The desktop streams again when one is." : {
       "localizations" : {
         "ja" : {
@@ -3182,7 +4952,16 @@
         }
       }
     },
-    "No files were chosen." : {},
+    "No files were chosen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ファイルが選ばれませんでした。"
+          }
+        }
+      }
+    },
     "No paired devices yet." : {
       "localizations" : {
         "ja" : {
@@ -3193,7 +4972,16 @@
         }
       }
     },
-    "No shared network needed; can slow this Mac’s Wi‑Fi" : {},
+    "No shared network needed; can slow this Mac’s Wi‑Fi" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "共通のネットワークは不要。このMacのWi‑Fiが遅くなることがあります"
+          }
+        }
+      }
+    },
     "Nobody answered on %@." : {
       "localizations" : {
         "ja" : {
@@ -3204,13 +4992,28 @@
         }
       }
     },
-    "Nobody chose files for %lld minutes." : {},
+    "Nobody chose files for %lld minutes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld分間ファイルが選ばれませんでした。"
+          }
+        }
+      }
+    },
     "Nobody chose files on %@ for %lld minutes, so it stopped asking." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Nobody chose files on %1$@ for %2$lld minutes, so it stopped asking."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@で%2$lld分間ファイルが選ばれなかったため、要求をやめました。"
           }
         }
       }
@@ -3255,7 +5058,16 @@
         }
       }
     },
-    "Not allowed on this Mac" : {},
+    "Not allowed on this Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacでは許可されていません"
+          }
+        }
+      }
+    },
     "Not asked yet" : {
       "localizations" : {
         "ja" : {
@@ -3312,9 +5124,36 @@
         }
       }
     },
-    "Not in this version" : {},
-    "Not installed" : {},
-    "Not known" : {},
+    "Not in this version" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このバージョンにはありません"
+          }
+        }
+      }
+    },
+    "Not installed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "未インストール"
+          }
+        }
+      }
+    },
+    "Not known" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不明"
+          }
+        }
+      }
+    },
     "Not visible (the listener failed)" : {
       "localizations" : {
         "ja" : {
@@ -3345,7 +5184,16 @@
         }
       }
     },
-    "Nothing Tested" : {},
+    "Nothing Tested" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テスト結果なし"
+          }
+        }
+      }
+    },
     "Nothing is getting through" : {
       "localizations" : {
         "ja" : {
@@ -3356,10 +5204,46 @@
         }
       }
     },
-    "Nothing is streaming, so there was no picture to test." : {},
-    "Nothing is streaming." : {},
-    "Nothing to change on this Mac." : {},
-    "Nothing to change." : {},
+    "Nothing is streaming, so there was no picture to test." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "何もストリーミングしていないため、テストする映像がありませんでした。"
+          }
+        }
+      }
+    },
+    "Nothing is streaming." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "何もストリーミングしていません。"
+          }
+        }
+      }
+    },
+    "Nothing to change on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacで変更することはありません。"
+          }
+        }
+      }
+    },
+    "Nothing to change." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "変更することはありません。"
+          }
+        }
+      }
+    },
     "Nothing you copy goes between this %@ and %@ while this is off." : {
       "localizations" : {
         "en" : {
@@ -3376,7 +5260,16 @@
         }
       }
     },
-    "OK" : {},
+    "OK" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "OK"
+          }
+        }
+      }
+    },
     "Off" : {
       "localizations" : {
         "ja" : {
@@ -3397,7 +5290,16 @@
         }
       }
     },
-    "On" : {},
+    "On" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "オン"
+          }
+        }
+      }
+    },
     "On %@: %@ × %@, %@ Hz" : {
       "localizations" : {
         "en" : {
@@ -3444,8 +5346,26 @@
         }
       }
     },
-    "On. %@ hears this microphone." : {},
-    "Once a day, Sill asks GitHub whether a newer version is out." : {},
+    "On. %@ hears this microphone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "オン。%@にこのマイクの音が届いています。"
+          }
+        }
+      }
+    },
+    "Once a day, Sill asks GitHub whether a newer version is out." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは1日に1回、新しいバージョンが出ているかGitHubに問い合わせます。"
+          }
+        }
+      }
+    },
     "Once a day, Sill asks GitHub whether a newer version is out. GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent. Sill never downloads or installs anything by itself: a new version opens its page on GitHub, where you download it." : {
       "localizations" : {
         "ja" : {
@@ -3456,13 +5376,28 @@
         }
       }
     },
-    "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out." : {},
+    "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは1日に1回、ナイトリービルドがオンのときはSillを開くたびにも、新しいバージョンが出ているかGitHubに問い合わせます。"
+          }
+        }
+      }
+    },
     "Only %lld of %lld frames a second %@." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Only %1$lld of %2$lld frames a second %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "毎秒%2$lldフレームのうち、%3$@のは%1$lldフレームだけです。"
           }
         }
       }
@@ -3587,7 +5522,16 @@
         }
       }
     },
-    "Open Sound Settings…" : {},
+    "Open Sound Settings…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "サウンド設定を開く…"
+          }
+        }
+      }
+    },
     "Open System Settings…" : {
       "localizations" : {
         "ja" : {
@@ -3598,7 +5542,16 @@
         }
       }
     },
-    "Original" : {},
+    "Original" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Original"
+          }
+        }
+      }
+    },
     "Other Folder…" : {
       "localizations" : {
         "ja" : {
@@ -3609,7 +5562,16 @@
         }
       }
     },
-    "Pair from the terminal" : {},
+    "Pair from the terminal" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ターミナルからペアリング"
+          }
+        }
+      }
+    },
     "Pair iPhone or iPad" : {
       "localizations" : {
         "ja" : {
@@ -3637,6 +5599,12 @@
             "state" : "new",
             "value" : "Pair this %1$@ with %2$@ to get what you copy there. To paste on %3$@, copy text here and tap Paste."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@でコピーした内容を受け取るには、この%1$@を%2$@とペアリングしてください。%3$@でペーストするには、ここでテキストをコピーして「ペースト」をタップしてください。"
+          }
         }
       }
     },
@@ -3647,10 +5615,25 @@
             "state" : "new",
             "value" : "Pair this %1$@ with %2$@ to use its microphone there."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "そちらでマイクを使うには、この%1$@を%2$@とペアリングしてください。"
+          }
         }
       }
     },
-    "Pair with %@ to sync the folder." : {},
+    "Pair with %@ to sync the folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フォルダを同期するには、%@とペアリングしてください。"
+          }
+        }
+      }
+    },
     "Paired %@" : {
       "localizations" : {
         "ja" : {
@@ -3879,7 +5862,16 @@
         }
       }
     },
-    "Paused during the call on this %@." : {},
+    "Paused during the call on this %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@での通話中は一時停止します。"
+          }
+        }
+      }
+    },
     "Per 60 fps; a 120 fps stream gets twice as much" : {
       "localizations" : {
         "ja" : {
@@ -3920,9 +5912,36 @@
         }
       }
     },
-    "Player %@." : {},
-    "Players %@." : {},
-    "Plug %@ into the router with a cable, or move it closer." : {},
+    "Player %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "プレイヤー%@。"
+          }
+        }
+      }
+    },
+    "Players %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "プレイヤー%@。"
+          }
+        }
+      }
+    },
+    "Plug %@ into the router with a cable, or move it closer." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@をケーブルでルーターにつなぐか、ルーターに近づけてください。"
+          }
+        }
+      }
+    },
     "Plugged in, it pairs again by itself when it asks. Unplug it to keep it out." : {
       "localizations" : {
         "ja" : {
@@ -3933,7 +5952,16 @@
         }
       }
     },
-    "Point and Touch" : {},
+    "Point and Touch" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Point and Touch"
+          }
+        }
+      }
+    },
     "Point it at this code, or tap Enter Code Instead and type the code." : {
       "localizations" : {
         "ja" : {
@@ -3944,7 +5972,16 @@
         }
       }
     },
-    "Poor" : {},
+    "Poor" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不良"
+          }
+        }
+      }
+    },
     "Port" : {
       "localizations" : {
         "ja" : {
@@ -4005,8 +6042,26 @@
         }
       }
     },
-    "Press any key or click to bring it back now." : {},
-    "Press any key or click to lock it." : {},
+    "Press any key or click to bring it back now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "いずれかのキーを押すかクリックすると、すぐに戻ります。"
+          }
+        }
+      }
+    },
+    "Press any key or click to lock it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "いずれかのキーを押すかクリックするとロックされます。"
+          }
+        }
+      }
+    },
     "Prioritize encoding speed" : {
       "localizations" : {
         "ja" : {
@@ -4047,15 +6102,48 @@
         }
       }
     },
-    "RTT %@" : {},
-    "Ready. Apps on this Mac can choose “Sill Camera”." : {},
-    "Ready: %@ hears this microphone once an app there uses Sill Microphone." : {},
+    "RTT %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "RTT %@"
+          }
+        }
+      }
+    },
+    "Ready. Apps on this Mac can choose “Sill Camera”." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "準備完了。このMacのAppで「Sill Camera」を選べます。"
+          }
+        }
+      }
+    },
+    "Ready: %@ hears this microphone once an app there uses Sill Microphone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "準備完了：%@のAppがSill Microphoneを使い始めると、このマイクの音が届きます。"
+          }
+        }
+      }
+    },
     "Received %@ from %@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Received %1$@ from %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@から%1$@を受信しました"
           }
         }
       }
@@ -4226,8 +6314,26 @@
         }
       }
     },
-    "Remove Sill Camera…" : {},
-    "Remove Sill Microphone…" : {},
+    "Remove Sill Camera…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraを削除…"
+          }
+        }
+      }
+    },
+    "Remove Sill Microphone…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneを削除…"
+          }
+        }
+      }
+    },
     "Remove the part after %: it only works on this network." : {
       "localizations" : {
         "ja" : {
@@ -4238,8 +6344,26 @@
         }
       }
     },
-    "Removing Sill Camera…" : {},
-    "Removing…" : {},
+    "Removing Sill Camera…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraを削除中…"
+          }
+        }
+      }
+    },
+    "Removing…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "削除中…"
+          }
+        }
+      }
+    },
     "Rename" : {
       "localizations" : {
         "ja" : {
@@ -4250,7 +6374,16 @@
         }
       }
     },
-    "Rename…" : {},
+    "Rename…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "名称変更…"
+          }
+        }
+      }
+    },
     "Require pairing" : {
       "localizations" : {
         "ja" : {
@@ -4271,15 +6404,96 @@
         }
       }
     },
-    "Restart Sound…" : {},
-    "Restart the router, and look at the internet connection of %@." : {},
-    "Restart the router. If that doesn’t help, use the USB cable." : {},
-    "Restart this Mac to finish" : {},
-    "Restart this Mac to finish installing Sill Camera." : {},
-    "Restarting" : {},
-    "Restarting Sill…" : {},
-    "Resting while a device is connected another way" : {},
-    "Retina" : {},
+    "Restart Sound…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "サウンドを再起動…"
+          }
+        }
+      }
+    },
+    "Restart the router, and look at the internet connection of %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ルーターを再起動し、%@のインターネット接続を確認してください。"
+          }
+        }
+      }
+    },
+    "Restart the router. If that doesn’t help, use the USB cable." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ルーターを再起動してください。それでも改善しない場合は、USBケーブルを使ってください。"
+          }
+        }
+      }
+    },
+    "Restart this Mac to finish" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "完了するにはこのMacを再起動"
+          }
+        }
+      }
+    },
+    "Restart this Mac to finish installing Sill Camera." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraのインストールを完了するには、このMacを再起動してください。"
+          }
+        }
+      }
+    },
+    "Restarting" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "再起動中"
+          }
+        }
+      }
+    },
+    "Restarting Sill…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillを再起動中…"
+          }
+        }
+      }
+    },
+    "Resting while a device is connected another way" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスが別の方法で接続しているあいだは休止"
+          }
+        }
+      }
+    },
+    "Retina" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retina"
+          }
+        }
+      }
+    },
     "Retina (half as many points each way)" : {
       "localizations" : {
         "ja" : {
@@ -4300,13 +6514,28 @@
         }
       }
     },
-    "Round trips" : {},
+    "Round trips" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "往復時間"
+          }
+        }
+      }
+    },
     "Round trips jump between %@ and %@, so motion may stutter." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "Round trips jump between %1$@ and %2$@, so motion may stutter."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "往復時間が%1$@〜%2$@のあいだで大きく変動するため、動きがカクつくことがあります。"
           }
         }
       }
@@ -4331,7 +6560,16 @@
         }
       }
     },
-    "SDR at %lld fps" : {},
+    "SDR at %lld fps" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "SDR、%lld fps"
+          }
+        }
+      }
+    },
     "Save" : {
       "localizations" : {
         "ja" : {
@@ -4359,10 +6597,25 @@
             "state" : "new",
             "value" : "Says over the picture what %1$@ changed in the Sill Folder, and when a change made on this %2$@ has reached %3$@."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@がSill Folderで変更した内容と、この%2$@での変更が%3$@に届いたことを、映像の上に表示します。"
+          }
         }
       }
     },
-    "Says over the picture what %@ changed in the Sill Folder." : {},
+    "Says over the picture what %@ changed in the Sill Folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@がSill Folderで変更した内容を、映像の上に表示します。"
+          }
+        }
+      }
+    },
     "Screen Recording" : {
       "localizations" : {
         "ja" : {
@@ -4453,8 +6706,26 @@
         }
       }
     },
-    "Send Files To" : {},
-    "Send Files to %@" : {},
+    "Send Files To" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ファイルの送信先"
+          }
+        }
+      }
+    },
+    "Send Files to %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@にファイルを送信"
+          }
+        }
+      }
+    },
     "Send Files to %@…" : {
       "localizations" : {
         "ja" : {
@@ -4481,6 +6752,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Send this %1$@’s microphone to %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%1$@のマイクを%2$@に送る"
           }
         }
       }
@@ -4564,6 +6841,12 @@
             "state" : "new",
             "value" : "Sent %1$@ to %2$@"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@を%2$@に送信しました"
+          }
         }
       }
     },
@@ -4615,7 +6898,16 @@
         }
       }
     },
-    "Set up Sill Microphone in Sill’s settings on %@ to use this." : {},
+    "Set up Sill Microphone in Sill’s settings on %@ to use this." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "これを使うには、%@のSillの設定でSill Microphoneを設定してください。"
+          }
+        }
+      }
+    },
     "Settings…" : {
       "localizations" : {
         "ja" : {
@@ -4636,7 +6928,16 @@
         }
       }
     },
-    "Share Microphone" : {},
+    "Share Microphone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "マイクを共有"
+          }
+        }
+      }
+    },
     "Share clipboard with devices" : {
       "localizations" : {
         "ja" : {
@@ -4657,7 +6958,16 @@
         }
       }
     },
-    "Share files with devices is off." : {},
+    "Share files with devices is off." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「デバイスとファイルを共有」がオフです。"
+          }
+        }
+      }
+    },
     "Show Devices…" : {
       "localizations" : {
         "ja" : {
@@ -4678,7 +6988,16 @@
         }
       }
     },
-    "Show Sync Notices" : {},
+    "Show Sync Notices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "同期のお知らせを表示"
+          }
+        }
+      }
+    },
     "Show in Finder" : {
       "localizations" : {
         "ja" : {
@@ -4729,7 +7048,16 @@
         }
       }
     },
-    "Showing now" : {},
+    "Showing now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "表示中"
+          }
+        }
+      }
+    },
     "Showing on %@: %@" : {
       "localizations" : {
         "en" : {
@@ -4776,7 +7104,16 @@
         }
       }
     },
-    "Show…" : {},
+    "Show…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "表示…"
+          }
+        }
+      }
+    },
     "Silence this Mac’s speakers too" : {
       "localizations" : {
         "ja" : {
@@ -4875,20 +7212,146 @@
         }
       }
     },
-    "Sill Blue" : {},
-    "Sill Camera" : {},
-    "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again." : {},
-    "Sill Camera didn’t start. In System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions, then turn Sill Camera off and on again. If it still doesn’t start, restart this Mac." : {},
-    "Sill Camera didn’t start. Quit Sill and open it again. If it still doesn’t start, restart this Mac." : {},
-    "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app." : {},
-    "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again." : {},
-    "Sill Camera is turned off in System Settings › General › Login Items & Extensions." : {},
-    "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac." : {},
-    "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again." : {},
-    "Sill Camera stays installed while this is off, and apps still list it." : {},
-    "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again." : {},
-    "Sill Camera was removed." : {},
-    "Sill Camera will be removed when this Mac restarts." : {},
+    "Sill Blue" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Blue"
+          }
+        }
+      }
+    },
+    "Sill Camera" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Camera"
+          }
+        }
+      }
+    },
+    "Sill Camera couldn’t check that this is Sill, so it didn’t take its pictures. Turn this off and on to try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill CameraはこれがSillであることを確認できなかったため、映像を受け取りませんでした。もう一度試すには、これをオフにしてからオンにしてください。"
+          }
+        }
+      }
+    },
+    "Sill Camera didn’t start. In System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions, then turn Sill Camera off and on again. If it still doesn’t start, restart this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraが起動しませんでした。システム設定 › 一般 › ログイン項目と機能拡張で、「カメラ機能拡張」の横のⓘをクリックし、Sill Cameraをオフにしてからもう一度オンにしてください。それでも起動しない場合は、このMacを再起動してください。"
+          }
+        }
+      }
+    },
+    "Sill Camera didn’t start. Quit Sill and open it again. If it still doesn’t start, restart this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraが起動しませんでした。Sillを終了して開き直してください。それでも起動しない場合は、このMacを再起動してください。"
+          }
+        }
+      }
+    },
+    "Sill Camera didn’t take Sill’s pictures: it doesn’t recognize this copy of Sill. Download Sill again from getsill.app." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill CameraがSillの映像を受け取りませんでした：このSillのコピーを認識していません。getsill.appからSillをダウンロードし直してください。"
+          }
+        }
+      }
+    },
+    "Sill Camera is installed but didn’t take Sill’s pictures. Turn this off and on to try again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraはインストールされていますが、Sillの映像を受け取りませんでした。もう一度試すには、これをオフにしてからオンにしてください。"
+          }
+        }
+      }
+    },
+    "Sill Camera is turned off in System Settings › General › Login Items & Extensions." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "システム設定 › 一般 › ログイン項目と機能拡張で、Sill Cameraがオフになっています。"
+          }
+        }
+      }
+    },
+    "Sill Camera isn’t answering. Quit Sill and open it again; if it still doesn’t answer, restart this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraが応答していません。Sillを終了して開き直してください。それでも応答しない場合は、このMacを再起動してください。"
+          }
+        }
+      }
+    },
+    "Sill Camera started after Sill did, so Sill can’t see it yet. Quit Sill and open it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill CameraがSillよりあとに起動したため、Sillからはまだ見えません。Sillを終了して開き直してください。"
+          }
+        }
+      }
+    },
+    "Sill Camera stays installed while this is off, and apps still list it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "オフのあいだもSill Cameraはインストールされたままで、Appの一覧にも引き続き表示されます。"
+          }
+        }
+      }
+    },
+    "Sill Camera takes pictures only from Sill in the Applications folder. Move Sill there, open it from there, and turn this on again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraは、アプリケーションフォルダにあるSillからの映像だけを受け取ります。Sillをそこに移動し、そこから開いてから、もう一度これをオンにしてください。"
+          }
+        }
+      }
+    },
+    "Sill Camera was removed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraを削除しました。"
+          }
+        }
+      }
+    },
+    "Sill Camera will be removed when this Mac restarts." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraは、このMacを再起動すると削除されます。"
+          }
+        }
+      }
+    },
     "Sill Couldn’t Start" : {
       "localizations" : {
         "ja" : {
@@ -4909,13 +7372,76 @@
         }
       }
     },
-    "Sill Microphone" : {},
-    "Sill Microphone hears %@." : {},
-    "Sill Microphone is installed but hasn’t started. Restart this Mac’s sound, or restart the Mac." : {},
-    "Sill Microphone isn’t installed. Installing it asks for an administrator’s password and restarts this Mac’s sound for a moment." : {},
-    "Sill Microphone wasn’t installed." : {},
-    "Sill Microphone wasn’t removed." : {},
-    "Sill Microphone works, and an update for this version of Sill is ready." : {},
+    "Sill Microphone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphone"
+          }
+        }
+      }
+    },
+    "Sill Microphone hears %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneに%@の音が届いています。"
+          }
+        }
+      }
+    },
+    "Sill Microphone is installed but hasn’t started. Restart this Mac’s sound, or restart the Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneはインストールされていますが、起動していません。このMacのサウンドを再起動するか、Macを再起動してください。"
+          }
+        }
+      }
+    },
+    "Sill Microphone isn’t installed. Installing it asks for an administrator’s password and restarts this Mac’s sound for a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneがインストールされていません。インストールには管理者のパスワードが必要で、このMacのサウンドが一瞬再起動します。"
+          }
+        }
+      }
+    },
+    "Sill Microphone wasn’t installed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneはインストールされませんでした。"
+          }
+        }
+      }
+    },
+    "Sill Microphone wasn’t removed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneは削除されませんでした。"
+          }
+        }
+      }
+    },
+    "Sill Microphone works, and an update for this version of Sill is ready." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneは動いています。このバージョンのSill用のアップデートがあります。"
+          }
+        }
+      }
+    },
     "Sill appears on your iPhone and iPad once this Mac is on Wi-Fi or Ethernet and Local Network access is allowed." : {
       "localizations" : {
         "ja" : {
@@ -4986,7 +7512,16 @@
         }
       }
     },
-    "Sill couldn’t make the Sill Folder on %@, so nothing syncs." : {},
+    "Sill couldn’t make the Sill Folder on %@, so nothing syncs." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillが%@にSill Folderを作れなかったため、何も同期されません。"
+          }
+        }
+      }
+    },
     "Sill couldn’t put %@ back in place. Download Sill again from getsill.app and put it in your Applications folder." : {
       "localizations" : {
         "ja" : {
@@ -5013,7 +7548,16 @@
         }
       }
     },
-    "Sill couldn’t read it on this Mac." : {},
+    "Sill couldn’t read it on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "SillがこのMacで読み込めませんでした。"
+          }
+        }
+      }
+    },
     "Sill couldn’t read the file on this %@." : {
       "localizations" : {
         "ja" : {
@@ -5050,6 +7594,12 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "Sill couldn’t save %1$@ in the Sill Folder on %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは%1$@を%2$@のSill Folderに保存できませんでした。"
           }
         }
       }
@@ -5110,8 +7660,26 @@
         }
       }
     },
-    "Sill downloads a new release" : {},
-    "Sill downloads a new version" : {},
+    "Sill downloads a new release" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは新しいリリースをダウンロードし"
+          }
+        }
+      }
+    },
+    "Sill downloads a new version" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは新しいバージョンをダウンロードし"
+          }
+        }
+      }
+    },
     "Sill installs it by itself %@ or later, once no device has been connected for %lld minutes." : {
       "localizations" : {
         "en" : {
@@ -5144,7 +7712,16 @@
         }
       }
     },
-    "Sill installs it by itself once no device has been connected for %lld minutes, then restarts." : {},
+    "Sill installs it by itself once no device has been connected for %lld minutes, then restarts." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスが%lld分間接続されていないときに、Sillが自動でインストールして再起動します。"
+          }
+        }
+      }
+    },
     "Sill installs it by itself once no device has been connected for %lld minutes." : {
       "localizations" : {
         "ja" : {
@@ -5155,7 +7732,16 @@
         }
       }
     },
-    "Sill is free and open source. These people help make it." : {},
+    "Sill is free and open source. These people help make it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは無料のオープンソースソフトウェアです。この方々が開発を支えています。"
+          }
+        }
+      }
+    },
     "Sill is in a folder this account can’t change (%@)." : {
       "localizations" : {
         "ja" : {
@@ -5166,7 +7752,16 @@
         }
       }
     },
-    "Sill is installing Sill Microphone, so apps on this Mac can use your iPhone’s or iPad’s microphone. This Mac’s sound restarts for a moment." : {},
+    "Sill is installing Sill Microphone, so apps on this Mac can use your iPhone’s or iPad’s microphone. This Mac’s sound restarts for a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのAppがiPhoneやiPadのマイクを使えるように、SillがSill Microphoneをインストールします。このMacのサウンドが一瞬再起動します。"
+          }
+        }
+      }
+    },
     "Sill is on a disk this Mac can’t change (%@)." : {
       "localizations" : {
         "ja" : {
@@ -5197,8 +7792,26 @@
         }
       }
     },
-    "Sill is removing Sill Microphone. This Mac’s sound restarts for a moment." : {},
-    "Sill is restarting this Mac’s sound so Sill Microphone starts." : {},
+    "Sill is removing Sill Microphone. This Mac’s sound restarts for a moment." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "SillがSill Microphoneを削除します。このMacのサウンドが一瞬再起動します。"
+          }
+        }
+      }
+    },
+    "Sill is restarting this Mac’s sound so Sill Microphone starts." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneが起動するように、SillがこのMacのサウンドを再起動します。"
+          }
+        }
+      }
+    },
     "Sill is running from a disk image. Copy it to your Applications folder, open it from there, then update." : {
       "localizations" : {
         "ja" : {
@@ -5219,9 +7832,36 @@
         }
       }
     },
-    "Sill isn’t allowed to use cameras, which it needs to pass a device’s camera to apps here. In System Settings › Privacy & Security › Camera, turn on Sill." : {},
-    "Sill isn’t allowed to use the microphone. You can allow it in Settings." : {},
-    "Sill left the screen on %@." : {},
+    "Sill isn’t allowed to use cameras, which it needs to pass a device’s camera to apps here. In System Settings › Privacy & Security › Camera, turn on Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillにカメラの使用が許可されていません。デバイスのカメラをこのMacのAppに渡すために必要です。システム設定 › プライバシーとセキュリティ › カメラで、Sillをオンにしてください。"
+          }
+        }
+      }
+    },
+    "Sill isn’t allowed to use the microphone. You can allow it in Settings." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillにマイクの使用が許可されていません。「設定」で許可できます。"
+          }
+        }
+      }
+    },
+    "Sill left the screen on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@でSillが画面から離れました。"
+          }
+        }
+      }
+    },
     "Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill." : {
       "localizations" : {
         "ja" : {
@@ -5328,7 +7968,16 @@
         }
       }
     },
-    "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again." : {},
+    "Sill was replaced while it was open, so Sill Camera doesn’t recognize it. Quit Sill and open it again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillが開いているあいだに置き換えられたため、Sill Cameraが認識していません。Sillを終了して開き直してください。"
+          }
+        }
+      }
+    },
     "Sill won’t install %@ by itself again; Update Now still can." : {
       "localizations" : {
         "ja" : {
@@ -5355,7 +8004,16 @@
         }
       }
     },
-    "Sill — %@" : {},
+    "Sill — %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill — %@"
+          }
+        }
+      }
+    },
     "Sill, %@" : {
       "localizations" : {
         "ja" : {
@@ -5418,7 +8076,16 @@
         }
       }
     },
-    "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page." : {},
+    "Sill’s maker first, then code that came from other people. Each name opens the person’s GitHub page." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "最初にSillの作者、続いてコードを提供してくださった方々です。名前を選ぶと、その方のGitHubページが開きます。"
+          }
+        }
+      }
+    },
     "Size" : {
       "localizations" : {
         "ja" : {
@@ -5429,7 +8096,16 @@
         }
       }
     },
-    "Skipped" : {},
+    "Skipped" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "スキップ"
+          }
+        }
+      }
+    },
     "Sleep" : {
       "localizations" : {
         "ja" : {
@@ -5450,9 +8126,36 @@
         }
       }
     },
-    "Speed to %@" : {},
-    "Sponsors" : {},
-    "Sponsors and Contributors" : {},
+    "Speed to %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@への速度"
+          }
+        }
+      }
+    },
+    "Sponsors" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "スポンサー"
+          }
+        }
+      }
+    },
+    "Sponsors and Contributors" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "スポンサーとコントリビュータ"
+          }
+        }
+      }
+    },
     "Standard" : {
       "localizations" : {
         "ja" : {
@@ -5463,9 +8166,36 @@
         }
       }
     },
-    "Start Test" : {},
-    "Start on the Virtual Desktop" : {},
-    "Starting Sill Camera…" : {},
+    "Start Test" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テストを開始"
+          }
+        }
+      }
+    },
+    "Start on the Virtual Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "仮想デスクトップで開始"
+          }
+        }
+      }
+    },
+    "Starting Sill Camera…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraを起動中…"
+          }
+        }
+      }
+    },
     "Starting VoiceOver on this Mac locks it" : {
       "localizations" : {
         "ja" : {
@@ -5516,12 +8246,66 @@
         }
       }
     },
-    "Stop" : {},
-    "Stop Receiving from %@" : {},
-    "Stop Sending to %@" : {},
-    "Stop Transfer" : {},
-    "Stopped on %@." : {},
-    "Stopped on this Mac." : {},
+    "Stop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "停止"
+          }
+        }
+      }
+    },
+    "Stop Receiving from %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@からの受信を中止"
+          }
+        }
+      }
+    },
+    "Stop Sending to %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@への送信を中止"
+          }
+        }
+      }
+    },
+    "Stop Transfer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "転送を中止"
+          }
+        }
+      }
+    },
+    "Stopped on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@で中止されました。"
+          }
+        }
+      }
+    },
+    "Stopped on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacで中止されました。"
+          }
+        }
+      }
+    },
     "Stream from a virtual display" : {
       "localizations" : {
         "ja" : {
@@ -5582,9 +8366,36 @@
         }
       }
     },
-    "Sunshine" : {},
-    "Sync the Sill Folder" : {},
-    "Sync the Sill Folder with Devices" : {},
+    "Sunshine" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sunshine"
+          }
+        }
+      }
+    },
+    "Sync the Sill Folder" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Folderを同期"
+          }
+        }
+      }
+    },
+    "Sync the Sill Folder with Devices" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Folderをデバイスと同期"
+          }
+        }
+      }
+    },
     "Syncing %@ in %@" : {
       "localizations" : {
         "en" : {
@@ -5592,11 +8403,35 @@
             "state" : "new",
             "value" : "Syncing %1$@ in %2$@"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@の%1$@を同期中"
+          }
         }
       }
     },
-    "Syncing %@ stopped moving. Sill tries again." : {},
-    "Syncing with %@…" : {},
+    "Syncing %@ stopped moving. Sill tries again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@の同期が進まなくなりました。Sillが再試行します。"
+          }
+        }
+      }
+    },
+    "Syncing with %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@と同期中…"
+          }
+        }
+      }
+    },
     "System Audio Recording" : {
       "localizations" : {
         "ja" : {
@@ -5607,9 +8442,36 @@
         }
       }
     },
-    "Takes about 20 seconds; the picture pauses meanwhile. Away from home it uses up to %lld MB of data." : {},
-    "Takes about 20 seconds; the picture pauses meanwhile. It sends up to %lld MB over your own network, nothing over the internet." : {},
-    "Takes about 5 seconds. %@ has an older Sill, so only this side is tested." : {},
+    "Takes about 20 seconds; the picture pauses meanwhile. Away from home it uses up to %lld MB of data." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "約20秒かかり、そのあいだ映像は一時停止します。外出先では最大%lld MBのデータを使います。"
+          }
+        }
+      }
+    },
+    "Takes about 20 seconds; the picture pauses meanwhile. It sends up to %lld MB over your own network, nothing over the internet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "約20秒かかり、そのあいだ映像は一時停止します。自分のネットワーク内で最大%lld MBを送信し、インターネットには何も送りません。"
+          }
+        }
+      }
+    },
+    "Takes about 5 seconds. %@ has an older Sill, so only this side is tested." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "約5秒かかります。%@のSillが古いため、こちら側だけをテストします。"
+          }
+        }
+      }
+    },
     "Tap Desktop on your device to step to it" : {
       "localizations" : {
         "ja" : {
@@ -5630,9 +8492,36 @@
         }
       }
     },
-    "Test" : {},
-    "Test Again" : {},
-    "Test Connection…" : {},
+    "Test" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テスト"
+          }
+        }
+      }
+    },
+    "Test Again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "もう一度テスト"
+          }
+        }
+      }
+    },
+    "Test Connection…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続をテスト…"
+          }
+        }
+      }
+    },
     "Test Pattern" : {
       "localizations" : {
         "ja" : {
@@ -5653,10 +8542,37 @@
         }
       }
     },
-    "Test This Mac…" : {},
+    "Test This Mac…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacをテスト…"
+          }
+        }
+      }
+    },
     "Test again when %@ is less busy: it" : {},
-    "Test over cellular data?" : {},
-    "Testing…" : {},
+    "Test over cellular data?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "モバイルデータ通信でテストしますか？"
+          }
+        }
+      }
+    },
+    "Testing…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テスト中…"
+          }
+        }
+      }
+    },
     "Text you copy here can be pasted on a connected iPhone or iPad, and text sent from one with Paste becomes this Mac’s." : {
       "localizations" : {
         "ja" : {
@@ -5699,8 +8615,26 @@
         }
       }
     },
-    "Thank You" : {},
-    "Thank you to everyone who sponsors Sill or has added to its code." : {},
+    "Thank You" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ありがとう"
+          }
+        }
+      }
+    },
+    "Thank you to everyone who sponsors Sill or has added to its code." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillのスポンサーになってくださった方、コードに貢献してくださった方、皆さんに感謝します。"
+          }
+        }
+      }
+    },
     "That doesn’t look like an address. Try home.example.net, or home.example.net:17455." : {
       "localizations" : {
         "ja" : {
@@ -5721,7 +8655,16 @@
         }
       }
     },
-    "That’s more than %lld files." : {},
+    "That’s more than %lld files." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%lld個を超えるファイルです。"
+          }
+        }
+      }
+    },
     "That’s more than %lld files. Send fewer at a time." : {
       "localizations" : {
         "ja" : {
@@ -5732,7 +8675,16 @@
         }
       }
     },
-    "That’s more than %llu GB." : {},
+    "That’s more than %llu GB." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%llu GBを超えています。"
+          }
+        }
+      }
+    },
     "That’s more than %llu GB. Send less at a time." : {
       "localizations" : {
         "ja" : {
@@ -5763,10 +8715,46 @@
         }
       }
     },
-    "The Picture" : {},
-    "The Sill Folder can’t be read now, so nothing syncs until it can." : {},
-    "The Sill Folder here or on %@ holds more than 1,000 items or 250 folders, so nothing syncs." : {},
-    "The Sill Folder on %@ can’t be read now, so nothing syncs until it can." : {},
+    "The Picture" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "映像"
+          }
+        }
+      }
+    },
+    "The Sill Folder can’t be read now, so nothing syncs until it can." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Folderを今は読み込めないため、読み込めるようになるまで何も同期されません。"
+          }
+        }
+      }
+    },
+    "The Sill Folder here or on %@ holds more than 1,000 items or 250 folders, so nothing syncs." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "こちらか%@のSill Folderに1,000項目または250フォルダを超える内容があるため、何も同期されません。"
+          }
+        }
+      }
+    },
+    "The Sill Folder on %@ can’t be read now, so nothing syncs until it can." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のSill Folderを今は読み込めないため、読み込めるようになるまで何も同期されません。"
+          }
+        }
+      }
+    },
     "The capture couldn’t start again. Pick a window on the device to try again." : {
       "localizations" : {
         "ja" : {
@@ -5777,7 +8765,16 @@
         }
       }
     },
-    "The connection to %@ ended." : {},
+    "The connection to %@ ended." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@との接続が切れました。"
+          }
+        }
+      }
+    },
     "The connection to %@ ended. Send it again." : {
       "localizations" : {
         "ja" : {
@@ -5828,7 +8825,16 @@
         }
       }
     },
-    "The icon Sill shows in this Mac’s menu bar." : {},
+    "The icon Sill shows in this Mac’s menu bar." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのメニューバーに表示されるSillのアイコンです。"
+          }
+        }
+      }
+    },
     "The link can’t carry %@" : {
       "localizations" : {
         "ja" : {
@@ -5889,12 +8895,66 @@
         }
       }
     },
-    "The macOS firewall or a network filter on this Mac may be holding them." : {},
-    "The menu bar shows the app icon you chose in Sill on your iPhone or iPad. With more than one, the one that connected last decides." : {},
-    "The password field may not show here. Type the Mac’s password and press Return to unlock it." : {},
-    "The picture is paused and comes back when the test ends. Nothing on %@’s own screen changes." : {},
-    "The picture is the weak spot." : {},
-    "The picture ran too briefly to judge." : {},
+    "The macOS firewall or a network filter on this Mac may be holding them." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOSのファイアウォールか、このMacのネットワークフィルタが妨げている可能性があります。"
+          }
+        }
+      }
+    },
+    "The menu bar shows the app icon you chose in Sill on your iPhone or iPad. With more than one, the one that connected last decides." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "メニューバーには、iPhoneやiPadのSillで選んだAppアイコンが表示されます。デバイスが複数あるときは、最後に接続したデバイスのアイコンになります。"
+          }
+        }
+      }
+    },
+    "The password field may not show here. Type the Mac’s password and press Return to unlock it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "パスワード欄がここに表示されないことがあります。Macのパスワードを入力し、returnキーを押してロックを解除してください。"
+          }
+        }
+      }
+    },
+    "The picture is paused and comes back when the test ends. Nothing on %@’s own screen changes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "映像は一時停止し、テストが終わると戻ります。%@自体の画面は何も変わりません。"
+          }
+        }
+      }
+    },
+    "The picture is the weak spot." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "映像が弱点です。"
+          }
+        }
+      }
+    },
+    "The picture ran too briefly to judge." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "映像が短すぎて判定できませんでした。"
+          }
+        }
+      }
+    },
     "The stream is being recorded." : {},
     "The streamed window is on the virtual display" : {
       "localizations" : {
@@ -5906,9 +8966,36 @@
         }
       }
     },
-    "The test stopped before it was done." : {},
-    "The test uses up to %lld MB." : {},
-    "The test would interrupt the other device’s picture." : {},
+    "The test stopped before it was done." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テストが完了前に止まりました。"
+          }
+        }
+      }
+    },
+    "The test uses up to %lld MB." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テストは最大%lld MBを使います。"
+          }
+        }
+      }
+    },
+    "The test would interrupt the other device’s picture." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テストすると、もう一方のデバイスの映像が中断されます。"
+          }
+        }
+      }
+    },
     "The transfer stopped moving. Send it again." : {
       "localizations" : {
         "ja" : {
@@ -5929,8 +9016,26 @@
         }
       }
     },
-    "The two links" : {},
-    "The way between the two is the weak spot." : {},
+    "The two links" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "それぞれの接続"
+          }
+        }
+      }
+    },
+    "The way between the two is the weak spot." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "両者のあいだの経路が弱点です。"
+          }
+        }
+      }
+    },
     "Then press ⌘V there." : {
       "localizations" : {
         "ja" : {
@@ -5958,11 +9063,35 @@
             "state" : "new",
             "value" : "There isn’t enough room on %1$@ to sync %2$@."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@に%2$@を同期する空き容量がありません。"
+          }
         }
       }
     },
-    "There isn’t enough room on %@." : {},
-    "There isn’t enough room on this Mac." : {},
+    "There isn’t enough room on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@の空き容量が足りません。"
+          }
+        }
+      }
+    },
+    "There isn’t enough room on this Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacの空き容量が足りません。"
+          }
+        }
+      }
+    },
     "They come back %@ after the last one leaves (%@ if its connection drops), or at once with a key or click on this Mac." : {
       "localizations" : {
         "ja" : {
@@ -6013,10 +9142,46 @@
         }
       }
     },
-    "This %@ has no microphone to use right now." : {},
-    "This %@’s have its name in brackets." : {},
-    "This Mac" : {},
-    "This Mac alone" : {},
+    "This %@ has no microphone to use right now." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@には、今使えるマイクがありません。"
+          }
+        }
+      }
+    },
+    "This %@’s have its name in brackets." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@側のファイルには、名前に括弧でデバイス名が付いています。"
+          }
+        }
+      }
+    },
+    "This Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMac"
+          }
+        }
+      }
+    },
+    "This Mac alone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのみ"
+          }
+        }
+      }
+    },
     "This Mac can’t be reached while it’s asleep. While a device is connected from away, Sill keeps it from going to sleep by itself." : {
       "localizations" : {
         "ja" : {
@@ -6027,7 +9192,16 @@
         }
       }
     },
-    "This Mac couldn’t save it." : {},
+    "This Mac couldn’t save it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacが保存できませんでした。"
+          }
+        }
+      }
+    },
     "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device." : {
       "localizations" : {
         "ja" : {
@@ -6038,12 +9212,66 @@
         }
       }
     },
-    "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions." : {},
-    "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions." : {},
-    "This Mac has no screen, and Sill stopped twice while making its display, so Sill won’t lock it: you couldn’t type its password from a device. Choose Try Again in Settings › Displays." : {},
-    "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it: you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings › Displays." : {},
-    "This Mac is in use from another device." : {},
-    "This Mac locked." : {},
+    "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacには画面がなく、デバイスからパスワードを入力するにはSillにアクセシビリティが必要なため、Sillはロックしません。設定 › アクセス権で許可してください。"
+          }
+        }
+      }
+    },
+    "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacには画面がなく、ロック画面をデバイスに表示するにはSillに画面収録が必要なため、Sillはロックしません。設定 › アクセス権で許可してください。"
+          }
+        }
+      }
+    },
+    "This Mac has no screen, and Sill stopped twice while making its display, so Sill won’t lock it: you couldn’t type its password from a device. Choose Try Again in Settings › Displays." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacには画面がなく、Sillがディスプレイの作成中に2回停止したため、Sillはロックしません：デバイスからパスワードを入力できなくなるためです。設定 › ディスプレイで「もう一度試す」を選んでください。"
+          }
+        }
+      }
+    },
+    "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it: you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings › Displays." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacには画面がなく、Sillの専用ディスプレイもオフになっているため、Sillはロックしません：デバイスからパスワードを入力できなくなるためです。設定 › ディスプレイで「このMacに画面がないときはディスプレイを作成」をオンにしてください。"
+          }
+        }
+      }
+    },
+    "This Mac is in use from another device." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacは別のデバイスから使用中です。"
+          }
+        }
+      }
+    },
+    "This Mac locked." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacがロックされました。"
+          }
+        }
+      }
+    },
     "This Mac locks %@ after the last iPhone or iPad leaves (%@ if its connection drops, so one that comes back by then doesn’t lock it), and its display goes to sleep." : {
       "localizations" : {
         "ja" : {
@@ -6084,7 +9312,16 @@
         }
       }
     },
-    "This Mac’s administrator doesn’t allow camera extensions from other developers." : {},
+    "This Mac’s administrator doesn’t allow camera extensions from other developers." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacの管理者が、ほかの開発元のカメラ機能拡張を許可していません。"
+          }
+        }
+      }
+    },
     "This Mac’s displays turn black while an iPhone or iPad is connected, so people near it see nothing." : {
       "localizations" : {
         "ja" : {
@@ -6105,11 +9342,56 @@
         }
       }
     },
-    "This Mac’s screen comes back within %@." : {},
-    "This Mac’s screen is dark." : {},
-    "This Mac’s sound keeps stopping Sill Microphone. Sill tries again by itself; if it stays silent, restart the Mac." : {},
-    "This Mac’s sound wasn’t restarted." : {},
-    "This build of Sill can’t install Sill Camera." : {},
+    "This Mac’s screen comes back within %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacの画面は%@以内に戻ります。"
+          }
+        }
+      }
+    },
+    "This Mac’s screen is dark." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacの画面が暗くなっています。"
+          }
+        }
+      }
+    },
+    "This Mac’s sound keeps stopping Sill Microphone. Sill tries again by itself; if it stays silent, restart the Mac." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのサウンドがSill Microphoneを何度も停止しています。Sillが自動で再試行しますが、音が出ないままの場合はMacを再起動してください。"
+          }
+        }
+      }
+    },
+    "This Mac’s sound wasn’t restarted." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのサウンドは再起動されませんでした。"
+          }
+        }
+      }
+    },
+    "This build of Sill can’t install Sill Camera." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このSillのビルドでは、Sill Cameraをインストールできません。"
+          }
+        }
+      }
+    },
     "This build of Sill has no version number, so it can’t check." : {
       "localizations" : {
         "ja" : {
@@ -6150,7 +9432,16 @@
         }
       }
     },
-    "This copy of Sill has no Sill Microphone inside. It comes with Sill.app." : {},
+    "This copy of Sill has no Sill Microphone inside. It comes with Sill.app." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このSillのコピーにはSill Microphoneが入っていません。Sill.appに付属しています。"
+          }
+        }
+      }
+    },
     "This copy of Sill isn’t a notarized release, so it can’t update itself." : {
       "localizations" : {
         "ja" : {
@@ -6191,9 +9482,36 @@
         }
       }
     },
-    "This version of Sill can’t make game controllers: it needs Apple’s approval (Settings › Permissions)." : {},
-    "This version of Sill has no drawing of the icon chosen there, so it shows %@. An update may bring it." : {},
-    "To test a device with this Mac, start on the device: Settings › Connection and Security › Connection Test." : {},
+    "This version of Sill can’t make game controllers: it needs Apple’s approval (Settings › Permissions)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このバージョンのSillではゲームコントローラを作れません：Appleの承認が必要です（設定 › アクセス権）。"
+          }
+        }
+      }
+    },
+    "This version of Sill has no drawing of the icon chosen there, so it shows %@. An update may bring it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このバージョンのSillには、そちらで選んだアイコンの絵がないため、%@を表示しています。アップデートで追加されるかもしれません。"
+          }
+        }
+      }
+    },
+    "To test a device with this Mac, start on the device: Settings › Connection and Security › Connection Test." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスとこのMacの接続をテストするには、デバイス側で開始してください：設定 › 接続とセキュリティ › 接続テスト。"
+          }
+        }
+      }
+    },
     "To unlock it from here, type its password and press Return. Its windows come back once it is unlocked." : {
       "localizations" : {
         "ja" : {
@@ -6204,7 +9522,16 @@
         }
       }
     },
-    "To use it here, press Control-Command-Q, then unlock it." : {},
+    "To use it here, press Control-Command-Q, then unlock it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ここで使うには、Control-Command-Qを押してからロックを解除してください。"
+          }
+        }
+      }
+    },
     "Too big to send: %@ takes images up to 2 MB away from home." : {
       "localizations" : {
         "ja" : {
@@ -6261,7 +9588,16 @@
         }
       }
     },
-    "Turn Off" : {},
+    "Turn Off" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "オフにする"
+          }
+        }
+      }
+    },
     "Turn On Remote Access" : {
       "localizations" : {
         "ja" : {
@@ -6282,8 +9618,26 @@
         }
       }
     },
-    "Turn off Direct Wireless Connection. It takes %@ off its Wi‑Fi for moments." : {},
-    "Turn off Low Power Mode on %@." : {},
+    "Turn off Direct Wireless Connection. It takes %@ off its Wi‑Fi for moments." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ダイレクトワイヤレス接続をオフにしてください。%@が一時的にWi‑Fiから離れる原因になります。"
+          }
+        }
+      }
+    },
+    "Turn off Low Power Mode on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@の低電力モードをオフにしてください。"
+          }
+        }
+      }
+    },
     "Turn off its display too" : {
       "localizations" : {
         "ja" : {
@@ -6301,10 +9655,25 @@
             "state" : "new",
             "value" : "Turn on %1$@ in Sill’s Settings on %2$@."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@のSillの設定で「%1$@」をオンにしてください。"
+          }
         }
       }
     },
-    "Turn on Use iPhone and iPad microphones in Sill’s settings on %@ to use this." : {},
+    "Turn on Use iPhone and iPad microphones in Sill’s settings on %@ to use this." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "これを使うには、%@のSillの設定で「iPhoneとiPadのマイクを使用」をオンにしてください。"
+          }
+        }
+      }
+    },
     "Turn this on to pair while you use this Mac through Screen Sharing or another remote desktop app, as you would a Mac without a display. While it’s on, anyone who can see this Mac’s screen remotely can read the code. Devices streaming this Mac never show the window." : {
       "localizations" : {
         "ja" : {
@@ -6322,10 +9691,25 @@
             "state" : "new",
             "value" : "Turn this on to use this %1$@’s microphone on %2$@: choose Sill Microphone there, in a call, a recording or dictation. It turns off when Sill closes or connects to another Mac."
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "オンにすると、この%1$@のマイクを%2$@で使えます：そちらで通話、録音、音声入力のときにSill Microphoneを選んでください。Sillを閉じるか別のMacに接続するとオフになります。"
+          }
         }
       }
     },
-    "USB cable" : {},
+    "USB cable" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USBケーブル"
+          }
+        }
+      }
+    },
     "Ultra" : {
       "localizations" : {
         "ja" : {
@@ -6366,7 +9750,16 @@
         }
       }
     },
-    "Unlock this Mac, then tap it on %@ again." : {},
+    "Unlock this Mac, then tap it on %@ again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのロックを解除してから、%@でもう一度タップしてください。"
+          }
+        }
+      }
+    },
     "Unlocking…" : {
       "localizations" : {
         "ja" : {
@@ -6377,7 +9770,16 @@
         }
       }
     },
-    "Unplug the USB cable and plug it in again." : {},
+    "Unplug the USB cable and plug it in again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USBケーブルを抜いて、もう一度差し込んでください。"
+          }
+        }
+      }
+    },
     "Up to %lld fps" : {
       "localizations" : {
         "ja" : {
@@ -6388,11 +9790,56 @@
         }
       }
     },
-    "Update" : {},
-    "Update Now" : {},
-    "Update Sill Microphone…" : {},
-    "Update Sill on %@ to sync a folder." : {},
-    "Update Sill on %@ to test its side." : {},
+    "Update" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "アップデート"
+          }
+        }
+      }
+    },
+    "Update Now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "今すぐアップデート"
+          }
+        }
+      }
+    },
+    "Update Sill Microphone…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Microphoneをアップデート…"
+          }
+        }
+      }
+    },
+    "Update Sill on %@ to sync a folder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フォルダを同期するには、%@のSillをアップデートしてください。"
+          }
+        }
+      }
+    },
+    "Update Sill on %@ to test its side." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "そちら側をテストするには、%@のSillをアップデートしてください。"
+          }
+        }
+      }
+    },
     "Update Sill on %@ to use this." : {
       "localizations" : {
         "ja" : {
@@ -6403,7 +9850,16 @@
         }
       }
     },
-    "Update and Disconnect" : {},
+    "Update and Disconnect" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "アップデートして接続を解除"
+          }
+        }
+      }
+    },
     "Update cancelled. %@" : {
       "localizations" : {
         "ja" : {
@@ -6414,7 +9870,16 @@
         }
       }
     },
-    "Update…" : {},
+    "Update…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "アップデート…"
+          }
+        }
+      }
+    },
     "Updating %@ in %@" : {
       "localizations" : {
         "en" : {
@@ -6422,12 +9887,45 @@
             "state" : "new",
             "value" : "Updating %1$@ in %2$@"
           }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%2$@の%1$@を更新中"
+          }
         }
       }
     },
-    "Updating Sill Camera to this version of Sill…" : {},
-    "Updating restarts Sill and disconnects %@." : {},
-    "Updating to %@…" : {},
+    "Updating Sill Camera to this version of Sill…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill CameraをこのバージョンのSillに合わせてアップデート中…"
+          }
+        }
+      }
+    },
+    "Updating restarts Sill and disconnects %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "アップデートするとSillが再起動し、%@の接続が切れます。"
+          }
+        }
+      }
+    },
+    "Updating to %@…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@にアップデート中…"
+          }
+        }
+      }
+    },
     "Use %@" : {
       "localizations" : {
         "ja" : {
@@ -6448,9 +9946,36 @@
         }
       }
     },
-    "Use iPhone and iPad cameras" : {},
-    "Use iPhone and iPad controllers (beta)" : {},
-    "Use iPhone and iPad microphones (beta)" : {},
+    "Use iPhone and iPad cameras" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneとiPadのカメラを使用"
+          }
+        }
+      }
+    },
+    "Use iPhone and iPad controllers (beta)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneとiPadのコントローラを使用（ベータ）"
+          }
+        }
+      }
+    },
+    "Use iPhone and iPad microphones (beta)" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneとiPadのマイクを使用（ベータ）"
+          }
+        }
+      }
+    },
     "Use nightly builds" : {
       "localizations" : {
         "ja" : {
@@ -6461,8 +9986,26 @@
         }
       }
     },
-    "Use the Device’s Name" : {},
-    "Use “%@”" : {},
+    "Use the Device’s Name" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイス自身の名前を使用"
+          }
+        }
+      }
+    },
+    "Use “%@”" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「%@」を使用"
+          }
+        }
+      }
+    },
     "Uses a private macOS interface (CGVirtualDisplay). If a macOS update breaks it, Sill streams the window where it is." : {
       "localizations" : {
         "ja" : {
@@ -6539,7 +10082,16 @@
         }
       }
     },
-    "Waiting for %@ to accept" : {},
+    "Waiting for %@ to accept" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@の受け入れを待っています"
+          }
+        }
+      }
+    },
     "Waiting for a Device" : {
       "localizations" : {
         "ja" : {
@@ -6550,8 +10102,26 @@
         }
       }
     },
-    "Waiting for approval: in System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions and turn on Sill Camera." : {},
-    "Waiting for approval: in System Settings › Privacy & Security, click Allow for Sill." : {},
+    "Waiting for approval: in System Settings › General › Login Items & Extensions, click ⓘ beside Camera Extensions and turn on Sill Camera." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "承認を待っています：システム設定 › 一般 › ログイン項目と機能拡張で、「カメラ機能拡張」の横のⓘをクリックし、Sill Cameraをオンにしてください。"
+          }
+        }
+      }
+    },
+    "Waiting for approval: in System Settings › Privacy & Security, click Allow for Sill." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "承認を待っています：システム設定 › プライバシーとセキュリティで、Sillの「許可」をクリックしてください。"
+          }
+        }
+      }
+    },
     "Waiting for the Network" : {
       "localizations" : {
         "ja" : {
@@ -6572,9 +10142,36 @@
         }
       }
     },
-    "What to Do" : {},
-    "When an app can’t make its window as small as the picture, the window gets wider or taller to fill it. The text stays the same size." : {},
-    "When an app can’t make its window as small as your device’s picture, Sill makes it wider or taller to fill the picture, instead of showing black bars around it. The text stays the same size." : {},
+    "What to Do" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "対処方法"
+          }
+        }
+      }
+    },
+    "When an app can’t make its window as small as the picture, the window gets wider or taller to fill it. The text stays the same size." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Appがウインドウを映像のサイズまで小さくできないとき、ウインドウを横か縦に広げて映像いっぱいに表示します。文字のサイズは変わりません。"
+          }
+        }
+      }
+    },
+    "When an app can’t make its window as small as your device’s picture, Sill makes it wider or taller to fill the picture, instead of showing black bars around it. The text stays the same size." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Appがウインドウをデバイスの映像のサイズまで小さくできないとき、まわりに黒い帯を表示する代わりに、Sillがウインドウを横か縦に広げて映像いっぱいに表示します。文字のサイズは変わりません。"
+          }
+        }
+      }
+    },
     "When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill." : {
       "localizations" : {
         "ja" : {
@@ -6595,7 +10192,16 @@
         }
       }
     },
-    "While HDR shows, the picture is drawn as on Automatic." : {},
+    "While HDR shows, the picture is drawn as on Automatic." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDRの表示中は、映像は「自動」と同じ方法で描画されます。"
+          }
+        }
+      }
+    },
     "While a device is connected, a key or click on this Mac locks it; unlock it here with your password or Touch ID and its displays stay lit until every device has left." : {
       "localizations" : {
         "ja" : {
@@ -6646,7 +10252,16 @@
         }
       }
     },
-    "Windowsill" : {},
+    "Windowsill" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Windowsill"
+          }
+        }
+      }
+    },
     "Wired" : {
       "localizations" : {
         "ja" : {
@@ -6657,7 +10272,16 @@
         }
       }
     },
-    "With %@" : {},
+    "With %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@とのテスト"
+          }
+        }
+      }
+    },
     "With Include Images on, images you copy on %@ come to this %@ too, and Paste can send an image you copied here." : {
       "localizations" : {
         "ja" : {
@@ -6678,7 +10302,16 @@
         }
       }
     },
-    "With Virtual Desktop on, connecting can go straight to it instead of %@’s main screen." : {},
+    "With Virtual Desktop on, connecting can go straight to it instead of %@’s main screen." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "仮想デスクトップがオンのときは、接続時に%@のメインの画面ではなく仮想デスクトップを直接表示できます。"
+          }
+        }
+      }
+    },
     "Without Accessibility, windows left on it go where macOS puts them" : {
       "localizations" : {
         "ja" : {
@@ -6689,8 +10322,26 @@
         }
       }
     },
-    "Wi‑Fi" : {},
-    "Wi‑Fi %lld" : {},
+    "Wi‑Fi" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wi‑Fi"
+          }
+        }
+      }
+    },
+    "Wi‑Fi %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wi‑Fi %lld"
+          }
+        }
+      }
+    },
     "Works once, for the next %lld:%@." : {
       "localizations" : {
         "en" : {
@@ -6737,13 +10388,28 @@
         }
       }
     },
-    "You have %@; update it in Settings" : {},
+    "You have %@; update it in Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@を使用中。設定でアップデートできます"
+          }
+        }
+      }
+    },
     "You have a nightly build, %@ (%@). Sill updates to the next release that is at least as new." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "You have a nightly build, %1$@ (%2$@). Sill updates to the next release that is at least as new."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ナイトリービルド%1$@（%2$@）を使用中です。Sillは、同じかそれより新しい次の正式リリースにアップデートします。"
           }
         }
       }
@@ -6778,7 +10444,16 @@
         }
       }
     },
-    "Your iPhone and iPad list this Mac by this name, and anyone on your network with Sill can see it. Leave it empty to use this Mac’s name, “%@”." : {},
+    "Your iPhone and iPad list this Mac by this name, and anyone on your network with Sill can see it. Leave it empty to use this Mac’s name, “%@”." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPadには、このMacがこの名前で表示されます。ネットワーク上でSillを使っている人なら誰でも見ることができます。空にすると、このMacの名前「%@」を使います。"
+          }
+        }
+      }
+    },
     "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen %@ after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
       "localizations" : {
         "ja" : {
@@ -6799,7 +10474,16 @@
         }
       }
     },
-    "Your other Sill window sends the microphone." : {},
+    "Your other Sill window sends the microphone." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "もう一方のSillウインドウがマイクを送っています。"
+          }
+        }
+      }
+    },
     "Your paired devices show here once Sill can use its key again." : {
       "localizations" : {
         "ja" : {
@@ -6880,7 +10564,16 @@
         }
       }
     },
-    "an app" : {},
+    "an app" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App"
+          }
+        }
+      }
+    },
     "an hour after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -6892,8 +10585,26 @@
       }
     },
     "and frames are lost on the way." : {},
-    "another device" : {},
-    "another user is on the screen" : {},
+    "another device" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "別のデバイス"
+          }
+        }
+      }
+    },
+    "another user is on the screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "別のユーザが画面を使っています"
+          }
+        }
+      }
+    },
     "at home" : {
       "localizations" : {
         "ja" : {
@@ -6904,7 +10615,16 @@
         }
       }
     },
-    "by VPN" : {},
+    "by VPN" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "VPN経由"
+          }
+        }
+      }
+    },
     "by address" : {
       "localizations" : {
         "ja" : {
@@ -6915,7 +10635,16 @@
         }
       }
     },
-    "cellular connection" : {},
+    "cellular connection" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "モバイル通信"
+          }
+        }
+      }
+    },
     "choose 60 fps" : {},
     "choose Standard resolution" : {},
     "directly" : {
@@ -6938,8 +10667,26 @@
         }
       }
     },
-    "fair link" : {},
-    "fair signal" : {},
+    "fair link" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続は普通"
+          }
+        }
+      }
+    },
+    "fair signal" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "電波は普通"
+          }
+        }
+      }
+    },
     "five days after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -6960,13 +10707,76 @@
         }
       }
     },
-    "good link" : {},
-    "good signal" : {},
-    "home.example.net" : {},
-    "iPad Desktop" : {},
-    "in full screen" : {},
-    "it has no screen, and Sill’s display for it wasn’t there, so no device could type its password" : {},
-    "it has no screen, and no paired device used it, so none could type its password again" : {},
+    "good link" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続良好"
+          }
+        }
+      }
+    },
+    "good signal" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "電波良好"
+          }
+        }
+      }
+    },
+    "home.example.net" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "home.example.net"
+          }
+        }
+      }
+    },
+    "iPad Desktop" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPad Desktop"
+          }
+        }
+      }
+    },
+    "in full screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "フルスクリーン"
+          }
+        }
+      }
+    },
+    "it has no screen, and Sill’s display for it wasn’t there, so no device could type its password" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "画面がなく、Sillの専用ディスプレイもなかったため、どのデバイスからもパスワードを入力できませんでした"
+          }
+        }
+      }
+    },
+    "it has no screen, and no paired device used it, so none could type its password again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "画面がなく、ペアリングしたデバイスも使っていなかったため、パスワードをもう一度入力できるデバイスがありませんでした"
+          }
+        }
+      }
+    },
     "it was signed more than %lld days ago" : {
       "localizations" : {
         "ja" : {
@@ -7113,7 +10923,16 @@
         }
       }
     },
-    "minimized" : {},
+    "minimized" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "しまい済み"
+          }
+        }
+      }
+    },
     "nearby" : {
       "localizations" : {
         "ja" : {
@@ -7270,7 +11089,16 @@
         }
       }
     },
-    "reach the screen" : {},
+    "reach the screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "画面に表示される"
+          }
+        }
+      }
+    },
     "real window (virtual display: %@)" : {
       "localizations" : {
         "ja" : {
@@ -7281,7 +11109,16 @@
         }
       }
     },
-    "router in %@" : {},
+    "router in %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ルーターまで%@"
+          }
+        }
+      }
+    },
     "seven days after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -7292,7 +11129,16 @@
         }
       }
     },
-    "showing now" : {},
+    "showing now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "表示中"
+          }
+        }
+      }
+    },
     "six days after it first finds it" : {
       "localizations" : {
         "ja" : {
@@ -7323,7 +11169,16 @@
         }
       }
     },
-    "the %@" : {},
+    "the %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@"
+          }
+        }
+      }
+    },
     "the Mac" : {
       "localizations" : {
         "ja" : {
@@ -7665,10 +11520,28 @@
         }
       }
     },
-    "the router doesn’t answer pings" : {},
+    "the router doesn’t answer pings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ルーターがpingに応答しません"
+          }
+        }
+      }
+    },
     "the speed and the picture weren’t tested" : {},
     "the speed wasn’t tested" : {},
-    "the update" : {},
+    "the update" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "アップデート"
+          }
+        }
+      }
+    },
     "there isn’t enough free space (about %@ MB are needed)" : {
       "localizations" : {
         "ja" : {
@@ -7679,8 +11552,26 @@
         }
       }
     },
-    "this %@" : {},
-    "this Mac" : {},
+    "this %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@"
+          }
+        }
+      }
+    },
+    "this Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMac"
+          }
+        }
+      }
+    },
     "this Mac couldn’t reach GitHub" : {
       "localizations" : {
         "ja" : {
@@ -7691,7 +11582,16 @@
         }
       }
     },
-    "this Mac is locked" : {},
+    "this Mac is locked" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacはロックされています"
+          }
+        }
+      }
+    },
     "this Mac’s address" : {
       "localizations" : {
         "ja" : {
@@ -7833,9 +11733,36 @@
         }
       }
     },
-    "way to the router" : {},
-    "weak link" : {},
-    "weak signal" : {},
+    "way to the router" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ルーターまでの経路"
+          }
+        }
+      }
+    },
+    "weak link" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接続が弱い"
+          }
+        }
+      }
+    },
+    "weak signal" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "電波が弱い"
+          }
+        }
+      }
+    },
     "which leaves little to spare." : {},
     "with a code" : {
       "localizations" : {
