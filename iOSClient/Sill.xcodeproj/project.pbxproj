@@ -65,6 +65,7 @@
 		A10000010000000000AC1D01 /* CoverTurning.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1D01 /* CoverTurning.swift */; };
 		A10000010000000000AC1E01 /* AaButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC1E01 /* AaButton.swift */; };
 		A10000010000000000AC0D02 /* CameraCornerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC0D02 /* CameraCornerView.swift */; };
+		A10000010000000000AC0D03 /* CameraIsland.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000010000000000FC0D03 /* CameraIsland.swift */; };
 		A1000001000000000000A00A /* TrackpadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F00B /* TrackpadView.swift */; };
 		A1000001000000000000A701 /* TrackpadGestures.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F701 /* TrackpadGestures.swift */; };
 		A1000001000000000000A045 /* PenStrokes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F045 /* PenStrokes.swift */; };
@@ -252,6 +253,7 @@
 		A10000010000000000FC1D01 /* CoverTurning.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoverTurning.swift; sourceTree = "<group>"; };
 		A10000010000000000FC1E01 /* AaButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AaButton.swift; sourceTree = "<group>"; };
 		A10000010000000000FC0D02 /* CameraCornerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCornerView.swift; sourceTree = "<group>"; };
+		A10000010000000000FC0D03 /* CameraIsland.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraIsland.swift; sourceTree = "<group>"; };
 		A1000001000000000000F00B /* TrackpadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadView.swift; sourceTree = "<group>"; };
 		A1000001000000000000F701 /* TrackpadGestures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadGestures.swift; sourceTree = "<group>"; };
 		A1000001000000000000F045 /* PenStrokes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PenStrokes.swift; sourceTree = "<group>"; };
@@ -448,6 +450,7 @@
 				A10000010000000000FC1D01 /* CoverTurning.swift */,
 				A10000010000000000FC1E01 /* AaButton.swift */,
 				A10000010000000000FC0D02 /* CameraCornerView.swift */,
+				A10000010000000000FC0D03 /* CameraIsland.swift */,
 				A1000001000000000000F013 /* HostSettingsPanel.swift */,
 				A1000001000000000000FC64 /* StreamClient+Clipboard.swift */,
 				A1000001000000000000F192 /* StreamClient+Microphone.swift */,
@@ -737,6 +740,7 @@
 				A10000010000000000AC1D01 /* CoverTurning.swift in Sources */,
 				A10000010000000000AC1E01 /* AaButton.swift in Sources */,
 				A10000010000000000AC0D02 /* CameraCornerView.swift in Sources */,
+				A10000010000000000AC0D03 /* CameraIsland.swift in Sources */,
 				A1000001000000000000A013 /* HostSettingsPanel.swift in Sources */,
 				A1000001000000000000AC64 /* StreamClient+Clipboard.swift in Sources */,
 				A1000001000000000000A192 /* StreamClient+Microphone.swift in Sources */,

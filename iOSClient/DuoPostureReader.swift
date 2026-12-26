@@ -37,6 +37,9 @@ struct DuoEnvironment: Equatable {
     var window: CGRect? = nil
     /// The inner display's camera in that space, in use or not (SystemDots.innerCamera); read only while the Duo is open.
     var innerCamera: CGRect? = nil
+    /// The Dynamic Island of an iPhone that has one, at rest, in that space, as iOS reports it (CameraIsland.now); nil on every
+    /// other device, before iOS 27.1 and where iOS reports none.
+    var island: CameraIsland? = nil
 
     enum Source: Equatable {
         case reservedRegions
@@ -111,27 +114,38 @@ private struct DuoPostureReader: ViewModifier {
     @State private var hinge: DuoPosture.Hinge = .unknown
     /// The window's occlusions and frame, in the window's space (DuoEnvironment.windowOcclusions).
     @State private var window: WindowReading? = nil
+    /// The Dynamic Island (DuoEnvironment.island), the window it was read in, and its measure at rest, kept across launches.
+    @State private var island: CameraIsland? = nil
+    @State private var islandSize: CGSize? = nil
+    @AppStorage(CameraIsland.key) private var islandAtRest = ""
 
     struct WindowReading: Equatable {
         var occlusions: [CGRect]
         var frame: CGRect
         var camera: CGRect?
+        /// The regions as the island is read from them (an iPhone's; empty elsewhere).
+        var regions: [CameraIsland.Region]
     }
 
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
             content
                 .environment(\.duoEnvironment, DuoEnvironment(hinge: hinge, windowOcclusions: window?.occlusions, window: window?.frame,
-                                                                innerCamera: window?.camera))
+                                                                innerCamera: window?.camera, island: island))
                 // Over the whole window: what iOS reports as occluded, wherever it is (a reader inside the safe area gets
                 // nothing of what lies outside it on the device).
                 .background {
                     GeometryReader { geo in
                         let frame = geo.frame(in: .global)
                         let camera = SystemDots.innerCamera(geo.reservedRegions(kind: .occlusion, options: .includeInactive).map(\.frame), size: geo.size)
-                        let now = WindowReading(occlusions: geo.reservedRegions(kind: .occlusion).map { $0.frame.offsetBy(dx: frame.minX, dy: frame.minY) },
-                                                frame: frame, camera: camera?.offsetBy(dx: frame.minX, dy: frame.minY))
-                        Color.clear.onChange(of: now, initial: true) { _, now in window = now }
+                        let occluded = geo.reservedRegions(kind: .occlusion)
+                        let now = WindowReading(occlusions: occluded.map { $0.frame.offsetBy(dx: frame.minX, dy: frame.minY) },
+                                                frame: frame, camera: camera?.offsetBy(dx: frame.minX, dy: frame.minY),
+                                                regions: DuoLayout.phoneArrangement ? occluded.map { CameraIsland.Region($0) } : [])
+                        Color.clear.onChange(of: now, initial: true) { _, now in
+                            window = now
+                            readIsland(now)
+                        }
                     }
                     .ignoresSafeArea()
                 }
@@ -146,6 +160,27 @@ private struct DuoPostureReader: ViewModifier {
         } else {
             content
         }
+    }
+
+    /// The island from what iOS reports now; its measure at rest kept whenever it is a new one.
+    private func readIsland(_ now: WindowReading) {
+        let model = ClientStatsReporter.hardwareIdentifier.components(separatedBy: " ")[0]
+        let kept = CameraIsland.rest(islandAtRest, model: model)
+        let read = CameraIsland.now(now.regions, size: now.frame.size, kept: kept, last: island, lastSize: islandSize)
+        #if DEBUG
+        if read.island != island { print("island: \(read.island.map(\.line) ?? "none")") }
+        #endif
+        if read.island != island { island = read.island }
+        if islandSize != now.frame.size { islandSize = now.frame.size }
+        if let rest = read.rest, rest != kept { islandAtRest = CameraIsland.stored(rest, model: model) }
+    }
+}
+
+@available(iOS 27.1, *)
+extension CameraIsland.Region {
+    init(_ region: ReservedRegion) {
+        self.init(frame: region.frame, top: region.margins.top, leading: region.margins.leading,
+                  bottom: region.margins.bottom, trailing: region.margins.trailing)
     }
 }
 
@@ -220,6 +255,14 @@ extension DuoPosture {
             }
             return nil
         }
+    }
+
+    /// The Dynamic Island (DuoEnvironment.island) in the space of the view `geo` measures, which covers the window.
+    static func island(_ geo: GeometryProxy, _ environment: DuoEnvironment) -> CameraIsland? {
+        guard var island = environment.island else { return nil }
+        let origin = screen(geo, environment).origin
+        island.frame = island.frame.offsetBy(dx: origin.x, dy: origin.y)
+        return island
     }
 
     /// The screen (the window) in the space of the view `geo` measures: the app root's reading of the window, or the
