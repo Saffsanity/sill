@@ -176,6 +176,23 @@ let greasedObservation = TLSHello.Observation(done(greased), done(sh))
 eq(greasedObservation.client?.keyShares, [0x2A2A, 0x11EC, 0x001D], "a GREASE group and share are kept as they came")
 eq(TLSHello.logLine(greasedObservation), "key exchange X25519MLKEM768 (0x11EC, post-quantum hybrid); offered X25519MLKEM768 X25519, shares X25519MLKEM768 X25519; ClientHello \(greased.count) B, ServerHello \(sh.count) B",
    "…and left out of the line")
+// A line names eight groups of a list at most, however many a hello has, and a door writes twenty lines a minute at most.
+let many = handshake(1, clientBody(groups: [0x001D] + Array(0x2000..<0x2000 + 6000), shares: [(0x001D, 32)] + (0..<40).map { (0x3000 + $0, 1) }))
+let manyLine = TLSHello.logLine(TLSHello.Observation(done(many), done(x)))
+check(manyLine.hasPrefix("key exchange X25519 (0x001D, classical); offered X25519 0x2000 0x2001 0x2002 0x2003 0x2004 0x2005 0x2006 and 5992 more, shares X25519 0x3000")
+      && manyLine.contains("0x3006 and 33 more; ClientHello ") && manyLine.count < 300, "6,001 groups, a GREASE among them: the first eight and a count, \(manyLine.count) characters")
+let eight = handshake(1, clientBody(groups: Array(0x2000..<0x2008), shares: [(0x001D, 32)]))
+check(TLSHello.logLine(TLSHello.Observation(done(eight), done(x))).contains("0x2006 0x2007, shares X25519;"), "eight groups: all of them, nothing counted")
+var written = TLSHello.Lines(), said: [String] = []
+for i in 0..<500 { if let l = written.take("line \(i)", now: Double(i) * 0.05) { said.append(l) } }      // 500 connections in 25 s
+eq(said, (0..<20).map { "line \($0)" }, "500 connections in 25 s: the first twenty lines")
+eq(written.take("next", now: 59.9), nil, "…and none within the minute")
+eq(written.take("next", now: 60.0), "next; 481 connections before it without a line", "a minute after the first: one more, with how many went without")
+eq(written.take("after", now: 60.04), nil, "…and no second until the next of the twenty is a minute old")
+eq(written.take("after", now: 60.05), "after; 1 connection before it without a line", "…then that one")
+var slow = TLSHello.Lines()
+check((0..<200).allSatisfy { slow.take("line \($0)", now: Double($0) * 3.1) == "line \($0)" }, "a connection every 3.1 s: every line, none counted")
+
 check([0x0A0A, 0x1A1A, 0x9A9A, 0xFAFA].allSatisfy { TLSHello.isGrease(UInt16($0)) && TLSHello.name(UInt16($0)) == "GREASE" }
       && ![0x11EC, 0x001D, 0x0A1A, 0x0A0B, 0x1A0A].contains { TLSHello.isGrease(UInt16($0)) }, "GREASE: the sixteen 0x?A?A values, nothing else")
 for (g, n, pq) in [(0x11EC, "X25519MLKEM768", true), (0x001D, "X25519", false), (0x0017, "P-256", false), (0x11EB, "SecP256r1MLKEM768", true),
