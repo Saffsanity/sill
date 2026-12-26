@@ -619,8 +619,8 @@ def custom_sizes(out):
     is the encoder's again; and the CLI refusing a size over the largest current iPad's budget with its sentence."""
     r = subprocess.run([HOST, "--synthetic", "--virtual-desktop=3840x2160@2:120"], capture_output=True, text=True, timeout=30,
                        env={**os.environ, **BASE_ENV})
-    verdict(r.returncode == 2 and "That’s more than Sill sends to iPad Pro 13-inch: up to 5504 × 4128 at 120 Hz" in r.stdout,
-            f"VD custom: the CLI refuses 7680 × 4320 at 120 Hz with the ceiling's sentence: exit {r.returncode}, {r.stdout.strip()[:200]!r}")
+    verdict(r.returncode == 2 and "That’s more than Sill sends to iPad Pro 13-inch: up to 5504 × 4128 at 120 Hz" in r.stderr and not r.stdout,
+            f"VD custom: the CLI refuses 7680 × 4320 at 120 Hz with the ceiling's sentence: exit {r.returncode}, {r.stderr.strip()[:200]!r}")
     env = {"SILL_TEST_DISPLAYS": VD_STOPS, "SILL_TEST_VIRTUAL_DESKTOP": "1", "SILL_TEST_VD_GRACE": "3", "SILL_TEST_ENCODER": "widest=4096,fps=31"}
     h = Host(out, "vd-custom", env, args=["--virtual-desktop=5120x2880@1:60"])
     try:

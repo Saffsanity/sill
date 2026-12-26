@@ -11,13 +11,6 @@ import StreamProtocol
 /// Read-only: nothing is activated, nothing is pressed. Each menu it reads, the app validates, as
 /// if that menu had been opened. Exits 0, or 1 when nothing could be read.
 package enum MenuSelfTest {
-    /// Nil: the flag is not there. `.some(nil)`: the flag without an app.
-    package static func requested(in arguments: [String]) -> String?? {
-        guard let flag = arguments.first(where: { $0 == "--menu-selftest" || $0.hasPrefix("--menu-selftest=") }) else { return nil }
-        let app = String(flag.dropFirst("--menu-selftest".count).drop { $0 == "=" })
-        return .some(app.isEmpty ? nil : app)
-    }
-
     package static func run(app query: String?) -> Never {
         guard let (pid, name, bundleID) = resolve(query) else {
             print("Menu self-test: no running app matches \"\(SafeText.label(query ?? ""))\".")

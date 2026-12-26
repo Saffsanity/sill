@@ -459,12 +459,14 @@ def run_choicedrop(out):
 
 
 def run_choicedefault(out):
-    """No --lock-wait: 30 s as ever, no drop's clause; --lock-wait=7 is ignored with its line."""
-    print("== choicedefault: no choice, 30 s; --lock-wait=7 ignored", flush=True)
+    """No --lock-wait: 30 s as ever, no drop's clause; --lock-wait=7 ends the host before it starts, with its line."""
+    print("== choicedefault: no choice, 30 s; --lock-wait=7 refused", flush=True)
     e, _ = choice_env(out, "choicedefault")
-    h = Host(out, "choicedefault", e, args=("--lock-after-session", "--lock-wait=7"))
+    h = Host(out, "choicedefault", e, args=("--lock-after-session",))
     h.at(1.5); h.stop()
-    verdict(h.first(r"^--lock-wait=7 ignored: --lock-wait=5 or --lock-wait=30 ") is not None, "--lock-wait=7: ignored, said")
+    r7 = subprocess.run([HOST, "--synthetic", "--lock-after-session", "--lock-wait=7"], capture_output=True, text=True, timeout=30, env={**os.environ, **BASE_ENV, **e})
+    verdict(r7.returncode == 2 and not r7.stdout and r7.stderr.startswith("--lock-wait=7: --lock-wait takes 5 or 30 "),
+            f"--lock-wait=7: refused before anything starts: exit {r7.returncode}, {r7.stderr.strip()[:160]!r}")
     verdict(h.first(r"^Privacy: Lock this Mac when the last device leaves is on: 30 s after the last device leaves, Sill locks this Mac and puts its display to sleep\.") is not None,
             "the start line as before: 30 s, no drop's clause")
     e2, _ = choice_env(out, "choicedefault-real")
