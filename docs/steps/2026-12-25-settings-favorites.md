@@ -54,3 +54,6 @@ follow your finger."
   (settings-favorites-drag-duo.cases, settings-favorites-drag-ipad.cases). What UIKit does with a real finger it cannot show.
 - Seen in the first photos of it and mended: with large text a row moved to the first place stood half under the heading (taken for 40 pt
   whatever the text size, measured now), and a line between two rows was missing where the carried one had been.
+- Proved with the harness's finger, the page's old sums and the new (cover on its side, the row 13 pt over the page's foot, 1 pt up, a rest,
+  88 pt up in two): old, the row up to 136 pt from the finger and not one place up; new, 0.0 pt and two places up. 0.0 in every case on the
+  Duo (13), an iPad mini (2) and an iPhone (1), but where the finger goes past the list's end.
