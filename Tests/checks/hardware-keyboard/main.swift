@@ -95,6 +95,9 @@ struct Sim {
                 // The standing hold's swap, a moment later (these scenarios run without it).
                 guard responder != .none else { problems.append("\(event): makeOwnWhenPlaced with nothing held"); continue }
                 responder = .own
+            case .claimWindow:
+                // Only as the picture comes back from Picture in Picture, which these scenarios never start.
+                problems.append("\(event): claimWindow with no Picture in Picture")
             }
         }
     }
@@ -615,12 +618,168 @@ do {
         if acts.contains(.take(automatic: false)) { fresh += 1 }
     }
     check("standing: 5,000 random sessions: the person's keyboard is never asked for with a new first responder", fresh == 0)
+    // Picture in Picture (keyboard-flash): nothing holds the keyboard while its window has the picture.
+    do {
+        // The session's hold: let go as it starts, not taken by the view iOS makes anew in the background, back at its end.
+        var p = P(attached: false, standing: true)
+        _ = p.joined(); _ = p.became(automatic: true)
+        let out = p.picture(out: true)
+        p.resigned()
+        check("picture out: the hold lets go as Picture in Picture starts", out == [.letGo] && p.pictureOut && !p.wantsAutomatic)
+        check("picture out: said twice, nothing more", p.picture(out: true).isEmpty)
+        check("picture out: a view made anew in the background takes nothing", p.joined().isEmpty && p.hold == .none)
+        check("picture out: Settings closing, a keyboard attached: nothing taken",
+              p.takers([.settings]).isEmpty && p.takers([]).isEmpty && p.keyboard(attached: true).isEmpty)
+        _ = p.keyboard(attached: false)
+        check("picture out: a first responder UIKit gives back is let go", p.became(automatic: nil) == [.letGo])
+        p.resigned()
+        check("picture back: the window is claimed, then the hold taken again, with nothing drawn",
+              p.picture(out: false) == [.claimWindow, .take(automatic: true)])
+        _ = p.became(automatic: true)
+        check("picture back: the keyboard stays down", p.hold == .automatic)
+        check("picture back: said twice, nothing more", p.picture(out: false).isEmpty)
+        // The person's own was up: it comes back, by a swap, through a view made anew.
+        _ = p.toggled()
+        let ownOut = p.picture(out: true)
+        p.resigned(); p.left(); _ = p.joined()
+        let ownBack = p.picture(out: false)
+        let swap = p.became(automatic: true)
+        check("picture back: the person's keyboard comes back, by a swap once placed",
+              ownOut == [.letGo] && ownBack == [.claimWindow, .take(automatic: true)] && swap == [.makeOwnWhenPlaced] && p.hold == .own)
+        // Said again while it is out (the stream screen says it as it shows): the person's is not forgotten.
+        _ = p.picture(out: true); p.resigned()
+        let again = p.picture(out: true)
+        _ = p.picture(out: false)
+        check("picture out, said again: the person's keyboard still comes back", again.isEmpty && p.became(automatic: true) == [.makeOwnWhenPlaced])
+        // Taken down while the picture is out: it stays down, and an earlier time's is not brought back.
+        _ = p.picture(out: true); p.resigned()
+        _ = p.shown(false)
+        _ = p.picture(out: false); _ = p.became(automatic: true)
+        check("picture back: a keyboard taken down meanwhile stays down", p.hold == .automatic)
+        // Asked for while the picture is out (a text field on the Mac): nothing then, up as it comes back.
+        _ = p.picture(out: true); p.resigned()
+        let asked = p.shown(true)
+        let back = p.picture(out: false)
+        check("picture out: the person's keyboard asked for waits for the picture",
+              asked.isEmpty && back == [.claimWindow, .take(automatic: true)] && p.became(automatic: true) == [.makeOwnWhenPlaced])
+        // Asked for and not yet there as the picture goes out: still wanted after.
+        var w = P(attached: false, standing: true)
+        _ = w.joined(); _ = w.became(automatic: true); w.resigned()
+        _ = w.toggled()
+        _ = w.picture(out: true)
+        _ = w.picture(out: false)
+        check("picture back: a keyboard asked for just before it left comes back", w.became(automatic: true) == [.makeOwnWhenPlaced])
+        // With nobody holding it and Settings open: nothing to let go of, nothing taken back.
+        var n = P(attached: false, standing: true)
+        _ = n.joined(); _ = n.became(automatic: true); _ = n.takers([.settings]); n.resigned()
+        check("picture out and back with Settings open: nothing let go of, nothing taken, the window claimed all the same",
+              n.picture(out: true).isEmpty && n.picture(out: false) == [.claimWindow])
+        check("picture back: Settings closed later takes it", n.takers([]) == [.take(automatic: true)])
+        // Without the standing hold and with no keyboard: the person's own alone, put away and back.
+        var o = P(attached: false)
+        _ = o.joined(); _ = o.toggled(); _ = o.became(automatic: false)
+        let away = o.picture(out: true); o.resigned()
+        check("not standing: the person's keyboard goes and comes back",
+              away == [.letGo] && o.picture(out: false) == [.claimWindow, .take(automatic: false)])
+        // Ended behind: the rule hears that the picture is back only with the view in a window whose scene is in front.
+        check("picture back: told only with a view in a window in front (ended behind, the keyboard waits for the front)",
+              P.pictureIsBack(inWindow: true, sceneInFront: true) && !P.pictureIsBack(inWindow: true, sceneInFront: false)
+                  && !P.pictureIsBack(inWindow: false, sceneInFront: true) && !P.pictureIsBack(inWindow: false, sceneInFront: false))
+        // Until it is told, the picture counts as out: a view iOS makes anew behind takes nothing, and neither does Settings closing.
+        var behind = P(attached: false, standing: true)
+        _ = behind.joined(); _ = behind.became(automatic: true)
+        _ = behind.picture(out: true); behind.resigned()
+        behind.left()
+        check("picture ended behind and not yet told: a view made anew takes nothing, then front: claimed and taken",
+              behind.joined().isEmpty && behind.takers([.settings]).isEmpty && behind.takers([]).isEmpty
+                  && behind.picture(out: false) == [.claimWindow, .take(automatic: true)])
+        // The window is claimed only with a view in one, and first: a session that ended while the picture was out claims none.
+        var gone = P(attached: false, standing: true)
+        _ = gone.joined(); _ = gone.became(automatic: true)
+        _ = gone.picture(out: true); gone.resigned(); gone.left()
+        check("picture back with no view in a window: nothing claimed, nothing taken", gone.picture(out: false).isEmpty)
+        // Random sessions: whatever happens while the picture is out, no action takes the keyboard or draws one.
+        var rng = SystemRandomNumberGenerator()
+        var bad = 0, claimed = 0, backs = 0
+        for _ in 0..<5_000 {
+            var r = P(attached: Bool.random(using: &rng), standing: Bool.random(using: &rng))
+            for _ in 0..<40 {
+                let act: [P.Action]
+                switch Int.random(in: 0..<10, using: &rng) {
+                case 0: act = r.joined()
+                case 1: r.left(); act = []
+                case 2: act = r.toggled()
+                case 3: act = r.shown(Bool.random(using: &rng))
+                case 4: act = r.takers(Bool.random(using: &rng) ? [] : [.drawer])
+                case 5: act = r.keyboard(attached: Bool.random(using: &rng))
+                case 6: act = r.pictureOut || r.hold == .none ? r.became(automatic: nil) : []
+                case 7, 8: act = r.picture(out: Bool.random(using: &rng))
+                default: r.resigned(); act = []
+                }
+                if act.contains(.letGo) { r.resigned() }
+                for a in act { if case .take(let automatic) = a { _ = r.became(automatic: automatic) } }
+                if r.pictureOut, r.hold != .none || act.contains(where: { $0 != .letGo }) { bad += 1 }
+                // The window is claimed by nothing but the picture coming back, once, before whatever is taken.
+                let claims = act.filter { $0 == .claimWindow }.count
+                if claims > 1 || (claims == 1 && (act.first != .claimWindow || r.pictureOut || !r.onScreen)) { claimed += 1 }
+                if claims == 1 { backs += 1 }
+            }
+        }
+        check("picture out: 5,000 random sessions: never held, never taken while it is", bad == 0)
+        check("picture back: in those sessions the window is claimed only as the picture comes back to a view, and first (\(backs) times)",
+              claimed == 0 && backs > 1_000)
+    }
     // Without the standing hold and without a keyboard: as before, nothing taken at the start, a detach lets go.
     var q = P(attached: false)
     check("not standing, no keyboard: nothing taken at the start", q.joined().isEmpty && !q.wantsAutomatic)
     var r = P(attached: true)
     _ = r.joined(); _ = r.became(automatic: true)
     check("not standing: the last keyboard gone lets its hold go", r.keyboard(attached: false) == [.letGo])
+}
+
+// MARK: - The record's marks (KeyboardReportSpace; keyboard-flash-2): the frames of Noah's iPhone Duo on 2026-12-25
+
+do {
+    typealias S = KeyboardReportSpace
+    func r(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }
+    let upright = CGSize(width: 669, height: 951), sideways = CGSize(width: 951, height: 669), cover = CGSize(width: 466, height: 678)
+    // A keyboard's place on the screen: up, hidden under the foot, a line at the foot, the laptop pose's page, the holder's point.
+    let own: [(CGRect, CGSize)] = [(r(0, 624, 669, 327), upright), (r(0, 621, 669, 330), upright), (r(0, 951, 669, 327), upright),
+                                   (r(0, 951, 669, 0), upright), (r(0, 455.5, 669, 495.5), upright), (r(0, 950, 669, 1), upright),
+                                   (r(0, 428, 951, 241), sideways), (r(0, 669, 951, 0), sideways), (r(0, 424, 951, 245), sideways),
+                                   (r(0, 678, 466, 0), cover), (r(0, 416, 466, 262), cover)]
+    check("the record: a keyboard up, hidden under the foot, a line at the foot and the laptop pose's page are this screen's",
+          own.allSatisfy { S.onScreen($0.0, screen: $0.1) && !S.elsewhere($0.0, screen: $0.1) })
+    // Picture in Picture's window, as the reports of 2026-12-23, 12-24 and 12-25 had it, and a turn's in-between frame.
+    let others: [(CGRect, CGSize)] = [(r(254, 0, 327, 653), upright), (r(500, 0, 178, 274), upright), (r(0, 408, 653, 0), upright),
+                                      (r(-187, 270, 653, 0), upright), (r(528, 798, 467, 0), upright), (r(0, 171, 274, 0), upright),
+                                      (r(0, 567, 935, 0), sideways), (r(765, 562, 664, 0), sideways), (r(512, 101, 166, 0), sideways),
+                                      (r(0, 669, 669, 241), upright)]
+    check("the record: Picture in Picture's frames and a turn's in-between one are marked, each of the ten",
+          others.allSatisfy { !S.onScreen($0.0, screen: $0.1) && S.elsewhere($0.0, screen: $0.1) })
+    check("the record: a line at the foot of a narrower window is not this screen's", S.elsewhere(r(0, 951, 654, 0), screen: upright))
+    check("the record: a keyboard off the leading edge is not this screen's", S.elsewhere(r(282, 624, 669, 327), screen: upright))
+    check("the record: the frame a screen had before a turn is not this screen's",
+          S.elsewhere(r(0, 951, 669, 0), screen: sideways) && S.elsewhere(r(0, 669, 951, 0), screen: upright))
+    check("the record: nowhere (0,0 0×0) is no frame to mark, and nothing is marked without a frame or a screen",
+          S.nowhere(.zero) && !S.elsewhere(.zero, screen: upright) && !S.elsewhere(nil, screen: upright)
+              && !S.elsewhere(r(254, 0, 327, 653), screen: nil) && !S.elsewhere(r(254, 0, 327, 653), screen: .zero))
+    check("the record: a line at the origin as wide as the screen is somewhere, and so is anything with a size or a place",
+          !S.nowhere(r(0, 0, 669, 0)) && !S.nowhere(r(0, 951, 0, 0)) && !S.nowhere(r(0, 0, 0, 327)) && !S.nowhere(r(254, 0, 0, 0)))
+    // FROM THE TOP: only a keyboard that begins there. The day's five openings that ended in the other window's space
+    // and the three before them all began as a line at the screen's foot.
+    let upKeyboard = r(0, 624, 669, 327)
+    check("the record: the standing hold's line at the foot is not the top (2026-12-25: 72 lines marked so, none of them was)",
+          !S.fromTheTop(begin: r(0, 951, 669, 0), end: upKeyboard) && !S.fromTheTop(begin: r(0, 951, 669, 0), end: r(254, 0, 327, 653))
+              && !S.fromTheTop(begin: r(0, 669, 951, 0), end: r(0, 428, 951, 241)))
+    check("the record: from nowhere, or with no begin frame, is the top",
+          S.fromTheTop(begin: .zero, end: upKeyboard) && S.fromTheTop(begin: nil, end: upKeyboard))
+    check("the record: from nowhere to the laptop pose's page is the top too", S.fromTheTop(begin: .zero, end: r(0, 455.5, 669, 495.5)))
+    check("the record: from above the screen is the top", S.fromTheTop(begin: r(0, -241, 951, 241), end: r(0, 428, 951, 241)))
+    check("the record: a keyboard reopened while it goes, and a switch of keyboards, are not the top",
+          !S.fromTheTop(begin: r(0, 669, 951, 241), end: r(0, 428, 951, 241)) && !S.fromTheTop(begin: r(0, 555, 669, 396), end: r(0, 456, 669, 496)))
+    check("the record: one that begins in the picture's space is not the top (it is marked as another's)",
+          !S.fromTheTop(begin: r(0, 567, 935, 0), end: r(0, 424, 951, 245)) && S.elsewhere(r(0, 567, 935, 0), screen: sideways))
 }
 
 // MARK: - Running the iPad app on a Mac (ProcessInfo.processInfo.isiOSAppOnMac, #129)

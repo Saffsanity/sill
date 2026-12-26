@@ -717,7 +717,10 @@ run, on without it since 2026-12-22, in the normal app too; the console's `backg
 `-SillPiPSupported 1|0` the switch shown or not whatever the simulator says, `-SillSettingsScroll pip`
 the panel at it; live, `-SillPiPStartAt <s>` starts it as iOS does as Sill leaves, `-SillPiPPauseAt
 <s>[,<s>…]` the window's pause and play, `-SillPiPLockAt <s>` the device's lock, `-SillPiPSession
-active|inactive` the audio session held or not; `xcrun simctl launch UDID com.apple.Preferences` sends
+active|inactive` the audio session held or not; `-SillPiPFresh 1`, an experiment for the iPhone Duo's keyboard (keyboard-flash-2,
+2026-12-25; a Debug build, off unless asked, NOT tried on a device): AVKit's controller is let go each time Picture in Picture
+ends and made anew at once, so that the window AVKit keeps hidden, on the Duo on the cover's screen, may go with it; the
+keyboard's record says whether it went; `xcrun simctl launch UDID com.apple.Preferences` sends
 Sill away, the console's `pip:` lines say what happened), `-Sill.holdThenDrag 0` (its Hold, Then Drag off for one
 run, PR #292, in the normal app too: the hold on the picture right-clicks at once, as before, and the tour's
 picture card says only that; on, the default since Noah's 2026-11-20, a finger held on the picture and then
@@ -930,6 +933,20 @@ picture): `keyboard ghost: show 2 frame 1: …` on the console and each show's s
 yellow label on the stream's window; `-SillKeyboardTraits system` asks for the keyboard a
 plain text field gets (corrections, predictions, capitals) for one run, to tell whether
 Sill's bare keyboard is what brings them (what it corrects goes to the Mac).
+The keyboard's record (KeyboardRecorder; a Debug build, on a device too): `Documents/keyboard-flash.log` in the app's container,
+at most 400 KB, each launch under `==== Sill opened, build …, record 2`. It holds every keyboard report with its begin and end
+frames, every change of who holds the keyboard, each scene's way to the back and the front (`scene (669×951): in the
+background`), `Picture in Picture on|off (why)`, whether Sill's window was the key one as the picture came back (`Sill's window
+was the key window already: made key` or `was NOT the key window: made key`, and `was NOT the key window as the person's keyboard
+was asked for: made key` at an opening), `Picture in Picture ended with Sill behind: the keyboard
+waits until Sill is in front` where it ended in the background, and `MARK` where a screenshot was taken. A coming keyboard is
+marked `FROM THE TOP` when it begins there (never for a line at the screen's foot, as the standing hold's is), and a report
+`BEGINS ELSEWHERE` or `ENDS ELSEWHERE` when that frame is no keyboard's place on the screen Sill's window is on
+(KeyboardReportSpace): on the iPhone Duo those are the frames of Picture in Picture's own window, and such a line also lists
+every window of the app (`windows: UIWindow 669×951 on 669×951 KEY, in front; …`: class, size, its screen, key, hidden, its
+scene's state) and the screen iOS names when it is another. Copied off a device by `xcrun devicectl device copy from --device
+<UDID> --domain-type appDataContainer --domain-identifier me.saffer.sill --source Documents/keyboard-flash.log --destination <file>`;
+`grep -c ELSEWHERE` counts the openings iOS placed for another window.
 `-Sill.hideThumbnailsWhileTyping 1` turns Hide
 Thumbnails While Typing on for one run (the normal app too), `-SillSettingsScroll
 typing` scrolls the Settings panel to it (`camera`: to Around the Camera, on the Duo).

@@ -376,6 +376,9 @@ final class StreamClient: ObservableObject {
     /// it, a Return or a Tab among it neither: the input view keeps what was typed, and what came before
     /// the Return final (TextComposition.fence). Set by StreamScreen. Main thread.
     var onCaretMayMove: (() -> Void)?
+    /// Picture in Picture starts with this session's picture (true, before its window shows) or has ended (false): the
+    /// stream screen's keyboard lets go meanwhile (InputOverlayProxy.picture(out:)). Main thread.
+    var onPictureOut: ((Bool) -> Void)?
     /// Q1's flip only (`PointerPresence.trackpadLinger`): the one timer that re-renders when the
     /// trackpad's pointer is due to go. Idle while the linger is nil, as it is by default.
     private var lingerRender: DispatchWorkItem?
@@ -1750,7 +1753,10 @@ final class StreamClient: ObservableObject {
     /// the device's own pointer move held or let go (PictureInPicturePolicy). Main thread.
     func pictureInPictureChanged(from old: PictureInPicturePolicy.State, to new: PictureInPicturePolicy.State) {
         pictureInPictureState = new
-        if old.active != new.active { routeSmoothing() }    // Picture Smoothing yields to it while it shows
+        if old.active != new.active {
+            onPictureOut?(new.active)
+            routeSmoothing()        // Picture Smoothing yields to it while it shows
+        }
         let frozen = PictureInPicturePolicy.frozen(new)
         let view = displayView
         queue.async { view.setFrozen(frozen) }

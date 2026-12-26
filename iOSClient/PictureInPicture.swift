@@ -163,12 +163,40 @@ final class PictureInPicture: NSObject {
         pausedLock.withLock { pausedForAVKit = now.paused }
         #if DEBUG
         print("pip: \(now.active ? (now.paused ? "paused" : "playing") : "off") (\(why))")
+        KeyboardRecorder.note("Picture in Picture \(now.active ? "on" : "off") (\(why))")
         if !now.active { startedInFront = false }
         #endif
         holdSession(offered || now.active)
         client?.pictureInPictureChanged(from: old, to: now)
         forgetIfUnused()
+        #if DEBUG
+        // A turn after AVKit's own call has returned: its controller is not let go inside it.
+        if Self.fresh, old.active, !now.active { DispatchQueue.main.async { [weak self] in self?.makeFresh() } }
+        #endif
     }
+
+    #if DEBUG
+    /// `-SillPiPFresh 1` (keyboard-flash-2, 2026-12-25; an experiment for the iPhone Duo, off unless asked): each time
+    /// Picture in Picture ends, AVKit's controller is let go, and one is made anew at once while the picture is offered.
+    /// Why: AVKit makes its window once, at the first start (on the Duo on the cover's screen: "UIWindow 274x171 on
+    /// 466x678"), and keeps it, hidden, for the next; and the keyboard iOS gives Sill afterwards can be placed for that
+    /// hidden window. If the window goes with the controller, nothing is left to place it for: the keyboard's record
+    /// (KeyboardRecorder's `windows`) says whether it went, and where the next keyboard came. NOT tried on a device.
+    private static let fresh = UserDefaults.standard.bool(forKey: "SillPiPFresh")
+
+    private func makeFresh() {
+        guard controller != nil, !state.active else { return }
+        possibleObservation = nil
+        controller = nil
+        if offered {
+            makeController()
+            controller?.canStartPictureInPictureAutomaticallyFromInline = true
+        }
+        print("pip: -SillPiPFresh: AVKit's controller let go" + (controller != nil ? ", one made anew" : ""))
+        KeyboardRecorder.note("Picture in Picture: AVKit's controller let go" + (controller != nil ? " and one made anew" : "")
+                              + " (-SillPiPFresh)  · " + KeyboardRecorder.windows())
+    }
+    #endif
 
     /// A pause's end, looked at when it is due (PictureInPicturePolicy.pauseEnds).
     private func lookAgain(at: Double) {

@@ -1956,7 +1956,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   hands on, taken where they point as its own (`takePointerTouch`);
   `InputOverlayProxy`, who holds
   the keyboard, carrying out `HardwareKeyboardPolicy`; DEBUG `KeyboardGhostProbe` (each show's path and time since
-  the last hide; with `-SillKeyboardGhostProbe 1` the keyboard's layers over the picture, keys-flash); `HardwareKeyboardMonitor`,
+  the last hide; with `-SillKeyboardGhostProbe 1` the keyboard's layers over the picture, keys-flash) and DEBUG `KeyboardRecorder`
+  (the keyboard's record in the app's Documents, `keyboard-flash.log`: every report, every change of hold, the scenes' ways to the
+  back and the front, Picture in Picture on and off, the app's windows, and its marks by `KeyboardReportSpace`; docs/BUILD-AND-RUN.md
+  says how it reads); `HardwareKeyboardMonitor`,
   GameController's keyboard), `TextComposition` (what the input view holds for
   iPadOS's text system: the composition, what was typed since the Mac's caret
   last moved, corrections as backspaces and text, none from a range taken before
@@ -2017,9 +2020,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Sill.macKeyCommands`, never sent; `claims`, the input view's key commands on a
   Mac with it on, DEBUG `-SillMacKeyCommands` over both; its words; `AppsKeyboard`,
   Keyboard When Apps Opens, off unless turned on, `Sill.appsKeyboard`, under Settings › Keys: whether the
-  Apps list opens with the keyboard in its search box, #447; and `PictureFocus`, when the
+  Apps list opens with the keyboard in its search box, #447; `PictureFocus`, when the
   picture can have iPadOS's own focus, which gets a key before the first responder does, and asks for
-  it, #471); pure,
+  it, #471; and `KeyboardReportSpace`, whose place a keyboard report's frame is, the screen's own or another window's, and
+  whether a keyboard begins at the top, for the Debug build's record, keyboard-flash-2); pure,
   `Tests/checks/hardware-keyboard`; pbxproj AC01/FC01), `HardwareKeyMap` (what the hardware
   keyboard means to the Mac where iPadOS keeps a key for itself, #549 and #482: `OptionAsCommand`,
   Settings › This iPad › Keys, Use Option as ⌘ (`Sill.optionAsCommand`, off), and `CapsLockUse`,
