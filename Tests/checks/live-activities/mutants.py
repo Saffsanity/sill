@@ -1,0 +1,74 @@
+"""Mutants of Sill's Live Activities: each changes one of the files in one place and must make the check (main.swift, or for a name
+that begins "R:" rules.py) fail. usage: mutants.py [--text]   (--text: only that each pattern is there once)"""
+import os, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+L, T, A, F, C, H = "LiveActivityPolicy.swift", "ContinuedTransfer.swift", "StreamClient+LiveActivities.swift", "StreamClient+Files.swift", "StreamClient.swift", "HostSettingsPanel.swift"
+I, D = "Info.plist", "Info-Debug.plist"
+PURE = [L]
+MUTANTS = [
+    ("off by default", L, "static let defaultOn = true", "static let defaultOn = false"),
+    ("a tick outlives the switch", L, "{ on && !unticked.contains(kind) }", "{ !unticked.contains(kind) }"),
+    ("a tick does nothing", L, "{ on && !unticked.contains(kind) }", "{ on }"),
+    ("the ticks lost with the switch", L, "unticked: Set(Kind.allCases.filter { !flag(tickKey($0)) }))", "unticked: flag(key) ? Set(Kind.allCases.filter { !flag(tickKey($0)) }) : [])"),
+    ("the ticks under another name", L, '"Sill.liveActivity." + kind', '"Sill.live." + kind'),
+    ("a launch argument ignored", L, "            case let text as String: return NSString(string: text).boolValue\n", ""),
+    ("files before iOS 26", L, "system >= 26", "system >= 25"),
+    ("on a Mac too", L, "        guard !onMac else { return [] }\n", ""),
+    ("unticked files go on", L, "        wanted && !inBackground && transfers", "        !inBackground && transfers"),
+    ("asked for in the background", L, "        wanted && !inBackground && transfers", "        wanted && transfers"),
+    ("files nobody asked for go on", L, "transfers.contains { $0.byPerson }", "!transfers.isEmpty"),
+    ("30 seconds whatever carries it", L, "{ !carried }", "{ true }"),
+    ("no end at 30 seconds", L, "{ !carried }", "{ false }"),
+    ("the ways mixed up", L, "first.out ? \"Sending", "!first.out ? \"Sending"),
+    ("two ways told as one", L, "let both = transfers.contains { $0.out != first.out }", "let both = false"),
+    ("rounded up to 100%", L, "* 100).rounded(.down))", "* 100).rounded())"),
+    ("past the end", L, "$0 &+ min($1.moved, $1.total)", "$0 &+ $1.moved"),
+    ("waiting for ever", L, "let waits = moved == 0 ? transfers", "let waits = moved >= 0 ? transfers"),
+    ("a bar of nothing", L, "max(1, Int64(clamping: total))", "Int64(clamping: total)"),
+    ("told as fast as the bytes go", L, "static let tellEvery = 1.0", "static let tellEvery = 0.1"),
+    ("the same told again", L, "new != last && now - at", "now - at"),
+    ("a new title waits", L, "guard let last, new.title == last.title else", "guard let last else"),
+    ("binary sizes", L, "(1e9, \"GB\")", "(1_073_741_824, \"GB\")"),
+    ("the island promised to an iPad", L, 'device == "iPhone" ?', 'device != "" ?'),
+    ("R: iOS may run nothing", I, "<string>$(PRODUCT_BUNDLE_IDENTIFIER).files.*</string>", "<string>files</string>"),
+    ("R: nor in Debug", D, "<string>$(PRODUCT_BUNDLE_IDENTIFIER).files.*</string>", "<string>files</string>"),
+    ("R: a task that waits its turn", T, "request.strategy = .fail", "request.strategy = .queue"),
+    ("R: a late task never ended", T, "                task.setTaskCompleted(success: true)        // over before iOS came to it\n", ""),
+    ("R: stopped on the card, it goes on", T, "                self.onStopped?()\n", ""),
+    ("R: a name on the Lock Screen", A, "files: s.names.count, moved: s.acked", "files: s.names.isEmpty ? 0 : 1, moved: s.acked"),
+    ("R: the card stops following one way", F, "            if was?.acked != s.acked || newPhase { DeviceIdleTimer.shared.used() }\n        }\n        carryFiles()\n", "            if was?.acked != s.acked || newPhase { DeviceIdleTimer.shared.used() }\n        }\n"),
+    ("R: iOS's 30 seconds end what a card carries", F, "if LiveActivities.stopsAtLimit(carried: self.continuedFiles.carries) { self", "if true { self"),
+    ("R: the session ends under it", C, "if !self.appInForeground, !self.liveKeeps { self", "if !self.appInForeground { self"),
+    ("R: a session nothing keeps goes on", C, "        if Self.keepInBackgroundOn { beginBackgroundGrace(); return }\n", "        beginBackgroundGrace(); return\n"),
+    ("R: the end gone before Sill is seen", A, "guard let self, !self.appInBackground, self.fileOut?", "guard let self, self.fileOut?"),
+    ("R: the ticks shown with the switch off", H, "            if liveActivities {\n", "            if !kinds.isEmpty {\n"),
+]
+KEEP = list(dict.fromkeys(m[1] for m in MUTANTS))
+sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in KEEP}
+for name, f, old, new in MUTANTS:
+    if sources[f].count(old) != 1 or old == new:
+        sys.exit(f"error: {name}: its pattern is in {f} {sources[f].count(old)} times")
+print(f"{len(MUTANTS)} patterns match")
+if "--text" in sys.argv: sys.exit(0)
+
+def fails(name, f, old, new):
+    with tempfile.TemporaryDirectory() as t:
+        for g, text in sources.items():
+            os.makedirs(os.path.dirname(os.path.join(t, "iOSClient", g)), exist_ok=True)
+            open(os.path.join(t, "iOSClient", g), "w", encoding="utf-8").write(text.replace(old, new) if g == f else text)
+        if name.startswith("R:"):
+            return subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True).returncode == 1
+        built = subprocess.run(["swiftc", "-Onone"] + [f"iOSClient/{p}" for p in PURE] + [os.path.join(HERE, "main.swift"), "-o", "check"], cwd=t, capture_output=True, text=True)
+        if built.returncode != 0:
+            print(built.stderr[:600]); return None
+        return subprocess.run(["./check"], cwd=t, capture_output=True, timeout=60).returncode != 0
+only = sys.argv[1:]
+run = [m for m in MUTANTS if not only or any(o in m[0] for o in only)]
+caught = 0
+for m in run:
+    r = fails(*m)
+    caught += r is True
+    print(f"{m[0]}: " + ("caught" if r else "DOES NOT COMPILE" if r is None else "SURVIVED"), flush=True)
+print(f"{caught} of {len(run)} mutants caught")
+sys.exit(0 if caught == len(run) else 1)

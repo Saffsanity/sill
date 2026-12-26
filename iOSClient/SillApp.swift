@@ -13,6 +13,10 @@ struct SillApp: App {
         // files from a Mac that never came whole (SillDocuments.incoming).
         DeviceFiles.cleanOutbox()
         DeviceFiles.cleanIncoming()
+        DeviceFiles.protectOwed()
+        NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
+            DeviceFiles.protectOwed()
+        }
     }
 
     var body: some Scene {

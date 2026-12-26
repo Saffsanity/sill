@@ -135,6 +135,9 @@ MUTANTS = [
     ("G16 Mirror Camera on by default", P, "private var cameraMirrored = CameraPolicy.mirrorDefaultOn", "private var cameraMirrored = true"),
     ("G17 Mirror Camera's line shown with the switch off", P, "            if sharing, row == .enabled {\n                Footnote(", "            if row == .enabled {\n                Footnote("),
     # The stack.
+    ("L1 Live Activities where no kind is", M, "case .liveActivities: return h.liveActivities", "case .liveActivities: return true"),
+    ("L2 Live Activities away from Stay Connected", M, ".name, .keepInBackground, .liveActivities, .unlock]", ".name, .liveActivities, .keepInBackground, .unlock]"),
+    ("L3 the menu does not name it", M, "            add(\"Live Activities\", h.liveActivities)\n", ""),
     ("T1 Connection Test not first", M, "if all.contains(.connectionTest) { mac = [.connectionTest] + mac }", "if all.contains(.connectionTest) { mac += [.connectionTest] }"),
     ("T2 the test runs on behind another page", P, "            if top == .test { client.connectionTester.stop() }\n", ""),
     ("T3 All Figures goes back to Connection", M, "self == .test ? \"Connection\" : \"Test\"", "\"Connection\""),

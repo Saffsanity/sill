@@ -655,6 +655,25 @@ final class DeviceFiles: @unchecked Sendable {
         DeviceInbox(staging: SillDocuments.incoming, folder: SillDocuments.fromMac).cleanLeftovers()
     }
 
+    /// Files that came while the device was locked keep the app's ordinary protection, since iOS gives none a stricter one
+    /// then: owed, and given at the next unlock or launch. Kept as a word alone, never a file's name.
+    private static let protectKey = "Sill.protectLater"
+    static func protectLater() { UserDefaults.standard.set(true, forKey: protectKey) }
+    static func protectOwed() {
+        guard UserDefaults.standard.bool(forKey: protectKey) else { return }
+        DispatchQueue.global(qos: .utility).async {
+            let fm = FileManager.default
+            var all = true
+            for folder in (try? fm.contentsOfDirectory(at: SillDocuments.documents, includingPropertiesForKeys: nil)) ?? []
+            where folder.lastPathComponent.hasPrefix(DeviceFilesCopy.fromPrefix) {
+                for file in (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
+                    do { try fm.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: file.path) } catch { all = false }
+                }
+            }
+            if all { UserDefaults.standard.removeObject(forKey: protectKey) }
+        }
+    }
+
     // MARK: From the Mac
 
     /// The Mac's offer: refused (`busy`, `tooMany`, `tooBig`), asked about, or taken at once
