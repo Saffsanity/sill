@@ -9269,7 +9269,7 @@ package final class StreamCoordinator {
         nativeTouch.keep(Set(connections.keys))
         nativeTouch.update(shown: active != .none && !placeholderStreams, target: on ? nativeTouchTarget() : nil)
         if on, nativeTouchSaid == nil { nativeTouchSaid = NativeTouch.not }
-        if !on { nativeTouchSaid = nil; broadcastList() }
+        if !on { titleBarLetsGo(); nativeTouchSaid = nil; broadcastList() }
     }
 
     /// The streamed source's rectangle, as for every input; a test host's is its test pattern's.
@@ -9310,7 +9310,10 @@ package final class StreamCoordinator {
     private func tookTouches(_ frame: TouchFrame, from connection: NWConnection, reading: LockPolicy.Reading) {
         let id = ObjectIdentifier(connection)
         guard nativeTouchSaid != nil, synthetic || sessionPaired(id) else { Stats.shared.bump("touch.refused"); return }
-        if let on = frame.on { nativeTouch.asks(on, id) }
+        if let on = frame.on {
+            if !on { titleBarLetsGo(id) }
+            nativeTouch.asks(on, id)
+        }
         guard let fingers = frame.touches else { return }
         let now = CFAbsoluteTimeGetCurrent()
         let first = fingers.first { $0.end == nil }
