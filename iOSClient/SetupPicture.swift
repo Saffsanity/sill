@@ -244,6 +244,7 @@ final class SetupArt {
         layer.string = s
         layer.alignmentMode = .center
         place(layer, CGRect(x: base.x - w / 2, y: base.y - font.ascender, width: w, height: ceil(font.lineHeight)))
+        layer.bounds.origin = .zero         // a text layer draws from its own corner
     }
 
     /// What `draw` adds is one: it moves, fades and turns together, about the middle of `r`.
@@ -721,10 +722,11 @@ final class SetupArt {
             group(0, 17, 360, 253, clip: 0) {
                 rect(0.8, 18, 358.4, 400, r: 50, Self.black, stroke: Self.hex(0x3A3E48), width: 1.6)
                 group(7, 74, 346, 196, clip: 0) {
-                    let picture = gradient(7, 74, 346, 200, r: 13, Self.wallpaper)
-                    picture.masksToBounds = true
+                    group(7, 74, 346, 220, clip: 13) {
+                        gradient(7, 74, 346, 200, Self.wallpaper)
+                        rect(7, 74, 346, 10, Self.white.withAlphaComponent(0.14))
+                    }
                 }
-                rect(20, 74, 320, 10, Self.white.withAlphaComponent(0.14))
                 window(84, 100, 192, 80) { lines(102, 132, 0.9) }
             }
             text("9:41", 62, 51, size: 15.5, Self.white, weight: .semibold)
