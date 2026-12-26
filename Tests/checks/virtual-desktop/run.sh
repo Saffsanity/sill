@@ -12,9 +12,10 @@
 # and its TEST ONLY hook, the make's line, and VirtualDesktopWords' note (why this Mac cannot make it now; StreamProtocol's,
 # with DesktopDisplays.swift for the stop's name). Part B (2026-11-25): a size the person types and each device's budget
 # (VirtualDesktopBudget; CaptureScale.swift compiled for #295's EncoderLimit). The rate followed in place (2026-12-20:
-# rateWanted, ScreensLeft, rateStep, RateInPlace against the said display's rate, 2,000 random lives).
+# rateWanted, ScreensLeft, rateStep, RateInPlace against the said display's rate, 2,000 random lives). Color changed in place
+# (2026-12-25: VirtualDesktopColor against a display that does what the five measured ways did, 3,000 random ones).
 #   Tests/checks/virtual-desktop/run.sh             compile and run the check
-#   Tests/checks/virtual-desktop/run.sh --mutants   one-line mutants of the seven files; each must fail it
+#   Tests/checks/virtual-desktop/run.sh --mutants   one-line mutants of its files; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
@@ -22,5 +23,5 @@ rm -f "$out/check"
 swiftc -O -package-name sill Sources/SillHost/VirtualDesktopSize.swift Sources/SillHost/DisplayMakeGuard.swift Sources/SillHost/VirtualDesktopLife.swift \
     Sources/SillHost/MainDisplay.swift Sources/SillHost/DesktopWindowLedger.swift Sources/SillHost/WindowRestore.swift Sources/StreamProtocol/VirtualDesktopWords.swift \
     Sources/StreamProtocol/DesktopDisplays.swift Sources/SillHost/VirtualDesktopBudget.swift Sources/SillHost/CaptureScale.swift \
-    "$here/main.swift" -o "$out/check"
+    Sources/SillHost/VirtualDesktopColor.swift "$here/main.swift" -o "$out/check"
 "$out/check" "$out"

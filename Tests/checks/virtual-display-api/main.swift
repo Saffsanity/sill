@@ -713,9 +713,10 @@ check(vdSource.contains("guard displayID != 0, modesListed.contains(size) else {
 // The follow in place's calls (probes P2b and P2c): applySettings: with the list at the rate asked, the size asked for now
 // its first; the switch only to the size at the display's scale, a mode usable for the desktop first; nothing asked when
 // none is listed; its code given back.
-check(vdSource.contains("let rate = newRate ?? refreshHz\n        let settings = try Self.newSettings(list, scale: scale, refreshHz: rate, hdr: hdr)")
-      && vdSource.contains("        modesListed = list\n        widthPt = list[0].width\n        heightPt = list[0].height\n        refreshHz = rate\n"),
-      "applyModes sends the rate asked (else the one it has) and keeps the list, the size and the rate it took")
+check(vdSource.contains("let rate = newRate ?? refreshHz, bright = newHDR ?? hdr\n        let settings = try Self.newSettings(list, scale: scale, refreshHz: rate, hdr: bright)")
+      && vdSource.contains("        modesListed = list\n        widthPt = list[0].width\n        heightPt = list[0].height\n        refreshHz = rate\n        hdr = bright\n"),
+      "applyModes sends the rate and the Color asked (else those it has) and keeps the list, the size, the rate and the Color it took")
+check(vdSource.contains("        self.madeSize = modes[0]\n"), "a display knows the size it was made at, by which another lands at once or not (VirtualDesktopColor)")
 check(vdSource.contains("$0.width == size.width && $0.height == size.height && $0.pixelWidth == size.width * scale")
       && vdSource.contains("&& $0.pixelHeight == size.height * scale }")
       && vdSource.contains("return matching.first { $0.isUsableForDesktopGUI() } ?? matching.first"),
