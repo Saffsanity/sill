@@ -280,7 +280,7 @@ extension StreamClient {
     /// `-SillQuickOpenAgain 1` it waits for the word `notifyutil -p me.saffer.sill.quickopen` inside the simulator instead, each
     /// time: a tap while Sill runs, on whatever it shows then (`simctl openurl` stops at iOS's own question).
     func quickOpenFromLaunchArgument() {
-        guard UserDefaults.standard.bool(forKey: "SillQuickOpenAgain") else { quickOpenAsArgument(); return }
+        guard UserDefaults.standard.string(forKey: "SillQuickOpenAgain") != nil else { quickOpenAsArgument(); return }
         Self.quickOpenAgain = { [weak self] in self?.quickOpenAsArgument() }
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, _, _, _ in
             DispatchQueue.main.async { StreamClient.quickOpenAgain?() }
@@ -301,7 +301,14 @@ extension StreamClient {
         case let app where app.hasPrefix("app:"): target = .app(String(app.dropFirst(4)))
         default: return
         }
-        quickOpen(.init(macID: macID, target: target))
+        let request = QuickOpen.Request(macID: macID, target: target)
+        // `-SillQuickOpenAgain link`: by the very link a widget has, through iOS and `onOpenURL`.
+        if UserDefaults.standard.string(forKey: "SillQuickOpenAgain") == "link", let file = QuickOpen.file, case .data(let data) = QuickOpen.read(file),
+           let pass = QuickOpen.decode(data)?.pass, let url = QuickOpen.link(request, pass: pass) {
+            UIApplication.shared.open(url) { print("quick open: the link \($0 ? "opened" : "refused by iOS")") }
+            return
+        }
+        quickOpen(request)
     }
     #endif
 }
