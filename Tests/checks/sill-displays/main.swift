@@ -73,7 +73,7 @@ for f in hostFiles where f != "VirtualDisplay.swift" {
 check(makers == ["SillDisplays.swift 1", "VirtualDisplaySelfTest.swift 1"],
       "a display made only in SillDisplays.make and the self test: \(makers)")
 check(manager.contains("d = try VirtualDisplay(name: role.name, widthPt: widthPt, heightPt: heightPt, scale: scale, refreshHz: refreshHz,\n"
-                       + "                                   vendorID: role.vendor, productID: role.product, serialNum: role.serial(beside: beside, hdr: hdr), otherModes: otherModes,\n"
+                       + "                                   vendorID: role.vendor, productID: role.product, serialNum: role.serial(beside: beside, hdr: kind ?? hdr), otherModes: otherModes,\n"
                        + "                                   backing: backing, hdr: hdr)"),
       "SillDisplays.make makes each display with its role's identity, and the modes and backing it is asked for")
 // The guard for #380 around every make: the marker written with the make's number, and taken back by that make's own end
@@ -99,7 +99,8 @@ check(occurrences("await displays.waitUntilUp(", stageSource) == 1 && occurrence
       && !stageSource.contains(".waitUntilOnline(") && !coordinator.contains(".waitUntilOnline("), "every display is waited for where its number is looked at")
 check(manager.contains("        while let other = await sharingOnceNumbered(d, as: role) {\n            guard DisplayNumbers.again(after: count), mayMake() else {"),
       "one more is made while it shares, as often as the rule says, and never on a Mac locked meanwhile")
-check(manager.contains("backing: d.backing, beside: count, hdr: d.hdr) else {"), "at the same size, rate and backing, HDR as it was, with a serial of its own")
+check(manager.contains("backing: d.backing, beside: count, hdr: d.hdr, kind: SillDisplayRole.hdrKind(d.serialNum)) else {"), "at the same size, rate and backing, HDR as it was, with a serial of its own, of its own kind")
+check(SillDisplayRole.allCases.allSatisfy { r in (0..<9).allSatisfy { !SillDisplayRole.hdrKind(r.serial(beside: $0)) && SillDisplayRole.hdrKind(r.serial(beside: $0, hdr: true)) } }, "a serial says its kind, however many are beside it")
 check(manager.contains("            sharers[role, default: []].append(d)\n            (d, count) = (next, count + 1)\n") && !manager.contains("            d.destroy()\n            (d, count)"),
       "the one that shares stays until the next is up: the number goes by how many are there")
 check(manager.contains("        dropSharers(role)\n        guard let d = made.removeValue(forKey: role) else {") && manager.contains("        dropSharers(role)\n        goes(role)\n        handler()"),
@@ -122,11 +123,10 @@ check(occurrences("        noteScreens()\n", manager) == 3 && occurrences("lookA
       "the Mac's screens are read before each make and removal, and looked at after it")
 // Another display in the Virtual Desktop's place (VirtualDesktopLife's swap, Color changed; Noah, 2026-12-25): made beside the old one,
 // which stays the Desktop's stop until its windows went over, and goes last; the main display never in between.
-check(manager.contains("guard let old = made[role], leaving[role] == nil, old.hdr != hdr else {\n            makeGuard?.over(announced)"),
-      "made beside one only, and only the other way than it is: macOS makes no second display of one identity")
-check(manager.contains("            return try make(role, widthPt: old.widthPt, heightPt: old.heightPt, scale: old.scale, refreshHz: old.refreshHz,\n"
-                       + "                            backing: old.backing, hdr: hdr)\n        } catch {\n            leaving[role] = nil\n            throw error"),
-      "just like the old one but for HDR; one that is not made leaves the role as it was")
+check(manager.contains("guard let old = made[role], leaving[role] == nil else {\n            makeGuard?.over(announced)"), "made beside one only")
+check(manager.contains("            return try make(role, widthPt: size.width, heightPt: size.height, scale: old.scale, refreshHz: old.refreshHz,\n"
+                       + "                            backing: old.backing, hdr: hdr, kind: !SillDisplayRole.hdrKind(old.serialNum))\n        } catch {\n            leaving[role] = nil\n            throw error"),
+      "just like the old one but for HDR, its serial of the other kind (macOS makes no second display of one identity, and one changed in place keeps its own); one that is not made leaves the role as it was")
 check(manager.contains("        if leaving[role] != nil { catalog.setAside.insert(d.displayID) }\n")
       && manager.contains("        catalog.setAside.remove(d.displayID)\n        catalog.setAside.insert(old.display.displayID)\n")
       && source("Sources/SillHost/WindowCatalog.swift").contains("online: CGDisplayIsOnline(id) > 0 && !setAside.contains(id))"),
@@ -141,16 +141,28 @@ func inOrder(_ steps: [String]) -> Bool {
     for s in steps { guard let r = rest.range(of: s) else { return false }; rest = rest[r.upperBound...] }
     return true
 }
-check(inOrder(["case .swap(let why) = desktopLife.look(virtualDesktopSeen(), at: now) else { return }", "if held { owed = source; await capture.stop(); await syntheticCapture.stop() }",
-               "displays.willMake(.desktop)", "new = try displays.makeInPlace(.desktop, hdr: hdr)", "await displays.waitUntilUp(new, as: .desktop", "await displays.waitUntilListed(d, as: .desktop",
+check(inOrder(["switch desktopLife.look(virtualDesktopSeen(), at: now) {", "case .swap(let why): inPlace = false;", "if held { owed = source; await capture.stop(); await syntheticCapture.stop() }",
+               "displays.willMake(.desktop)", "new = try displays.makeInPlace(.desktop, size: VirtualDisplay.ModeSize(width: size.widthPt, height: size.heightPt), hdr: hdr)", "await displays.waitUntilUp(new, as: .desktop", "await displays.waitUntilListed(d, as: .desktop",
                "VirtualDesktopLife.swapEnd(like: size", "displays.putBack(.desktop)", "await moveVirtualDesktopWindows(from: old, to: d)", "displays.turnOver(.desktop)",
                "await catalog.refreshWindows()", "if held { owed = nil; await startAgainAfterSwap(source) }", "await displays.oldGoes(.desktop)"]),
       "the picture held, the new one made and waited for, windows over, the stop turned over, the Desktop started on it, and only then the old one gone")
 check(!swap.contains("takeVirtualDesktopAway") && !swap.contains("chooseDesktopDisplay") && !swap.contains("sillsAsVirtualDesktop") && swap.components(separatedBy: "virtualDesktopResizing = true").count == 2,
       "the Desktop is sent to no other display for it, and its display follower waits")
-check(swap.contains("                if let left { await self.startAgainAfterSwap(left) }\n") && swap.components(separatedBy: "owed = nil; await startAgainAfterSwap(source)").count == 3,
+check(swap.contains("                if let left { await self.startAgainAfterSwap(left) }\n") && swap.components(separatedBy: "owed = nil; await startAgainAfterSwap(source)").count == 4,
       "however it ends, no picture is left standing still")
-check(coordinator.contains("        case .swap:\n            Task { @MainActor in await self.swapVirtualDesktop() }\n"), "the rule's swap is done")
+check(coordinator.contains("        case .swap, .inPlace:\n            Task { @MainActor in await self.swapVirtualDesktop() }\n"), "the rule's swap is done, and its change in place")
+// Color changed in place (VirtualDesktopColor): on the display there is, before any other is thought of.
+check(inOrder(["case .inPlace(let why): inPlace = true;", "if held { owed = source; await capture.stop(); await syntheticCapture.stop() }", "        if inPlace {\n",
+               "let outcome = await driveColor(&machine, on: old)", "guard let outcome, headlessDisplay === old, !shuttingDown else { return }",
+               "colorInPlaceFailed = true", "seen.remakes = true\n                guard case .swap = desktopLife.look(seen, at: now) else { return }",
+               "desktopLife.changedInPlace(at:", "await displays.waitUntilListed(old, as: .desktop, timeout: 1.5, points: (width: size.widthPt, height: size.heightPt))",
+               "if held { owed = nil; await startAgainAfterSwap(source) }", "lookAtDisplays(changed: true)\n                return\n", "displays.willMake(.desktop)"]),
+      "the picture held, the display changed as it is and listed at its size again, the Desktop started on it; only where that failed is another made, by the rule")
+check(coordinator.contains("        s.inPlace = s.remakes && colorInPlace\n") && coordinator.contains("        guard !colorInPlaceFailed, let size = virtualDesktopNow?.size else { return false }\n")
+      && occurrences("colorInPlaceFailed = ", coordinator) == 2 && coordinator.contains("d.heightPt == size.heightPt, d.hasRequestedMode else { return false }"),
+      "in place at the mode it was asked for only, and never again in a run once it failed")
+check(coordinator.contains("answered = (try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], hdr: hdr)) ?? false")
+      && coordinator.contains("return (r, VirtualStage.room(of: d.displayID).map { HDRPolicy.isHDR(room: $0) == hdr } ?? false)"), "told: what macOS tells Sill's own process, a display it lists no screen for not being it")
 check(coordinator.contains("!StageRelease.leftStage(listed: WindowSizer.liveBounds(of: id), home: item.entry.put, stage: from)"), "the old one waits until its windows are off it, as the stage's display does")
 // The menu bar's room (VirtualDisplaySize.menuRoom): one size at every make, made again only for a taller bar.
 check(stageSource.contains("private var menuInset = VirtualDisplaySize.menuRoom(macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)")
@@ -226,10 +238,10 @@ check(coordinator.contains("guard VirtualDesktopSize.choice(config.virtualDeskto
 // applyModes with the size the machine has: never elsewhere in the host.
 check(hostFiles.filter { $0 != "VirtualDisplay.swift" && $0 != "StreamCoordinator.swift"
                          && (source("Sources/SillHost/\($0)").contains(".applyModes(") || source("Sources/SillHost/\($0)").contains(".switchToListed(")) }.isEmpty
-      && occurrences(".applyModes(", coordinator) == 2 && occurrences(".switchToListed(", coordinator) == 1
+      && occurrences(".applyModes(", coordinator) == 3 && occurrences(".switchToListed(", coordinator) == 1
       && coordinator.contains("answered = (try? d.applyModes([mode(s)], refreshHz: Double(rate))) ?? false")
       && coordinator.contains("answered = (try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], refreshHz: Double(rate))) ?? false"),
-      "a display changes in place only in the coordinator's two follows (its size, its rate)")
+      "a display changes in place only in the coordinator's two follows (its size, its rate) and its change of Color")
 check(coordinator.contains("        displays.willMake(.desktop)\n        let t0 = CFAbsoluteTimeGetCurrent()\n        if testVirtualDesktop {"),
       "its marker is written just before it is made, or said to be")
 check(coordinator.contains("let up = await displays.waitUntilUp(made, as: .desktop, timeout: 3, mayMake: { !lockReading.locked })\n        let newDisplay = up.display\n"), "it is waited for there")
@@ -259,7 +271,7 @@ check(coordinator.contains("s.isMain = headlessDisplay.map { $0.displayID != 0 &
 check(coordinator.contains("        case .handBack:\n            virtualDesktopWaited = nil\n            Task { @MainActor in await self.handMainBack() }\n")
       && coordinator.contains("guard desktopLife.look(virtualDesktopSeen(), at: CFAbsoluteTimeGetCurrent()) == .handBack else { return }\n        virtualDesktopChanging = true "),
       "the main place given back later when the rule says so, and still does")
-check(occurrences("await giveMainBack()", coordinator) == 6 && occurrences("desktopLife.handedBack(took: ", coordinator) == 2,
+check(occurrences("await giveMainBack()", coordinator) == 7 && occurrences("desktopLife.handedBack(took: ", coordinator) == 2,
       "every time through one function, which tells the rule whether macOS took it")
 check(coordinator.contains("            if await self.headlessStaysAsVirtualDesktop() { return }\n")
       && coordinator.contains("guard desktopLife.staysInstead(virtualDesktopSeen()) else { return false }")

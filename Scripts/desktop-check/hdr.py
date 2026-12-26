@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""TEST ONLY: HDR (the host's HDRPolicy) on five loopback test hosts, under
+"""TEST ONLY: HDR (the host's HDRPolicy) on eight loopback test hosts, under
 half a minute each, nothing made or captured. Each is a synthetic CLI host (the software encoder, no router, no screen) with
 SILL_TEST_DISPLAYS' two stops, the Virtual Desktop only said (SILL_TEST_VIRTUAL_DESKTOP) and SILL_TEST_HDR: it says it can, and
 encodes its test pattern in 10 bits. A device whose screen shows HDR is a client whose hello says hdr 1 (--hdr); each client
 reads the profile (main, main10) from the parameter sets it was sent.
 
 - toggles: such a device starts on the Virtual Desktop with HDR off: today's picture. HLG sent, which no Mac offers
-  (a test build's device may): SDR, so nothing changes. HDR chosen (PQ): an HDR display takes the Virtual Desktop's place and the
-  picture is 10-bit, within two seconds. HLG sent then: SDR, an ordinary one in its place, today's picture. The Mac's own screens never stream in between.
+  (a test build's device may): SDR, so nothing changes. HDR chosen (PQ): the Virtual Desktop becomes an HDR display in place,
+  by way of another size since its said apps are not told of the plain change, and the picture is 10-bit, within three seconds. HLG sent then: SDR, in place, today's picture. No
+  other display is said to be made and the Mac's own screens never stream in between.
+- told: the same where macOS tells the apps of the plain change (SILL_TEST_VD_STEPS=color-told): one step.
+- refused, untold: where macOS answers NO, or never tells the open apps: another display takes its place at once, the picture 10-bit, the main screen never streamed;
+  and back to SDR another at once, in place not tried again.
 - mixed: HDR chosen, an HDR device there: 10-bit. One whose hello says nothing of HDR joins: every device gets today's picture,
   the display stays, the joiner is sent no 10-bit parameter set, and both are told who is in the way. It leaves: 10-bit again.
 - without: a device that can't show it, alone: today's picture on an ordinary display.
@@ -42,7 +46,8 @@ def streamed(h, after=0.0, before=1e9):
 def profiles(r): return re.findall(r"profile at [\d.]+s: (\w+)", r.get("out", ""))
 def swaps(h, after=0.0, before=1e9):
     """The Virtual Desktop made anew in its own place (VirtualDesktopLife's swap): [(t, "swapped", line)]."""
-    return [(t, "swapped", l) for t, l in h.all(r"^Virtual Desktop: Color changed, so an? .* took its place", after, before)]
+    return [(t, "swapped", l) for t, l in h.all(r"^Virtual Desktop: Color changed, so an? .* took its place", after, before)] \
+        + [(t, "in place", l) for t, l in h.all(r"^Virtual Desktop: Color changed, so it is an? .* display now, in place", after, before)]
 
 
 def changes(h, after=0.0, before=1e9): return [w for _, w, _ in sorted(live.vd_lines(h, after, before) + swaps(h, after, before))]
@@ -59,14 +64,33 @@ def toggles(out):
     verdict({x[1:] for x in before} == {("Virtual Desktop", "8-bit")} and changes(h, 0, 6) == ["made"] and streamed(h, 4, 6) == [],
             f"toggles: off, and HLG, not offered, turns nothing on: today's picture, no restart: {before}")
     pq = streamed(h, 6, 14)
-    verdict(pq and [x[1:] for x in pq] == [("Virtual Desktop", "PQ")] and pq[0][0] <= 8.5 and changes(h, 6, 14) == ["swapped"],
-            f"toggles: PQ: another in its place, 10-bit from its one start: {pq} {live.said(h, 6, 14)}")
+    verdict(pq and [x[1:] for x in pq] == [("Virtual Desktop", "PQ")] and pq[0][0] <= 9 and changes(h, 6, 14) == ["in place"],
+            f"toggles: PQ: in place, 10-bit from its one start: {pq} {live.said(h, 6, 14)}")
     off = streamed(h, 14)
-    verdict(off and off[0][1:] == ("Virtual Desktop", "8-bit") and off[0][0] <= 16.5 and changes(h, 14)[:1] == ["swapped"], f"toggles: HLG again: SDR, another in its place, today's picture: {off}")
+    verdict(off and off[0][1:] == ("Virtual Desktop", "8-bit") and off[0][0] <= 17 and changes(h, 14)[:1] == ["in place"], f"toggles: HLG again: SDR, in place, today's picture: {off}")
     verdict({stop for _, stop, _ in s} == {"Virtual Desktop"}, f"toggles: the Mac's own screens never streamed: {s}")
     verdict(profiles(ra) == ["main", "main10", "main"] and "EXPECT ok" in ra.get("out", ""), f"toggles: what the device was sent: {profiles(ra)}")
     t = [x for x, _, _ in sorted(live.vd_lines(h) + swaps(h))]
     verdict(all(b - a >= 2.95 for a, b in zip(t, t[1:])), f"toggles: never two changes of the display within 3 s: {[round(x, 1) for x in t]}")
+
+
+def other_ways(out):
+    """The plain change told of, refused, and never told of: what is done instead, the picture the same."""
+    for name, step, want, tries in (("told", "color-told", ["in place", "in place"], 0), ("refused", "color-refused", ["swapped", "swapped"], 1),
+                                    ("untold", "color-untold", ["swapped", "swapped"], 1)):
+        h = Host(out, "hdr-" + name, {**ENV, "SILL_TEST_HDR": "pq@4,off@12", "SILL_TEST_VD_STEPS": step}, args=["--virtual-desktop"])
+        try:
+            a, ra = client(h, out, f"hdr-{name}-a", 17, [*IPAD, "--device=iPhone Duo", "--hdr", "--expect=hdrWithout=none,profile=main"], 1); a.join()
+        finally:
+            h.stop()
+        s, did = streamed(h), [w for w in changes(h) if w in ("swapped", "in place")]
+        verdict(did == want and [x[2] for x in s if x[0] > 3] == ["PQ", "8-bit"], f"{name}: {want}, one start each: {did} {s}")
+        verdict({stop for _, stop, _ in s} == {"Virtual Desktop"} and changes(h).count("made") == 1, f"{name}: the Mac's own screens never streamed: {s}")
+        failed = [l for _, l in h.all(r"^Virtual Desktop: Color could not be changed in place")]
+        verdict(len(failed) == tries, f"{name}: in place failed {tries} time(s) and is not tried again: {failed}")
+        verdict(profiles(ra) == ["main", "main10", "main"] and "EXPECT ok" in ra.get("out", ""), f"{name}: what the device was sent: {profiles(ra)}")
+        if name == "told":
+            verdict(all(l.count("YES") == 1 for _, _, l in swaps(h)), f"told: one step: {[l for _, _, l in swaps(h)]}")
 
 
 def mixed(out):
@@ -131,7 +155,7 @@ def cannot(out):
 
 def main(out):
     os.makedirs(out, exist_ok=True)
-    for run in (toggles, mixed, without, screens, cannot): run(out)
+    for run in (toggles, other_ways, mixed, without, screens, cannot): run(out)
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1

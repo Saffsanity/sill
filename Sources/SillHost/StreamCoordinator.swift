@@ -468,6 +468,8 @@ package final class StreamCoordinator {
     private var hdrDisplayRefused = false
     /// Another display in the Virtual Desktop's place was no use since Color was chosen (VirtualDesktopLife.swapEnd).
     private var hdrStaysAsMade = false
+    /// Color did not change in place once in this run (VirtualDesktopColor): this Mac's displays are swapped for it from then on.
+    private var colorInPlaceFailed = false
     private var hdrOwed = false
     private var hdrPace: HDRPolicy.Pace?
     private var testHDR = false
@@ -6481,6 +6483,7 @@ package final class StreamCoordinator {
         s.exists = displays.exists(.desktop)
         s.shares = virtualDesktopShares
         s.remakes = HDRPolicy.remakes(hdrSeen())
+        s.inPlace = s.remakes && colorInPlace
         // A test host's screens are SILL_TEST_DISPLAYS' stops, unless SILL_TEST_HEADLESS scripts them.
         if testVirtualDesktop, testHeadlessFile == nil, let stops = catalog.testDisplays {
             s.realScreens = stops.filter { $0.role == .screen && $0.online }.count
@@ -6543,7 +6546,7 @@ package final class StreamCoordinator {
             Task { @MainActor in await self.handMainBack() }
         case .remove:
             Task { @MainActor in await self.removeVirtualDesktop() }
-        case .swap:
+        case .swap, .inPlace:
             Task { @MainActor in await self.swapVirtualDesktop() }
         case .spaced(let change, let until):
             noteVirtualDesktopWait(change, now: now)
@@ -6565,8 +6568,8 @@ package final class StreamCoordinator {
         var peek = desktopLife
         switch peek.look(virtualDesktopSeen(), at: now) {
         case .remove, .handBack: return true
-        case .swap: return true
-        case .spaced(.remove, let until), .spaced(.swap, let until), .keep(let until?): return until - now <= seconds
+        case .swap, .inPlace: return true
+        case .spaced(.remove, let until), .spaced(.swap, let until), .spaced(.inPlace, let until), .keep(let until?): return until - now <= seconds
         default: return false
         }
     }
@@ -7257,7 +7260,57 @@ package final class StreamCoordinator {
         }
     }
 
-    /// Color changed while a device shows the Virtual Desktop (VirtualDesktopLife's `.swap`): another display, just like it but
+    /// Whether the Virtual Desktop there is can change Color as it is (VirtualDesktopColor): never failed to in this run, at the mode it was
+    /// asked for, and of a size that lands at once.
+    private var colorInPlace: Bool {
+        guard !colorInPlaceFailed, let size = virtualDesktopNow?.size else { return false }
+        if testVirtualDesktop { return testVirtualDisplay.map { VirtualDesktopColor.landsAtOnce(size, made: $0.made) } ?? false }
+        guard let d = headlessDisplay, d.scale == size.scale, d.widthPt == size.widthPt, d.heightPt == size.heightPt, d.hasRequestedMode else { return false }
+        return VirtualDesktopColor.landsAtOnce(size, made: VirtualDesktopSize.Size(widthPt: d.madeSize.width, heightPt: d.madeSize.height, scale: d.scale))
+    }
+
+    /// Drives one change of Color in place (VirtualDesktopColor) on the Desktop's display, or on a test host's said one (`display` nil), looking every
+    /// 20 ms; nil when it went meanwhile. `told`: whether Sill's own process is told what Color says, which is what the open apps are told
+    /// (measured). The main actor, which each applySettings: holds for about 0.3 s, as a follow's.
+    private func driveColor(_ machine: inout VirtualDesktopColor, on display: VirtualDisplay?) async -> VirtualDesktopColor.Action? {
+        var said = VirtualDesktopColor.TestTold(hdr: testDisplayHDR == true, size: machine.size, knobs: testVirtualDesktopKnobs)
+        let hdr = machine.hdr
+        func look() -> (reading: VirtualDesktopSize.Size?, told: Bool) {
+            if let d = display {
+                let r = d.reading.map { VirtualDesktopSize.Size(widthPt: $0.widthPt, heightPt: $0.heightPt, scale: $0.scale) }
+                return (r, VirtualStage.room(of: d.displayID).map { HDRPolicy.isHDR(room: $0) == hdr } ?? false)
+            }
+            let r = testVirtualDisplay?.read(at: CFAbsoluteTimeGetCurrent())
+            said.reads(r)
+            return (r, said.told == hdr)
+        }
+        var action = machine.first
+        while !shuttingDown, displays.exists(.desktop), headlessDisplay === display {
+            switch action {
+            case .apply(let s):
+                let answered: Bool
+                if let d = display {
+                    answered = (try? d.applyModes([VirtualDisplay.ModeSize(width: s.widthPt, height: s.heightPt)], hdr: hdr)) ?? false
+                } else {
+                    answered = said.apply(hdr: hdr) && testVirtualDisplay?.apply(s, at: CFAbsoluteTimeGetCurrent()) == true
+                    if answered { testDisplayHDR = hdr }
+                }
+                let now = look()
+                action = machine.applied(answered, reading: now.reading, told: now.told, at: CFAbsoluteTimeGetCurrent())
+            case .wait:
+                try? await Task.sleep(for: .milliseconds(20))
+                let now = look()
+                action = machine.saw(now.reading, told: now.told, at: CFAbsoluteTimeGetCurrent())
+            case .done, .swap:
+                return action
+            }
+        }
+        return nil
+    }
+
+    /// Color changed (VirtualDesktopLife's `.inPlace`, and `.swap` where that cannot be). In place: the Virtual Desktop changes as it is
+    /// (`driveColor`), its windows where they are, and the Desktop starts on it once more, in the new Color's picture. Where that
+    /// does not come to it, or while a device shows a display that cannot, another display, just like it but
     /// for HDR, is made beside it (SillDisplays.makeInPlace), its windows go over once, the Desktop starts on it, and then the old
     /// one goes. The capture is stopped first, so the devices keep the last picture (a keyframe one asks for is the last frame's):
     /// they see neither the windows go nor, while macOS gives both displays one number (DisplayNumbers), the other one's picture.
@@ -7281,14 +7334,59 @@ package final class StreamCoordinator {
             }
         }
         await switchOver()
-        let now = CFAbsoluteTimeGetCurrent()
-        guard !switching, !shuttingDown, displays.exists(.desktop), desktopLife.role == .virtualDesktop, let size = virtualDesktopNow?.size,
-              case .swap(let why) = desktopLife.look(virtualDesktopSeen(), at: now) else { return }
-        sayVirtualDesktopWaited(.swap(why), now: now)
+        var now = CFAbsoluteTimeGetCurrent()
+        guard !switching, !shuttingDown, displays.exists(.desktop), desktopLife.role == .virtualDesktop, let size = virtualDesktopNow?.size else { return }
+        let inPlace: Bool
+        switch desktopLife.look(virtualDesktopSeen(), at: now) {
+        case .inPlace(let why): inPlace = true; sayVirtualDesktopWaited(.inPlace(why), now: now)
+        case .swap(let why): inPlace = false; sayVirtualDesktopWaited(.swap(why), now: now)
+        default: return
+        }
         let hdr = HDRPolicy.displayHDR(hdrSeen(making: true)), old = headlessDisplay, oldID = old?.displayID ?? 0
         let source = active, held = !placeholderStreams && (source == .desktop ? desktopOnSills(desktopStreamDisplay)
             : asItIs?.lands.map { virtualDesktopBounds()?.contains($0) == true } == true)
         if held { owed = source; await capture.stop(); await syntheticCapture.stop() }
+        if inPlace {
+            let made = old.map { VirtualDesktopSize.Size(widthPt: $0.madeSize.width, heightPt: $0.madeSize.height, scale: $0.scale) } ?? testVirtualDisplay?.made ?? size
+            let backing = old.map { VirtualDesktopSize.Backing(wide: $0.backing.wide, high: $0.backing.high) } ?? testVirtualDisplay?.backing
+            let other = backing.flatMap { VirtualDesktopColor.other(than: size, made: made, backing: $0) }
+            var machine = VirtualDesktopColor(size: size, other: other, hdr: hdr, at: CFAbsoluteTimeGetCurrent())
+            let outcome = await driveColor(&machine, on: old)
+            // Gone meanwhile (macOS removed it, switched off, Quit): its own line said so.
+            guard let outcome, headlessDisplay === old, !shuttingDown else { return }
+            if case .swap(let why, let ms) = outcome {
+                print(machine.failedLine(why, ms: ms))
+                colorInPlaceFailed = true
+                if case .astray(let reads?) = why {
+                    // Whatever comes next, it is known for what it is, and is followed back to its size.
+                    virtualDesktopNow?.size = reads
+                    desktopFollow = VirtualDesktopSize.Follow(made: reads, at: CFAbsoluteTimeGetCurrent())
+                    desktopFollow?.saw(size, cause: .unknown, at: CFAbsoluteTimeGetCurrent())
+                }
+                // The picture stands still already: another takes its place at once, by the same rule, asked as if nothing had changed.
+                now = CFAbsoluteTimeGetCurrent()
+                var seen = virtualDesktopSeen()
+                seen.remakes = true
+                guard case .swap = desktopLife.look(seen, at: now) else { return }
+            } else {
+                desktopLife.changedInPlace(at: CFAbsoluteTimeGetCurrent())
+                if let old {
+                    // ScreenCaptureKit lists a size a moment after CoreGraphics reads it.
+                    _ = await displays.waitUntilListed(old, as: .desktop, timeout: 1.5, points: (width: size.widthPt, height: size.heightPt))
+                    await catalog.refreshWindows()
+                }
+                if held { owed = nil; await startAgainAfterSwap(source) }
+                print(machine.doneLine(id: old?.displayID, ms: machine.ms(CFAbsoluteTimeGetCurrent()), held: held))
+                guard let old, headlessDisplay === old, !shuttingDown else { return }
+                if hdr {
+                    print(HDRPolicy.displayLine("the Virtual Desktop", id: old.displayID, reference: VirtualDisplay.isReference, room: VirtualStage.room(of: old.displayID)))
+                }
+                // A size macOS had saved these screens at can bring it back as the main display (MainDisplay).
+                if desktopLife.handsBackAtMake(virtualDesktopSeen()), let line = await giveMainBack() { print(line) }
+                lookAtDisplays(changed: true)
+                return
+            }
+        }
         screensBefore = MainDisplay.before(now: placesNow(), kept: screensBefore)
         displays.willMake(.desktop)
         guard let old else {
@@ -7304,7 +7402,7 @@ package final class StreamCoordinator {
         }
         let new: VirtualDisplay
         do {
-            new = try displays.makeInPlace(.desktop, hdr: hdr)
+            new = try displays.makeInPlace(.desktop, size: VirtualDisplay.ModeSize(width: size.widthPt, height: size.heightPt), hdr: hdr)
         } catch {
             virtualDesktopStays(hdr: hdr, why: "\(error)")
             return
@@ -7334,6 +7432,10 @@ package final class StreamCoordinator {
         if desktopLife.handsBackAtMake(virtualDesktopSeen()), let line = await giveMainBack() { print(line) }
         let moved = await moveVirtualDesktopWindows(from: old, to: d)
         displays.turnOver(.desktop)
+        if virtualDesktopNow?.size != size {                // the old one had gone astray
+            virtualDesktopNow?.size = size
+            desktopFollow = VirtualDesktopSize.Follow(made: size, at: now)
+        }
         // Until the catalog's look has it as the stop: a look can go unanswered, or land after an older one.
         for _ in 0..<15 {
             await catalog.refreshWindows()
@@ -7369,7 +7471,7 @@ package final class StreamCoordinator {
     /// unlock. What was held is shown again at the swap's end.
     private func virtualDesktopStays(hdr: Bool, why: String?) {
         guard let why else { return }
-        print(VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why))
+        print(VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why, changed: headlessDisplay?.hdr == hdr))
         hdrStaysAsMade = true
     }
 

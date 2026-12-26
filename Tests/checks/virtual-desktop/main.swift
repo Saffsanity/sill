@@ -1008,7 +1008,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused, Stuck,l
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused"], on: true).line
       == "Test Virtual Desktop: its said display's steps: switch-refused (SILL_TEST_VD_STEPS), not as the probes measured them.", "its line")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused,sideways"], on: true).knobs == VDS.TestKnobs()
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused and made-30 (24 to 120), separated") == true,
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused, color-refused, color-untold, color-told and made-30 (24 to 120), separated") == true,
       "an unknown word: ignored whole, said")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).knobs == VDS.TestKnobs()
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).line?.contains("ignored: it needs a test host's Virtual Desktop") == true,
@@ -1908,6 +1908,40 @@ hn.exists = true
 hn.remakes = true
 hn.realScreens = 0
 check(light.look(hn, at: 90) == .headless, "the Mac's only display: Watch's, kept as it is")
+// In place (VirtualDesktopColor), where it can: the same display, whoever shows it, and nothing made.
+var still = Life(grace: 30)
+var ip = asked
+_ = still.look(ip, at: 0)
+still.made(.virtualDesktop, at: 0)
+ip.exists = true; ip.remakes = true; ip.inPlace = true
+check(still.look(ip, at: 2) == .spaced(.inPlace(.hdr), until: 3), "Color changed 2 s after its make: the spacing holds")
+check(still.look(ip, at: 50) == .inPlace(.hdr), "Color changed while a device shows it: in place, no other display")
+ip.guardHolds = true
+check(still.look(ip, at: 50) == .inPlace(.hdr), "...the guard for #380 has no say: nothing is made")
+ip.guardHolds = false
+ip.available = false
+check(still.look(ip, at: 50) == .remove(.hdr), "...not where Sill can do nothing with displays")
+ip.available = true
+ip.shown = false
+check(still.look(ip, at: 51) == .inPlace(.hdr), "...shown by none, too: its windows stay on it")
+ip.shown = true
+ip.locked = true
+check(still.look(ip, at: 52) == .keep(until: nil), "...not under a locked screen")
+ip.locked = false
+ip.switchOn = false
+check(still.look(ip, at: 53) == .remove(.switchedOff), "...switched off meanwhile: gone, for that")
+ip.switchOn = true
+let madeThen = still.madeAt
+still.changedInPlace(at: 54)
+check(still.role == .virtualDesktop && still.madeAt == madeThen && still.changes == [0, 54], "changed: the display it was, one change for the spacing")
+check(still.look(ip, at: 55) == .spaced(.inPlace(.hdr), until: 57) && still.look(ip, at: 57) == .inPlace(.hdr), "changed back at once: 3 s after")
+ip.inPlace = false
+check(still.look(ip, at: 60) == .swap(.hdr), "it failed to once: another takes its place")
+ip.realScreens = 0; ip.inPlace = true
+check(still.look(ip, at: 70) == .headless, "the Mac's only display: Watch's, kept as it is")
+check(Life.waitedLine(.inPlace(.hdr), waited: 1.2, fullMinute: false) == "Virtual Desktop: waited 1.2 s before changing it (3 s since the last change).", "one that waited")
+check(Life.swapFailedLine(hdr: true, why: "x", changed: true)
+      == "Virtual Desktop: another HDR display could not take its place (x); it stays, and apps that were open may show HDR wrong until they are opened again.", "a swap that came to nothing after it had changed")
 check(Life.removedLine(.hdr, moved: 1, of: 1, to: "DELL P2219H", grace: 5)
       == "Virtual Desktop: HDR was turned on or off, and it is made anew for that; moved 1 window to DELL P2219H and removed it.", "its line")
 // What becomes of a swap.
@@ -2063,7 +2097,7 @@ do {
         case .make: l.made(.virtualDesktop, at: t); s.exists = true; changes.append(t)
         case .remove: l.removed(at: t); s.exists = false; changes.append(t)
         case .spaced: spacedLooks += 1
-        case .keep, .idle, .headless, .handBack, .swap: break
+        case .keep, .idle, .headless, .handBack, .swap, .inPlace: break
         }
         if let last = changes.last, changes.count > 1, last - changes[changes.count - 2] < 3 - 1e-9, bad.isEmpty { bad = "two changes \(last - changes[changes.count - 2]) s apart at \(t)" }
         if changes.count > 10, changes[changes.count - 1] - changes[changes.count - 11] < 60 - 1e-9, bad.isEmpty { bad = "eleven changes in a minute at \(t)" }
@@ -2186,6 +2220,7 @@ for session in 0..<5_000 {
     let churn = session % 5 == 0                    // a device flipping the switch and stepping as fast as it can
     let quiet = session % 5 == 1                    // the switch on, a device stepping on and off it now and then
     let docked = session % 3 == 1                   // a dock's monitors coming back with its number
+    var canInPlace = session % 2 == 0               // Color changes in place, until it fails to
     s.switchOn = quiet || Bool.random(using: &rng)
     let showRate = churn ? 1.5 : quiet ? 0.03 : [0.05, 0.2, 0.5].randomElement(using: &rng)!
     let switchRate = churn ? 0.8 : quiet ? 0 : [0.0, 0.02, 0.1].randomElement(using: &rng)!
@@ -2230,6 +2265,7 @@ for session in 0..<5_000 {
         } else { s.isMain = false }
         if !exists || s.realScreens == 0 { s.shares = false } else if docked, happens(0.03) { s.shares = true }
         if !exists || s.realScreens == 0 { s.remakes = false } else if docked, happens(0.01) { s.remakes = true }      // HDR turned on or off
+        s.inPlace = s.remakes && canInPlace
         prevReal = s.realScreens
         // The check's own records, in the plan's words.
         if s.shown || wasShown { lastShown = t }
@@ -2263,6 +2299,12 @@ for session in 0..<5_000 {
         if s.realScreens == 0, d != .idle, d != .headless { v("headless is Watch's", "\(d) with no real screen") }
         if exists, role == .virtualDesktop, s.remakes, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
             switch d {
+            case .inPlace(.hdr), .spaced(.inPlace(.hdr), _): if !s.inPlace || !s.available { v("swapped under a device", "in place where it cannot: \(s)") }
+            case .swap(.hdr), .spaced(.swap(.hdr), _), .remove(.hdr), .spaced(.remove(.hdr), _): if s.inPlace, s.available { v("swapped under a device", "\(d), though it can in place: \(s)") }
+            default: break
+            }
+            switch d {
+            case .inPlace, .spaced(.inPlace, _): break
             case .swap(.hdr), .spaced(.swap(.hdr), _): if !onIt || !canMake { v("swapped under a device", "\(s)") }
             case .remove(.hdr), .spaced(.remove(.hdr), _): if canMake { v("swapped under a device", "\(d) though a device shows it: \(s)") }
             default: v("shared goes", "HDR turned on or off: \(d) for \(s)")
@@ -2326,6 +2368,15 @@ for session in 0..<5_000 {
             l.made(.virtualDesktop, at: t)
             l.swapped(at: t)
             changes += [t, t]
+        case .inPlace(let why):
+            tally["in place", default: 0] += 1
+            if why != .hdr || !s.remakes || !exists || role != .virtualDesktop { v("answers", "in place (\(why)): \(s)") }
+            if t < free - 1e-9 { v("spacing", "in place at \(t), the next allowed at \(free)") }
+            if s.locked { v("locked keeps", "changed while locked") }
+            if Double.random(in: 0..<1, using: &rng) < 0.2 { canInPlace = false; continue }     // macOS refused: nothing changed, asked again another way
+            s.remakes = false
+            l.changedInPlace(at: t)
+            changes.append(t)
         case .spaced(let c, let until):
             tally[free > (changes.last ?? -Double.infinity) + 3 + 1e-9 ? "spaced by the minute" : "spaced", default: 0] += 1
             if abs(until - free) > 1e-9 || until <= t { v("answers", "spaced \(c) until \(until), allowed \(free)") }
@@ -2396,8 +2447,131 @@ for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switched
                       // Another display with its number (2026-12-21).
                       ("removed shares", 300),
                       // HDR turned on or off (2026-12-23).
-                      ("removed hdr", 40), ("swapped", 50)] {
+                      ("removed hdr", 25), ("swapped", 25), ("in place", 25)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
+}
+
+// MARK: Color changed in place (VirtualDesktopColor), against a display that does what the five measured ways did
+
+typealias Color = VirtualDesktopColor
+let duoWide = VDS.Size(widthPt: 1402, heightPt: 850, scale: 2)
+let roomy = VDS.Backing(wide: 4096, high: 4096), tight = VDS.Backing(wide: 2804, high: 1700)
+check(Color.other(than: duoWide, made: duoWide, backing: roomy) == VDS.Size(widthPt: 1434, heightPt: 882, scale: 2), "the other size: larger where the backing holds it, so no window moves")
+check(Color.other(than: duoWide, made: duoWide, backing: tight) == VDS.Size(widthPt: 1370, heightPt: 818, scale: 2), "...else a little smaller")
+check(Color.other(than: VDS.Size(widthPt: 1100, heightPt: 560, scale: 2), made: duoWide, backing: .init(wide: 2200, high: 1120)) == nil, "...none under the line macOS keeps at 2x")
+check(Color.landsAtOnce(duoWide, made: duoWide) && Color.landsAtOnce(VDS.Size(widthPt: 979, heightPt: 612, scale: 2), made: duoWide), "a size of the made one's shape lands at once")
+check(!Color.landsAtOnce(VDS.Size(widthPt: 850, heightPt: 1402, scale: 2), made: duoWide), "upright on a display made lying down: at 1x first, so not in place")
+check(Color.landsAtOnce(VDS.Size(widthPt: 589, heightPt: 1189, scale: 2), made: VDS.Size(widthPt: 589, heightPt: 1189, scale: 2)), "upright on one made upright: at once")
+check(Color.landsAtOnce(VDS.Size(widthPt: 1920, heightPt: 1080, scale: 1), made: duoWide), "at 1x: at once")
+// The said display's own rule, which the probes gave, and Sill's agree.
+for w in stride(from: 540, through: 2048, by: 37) {
+    for h in stride(from: 540, through: 2048, by: 41) {
+        let s = VDS.Size(widthPt: w, heightPt: h, scale: 2)
+        for made in [duoWide, VDS.Size(widthPt: 589, heightPt: 1189, scale: 2)] {
+            check(Color.landsAtOnce(s, made: made) == (VDS.TestDisplay.keeps(s, knobs: .init()) && !VDS.TestDisplay.oneXFirst(s, made: made)), "\(w)×\(h) on \(made)")
+        }
+    }
+}
+
+/// One change driven as the coordinator does, looking every 20 ms, each applySettings: holding it 0.31 s; `toldAfter`: how long after a landing the
+/// apps are told. What it asked for, how it ended, and the machine.
+func colored(_ hdr: Bool = true, size: VDS.Size = duoWide, backing: VDS.Backing = roomy, knobs: VDS.TestKnobs = .init(), toldAfter: Double = 0,
+             noAt: Int? = nil, astrayAt: Int? = nil) -> (asked: [VDS.Size], end: Color.Action, m: Color) {
+    var t = 100.0, d = VDS.TestDisplay(made: size, backing: backing, knobs: knobs)
+    var told = Color.TestTold(hdr: !hdr, size: size, knobs: knobs)
+    var m = Color(size: size, other: Color.other(than: size, made: size, backing: backing), hdr: hdr, at: t)
+    var asked: [VDS.Size] = [], turnedAt: Double?, last = VDS.Size(widthPt: 1000, heightPt: 700, scale: 2)
+    func look() -> (VDS.Size?, Bool) {
+        let r = asked.count == astrayAt ? last : d.read(at: t)
+        told.reads(r)
+        if told.told == hdr, turnedAt == nil { turnedAt = t }
+        return (r, turnedAt.map { t - $0 >= toldAfter } ?? false)
+    }
+    var a = m.first
+    for _ in 0..<2_000 {
+        switch a {
+        case .apply(let s):
+            asked.append(s)
+            let yes = asked.count != noAt && told.apply(hdr: hdr) && d.apply(s, at: t)
+            t += yes ? 0.31 : 0.003
+            let (r, now) = look()
+            a = m.applied(yes, reading: r, told: now, at: t)
+        case .wait:
+            t += 0.02
+            let (r, now) = look()
+            a = m.saw(r, told: now, at: t)
+        case .done, .swap: return (asked, a, m)
+        }
+    }
+    return (asked, a, m)
+}
+func isDone(_ a: Color.Action) -> Bool { if case .done = a { return true } else { return false } }
+func whyNot(_ a: Color.Action) -> Color.Failure? { if case .swap(let w, _) = a { return w } else { return nil } }
+let otherDuo = VDS.Size(widthPt: 1434, heightPt: 882, scale: 2)
+let wayB = colored()
+check(wayB.asked == [duoWide, otherDuo, duoWide] && isDone(wayB.end), "ways C, D and E: the apps not told of the plain change: another size and back, then done (\(wayB))")
+if case .done(let ms) = wayB.end { check(ms > 900 && ms < 1_600, "...in about a second and a quarter (\(ms) ms)") }
+check(colored(false).asked == [duoWide, otherDuo, duoWide] && isDone(colored(false).end), "HDR to SDR the same")
+var toldK = VDS.TestKnobs(); toldK.colorTold = true
+let wayA = colored(knobs: toldK)
+check(wayA.asked == [duoWide] && isDone(wayA.end), "way A: told of the plain change: nothing more is done (\(wayA))")
+if case .done(let ms) = wayA.end { check(ms < 350, "...in one step (\(ms) ms)") }
+check(colored(knobs: toldK, toldAfter: 0.1).asked == [duoWide], "...told a tenth of a second later: still nothing more")
+check(colored(knobs: toldK, toldAfter: 0.3).asked.count == 3, "...no longer waited for than that")
+var noK = VDS.TestKnobs(); noK.colorRefused = true
+let no = colored(knobs: noK)
+check(no.asked == [duoWide] && whyNot(no.end) == .refused, "macOS answers NO: nothing changed, and another display's turn (\(no))")
+var untoldK = VDS.TestKnobs(); untoldK.colorUntold = true
+let neverTold = colored(knobs: untoldK)
+check(neverTold.asked == [duoWide, otherDuo, duoWide] && whyNot(neverTold.end) == .notTold, "the apps never told: back at its size, then another display's turn (\(neverTold))")
+check(isDone(colored(toldAfter: 0.8).end), "told as late as the measurement read it: done")
+check(isDone(colored(toldAfter: 1.3).end) && whyNot(colored(toldAfter: 2.5).end) == .notTold, "told half a second after it is back at its size: done; a second later still not: another display's turn")
+check(whyNot(colored(size: duoWide, knobs: noK).end) == .refused, "refused is refused")
+check(colored(noAt: 2).asked == [duoWide, otherDuo] && whyNot(colored(noAt: 2).end) == .notTold, "the other size refused: it is at its own still")
+check(whyNot(colored(noAt: 3).end) == .astray(otherDuo), "the way back refused: said, with where it is")
+let lost = colored(astrayAt: 2)
+check(lost.asked == [duoWide, otherDuo, duoWide] && whyNot(lost.end) != .refused, "it went elsewhere: home (\(lost.asked))")
+check(whyNot(colored(astrayAt: 3).end) == .astray(VDS.Size(widthPt: 1000, heightPt: 700, scale: 2)), "never home: said, with where it is")
+check(whyNot(colored(astrayAt: 1).end) == .astray(VDS.Size(widthPt: 1000, heightPt: 700, scale: 2)), "elsewhere after the plain change: another display's turn")
+let smallDuo = VDS.Size(widthPt: 1100, heightPt: 560, scale: 2)
+let nowhere = colored(size: smallDuo, backing: .init(wide: 2200, high: 1120))
+check(nowhere.asked == [smallDuo] && whyNot(nowhere.end) == .notTold, "no other size to go to: the plain change alone, then another display's turn")
+// An app slower than Sill sees the other size too: it stays at least `stay` there.
+var dwell = Color(size: duoWide, other: otherDuo, hdr: true, at: 0)
+_ = dwell.applied(true, reading: duoWide, told: false, at: 0.3)
+check(dwell.saw(duoWide, told: false, at: 0.44) == .wait && dwell.saw(duoWide, told: false, at: 0.46) == .apply(otherDuo), "not told by 0.15 s: the other size")
+check(dwell.applied(true, reading: duoWide, told: false, at: 0.77) == .wait && dwell.saw(otherDuo, told: true, at: 0.8) == .wait
+      && dwell.saw(otherDuo, told: true, at: 0.94) == .wait && dwell.saw(otherDuo, told: true, at: 0.96) == .apply(duoWide), "told at the other size: 0.15 s there all the same")
+check(dwell.applied(true, reading: duoWide, told: true, at: 1.27) == .done(ms: 1270) && dwell.saw(duoWide, told: true, at: 2) == .wait
+      && dwell.applied(true, reading: duoWide, told: true, at: 2) == .wait, "back, and told: done, and nothing after")
+check(dwell.doneLine(id: 184, ms: 1390, held: true)
+      == "Virtual Desktop: Color changed, so it is an HDR display now, in place (id 184) in 1390 ms. The devices kept the last picture meanwhile. "
+      + "(1402×850 YES at +300 ms; its apps not told at +460 ms; 1434×882 YES at +770 ms; 1402×850 YES at +1270 ms; told at +1270 ms)", "its line: \(dwell.doneLine(id: 184, ms: 1390, held: true))")
+check(wayA.m.doneLine(id: nil, ms: 5, held: false).hasSuffix("(TEST ONLY: said.)") && !wayA.m.doneLine(id: nil, ms: 5, held: false).contains("kept the last picture")
+      && colored(false).m.doneLine(id: nil, ms: 5, held: false).contains("it is an SDR display now, in place in 5 ms."), "...a test host's, no picture held, and to SDR")
+check(no.m.failedLine(.refused, ms: 3) == "Virtual Desktop: Color could not be changed in place (applySettings: answered NO, after 3 ms): from now on another display takes its place. (1402×850 NO at +3 ms)", "refused: its line")
+check(no.m.failedLine(.astray(nil), ms: 3).contains("(the display did not come back to its size, but reads none, after 3 ms)")
+      && no.m.failedLine(.astray(otherDuo), ms: 3).contains("but reads 1434×882, after") && no.m.failedLine(.notTold, ms: 3).contains("(it changed, but macOS did not tell the apps that were open, after 3 ms)"), "the others'")
+check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-refused"], on: true).knobs.colorRefused
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-untold"], on: true).knobs.colorUntold
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-told"], on: true).knobs.colorTold, "the test host's words for it")
+// 3,000 random ones: whatever is refused, late or elsewhere, it ends within the waits, asks for no size but its own and the other, goes nowhere twice,
+// is done only at its size and told, and is left at another size only when it says so.
+for n in 0..<3_000 {
+    var k = VDS.TestKnobs()
+    switch Int.random(in: 0..<8, using: &rng) { case 0: k.colorRefused = true; case 1: k.colorUntold = true; case 2: k.colorTold = true; case 3: k.late = true; default: break }
+    let size = VDS.Size(widthPt: Int.random(in: 970...1500, using: &rng), heightPt: Int.random(in: 560...900, using: &rng), scale: 2)
+    let back = Bool.random(using: &rng) ? roomy : VDS.Backing(wide: size.widthPt * 2, high: size.heightPt * 2)
+    let r = colored(Bool.random(using: &rng), size: size, backing: back, knobs: k, toldAfter: Double.random(in: 0...1.4, using: &rng),
+                    noAt: Bool.random(using: &rng) ? nil : Int.random(in: 1...4, using: &rng), astrayAt: Int.random(in: 0..<5, using: &rng) == 0 ? Int.random(in: 1...3, using: &rng) : nil)
+    let other = Color.other(than: size, made: size, backing: back)
+    check(r.asked.count <= 3 && r.asked.first == size && (r.asked.count < 2 || r.asked[1] == other) && (r.asked.count < 3 || r.asked[2] == size), "random \(n): \(r.asked)")
+    switch r.end {
+    case .done(let ms): check(r.asked.last == size && ms < 5_500, "random \(n): done at \(r)")
+    case .swap(.notTold, let ms), .swap(.refused, let ms), .swap(.astray, let ms): check(ms < 7_500, "random \(n): \(r)")
+    default: check(false, "random \(n) never ended: \(r)")
+    }
+    if case .swap(.notTold, _) = r.end { check(r.asked.last == size || r.asked.count == 2, "random \(n): left at another size and not said: \(r)") }
 }
 
 // MARK: MainDisplay: the Mac's own screen the main display beside the Virtual Desktop (#576, #535)
@@ -2664,7 +2838,7 @@ func played(_ mac: inout Arranger, monitor: (name: String, size: CGSize, hz: Int
             if l.staysInstead(s) { give(t) } else { went(t, "headless") }
         case .idle:
             if let g = gone, t - g >= 2, !p.exists { mac.comes("Sill", device, hz: 60); p.exists = true; l.made(.headless, at: t); p.makes.append(t) }
-        case .keep, .spaced, .swap: break
+        case .keep, .spaced, .swap, .inPlace: break
         }
     }
     p.main = mac.main; p.role = l.role

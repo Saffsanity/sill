@@ -17,11 +17,10 @@ import VideoToolbox
 /// - **One encoder serves every device** (Noah, 2026-12-22: "all get today's picture"): HDR runs only while every connected
 ///   device's hello said its screen shows it. One that has said nothing yet is waited for (`helloWait`), and is sent no
 ///   10-bit frame meanwhile (StreamServer).
-/// - **The display is HDR from its first settings or not at all.** Measured 2026-12-22 (macOS 27.3.1, M2 Pro): on a display
-///   switched to HDR later the window server says at once that HDR is on, but NSScreen goes on saying there is no room over
-///   white, as an app is told. That was asked in the process that had made the display alone, and nothing was captured: whether
-///   other apps are told so too is not known. So a change between off and on makes the Virtual Desktop anew, beside the one a
-///   device shows, which then goes (`VirtualDesktopLife.Why.hdr`, `swap`). A window's display follows the same
+/// - **A change between off and on is made on the display there is.** Measured 2026-12-25 (macOS 27.3.1, M2 Pro): a live display takes it, and what is drawn
+///   over white is captured at its light at once; but an app that is open may go on being told by NSScreen what was so before, until the
+///   display has been at another size. VirtualDesktopColor sees to that. Where it cannot be done, another display takes the
+///   Virtual Desktop's place (`VirtualDesktopLife`'s `inPlace` and `swap`). A window's display goes by the older
 ///   rule, made anew by the switch that starts its stream again.
 /// - **It is a reference display** (VirtualDisplay.referenceAPI). Measured 2026-12-24 (hdr-display6), an HDR video of 203, 1,000 and
 ///   4,000 nits as macOS puts it on the display: 204, 1,004 and 3,972 captured. On an HDR display that is not one, macOS tones
@@ -99,7 +98,7 @@ enum HDRPolicy {
         var software = false
         /// The display that streams.
         var shown = Shown.none
-        /// Sill's display (the Virtual Desktop's, or the one a window is put on) was made as an HDR one; nil while there is none.
+        /// Sill's display (the Virtual Desktop's, or the one a window is put on) is an HDR one; nil while there is none.
         var displayHDR: Bool?
         /// Another in its place was no use since the choice changed (VirtualDesktopLife.swapEnd): it stays the way it was made.
         var staysAsMade = false
@@ -122,7 +121,7 @@ enum HDRPolicy {
     /// window whose own screen is (`home`: the one it came from).
     static func stageHDR(_ s: Seen, home: Shown) -> Bool { home.isHDR && displayHDR(s) }
 
-    /// Whether the Virtual Desktop there is has to be made anew.
+    /// Whether the Virtual Desktop there is has to change, in place or for another.
     static func remakes(_ s: Seen) -> Bool { !s.staysAsMade && (s.displayHDR.map { $0 != displayHDR(s) } ?? false) }
 
     // MARK: White

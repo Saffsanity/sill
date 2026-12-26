@@ -1,5 +1,5 @@
 """Mutants of VirtualDesktopSize.swift, DisplayMakeGuard.swift, VirtualDesktopLife.swift, MainDisplay.swift and
-DesktopWindowLedger.swift (Sources/SillHost) and VirtualDesktopWords.swift (Sources/StreamProtocol): each changes one of them in one place, is
+DesktopWindowLedger.swift and VirtualDesktopColor.swift (Sources/SillHost) and VirtualDesktopWords.swift (Sources/StreamProtocol): each changes one of them in one place, is
 compiled with the check (main.swift; WindowRestore.swift and DesktopDisplays.swift too, unmutated) and must make it fail. A mutant that does not compile is not counted as caught.
 usage: mutants.py [NAME…] (only those whose names begin so)"""
 import os, subprocess, sys
@@ -13,6 +13,7 @@ FILES = {"size": os.path.join(ROOT, "Sources/SillHost/VirtualDesktopSize.swift")
          "main": os.path.join(ROOT, "Sources/SillHost/MainDisplay.swift"),
          "ledger": os.path.join(ROOT, "Sources/SillHost/DesktopWindowLedger.swift"),
          "words": os.path.join(ROOT, "Sources/StreamProtocol/VirtualDesktopWords.swift"),
+         "color": os.path.join(ROOT, "Sources/SillHost/VirtualDesktopColor.swift"),
          "budget": os.path.join(ROOT, "Sources/SillHost/VirtualDesktopBudget.swift"),
          "restore": os.path.join(ROOT, "Sources/SillHost/WindowRestore.swift"),          # compiled, never mutated
          "displays": os.path.join(ROOT, "Sources/StreamProtocol/DesktopDisplays.swift"),  # compiled, never mutated
@@ -326,6 +327,34 @@ MUTANTS = [
     ("SW2 swapped while no device shows it", "life", "s.shown && s.available && !s.guardHolds ? .swap(.hdr)", "s.available && !s.guardHolds ? .swap(.hdr)"),
     ("SW3 swapped though the guard holds (#380)", "life", "s.shown && s.available && !s.guardHolds ? .swap(.hdr)", "s.shown && s.available ? .swap(.hdr)"),
     ("SW4 swapped where Sill can make none", "life", "s.shown && s.available && !s.guardHolds ? .swap(.hdr)", "s.shown && !s.guardHolds ? .swap(.hdr)"),
+    ("IP1 never changed in place", "life", "        if s.remakes, s.inPlace, s.available { return", "        if false { return"),
+    ("IP2 in place where it cannot", "life", "        if s.remakes, s.inPlace, s.available { return", "        if s.remakes, s.available { return"),
+    ("IP3 in place where Sill can do nothing with displays", "life", "        if s.remakes, s.inPlace, s.available { return", "        if s.remakes, s.inPlace { return"),
+    ("IP4 in place only while shown", "life", "        if s.remakes, s.inPlace, s.available { return", "        if s.remakes, s.inPlace, s.available, s.shown { return"),
+    ("IP5 in place with no spacing", "life", "return spaced(.inPlace(.hdr), now: now)", "return .inPlace(.hdr)"),
+    ("IP6 in place no change for the spacing", "life", "    mutating func changedInPlace(at now: Double) { record(now) }\n", "    mutating func changedInPlace(at now: Double) {}\n"),
+    ("IP7 in place not while the guard holds", "life", "        if s.remakes, s.inPlace, s.available { return", "        if s.remakes, s.inPlace, s.available, !s.guardHolds { return"),
+    ("IP8 the line of one that stays wrong", "life", "        if changed { return", "        if false { return"),
+    ("CO1 the smaller size first", "color", "        [step, -step]", "        [-step, step]"),
+    ("CO2 a size beyond the backing", "color", "VirtualDesktopSize.fits($0, backing) && landsAtOnce", "landsAtOnce"),
+    ("CO3 a size macOS does not keep", "color", "        guard short >= VirtualDesktopSize.phoneShort, long >= VirtualDesktopSize.phoneLong else { return false }\n", ""),
+    ("CO4 upright on one made lying down", "color", "!(size.heightPt > size.widthPt && made.widthPt >= made.heightPt) && ", ""),
+    ("CO5 a size that lands at 1x first", "color", " && !(long * 2 <= 1920 && short * 2 <= 1080)", ""),
+    ("CO6 a 1x display refused", "color", "        guard size.scale == 2 else { return true }\n", "        guard size.scale == 2 else { return false }\n"),
+    ("CO7 always by way of another size (a second more)", "color", "        case .plain:\n            if told { return finish(at: now) }\n", "        case .plain:\n"),
+    ("CO8 the plain change taken for enough", "color", "            guard since >= Self.tellWait else { return .wait }\n", "            return finish(at: now)\n"),
+    ("CO9 no wait to be told", "color", "guard since >= Self.tellWait else", "guard since >= 0 else"),
+    ("CO10 back at once, before an app saw it", "color", "(told && since >= Self.stay)", "told"),
+    ("CO11 no way back while not told", "color", "since >= Self.stayMost || (told", "(told"),
+    ("CO12 done though no app was told", "color", "return since >= Self.lastWait ? end(.notTold, at: now) : .wait", "return since >= Self.lastWait ? finish(at: now) : .wait"),
+    ("CO13 the last word not waited for", "color", "since >= Self.lastWait ?", "since >= 0.1 ?"),
+    ("CO14 a NO taken for a YES", "color", "        guard answered else {\n", "        guard answered || phase == .plain else {\n"),
+    ("CO15 left at the other size, not said", "color", "            default: return end(.astray(reading), at: now)\n", "            default: return end(.notTold, at: now)\n"),
+    ("CO16 not sent home from elsewhere", "color", "                return go(.back, to: size)\n            }\n", "                return end(.notTold, at: now)\n            }\n"),
+    ("CO17 the other size asked for never", "color", "            return go(.away, to: other)\n", "            return go(.back, to: size)\n"),
+    ("CO18 a landing elsewhere taken for one", "color", "            if reading == goal {\n", "            if reading != nil {\n"),
+    ("CO19 HDR and SDR mixed up in its line", "color", "(hdr ? \"HDR\" : \"SDR\") display now", "(hdr ? \"SDR\" : \"HDR\") display now"),
+    ("CO20 the held picture never said", "color", "(held ? \" The devices", "(false ? \" The devices"),
     ("SW5 a swap one change in the minute", "life", "    mutating func swapped(at now: Double) { record(now) }\n", "    mutating func swapped(at now: Double) {}\n"),
     ("SW6 a new one that is no use shown (never up)", "life", "        guard let came else { return .back(why: \"the new display never came up\") }\n", "        guard let came else { return .turnOver }\n"),
     ("SW7 one with another display's number shown", "life", "        if let shares { return .back(why: shares) }\n", ""),

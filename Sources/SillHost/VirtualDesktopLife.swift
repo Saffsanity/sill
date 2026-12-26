@@ -26,8 +26,9 @@ import Foundation
 /// - **Another display has its number** (`shares`: DisplayNumbers, #357; a monitor that came later, once the displays are
 ///   quiet): every stream of either then shows the same one's picture, so it goes, shown or not, but for a locked Mac
 ///   (until the unlock). A device that shows it has it made again at the spacing's end, with a number of its own.
-/// - **HDR turned on or off** (`remakes`; HDRPolicy: a display is HDR from its first settings or not at all), not while
-///   locked. While a device shows it, another takes its place (`swap`; Noah, 2026-12-25, of "the main screen shows for about 3 seconds"): the
+/// - **HDR turned on or off** (`remakes`), not while locked. It changes in place (`inPlace`; VirtualDesktopColor), whether a
+///   device shows it or not: the same display, its windows where they are, one change for the spacing. Nothing is made, so the guard for #380 has no say.
+///   Where that cannot be (a size that lands at 1x first, or macOS refused it once in this run) it is made anew: while a device shows it, another takes its place (`swap`; Noah, 2026-12-25, of "the main screen shows for about 3 seconds"): the
 ///   new one is made beside it, just like it but for HDR (SillDisplays.makeInPlace), its windows go over once, the Desktop starts on it, and only then
 ///   does the old one go. The Desktop never shows another display meanwhile: the devices keep the last picture. A new one that
 ///   is no use goes, and the old one stays as it was (`swapEnd`). Shown by none, it goes, and the next make has it right.
@@ -93,8 +94,10 @@ struct VirtualDesktopLife: Equatable {
         var realScreens = 1
         /// Another display has its number (DisplayNumbers.sharing), and this Mac's displays have been quiet since.
         var shares = false
-        /// HDR was turned on or off, and it was made the other way (HDRPolicy.remakes).
+        /// HDR was turned on or off, and it is the other way (HDRPolicy.remakes).
         var remakes = false
+        /// It can change that in place (VirtualDesktopColor), and has not failed to in this run.
+        var inPlace = false
     }
 
     enum Role: Equatable { case headless, virtualDesktop }
@@ -120,6 +123,8 @@ struct VirtualDesktopLife: Equatable {
         case remove(Why)
         /// Another takes its place, while a device shows it.
         case swap(Why)
+        /// It changes as it is.
+        case inPlace(Why)
     }
 
     /// One look's answer.
@@ -141,6 +146,8 @@ struct VirtualDesktopLife: Equatable {
         /// Make another beside it now, and let that one take its place: `made(.virtualDesktop, at:)` as it is made, `swapped(at:)` as
         /// the other of the two goes.
         case swap(Why)
+        /// Change it as it is now (VirtualDesktopColor), then `changedInPlace(at:)`.
+        case inPlace(Why)
         /// A make or a removal is due, but waits for the spacing until then; look again then.
         case spaced(Change, until: Double)
     }
@@ -221,6 +228,7 @@ struct VirtualDesktopLife: Equatable {
         }
         if s.locked { return .keep(until: nil) }
         if !s.switchOn { return spaced(.remove(.switchedOff), now: now) }
+        if s.remakes, s.inPlace, s.available { return spaced(.inPlace(.hdr), now: now) }
         if s.remakes { return spaced(s.shown && s.available && !s.guardHolds ? .swap(.hdr) : .remove(.hdr), now: now) }
         if s.shares { return spaced(.remove(.shares), now: now) }
         if s.shown { return .keep(until: nil) }
@@ -275,6 +283,9 @@ struct VirtualDesktopLife: Equatable {
     /// One of the two displays of a swap went at `now`, the other staying: a change like any, so a swap counts as two in the minute.
     mutating func swapped(at now: Double) { record(now) }
 
+    /// It changed in place at `now`: a change like any, for the spacing; the display, and what is counted of its life, go on.
+    mutating func changedInPlace(at now: Double) { record(now) }
+
     /// What becomes of a swap once the new display is up, or is not.
     enum SwapEnd: Equatable {
         /// The windows go over, the Desktop starts on the new one, and the old one goes.
@@ -320,6 +331,7 @@ struct VirtualDesktopLife: Equatable {
         case .make: return .make
         case .remove(let why): return .remove(why)
         case .swap(let why): return .swap(why)
+        case .inPlace(let why): return .inPlace(why)
         }
     }
 
@@ -367,9 +379,11 @@ struct VirtualDesktopLife: Equatable {
             + (held ? " The devices kept the last picture meanwhile." : "") + (ids == nil ? " (TEST ONLY: none was made.)" : "")
     }
 
-    /// A swap whose new display was no use (`why`): it stays as it was until Color is chosen again.
-    static func swapFailedLine(hdr: Bool, why: String) -> String {
-        "Virtual Desktop: could not be made anew for \(hdr ? "HDR" : "SDR") (\(why)); it stays as it was, sent in SDR, until Color is chosen again."
+    /// A swap whose new display was no use (`why`): it stays as it was until Color is chosen again. `changed`: it had changed in place already, and
+    /// only the apps that were open were not told (VirtualDesktopColor).
+    static func swapFailedLine(hdr: Bool, why: String, changed: Bool = false) -> String {
+        if changed { return "Virtual Desktop: another \(hdr ? "HDR" : "SDR") display could not take its place (\(why)); it stays, and apps that were open may show HDR wrong until they are opened again." }
+        return "Virtual Desktop: could not be made anew for \(hdr ? "HDR" : "SDR") (\(why)); it stays as it was, sent in SDR, until Color is chosen again."
     }
 
     /// The grace (`grace` seconds) ended while the Mac is locked: once a lock.
@@ -438,6 +452,7 @@ struct VirtualDesktopLife: Equatable {
         case .make: what = "making it"
         case .remove: what = "removing it"
         case .swap: what = "making it anew"
+        case .inPlace: what = "changing it"
         }
         let why = fullMinute ? "\(perMinute) changes in a minute" : "\(Int(spacing)) s since the last change"
         return "Virtual Desktop: waited \(String(format: "%.1f", waited)) s before \(what) (\(why))."
