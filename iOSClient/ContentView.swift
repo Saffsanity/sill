@@ -152,9 +152,6 @@ struct ContentView: View {
 ///   comes up with `-Sill.textFieldKeyboard 1`, in the mock too, and on its side the picture moves up for the low one), `field` or `leave` (the Mac's cursor
 ///   comes to a field, or leaves it, by itself), `spotlight` (its button) or `button` (the Keyboard button), so the
 ///   harness can photograph the keyboard that came up, or did not (the switch off, as by default, or `-SillFullScreen 1`).
-/// * `-SillTouchAt '<x>,<y>[;<x>,<y>…]@<s>'` — s seconds after the stream screen shows, the console says which view a
-///   touch at each of these points of the window would reach (`touch at: (740, 41) reaches …`: the hit test a tap runs,
-///   since the harness cannot tap), and where the picture's input view lies in the window. In the mock too.
 /// * `-SillKeyboard 1` — start with the software keyboard shown: in the mock only the Keyboard
 ///   button lights (a real keyboard upsets the fake screen); under `-SillLive 1` and in the normal
 ///   app (with `-SillConnect`) the input view takes first responder half a second after the stream

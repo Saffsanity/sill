@@ -890,10 +890,7 @@ its bottom edge: photograph it on a larger simulator, or in the normal app.
 mock only lights the button), `-SillKeyboardToggle <s>[,<s>…]` toggles it at
 those seconds as the Keyboard button does, `-SillTextField '<event>@<s>[;…]'` makes a tap in a text field on the Mac at
 s seconds with no Mac to say so (`tap`, or `tap-low` at the picture's foot: Keyboard for Text Fields, off by default, brings the keyboard up with `-Sill.textFieldKeyboard 1`, in the mock too; `field` and
-`leave`: the cursor comes to a field, or leaves it, by itself; `spotlight` and `button`: those buttons),
-`-SillTouchAt '<x>,<y>[;<x>,<y>…]@<s>'` says on the console which view a touch at each of these points of the window
-would reach s seconds in (`touch at: (740, 41) reaches …`, the hit test a tap runs, as the harness cannot tap; with a
-case's `--log`), and in a live session (the normal
+`leave`: the cursor comes to a field, or leaves it, by itself; `spotlight` and `button`: those buttons), and in a live session (the normal
 app with `-SillConnect`, or `-SillLive 1`) `-SillDrawer 1`, `-SillSettings 1`
 and `-SillScaleOpen 1` open theirs 1.5 s after the stream starts
 (`-SillDrawerSearch <text>`: the open drawer searches with its field's keyboard

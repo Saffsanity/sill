@@ -1,9 +1,9 @@
 # Who takes a touch while the picture is moved up over the keyboard (Keyboard for Text Fields on a screen on its side,
 # docs/steps/2026-12-25-lifted-picture-touches.md): the bar's buttons must, not the picture's views lying over them unseen.
-# The console of each (NAME.log) says it: `touch at: (740, 41) reaches …` for Apps, Keyboard and Settings in the bar, the
-# margin between the bar and the picture, and two places on the picture (-SillTouchAt, the hit test a tap runs).
+# The console of each (NAME.log) says it: `harness: hit test at (740, 41): …` for Apps, Keyboard and Settings in the bar,
+# the margin between the bar and the picture, and two places on the picture (-SillHitTest, the hit test a tap runs).
 #   Scripts/harness-photos.sh Scripts/harness-photos/lifted-touches-duo.cases
-lifted             -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap-low@2 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -SillTouchAt '55,41;740,41;896,41;475,90;475,100;475,300@5' --pose=flat-landscape --wait=6 --log
-not-lifted         -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap@2 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -SillTouchAt '55,41;740,41;896,41;475,90;475,100;475,300@5' --pose=flat-landscape --wait=6 --log
-lifted-trackpad    -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap-low@2 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -Sill.touchMode trackpad -SillTouchAt '55,41;740,41;896,41;475,90;475,100;475,300@5' --pose=flat-landscape --wait=6 --log
-lifted-controller  -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap-low@2 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -SillTouchPad 1 -SillTouchAt '55,41;740,41;896,41;475,90;475,100;475,300@5' --pose=flat-landscape --wait=6 --log
+lifted             -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap-low@2 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -SillHitTest '5 55,41; 740,41; 896,41; 475,90; 475,100; 475,300' --pose=flat-landscape --wait=6 --log
+not-lifted         -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap@2 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -SillHitTest '5 55,41; 740,41; 896,41; 475,90; 475,100; 475,300' --pose=flat-landscape --wait=6 --log
+lifted-trackpad    -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap-low@2 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -Sill.touchMode trackpad -SillHitTest '5 55,41; 740,41; 896,41; 475,90; 475,100; 475,300' --pose=flat-landscape --wait=6 --log
+lifted-controller  -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillTextField tap-low@2 -SillPictureFill 1 -Sill.textFieldKeyboard 1 -SillTouchPad 1 -SillHitTest '5 55,41; 740,41; 896,41; 475,90; 475,100; 475,300' --pose=flat-landscape --wait=6 --log
