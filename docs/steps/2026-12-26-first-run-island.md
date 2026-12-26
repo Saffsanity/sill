@@ -1,4 +1,4 @@
-**The setup's camera page on iPhones with a Dynamic Island (2026-12-26, branch `first-run-island`: `first-run` and #719 joined).**
+**The setup's camera page on iPhones with a Dynamic Island (2026-12-26, branch `first-run-island`, pull request #727: `first-run`, #724, and #719 joined).**
 Noah, 2026-12-26: the page "on a regular iPhone with dynamic island should show an iPhone in portrait and landscape so that they can get
 an actual idea of what the feature would look like". The page needs #719's rules to be there at all, so it is a branch of its own.
 
