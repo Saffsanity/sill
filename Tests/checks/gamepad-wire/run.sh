@@ -7,6 +7,6 @@ here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi
 rm -f "$out/check"
-swiftc -O Sources/StreamProtocol/*.swift "$here/main.swift" -o "$out/check" 2>&1 | grep -E "error" || true
+swiftc -O -wmo Sources/StreamProtocol/*.swift "$here/main.swift" -o "$out/check" 2>&1 | grep -E "error" || true
 [ -x "$out/check" ] || { echo "$name: did not compile" >&2; exit 1; }
 "$out/check"
