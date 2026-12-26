@@ -15,6 +15,7 @@ encoding stopped.
   `leftOff: false` in its calls of `AudioSourceRule.decide` and `retryIn`.
 - Found on the way: the sound and pacing harnesses (Scripts/audio, Scripts/pacing) did not build on main since native touch (#682):
   StreamServer reads `NativeTouchSettings`. Their lists name NativeTouchPolicy, TouchscreenReports and CaptureScale now, and AudioIdle.
+  That mend is branch `harness-lists`' (#735), merged here the same day; only AudioIdle's lines are this branch's.
 
 Verified (2026-12-26): `audio-idle`, 31 checks, 17 of 17 mutants; `Scripts/quiet-check/run.sh` on the release build, 43 gates, none
 failed (cases 3 and 4 are this branch's). Unmuted after the capture had stopped, the first packet came 13, 14, 13, 15 and 12 ms after
