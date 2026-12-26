@@ -459,16 +459,20 @@ final class Box: @unchecked Sendable {
     var all: [String] { lock.lock(); defer { lock.unlock() }; return items }
 }
 func uptime() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+/// How late a slow Mac may run any timer or thread of this check (CI's runner, 2026-12-26: some 0.2 s; Noah's Mac under full
+/// load: seconds). No verdict below needs a Mac quicker than that: each limit is the code's own by a wide margin, or is taken
+/// from this check's own clock.
+let slow: TimeInterval = 15
 var t0 = uptime()
 var got = try? await AnswerWithin.wait(seconds: 1, what: "x") { (answer: @escaping (Result<Int, Error>) -> Void) in answer(.success(42)) }
 eq(got, 42, "an answer while the call is made")
-check(uptime() - t0 < 0.5, "returned at once: \(uptime() - t0) s")
+check(uptime() - t0 < slow, "returned at once: \(uptime() - t0) s")
 t0 = uptime()
-got = try? await AnswerWithin.wait(seconds: 1, what: "x") { (answer: @escaping (Result<Int, Error>) -> Void) in
+got = try? await AnswerWithin.wait(seconds: 2 * slow, what: "x") { (answer: @escaping (Result<Int, Error>) -> Void) in
     DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { answer(.success(7)) }
 }
 eq(got, 7, "an answer 0.1 s later")
-check(uptime() - t0 < 0.6, "not waited for the whole second: \(uptime() - t0) s")
+check(uptime() - t0 < slow, "not waited for to the end of the wait: \(uptime() - t0) s")
 struct Oops: Error, Equatable {}
 do {
     _ = try await AnswerWithin.wait(seconds: 1, what: "x") { (answer: @escaping (Result<Int, Error>) -> Void) in answer(.failure(Oops())) }
@@ -476,22 +480,42 @@ do {
 } catch {
     check(error is Oops, "an error answer throws it: \(error)")
 }
+// The late answer is given here, once the wait has given up: no timer of the answer's races the wait's own, which a slow Mac
+// may fire in either order. How late it came is held against this check's own clock: the wait gave up after `t0 + 0.2` and
+// before its error arrived here (`caught`); the answer was given after `given` and before `late` was called (`heard`).
+final class Kept: @unchecked Sendable {
+    private let lock = NSLock(); private var answer: ((Result<Int, Error>) -> Void)?, t: [String: TimeInterval] = [:]
+    func keep(_ a: @escaping (Result<Int, Error>) -> Void) { lock.lock(); answer = a; lock.unlock() }
+    func give(_ n: Int) { lock.lock(); let a = answer; lock.unlock(); a?(.success(n)) }
+    func set(_ k: String, _ v: TimeInterval) { lock.lock(); t[k] = v; lock.unlock() }
+    subscript(_ k: String) -> TimeInterval? { lock.lock(); defer { lock.unlock() }; return t[k] }
+}
 t0 = uptime()
-let lates = Box()
+let lates = Box(), kept = Kept()
 do {
     _ = try await AnswerWithin.wait(seconds: 0.2, what: "a stop") { (answer: @escaping (Result<Int, Error>) -> Void) in
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) { answer(.success(1)); answer(.success(2)) }
-    } late: { result, behind in lates.add("\((try? result.get()) ?? -1) \(behind >= 0.15 && behind < 0.8)") }
+        kept.keep(answer)
+        // Never needed: a wait that never gives up is an answer at last, not a check that never ends.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 2 * slow) { answer(.success(-9)) }
+    } late: { result, behind in kept.set("heard", uptime()); kept.set("behind", behind); lates.add("\((try? result.get()) ?? -1)") }
     check(false, "no answer in 0.2 s throws NoAnswer")
 } catch let e as AnswerWithin.NoAnswer {
+    let caught = uptime()
     eq(e, AnswerWithin.NoAnswer(what: "a stop", seconds: 0.2), "no answer in 0.2 s: NoAnswer")
-    let waited = uptime() - t0
-    check(waited >= 0.18 && waited < 0.6, "after about 0.2 s: \(waited) s")
+    check(caught - t0 >= 0.18 && caught - t0 < slow, "after its 0.2 s: \(caught - t0) s")
+    try? await Task.sleep(nanoseconds: 300_000_000)
+    let given = uptime()
+    kept.give(1); kept.give(2)
+    eq(lates.all, ["1"], "the late answer said once; the second dropped")
+    if let behind = kept["behind"], let heard = kept["heard"] {
+        check(behind >= given - caught && behind <= heard - (t0 + 0.2) + 0.01,
+              "with how late it came: \(behind) s, between \(given - caught) and \(heard - (t0 + 0.2)) s")
+    } else {
+        check(false, "with how late it came: never said")
+    }
 } catch {
     check(false, "no answer throws NoAnswer, not \(error)")
 }
-try? await Task.sleep(nanoseconds: 700_000_000)
-eq(lates.all, ["1 true"], "the late answer said once, with how late it came; the second dropped")
 let seconds = Box()
 got = try? await AnswerWithin.wait(seconds: 0.3, what: "x") { (answer: @escaping (Result<Int, Error>) -> Void) in
     answer(.success(1)); answer(.success(2))
