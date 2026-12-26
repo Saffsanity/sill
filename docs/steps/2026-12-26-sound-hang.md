@@ -1,4 +1,4 @@
-**A sound start that macOS never answers is not asked for again on that connection (2026-12-26, branch `sound-hang` from main at 91220be).** For #706: with ChatGPT's Audio visualizer on, a sound capture hung in macOS and every picture capture after it hung behind it. This makes that rarer. It is not a cure.
+**A sound start that macOS never answers is not asked for again on that connection (2026-12-26, branch `sound-hang` from main at 91220be; PR #716).** For #706: with ChatGPT's Audio visualizer on, a sound capture hung in macOS and every picture capture after it hung behind it. This makes that rarer. It is not a cure.
 
 - **Where the hold is.** Not in Sill's code: the sound and the picture are two streams with their own queues, and nothing of the picture waits on the sound's Task. They share only macOS's capture service. In the report the first picture start was asked for 1.4 s after Sill had given up on the sound, and was answered 372.5 s later, a second after the reporter ended the helper. Whether that queue is one per app or one for the whole Mac is not known, nor why the sound start hangs.
 - **What made it worse, now changed.**
