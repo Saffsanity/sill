@@ -115,6 +115,10 @@ check(o(availability: .lockedOut(.faceID)) == .lockedOut && o(.waiting(token: 1,
 // Whether the Mac types it itself.
 check(!U.hostTypes(nil) && !U.hostTypes(0) && !U.hostTypes(-1), "nil, 0 and nonsense: no")
 check(U.hostTypes(1) && U.hostTypes(2), "1 and any later generation: yes")
+for generation in [nil, 0, 1, 2] as [Int?] { for locked in [false, true] {
+    check(U.saysTurnOn(unlockTyping: generation, screenLocked: locked) == ((generation ?? 0) < 1 && !locked),
+          "Settings asks for the Mac's switch: \(String(describing: generation)) locked \(locked)")
+} }
 
 // The Mac's answer.
 let w: U.Phase = .waiting(token: 3, at: 100)

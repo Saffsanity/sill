@@ -2202,7 +2202,7 @@ Sill.app ignores each with a line):
 - `SILL_TEST_LOCKED=1`: the screen locked for the run.
 - `SILL_TEST_LOCKED_FILE=<path>`: read at each look, once a second while a
   device is connected: `1` the screen locked, `2` switched to another user,
-  anything else nothing. `echo 1 > $F`, `echo 2 > $F`, `echo 0 > $F` lock,
+  `3` macOS not answering (with `SILL_TEST_LOCK_IGNORE_MAC`), anything else nothing. `echo 1 > $F`, `echo 2 > $F`, `echo 0 > $F` lock,
   switch and unlock a running host.
 - `SILL_TEST_LOCK_NOTIFY=<name>`: the screen's lock state from a notify name of
   your own, under `me.saffer.sill.test.`; set it with `notify_set_state` and

@@ -23,6 +23,8 @@ MUTANTS = [
     ("U90 the button past the pane's foot", '        return max(clear, min(middle, pane.height - gap - height))', '        return max(clear, middle)'),
     ("U50 offered on a Mac that doesn't type it", 'guard screenLocked, sessionPaired == true, verified, hostTypes, saved else { return nil }', 'guard screenLocked, sessionPaired == true, verified, saved else { return nil }'),
     ('U51 offered while an answer is awaited', 'case .waiting: return nil', 'case .waiting: return .unlock'),
+    ("U93 Settings asks for the switch at a lock nothing says", '{ !hostTypes(unlockTyping) && !screenLocked }', '{ !hostTypes(unlockTyping) }'),
+    ("U94 Settings never asks for the switch", '{ !hostTypes(unlockTyping) && !screenLocked }', '{ false }'),
     ('U52 generation 0 types', '(unlockTyping ?? 0) >= 1', '(unlockTyping ?? 0) >= 0'),
     ("U53 any token's answer taken", 'guard case .waiting(let awaited, _) = phase, awaited == token else { return phase }', 'guard case .waiting = phase else { return phase }'),
     ('U54 a refusal taken as typed', 'return result == "typed" ? .typed(at: now) : .idle', 'return .typed(at: now)'),

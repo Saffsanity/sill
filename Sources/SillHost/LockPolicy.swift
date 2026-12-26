@@ -583,10 +583,13 @@ enum LockPolicy {
     /// `offConsoleView`: the off-console view, for a device whose hello said it shows it
     /// (`Hello.offConsoleView`): the windows stay and `offConsoleView` says so; the displays stay out (one
     /// stop: this session's main display). Any other device is sent the list without windows, as before.
-    static func list(_ list: WindowList, reading r: Reading, offConsoleView view: Bool = false) -> WindowList {
+    /// `lockSeen` (LockPolicy.lockSeen): false at a locked reading that only means macOS did not answer, or in the settle
+    /// after an unlock: no `unlockTyping`, so a device shows no Unlock button over a Mac nothing says is locked.
+    static func list(_ list: WindowList, reading r: Reading, offConsoleView view: Bool = false, lockSeen: Bool = true) -> WindowList {
         guard r.locked else { return list }
         var l = list
         l.windows = []
+        if r == .screenLocked, !lockSeen { l.unlockTyping = nil }
         l.inputSource = nil
         l.capsLockSwitches = nil
         l.specialKeys = nil
@@ -709,6 +712,12 @@ enum LockPolicy {
         }
     }
 
+    /// The same file holding "3", under SILL_TEST_LOCK_IGNORE_MAC: the session dictionary reads as unanswered, every other
+    /// witness unlocked (macOS too busy to say; `onlyUnanswered`).
+    static func fileUnanswered(_ contents: String?) -> Bool {
+        contents?.trimmingCharacters(in: .whitespacesAndNewlines) == "3"
+    }
+
     /// SILL_TEST_LOCK_NOTIFY: a notify(3) name of the test's own for the screen's lock state, read in
     /// place of `screenStateName` so a test sets it (notify_set_state, notify_post); only a name under
     /// this prefix, never one another process listens to.
@@ -748,6 +757,12 @@ enum LockPolicy {
     /// window server, did not answer within `sessionBound`, and every other witness says unlocked. A window server busy
     /// with a change of the displays does that (issue #380: twice, 1.1 and 1.3 s after Sill removed a display).
     static func onlyUnanswered(_ w: Witnesses) -> Bool { w.session == .unanswered && wantsSessionRead(w) }
+
+    /// Whether the witnesses, as last read, say this session's screen is locked: not merely that macOS did not answer
+    /// (`onlyUnanswered`), and not once every one of them says unlocked again (the settle). Only then does the list let a
+    /// device offer to unlock this Mac (`list`'s `lockSeen`). It takes nothing back: a lock that is only an unanswered
+    /// read withholds and refuses everything any lock does.
+    static func lockSeen(_ w: Witnesses) -> Bool { reading(w) == .screenLocked && !onlyUnanswered(w) }
 
     /// The line for a change of the effective reading; none for the first reading when it is unlocked
     /// (a host that starts on an unlocked Mac says nothing new). `unanswered`: `onlyUnanswered` at that change.
@@ -845,6 +860,8 @@ final class LockGate: @unchecked Sendable {
         var consoleTaken = false
         /// The reader's `unlocking` as SessionLock last read it (run 9 of PR #400: the darkening's raw unlock).
         var unlocking = false
+        /// LockPolicy.lockSeen, as SessionLock last read it.
+        var lockSeen = true
         var view: Bool { LockPolicy.offConsoleView(reading: reading, established: established, consoleTaken: consoleTaken, switchOn: switchOn) }
     }
     private let state: OSAllocatedUnfairLock<State>
@@ -863,6 +880,9 @@ final class LockGate: @unchecked Sendable {
     /// Every witness says unlocked while the reading is still a locked one (LockPolicy.Reader.unlocking): the darkening's
     /// raw unlock (run 9 of PR #400). Nothing the devices see reads it.
     var unlocking: Bool { state.withLock { $0.unlocking } }
+    /// A witness says the screen is locked (LockPolicy.lockSeen): for the list's Unlock alone. What is withheld and refused
+    /// goes by `reading`.
+    var lockSeen: Bool { state.withLock { $0.lockSeen } }
     /// What the devices may see and do now: the reading, with the off-console view (LockPolicy.allowed).
     var allowed: LockPolicy.Allowed { state.withLock { LockPolicy.allowed($0.reading, offConsoleView: $0.view) } }
 
@@ -878,6 +898,12 @@ final class LockGate: @unchecked Sendable {
     @discardableResult
     func setUnlocking(_ on: Bool) -> Bool {
         state.withLock { s in let changed = s.unlocking != on; s.unlocking = on; return changed }
+    }
+
+    /// Whether a witness says locked, as SessionLock just read it: whether it changed.
+    @discardableResult
+    func setLockSeen(_ seen: Bool) -> Bool {
+        state.withLock { s in let changed = s.lockSeen != seen; s.lockSeen = seen; return changed }
     }
 
     /// The console's own witness (LockPolicy.consoleTaken): whether the view applied before and after.

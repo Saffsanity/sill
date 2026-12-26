@@ -789,6 +789,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   reading; `gate`, set the moment the reading changes; `onChange`, `devices`;
   `onScreen`, this account on or off the Mac's screen by the console's own witness,
   told before anything else of a look: Sill.app's camera feed goes by it;
+  `onLockSeen`, a witness says a lock that was only macOS not answering, or no longer;
   the TEST ONLY SILL_TEST_LOCKED, SILL_TEST_LOCKED_FILE, SILL_TEST_LOCK_NOTIFY,
   SILL_TEST_LOCK_NOTE and SILL_TEST_LOCK_LOG), `LockPolicy` (a locked Mac: the
   three readings and the witnesses' rule, unknown counting as locked; `Reader`,
