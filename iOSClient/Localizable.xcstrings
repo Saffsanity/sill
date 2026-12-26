@@ -5843,11 +5843,30 @@
       }
     },
     "Recording" : {
+      "comment" : "The stream is being recorded now",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "録画中"
+          }
+        }
+      }
+    },
+    "Recording (Settings page)" : {
+      "comment" : "The title of the page with Start Recording and Record Sound",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recording"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "録画"
           }
         }
       }
