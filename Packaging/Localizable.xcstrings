@@ -54,7 +54,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%2$@的 %1$@ 請求配對。"
+            "value" : "%2$@的 %1$@ 要求配對。"
           }
         }
       }
@@ -4242,7 +4242,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%lld 台裝置"
+            "value" : "%lld 部裝置"
           }
         }
       }
@@ -7143,7 +7143,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "%@ 輸入了錯誤的配對碼。還剩 1 次機會。"
+            "value" : "%@ 輸入的配對碼有誤。還可嘗試 1 次。"
           }
         }
       }
@@ -13543,8 +13543,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "無法檢查：GitHub 傳回了錯誤（HTTP %lld）。"
+            "state" : "translated",
+            "value" : "無法檢查：GitHub 回應錯誤（HTTP %lld）。"
           }
         }
       }
@@ -14754,8 +14754,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%lld 部裝置已連線"
+            "state" : "translated",
+            "value" : "已連線 %lld 部裝置"
           }
         }
       }
@@ -28673,8 +28673,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "輸入錯誤配對碼 %lld 次後，配對已停止。"
+            "state" : "translated",
+            "value" : "配對碼輸入錯誤 %lld 次，配對已停止。"
           }
         }
       }
@@ -48921,7 +48921,7 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "このMacのロックを解除してから、%@でもう一度タップしてください。"
           }
         },
@@ -48939,14 +48939,14 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "请解锁这台 Mac，然后在 %@ 上再轻点它一次。"
+            "state" : "translated",
+            "value" : "请先解锁这台 Mac，然后在 %@ 上再轻点一次。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "請解鎖這部 Mac，然後在 %@ 上再點一下它一次。"
+            "state" : "translated",
+            "value" : "請解鎖這部 Mac，然後在 %@ 上再點一下這部 Mac。"
           }
         }
       }
@@ -51979,8 +51979,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "僅可使用一次，剩餘 %1$lld:%2$@。"
+            "state" : "translated",
+            "value" : "只能用一次，%1$lld:%2$@ 內有效。"
           }
         }
       }
@@ -54552,7 +54552,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "上次連線於%1$@，%2$@"
+            "value" : "上次連線：%1$@，%2$@"
           }
         }
       }
@@ -55495,7 +55495,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "此網路中"
+            "value" : "此網路上"
           }
         }
       }

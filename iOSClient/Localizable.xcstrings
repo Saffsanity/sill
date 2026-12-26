@@ -51238,8 +51238,8 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "正在以 %1$@ × %2$@、每秒 %3$lld 帧、每秒 %4$lld 兆比特串流"
+            "state" : "translated",
+            "value" : "正在串流 %1$@×%2$@，每秒 %3$lld 帧，%4$lld 兆比特每秒"
           }
         },
         "zh-Hant" : {
@@ -51296,8 +51296,8 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "正在以 %1$@ × %2$@、每秒 %3$lld 帧、每秒 %4$lld 兆比特串流，位于虚拟显示器上"
+            "state" : "translated",
+            "value" : "正在串流 %1$@×%2$@，每秒 %3$lld 帧，%4$lld 兆比特每秒，在虚拟显示器上"
           }
         },
         "zh-Hant" : {
@@ -53741,8 +53741,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "配對碼不對。請核對你 Mac 上的配對碼。還剩 %lld 次。"
+            "state" : "translated",
+            "value" : "配對碼不正確。請核對 Mac 上的配對碼。還可嘗試 %lld 次。"
           }
         }
       }
@@ -53794,7 +53794,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "配對碼不對。請核對你 Mac 上的配對碼。還剩 1 次。"
+            "value" : "配對碼不正確。請核對 Mac 上的配對碼。還可嘗試 1 次。"
           }
         }
       }
@@ -69002,8 +69002,8 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "钥匙串没有应答：%@"
+            "state" : "translated",
+            "value" : "钥匙串没有响应：%@"
           }
         },
         "zh-Hant" : {
@@ -69106,7 +69106,7 @@
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "钥匙串没有保留它：%@"
           }
         },
