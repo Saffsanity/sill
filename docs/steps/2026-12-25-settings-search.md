@@ -24,3 +24,11 @@ against the iOS 27.1 SDK, as Debug and as Release.
 Not verified: the app was not built, so nothing of it has been seen: not the field over the pages as they slide, a finger, the
 keyboard, VoiceOver, the largest type or right to left. The photo cases are written, not taken: settings-search-duo.cases and
 settings-search-ipad.cases. No mutant was run; their patterns were matched by text, each found once.
+
+**After the review (2026-12-25, evening).**
+- A Mac with a short name hid settings: its name was taken out of every title as letters ("M" out of "Mute"). Now only where it stands as a
+  name (`SettingsSearch.names`). A Mac whose whole name is a setting's word ("Desktop") still hides that word.
+- The search lost its keyboard on a turn or fold between one list and two pages: the two are different views (`pages`), so the field is made
+  anew and the old one takes the focus with it. HostSettingsPanel notes whether it had it as the new layout is made and asks again once the
+  old field is gone. Cases `turn-one-list-search` and `turn-back-search` in settings-search-duo.cases.
+- settings-favorites merged again: the drag that follows the finger, and an iPad's floating keyboard.

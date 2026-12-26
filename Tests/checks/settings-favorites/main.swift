@@ -350,6 +350,8 @@ check("Done tapped as a row lands leaves it in its new place", views.contains(" 
 check("a second finger on another handle neither takes nor drops the row carried", views.contains("dropped: { if taken == setting { drop($0) } })"))
 check("the pane asks that rule where the keyboard is", views.contains("        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n"))
 check("the page goes along only while it can", views.contains("guard way(1) != 0 else { stop(); return }") && views.contains("guard next != page.contentOffset.y else { stop(); return }"))
+check("a turn or a fold between one list and two pages leaves the search its keyboard", panel.contains("            let typing = seeking\n")
+      && panel.contains("                .onChange(of: layout.arrangement) {\n                    guard typing else { return }\n                    seeking = false\n                    DispatchQueue.main.async { seeking = true }\n"))
 check("nothing moves under Reduce Motion", panel.contains("private var favoritesMotion: Animation? { reduceMotion ? nil : .easeOut(duration: 0.28) }"))
 
 // The search over the list of menus (Noah, 2026-12-25: "a search bar that actually surfaces the toggle instead of just a link to the

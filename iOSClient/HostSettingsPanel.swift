@@ -404,6 +404,8 @@ struct HostSettingsPanel: View {
             let layout = SettingsPane.Layout(size: size, topInset: geo.safeAreaInsets.top, bottomInset: bottomInset,
                                              leadingInset: geo.safeAreaInsets.leading, trailingInset: geo.safeAreaInsets.trailing,
                                              fold: fold, rightToLeft: layoutDirection == .rightToLeft)
+            // Read as this layout is made, before a field that goes with the last one has lost the keyboard.
+            let typing = seeking
             // Across the whole width, the insets beside the stream screen too: taken here, where nothing moves, so no width
             // inside follows where a page is.
             pages(layout)
@@ -412,6 +414,13 @@ struct HostSettingsPanel: View {
                 .ignoresSafeArea(edges: .horizontal)
                 // A turn or a fold goes from one list to two pages at once: neither fades over the other.
                 .transaction(value: layout.arrangement) { $0.animation = nil }
+                // The search's field is another view there: it has the keyboard if the one before had it. Asked for once the old
+                // one is gone, and from false: asked for while it still reads true, nothing would change.
+                .onChange(of: layout.arrangement) {
+                    guard typing else { return }
+                    seeking = false
+                    DispatchQueue.main.async { seeking = true }
+                }
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }

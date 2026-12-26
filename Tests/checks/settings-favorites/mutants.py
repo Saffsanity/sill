@@ -88,6 +88,7 @@ MUTANTS = [
     ("H1 a link to App Icon's pictures, not the pictures", P, "guard setting.pictures else { return favoriteRow(setting) }", "guard false else { return favoriteRow(setting) }"),
     ("H2 the menu opened at its top", W, "open(menu, group.hits.first?.setting)", "open(menu, nil)"),
     ("H3 a row gone as its switch turns", W, "        if let last, last.typed == typed, last.settings == settings, self.mac == mac { return (last.hits, last.groups) }\n", ""),
+    ("H5 the search's keyboard gone as the device turns", P, "                    guard typing else { return }\n                    seeking = false\n                    DispatchQueue.main.async { seeking = true }\n", ""),
     ("H4 the keyboard over the menu that opens", P, "        seeking = false\n        closeAdding()\n", "        closeAdding()\n"),
     ("G11 the pane by the keyboard's frame wherever it floats", V, "        return SettingsFavorites.keyboardTop(here, in: window.bounds)\n", "        return here.height > 0 && here.minY < window.bounds.maxY - 1 ? here.minY : nil\n"),
     ("G7 a link that never rests", V, "guard next != page.contentOffset.y else { stop(); return }", ""),

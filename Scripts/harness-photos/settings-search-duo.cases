@@ -35,3 +35,6 @@ laptop-sound               -SillLayout 669x951 -SillHinge half -SillSettings 1 -
 cover-start                -SillLayout 466x678 -SillHinge closed -SillSettings 1 --pose=closed-upright
 cover-camera               -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillHardwareKeyboard 0 -SillSettingsGo '1 seek camera' --pose=closed-upright --wait=5
 cover-side-sound           -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillHardwareKeyboard 0 -SillSettingsGo '1 seek sound' --pose=closed-side --wait=5
+# Turned while something is typed, two pages to one list and back: the keyboard is still up.
+turn-one-list-search       -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillSettingsGo '1 seek mouse; 3 turn 669x669' --pose=flat-landscape --wait=6
+turn-back-search           -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillSettingsGo '1 seek mouse; 3 turn 669x669; 5 turn 951x669' --pose=flat-landscape --wait=8
