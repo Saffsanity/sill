@@ -930,12 +930,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SyntheticAudio` (a synthetic host's test tone; the TEST ONLY
   `SILL_TEST_AUDIO_CHUNK`, `SILL_TEST_AUDIO_PAUSE`, `SILL_TEST_AUDIO_SILENT` and
   `SILL_TEST_AUDIO_END`, a start that ends by itself or fails), `AudioQuiet` (the silence that is not
-  sent: after 10 s of it nothing, until the next sound; pure, `Tests/checks/audio-packetizer`), `AudioIdle` (no capture
-  once no connected device has heard the sound for 5 s; pure, `Tests/checks/audio-idle`), `TestTone` (440 Hz and a
+  sent: after 10 s of it nothing, until the next sound; pure, `Tests/checks/audio-packetizer`), `TestTone` (440 Hz and a
   click at each whole second of the stamps' clock; pure) and `AudioSourceRule`
   (`AudioKey`, `AudioSourceRule` with the retry's wait, `PCMLayout`,
   `AudioBufferTally`: the host's rules around SillAudio's `AudioPacketizer` and
-  `AudioEncoder`; pure, `Tests/checks/audio-packetizer`). StreamServer sends
+  `AudioEncoder`; pure, `Tests/checks/audio-packetizer`), and `AudioIdle` (no
+  capture once no connected device has heard the sound for 5 s; pure,
+  `Tests/checks/audio-idle`). StreamServer sends
   kind 43 to the devices that play it on a send path of its own
   (`broadcastAudio`: never `inflight`; its bytes in every client's `pendingBytes`
   and `takenThisSecond`, so each device's LinkJudge sees them; `paceRemote`
