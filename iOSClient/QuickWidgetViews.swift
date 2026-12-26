@@ -193,14 +193,13 @@ struct QuickMacs: View {
 
     @ViewBuilder private func tap(_ face: QuickWidget.Face) -> some View {
         let c = paint.colours
-        let look = HStack(spacing: 9) {
-            QuickSymbol(name: face.symbol, size: 18).foregroundStyle(c.accent).frame(width: 30)
+        let look = HStack(spacing: 8) {
+            QuickSymbol(name: face.symbol, size: 18).foregroundStyle(c.accent).frame(width: 28)
             Text(face.name).font(.system(.footnote, weight: .semibold)).foregroundStyle(c.text).lineLimit(2).minimumScaleFactor(0.85)
                 .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 11)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(c.tile, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
