@@ -920,7 +920,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from `active`'s didSet, one transition at a time; a source that failed or
   ended by itself asked for again by itself, through the coordinator's
   `audioFollow` and never during a select, 10 s after its start and up to 160 s
-  apart while it keeps failing (`onRetry`, issue #365); on `sill.audio` the
+  apart while it keeps failing (`onRetry`, issue #365), but never after a start
+  that macOS did not answer (`AudioStart`, #706) until another device that plays
+  sound connects; on `sill.audio` the
   packetizer, the encoder, the epochs and the stamps; the status and kind 16's
   note; `prepare`, AAC-ELD's codec loaded once off `sill.audio` when Send Audio
   is on), `AudioCapture` (ScreenCaptureKit's audio-only stream of one app, on
@@ -929,10 +931,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and stop, the running stream under a lock; never run by a test),
   `SyntheticAudio` (a synthetic host's test tone; the TEST ONLY
   `SILL_TEST_AUDIO_CHUNK`, `SILL_TEST_AUDIO_PAUSE`, `SILL_TEST_AUDIO_SILENT` and
-  `SILL_TEST_AUDIO_END`, a start that ends by itself or fails), `AudioQuiet` (the silence that is not
+  `SILL_TEST_AUDIO_END`, a start that ends by itself or fails, and
+  `SILL_TEST_AUDIO_ANSWER`, one answered late or never), `AudioQuiet` (the silence that is not
   sent: after 10 s of it nothing, until the next sound; pure, `Tests/checks/audio-packetizer`), `TestTone` (440 Hz and a
   click at each whole second of the stamps' clock; pure) and `AudioSourceRule`
-  (`AudioKey`, `AudioSourceRule` with the retry's wait, `PCMLayout`,
+  (`AudioKey`, `AudioSourceRule` with the retry's wait, `AudioNoAnswer` (no sound
+  asked for after a start with no answer, #706), `PCMLayout`,
   `AudioBufferTally`: the host's rules around SillAudio's `AudioPacketizer` and
   `AudioEncoder`; pure, `Tests/checks/audio-packetizer`). StreamServer sends
   kind 43 to the devices that play it on a send path of its own
@@ -1465,7 +1469,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`.build/camera-check` by default) and signed ad hoc, checked (the extension's place, its
   Info.plist and stamp, the Mach service name inside its app group, both entitlements, both signatures, the
   app's seal over it, the slices), then removed; never in /Applications, never activated or run; ci.yml runs it with
-  `--universal`. `Scripts/audio/` is the
+  `--universal`. `Scripts/sound-check/` (`run.sh`, `gate.py`) is the loopback gate of a sound start that macOS
+  never answers (#706), four synthetic hosts. `Scripts/audio/` is the
   encoder-free sound harness (docs/audio-plan.md H5, H6, H8): `build.sh` makes
   `.build/audio/host` (the working tree's StreamServer and the sound's host
   files with `main.swift`: fake frames, the test tone, both doors on
