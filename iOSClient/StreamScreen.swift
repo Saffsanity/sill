@@ -1269,6 +1269,8 @@ struct StreamScreen: View {
                 withAnimation(.easeOut(duration: 0.18)) { drawerOpen = true }
             }
         }
+        // `-SillSetupOver 1`: Set Up Sill Again over this screen, as its row in Settings runs it, at `-SillSetup`'s page.
+        if SetupHarness.overStream { after(1) { print("harness: Set Up Sill Again over the stream"); showSetup(true) } }
         // `-SillSettingsToggleAt <s>[,<s>…]`: Settings opened or closed at those seconds as its button does, its motion and all
         // (the mock too, where `-SillSettings 1` has it open from the start), so a photo can catch it opening, and show where
         // it stands opened again.

@@ -23,6 +23,7 @@ welcome-start      -SillLayout device -SillSetup welcome -SillSetupAt 1.5
 touch-light        -SillLayout device -SillSetup touch -SillSetupLook light --appearance=light
 find-light         -SillLayout device -SillSetup find -SillSetupLook light --appearance=light
 again-first        -SillLayout device -SillSetup touch:trackpad -SillSetupAgain 1 --appearance=dark
+again-over-stream  -SillLayout device -SillSetup touch:trackpad -SillSetupOver 1 --log
 again-last         -SillLayout device -SillSetup icon -SillSetupAgain 1
 icon-refused       -SillLayout device -SillSetup icon:houseplant -SillAppIconFailed 1
 large-touch        -SillLayout device -SillSetup touch:native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
