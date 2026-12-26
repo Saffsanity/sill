@@ -194,6 +194,48 @@ enum GamepadPolicy {
     /// How long after a list the connection refused (a move's fence) it is tried again, states going or not.
     static let listRetry = 0.05
 
+    /// The touch controller's slot beside `taken`, the connected controllers': the first of the four that is free. With all four
+    /// taken it has a fifth while they are combined, this device's own number and never the Mac's (`list` and `Combiner` send
+    /// `Gamepad.combinedSlot`): the Mac has room for the one player they are. Not combined there is none, and it is not in use.
+    static func touchSlot(beside taken: Set<UInt8>, combined: Bool) -> UInt8? {
+        (0..<UInt8(Gamepad.maxPads) + (combined ? 1 : 0)).first { !taken.contains($0) }
+    }
+
+    /// Which slot each controller of this device has. One table for every window of Sill's: each window has a connection of its own to
+    /// the Mac, which knows a player by its device and its slot, so a window that numbered them for itself made one controller two
+    /// players, or gave the touch controller's player to another one.
+    struct Slots<Key: Hashable>: Equatable {
+        private(set) var pads: [Key: UInt8] = [:]
+        /// The touch controller's (`touchSlot`), from its first showing in any window until its switch goes off.
+        private(set) var touch: UInt8?
+
+        init() {}
+
+        private var free: UInt8? { (0..<UInt8(Gamepad.maxPads)).first { slot in slot != touch && !pads.values.contains(slot) } }
+
+        /// A connected controller's slot, the same for as long as it is connected; nil while there is none for it. `combined`, the touch
+        /// controller makes room for the fourth.
+        mutating func pad(_ key: Key, combined: Bool) -> UInt8? {
+            if let has = pads[key] { return has }
+            var slot = free
+            if slot == nil, combined, let t = touch, t < Gamepad.maxPads { (slot, touch) = (t, UInt8(Gamepad.maxPads)) }
+            pads[key] = slot
+            return slot
+        }
+
+        mutating func gone(_ key: Key) { pads[key] = nil }
+
+        /// The touch controller shows in some window.
+        mutating func takeTouch(combined: Bool) {
+            if touch == nil { touch = GamepadPolicy.touchSlot(beside: Set(pads.values), combined: combined) }
+        }
+
+        /// Combine Controllers went off: a fifth slot is no player's, so into a free one, or out of use.
+        mutating func separate() { if let t = touch, t >= Gamepad.maxPads { touch = free } }
+
+        mutating func touchOff() { touch = nil }
+    }
+
     /// The light GameController shows on a controller for the player the Mac says it is: 0 for player 1 to 3 for player 4;
     /// nil, no light, for none, and for a number that is no player's, whatever a Mac sends.
     static func playerIndex(_ player: Int?) -> Int? {
@@ -450,60 +492,5 @@ enum GamepadPolicy {
             one.parts = pads.map { $0.name ?? "Controller" }
         }
         return PadList(pads: [one], combined: true)
-    }
-}
-
-// MARK: - Which slot each controller has
-
-extension GamepadPolicy {
-    /// The touch controller's slot beside `taken`, the connected controllers': the first of the four that is free. With all four
-    /// taken it has a fifth while they are combined, this device's own number and never the Mac's (`list` and `Combiner` send
-    /// `Gamepad.combinedSlot`): the Mac has room for the one player they are. Not combined there is none, and it is not in use.
-    static func touchSlot(beside taken: Set<UInt8>, combined: Bool) -> UInt8? {
-        (0..<UInt8(Gamepad.maxPads) + (combined ? 1 : 0)).first { !taken.contains($0) }
-    }
-
-    /// Which slot each controller of this device has. One table for every window of Sill's: each window has a connection of its own to
-    /// the Mac, which knows a player by its device and its slot, so a window that numbered them for itself made one controller two
-    /// players, or gave the touch controller's player to another one.
-    struct Slots<Key: Hashable>: Equatable {
-        private(set) var pads: [Key: UInt8] = [:]
-        /// The touch controller's (`touchSlot`), from its first showing in any window until its switch goes off.
-        private(set) var touch: UInt8?
-
-        init() {}
-
-        private var free: UInt8? { (0..<UInt8(Gamepad.maxPads)).first { slot in slot != touch && !pads.values.contains(slot) } }
-
-        /// A connected controller's slot, the same for as long as it is connected; nil while there is none for it. `combined`, the touch
-        /// controller makes room for the fourth.
-        mutating func pad(_ key: Key, combined: Bool) -> UInt8? {
-            if let has = pads[key] { return has }
-            var slot = free
-            if slot == nil, combined, let t = touch, t < Gamepad.maxPads { (slot, touch) = (t, UInt8(Gamepad.maxPads)) }
-            pads[key] = slot
-            return slot
-        }
-
-        mutating func gone(_ key: Key) { pads[key] = nil }
-
-        /// The touch controller shows in some window.
-        mutating func takeTouch(combined: Bool) {
-            if touch == nil { touch = GamepadPolicy.touchSlot(beside: Set(pads.values), combined: combined) }
-        }
-
-        /// Combine Controllers went off: a fifth slot is no player's, so into a free one, or out of use.
-        mutating func separate() { if let t = touch, t >= Gamepad.maxPads { touch = free } }
-
-        mutating func touchOff() { touch = nil }
-    }
-}
-
-extension GamepadPolicy.Combiner {
-    /// A controller's own number here changes while they are combined (`touchSlot`): the Mac's one player reads as before.
-    mutating func move(_ slot: UInt8, to new: UInt8) {
-        guard on, var state = parts.removeValue(forKey: slot) else { return }
-        state.slot = new
-        parts[new] = state
     }
 }

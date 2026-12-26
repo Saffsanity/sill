@@ -210,7 +210,12 @@ final class GamepadLink {
         let now = PadReader.shared.slots.touch
         guard let was = touchSlot, was != now else { return }
         touchSlot = now
-        if let now, combiner.on { combiner.move(was, to: now) } else { combiner.detach(was, from: &coalescer) }
+        // What it holds goes with it: combined, the Mac's one player reads as before.
+        if let now, var held = combiner.parts[was] {
+            held.slot = now
+            combiner.read(held, into: &coalescer)
+        }
+        combiner.detach(was, from: &coalescer)
         seenChanged()
     }
 

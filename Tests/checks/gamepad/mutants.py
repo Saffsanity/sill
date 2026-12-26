@@ -130,8 +130,6 @@ MUTANTS = [
     ("a controller gone keeps its slot", "mutating func gone(_ key: Key) { pads[key] = nil }", "mutating func gone(_ key: Key) {}"),
     ("the fifth slot kept apart", "t >= Gamepad.maxPads { touch = free }", "t >= Gamepad.maxPads { touch = t }"),
     ("its switch off keeps its slot", "mutating func touchOff() { touch = nil }", "mutating func touchOff() {}"),
-    ("moved with nothing held", "        state.slot = new\n        parts[new] = state\n", "        state.slot = new\n        parts[new] = .neutral(slot: new)\n"),
-    ("moved, and still in its old slot", "guard on, var state = parts.removeValue(forKey: slot) else", "guard on, var state = parts[slot] else"),
     ("the Mac's slot the device's", "combined ? Gamepad.combinedSlot : slot }", "slot }"),
     ("touch shows while covered", "touchOn && connected && active && !covered\n", "touchOn && connected && active\n"),
     ("touch shows in the background", "touchOn && connected && active && !covered\n", "touchOn && connected && !covered\n"),

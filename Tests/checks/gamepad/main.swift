@@ -466,8 +466,9 @@ do {
         check(five.pads?.map(\.slot) == [0] && PadList(payload: five.encoded()) == five, "one player in the list, as the Mac reads it")
         // One of the four goes, and then Combine Controllers: into its place, still held.
         m.detach(2, from: &c); _ = c.next(now: 2); c.taken()
-        m.move(4, to: 2)
-        check(c.next(now: 2.1) == nil && m.parts[2] == PadState(slot: 2, held: .south) && m.parts[4] == nil, "moved to a free slot: the Mac hears nothing of it")
+        m.read(PadState(slot: 2, held: .south), into: &c); m.detach(4, from: &c)
+        check(c.next(now: 2.1)?.pads == [PadState(slot: 0, held: .south)] && m.parts[4] == nil, "in another slot: the one player reads as before")
+        c.taken()
         m.turn(false, &c)
         check(Set(c.newest.keys) == [0, 1, 2, 3] && c.newest[2]?.held == .south, "off: four players, each in a slot the Mac takes")
     }
