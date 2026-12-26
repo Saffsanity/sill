@@ -22,6 +22,10 @@ Decisions:
 
 For a branch that adds a kind: a case in `LiveActivities.Kind`, its rule in `Board`, its face in `LiveFace`, its words.
 
+Added 2026-12-26 08:05: GitHub's run of every pure check failed on one line of `mac-kind` ("no other file names a Mac's picture
+itself"): the DEBUG gallery's made-up Macs gave their kinds as bare words. They are `(name:, kind:)` now, which the rule reads as kinds.
+Nothing a person sees changed; the cards always drew the Mac through `MacIcon`.
+
 Reviewed by another agent on 2026-12-26 (review-setup), two faults mended: the way back's card started only because the microphone's hub
 happened to look at the right moment (Sill still reads as in front while iOS says it is about to be left); and iOS's own end of its task for
 files stopped a transfer the person was looking at.

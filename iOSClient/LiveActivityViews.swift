@@ -196,13 +196,17 @@ struct LiveActivityGallery: View {
         return LiveActivityGallery(dark: look != "light")
     }
 
-    private static func face(_ what: LiveFace.What, _ mac: String = "MacBook Pro", _ kind: String = "macbookpro", since: Double = 761) -> LiveFace {
-        LiveFace(what: what, mac: mac, kind: kind, device: "iPhone", since: Date(timeIntervalSinceNow: what == .held ? -6 : -since),
+    /// The made-up Macs: a name, and the kind its picture comes from (MacIcon; Tests/checks/mac-kind reads `kind:` as no picture).
+    private typealias MadeUp = (name: String, kind: String)
+    private static let pro: MadeUp = (name: "MacBook Pro", kind: "macbookpro")
+    private static let air: MadeUp = (name: "Noah’s MacBook Air Upstairs", kind: "macbookair")
+    private static func face(_ what: LiveFace.What, _ mac: MadeUp = LiveActivityGallery.pro, since: Double = 761) -> LiveFace {
+        LiveFace(what: what, mac: mac.name, kind: mac.kind, device: "iPhone", since: Date(timeIntervalSinceNow: what == .held ? -6 : -since),
                  until: what == .held ? Date(timeIntervalSinceNow: 24) : nil)
     }
     private var cards: [(LiveFace, Bool)] {
         LiveFace.What.allCases.map { (Self.face($0), false) }
-            + [(Self.face(.hears), true), (Self.face(.hears, "Noah’s MacBook Air Upstairs", "macbookair", since: 7300), false)]
+            + [(Self.face(.hears), true), (Self.face(.hears, Self.air, since: 7300), false)]
     }
 
     var body: some View {
