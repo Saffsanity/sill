@@ -61,7 +61,7 @@ struct QuickAppIcon: View {
     var body: some View {
         Group {
             if let image = app.icon.flatMap({ paint.icons[$0] }) {
-                picture(Image(uiImage: image).resizable()).frame(width: size * Self.air, height: size * Self.air)
+                picture(Image(uiImage: image).resizable().interpolation(.high)).frame(width: size * Self.air, height: size * Self.air)
             } else {
                 RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(paint.colours.tile)
                     .overlay {
@@ -244,23 +244,32 @@ struct QuickLine: View {
 
 #if DEBUG
 
-/// `-SillWidgetGallery light|dark|tinted|clear`: every widget at the size an iPhone gives it, on one page, drawn by the views
-/// above with a made-up shelf. Light and Dark are what the widgets draw. In Tinted and Clear iOS itself draws the ground and
+/// `-SillWidgetGallery light|dark|tinted|clear[,square|,low]`: the widgets at the size an iPhone gives them, on one page, drawn
+/// by the views above with a made-up shelf: the wide ones; `square` the square ones and the Lock Screen's; `low` both at the
+/// size of a small iPhone's and an iPad mini's. Light and Dark are what the widgets draw. In Tinted and Clear iOS itself draws the ground and
 /// takes the colours away; the page imitates that, so a photo of them shows whether the shapes carry, not iOS's own finish.
 struct QuickWidgetGallery: View {
     enum Look: String { case light, dark, tinted, clear }
+    enum Page: String { case wide, square, low }
     let look: Look
+    let page: Page
 
-    static var asked: Look? { UserDefaults.standard.string(forKey: "SillWidgetGallery").flatMap(Look.init) }
+    static var asked: QuickWidgetGallery? {
+        let words = (UserDefaults.standard.string(forKey: "SillWidgetGallery") ?? "").split(separator: ",").map(String.init)
+        guard let look = words.first.flatMap(Look.init) else { return nil }
+        return QuickWidgetGallery(look: look, page: words.dropFirst().first.flatMap(Page.init) ?? .wide)
+    }
 
     private var own: Bool { look == .light || look == .dark }
 
     private static func icon(_ hex: UInt32, _ letter: String) -> UIImage {
-        let side: CGFloat = 160, shape = side * 824 / 1024, inset = (side - shape) / 2
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { _ in
+        let side: CGFloat = 64, shape = side * 824 / 1024, inset = (side - shape) / 2
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1        // 64 pixels, as a Mac sends an app's icon
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
             UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1).setFill()
             UIBezierPath(roundedRect: CGRect(x: inset, y: inset, width: shape, height: shape), cornerRadius: shape * 0.225).fill()
-            let text = NSAttributedString(string: letter, attributes: [.font: UIFont.systemFont(ofSize: 64, weight: .semibold), .foregroundColor: UIColor.white])
+            let text = NSAttributedString(string: letter, attributes: [.font: UIFont.systemFont(ofSize: 28, weight: .semibold), .foregroundColor: UIColor.white])
             let size = text.size()
             text.draw(at: CGPoint(x: (side - size.width) / 2, y: (side - size.height) / 2))
         }
@@ -296,36 +305,45 @@ struct QuickWidgetGallery: View {
             QuickWidget.face(macs[3], .desktop), QuickWidget.face(macs[4], .desktop), QuickWidget.face(macs[6], .desktop), QuickWidget.pair,
         ]
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 338), spacing: 16)], spacing: 16) {
-                wide { QuickRow(row: QuickWidget.apps(on: macs[0], .favorites), paint: paint) }
-                wide { QuickRow(row: QuickWidget.places(on: macs[1], .recent), paint: paint) }
-                wide(12) { QuickMacs(faces: QuickWidget.macs([], on: Self.shelf), paint: paint) }
-                wide { QuickRow(row: QuickWidget.apps(on: macs[4], .recent), paint: paint) }
-                ForEach(0..<4, id: \.self) { i in
-                    HStack(spacing: 22) {
-                        ForEach(0..<2, id: \.self) { j in
-                            QuickSquare(face: faces[i * 2 + j], paint: paint).padding(16).frame(width: 158, height: 158).modifier(Ground(look: look, paint: paint))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 338), spacing: 14)], spacing: 14) {
+                if page != .square {
+                    wide { QuickRow(row: QuickWidget.apps(on: macs[0], .favorites), paint: paint) }
+                    wide { QuickRow(row: QuickWidget.places(on: macs[1], .recent), paint: paint) }
+                    wide(12) { QuickMacs(faces: QuickWidget.macs([], on: Self.shelf), paint: paint) }
+                }
+                if page == .wide {
+                    wide { QuickRow(row: QuickWidget.apps(on: macs[4], .recent), paint: paint) }
+                    wide { QuickRow(row: QuickWidget.apps(on: nil, .favorites), paint: paint) }
+                } else {
+                    ForEach(0..<(page == .low ? 2 : 4), id: \.self) { i in
+                        HStack(spacing: 22) {
+                            ForEach(0..<2, id: \.self) { j in
+                                QuickSquare(face: faces[i * 2 + j], paint: paint).padding(16).frame(width: height, height: height).modifier(Ground(look: look, paint: paint))
+                            }
                         }
                     }
                 }
-                wide { QuickRow(row: QuickWidget.apps(on: nil, .favorites), paint: paint) }
-                HStack(spacing: 14) {
-                    QuickLine(face: faces[0]).frame(width: 160, height: 72)
-                    QuickRound(face: faces[1]).frame(width: 72, height: 72).clipShape(Circle())
-                    QuickRound(face: faces[2]).frame(width: 72, height: 72).clipShape(Circle())
+                if page == .square {
+                    HStack(spacing: 14) {
+                        QuickLine(face: faces[0]).frame(width: 160, height: 72)
+                        QuickRound(face: faces[1]).frame(width: 72, height: 72).clipShape(Circle())
+                        QuickRound(face: faces[2]).frame(width: 72, height: 72).clipShape(Circle())
+                    }
+                    .foregroundStyle(.white)
                 }
-                .foregroundStyle(.white)
             }
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
         }
         .environment(\.colorScheme, look == .light ? .light : .dark)
         .background(LinearGradient(colors: paper, startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
 
     private func wide(_ margin: CGFloat = 16, @ViewBuilder _ content: () -> some View) -> some View {
-        content().padding(margin).frame(width: 338, height: 158)
+        content().padding(margin).frame(width: page == .low ? 292 : 338, height: height)
             .modifier(Ground(look: look, paint: QuickWidgetPaint(dark: look != .light, own: own)))
     }
+
+    private var height: CGFloat { page == .low ? 141 : 158 }
 
     private var paper: [Color] {
         switch look {

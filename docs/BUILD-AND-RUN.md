@@ -613,6 +613,10 @@ and SILL_TEST_REMOTE_DIR, dialed pinned to the saved Mac's key), `-SillDialSaved
 remotely` (as Connect Remotely: never moves home),
 `-SillQuickOpen <Mac ID>|first,desktop|virtual|last|app:<bundle ID>` (a quick launch at launch, as a widget's tap
 will be: that saved Mac's row dialled once it is listed, then what it names; `last` needs the App Group),
+`-SillWidgetGallery light|dark|tinted|clear[,square|,low]` (Sill's widgets on one page, by their own views with a made-up
+shelf and no Mac: the wide ones, `square` the square ones and the Lock Screen's, `low` at a small iPhone's and an iPad mini's
+sizes; Scripts/harness-photos/widgets.cases. The extension itself, SillWidgets, is built and embedded with the Sill scheme; its
+form, the gallery and Control Center show only on a real Home Screen),
 `-SillConnectCase names` (this device's names for its saved Macs on proven rows; `-Sill.macNicknames '<JSON>'`
 seeds them for one run, nothing written back), `-SillSettingsScroll name` (This iPad's Name row), and
 `-SillConnectCase looking|hint|nearby|methods|versions|denied|update|notice` (the connect screen in a discovery
