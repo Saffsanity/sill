@@ -323,6 +323,11 @@ struct PortraitStreamScreen: View {
                   initial: true) { _, height in
             if !preview, let height { KeyboardFrameMonitor.shared.lastFlat = height }
         }
+        // What the person's keyboard is taken for here should iOS report it with no place (DuoPane.unplaced).
+        .onChange(of: DuoPane.unplacedFrame(size: size, fold: duoFold, band: duoFoldBand, lastFlat: keyboardFrame.lastFlat)?
+                    .offsetBy(dx: origin.x, dy: origin.y), initial: true) { _, frame in
+            if !preview { KeyboardFrameMonitor.shared.unplaced = frame }
+        }
         .onChange(of: duoFold) { _, _ in if !preview { KeyboardFrameMonitor.shared.poseChanged() } }
         .onDisappear { if !preview { KeyboardFrameMonitor.shared.setWantsReadings(false, controlsTop: 0) } }
         #if DEBUG
@@ -551,6 +556,15 @@ struct PortraitStreamScreen: View {
             // at the picture's shape, which would hold a window at the shape it has); full screen, the room.
             // Never the lifted room: the Mac resizes nothing for a keyboard.
             .onChange(of: hidden ? room.size : layout.picture.size, initial: true) { _, size in onPanelSize(size) }
+            // As the halves say it: the last keyboard's height here, and what one iOS reports with no place is taken for, so that
+            // it covers no key (DuoPane.unplaced).
+            .onChange(of: DuoPane.phoneHeight(here(keyboardFrame.frame, origin: origin), size: layout.size), initial: true) { _, height in
+                if !preview, let height { KeyboardFrameMonitor.shared.lastPhone = height }
+            }
+            .onChange(of: DuoPane.unplacedPhoneFrame(size: layout.size, fold: duoFold, last: keyboardFrame.lastPhone)?
+                        .offsetBy(dx: origin.x, dy: origin.y), initial: true) { _, frame in
+                if !preview { KeyboardFrameMonitor.shared.unplaced = frame }
+            }
             // A thumbnail's lights hang from the strip: as it tucks away they close, rather than wait unseen.
             .onChange(of: lift.tucked) { _, tucked in if tucked, windowMenu != nil { windowMenu = nil } }
             #if DEBUG

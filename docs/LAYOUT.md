@@ -1897,7 +1897,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   whose shape the picture's pane takes, never one it gave the Mac (`macFitsPicture`, the Virtual Desktop among them
   unless the Mac says it has a size of its own); how far a stroke goes down the flat pad under a tall pane (`padSpan`);
   the software keyboard's glass while UIKit reports the laptop pose's page after a bend (`glass`, `reportsLaptopPage`,
-  `reportedTop`, `flatHeight`) and the Keyboard toggle above a tall keyboard (`toggleFoot`); pure,
+  `reportedTop`, `flatHeight`), what a keyboard iOS reports with no place is taken for (`unplaced`, `unplacedFrame`,
+  and under a phone's rows `unplacedPhoneFrame`, `phoneHeight`, 2026-12-25) and the Keyboard toggle above a tall keyboard (`toggleFoot`); pure,
   `Tests/checks/duo-pane`; pbxproj AD2202/FD2202), `DuoPostureReader` (iOS 27.1: `onHingeChange` at the
   app's root into `\.duoEnvironment` (under the stream screen its layouts' hinge, `DuoEnvironment.laidOut`),
   `DuoPosture.read`, the `.division`
