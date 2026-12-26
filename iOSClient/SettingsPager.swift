@@ -239,6 +239,7 @@ struct SettingsPaneKey: Hashable {
     }()
 
     func opens(_ page: SettingsMenus.Page) { memory.opens(page) }
+    func gone(_ mark: SettingsPlace.Mark) { memory.gone(mark) }
 
     func forget() { memory.forget() }
 
@@ -252,6 +253,7 @@ struct SettingsPaneKey: Hashable {
         switch place.mark {
         case .menu(let page): reader.scrollTo(page, anchor: anchor)
         case .row(let row): reader.scrollTo(row, anchor: anchor)
+        case .favorite: reader.scrollTo(place.mark, anchor: anchor)
         }
         #if DEBUG
         print("settings: back to \(place)")

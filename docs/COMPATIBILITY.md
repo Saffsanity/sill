@@ -22,7 +22,10 @@ device keeps working with Macs from the first public build on, or each says why
   host whose list says `gamepads` 1, type 4 host → device only to a device whose hello says `gamepads` 1, type 3 kept
   for rumble; type 1's binary layout and its 88-byte cap, the button bits, PadList's and PadStatus's fields and the
   states' words; PadList's `kind` `touch` and `has` `attached`, 2026-12-20, read as `other` and ignored by a host
-  before them), once a public build carries it; 29 to 31, 33 and 35 to 42 stay
+  before them), once a public build carries it; 57, native touch (NativeTouch.swift: JSON TouchFrame, device → host, `on`
+  only to a host whose list says `nativeTouch` at all, a stroke of `touches` begun only while it says 2; the words `up` and
+  `cancel`, numbers 1 to 10, the 0.1 s repeat a host's 0.7 s of patience rests on), once a public build with it turned on
+  carries it; 29 to 31, 33 and 35 to 42 stay
   free, pull request #66's; 46, 48, 60 and 61 are held for work being built, as the
   list of held numbers in StreamMessage.swift says, where every new kind's number is claimed
   first; and 43 is the Mac's sound's, below), inside `sill/1` at both doors (19 and 20 on their own
@@ -178,6 +181,9 @@ device keeps working with Macs from the first public build on, or each says why
   1970},"system":[…]}`, an app without a date left out, `system` (the apps that are part of macOS) with "updated" alone. A word a
   host does not know is answered nothing; a later generation says 2. An older device never asks; it skips `appDates`. The
   favorites themselves, the sort and Show Favorites are the device's own and never sent.
+- Settings' Favorites (2026-12-25, `SettingsFavorites`): which settings a device has in its list is that device's own, one list for
+  every Mac, kept there and never sent, so nothing of it depends on the Mac's version. Its names are for good on the device
+  (`SettingsMenus.Setting`): a later Sill never renames one, and keeps one it does not know.
 - The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
   number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
   rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at
@@ -235,8 +241,8 @@ device keeps working with Macs from the first public build on, or each says why
   sends `syncList` only to a host whose list says `sync` 1; a host sends `syncPlan`, `syncAsk` and an
   offer with `sync` only to a device whose hello said `sync` 1 and that listed on that connection. A
   refused listing is a `syncPlan` with `reason` alone, which passes a locked Mac's gate as a refusal does.
-  `syncList`'s optional `held` names the device's files that are there but left out of the round (over 2 GB,
-  unreadable now), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
+  `syncList`'s optional `held` names the device's items that are there but left out of the round (a file over 2 GB, a
+  file or a folder unreadable now, a folder with all it holds), which the Mac neither removes nor replaces; `syncPlan`'s optional `unreadable` counts the Mac's
   own (polish-071), and its optional `did` lists the Mac's own steps for the device's notices (files-followups; left out
   when the plan would not fit with it). A Mac without `held` read a held file as gone: the field came before any public build.
   Folders inside it (docs/files-sync-plan.md §11, the sync-folders draft): generation 2 of the same `sync` values, an
@@ -266,6 +272,11 @@ device keeps working with Macs from the first public build on, or each says why
   later one needs a later generation, and a host presses nothing for a name it does not know. To any other
   host, and to a locked Mac, whose list leaves the field out, the same key of the device sends the plain F1 to
   F12, keys every host has had since the first public build.
+  A scroll gesture's and its
+  coast's beginning (`InputEvent.scrollGesture`, #334, 2026-12-21) may carry `reversed`, true when the device's
+  Reverse Scrolling turned its deltas against the fingers; it goes to every host, since one from before skips a
+  field it does not know (`Tests/checks/scroll-mark` decodes it as such a host does), and without it, as from
+  every device before, the deltas follow the fingers.
 - A device is refused, never served wrong. A host that can no longer serve older devices raises
   `DeviceGate.minimumDeviceVersion` ("0" today) by the plan's §4.6, and they get kind 22 "update"
   before anything else. A device from 2026-09-25 on that receives it shows the host's message word

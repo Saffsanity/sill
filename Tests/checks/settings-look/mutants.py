@@ -43,6 +43,7 @@ MUTANTS = [
     ("C8 an older layout's marks standing in the newer", S, "        before.merge(now) { $1 }\n        now = [:]\n", ""),
     ("C9 a row a layout did not tell again forgotten", S, "{ now[mark] ?? before[mark] }", "{ now[mark] }"),
     ("C10 rows that fit taken for the top", S, "        guard seen.room > 0 else { return }          // the rows fit: nothing scrolls, so nothing was left anywhere\n", ""),
+    ("C22 a deleted favorite still a place", S, "        left[mark] = nil\n", ""),
     ("C11 nothing forgotten for another page", S, "{ self = SettingsPlaceMemory() }", "{ }"),
     # Opened again as it was closed.
     ("C12 every opening at its top", S, "same = opening != self.opening && shape == self.shape", "same = false"),
@@ -145,11 +146,11 @@ MUTANTS = [
     ("F1 a scroll view finding its width where it is", P, "            .frame(width: scroll.width)\n            .padding(.leading, scroll.minX - page.minX)\n            .padding(.trailing, page.maxX - scroll.maxX)\n",
      "            .ignoresSafeArea(edges: .horizontal)\n"),
     ("F2 the rows' width found", P, "                    .frame(width: column.width, alignment: .leading)\n", ""),
-    ("F3 the pager short of the screen's edges", P, "            pages(layout)\n                .ignoresSafeArea(edges: .horizontal)\n", "            pages(layout)\n"),
+    ("F3 the pager short of the screen's edges", P, "topInset: geo.safeAreaInsets.top) }\n                .ignoresSafeArea(edges: .horizontal)\n", "topInset: geo.safeAreaInsets.top) }\n"),
     ("F4 a menu's place not noted", P, "        firstPlace.opens(p)\n", ""),
     ("F5 the page before's place kept for this one", P, "        pagePlace.forget()\n", ""),
     ("F6 a row's press left to act at the swipe's lift", P, "                takeStroke(from: pan, in: view)\n", ""),
-    ("F7 the menus' group known as one row", P, ".modifier(SettingsMark(row == .menus ? nil : .row(row)))", ".modifier(SettingsMark(.row(row)))"),
+    ("F7 the menus' group known as one row", P, ".modifier(SettingsMark(row == .menus || row == .favorites ? nil : .row(row)))", ".modifier(SettingsMark(.row(row)))"),
     ("F8 the rows' place not kept", P, "            .settingsPlace(screen, reader)\n", ""),
     ("F9 a menu's row without its mark", P, "                        .modifier(SettingsMark(.menu(p)))\n", ""),
     ("F10 a menu's line kept as an older text size had it", P, "ForEach(lines, id: \\.self) { Text($0) } }.id(typeSize)", "ForEach(lines, id: \\.self) { Text($0) } }"),
@@ -175,14 +176,14 @@ for name, which, old, new in MUTANTS:
     # A mutant of the two files read as text needs no compile of its own: the check built from the sources reads it.
     if which in (S, L) or not os.path.exists(exe):
         if os.path.exists(exe): os.remove(exe)
-        c = subprocess.run(["swiftc", "-O", paths["menus"], paths[S], paths[L], os.path.join(SP, "main.swift"), "-o", exe],
+        c = subprocess.run(["swiftc", "-O", paths["menus"], os.path.join(ROOT, "iOSClient/SettingsFavorites.swift"), paths[S], paths[L], os.path.join(SP, "main.swift"), "-o", exe],
                            capture_output=True, text=True)
         if c.returncode != 0:
             print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
         built_from_sources = which not in (S, L)
     elif not built_from_sources:
         os.remove(exe)
-        subprocess.run(["swiftc", "-O", paths["menus"], paths[S], paths[L], os.path.join(SP, "main.swift"), "-o", exe], check=True)
+        subprocess.run(["swiftc", "-O", paths["menus"], os.path.join(ROOT, "iOSClient/SettingsFavorites.swift"), paths[S], paths[L], os.path.join(SP, "main.swift"), "-o", exe], check=True)
         built_from_sources = True
     r = subprocess.run([exe, paths[G], paths[P], paths[W], paths[C], paths[B]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]

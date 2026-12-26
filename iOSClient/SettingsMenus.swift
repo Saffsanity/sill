@@ -67,7 +67,7 @@ enum SettingsMenus {
     /// important settings on the left and the settings menu on the right … when you open a menu, that menu on the right side
     /// moves to the left and the new window opens on the right, and then when you go in reverse, it's vice versa").
     enum Leaf: Hashable {
-        /// The important settings: the Mac's name, Quality, Resolution, Frame Rate, Full Screen, and Disconnect, there alone.
+        /// The important settings: the Mac's name, Quality, Resolution, Frame Rate, Full Screen, Favorites, and Disconnect, there alone.
         case first
         /// "More Settings" and the version.
         case menus
@@ -123,6 +123,8 @@ enum SettingsMenus {
         case stream
         /// The Full Screen button and its footnote.
         case fullScreen
+        /// The person's own list (SettingsFavorites; Noah, 2026-12-25: "a section under full screen that holds favorites").
+        case favorites
         /// "More Settings" and the card of menus.
         case menus
         /// "Sill 0.7.1 (4)".
@@ -193,7 +195,7 @@ enum SettingsMenus {
         var kind: Kind {
             switch self {
             case .notices, .problem, .appliesNote, .sillHostNote, .macStatus: return .notice
-            case .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest: return .structure
+            case .favorites, .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest: return .structure
             default: return .setting
             }
         }
@@ -211,9 +213,9 @@ enum SettingsMenus {
         }
     }
 
-    /// The first screen's rows: the Mac's four (Quality, Resolution and Frame Rate, then Full Screen), then the menus
+    /// The first screen's rows: the Mac's four (Quality, Resolution and Frame Rate, then Full Screen), Favorites, then the menus
     /// and the version. Full Screen is this device's, but goes with the Mac's card (Noah, 2026-11-12: after Frame Rate).
-    static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]
+    static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .favorites, .menus, .version]
 
     /// Each page's rows in order (Noah, 2026-12-21, as told him): the page's main switch or mode first; a row that
     /// depends on another directly under it, as today; otherwise today's order; the Mac's rows (for every device)
@@ -292,6 +294,20 @@ enum SettingsMenus {
         var appIcon = false
         /// An iPhone Duo (Around the Camera, Hinge Down When Sideways).
         var duo = false
+        // The rows in a group that hang on the Mac, or on another switch among them (`shows(_ setting:)`).
+        /// Fill the Picture under Virtual Display; Open Apps on the Virtual Desktop under it, from an older Mac; Fill the Desktop
+        /// under Bring Windows to the Desktop.
+        var fillPicture = false, virtualDesktopApps = false, fillDesktop = false
+        /// Camera: Front | Back and Mirror Camera; Rotate on ‹Mac› under Pinch.
+        var cameraRowsUnder = false, rotate = false
+        /// The rows under Share Clipboard, Include Images among them where the Mac takes images.
+        var clipboardRowsUnder = false, clipboardImages = false
+        /// Standard Function Keys; a hardware keyboard's Use Option as ⌘ and Caps Lock.
+        var standardFunctionKeys = false, optionAsCommand = false, capsLock = false
+        /// Show Sync Notices under Sync the Sill Folder, and Include This ‹device›’s Changes under that.
+        var syncNotices = false, syncOwnNotices = false
+        /// Pair This ‹device›…, while it is not paired.
+        var pairsHere = false
 
         init() {}
     }
@@ -307,7 +323,7 @@ enum SettingsMenus {
         case .directWireless: return h.macSettings && h.directWireless
         case .awayFromHome: return h.macSettings && h.awayFromHome
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
-        case .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
+        case .favorites, .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
              .pinch, .textFields, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:
@@ -357,9 +373,9 @@ enum SettingsMenus {
     }
 
     /// The first screen here: the callouts (a refused change's among them) and the card, or, while the Mac's settings
-    /// do not show, the line that says why; Full Screen; then the menus and the version.
+    /// do not show, the line that says why; Full Screen; Favorites; then the menus and the version.
     static func firstScreen(_ h: Here) -> Content {
-        let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : [])
+        let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : []) + [.favorites]
         return Content(mac: mac, device: [.menus, .version])
     }
 

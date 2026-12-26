@@ -1,0 +1,6 @@
+# Settings' Favorites, a row carried by a finger on its handle (Noah, 2026-12-25: "it doesn't follow your finger"): the handle's own code under
+# a finger that nobody has (`-SillSettingsGo`'s `finger`). Each case's console says "finger: … apart": 0.0 but where the row is at the
+# list's end, and the row's place.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-favorites-drag-ipad.cases
+mini-up                    -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 edit; 2 finger smoothing -1 -44 -44' --wait=7 --log=1
+mini-upright-up            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 edit; 2 finger smoothing -1 -44 -44' --wait=7 --log=1

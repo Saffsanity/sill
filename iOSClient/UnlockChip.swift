@@ -498,7 +498,7 @@ struct UnlockPasswordRow: View {
         let ready: Bool = { if case .ready = availability { return true }; return false }()
         VStack(spacing: 0) {
             Toggle(isOn: Binding(get: { saved || asking }, set: { on in
-                if on { asking = true } else { UnlockPasswordStore.remove(macID: macID); saved = false }
+                if on { asking = true } else { UnlockPasswordStore.remove(macID: macID); saved = false; told() }
             })) {
                 Text(UnlockPolicy.Copy.rowTitle(mac: mac, method: method))
                     .foregroundStyle(Palette.text)
@@ -516,6 +516,11 @@ struct UnlockPasswordRow: View {
             }
         }
         .onAppear { saved = UnlockPasswordStore.isSaved(macID: macID) }
-        .unlockPasswordDialog(isPresented: $asking, client: client) { saved = true }
+        .onReceive(NotificationCenter.default.publisher(for: Self.changed)) { _ in saved = UnlockPasswordStore.isSaved(macID: macID) }
+        .unlockPasswordDialog(isPresented: $asking, client: client) { saved = true; told() }
     }
+
+    /// The row can be in its menu and in Favorites at once: either tells the other.
+    private static let changed = Notification.Name("SillUnlockPasswordRow")
+    private func told() { NotificationCenter.default.post(name: Self.changed, object: nil) }
 }

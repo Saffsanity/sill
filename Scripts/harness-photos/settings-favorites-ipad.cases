@@ -1,0 +1,50 @@
+# Settings' Favorites (Noah, 2026-12-25; docs/settings-pane-plan.md, "Favorites") on the agents' iPad: the list empty, with three and
+# with many, the menu they are added from open, typed in and picked from, Edit with a minus asked and a row carried, favorites that open
+# their pictures or a page, the largest type, right to left.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-favorites-ipad.cases --device ipad
+# An iPad mini on its side, then upright.
+mini-none                  -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites none
+mini-three                 -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three
+mini-many                  -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many
+mini-many-end              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll fullScreen; 2 edit; 3 edit' --wait=6
+mini-add                   -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites none -SillSettingsGo '1 add' --wait=5
+mini-add-rising            -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSlowMotion 20 -SillSettingsGo '1 add' --wait=4
+mini-add-picked            -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 pick pinch; 3.5 pick mute' --wait=7
+mini-add-many              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 add; 3 pick pinch' --wait=7
+mini-type-scroll           -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 type scroll' --wait=6
+mini-type-trackpad         -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 type trackpad sp' --wait=6
+mini-type-none             -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 type pizza' --wait=6
+mini-type-first            -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 add; 3 type quality' --wait=6
+mini-shut                  -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites none -SillSettingsGo '1 add; 3 pick mute; 4 shut' --wait=7
+mini-edit                  -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit' --wait=4
+mini-edit-delete           -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 minus touchController' --wait=5
+mini-edit-carry            -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 carry touchMode 52' --wait=5
+mini-edit-many             -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit' --wait=5
+mini-ax3                   -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+mini-ax3-add               -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 add' --wait=5
+mini-ax3-edit              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 edit; 2 minus touchController' --wait=5
+mini-rtl-edit              -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 edit; 2 minus touchMode' --wait=5
+mini-rtl-add               -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 add; 3 type scroll' --wait=6
+mini-up-none               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites none
+mini-up-three              -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three
+mini-up-many               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many
+mini-up-many-end           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll fullScreen; 2 edit; 3 edit' --wait=6
+mini-up-add                -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites none -SillSettingsGo '1 add' --wait=5
+mini-up-add-rising         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSlowMotion 20 -SillSettingsGo '1 add' --wait=4
+mini-up-add-picked         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 pick pinch; 3.5 pick mute' --wait=7
+mini-up-add-many           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites many -SillSettingsGo '1 add; 3 pick pinch' --wait=7
+mini-up-type-scroll        -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type scroll' --wait=6
+mini-up-type-trackpad      -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type trackpad sp' --wait=6
+mini-up-type-none          -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type pizza' --wait=6
+mini-up-type-first         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type quality' --wait=6
+mini-up-shut               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites none -SillSettingsGo '1 add; 3 pick mute; 4 shut' --wait=7
+mini-up-edit               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit' --wait=4
+mini-up-edit-delete        -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 minus touchController' --wait=5
+mini-up-edit-carry         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 carry touchMode 52' --wait=5
+mini-up-edit-many          -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit' --wait=5
+mini-up-ax3                -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+mini-up-ax3-add            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 add' --wait=5
+mini-up-ax3-edit           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 edit; 2 minus touchController' --wait=5
+mini-up-rtl-edit           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 edit; 2 minus touchMode' --wait=5
+mini-up-rtl-add            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 add; 3 type scroll' --wait=6
+pro-add                    -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillFavorites many -SillSettingsGo '1 add' --wait=5

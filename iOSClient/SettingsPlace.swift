@@ -46,6 +46,8 @@ struct SettingsPlace: Equatable {
     enum Mark: Hashable, Sendable {
         case menu(SettingsMenus.Page)
         case row(SettingsMenus.Row)
+        /// One of Favorites' rows (SettingsFavorites).
+        case favorite(SettingsMenus.Setting)
     }
 
     /// A mark as it stands: its top from the scroll view's top (`top`) and from its rows' first (`from`), its height, and
@@ -144,6 +146,13 @@ struct SettingsPlaceMemory {
     /// `page`'s menu was tapped.
     mutating func opens(_ page: SettingsMenus.Page) {
         opened = SettingsPlace.opening(page, standing(.menu(page)).map { [.menu(page): $0] } ?? [:])
+    }
+
+    /// `mark`'s row is taken out of the screen (a favorite deleted): nothing was left at it.
+    mutating func gone(_ mark: Mark) {
+        now[mark] = nil
+        before[mark] = nil
+        left[mark] = nil
     }
 
     /// Another screen's rows from here on (a page opening): nothing is left anywhere.

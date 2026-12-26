@@ -112,6 +112,12 @@ peer that sends nothing, or from a device that gave up. Default: the log line an
    only for timeouts from this Mac's own networks (not the internet, not a VPN), several in a minute, and
    gone after a minute without one; it needs copy and previews, and it would also show for a stranger on
    the LAN who sends nothing.
+   **Taken up on 2026-12-21** (branch `fix-door`; Noah on the issue, 2026-11-11: "I'd also like Sill to notice
+   this and say so in its menu"): `StallRun`, "Devices Can’t Finish Connecting", at the third in a row from
+   another device on this Mac's own networks with none through since, gone when one gets in or after ten minutes
+   without another; at the home door the listener is replaced once, and the log says whether a device got in after
+   that. The minute's line now names where they came from, and counts a flow macOS itself failed at once ("failed
+   on this Mac’s side": a second reporter's ended so, and no line said it).
 4. **The other end's close after 2 s or more counted on the line.** Default: yes ("closed by the other end
    after waiting"): a device that gives up on a stalled dial (its reconnect lets go at 5 s) shows the same
    symptom. Sooner, nothing, as before, so a dial's losers and port checks print nothing.

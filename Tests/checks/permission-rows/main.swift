@@ -95,5 +95,16 @@ same(C.line(on: true, canMake: true, players: ["1: iPad (A)", "2: iPhone (B)"]),
 check(C.lineWarns(on: true, canMake: false) && !C.lineWarns(on: true, canMake: true) && !C.lineWarns(on: false, canMake: false),
       "only the missing approval warns")
 
+// Native Touch (NativeTouchPermission): the first of the three that is missing, in this order.
+typealias N = NativeTouchPermission
+check(N.status(canMake: true, macOSTakesIt: true, accessibility: true) == .allowed, "native touch: all three there: Allowed")
+check(N.status(canMake: false, macOSTakesIt: false, accessibility: false) == .words("Not in this version"), "native touch: a version that can't comes first")
+check(N.status(canMake: true, macOSTakesIt: false, accessibility: false) == .words("Needs a newer macOS"), "native touch: then macOS")
+check(N.status(canMake: true, macOSTakesIt: true, accessibility: false) == .words("Needs Accessibility"), "native touch: then Accessibility")
+same(N.title, "Native Touch", "native touch: the row's title")
+check(N.explanation.contains("as touches, not as a mouse") && N.explanation.contains("Apple’s approval") && !N.explanation.contains("'")
+      && !N.explanation.contains("27"), "native touch: the row's line, with typographic quotes and no version number")
+same(N.openSettings, C.openSettings, "native touch: the button's words are Game Controllers'")
+
 print(failures == 0 ? "ok   permission-rows: \(checks) checks" : "FAIL permission-rows: \(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

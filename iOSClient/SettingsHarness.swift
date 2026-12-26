@@ -18,8 +18,23 @@ import UIKit
 ///   the moment a page is told to go;
 /// * `turn <W>x<H> [laptop|book]` — the pane laid out as on a stream screen that size, folded across the middle of its longer
 ///   side as those poses are, at the top leading corner of this one: a turn or a fold while a page is open, on a still
-///   simulator.
+///   simulator;
+/// * Favorites (SettingsFavorites): `add` — Add a Favorite; `type <words>` — typed in its search; `pick <setting>` — a line of it
+///   tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…); `shut` — its Done; `edit` — Edit, and Done again; `minus <setting>` —
+///   that row's minus, so Delete shows; `carry <setting> <pt>` — that row held by its handle so far from its place;
+///   `finger <setting> <pt>[ <pt>…]` — a finger on that row's handle, by the handle's own code: down, so far in turn (up negative),
+///   half a second's rest after each, and it stays; the console says where it and the row are; `up` — it lifts.
 enum SettingsHarness {
+    /// `-SillFavorites none|three|many|<names>`: Favorites for this run alone, nothing kept; a setting's name each, a comma between.
+    static let favorites: String? = UserDefaults.standard.string(forKey: "SillFavorites").map {
+        switch $0 {
+        case "none": return ""
+        case "three": return "touchMode,touchController,functionKeys"
+        case "many": return "touchMode,touchController,functionKeys,mute,trackpadSpeed,textFields,smoothing,statsForNerds,microphone,recording,connectionTest,appIcon"
+        default: return $0
+        }
+    }
+
     enum Step: Equatable {
         case open(SettingsMenus.Page)
         case back
@@ -30,6 +45,13 @@ enum SettingsHarness {
         case roll(Double)
         case touch
         case turn(CGSize, FoldInfo)
+        case add, shut, edit
+        case type(String)
+        case pick(SettingsMenus.Setting)
+        case minus(SettingsMenus.Setting)
+        case carry(SettingsMenus.Setting, CGFloat)
+        case finger(SettingsMenus.Setting, [CGFloat])
+        case up
     }
 
     struct Timed: Equatable {
@@ -41,7 +63,7 @@ enum SettingsHarness {
     static func parse(_ raw: String) -> [Timed] {
         raw.split(separator: ";").compactMap { part -> Timed? in
             let words = part.split(separator: " ").map(String.init)
-            guard words.count >= 2, let at = Double(words[0]), let step = reading(words[1], words.count > 2 ? words[2] : nil, folded: words.count > 3) else {
+            guard words.count >= 2, let at = Double(words[0]), let step = reading(words[1], Array(words.dropFirst(2))) else {
                 print("harness: -SillSettingsGo: not a step: \(part)")
                 return nil
             }
@@ -50,8 +72,19 @@ enum SettingsHarness {
         .sorted { $0.at < $1.at }
     }
 
-    private static func reading(_ verb: String, _ what: String?, folded: Bool) -> Step? {
+    private static func reading(_ verb: String, _ rest: [String]) -> Step? {
+        let what = rest.first, folded = rest.count > 1
+        let setting = what.flatMap(SettingsMenus.Setting.init(rawValue:))
         switch verb {
+        case "add": return .add
+        case "shut": return .shut
+        case "edit": return .edit
+        case "type": return .type(rest.joined(separator: " "))
+        case "pick": return setting.map(Step.pick)
+        case "minus": return setting.map(Step.minus)
+        case "carry": return setting.map { .carry($0, CGFloat(rest.count > 1 ? Double(rest[1]) ?? 0 : 0)) }
+        case "finger": return setting.map { .finger($0, rest.dropFirst().compactMap { Double($0) }.map { CGFloat($0) }) }
+        case "up": return .up
         case "open": return what.flatMap(SettingsMenus.Page.init(rawValue:)).map(Step.open)
         case "back": return .back
         case "scroll":
