@@ -137,14 +137,17 @@ class Host:
 live = []
 
 # ---- devices
+class Seen(dict):
+    """What a device saw; None for what it did not say, so a case that fails leaves the ones after it to run."""
+    def __missing__(self, key): return None
 class Device:
     def __init__(self, version, name, folder):
         os.makedirs(folder, exist_ok=True)
         self.version, self.name, self.file = version, name, os.path.join(folder, re.sub(r"\W", "-", name) + ".json")
     def run(self, *args, timeout=40):
         r = subprocess.run([os.path.join(BIN, "device-" + self.version), args[0], str(args[1]), self.file, *map(str, args[2:])], capture_output=True, text=True, timeout=timeout)
-        try: return json.loads(r.stdout.strip().splitlines()[-1])
-        except (IndexError, ValueError): return {"crashed": r.returncode, "stderr": r.stderr[-300:]}
+        try: return Seen(json.loads(r.stdout.strip().splitlines()[-1]))
+        except (IndexError, ValueError): return Seen(crashed=r.returncode, stderr=r.stderr[-300:])
     def pair(self, host):
         before = len(host.lines); d = self.run("pair", host.home.port, host.code(), self.name, number(self.version))
         d["group"], d["offered"] = host.home.last(); host.wait(r"Pairing: new code", 2, before)
@@ -316,7 +319,7 @@ def old_system_device(relay, d, hello, seconds=2.0):
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT); ctx.minimum_version = ssl.TLSVersion.TLSv1_3
     ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
     ctx.load_cert_chain(os.path.join(d, "cert.pem"), os.path.join(d, "key.pem")); ctx.set_alpn_protocols(["sill/1"])
-    out = {"kinds": {}, "frames": 0}
+    out = Seen(kinds={}, frames=0)
     try:
         with ctx.wrap_socket(socket.create_connection(("127.0.0.1", relay.port), 5), server_hostname="sill") as s:
             out["ready"] = True; s.sendall(wire(23, json.dumps(hello).encode())); end = time.time() + seconds
