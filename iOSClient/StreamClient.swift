@@ -5428,6 +5428,9 @@ final class StreamClient: ObservableObject {
 
     /// A finger on the picture is a finger on the Mac now. Main thread.
     var nativeTouchActs: Bool { NativeTouchStroke.begins(mode: touchModeNow, mac: hostNativeTouch) }
+    /// …or will in a moment: the Mac can, and makes its touchscreen as the device asks (the first tour's card, which comes with the
+    /// first picture).
+    var nativeTouchChosen: Bool { touchModeNow == .native && (hostNativeTouch ?? NativeTouch.not) >= NativeTouch.can }
 
     /// Tells the Mac that this device's Touch Mode is Native Touch, or no longer, when that changed: it then makes its
     /// touchscreen, or takes it away. Main thread.

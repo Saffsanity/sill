@@ -1163,6 +1163,19 @@ check(touchTrackpad.hint == touchPad.hint && words(.touch, P, features: trackpad
 check(words(.touch, L, mac: "", features: trackpadMode).subtitle == "What you do here happens on your Mac.", "trackpad mode: the “your Mac” fallback")
 check(allOn.trackpadMode == false && words(.touch, L, features: with { $0.trackpadMode = nil }) == words(.touch, L), "Direct Touch unless Trackpad is chosen; not offered, direct touch's card")
 check(TourPolicy.trackpadCardTitle == "The Picture Is a Trackpad", "the card's title")
+// Native Touch: only what is true there. The app decides what a finger does, a pinch is the app's and zooms no picture.
+let nativeOn = with { $0.nativeTouch = true }, touchNative = words(.touch, L, first: true, features: nativeOn)
+let N1 = "Tap and drag as on a touchscreen: the app decides what they do.", N2 = "Pinch goes to the app and doesn’t zoom the picture."
+let N3 = "Some apps don’t act on touches. For those, choose Direct Touch in Settings."
+check(!allOn.nativeTouch && !allOff.nativeTouch, "Native Touch only where it acts")
+check(touchNative.title == "The Picture Is a Touchscreen" && touchNative.subtitle == touchPad.subtitle && texts(touchNative) == [N1, N2, N3, T4], "Native Touch's card on an iPad: \(texts(touchNative))")
+check(texts(words(.touch, F, device: "iPhone", features: nativeOn)) == [N1, N2, N3] && texts(words(.touch, P, device: "iPhone", features: nativeOn)) == [N1, N2, N3], "on an iPhone: no Pencil")
+check(!texts(touchNative).contains { $0.contains("right-click") || $0.contains("click,") || $0.contains("5×") }, "Native Touch promises no right-click and no zoom of the picture")
+check([L, P].allSatisfy { words(.touch, $0, features: nativeOn).hint == words(.touch, $0).hint }, "each layout's own hint")
+check(words(.touch, L, features: with(nativeOn) { $0.pinchOnMac = true; $0.rotateOnMac = true; $0.holdThenDrag = false }) == words(.touch, L, features: nativeOn), "Pinch's and Hold's switches change nothing there")
+check(words(.touch, L, features: with(nativeOn) { $0.trackpadMode = true }).title == TourPolicy.trackpadCardTitle, "Trackpad chosen is Trackpad")
+check(words(.settings, L, features: nativeOn) == words(.settings, L) && words(.bar, L, features: nativeOn) == words(.bar, L), "the other cards as they were")
+check([N1, N2, N3].allSatisfy { count($0) <= 20 }, "Native Touch's rows within the 20 words")
 for f in everyFeatures {
     let pad = with(f) { $0.trackpadMode = true; $0.pinchOnMac = true; $0.rotateOnMac = true }
     for (layout, device) in [(L, "iPad"), (P, "iPad"), (L, "iPhone"), (F, "iPhone")] {

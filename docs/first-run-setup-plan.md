@@ -43,7 +43,7 @@ Deleting the app deletes its settings, so whoever installs it again is new. Neve
 | Find your Mac | nothing; Continue starts the search | | |
 
 Not Now stores nothing and goes on. Back is the arrow, a swipe from the left edge, Esc and VoiceOver's escape gesture. A link or a
-file from outside ends the setup as Not Now does and is then handled as ever. From Settings: no Welcome, no Find your Mac, every
+file from outside ends the setup as Not Now does and is then handled as ever. From Settings: no Welcome, no Desktop, no Find your Mac, every
 page on what is so now, Done on the last, then back in Settings; the arrow on its first page goes back to Settings too.
 
 ## The local network
@@ -80,4 +80,7 @@ of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, s
 - #720 (Direct Touch for whoever never chose): nothing to change; the page starts on what `TouchMode.stored` says.
 - The languages (#701, #709, #711): SetupCopy's sentences need their entries. The Settings drafts (#680, #681): the words "Set Up Sill
   Again" belong in the search's words for the tour's row.
-- The first tour card has no form for Native Touch; the setup makes that choice easy to make before the tour.
+- The first tour card has a form for Native Touch, "The Picture Is a Touchscreen" (`TourFeatures.nativeTouch`), since the setup makes
+  that choice easy to make before the tour: the app decides what a finger does, and a pinch goes to it and doesn't zoom the picture.
+- The Mac's side of the Desktop page: the branch `first-run-desktop`, stacked on this one. The camera's page on iPhones with a Dynamic
+  Island: `first-run-island`, stacked on this one and #719.

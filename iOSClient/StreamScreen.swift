@@ -2275,6 +2275,7 @@ struct StreamScreen: View {
                             // Touch Mode (#178): Trackpad gives the picture its own card; none on a Mac (TouchMode.offered).
                             trackpadMode: TouchMode.offered(isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
                                 ? TouchMode.stored(touchModeRaw) == .trackpad : nil,
+                            nativeTouch: client.nativeTouchChosen,
                             holdToLock: holdToLock,
                             appIcon: AppIconPicker.offered,
                             virtualDesktopApps: client.settings.displayed?.virtualDesktopApps,
@@ -2293,7 +2294,7 @@ struct StreamScreen: View {
                     "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the \(f.virtualDesktopFirst ? "first" : "last") the Virtual Desktop" : ""),
                     f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
                     has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails"),
-                    offered(f.trackpadMode, "Trackpad mode"), has(f.holdToLock, "Hold to Lock"), has(f.appIcon, "App Icon"),
+                    offered(f.trackpadMode, "Trackpad mode"), has(f.nativeTouch, "Native Touch"), has(f.holdToLock, "Hold to Lock"), has(f.appIcon, "App Icon"),
                     f.virtualDesktopApps.map { "Virtual Desktop apps " + ($0 ? "on" : "off") } ?? "no Virtual Desktop apps setting",
                     f.bringWindows.map { "Bring Windows " + ($0 ? "on" : "off") } ?? "no Bring Windows",
                     has(f.files, "files")]
