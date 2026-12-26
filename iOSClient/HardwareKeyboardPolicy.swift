@@ -221,8 +221,10 @@ struct HardwareKeyboardPolicy: Equatable {
     /// record of 2026-12-25 (keyboard-flash-2) shows that taking the keyboard again is not enough by itself: with Picture
     /// in Picture over, Sill let go and took the keyboard three times in front (18:23:57, 18:24:44, 18:26:22), and the
     /// keyboard asked for next was still placed for Picture in Picture's hidden window (`254,0 327×653`: the foot of a
-    /// window the picture's size, 653×424, on the cover's screen). Whether the claim cures that is NOT known: no record
-    /// says which window iOS had as the key one then, and the Debug build's record now does (KeyboardRecorder).
+    /// window the picture's size, 653×424, on the cover's screen). UIKit gives a keyboard's views to the scene it counts
+    /// as the key one (`pictureIsBack` names the evidence), so Sill's scene has to be that one first. Whether the claim
+    /// makes it so is NOT known: no record says which window iOS had as the key one then, and the Debug build's record
+    /// now does (KeyboardRecorder).
     mutating func picture(out now: Bool) -> [Action] {
         guard now != pictureOut else { return [] }
         pictureOut = now
@@ -234,6 +236,16 @@ struct HardwareKeyboardPolicy: Equatable {
         let taken = ownReturns ? shown(true) : takeIfWanted
         return onScreen ? [.claimWindow] + taken : taken
     }
+
+    /// Whether the rule is told now that the picture is back (`picture(out: false)`), once Picture in Picture has ended:
+    /// only with the view in a window whose scene is in front. Ended behind (its close button, the device's lock, ten
+    /// minutes paused), or between two views, the picture counts as out until then, so nothing takes the keyboard in the
+    /// background: UIKit gives a keyboard's views to whichever scene it counts as the key one at that moment (its own names
+    /// for it: `_setKeyWindowSceneInputViews`, `_reloadInputViewsForKeyWindowSceneResponder`), not to the scene of the view
+    /// that asks, and behind, that is not Sill's. It is how Picture in Picture's window, a scene of its own
+    /// (`PGHostedWindow`, `_UIHostedWindowScene`), came to have Sill's keyboard (keyboard-flash-2). The proxy asks again
+    /// as a scene comes to the front and as a view joins a window.
+    static func pictureIsBack(inWindow: Bool, sceneInFront: Bool) -> Bool { inWindow && sceneInFront }
 
     /// The kind a first responder UIKit gives back by itself would be (the view needs it before it
     /// becomes first responder, for its input view): what this view last held, else the hardware

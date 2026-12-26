@@ -82,10 +82,22 @@ on record, that launch's and the eleven of the consoles of 12-24, Sill's view he
 while it was up. So this branch's rule (hold nothing while the picture is out) is right by every line and proved by none. Nor which
 window iOS had as the key one: no build wrote it down.
 
+Why the key window, and why nothing in the background: UIKit's own names, read as text in the iOS 27.1 simulator's system
+libraries. A keyboard's views are given to the scene UIKit counts as the key one, not to the scene of the view that asks
+(`_setKeyWindowSceneInputViews:animationStyle:`, `_reloadInputViewsForKeyWindowSceneResponder:force:fromBecomeFirstResponder:`,
+with a stack of key scenes, `_UIKeyWindowSceneStack`, and a keyboard window for each screen, `remoteKeyboardWindowForScreen:create:`).
+AVKit's Picture in Picture window is a window with a scene of its own (`PGHostedWindow`, `_UIHostedWindowScene`). So a keyboard
+asked for while that scene is the key one is built and placed for it, whichever window the asking view is in: which is what the
+frames show. Names are not behaviour: this says the road exists, not that iOS took it.
+
 The change:
 - `HardwareKeyboardPolicy.picture(out: false)` answers `claimWindow` first: the proxy makes the view's window the key window
-  (asked whatever UIKit says it is), and the record says which it was (`Sill's window was the key window already: made key` or `was NOT the key window: made key`,
-  with every window of the app). Then the hold is taken as before.
+  (asked whatever UIKit says it is), and the record says which it was (`Sill's window was the key window already: made key` or
+  `was NOT the key window: made key`, with every window of the app). Then the hold is taken as before.
+- Picture in Picture ended while Sill is behind (its close button, the device's lock, ten minutes paused): the rule is told that
+  the picture is back only once the view is in a window whose scene is in front (`HardwareKeyboardPolicy.pictureIsBack`; the proxy
+  asks again as a scene comes to the front and as a view joins a window). Until then the picture counts as out, so nothing takes
+  the keyboard in the background, where the key scene is not Sill's.
 - The record (`KeyboardRecorder`, Debug builds): `FROM THE TOP` only for a keyboard that begins there; `BEGINS ELSEWHERE` and
   `ENDS ELSEWHERE` for a frame that is no keyboard's place on Sill's screen, each end by itself (the old mark compared widths and
   missed both that day's shape and a line with no height); the screen iOS names when it is another; every window, AVKit's too
@@ -104,8 +116,8 @@ no letters: cured. `ELSEWHERE` with `was NOT the key window`: the claim came too
 windows say which. `ELSEWHERE` with Sill's window the key one all along: launch with `-SillPiPFresh 1` and do step 1 again.
 
 Verified 2026-12-25 evening (Noah streamed from this Mac throughout, so one compile at a time and nothing heavy):
-`Tests/checks/hardware-keyboard`, 147 checks (17 new: the claim, and the record's marks against the frames above). The four changed
-files of the app type-check, Debug and Release. The 91 mutants' patterns are each found exactly once in the rule, by text.
+`Tests/checks/hardware-keyboard`, 149 checks (19 new: the claim, the wait for the front, and the record's marks against the frames
+above). The four changed files of the app type-check, Debug and Release. The 94 mutants' patterns are each found exactly once in
+the rule, by text. MUTANTS_RUN
 
-Not verified: the 15 new mutants and the 76 older ones run (queued for a quiet Mac); the app built; anything on a device. That the
-flash is gone.
+Not verified: the app built; anything on a device; Picture in Picture ended behind, on a device. That the flash is gone.

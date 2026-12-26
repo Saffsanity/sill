@@ -2429,8 +2429,56 @@ final class InputOverlayProxy {
     }
     /// Picture in Picture starts, or has ended (StreamClient.onPictureOut): the view holds no keyboard while it shows
     /// the picture, and the person's comes back with it (HardwareKeyboardPolicy.picture(out:)), except one that came up
-    /// for a text field the cursor has left meanwhile.
+    /// for a text field the cursor has left meanwhile. Ended while Sill is behind, the rule hears of it only as Sill's
+    /// scene comes to the front (`settleBack`, HardwareKeyboardPolicy.pictureIsBack): nothing is taken in the background.
     func picture(out: Bool) {
+        backOwed = !out && policy.pictureOut
+        if out { tellPicture(out: true) } else { settleBack() }
+    }
+
+    /// Picture in Picture has ended and the rule has not been told yet.
+    private var backOwed = false
+    #if DEBUG
+    private var backWaitSaid = false
+    #endif
+    /// Each scene's coming to the front: the rule is told then what it is owed (`settleBack`).
+    private var frontObserver: NSObjectProtocol?
+
+    init() {
+        frontObserver = NotificationCenter.default.addObserver(forName: UIScene.didActivateNotification, object: nil, queue: .main) { [weak self] said in
+            // The scene named is in front, whatever its state reads inside its own notification (it can still read the old one).
+            self?.settleBack(activated: said.object as? UIScene)
+        }
+    }
+
+    deinit {
+        if let frontObserver { NotificationCenter.default.removeObserver(frontObserver) }
+    }
+
+    /// Tells the rule the picture is back, if that is owed and the view is in a window whose scene is in front
+    /// (`activated`: the scene whose coming to the front is being said now).
+    private func settleBack(activated: UIScene? = nil) {
+        guard backOwed else { return }
+        let window = view?.window
+        let scene = window?.windowScene
+        guard HardwareKeyboardPolicy.pictureIsBack(inWindow: window != nil,
+                                                   sceneInFront: scene?.activationState == .foregroundActive || (scene != nil && scene === activated)) else {
+            #if DEBUG
+            if !backWaitSaid {
+                backWaitSaid = true
+                KeyboardRecorder.note("Picture in Picture ended with Sill behind: the keyboard waits until Sill is in front")
+            }
+            #endif
+            return
+        }
+        backOwed = false
+        #if DEBUG
+        backWaitSaid = false
+        #endif
+        tellPicture(out: false)
+    }
+
+    private func tellPicture(out: Bool) {
         let comesBack = textFields.rule.comesBack
         change(out ? "the picture goes into Picture in Picture" : "the picture back from Picture in Picture", by: .aside) {
             if !out, !comesBack { _ = $0.shown(false) }
@@ -2454,6 +2502,7 @@ final class InputOverlayProxy {
         DispatchQueue.main.async { [weak self, weak view] in
             guard let self, let view, view === self.view, view.window != nil else { return }
             self.change("an input view in a window") { $0.joined() }
+            self.settleBack()       // Picture in Picture ended before this view had a window, and Sill is in front
         }
     }
 

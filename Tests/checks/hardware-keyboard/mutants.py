@@ -80,6 +80,9 @@ MUTANTS = [
     ("O12 a window claimed with no view in one", "        return onScreen ? [.claimWindow] + taken : taken", "        return [.claimWindow] + taken"),
     ("O13 the window claimed after the keyboard is taken in it", "        return onScreen ? [.claimWindow] + taken : taken",
      "        return onScreen ? taken + [.claimWindow] : taken"),
+    ("O14 the rule is told the picture is back with Sill behind", "-> Bool { inWindow && sceneInFront }", "-> Bool { inWindow }"),
+    ("O15 the rule is told the picture is back with the view in no window", "-> Bool { inWindow && sceneInFront }", "-> Bool { sceneInFront }"),
+    ("O16 the rule is never told the picture is back", "-> Bool { inWindow && sceneInFront }", "-> Bool { false }"),
     # The record's marks (KeyboardReportSpace; keyboard-flash-2)
     ("R1 a line at the screen's foot counts as the top again (the 72 marks of 2026-12-25)", "        return nowhere(begin) || begin.minY < end.minY - end.height",
      "        return begin.height < 1 || begin.minY < end.minY - end.height"),

@@ -937,7 +937,8 @@ The keyboard's record (KeyboardRecorder; a Debug build, on a device too): `Docum
 at most 400 KB, each launch under `==== Sill opened, build …, record 2`. It holds every keyboard report with its begin and end
 frames, every change of who holds the keyboard, each scene's way to the back and the front (`scene (669×951): in the
 background`), `Picture in Picture on|off (why)`, whether Sill's window was the key one as the picture came back (`Sill's window
-was the key window already: made key` or `was NOT the key window: made key`), and `MARK` where a screenshot was taken. A coming keyboard is
+was the key window already: made key` or `was NOT the key window: made key`), `Picture in Picture ended with Sill behind: the keyboard
+waits until Sill is in front` where it ended in the background, and `MARK` where a screenshot was taken. A coming keyboard is
 marked `FROM THE TOP` when it begins there (never for a line at the screen's foot, as the standing hold's is), and a report
 `BEGINS ELSEWHERE` or `ENDS ELSEWHERE` when that frame is no keyboard's place on the screen Sill's window is on
 (KeyboardReportSpace): on the iPhone Duo those are the frames of Picture in Picture's own window, and such a line also lists

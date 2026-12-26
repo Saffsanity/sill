@@ -681,6 +681,18 @@ do {
         let away = o.picture(out: true); o.resigned()
         check("not standing: the person's keyboard goes and comes back",
               away == [.letGo] && o.picture(out: false) == [.claimWindow, .take(automatic: false)])
+        // Ended behind: the rule hears that the picture is back only with the view in a window whose scene is in front.
+        check("picture back: told only with a view in a window in front (ended behind, the keyboard waits for the front)",
+              P.pictureIsBack(inWindow: true, sceneInFront: true) && !P.pictureIsBack(inWindow: true, sceneInFront: false)
+                  && !P.pictureIsBack(inWindow: false, sceneInFront: true) && !P.pictureIsBack(inWindow: false, sceneInFront: false))
+        // Until it is told, the picture counts as out: a view iOS makes anew behind takes nothing, and neither does Settings closing.
+        var behind = P(attached: false, standing: true)
+        _ = behind.joined(); _ = behind.became(automatic: true)
+        _ = behind.picture(out: true); behind.resigned()
+        behind.left()
+        check("picture ended behind and not yet told: a view made anew takes nothing, then front: claimed and taken",
+              behind.joined().isEmpty && behind.takers([.settings]).isEmpty && behind.takers([]).isEmpty
+                  && behind.picture(out: false) == [.claimWindow, .take(automatic: true)])
         // The window is claimed only with a view in one, and first: a session that ended while the picture was out claims none.
         var gone = P(attached: false, standing: true)
         _ = gone.joined(); _ = gone.became(automatic: true)
