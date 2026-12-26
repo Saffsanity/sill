@@ -15,6 +15,8 @@ final class QuantumDesk {
         /// The device's P-256 fingerprint, from the handshake.
         let key: Data
         let name: String
+        /// It came through the remote door: a tap there connects and never pairs.
+        let away: Bool
         var verdict: QuantumIdentity.Verdict?
         var helloSeen = false
         /// Its hello says it proves an identity.
@@ -34,6 +36,10 @@ final class QuantumDesk {
         self.remote = remote
         self.server = server
         guard QuantumIdentity.isSupported, let own = remote.identity?.fingerprint else { return }
+        remote.onPairedWithCode = { [weak self] name in
+            // After the pairing's answer has gone, and before the session that follows it.
+            Task { @MainActor in self?.renew(as: name) }
+        }
         // On the network queue, on the connection it came on: its own secret and the key it showed.
         server.onIdentityProof = { [weak self] connection, payload in
             guard let peer = RemoteTLS.peerFingerprint(connection) else { return }
@@ -50,10 +56,10 @@ final class QuantumDesk {
     }
 
     /// A session of a paired key began.
-    func joined(_ connection: NWConnection, key: Data, name: String) {
+    func joined(_ connection: NWConnection, key: Data, name: String, away: Bool) {
         guard QuantumIdentity.isSupported else { return }
         let id = ObjectIdentifier(connection)
-        var s = Session(connection: connection, key: key, name: name)
+        var s = Session(connection: connection, key: key, name: name, away: away)
         s.wait = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(QuantumIdentity.grace * 1e9))
             if !Task.isCancelled { self?.waited(id) }
@@ -101,6 +107,21 @@ final class QuantumDesk {
         return signer
     }
 
+    /// A person has just paired `name`: a key that cannot be used gives way to a new one (QuantumKeyPolicy). The Mac's other
+    /// devices, which know the old one, end their next session and say that this Mac has a new key.
+    private func renew(as name: String) {
+        switch remote?.renewQuantumKey() {
+        case .made(let s, let why)?:
+            signer = s
+            asked = true
+            print("Identity: this Mac\u{2019}s post-quantum key could not be used any more (\(why)). \(name) paired, so a new one was made "
+                  + "(ML-DSA-65, \(RemoteIdentity.shortName(s.fingerprint))\u{2026}, \(s.inEnclave ? "in the Secure Enclave" : "in software")); "
+                  + "devices that knew the old one ask to pair once more.")
+        case .left(let why)?: print("Identity: this Mac\u{2019}s post-quantum key cannot be used and was left as it is (\(why)).")
+        case .nothing?, nil: break
+        }
+    }
+
     private func arrived(_ id: ObjectIdentifier, _ checked: QuantumIdentity.Checked) {
         guard var s = sessions[id], s.verdict == nil, let remote else { return }
         let record = remote.quantumPin(of: s.key)
@@ -115,7 +136,7 @@ final class QuantumDesk {
         case .refuse:
             print("Identity: \(s.name) at \(s.connection.endpoint) showed a post-quantum key that is not its own; disconnecting it.")
             // As one the Mac removed, which it pairs again from; its own words, since it is on the list still.
-            server?.refuse(s.connection, Goodbye(reason: Goodbye.removed, message: "This device has a new key since it paired with \(remote.shownMacName). Tap it to pair again."))
+            server?.refuse(s.connection, Goodbye(reason: Goodbye.removed, message: QuantumIdentity.newDeviceKey(mac: remote.shownMacName, away: s.away)))
         case .ignored:
             print("Identity: \(s.name) sent a post-quantum proof this Mac can\u{2019}t use.")
         }

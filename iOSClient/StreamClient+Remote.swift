@@ -1339,6 +1339,7 @@ extension StreamClient {
         }
         savedMacs = SavedMacs.adding(mac, to: savedMacs)
         persistSavedMacs()
+        quantumPaired()
         pairing = .paired(displayName(macID))
         #if DEBUG
         print("remote: paired with \(name) (\(macID)), proof_M checked, pin saved\(overlay ? (sameMac ? "; this session's Mac" : "; not this session's Mac") : "")")

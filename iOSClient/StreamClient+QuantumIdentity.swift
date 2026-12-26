@@ -20,11 +20,19 @@ extension StreamClient {
         if quantumJudged !== c { quantumStanding = .waiting }
         // The hello of this very connection said the same, so the Mac's comes too.
         Self.quantumQueue.async { [link = sessionLink] in
-            guard let own = DeviceIdentity.existing()?.fingerprint, let signer = DeviceQuantumIdentity.signer(),
+            guard let own = DeviceIdentity.existing()?.fingerprint, let signer = DeviceQuantumIdentity.signer(own: own),
                   let payload = signer.proof(role: .device, exporter: Self.quantumSecret(of: c), own: own, peer: peer) else { return }
             let message = StreamMessage(kind: .identityProof, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
             link.sendProof(message.serialized(), on: c)
         }
+    }
+
+    /// A pairing the person made has just succeeded and is saved: a code, a QR code, or a tap over the cable, and nothing else. A
+    /// post-quantum key of this device's that cannot be used gives way to a new one now (QuantumKeyPolicy), on the queue that signs
+    /// with it, so the session that follows proves the new one. Main thread.
+    func quantumPaired() {
+        guard QuantumIdentity.isSupported else { return }
+        Self.quantumQueue.async { if let own = DeviceIdentity.existing()?.fingerprint { DeviceQuantumIdentity.renew(own: own) } }
     }
 
     /// The connection's own TLS secret (RemoteTLS.exporter). Any thread.
@@ -61,9 +69,11 @@ extension StreamClient {
             }
         case .refuse:
             // As a Mac that answers with another P-256 key (HomeEnd.wrongKey): nothing reconnects, and a tap pairs it again.
-            let name = displayName(id)
+            // Away, a tap connects and never pairs, so the words send the person to the Mac.
+            let name = displayName(id), away = session?.route.isRemote == true
             markNewKey(id)
-            endAtHome(DiscoveryPolicy.HomeCopy.newKey(mac: name, device: Self.deviceWord))
+            endAtHome(away ? QuantumIdentity.newMacKeyAway(mac: name, device: Self.deviceWord)
+                           : DiscoveryPolicy.HomeCopy.newKey(mac: name, device: Self.deviceWord))
             return
         case .proved, .ignored: break
         }

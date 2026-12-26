@@ -1036,6 +1036,7 @@ extension StreamClient {
             if savedMac(old) == nil { carryGroup(from: old, to: macID) }
         }
         persistSavedMacs()
+        quantumPaired()
         return macID
     }
 

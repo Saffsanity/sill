@@ -1204,7 +1204,7 @@ package final class StreamCoordinator {
                 }
                 // The post-quantum identity of a paired device's session: this Mac's proof goes with its hello, the device's is
                 // awaited (QuantumDesk).
-                if !cut, let fp = route.fingerprint, let name = route.pairedName { self.quantum?.joined(connection, key: fp, name: name) }
+                if !cut, let fp = route.fingerprint, let name = route.pairedName { self.quantum?.joined(connection, key: fp, name: name, away: route.isRemote) }
                 // Home or away before its catalog: its settings state says which quality it sets.
                 self.routesChanged(joined: id, endpoint: "\(connection.endpoint)")
                 // Darken this Mac's screen (rule 5): a session that darkens has the black up now, in this turn, before

@@ -149,6 +149,9 @@ package protocol IdentityStore: AnyObject {
     /// and under the same protection; nil when none was ever saved. A read that fails throws, as the key's does.
     func loadQuantumKey() throws -> Data?
     func saveQuantumKey(_ record: Data) throws
+    /// The note that this Mac has had one (QuantumKeys.Store): the fingerprint of the P-256 key it was made beside.
+    func loadQuantumNote() throws -> Data?
+    func saveQuantumNote(_ note: Data) throws
     /// Whether what it keeps never leaves this Mac, so that a key only this Mac's Secure Enclave can use may be kept in it.
     var staysOnThisMac: Bool { get }
     /// TEST ONLY: a directory where a test hook may leave the current pairing link and code (the
@@ -193,9 +196,11 @@ package final class MemoryIdentityStore: IdentityStore {
     package func loadRequirePairing() throws -> Data? { requirePairing }
     package func saveRequirePairing(_ record: Data) throws { requirePairing = record }
 
-    private var quantumKey: Data?
+    private var quantumKey: Data?, quantumNote: Data?
     package func loadQuantumKey() throws -> Data? { quantumKey }
     package func saveQuantumKey(_ record: Data) throws { quantumKey = record }
+    package func loadQuantumNote() throws -> Data? { quantumNote }
+    package func saveQuantumNote(_ note: Data) throws { quantumNote = note }
     package var staysOnThisMac: Bool { false }
 
     static func randomBytes(_ n: Int) throws -> Data {
@@ -209,7 +214,7 @@ package final class MemoryIdentityStore: IdentityStore {
 /// identity and trust list in a directory of mode 0700, each file 0600, so a test can pair, restart
 /// the host and find the same Mac ID and pairings, without the login keychain.
 /// Files: `host-key` (the private key, X9.63), `recognition-key` (32 bytes), `paired.json`,
-/// `require-pairing` (RequirePairingValue's record; no file reads as on), `quantum-key` (QuantumKeys' record), and `.lock`, which one
+/// `require-pairing` (RequirePairingValue's record; no file reads as on), `quantum-key` (QuantumKeys' record) and `quantum-note` (that there was one), and `.lock`, which one
 /// host holds for as long as it uses the directory: two hosts sharing it would each save their own
 /// list over the other's.
 package final class FileIdentityStore: IdentityStore {
@@ -299,6 +304,14 @@ package final class FileIdentityStore: IdentityStore {
 
     package func saveQuantumKey(_ record: Data) throws {
         try Self.writePrivate(record, to: directory.appendingPathComponent("quantum-key"))
+    }
+
+    package func loadQuantumNote() throws -> Data? {
+        try Self.read(directory.appendingPathComponent("quantum-note"))
+    }
+
+    package func saveQuantumNote(_ note: Data) throws {
+        try Self.writePrivate(note, to: directory.appendingPathComponent("quantum-note"))
     }
 
     package var staysOnThisMac: Bool { false }
