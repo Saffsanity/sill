@@ -93,6 +93,9 @@ private struct DotGrid: View {
 struct TrackpadFollow {
     var zoom: () -> StreamZoom = { StreamZoom() }
     var follow: (CGPoint) -> Void = { _ in }
+    /// How far the picture's pane is moved up over the keyboard, for the pad laid over it (TextFieldInView gives it to what is in
+    /// its pane; `TrackpadSurface.point(inside:with:)`). Nil for every other pad.
+    var pane: TextFieldLift.Moved? = nil
 }
 
 private struct TrackpadFollowKey: EnvironmentKey {
@@ -153,7 +156,6 @@ struct TrackpadView: UIViewRepresentable {
         // it performs needs no hop to the next runloop turn.
         uiView.onModifiersConsumed = onModifiersConsumed
         uiView.macTakesPinch = context.environment.macTakesPinch
-        uiView.movedPane = overPicture ? context.environment.movedPane : nil
     }
 }
 
@@ -170,8 +172,6 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     var setPointer: (CGPoint) -> Void = { _ in }
     /// The feed's anchor and re-seeds (`StreamClient.pointerFeedState`). See `pad`.
     var feed: () -> (anchor: CGPoint?, reseeds: Int) = { (nil, 0) }
-    /// Over the picture: how far its pane is moved up over the keyboard (TextFieldInView); see `point(inside:with:)`.
-    var movedPane: TextFieldLift.Moved?
     /// Fingers on the pad, whenever the count changes (`StreamClient.trackpadFingers`).
     var onFingers: (Int) -> Void = { _ in }
     /// Modifiers the key row is holding for the next click. Cleared here when one is spent.
@@ -600,7 +600,7 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
     /// (`handOn`). The on-screen trackpad is hit by everything, as on main. Moved up with the picture over the keyboard
     /// (TextFieldInView), the pad over it takes nothing in the rows that left the pane, which lie over the bar.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        if let movedPane, !movedPane.takesTouch(at: point.y) { return false }
+        if overPicture, let pane = picture.pane, !pane.takesTouch(at: point.y) { return false }
         if overPicture, let type = event?.type, let arrival = TouchMode.Arrival(event: type),
            TouchMode.taker(arrival) == .picture { return false }
         return super.point(inside: point, with: event)

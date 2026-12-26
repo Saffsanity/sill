@@ -30,7 +30,8 @@ On main since Keyboard for Text Fields (off by default); upright the picture doe
 
 - `TextFieldLift.takesTouch(at:lifted:)` (pure): a view moved up with the picture takes a touch only where it still shows.
   `TextFieldLift.Moved` (pure) keeps how far one pane is moved; `TextFieldInView` has one for its own pane, writes it at every
-  change and hands it to the views in the pane (`\.movedPane`). Upright there is none.
+  change and hands it to the views in the pane (`\.movedPane`; Trackpad mode's pad by its link to the picture, `TrackpadFollow.pane`).
+  Upright there is none.
 - `InputOverlayView`, `TrackpadSurface` over the picture and `PictureTouchSink.Sink` ask it in `point(inside:with:)`: a touch
   in the rows that left the pane is not theirs, and goes to what is drawn there: the bar's buttons, or nothing in the margin.
 - No switch: nothing a person would want the other way.

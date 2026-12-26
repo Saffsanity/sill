@@ -382,13 +382,14 @@ check(client.contains("hello.textFocus = TextFocus.generation") && client.contai
 check(client.contains("textFocusStopped = false\n        updateTextFocusAsk()"), "a new connection is told of a switch that is off")
 check(screen.contains(".modifier(TextFieldInView(overlay.textFields))") && link.contains(".offset(y: -lift)"), "the picture and the input view move together, on its side alone")
 check(panel.contains(".onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }"), "the switch tells the Mac at once")
-check(link.contains("@State private var moved = TextFieldLift.Moved()") && link.contains(".environment(\\.movedPane, moved)\n            .offset(y: -lift)")
+check(link.contains("@State private var moved = TextFieldLift.Moved()") && link.contains(".environment(\\.movedPane, moved)\n            .transformEnvironment(\\.trackpadFollow) { $0.pane = moved }\n            .offset(y: -lift)")
       && link.contains(".onChange(of: lift, initial: true) { _, now in moved.up(by: now) }"), "each pane says how far it moved, at every change, to the views in it alone")
 let padFile = text("TrackpadView.swift"), sinkFile = text("TouchPadView.swift")
 let asks = "        if let movedPane, !movedPane.takesTouch(at: point.y) { return false }"
 check(proxy.contains(asks + "\n        return super.point(inside: point, with: event)") && proxy.contains("        uiView.movedPane = context.environment.movedPane\n"),
       "the picture's input view takes no touch in the rows that left its pane")
-check(padFile.contains(asks) && padFile.contains("        uiView.movedPane = overPicture ? context.environment.movedPane : nil\n"), "nor Trackpad mode's pad over the picture")
+check(padFile.contains("        if overPicture, let pane = picture.pane, !pane.takesTouch(at: point.y) { return false }") && padFile.contains("environment.trackpadFollow\n"),
+      "nor Trackpad mode's pad over the picture")
 check(sinkFile.contains("            movedPane?.takesTouch(at: point.y) != false && super.point(inside: point, with: event)")
       && sinkFile.contains("{ view.movedPane = context.environment.movedPane }"), "nor the touch controller's sink")
 check(![link, proxy, padFile, sinkFile, text("TextFieldKeyboard.swift")].contains { $0.contains("static var moved") || $0.contains("TextFieldLift.moved") },

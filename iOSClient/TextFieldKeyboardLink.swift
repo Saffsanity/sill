@@ -146,6 +146,7 @@ struct TextFieldInView: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.movedPane, moved)
+            .transformEnvironment(\.trackpadFollow) { $0.pane = moved }
             .offset(y: -lift)
             .animation(.easeOut(duration: 0.25), value: link.tapped)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { pane = $0 }
