@@ -30,6 +30,11 @@ rule(not re.search(r"TimelineView|\.timer|\.relative|withAnimation|\.animation\(
 for head in ("struct QuickRound: View {", "struct QuickLine: View {"):
     part = drawn[drawn.index(head):]; part = part[:part.index("\n}\n")]
     rule(not re.search(r"\bmark\b|QuickAppIcon|icons", part), f"no app's icon on the Lock Screen: {head[7:-8]}")
+names = [l.strip()[:60] for l in (drawn + widgets).split("\n") if re.search(r"\bText\((face|row\.head|tile)\.|Label\(face\.name", l) and ".privacySensitive()" not in l]
+names = [l for l in names if not l.startswith("Text(face.name).font(.system(.footnote")]      # its modifiers go on for another line
+rule(not names and ".multilineTextAlignment(.leading).privacySensitive()" in drawn and re.search(r"\.privacySensitive\(\)\n\s*\.accessibilityHidden\(true\)", drawn),
+     f"iOS covers every name on a locked device where the person asked it to: {names}")
+rule(drawn.count(".accessibilityLabel(") == 1 and 'accessibilityLabel(covered.contains(.privacy) ? "Sill" : words)' in drawn, "and VoiceOver does not say what is covered")
 # Three wide ones, all offered.
 for name in ("MacWidget()", "MacAppsWidget()", "MacPlacesWidget()", "MacsWidget()", "OpenMacControl()"):
     rule(name in own["SillWidgets.swift"], f"offered: {name}")
@@ -47,6 +52,8 @@ rule("sharpIconsSent[id] = nil" in host and "if SharpIcons.replaces(had, with:" 
 intent = shared["OpenMacIntent.swift"]
 rule("static let isDiscoverable = false" in intent and "if let request = QuickWidget.request(word: target.id) { QuickOpenDoor.open(request) }" in intent
      and "OpenURLIntent" not in everything and "openURL" not in everything, "the button's action runs in Sill, with no link")
+rule("if let request = waiting, taker?(request) == true { waiting = nil }" in intent and "waiting = taker?(request) == true ? nil : request" in intent,
+     "a press no window took waits for the next window")
 # What Apple reads.
 group = ["group.me.saffer.sill"]
 for path in ("Sill.entitlements", "SillWidgets/SillWidgets.entitlements"):

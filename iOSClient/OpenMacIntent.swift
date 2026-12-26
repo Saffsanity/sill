@@ -8,20 +8,14 @@ import Foundation
 /// Hands a request to the Sill window the person sees. The app sets `taker`; in the extension there is none and nothing runs.
 @MainActor
 enum QuickOpenDoor {
-    /// The window used last (`StreamClient.takeQuickOpens`).
-    static var taker: ((QuickOpen.Request) -> Void)? {
-        didSet {
-            guard let request = waiting, let taker else { return }
-            waiting = nil
-            taker(request)
-        }
+    /// The window used last (`StreamClient.takeQuickOpens`), which says whether it took the request: one closed since takes none.
+    static var taker: ((QuickOpen.Request) -> Bool)? {
+        didSet { if let request = waiting, taker?(request) == true { waiting = nil } }
     }
-    /// One asked for while Sill was starting, before it had a window.
+    /// One asked for before Sill had a window to take it: as Sill starts, or after its last window was closed.
     private static var waiting: QuickOpen.Request?
 
-    static func open(_ request: QuickOpen.Request) {
-        if let taker { taker(request) } else { waiting = request }
-    }
+    static func open(_ request: QuickOpen.Request) { waiting = taker?(request) == true ? nil : request }
 }
 
 /// The Mac and what to open on it, as one thing iOS can hand on (QuickWidget.word).

@@ -30,3 +30,7 @@ Verified and not verified: the pull request says.
 - Sharp icons: a Mac sends an app's icon 64 pixels square, which a widget draws at up to 150. So the device names the few apps
   its widgets show in its second's stats (`ClientStats.sharpIcons`, SharpIcons) and the Mac sends those again at 160, once. No new
   kind; an older Mac skips it and the icons stay a little soft.
+- Read by a second pair of eyes before anybody tested it (2026-12-26; the four mends of quick launch itself are in the groundwork's step file):
+  - The button's press was lost when Sill ran without a window: `QuickOpenDoor.taker` stayed the closed window's. A taker says now whether it took the request.
+  - A new pass (the shelf made anew) left the widgets with links that open nothing, for `QuickOpen.face` knows no pass: they are told again with one.
+  - Names and icons are `privacySensitive`: iOS covers them on a locked device for whoever turned Lock Screen Widgets off there. Nothing changes otherwise.

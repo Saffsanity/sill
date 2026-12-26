@@ -62,7 +62,11 @@ extension StreamClient {
 
     /// This window takes what the Control Center button asks for from now on: the one the person used last.
     @MainActor func takeQuickOpens() {
-        QuickOpenDoor.taker = { [weak self] request in self?.quickOpen(request) }
+        QuickOpenDoor.taker = { [weak self] request in
+            guard let self, self.windowPlace != .gone else { return false }     // closed: the window that opens now takes it
+            self.quickOpen(request)
+            return true
+        }
     }
 
     /// Goes to the request's Mac as a tap on its row would, and opens what it names there.
@@ -253,6 +257,8 @@ extension StreamClient {
               let data = QuickOpen.encode(shelf) else { return }
         // Readable after the first unlock: widgets are drawn on a locked device.
         QuickOpenShelf.write(data, to: file, protection: .completeUntilFirstUserAuthentication)
+        // A new pass: the links the widgets have carry the old one and open nothing, whatever they show. So they are told again.
+        if old == nil { UserDefaults.standard.removeObject(forKey: QuickOpenShelf.toldKey) }
         // The icons no app on it has any more.
         let used = Set(shelf.macs.flatMap { $0.favorites + $0.recent }.compactMap(\.icon))
         let folder = file.deletingLastPathComponent().appendingPathComponent("icons", isDirectory: true)
