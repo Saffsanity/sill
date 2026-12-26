@@ -45,7 +45,7 @@ MUTANTS = [
     ("W6 said while a device is connected", DOOR, "guard isADevices(p), server?.servesDevice(remote: kind == .remote) != true else { return }", "guard isADevices(p) else { return }"),
     ("W7 whoever it is", DOOR, "guard isADevices(p), server?.servesDevice(remote: kind == .remote) != true else { return }", "guard server?.servesDevice(remote: kind == .remote) != true else { return }"),
     ("W8 the remote door replaces the home door's listener", DOOR, "replace && kind == .home && server?.replaceStalledListener() == true", "replace && server?.replaceStalledListener() == true"),
-    ("W9 the menu never told", DOOR, "from: DoorPolicy.names(stallRun.from), replacing: replacing))\n            onStalls?(true)\n", "from: DoorPolicy.names(stallRun.from), replacing: replacing))\n"),
+    ("W9 the menu never told", DOOR, "minutes: Int(StallRun.span / 60))) }\n            onStalls?(true)\n", "minutes: Int(StallRun.span / 60))) }\n"),
     ("W10 the menu's line for good", DOOR, "            stallRun.forget()\n            onStalls?(false)\n", "            stallRun.forget()\n"),
     ("W11 a device in leaves the menu's line", DOOR, "        print(StallRun.overLine(door: DoorPolicy.name(kind), replacedAgo: ago))\n        onStalls?(false)\n", "        print(StallRun.overLine(door: DoorPolicy.name(kind), replacedAgo: ago))\n"),
     ("W12 the test hook on any host", DOOR, "if testHost, Self.testStalls { return true }", "if Self.testStalls { return true }"),
