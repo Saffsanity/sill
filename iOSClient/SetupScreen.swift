@@ -362,10 +362,10 @@ struct SetupScreen: View {
     }
 
     private func words(_ l: SetupLayout, _ fit: SetupLayout.Fit) -> some View {
-        let page = run.page, titleSize = l.titleSize * fit.title
+        let page = run.page, titleSize = l.titleSize * fit.title, title = SetupCopy.title(page, device: device)
         return VStack(alignment: .leading, spacing: 0) {
-            Balanced {
-                Text(SetupCopy.title(page, device: device))
+            Balanced(least: Balanced.widest(title, size: titleSize * min(titleScale, 1.8))) {
+                Text(title)
                     .font(.system(size: titleSize * min(titleScale, 1.8), weight: .heavy))
                     .tracking(-0.022 * titleSize)
             }
@@ -514,7 +514,7 @@ struct SetupScreen: View {
         let recommended = badge == .recommended
         let amber = Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)
         return Text(badge.rawValue)
-            .font(.system(size: 11.5 * textScale, weight: .semibold))
+            .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .foregroundStyle(recommended ? SetupLook.onTint : amber)
@@ -927,13 +927,19 @@ private struct Pressed: ButtonStyle {
 
 /// Words whose lines are about as long as each other: as narrow as they go without another line.
 private struct Balanced: Layout {
+    /// The widest word's width: in less it would be broken in its middle ("Welcom / e to Sill", with the largest text).
+    let least: CGFloat
+    static func widest(_ title: String, size: CGFloat) -> CGFloat {
+        let font = UIFont.systemFont(ofSize: size, weight: .heavy)
+        return title.split(separator: " ").map { NSAttributedString(string: String($0), attributes: [.font: font]).size().width }.max() ?? 0
+    }
+
     private func fit(_ proposal: ProposedViewSize, _ words: LayoutSubview) -> CGSize {
         let whole = words.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
         guard let width = proposal.width, width.isFinite, width > 0, words.sizeThatFits(.unspecified).width > width else { return whole }
-        var low = width / 2, high = width
+        var low = min(width, max(width / 2, least)), high = width
         for _ in 0..<7 {
             let middle = (low + high) / 2, size = words.sizeThatFits(ProposedViewSize(width: middle, height: nil))
-            // A word wider than that would be broken: it says a wider size, or takes a line more.
             if size.height > whole.height + 0.5 || size.width > middle + 0.5 { low = middle } else { high = middle }
         }
         return CGSize(width: high.rounded(.up), height: whole.height)

@@ -40,6 +40,7 @@ RULES = [
     ("the buttons scroll with the words", S, "            foot(l)\n        }\n    }\n\n    /// The words as large", "        }\n    }\n\n    /// The words as large"),
     ("one form alone, which scrolls", S, "fitted(l)\n                        if l.picture == nil", "words(l, .full)\n                        if l.picture == nil"),
     ("larger words pressed into the room", S, "        .fixedSize(horizontal: false, vertical: true)\n    }\n\n    @ViewBuilder private func choices(", "    }\n\n    @ViewBuilder private func choices("),
+    ("a title broken inside a word", S, "min(width, max(width / 2, least))", "width / 2"),
     ("Send Link beside the largest words", S, "let under = typeSize.isAccessibilitySize", "let under = false"),
     ("the words asked without their room", S, "ProposedViewSize(width: width, height: max(0, room - wordsFrom))", "ProposedViewSize(width: width, height: nil)"),
     ("a picture without end", "SetupPicture.swift", "Float(max(1, times))", ".infinity"),
