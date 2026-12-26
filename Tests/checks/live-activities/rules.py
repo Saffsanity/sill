@@ -57,12 +57,6 @@ rule("SillLiveActivity()" in code("SillWidgets/SillWidgets.swift"), "the extensi
 rule(set(re.findall(r"^import (\w+)", "\n".join(list(shared.values()) + [own]), re.M)) <= {"ActivityKit", "AppIntents", "Foundation", "SwiftUI", "WidgetKit"}, "Apple's drawing and intents alone in it")
 rule(not re.search(r"SecItem|URLSession|NWConnection|UserDefaults|fileName|\bfiles\b", drawn + shared["LiveFace.swift"] + shared["SillActivity.swift"]), "no settings, network, Keychain or file on Sill's own card")
 rule(not re.search(r"TimelineView|withAnimation|\.animation\(|repeatForever|symbolEffect", drawn), "nothing on it moves but iOS's clock")
-rule("Text(timerInterval:" in drawn and "isDynamicIslandLimitedInWidth" in own and "Button(intent: StopMicrophoneIntent())" in drawn, "the clock is iOS's, the narrow island has its own signs, and the button stops")
-rule("static let isDiscoverable = false" in shared["SillActivity.swift"] and "LiveActivityIntent" in shared["SillActivity.swift"], "the button is the card's alone")
-rule(re.search(r"func perform\(\) async throws -> some IntentResult \{\s+LiveActivityDoor\.stopMicrophone\?\(\)\s+return \.result\(\)\s+\}", shared["SillActivity.swift"])
-     and shared["SillActivity.swift"].count("static var ") == 1
-     and body(keeper, "    private func stopMicrophone()").split("\n")[1:] == ["        MicrophoneSwitch.shared.set(false)", "        look()"]
-     and "LiveActivityDoor.stopMicrophone = { [weak self] in self?.stopMicrophone() }" in keeper, "and it does nothing else: it can run without an unlock")
 # The cards' words: each literal with a word in it is a key (String(localized:)), or it is English in every language, whatever a catalog holds.
 card = shared["LiveFace.swift"][shared["LiveFace.swift"].index("    private var macWord"):shared["LiveFace.swift"].index("    func stops(")]
 policy = code("LiveActivityPolicy.swift")
@@ -70,6 +64,12 @@ card += policy[policy.index("    static func words("):policy.index("    static l
 names = r'\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)'
 bare = [t for key, t in re.findall(r'(localized: )?"([^"\n]*)"', re.sub(names, "", card)) if not key and re.search(r"[A-Za-z][a-z]", t)]
 rule(not bare and '? "your Mac"' not in card and card.count("String(localized:") == 23, "every word of the two cards can be translated")
+rule("Text(timerInterval:" in drawn and "isDynamicIslandLimitedInWidth" in own and "Button(intent: StopMicrophoneIntent())" in drawn, "the clock is iOS's, the narrow island has its own signs, and the button stops")
+rule("static let isDiscoverable = false" in shared["SillActivity.swift"] and "LiveActivityIntent" in shared["SillActivity.swift"], "the button is the card's alone")
+rule(re.search(r"func perform\(\) async throws -> some IntentResult \{\s+LiveActivityDoor\.stopMicrophone\?\(\)\s+return \.result\(\)\s+\}", shared["SillActivity.swift"])
+     and shared["SillActivity.swift"].count("static var ") == 1
+     and body(keeper, "    private func stopMicrophone()").split("\n")[1:] == ["        MicrophoneSwitch.shared.set(false)", "        look()"]
+     and "LiveActivityDoor.stopMicrophone = { [weak self] in self?.stopMicrophone() }" in keeper, "and it does nothing else: it can run without an unlock")
 rows = body(panel, "    @ViewBuilder private var liveActivityRows")
 rule("Toggle(isOn: $liveActivities)" in rows and "ForEach(kinds, id: \\.self)" in rows and "if liveActivities {" in rows and "TickRow(" in rows, "one switch, and under it a tick for each kind while it is on")
 rule("if !liveKeeper.allowed {" in rows and "openSettingsURLString" in rows and "LiveActivities.Copy.blocked(device: device)" in rows, "iOS's own switch off: a line and a way there")
