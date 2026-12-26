@@ -590,6 +590,28 @@ do {
         let at = coordinator.range(of: place).map { String(coordinator[$0.lowerBound...].prefix(900)) } ?? ""
         check(at.contains("MainWork.began(\"\(what)\")"), "noted as it begins: \(what)")
     }
+    // The main thread waits for no service of macOS's without a bound (the review of 2026-12-21): the lock's queue at an
+    // unlock, the controllers' at Quit, the Mac's sound service at launch, the privacy service at each change of the status.
+    let up = part(lock, from: "    package func lockScreenUpNow() -> Bool {", to: "\n    }\n")
+    check(up.contains("queue.async(") && !up.contains("queue.sync") && up.contains("done.wait(timeout: .now() + Self.upNowWait) == .success") && up.contains("            return false\n")
+          && lock.contains("private static let upNowWait = 0.5\n") && !lock.contains("queue.sync"), "an unlock waits half a second for the lock's queue, and no answer types nothing")
+    let follow = part(coordinator, from: "    private func followUnlock(", to: "\n    }\n")
+    check(follow.contains("let up = await SessionLock.shared.lockScreenUp()") && follow.contains("screenLockedNow: up,") && !follow.contains("lockScreenUpNow()"), "what became of it is asked for without holding the main thread")
+    let pads = part(source("Sources/SillHost/PadHub.swift"), from: "    func quit() {", to: "\n    }\n")
+    check(pads.contains("queue.async {") && !pads.contains("queue.sync") && pads.contains("done.wait(timeout: .now() + 1)"), "Quit waits a second for the controllers")
+    let feed = source("Sources/SillHost/SillMicrophoneFeed.swift")
+    let made = part(feed, from: "    init(queue: DispatchQueue, app: URL?) {", to: "\n    }\n")
+    check(made.contains("state = SillMicrophoneDevice.stateByFiles(app: app)") && !made.contains("SillMicrophoneDevice.read("), "the microphone's feed asks the Mac's sound service nothing as it is made")
+    check(part(feed, from: "    func watch() {", to: "\n    }\n").contains("        reread() "), "its first reading is on its own queue")
+    let files = part(source("Sources/SillHost/SillMicrophoneDevice.swift"), from: "    package static func stateByFiles(", to: "\n    }\n")
+    check(!files.isEmpty && files.contains("feedFound: false") && !files.contains("device(") && !files.contains("AudioObject"), "and what it says until then is the files' alone")
+    let access = source("Sources/SillMenuBar/Permissions.swift")
+    let observed = part(model, from: "    private func observePresentation() {", to: "\n    }\n")
+    let two = part(access, from: "    private func readStatus() {", to: "\n    }\n")
+    check(observed.contains("self?.permissions.refreshStatus()") && !observed.contains("permissions.refresh()"), "a change of the status reads the two permissions it shows")
+    check(two.contains("CGPreflightScreenCaptureAccess()") && two.contains("AXIsProcessTrusted()") && !two.contains("cameraAccess()") && !two.contains("RemovableVolumesAccess")
+          && !two.contains("MacClipboard") && !two.contains("AudioCaptureAccess"), "and no other")
+    check(part(access, from: "    func refresh() {", to: "\n    }\n").contains("        readStatus()\n"), "a whole look reads them too")
     let hooks = source("Sources/SillHost/TestHooks.swift")
     check(hooks.contains("\"SILL_TEST_MAIN_WATCH\", \"SILL_TEST_MAIN_STALL\", \"SILL_TEST_REOPEN\""), "the test's variables are said ignored elsewhere")
     check(source("Sources/SillHost/MainWatch.swift").contains("        if close, !stillClose {\n            close = false\n            schedule()\n        }\n"),

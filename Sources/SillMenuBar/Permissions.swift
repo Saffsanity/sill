@@ -12,8 +12,8 @@ import StreamProtocol
 /// for the SillHost CLI does not carry over.
 ///
 /// Read on demand, never on a background timer: when the menu opens, once a second while the
-/// Permissions pane is on screen, when Sill becomes active, and whenever the host's status changes
-/// (a revoked Screen Recording stops the capture, which shows up here on the next read).
+/// Permissions pane is on screen, and when Sill becomes active; Screen Recording and Accessibility alone whenever the
+/// host's status changes (a revoked Screen Recording stops the capture, which shows up here on the next read).
 @MainActor @Observable
 final class PermissionsModel {
     private(set) var screenRecording = CGPreflightScreenCaptureAccess()
@@ -46,11 +46,24 @@ final class PermissionsModel {
         self.settings = settings
     }
 
-    func refresh() {
-        MainWork.began("a look at Sill's permissions")
+    /// The two permissions the status itself shows (the menu's card and its glyph), after a change of the host's status: once
+    /// a second while a device streams, so the others, each a question to a service of macOS's on the main thread, are not
+    /// asked then but where they are shown (`refresh`).
+    func refreshStatus() {
+        MainWork.began("a look at Sill's two permissions")
+        readStatus()
+    }
+
+    private func readStatus() {
         let sr = CGPreflightScreenCaptureAccess(), ax = AXIsProcessTrusted()
         if sr != screenRecording { screenRecording = sr }
         if ax != accessibility { accessibility = ax }
+        if sr && ax && settings.permissionsOnboardingDismissed { settings.permissionsOnboardingDismissed = false }
+    }
+
+    func refresh() {
+        MainWork.began("a look at Sill's permissions")
+        readStatus()
         let volumes = RemovableVolumesAccess.read()
         if volumes != removableVolumes { removableVolumes = volumes }
         let clipboard = MacClipboard.access()
@@ -59,7 +72,6 @@ final class PermissionsModel {
         if audio != systemAudio { systemAudio = audio }
         let cam = Self.cameraAccess()
         if cam != camera { camera = cam }
-        if sr && ax && settings.permissionsOnboardingDismissed { settings.permissionsOnboardingDismissed = false }
     }
 
     /// Allow… for Screen Recording. The first time, the system's own alert, which offers System

@@ -94,13 +94,17 @@ final class PadHub: @unchecked Sendable {
         }
     }
 
-    /// Sill quits: every controller removed.
+    /// Sill quits: every controller removed. Waits a second at most (as FileHub.quit), so a call of IOKit's that does not
+    /// come back never holds the quit; macOS takes the controllers away with the process all the same.
     func quit() {
-        queue.sync {
+        let done = DispatchSemaphore(value: 0)
+        queue.async { [self] in
             apply(policy.removeAll())
             pads.removeAll()
             timer?.cancel(); timer = nil
+            done.signal()
         }
+        _ = done.wait(timeout: .now() + 1)
     }
 
     // MARK: On `sill.pad`
