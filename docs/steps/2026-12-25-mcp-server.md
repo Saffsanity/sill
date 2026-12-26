@@ -30,7 +30,7 @@ From the specification, where the plan's scratch proof differed: a request witho
 
 Known limit: protocol version 2025-03-26 let several messages share a line; that is refused, as no later version has it.
 
-The gate's first run (2026-12-25, 20:23, ed36888f7): 22 of 24 held, "a lock ends a step under way" and "and holds" did not. Read on
+The gate's first run (2026-12-25, 20:23, ed36888f7): 21 of 23 held, "a lock ends a step under way" and "and holds" did not. Read on
 2026-12-26:
 - The test's own fault: its device spoke no TLS and the door refused it, so no device was ever there, and a test host reads the
   lock's stand-in file once a second only while one is. The gate now connects over TLS, says that a device is there, and wants
