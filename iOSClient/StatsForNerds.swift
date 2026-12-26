@@ -586,7 +586,7 @@ enum StatsForNerds {
     static func routeText(_ route: String, link: String?, mbps: Int?) -> String {
         let speed = mbps.flatMap { $0 > 0 ? ", " + speedText($0) : nil } ?? ""
         switch link {
-        case "cable": return route == "Wired" ? route + speed : route
+        case "cable": return route == String(localized: "Wired") ? route + speed : route
         case "ethernet": return route + " · Mac on Ethernet" + speed
         case "wifi": return route + " · Mac on Wi\u{2011}Fi" + speed
         default: return route

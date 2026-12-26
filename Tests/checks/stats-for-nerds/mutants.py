@@ -156,8 +156,8 @@ MUTANTS = [
     ("N12 none held said", "if e.held > 0 {", "if e.held >= 0 {"),
     ("N13 the minute's repeats never said", "        if let r = f.repeatedMinute { minute.append(\"\\(r) repeated\") }\n", ""),
     # The link and the Mac's frames
-    ("K1 the cable's speed never said", "route == \"Wired\" ? route + speed : route", "route"),
-    ("K2 a cable's speed on Wi-Fi", "route == \"Wired\" ? route + speed : route", "route + speed"),
+    ("K1 the cable's speed never said", "route == String(localized: \"Wired\") ? route + speed : route", "route"),
+    ("K2 a cable's speed on Wi-Fi", "route == String(localized: \"Wired\") ? route + speed : route", "route + speed"),
     ("K3 a gigabit as 1000 megabits", "mbps < 1000 ?", "mbps <= 1000 ?"),
     ("K4 no speed said as 0", "$0 > 0 ? \", \" + speedText($0) : nil", "\", \" + speedText($0)"),
     ("K5 Ethernet's word gone", "route + \" · Mac on Ethernet\" + speed", "route + speed"),

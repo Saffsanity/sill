@@ -99,6 +99,7 @@ MUTANTS = [     # (what is broken, how, a piece of the rule that must fail)
     ("the wire's words localized", text("Sources/StreamProtocol/VirtualDesktopWords.swift", 'testHost = "Not on a test host."', 'testHost = String(localized: "Not on a test host.")'), "over the wire"),
     ("the wire's sentence localized", text("Sources/StreamProtocol/FilePolicy.swift", 'case .dark: return "', 'case .dark: return String(localized: "x") + "'), "over the wire"),
     ("the display's name on the wire localized", text("Sources/StreamProtocol/DesktopDisplays.swift", 'virtualDesktopName = "Virtual Desktop"', 'virtualDesktopName = String(localized: "Virtual Desktop")'), "over the wire"),
+    ("a stored group's name localized", text("iOSClient/ConnectionList.swift", 'presetGroups = ["Home", ', 'presetGroups = [String(localized: "Home"), '), "over the wire"),
     ("a prompt reworded, its translations not", text("iOSClient/Info.plist", "Finds your Mac on the local network.", "Finds your Macs on the local network."), "every permission prompt"),
     ("a new prompt with no entry", text("Packaging/Info.plist", "<key>NSLocalNetworkUsageDescription</key>", "<key>NSMicrophoneUsageDescription</key><string>Sill listens.</string><key>NSLocalNetworkUsageDescription</key>"), "every permission prompt"),
     ("a language the Mac doesn't list", text("Packaging/Info.plist", "<string>ja</string>", ""), "both apps list"),
