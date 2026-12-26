@@ -2184,7 +2184,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
   Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ColorSegments` (Color's control, SDR
   and HDR, HDR in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
-  compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
+  compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; its words can't be
+  selected, which a Form's `LabeledContent` would allow on the Mac; pbxproj AD53/FD53),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
