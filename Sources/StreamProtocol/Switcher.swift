@@ -308,6 +308,13 @@ public struct WindowList: Codable {
     /// is on its screen (LockPolicy.list, as `files`). Set after the initializer, as `keyRepeat`.
     public var gamepads: Int?
 
+    /// Native touch (kind 57, NativeTouch.swift): 0, this host has it but not now, for what streams (its log says why);
+    /// 1, it can make a touchscreen for the display shown, for a device that asks; 2, the touchscreen is there, and that
+    /// device's fingers may go as fingers. A device offers Native Touch in Touch Mode only while its Mac says this at all, and
+    /// uses Direct Touch at anything but 2. Left out by every host before 2026-12-25, by one whose native touch is not turned
+    /// on (NativeTouchPolicy.key), and while the Mac is locked (LockPolicy.list). Set after the initializer, as `keyRepeat`.
+    public var nativeTouch: Int?
+
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
                 hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil,
                 pencil: Int? = nil) {

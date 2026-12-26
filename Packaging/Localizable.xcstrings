@@ -3016,6 +3016,7 @@
         }
       }
     },
+    "Lets apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. It needs Apple’s approval, which comes built into Sill, and Accessibility." : {},
     "Lets apps on this Mac, such as FaceTime and Zoom, use the camera of your iPhone or iPad. macOS asks you to approve it when you turn on Use iPhone and iPad cameras in Streaming." : {},
     "Lets games on this Mac see a controller connected to your iPhone or iPad. It needs Apple’s approval, which comes built into Sill; there is nothing to turn on here." : {},
     "Lets the iPhone and iPad you pair connect to this Mac from other networks: through a VPN such as Tailscale, or through a port you forward on your router. Sill turns away every device you haven’t paired, and encrypts everything the paired ones send and receive." : {
@@ -3158,6 +3159,7 @@
         }
       }
     },
+    "Native Touch" : {},
     "Needed to show your windows on your devices." : {
       "localizations" : {
         "ja" : {
@@ -3199,6 +3201,7 @@
       }
     },
     "Needs a newer Sill for Mac on %@." : {},
+    "Needs a newer macOS" : {},
     "Needs attention" : {
       "localizations" : {
         "ja" : {

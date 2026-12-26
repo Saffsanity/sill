@@ -4369,6 +4369,8 @@
     "In %@" : {
       "extractionState" : "manual"
     },
+    "In Native Touch, %@ decides what a touch does." : {},
+    "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow." : {},
     "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow." : {
       "localizations" : {
         "ja" : {
@@ -4926,6 +4928,8 @@
         }
       }
     },
+    "Native Touch" : {},
+    "Native Touch: apps on %@ feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture." : {},
     "Needs a newer Sill for Mac on %@." : {
       "extractionState" : "manual"
     },

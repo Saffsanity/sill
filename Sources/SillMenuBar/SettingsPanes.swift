@@ -1154,6 +1154,13 @@ private struct PermissionsPane: View {
                 ControllersRow(canMake: PadEntitlement.present()) {
                     if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }
                 }
+                // AGENT-RULES rule 16: Native Touch, while its hidden switch is on (NativeTouchPolicy).
+                if NativeTouchSettings.on {
+                    NativeTouchRow(status: NativeTouchPermission.status(canMake: PadEntitlement.present(), macOSTakesIt: NativeTouchSettings.macOSTakesIt,
+                                                                        accessibility: permissions.accessibility)) {
+                        permissions.openPrivacyPane("Privacy_Accessibility")
+                    }
+                }
                 // AGENT-RULES rule 16: Sill Camera's approval and Sill's camera access (docs/camera-plan.md), as Settings ›
                 // Streaming offers Use iPhone and iPad cameras: every Sill for Mac with it.
                 CameraPermissionRow(title: CameraExtensionPolicy.RowCopy.extensionTitle,
@@ -1274,6 +1281,31 @@ struct ControllersRow: View {
         } label: {
             Text(ControllerPermission.title)
             Text(ControllerPermission.explanation)
+        }
+    }
+}
+
+/// Native Touch's row (Settings › Permissions; AGENT-RULES rule 16) in the form of Game Controllers' (NativeTouchPermission).
+struct NativeTouchRow: View {
+    let status: NativeTouchPermission.Status
+    let open: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                switch status {
+                case .allowed:
+                    Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                case .words(let words):
+                    Text(words)
+                        .foregroundStyle(.secondary)
+                }
+                Button(NativeTouchPermission.openSettings, action: open)
+            }
+        } label: {
+            Text(NativeTouchPermission.title)
+            Text(NativeTouchPermission.explanation)
         }
     }
 }
