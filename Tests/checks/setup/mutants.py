@@ -39,6 +39,7 @@ RULES = [
     ("the buttons scroll with the words", S, "            foot(l)\n        }\n    }\n\n    /// The words as large", "        }\n    }\n\n    /// The words as large"),
     ("one form alone, which scrolls", S, "fitted(l)\n                        if l.picture == nil", "words(l, .full)\n                        if l.picture == nil"),
     ("larger words pressed into the room", S, "        .fixedSize(horizontal: false, vertical: true)\n    }\n\n    @ViewBuilder private func choices(", "    }\n\n    @ViewBuilder private func choices("),
+    ("the mask as narrow as the words", S, "-l.spills", "-60"),
     ("a title broken inside a word", S, "min(width, max(width / 2, least))", "width / 2"),
     ("Send Link beside the largest words", S, "let under = typeSize.isAccessibilitySize", "let under = false"),
     ("the words asked without their room", S, "ProposedViewSize(width: width, height: max(0, room - wordsFrom))", "ProposedViewSize(width: width, height: nil)"),
@@ -163,6 +164,7 @@ CODE = [
     ("every desktop as wide as a Mac's", D, "return a > 1.4 ? CGSize(width: 112, height: 112 / a) :", "return a > 1.4 ? CGSize(width: 112, height: 63) :"),
     ("the laptop's trackpad where a flat one is", D, "device.face.bent ? Face.bend(pad.midX, pad.midY) : CGPoint", "false ? Face.bend(pad.midX, pad.midY) : CGPoint"),
     # Around the camera.
+    ("a large iPad's picture cut at its sides", L, "{ 60 + pictureOver }", "{ 60 }"),
     ("upright the style ends at iOS's pill", D, "freeTo: device == .cover ? face.picture.maxY : nil", "freeTo: nil"),
     ("on its side past the bar", D, "bottom: device == .coverSide ? face.picture.minY : nil", "bottom: nil"),
     ("one way alone", D, "let sideways = shown(.coverSide,", "let sideways = shown(.cover,"),
