@@ -1,0 +1,224 @@
+"""Mutants of the first-time setup. RULES change one file of iOSClient/ as text, and rules.py must refuse it; CODE changes a rule, a
+word or a place, is compiled with the check as one module (../module.py) and must make it fail.
+usage: mutants.py [rules]   with `rules`, the text ones alone (seconds, nothing compiled)"""
+import contextlib, io, os, re, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+import module
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+APP = os.path.join(ROOT, "iOSClient")
+S, W, H = "SetupScreen.swift", "StreamScreen.swift", "HostSettingsPanel.swift"
+RULES = [
+    ("decided after the camera's switch is reset", "SillApp.swift", "        _ = SetupMemory.shared\n", "        StreamClient.resetShareCameraAtLaunch()\n        _ = SetupMemory.shared\n"),
+    ("every default counts, iOS's and the arguments'", S, "defaults.persistentDomain(forName:)", "{ _ in defaults.dictionaryRepresentation() }"),
+    ("shown on a Mac", S, "onMac: ProcessInfo.processInfo.isiOSAppOnMac", "onMac: false"),
+    ("a setting of an existing person's written", S, "        shows = launch.shows\n", "        shows = launch.shows\n        defaults.set(\"direct\", forKey: TouchMode.defaultsKey)\n"),
+    ("over every harness photo", S, "SetupHarness.asked != nil && !harness", "true"),
+    ("iOS asks at the launch as before", "StreamClient.swift", "guard !browsing, !SetupMemory.shared.holdsSearch else", "guard !browsing else"),
+    ("the search never starts", "ContentView.swift", "if !holds { client.startBrowsing() }", "if holds { client.startBrowsing() }"),
+    ("Not Now on Welcome leaves it held", S, "        startSearch()\n        shows = false\n", "        shows = false\n"),
+    ("over a stream", "ContentView.swift", "            if client.connected {\n                StreamScreen(client: client)\n            } else if setup.shows {", "            if setup.shows {"),
+    ("a link waits behind it", "ContentView.swift", "            setup.end()\n            client.handleOpenURL($0)", "            client.handleOpenURL($0)"),
+    ("iOS asks after the page has gone", S, "            SetupMemory.shared.startSearch()\n            Task", "            Task"),
+    ("the camera's page on every iPhone", S, "var offersAroundCamera: Bool { hinge != .unknown }", "var offersAroundCamera: Bool { true }"),
+    ("Settings asks another question", H, "    @ViewBuilder private var cameraCorner: some View {\n        if duoEnvironment.hinge != .unknown {", "    @ViewBuilder private var cameraCorner: some View {\n        if duoEnvironment.hinge == .closed {"),
+    ("the icon's page where iOS cannot change it", S, "icon: AppIconPicker.offered", "icon: true"),
+    ("Touch Mode in another place", S, "forKey: TouchMode.defaultsKey)\n        case .keyboard", "forKey: \"Sill.touch\")\n        case .keyboard"),
+    ("the Mac not told of the keyboard's switch", S, "            client.updateTextFocusAsk()     // run again", "            // run again"),
+    ("the desktop picked not kept", S, "            defaults.set(own, forKey: SetupPolicy.desktopKey)\n", ""),
+    ("the Mac's main screen first all the same", S, "            if own || defaults.bool(forKey: SetupPolicy.desktopKey) { client.setStartsOnVirtualDesktop(own) }\n", ""),
+    ("Mute behind the client's back", S, "client.setSoundMuted(on)", "defaults.set(on, forKey: StreamClient.soundMutedKey)"),
+    ("the harness stores", S, "        if SetupHarness.mock { return }\n", ""),
+    ("Not Now stores", S, "        follow(run.declined(in: pages))", "        if let write = run.write { store(write) }\n        follow(run.declined(in: pages))"),
+    ("the icon changes at a tap", S, "        iconFailed = false\n        turn += 1\n", "        iconFailed = false\n        change(to: run.picks.icon)\n        turn += 1\n"),
+    ("a style drawn anew for the setup", "CameraCornerView.swift", "                percentText(percent)\n", ""),
+    ("the setup's battery its own ring", "SetupCameraPicture.swift", "            CameraCornerPicture(style: style, place: shown.place, battery: battery, moves: moves)\n", "            Circle().stroke(Color(hex: 0x30D158, opacity: 1), lineWidth: 4)\n"),
+    ("the tiles an illustration", S, "CameraCornerPreview(style: style, battery: SetupHarness.battery)", "Circle().stroke(.white)"),
+    ("an iPhone in every hand", S, "case .find: return .find(device)", "case .find: return .find(.island)"),
+    ("an iPad always upright", S, "pad: pad, padSideways: padSideways(size))", "pad: pad)"),
+    ("the buttons scroll with the words", S, "            foot(l)\n        }\n    }\n\n    /// The words as large", "        }\n    }\n\n    /// The words as large"),
+    ("one form alone, which scrolls", S, "fitted(l)\n                        if l.picture == nil", "words(l, .full)\n                        if l.picture == nil"),
+    ("larger words pressed into the room", S, "        .fixedSize(horizontal: false, vertical: true)\n    }\n\n    @ViewBuilder private func choices(", "    }\n\n    @ViewBuilder private func choices("),
+    ("the mask as narrow as the words", S, "-l.spills", "-60"),
+    ("a title broken inside a word", S, "min(width, max(width / 2, least))", "width / 2"),
+    ("Send Link beside the largest words", S, "let under = typeSize.isAccessibilitySize", "let under = false"),
+    ("the words asked without their room", S, "ProposedViewSize(width: width, height: max(0, room - wordsFrom))", "ProposedViewSize(width: width, height: nil)"),
+    ("a picture without end", "SetupPicture.swift", "Float(max(1, times))", ".infinity"),
+    ("moving under Reduce Motion", S, "{ !reduceMotion && !lowPower }", "{ !lowPower }"),
+    ("the row left out of Settings", H, "                tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)\n", ""),
+    ("the stream takes its touches", W, " && !settingsOpen && !setupAgain)", " && !settingsOpen)"),
+    ("keys go to the Mac under it", W, "client.inputPaused = on || tourCard != nil", "client.inputPaused = tourCard != nil"),
+    ("its buttons ten points lower over the stream", W, "setupLayer(bottomInset: insets.bottom)", "setupLayer(bottomInset: 0)"),
+    ("what it is told of the home bar unused", S, "bottom: max(e.bottom, bottomInset), trailing", "bottom: e.bottom, trailing"),
+    ("it ends on the stream", W, "        showSetup(false)\n        openSettings(at: .tour)", "        showSetup(false)"),
+]
+P, C, L, D = "iOSClient/SetupPolicy.swift", "iOSClient/SetupCopy.swift", "iOSClient/SetupLayout.swift", "iOSClient/SetupDevice.swift"
+CODE = [
+    # Who sees it.
+    ("everybody is new", P, "keys.contains { $0.hasPrefix(prefix) } ?", "false ?"),
+    ("nobody is", P, "keys.contains { $0.hasPrefix(prefix) } ?", "true ?"),
+    ("iOS's keys count", P, "$0.hasPrefix(prefix)", "!$0.isEmpty"),
+    ("a saved Mac does not", P, "        if savedMac { return Launch(shows: false, write: version) }\n", ""),
+    ("left by quitting, gone for good", P, "if stored != nil { return Launch(shows: true, write: nil) }", "if stored != nil { return Launch(shows: false, write: version) }"),
+    ("owed is not kept", P, "Launch(shows: true, write: owed)", "Launch(shows: true, write: nil)"),
+    ("passed is not kept", P, "? Launch(shows: false, write: version) :", "? Launch(shows: false, write: nil) :"),
+    ("shown again when done", P, "if let stored, stored > owed {", "if let stored, stored > version {"),
+    ("shown on a Mac", P, "        if onMac { return Launch(shows: false, write: nil) }\n", ""),
+    ("another key", P, 'static let key = "Sill.setup"', 'static let key = "setup.done"'),
+    # The pages.
+    ("Welcome in a run from Settings", P, "case .welcome, .find: return !again", "case .welcome: return true\n            case .find: return !again"),
+    ("Find your Mac in a run from Settings", P, "case .welcome, .find: return !again", "case .find: return true\n            case .welcome: return !again"),
+    ("the camera's page everywhere", P, "case .camera: return camera", "case .camera: return true"),
+    ("the icon's page everywhere", P, "case .icon: return icon", "case .icon: return true"),
+    ("another order", P, "case welcome, touch, keyboard, sound, desktop, icon, camera, find", "case welcome, keyboard, touch, sound, desktop, icon, camera, find"),
+    ("the Desktop page last of the choices", P, "sound, desktop, icon, camera, find", "sound, icon, camera, desktop, find"),
+    ("the Desktop page before any Mac takes it", P, "static let desktopOffered = false", "static let desktopOffered = true"),
+    ("the Desktop page in a run from Settings", P, "case .desktop: return desktop && !again", "case .desktop: return desktop"),
+    ("the Mac's screens at the start", P, "ownDesktop = desktop ?? true", "ownDesktop = desktop ?? false"),
+    ("Continue keeps no desktop", P, "case .desktop: return .desktop(own: picks.ownDesktop)", "case .desktop: return nil"),
+    ("the desktop the wrong way round", P, ".desktop(own: picks.ownDesktop)", ".desktop(own: !picks.ownDesktop)"),
+    ("Not Now keeps the desktop picked", P, "        case .desktop: ownDesktop = other.ownDesktop\n", "        case .desktop: break\n"),
+    ("a page that went is the first again", P, "return all[..<at].last { pages.contains($0) } ?? pages.first ?? page", "return pages.first ?? page"),
+    ("a page that stays moves", P, "        if pages.contains(page) { return page }\n", ""),
+    # Where each starts.
+    ("a new person starts in Trackpad", P, "var touch = TouchMode.direct", "var touch = TouchMode.trackpad"),
+    ("Native Touch chosen shows as Direct Touch", P, "touch.flatMap(TouchMode.init(rawValue:)) ?? TouchMode.stored(touch, mac: mac)", "TouchMode.stored(touch, mac: mac)"),
+    ("nothing chosen is always Direct Touch", P, "?? TouchMode.stored(touch, mac: mac)", "?? .direct"),
+    ("the keyboard's switch not read", P, "        keyboardByItself = keyboard == nil && !again || TextFieldKeyboard.on(stored: keyboard)\n", ""),
+    ("When I Ask selected at the start", P, "keyboardByItself = keyboard == nil && !again || TextFieldKeyboard.on(stored: keyboard)", "keyboardByItself = TextFieldKeyboard.on(stored: keyboard)"),
+    ("Settings' run starts on By Itself too", P, "keyboard == nil && !again ||", "keyboard == nil ||"),
+    ("a confirmed When I Ask forgotten", P, "keyboard == nil && !again ||", "!again ||"),
+    ("Mute not read", P, "        self.muted = muted\n", ""),
+    ("the icon not read", P, "        icon = AppIconChoice.current(alternateIconName: iconName)\n", ""),
+    ("the style not read", P, "        self.camera = CameraCorner.stored(camera)\n", ""),
+    # The buttons.
+    ("Continue stores nothing on the touch page", P, "case .welcome, .find: return nil\n        case .touch: return .touch(picks.touch)", "case .welcome, .find, .touch: return nil"),
+    ("Continue stores the keyboard's the wrong way", P, "return .keyboard(picks.keyboardByItself)", "return .keyboard(!picks.keyboardByItself)"),
+    ("Continue mutes what plays", P, "return .mute(picks.muted)", "return .mute(!picks.muted)"),
+    ("Continue does not keep", P, "        kept.take(page, from: picks)\n", ""),
+    ("Not Now keeps the pick", P, "        picks.take(page, from: kept)\n", ""),
+    ("Not Now takes them all back", P, "        picks.take(page, from: kept)\n", "        picks = kept\n"),
+    ("Continue keeps them all", P, "        kept.take(page, from: picks)\n", "        kept = picks\n"),
+    ("Not Now on Welcome goes on", P, "        if page == .welcome { return .over(done: false) }\n", ""),
+    ("no search at the end", P, "        if page == .find { return .search }\n", ""),
+    ("Not Now at the end is done", P, "after(in: pages) ?? .over(done: false)", "after(in: pages) ?? .over(done: true)"),
+    ("Done is not done", P, "after(in: pages) ?? .over(done: true)", "after(in: pages) ?? .over(done: false)"),
+    ("Back two pages", P, "return pages[at - 1]", "return pages[max(0, at - 2)]"),
+    ("Back on the first", P, "at > 0 else { return nil }", "at >= 0 else { return nil }\n        if at == 0 { return page }"),
+    ("a page left out", P, "return .page(pages[at + 1])", "return .page(pages[min(at + 2, pages.count - 1)])"),
+    # The words.
+    ("Recommended on Native Touch", C, 'Where your Mac offers it.", badge: .experimental', 'Where your Mac offers it.", badge: .recommended'),
+    ("no word of where it is offered", C, 'nativeTouch + " Where your Mac offers it."', "nativeTouch"),
+    ("Native Touch's sentence not as Noah wrote it", C, "Apple’s limited touchscreen APIs", "Apple’s touchscreen APIs"),
+    ("Native Touch first", C, "[.direct, .native, .trackpad]", "[.native, .direct, .trackpad]"),
+    ("this iPhone on an iPad", C, "You hear what you stream on this \\(device).", "You hear what you stream on this iPhone."),
+    ("iOS asks on an iPad", C, 'device == "iPad" ? "iPadOS" : "iOS"', '"iOS"'),
+    ("Continue on the last page from Settings", C, 'return again && last ? "Done" : "Continue"', 'return "Continue"'),
+    ("Done on every page from Settings", C, "return again && last ?", "return again ?"),
+    ("Mute turned round", C, "        muted\n            ? Choice", "        !muted\n            ? Choice"),
+    ("no author", C, 'icon.credit.map { " · \\($0)" }', 'icon.credit.map { _ in "" }'),
+    ("the desktop by its other name", C, '"A Virtual Desktop"', '"A Virtual Display"'),
+    ("the Mac's screens without Just", C, "Just Your Mac’s Screens", "Your Mac’s Screens"),
+    ("the original changes too", C, "icon == .standard ?", "false ?"),
+    ("the badge not spoken", C, "[name, badge?.rawValue].compactMap { $0 }", "[name]"),
+    ("the battery moves", C, "It never moves.", "It moves."),
+    ("the picture not said", C, "switch picks.touch {\n            case .direct: return", "switch TouchMode.native {\n            case .direct: return"),
+    # The places.
+    ("the open Duo's picture over its fold", L, "width: middle - 26 - left", "width: middle - left"),
+    ("the open Duo's words over its fold", L, "column = CGRect(x: middle + 30,", "column = CGRect(x: middle + 10,"),
+    ("the laptop pose's words over its fold", L, "y: middle + 28, width: w - 2 * left", "y: middle + 8, width: w - 2 * left"),
+    ("the laptop pose's picture over its fold", L, "height: middle - 24 - y - 56", "height: middle - y - 56"),
+    ("the fold taken for the middle of the screen's height", L, "fold.map(\\.midX) ?? w / 2", "fold.map(\\.midY) ?? w / 2"),
+    ("the marks under the camera", L, "width: w - 28 - column84, height", "width: w - 28, height"),
+    ("the picture under the camera", L, "pictureTrailing = atLeading ? 0 : 74", "pictureTrailing = 0"),
+    ("the words under the camera", L, "wordsFrom = max(0, Self.pillEnd + 6 - column.minY)", "wordsFrom = 0"),
+    ("the camera at one side alone", L, "let atLeading = cover && safe.leading > safe.trailing", "let atLeading = false"),
+    ("the closed Duo as any phone", L, "case .closedUpright: kind = .cover", "case .closedUpright: kind = .phone"),
+    ("an iPhone on its side upright", L, "h < Self.low ? .side : .book", ".book"),
+    ("an iPad as a phone", L, "w < Self.narrow ? .phone : .tall", ".phone"),
+    ("under the status bar", L, "let y = max(cover ? 20 : 12, safe.top)", "let y: CGFloat = cover ? 20 : 12"),
+    ("under an iPhone's island on its side", L, "right = max(60, safe.trailing + 8)", "right: CGFloat = 40"),
+    ("Not Now under the button on a short screen", L, "beside = short || kind == .tall || kind == .side", "beside = kind == .tall || kind == .side"),
+    ("a picture however small", L, "return left >= leastPicture ? left : 0", "return max(0, left)"),
+    ("the words' room taken twice", L, "        let left = room - words\n", "        let left = room - 2 * words\n"),
+    ("six icons on a narrow page", L, " && column.width >= 320 ? 6 : 4", " ? 6 : 4"),
+    ("four on a wide low one", L, "? 6 : 4 }", "? 4 : 4 }"),
+    ("sentences on a low screen", L, "var sentences: Bool { kind != .side }", "var sentences: Bool { true }"),
+    ("the picture keeps its half over longer words", L, "        let y = max(0, room - words), picture = y - splitGap / 2\n", "        let y = split, picture = split - splitGap\n"),
+    ("short words at the foot", L, "if words <= room - split { return (max(0, split - splitGap), split + (room - split - words) / 2) }", ""),
+    ("the laptop pose's words over its fold when longer", L, "if pose == .laptop {", "if false {"),
+    ("the Duo open upright halved for good", L, "if pose == .laptop {", "if true {"),
+    ("the buttons lower than the mockup's over the home bar", L, "max(14, safe.bottom - 4)", "max(14, safe.bottom - 14)"),
+    ("the names alone and nothing said of the picked one", L, "var note: Bool { self != .least }", "var note: Bool { sentences }"),
+    ("larger text loses its sentences", L, "static let scrolls: [Fit] = [.full, .snug]", "static let scrolls: [Fit] = [.full, .snug, .brief]"),
+    ("the sentence lost with the cards'", C, 'whole ? sentence + " " + note : note', "note"),
+    ("the lower button past the bottom", L, "stacked ? buttonHeight + 44 : buttonHeight", "buttonHeight"),
+    ("a picture smaller than a thumb", L, "leastPicture: CGFloat = 64", "leastPicture: CGFloat = 40"),
+    # The device in the hand.
+    ("an iPad is an iPhone", D, "if isPad { return padSideways ? .padSide : .pad }", ""),
+    ("an iPad's window says how it is held", D, "return padSideways ? .padSide : .pad", "return size.width > size.height ? .padSide : .pad"),
+    ("the closed Duo drawn open", D, "case .closedUpright: return .cover", "case .closedUpright: return .openUpright"),
+    ("the laptop drawn flat", D, "case .laptop: return .laptop\n", "case .laptop: return .openUpright\n"),
+    ("a notch for an island", D, "islandFrom: CGFloat = 55", "islandFrom: CGFloat = 65"),
+    ("an island for a notch", D, "islandFrom: CGFloat = 55", "islandFrom: CGFloat = 45"),
+    ("on its side its camera not looked for", D, "sideways ? max(safe.leading, safe.trailing) : safe.top", "safe.top"),
+    ("a button over the next", D, "Span(x: a + CGFloat($0) * (w + gap), width: w)", "Span(x: a + CGFloat($0) * w, width: w)"),
+    ("the device over the Mac", D, "wide > 1.2 ? 176 :", "wide > 1.2 ? 230 :"),
+    ("off Welcome's edge", D, "x: 352 - (s.width", "x: 380 - (s.width"),
+    ("every desktop as wide as a Mac's", D, "return a > 1.4 ? CGSize(width: 112, height: 112 / a) :", "return a > 1.4 ? CGSize(width: 112, height: 63) :"),
+    ("the laptop's trackpad where a flat one is", D, "device.face.bent ? Face.bend(pad.midX, pad.midY) : CGPoint", "false ? Face.bend(pad.midX, pad.midY) : CGPoint"),
+    # Around the camera.
+    ("a large iPad's picture cut at its sides", L, "{ 60 + pictureOver }", "{ 60 }"),
+    ("upright the style ends at iOS's pill", D, "freeTo: device == .cover ? face.picture.maxY : nil", "freeTo: nil"),
+    ("on its side past the bar", D, "bottom: device == .coverSide ? face.picture.minY : nil", "bottom: nil"),
+    ("one way alone", D, "let sideways = shown(.coverSide,", "let sideways = shown(.cover,"),
+    ("the camera behind the phone in front", D, "shown(.cover, CGPoint(x: 143, y: 6))", "shown(.cover, CGPoint(x: 60, y: 60))"),
+    ("the closer view no larger", D, "closerScale: 1, from: .zero", "closerScale: 0.4, from: .zero"),
+    ("the mark beside its place", D, "y: sideways.at.y + from.y * sideways.scale,", "y: sideways.at.y + from.y * sideways.scale - 20,"),
+]
+
+
+def rules():
+    caught = 0
+    with tempfile.TemporaryDirectory() as t:
+        for name in os.listdir(APP):
+            if name.endswith(".swift"):
+                os.symlink(os.path.join(APP, name), os.path.join(t, name))
+        for name, file, old, new in RULES:
+            text = open(os.path.join(APP, file), encoding="utf-8").read()
+            if old not in text:
+                print(f"NOT APPLIED {name}: pattern not found in {file}")
+                continue
+            path = os.path.join(t, file)
+            os.remove(path)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text.replace(old, new, 1))
+            r = subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True, text=True)
+            os.remove(path)
+            os.symlink(os.path.join(APP, file), path)
+            failed = [l[5:] for l in r.stdout.splitlines() if l.startswith("FAIL")]
+            hit = r.returncode == 1 and bool(failed)
+            caught += hit
+            print(f"{'caught' if hit else 'MISSED'} {name}{': ' + failed[0][:140] if failed else ''}", flush=True)
+    print(f"text: {caught} of {len(RULES)}")
+    return caught
+
+
+def code():
+    """module.mutate, its count added to the text ones' (one last line for run_mutants)."""
+    class Tee(io.StringIO):
+        def write(self, s):
+            if "mutants caught" not in s: sys.__stdout__.write(s); sys.__stdout__.flush()
+            return super().write(s)
+    out = Tee()
+    with contextlib.redirect_stdout(out):
+        module.mutate("setup", CODE, ROOT)
+    return int(re.search(r"(\d+) of \d+ mutants caught", out.getvalue()).group(1))
+
+
+text_only = sys.argv[1:] == ["rules"]
+caught, all_of_them = rules(), len(RULES)
+if not text_only:
+    caught, all_of_them = caught + code(), all_of_them + len(CODE)
+print(f"\n{caught} of {all_of_them} mutants caught")
+sys.exit(0 if caught == all_of_them else 1)

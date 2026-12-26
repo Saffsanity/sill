@@ -679,7 +679,10 @@ off unless turned on) with the three switches under it; then a Keys group: Arrow
 iPhone (below; off unless turned on), Hold to Lock Modifiers (below; off unless
 turned on) and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
 unless turned off). None of them is ever sent to the Mac, and last come Take
-the Tour and What's New.
+the Tour, What's New and Set Up Sill Again.
+
+A Debug build on a device or simulator that never had Sill opens with the first-time setup
+(docs/first-run-setup-plan.md), as a Release build does; with any `-Sill…` launch argument it does not.
 
 On the iPhone Duo (docs/iphone-duo-plan.md) the layout follows the hinge,
 which iOS 27.1 reports with the fold's place. Open, Sill is on the inner

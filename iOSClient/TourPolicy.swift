@@ -222,6 +222,9 @@ struct TourFeatures: Equatable {
     /// whose own card the picture's step then shows; nil where it is not offered (the iPad app on a Mac). Direct
     /// Touch unless chosen.
     var trackpadMode: Bool? = false
+    /// Native Touch acts here (TouchMode.native chosen, and the Mac can): the fingers are touches on the Mac, so the picture's step
+    /// has a card of its own.
+    var nativeTouch = false
     /// This device's Hold to Lock Modifiers (ModifierLock, #268): off unless turned on.
     var holdToLock = false
     /// Settings offers the App Icon group here (AppIconChoice.offered).
@@ -623,6 +626,8 @@ enum TourPolicy {
 
     /// The picture's card in Trackpad mode (TouchMode.trackpad).
     static let trackpadCardTitle = "The Picture Is a Trackpad"
+    /// Native Touch's (TourFeatures.nativeTouch).
+    static let nativeCardTitle = "The Picture Is a Touchscreen"
 
     /// The title as VoiceOver reads it: its place in the run, when the run has more than one card.
     static func spokenTitle(_ copy: TourCopy, index: Int, count: Int) -> String {
@@ -667,6 +672,19 @@ enum TourPolicy {
                         row("hand.draw", [strong("Touch and hold"), plain(", "), strong("then drag"), plain(", to move a window or select text.")])]
             if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" still clicks and drags where it touches.")])) }
             return TourCopy(title: trackpadCardTitle, subtitle: touch.subtitle, rows: rows, hint: touch.hint)
+        case .touch where features.nativeTouch:
+            // Native Touch (TouchMode.native; the setup of 2026-12-26 offers it before any tour): the apps on the Mac get the fingers
+            // and decide what they do, so the card promises no click, scroll or right-click; a pinch is the app's and zooms no picture;
+            // and the way out for an app that doesn't act on touches. The Pencil is the mouse it always is.
+            var direct = features
+            direct.nativeTouch = false
+            let touch = copy(.touch, layout, mac: mac, device: device, voiceOver: voiceOver, firstOfRun: firstOfRun,
+                             keysOnItsSide: keysOnItsSide, thumbnails: thumbnails, features: direct)
+            var rows = [row("hand.tap", [strong("Tap"), plain(" and "), strong("drag"), plain(" as on a touchscreen: the app decides what they do.")]),
+                        row("plus.magnifyingglass", [strong("Pinch"), plain(" goes to the app and doesn’t zoom the picture.")]),
+                        row("gearshape", [plain("Some apps don’t act on touches. For those, choose "), strong(TouchMode.direct.title), plain(" in Settings.")])]
+            if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" works as a mouse.")])) }
+            return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: rows, hint: touch.hint)
         case .touch:
             // The hold's row follows this device's Hold, Then Drag (TouchHold, PR #292): on, the default since
             // Noah's 2026-11-20, the drag after the scroll; off, the drag's row is the scroll's alone.

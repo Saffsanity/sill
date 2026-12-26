@@ -7,6 +7,8 @@ struct ContentView: View {
     /// Tells the host what this device sees, once a second while connected. Also covers the DEBUG
     /// harness's `-SillLive 1` session, which runs on this same client.
     @StateObject private var statsReporter = ClientStatsReporter()
+    /// The first-time setup, on a new person's device alone (SetupPolicy).
+    @ObservedObject private var setup = SetupMemory.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -46,11 +48,14 @@ struct ContentView: View {
             Color.black.ignoresSafeArea()
             if client.connected {
                 StreamScreen(client: client)
+            } else if setup.shows {
+                SetupScreen(client: client, again: false) { _ in withAnimation(.easeOut(duration: 0.5)) { setup.end() } }
+                    .transition(.opacity.lettingGo)
             } else {
                 ConnectScreen(client: client)
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(SetupLook.follows && setup.shows ? nil : .dark)
         // Tells MacMenuHub which window shows this session: the iPad's menu bar shows its menus while
         // it is the app's one window.
         .background(WindowSessionObserver(client: client))
@@ -58,15 +63,20 @@ struct ContentView: View {
             #if DEBUG
             SecondWindow.openFromLaunchArgument()   // -SillSecondWindow 1
             #endif
-            client.startBrowsing()
+            client.startBrowsing()               // with the setup on screen: once it lets it (SetupMemory.holdsSearch)
             client.startRemote()                 // saved Macs without a key are cleared; DEBUG pairing arguments
             #if DEBUG
             client.connectFromLaunchArgument()   // -SillConnect host:port, for the off-Bonjour test hosts
             Self.orientFromLaunchArgument()      // -SillOrientation landscape|portrait
             #endif
         }
-        // sill://pair from the Camera, Messages or `xcrun simctl openurl`: a confirmation first.
-        .onOpenURL { client.handleOpenURL($0) }
+        .onChange(of: setup.holdsSearch) { _, holds in if !holds { client.startBrowsing() } }
+        // sill://pair from the Camera, Messages or `xcrun simctl openurl`: a confirmation first. The setup on screen gives way
+        // to whatever came, as Not Now would.
+        .onOpenURL {
+            setup.end()
+            client.handleOpenURL($0)
+        }
     }
 
     #if DEBUG
@@ -1100,6 +1110,12 @@ struct LayoutHarness: View {
                 } else {
                     ConnectScreen(client: live)
                 }
+            }
+        } else if SetupHarness.asked != nil, !SetupHarness.overStream {
+            // `-SillSetup <page>[:<choice>]`: the first-time setup (SetupHarness has its other arguments).
+            ZStack {
+                Color.black
+                SetupScreen(client: mock, again: SetupHarness.again) { _ in }
             }
         } else if let c = spec.connectCase {
             let options = MockCatalog.connectScreenOptions(c)

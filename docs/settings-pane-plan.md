@@ -217,6 +217,7 @@ app's own, then "settings looks good go for it".
   | Look | App Icon; the Duo's Around the Camera and Hinge Down When Sideways (2026-12-22); Hide Aa When It Can’t Be Used (2026-12-23) |
   | About and Help | Take the Tour and What's New, Sponsors and Contributors |
 
+- **Set Up Sill Again** (2026-12-26, docs/first-run-setup-plan.md) is the third button of the tour's group on About and Help.
 - **Order on a page** (as told to Noah): the page's main switch or mode first; a row that depends on another right under
   it, as today; otherwise today's order; where a page has the Mac's rows (they apply to every device) and this
   device's, the Mac's first, "This iPad" ("This iPhone") over this device's. Stats for Nerds is last on Picture and

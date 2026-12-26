@@ -177,6 +177,12 @@ Sill has layouts of its own.
   with its screen as your last session with it ended. The picture stays on
   your device until you remove it or forget the Mac. The button beside
   "Connect to a Mac" lists them instead, and Sill remembers which you chose.
+- **The first time you open Sill** on an iPhone or iPad, a few pages ask how
+  you want to touch your Mac, when the keyboard comes up, whether its sound
+  plays on your device and which icon Sill has; on an iPhone Duo, also what is
+  drawn around the camera. Not Now on any of them leaves it as it is. If you
+  already use Sill, nothing asks and nothing changes; Set Up Sill Again, in
+  Settings › About and Help, asks again.
 - **A short tour** shows Sill's controls the first time your device shows a
   Mac's picture, one part of the screen at a time; after an update, What's New
   shows once what it adds and where to turn it on. Take the Tour and What's New,

@@ -134,7 +134,7 @@ enum SettingsMenus {
         /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Hide Aa When It Can’t
         /// Be Used (AaButton; Noah, 2026-12-23), every device's.
         case appIcon, cameraCorner, hingeDown, hideAa
-        // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
+        // About and Help: Take the Tour, What's New and Set Up Sill Again, then Sponsors and Contributors.
         case tour, thanks
         // Connection Test's own pages (`Deep`).
         case testTop, testParts, testMore, figuresFirst, figuresRest
@@ -232,6 +232,8 @@ enum SettingsMenus {
         var macKeyCommands = false
         /// Touch Mode (not on a Mac).
         var touchMode = true
+        /// Set Up Sill Again, in the tour's group (not on a Mac that runs the iPad app, which has no first-time setup).
+        var setup = false
         var clipboard = false
         var sendFiles = false
         var getFiles = false
@@ -408,6 +410,7 @@ enum SettingsMenus {
         case .about:
             add("the tour")
             add("What’s New")
+            add("setup", h.setup)
             add("Sponsors and Contributors")
         }
         return items
@@ -469,7 +472,7 @@ enum SettingsMenus {
         case "awayrate": return .highFrameRateAway
         case "smoothing": return .smoothing
         case "evenmotion": return .evenMotion
-        case "tour": return .tour
+        case "tour", "setup": return .tour          // Set Up Sill Again is in the tour's group
         case "stats": return .statsForNerds
         default: return nil
         }
@@ -480,7 +483,7 @@ enum SettingsMenus {
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys",
                              "camera", "cameracorner", "hinge", "aa", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
-                             "stats"]
+                             "setup", "stats"]
 
     /// DEBUG `-SillSettingsPage <page>` (a Page's raw value): Settings opens on that page, for a harness photo; else the
     /// page of `-SillSettingsScroll`'s row; else the first screen, as Settings always opens.

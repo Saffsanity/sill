@@ -1,0 +1,14 @@
+# Compiled as one module by ../module.py with main.swift, each file's `import StreamProtocol` dropped: the first-time setup's
+# rules, words and places, and the settings it sets, each with its own key, default and names.
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+iOSClient/SetupPolicy.swift
+iOSClient/SetupCopy.swift
+iOSClient/SetupLayout.swift
+iOSClient/SetupDevice.swift
+iOSClient/PointerPresence.swift
+iOSClient/TextFieldKeyboard.swift
+iOSClient/AppIconChoice.swift
+iOSClient/CameraCorner.swift
+iOSClient/DuoPosture.swift
+iOSClient/SillLinks.swift
