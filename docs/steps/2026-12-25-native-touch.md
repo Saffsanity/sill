@@ -41,6 +41,8 @@ it takes touches, which it never does: his first try in Sill, 2026-12-25, was tu
 - **A first touch on a window that is covered or away only brings it forward**, since a touch lands on whatever is in front.
 - **The same device as the controllers'** (IOHIDUserDevice), and the test app was moved to it, so its trials hold for Sill.
 
+- **(Changed again the same night: the pointer goes to the last lift by a WARP, at once, no input event posted; the
+  posted move took the click away even 0.3 s after the lift. Unproven until Noah tries it.)**
 - **The pointer follows the finger, 0.3 s after its last lift** (the first build also moved it at the landing and at
   the lift itself, and an app that is not made for touches, which gets its click from macOS, could no longer be clicked:
   Noah, the same evening, in the Claude app), as a plain move with no button (the same day,

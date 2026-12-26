@@ -9297,23 +9297,22 @@ package final class StreamCoordinator {
         nativeTouch.took(fingers, from: id, in: nativeTouchRect() ?? .null)
     }
 
-    /// The Mac's pointer goes where the last finger lifted, as a plain move (kind 8's, no button): a touchscreen's touches
-    /// leave the pointer where it was, and an app that reads the pointer once the touch is over finds it on whatever display
-    /// it was left on. Noah, 2026-12-25, in a card game on the Virtual Desktop with the pointer on the screen to its right:
-    /// "pick up a card and decide not to use it, the arrow goes to the right side."
+    /// The Mac's pointer goes where the last finger lifted: a touchscreen's touches leave the pointer where it was, and an app
+    /// that reads the pointer once the touch is over finds it on whatever display it was left on. Noah, 2026-12-25, in a card
+    /// game on the Virtual Desktop with the pointer on the screen to its right: "pick up a card and decide not to use it, the
+    /// arrow goes to the right side."
     ///
-    /// Only after the touch, `NativeTouchPolicy.pointerAfterLift` later, and not if a finger has landed again meanwhile: an
-    /// app that is not made for touches gets its click from macOS, which makes one of a tap, and a pointer that moves while
-    /// the finger is down, or as it lifts, takes that click away. The first build moved it at the landing and at the lift,
-    /// and nothing in such an app could be clicked (the same evening: "Can't click anything inside of Claude").
+    /// By a WARP, which is no input event. An app that is not made for touches gets its click from macOS, which makes one of
+    /// a tap; a pointer MOVE posted by Sill took that click away, at the landing, at the lift, and still 0.3 s after the lift
+    /// (the same evening, three builds: "Can't click anything inside of Claude", "Like scrolling works in Claude but I cant
+    /// click on anything like the send icon", "Same with Chrome tabs"). Never a test host's pointer, nor while locked or off
+    /// console (the console's pointer, as for the Desktop's own warp).
     private func pointerFollowsFinger(x: Double, y: Double, from id: ObjectIdentifier) {
         nativeLift += 1
-        let lift = nativeLift
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(NativeTouchPolicy.pointerAfterLift * 1_000_000_000))
-            guard let self, self.nativeLift == lift, self.touching[id] == nil, let rect = self.nativeTouchRect(), !rect.isNull else { return }
-            self.deliver(.pointer(.move, x: x, y: y), in: rect, from: id)
-        }
+        guard !synthetic, !lockReading.locked, let rect = nativeTouchRect(), !rect.isNull, rect.width > 0, rect.height > 0 else { return }
+        let to = CGPoint(x: rect.minX + CGFloat(InputLanding.unit(x)) * rect.width, y: rect.minY + CGFloat(InputLanding.unit(y)) * rect.height)
+        pointer.sillMoved()
+        CGWarpMouseCursorPosition(to)
     }
 
     private func pushFilesContext() {
