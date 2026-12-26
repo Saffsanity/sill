@@ -225,6 +225,8 @@ struct SetupCamera: Equatable {
         var at: CGPoint
         var scale: CGFloat
         var place: CameraCorner.Placement
+        /// Where it ends on the picture: the rest is behind the other one. Nil: whole.
+        var foot: CGFloat? = nil
         var size: CGSize { device.face.screen }
     }
 
@@ -254,11 +256,26 @@ struct SetupCamera: Equatable {
         return SetupCamera(upright: upright, sideways: sideways, closer: CGRect(x: 2, y: 6, width: 128, height: 116), closerScale: 1, from: .zero)
     }()
 
-    /// The picture for `device`: the Duo's closed cover in any pose of it. Nil: this page is not shown there.
+    /// An iPhone with a Dynamic Island, one of 62 points of safe area (CameraIsland.standIn, an iPhone 17's): upright the style is the band
+    /// round the island down to the picture's top, on its side the strip beside the controls.
+    static let island: SetupCamera? = {
+        func shown(_ device: SetupDevice, edge: CameraIsland.Edge, _ at: CGPoint, _ scale: CGFloat, foot: CGFloat?) -> Shown? {
+            let face = device.face
+            return CameraCorner.placement(island: CameraIsland.standIn(inset: 62, edge: edge, size: face.screen), screen: face.screen, safe: 62, foot: 21,
+                                          pictureTop: edge == .top ? face.picture.minY : nil, fullScreen: false)
+                .map { Shown(device: device, at: at, scale: scale, place: $0, foot: foot) }
+        }
+        guard let upright = shown(.island, edge: .top, CGPoint(x: 134, y: 6), 0.55, foot: 240),
+              let sideways = shown(.islandSide, edge: .leading, CGPoint(x: 4, y: 184), 0.4027, foot: nil) else { return nil }
+        return SetupCamera(upright: upright, sideways: sideways, closer: CGRect(x: 2, y: 6, width: 118, height: 158), closerScale: 0.7, from: CGPoint(x: 0, y: 88))
+    }()
+
+    /// The picture for `device`: the Duo's closed cover in any pose of it, an iPhone with an island. Nil: this page is not shown there.
     static func of(_ device: SetupDevice) -> SetupCamera? {
         switch device {
         case .cover, .coverSide, .open, .openUpright, .laptop: return duo
-        case .island, .notch, .home, .islandSide, .notchSide, .homeSide, .pad, .padSide: return nil
+        case .island, .islandSide: return island
+        case .notch, .home, .notchSide, .homeSide, .pad, .padSide: return nil
         }
     }
 }

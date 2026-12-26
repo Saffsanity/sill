@@ -1,0 +1,49 @@
+# The style around the camera on an iPhone with a Dynamic Island (CameraIsland, docs/steps/2026-12-26-camera-island.md), on the
+# agents' iPhone (iPhone 17), iOS 27.3. up- and side-: the fake screen with the island drawn in (MockHardware). real-: the
+# simulator's own screen, where the island is what iOS reports; each one's console says it (`island: …`, NAME.log).
+#   Scripts/harness-photos.sh Scripts/harness-photos/camera-island-iphone.cases --device iphone --sheet
+# Every style upright and sideways; the start (nothing chosen: the Mac Battery; Dots with a Mac that has none).
+up-start              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop
+up-start-nobattery    -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillMockBattery none
+up-none               -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner none
+up-ripples            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner ripples
+up-dots               -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots
+up-sunrays            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner sunRays
+up-macbattery         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner macBattery
+side-start            -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop
+side-start-nobattery  -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillMockBattery none
+side-none             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner none
+side-ripples          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner ripples
+side-dots             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots
+side-sunrays          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner sunRays
+side-macbattery       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner macBattery
+side-charging         -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner macBattery -SillMockBattery 100,charging
+side-right-dots       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots -SillIsland trailing
+side-name             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner macBattery -SillCornerName 1
+up-59-ripples         -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner ripples
+side-59-battery       -SillLayout 852x393 -SillSafeArea 0,59,21,59 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner macBattery
+# An app's thing on the island: the style where it was, covered. No island (a notch): nothing.
+up-busy-ripples       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner ripples -SillIsland busy
+side-busy-battery     -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner macBattery -SillIsland busy
+up-noisland           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots -SillIsland none
+side-noisland         -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots -SillIsland none
+# Full Screen: nothing. Settings' group, its footnote, and Look without an island.
+up-full               -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots -SillFullScreen 1
+side-full             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots -SillFullScreen 1
+up-settings-look      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillSettings 1 -SillSettingsPage look -SillSettingsScroll cameracorner
+side-settings-look    -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillSettings 1 -SillSettingsPage look -SillSettingsScroll cameracorner
+up-settings-noisland  -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillIsland none -SillSettings 1 -SillSettingsPage look
+# The real screen, iOS's clock and signs beside it, and turned both ways; Settings' group there.
+real-up-ripples       -SillLayout device -SillPictureFill desktop -SillCameraCorner ripples --log
+real-up-dots          -SillLayout device -SillPictureFill desktop -SillCameraCorner dots --log
+real-up-sunrays       -SillLayout device -SillPictureFill desktop -SillCameraCorner sunRays --log
+real-up-macbattery    -SillLayout device -SillPictureFill desktop -SillCameraCorner macBattery --log
+real-left-battery     -SillLayout device -SillPictureFill desktop -SillCameraCorner macBattery -SillTurnAt 1 -SillTurnTo left --log --wait=7
+real-right-dots       -SillLayout device -SillPictureFill desktop -SillCameraCorner dots -SillTurnAt 1 --log --wait=7
+real-settings-look    -SillLayout device -SillSettings 1 -SillSettingsPage look -SillSettingsScroll cameracorner --log
+# What a style costs the app itself (its animations are the render server's): none, still, moving.
+cpu-none              -SillLayout device -SillPictureFill desktop -SillCameraCorner none --cpu=10
+cpu-macbattery        -SillLayout device -SillPictureFill desktop -SillCameraCorner macBattery --cpu=10
+cpu-dots              -SillLayout device -SillPictureFill desktop -SillCameraCorner dots --cpu=10
+cpu-ripples           -SillLayout device -SillPictureFill desktop -SillCameraCorner ripples --cpu=10
+cpu-sunrays           -SillLayout device -SillPictureFill desktop -SillCameraCorner sunRays --cpu=10

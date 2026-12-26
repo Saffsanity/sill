@@ -79,10 +79,9 @@ of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, s
 
 ## What it meets
 
-- #719 (the style round a Dynamic Island): the camera's page must then ask `CameraCorner.offers`; `DuoEnvironment.offersAroundCamera` is the
-  one line (`CameraCorner.offers(duo: hinge != .unknown, island: island)`), and `Tests/checks/setup` fails until the two ask the same.
-  With the iPhone on its side SetupScreen's `CameraCornerLayer` also wants `safe:`, the safe area on the island's side. Its start (Mac
-  Battery) is taken from `CameraCorner.defaultStyle`.
+- #719 (the style round a Dynamic Island): joined here (branch `first-run-island`). The camera's page asks `CameraCorner.offers`, as Settings
+  does; an iPhone with an island is drawn upright and on its side as the Duo is (`SetupCamera.island`, with an iPhone 17's island), its
+  own island has the picked style too, and the page starts on the Mac Battery (`CameraCorner.defaultStyle`).
 - #720 (Direct Touch for whoever never chose): nothing to change; the page starts on what `TouchMode.stored` says.
 - The languages (#701, #709, #711): SetupCopy's sentences need their entries. The Settings drafts (#680, #681): the words "Set Up Sill
   Again" belong in the search's words for the tour's row.

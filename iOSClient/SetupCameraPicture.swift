@@ -48,7 +48,7 @@ struct SetupCameraPicture: View {
         .background(.black)
     }
 
-    /// The whole device at its scale.
+    /// The whole device at its scale, down to its foot.
     private func phone(_ shown: SetupCamera.Shown) -> some View {
         let w = shown.size.width * shown.scale, h = shown.size.height * shown.scale, r = shown.device.face.corner * shown.scale
         return screen(shown)
@@ -58,6 +58,8 @@ struct SetupCameraPicture: View {
             .padding(3.5)
             .background(RoundedRectangle(cornerRadius: r + 3.5, style: .continuous).fill(.black))
             .overlay(RoundedRectangle(cornerRadius: r + 3.5, style: .continuous).strokeBorder(Color(hex: 0x5A5F6B), lineWidth: 1.4))
+            .frame(width: w + 7, height: shown.foot.map { $0 - shown.at.y + 3.5 } ?? h + 7, alignment: .top)
+            .clipped()
             .offset(x: shown.at.x - 3.5, y: shown.at.y - 3.5)
     }
 

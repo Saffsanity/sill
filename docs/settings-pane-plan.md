@@ -214,7 +214,7 @@ app's own, then "settings looks good go for it".
   | Files and Photos | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder |
   | Recording | Start Recording and Record Sound |
   | Connection and Security | Direct Wireless Connection, "SillHost keeps these until it quits.", Away from home and pairing; This iPad: Name, Stay Connected in the Background, Unlock |
-  | Look | App Icon; the Duo's Around the Camera and Hinge Down When Sideways (2026-12-22); Hide Aa When It Can’t Be Used (2026-12-23) |
+  | Look | App Icon; Around the Camera on the Duo and on an iPhone with a Dynamic Island (2026-12-26); the Duo's Hinge Down When Sideways (2026-12-22); Hide Aa When It Can’t Be Used (2026-12-23) |
   | About and Help | Take the Tour and What's New, Sponsors and Contributors |
 
 - **Set Up Sill Again** (2026-12-26, docs/first-run-setup-plan.md) is the third button of the tour's group on About and Help.
