@@ -1076,6 +1076,23 @@ last drew itself. The toolbar's window is no thumbnail: "Catalog: leaving out
 Google Chrome's window 8173, untitled, 1512×158 at 1512,0: the toolbar of its
 window in full screen, not a window." `SillHost --print-windows` prints what the
 list makes of this Mac's windows and Spaces, read only and without titles.
+
+Full Screen among a held thumbnail's lights is on the display the device is
+shown (`FullScreenWhere`; Noah, 2026-12-24). macOS makes a window full screen
+on the display it is on, so while the Desktop shows (a screen's stop or the
+Virtual Desktop), a window on another display is moved there first, as picking
+it there moves it, and then made full screen; the Desktop streams on: "Full
+screen: Mail's window, moved from (40,60,1300×800) to the Virtual Desktop for
+iPad mini, is in full screen there." On the Virtual Desktop it goes back where
+it was as that goes. One that does not go into full screen within 3 s (a sheet
+up), or whose app has none, goes back where it was: "Full screen: Pages's window
+stays where it was, not in full screen on DELL U2723QE for iPad mini (it did not
+go into full screen)." and "Window 93 fullScreen: refused". On that display
+already, in full screen already (Exit Full Screen), or while one window streams
+by itself, the light is the window's own, where it is.
+`Scripts/desktop-check/fullscreen.py OUT` runs it on a test host with
+`SILL_TEST_VD_APPS`; `Tests/checks/full-screen-where` checks its rules.
+
 ## A sleeping display
 
 While the Mac's display is asleep (the Mac idle, or locked) macOS draws nothing
