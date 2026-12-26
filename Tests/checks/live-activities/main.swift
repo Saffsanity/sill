@@ -140,6 +140,12 @@ do {
     check("iOS refused it: not asked at every look", b.look(now(.heard, .front, 1)) == .none && !b.goesOn(1))
     check("asked again once Sill was away and is back", b.look(now(.none, .away, 2)) == .none && b.look(now(.heard, .front, 3)) != .none)
 }
+do {        // the app on the Mac listens all the while: only the return to Sill asks again
+    var b = L.Board()
+    _ = b.look(now(.heard))
+    b.refused()
+    check("asked again on the return, though the microphone never stopped being wanted", b.look(now(.heard, .away, 2)) == .none && b.look(now(.heard, .front, 3)) != .none)
+}
 do {
     var b = L.Board()
     _ = b.look(now(.heard))

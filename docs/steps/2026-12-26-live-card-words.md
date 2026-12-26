@@ -12,3 +12,8 @@ plain English literals, so no catalog could change them and both cards said Engl
 - Left as they are: "42%", and the units KB, MB, GB, which Sill's own file card writes the same in every language.
 
 Not seen: a card in another language, on a device or in a photo.
+
+Verified on 2026-12-26: `live-activities` 445 cases and 45 rules; its mutants all caught, one of them new to be: "never asked again" had
+survived on `live-activities` itself (its case let the microphone rest in between, which forgets a refusal by another line); a case with the
+microphone wanted all the while catches it. `quick-widget`, `quick-open`, `mac-kind` and `repo-rules` pass. With the languages, in a scratch
+merge of the test tree, `Scripts/sync-strings.sh` type-checks both apps and leaves the catalogs as they are.
