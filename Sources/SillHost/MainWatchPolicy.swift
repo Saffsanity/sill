@@ -110,6 +110,8 @@ enum MainWatchPolicy {
         }
         private(set) var inside: [Crumb] = []
         private(set) var last: Crumb?
+        /// When it last left a call that macOS may answer with a question.
+        private(set) var askedUntil: Double?
 
         init() { inside.reserveCapacity(8) }
 
@@ -122,7 +124,7 @@ enum MainWatchPolicy {
             inside.append(c)
             last = c
         }
-        mutating func leave() { if !inside.isEmpty { inside.removeLast() } }
+        mutating func leave(at now: Double) { if inside.popLast()?.mayAsk == true { askedUntil = now } }
 
         /// It is in a call that macOS may answer with a question on this Mac's screen.
         var mayAsk: Bool { inside.contains { $0.mayAsk } }
