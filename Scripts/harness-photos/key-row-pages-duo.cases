@@ -14,7 +14,7 @@ cover-1               -SillLayout 466x678 -SillHinge closed --pose=closed-uprigh
 cover-2               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 2
 cover-3               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 3
 cover-4               -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 4
-# An iPhone 17 Pro: Arrow Keys alone (seven, then three), and both switches (four pages).
+# An iPhone 17 Pro: Arrow Keys alone (six, then the arrows: key-row-arrows-duo.cases), and both switches (four pages).
 phone-arrows-1        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1
 phone-arrows-2        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1 -SillKeyScroll 2
 phone-both-2          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 2

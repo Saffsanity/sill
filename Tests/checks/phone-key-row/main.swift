@@ -10,8 +10,11 @@
 //      PhonePortraitLayout's own row 3 and gap: the row filled by whole caps exactly, each at least 44 pt wide (or the six of
 //      the row with the switches off, where they are narrower), as many as fit so (maximal); each named iPhone's numbers, the
 //      Duo's cover's among them, and the 44 pt bound itself;
-//   K4 where it rests (Noah, 2026-12-25): whole pages of N caps, cap 0, N, 2N, … at the leading edge and nothing else; every cap
-//      on one page alone; the last page may hold fewer, its room empty; no cap is ever cut there;
+//   K4 where it rests (Noah, 2026-12-25): whole pages of N caps, cap 0, N, 2N, … at the leading edge and nothing else, but for the
+//      arrows (K14); every cap on one page alone; the last page may hold fewer, its room empty; no cap is ever cut there;
+//   K14 the four arrows together (Noah, the same day), at every width of a phone's row and of the halves': on one page always; the
+//      page they left filled by the caps that stayed, and no other cap another width; no page more than without the rule; a page a
+//      dot; no other group kept together; without the arrows in the row, nothing else than before;
 //   K5 how a slide ends: on a page whatever its speed, one page a slide, a flick always, a slower one from a third of the way;
 //   K6 the fade and the dots: nothing fades at a rest, all of an edge's cap 12 pt off it; the lit dot is the page the row is on, or
 //      is going to; the page kept through another width or other caps; right to left;
@@ -106,6 +109,18 @@ func size(_ g: R.Group) -> Int {
     }
 }
 
+/// The pages written out cap by cap, `whole` a page: a page is turned when it is full, and, `kept`, before the first arrow where
+/// the four would not all find room on it.
+func paged(_ whole: Int, _ groups: [R.Group], kept: Bool = true) -> [[Int]] {
+    var pages: [[Int]] = [[]], cap = 0
+    for g in groups { for i in 0..<size(g) {
+        let room = whole - pages[pages.count - 1].count
+        if room == 0 || kept && g == .arrows && i == 0 && room < 4 { pages.append([]) }
+        pages[pages.count - 1].append(cap)
+        cap += 1
+    } }
+    return pages
+}
 /// The row's numbers written out apart from the rule: the most whole caps that leave each at least 44 pt, found by trying, six
 /// at the least and every cap at the most.
 func model(row: CGFloat, gap: CGFloat, groups: [R.Group]) -> (whole: Int, cap: CGFloat, stops: [Int]) {
@@ -115,18 +130,46 @@ func model(row: CGFloat, gap: CGFloat, groups: [R.Group]) -> (whole: Int, cap: C
     var whole = min(6, count)
     // A hundredth of a point's grace over the whole row.
     while whole < count, (44 - width(whole + 1)) * CGFloat(whole + 1) <= 0.01 { whole += 1 }
-    var stops: [Int] = [], first = 0
-    repeat { stops.append(first); first += whole } while first < count
-    return (whole, max(0, width(whole)), stops)
+    return (whole, max(0, width(whole)), paged(whole, groups).map { $0[0] })
 }
 
-/// Every cap, laid from the strip's own numbers, slid to `scrolled`: the ones not whole in view and not wholly out of it.
+/// Every cap, laid one after the other `gap` apart as the view lays them (its own width each), slid to `scrolled`: the ones not
+/// whole in view and not wholly out of it.
 func cut(_ s: Strip, _ scrolled: CGFloat) -> [Int] {
-    (0..<s.count).filter { i in
-        let from = CGFloat(i) * (s.capWidth + s.gap) - scrolled, to = from + s.capWidth
-        return !(from >= -0.001 && to <= s.rowWidth + 0.001) && !(to <= 0.001 || from >= s.rowWidth - 0.001)
+    var from = -scrolled
+    return (0..<s.count).filter { i in
+        let at = from, to = at + s.width(at: i)
+        from = to + s.gap
+        return !(at >= -0.001 && to <= s.rowWidth + 0.001) && !(to <= 0.001 || at >= s.rowWidth - 0.001)
     }
 }
+/// The caps on each page, from where each begins.
+func pages(_ s: Strip) -> [Range<Int>] { s.stops.indices.map { s.stops[$0]..<($0 + 1 < s.stops.count ? s.stops[$0 + 1] : s.count) } }
+/// What holds of the arrows in any row (K14); `at` says which.
+func together(_ s: Strip, _ at: String) {
+    let on = pages(s), before = paged(s.whole, s.groups, kept: false)
+    if on.flatMap({ Array($0) }) != Array(0..<s.count) || on.contains(where: \.isEmpty) { violated("a cap not on one page alone", "\(on) \(at)") }
+    if on.contains(where: { $0.count > s.whole }) { violated("a page with too many caps", "\(on) \(at)") }
+    if on.count != before.count { violated("another number of pages", "\(on.count), \(before.count) without the rule \(at)") }
+    if s.rests.count != on.count || s.firsts.count != on.count { violated("not a dot a page", at) }
+    if (0..<s.count).contains(where: { !on[s.page(at: $0)].contains($0) }) { violated("a cap said to be on another page", at) }
+    let caps = s.caps, arrows = caps.indices.filter { if case .arrow = caps[$0] { return true } else { return false } }
+    guard let first = arrows.first else {
+        if on.map({ Array($0) }) != before { violated("without the arrows, other pages than before", "\(on) \(at)") }
+        if (0..<s.count).contains(where: { s.width($0) != s.capWidth }) { violated("without the arrows, another width than before", at) }
+        return
+    }
+    if Set(arrows.map { s.page(at: $0) }).count != 1 { violated("the arrows on two pages", "\(on) \(at)") }
+    for (i, page) in on.enumerated() {
+        let left = page.upperBound == first && page.count < s.whole, n = CGFloat(page.count)
+        if i < on.count - 1, page.count < s.whole, !left { violated("a short page the arrows did not leave", "\(on) \(at)") }
+        for cap in page where abs(s.width(cap) - (left ? (s.rowWidth - (n - 1) * s.gap) / n : s.capWidth)) > 1e-9 {
+            violated("a cap's width on a page", "cap \(cap), \(s.width(cap)) \(at)")
+        }
+        if i < on.count - 1, abs(page.reduce(0) { $0 + s.width($1) } + (n - 1) * s.gap - s.rowWidth) > 1e-6 { violated("a page not filled", at) }
+    }
+}
+extension Strip { func width(_ cap: Int) -> CGFloat { width(at: cap) } }
 
 var widths = 0, narrowest: CGFloat = .infinity, wholes: Set<Int> = []
 var sw: CGFloat = 300
@@ -146,12 +189,16 @@ while sw < 600 {
         if abs(CGFloat(s.whole) * s.capWidth + CGFloat(s.whole - 1) * gap - row) > 1e-9 { violated("the row not filled by whole caps", at) }
         if s.whole == 6, abs(s.capWidth - layout.caps[0].width) > 1e-9 { violated("six caps not as wide as with the switches off", at) }
         for rest in s.rests where !cut(s, rest).isEmpty { violated("a cap cut at rest", "caps \(cut(s, rest)) at \(rest) \(at)") }
-        if !(0..<s.count).allSatisfy({ i in s.stops.filter { $0 <= i && i < $0 + s.whole }.count == 1 }) { violated("a cap not on one page alone", at) }
+        together(s, at)
+        // Arrow Keys alone, or with F1 to F12: the first page is the six of the row with both switches off, where the arrows left it.
+        if groups.starts(with: [.modifiers, .arrows]), s.whole < 10, zip(0..<6, layout.caps).contains(where: { abs(s.width(at: $0) - $1.width) > 1e-9 }) {
+            violated("the first page not the six of the switches off", at)
+        }
         if abs((s.rests.last ?? 0) - s.maxScroll) > 1e-6 { violated("the last rest is not the row's end", "\(s.rests) of \(s.maxScroll) \(at)") }
     }
     sw += 0.5
 }
-settle("K3, K4 \(widths) rows from 300 to 599.5 pt: whole caps alone at every rest, the narrowest \(String(format: "%.2f", Double(narrowest))) pt from 336 pt on, \(wholes.sorted()) whole",
+settle("K3, K4, K14 \(widths) rows from 300 to 599.5 pt: whole caps alone at every rest, the narrowest \(String(format: "%.2f", Double(narrowest))) pt from 336 pt on, \(wholes.sorted()) whole",
        also: narrowest >= 44 && wholes == [6, 7, 8, 9, 10, 11])
 
 // Named screens, upright (row 3 is 28 pt narrower than the stream screen; the Duo's cover's reaches into the camera's column).
@@ -185,17 +232,63 @@ eq(stops(347, [.modifiers, .functions]), [0, 6, 12], "K4 six a page: esc to shif
 eq(stops(347, [.modifiers, .arrows]), [0, 6], "K4 six a page: esc to shift, then the arrows")
 eq(stops(347, [.modifiers, .arrows, .functions]), [0, 6, 12, 18], "K4 six a page, both: twenty-two caps, four pages")
 eq(stops(374, [.modifiers, .functions]), [0, 7, 14], "K4 seven a page: esc to F1, F2 to F8, F9 to F12")
-eq(stops(374, [.modifiers, .arrows, .functions]), [0, 7, 14, 21], "K4 seven a page, both")
+eq(stops(374, [.modifiers, .arrows, .functions]), [0, 6, 13, 20], "K4 seven a page, both: the arrows whole, so six on the first")
 eq(stops(438, [.modifiers, .functions]), [0, 8, 16], "K4 the Duo's cover, eight a page")
-eq(stops(438, [.modifiers, .arrows]), [0, 8], "K4 the Duo's cover: esc to ↓, then ↑ and →")
-eq(stops(438, [.modifiers, .arrows, .functions]), [0, 8, 16], "K4 the Duo's cover, both")
+eq(stops(438, [.modifiers, .arrows]), [0, 6], "K4 the Duo's cover: esc to shift, then the arrows")
+eq(stops(438, [.modifiers, .arrows, .functions]), [0, 6, 14], "K4 the Duo's cover, both: the arrows and F1 to F4 on the second")
 eq(stops(520, [.modifiers, .arrows]), [0], "K4 a row that holds all ten: one page, nothing to slide")
 let duo = Strip(rowWidth: 438, gap: gap, groups: [.modifiers, .arrows, .functions])
-near(duo.rests[1], 8 * (duo.capWidth + gap), "K4 the ninth cap at the leading edge")
+near(duo.rests[1], 6 * (duo.width(at: 0) + gap), "K4 the seventh cap, ←, at the leading edge")
 near(duo.rests[1], 438 + gap, "K4 which is a whole row and a gap on", within: 1e-9)
 near(duo.content, 3 * 438 + 2 * gap, "K4 the content: three rows and the gaps between them, the last one's empty room with it")
 near(duo.maxScroll, duo.rests[2], "K4 and it slides to its last page, no further")
-eq(duo.firsts, [.named(0), .arrow(2), .function(6)], "K4 each page's first cap: esc, ↑, F7")
+eq(duo.firsts, [.named(0), .arrow(0), .function(4)], "K4 each page's first cap: esc, ←, F5")
+
+// MARK: K14 the arrows together
+
+/// A row's pages by their caps' names, and the widths on each: Noah's mockup of 2026-12-25 ("I like your picks").
+func drawn(_ s: Strip) -> [String] {
+    let names = ["esc", "tab", "ctrl", "opt", "cmd", "shift"], arrows = ["←", "↓", "↑", "→"]
+    return pages(s).map { page in
+        page.map { i -> String in
+            switch s.caps[i] {
+            case .named(let k): return names[k]
+            case .toggle(let t): return R.Copy.word(t)
+            case .arrow(let k): return arrows[k]
+            case .keyboard: return "Keyboard"
+            case .spotlight: return "Spotlight"
+            case .function(let k): return "F\(k + 1)"
+            }
+        }.joined(separator: " ") + String(format: ": %.1f", Double(s.width(at: page.lowerBound)))
+    }
+}
+func phone(_ row: CGFloat, _ toggles: [R.Toggle] = [], arrows: Bool = true, f: Bool) -> [String] {
+    drawn(Strip(rowWidth: row, gap: gap, groups: R.groups(toggles: toggles, arrowKeys: arrows, functionKeys: f)))
+}
+eq(phone(374, f: false), ["esc tab ctrl opt cmd shift: 55.7", "← ↓ ↑ →: 46.6"], "K14 an iPhone 17 Pro, Arrow Keys")
+eq(phone(374, f: true), ["esc tab ctrl opt cmd shift: 55.7", "← ↓ ↑ → F1 F2 F3: 46.6", "F4 F5 F6 F7 F8 F9 F10: 46.6", "F11 F12: 46.6"], "K14 and Function Keys")
+eq(phone(374, three, f: true), ["esc tab ctrl opt cmd shift Mic: 46.6", "Camera Flip ← ↓ ↑ → F1: 46.6", "F2 F3 F4 F5 F6 F7 F8: 46.6", "F9 F10 F11 F12: 46.6"],
+   "K14 with everything on the arrows were together: as before")
+eq(phone(438, f: false), ["esc tab ctrl opt cmd shift: 66.3", "← ↓ ↑ →: 47.8"], "K14 the Duo's cover, Arrow Keys")
+eq(phone(438, f: true), ["esc tab ctrl opt cmd shift: 66.3", "← ↓ ↑ → F1 F2 F3 F4: 47.8", "F5 F6 F7 F8 F9 F10 F11 F12: 47.8"], "K14 and Function Keys: three pages, as before")
+eq(phone(438, three, f: true), ["esc tab ctrl opt cmd shift Mic Camera: 47.8", "Flip ← ↓ ↑ → F1 F2 F3: 47.8", "F4 F5 F6 F7 F8 F9 F10 F11: 47.8", "F12: 47.8"],
+   "K14 with everything on as before: Mic and Camera on the first page, Flip on the next, F12 alone on the last")
+eq(phone(438, [.microphone], f: false), ["esc tab ctrl opt cmd shift Mic: 55.7", "← ↓ ↑ →: 47.8"], "K14 with Mic alone: Mic stays on the first page")
+eq(phone(347, three, f: true), ["esc tab ctrl opt cmd shift: 51.2", "Mic Camera Flip: 110.3", "← ↓ ↑ → F1 F2: 51.2", "F3 F4 F5 F6 F7 F8: 51.2", "F9 F10 F11 F12: 51.2"],
+   "K14 an SE or a mini with everything on: the page they leave is the second, and that one is filled")
+eq(phone(438, three, arrows: false, f: true), ["esc tab ctrl opt cmd shift Mic Camera: 47.8", "Flip F1 F2 F3 F4 F5 F6 F7: 47.8", "F8 F9 F10 F11 F12: 47.8"],
+   "K14 Arrow Keys off: the pages as they were")
+func beside(_ row: CGFloat, spotlight: Bool, _ functions: Bool) -> [String] {
+    drawn(R.Pinned(rowWidth: row, gap: gap, groups: R.halves(toggles: three, spotlight: spotlight, functionKeys: functions)).strip)
+}
+eq(beside(641, spotlight: true, true).map { String($0.split(separator: ":")[0]) },
+   ["esc tab ctrl opt cmd shift Mic Camera Flip ← ↓ ↑ →", "Spotlight F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12"], "K14 the Duo's inner display as before")
+eq(beside(716, spotlight: true, true).count, 2, "K14 an iPad mini's two pages as before")
+eq(beside(572, spotlight: true, true).map { String($0.split(separator: ":")[0]) },
+   ["esc tab ctrl opt cmd shift Mic Camera Flip", "← ↓ ↑ → Spotlight F1 F2 F3 F4 F5 F6 F7", "F8 F9 F10 F11 F12"], "K14 an iPad window 600 pt wide: together too")
+// A page too short for the four runs on through them, and ends.
+eq(Strip(rowWidth: 148, gap: gap, groups: [.modifiers, .arrows], least: 1, most: 3).stops, [0, 3, 6, 9], "K14 three caps a page: no page without an end")
+eq(Strip(rowWidth: 200, gap: gap, groups: [.modifiers, .arrows, .functions], least: 1, most: 4).stops, [0, 4, 6, 10, 14, 18], "K14 four a page: the arrows a page of their own")
 
 // MARK: K5 how a slide ends
 
@@ -283,7 +376,7 @@ paging.lifted(from: rests[2], to: rests[2] - 900, rests: rests)
 eq(paging.page, 1, "K6 and a flick back from there: the page before that one")
 // The page with the cap that was first on screen, after a turn, a fold, another width, a switch in Settings.
 let cover = Strip(rowWidth: 438, gap: gap, groups: R.groups(toggles: R.Toggle.allCases, arrowKeys: true, functionKeys: true))
-func kept(_ key: R.Cap, _ s: Strip) -> [R.Cap] { let p = s.stops[s.page(keeping: key)]; return Array(s.caps[p..<min(s.count, p + s.whole)]) }
+func kept(_ key: R.Cap, _ s: Strip) -> [R.Cap] { Array(s.caps[pages(s)[s.page(keeping: key)]]) }
 eq(cover.stops, [0, 8, 16, 24], "K6 the cover with everything on: four pages of eight, F12 alone on the last")
 eq(his.page(keeping: cover.firsts[2]), 1, "K6 F4 first on the cover: F1 to F12's page on the inner display")
 eq(cover.page(keeping: .spotlight), 1, "K6 Spotlight first there, which the cover has not: the page with the next cap, F1")
@@ -302,7 +395,7 @@ for groups in combos + shared { for a: CGFloat in [292, 347, 374, 402, 438, 520]
     }
     for cap in was.caps {
         let i = was.caps.firstIndex(of: cap)!
-        if was.stops[was.page(at: i)] > i || i >= was.stops[was.page(at: i)] + was.whole { violated("a cap on another page", "\(cap)") }
+        if !pages(was)[was.page(at: i)].contains(i) { violated("a cap on another page", "\(cap)") }
     }
 } } }
 settle("K6 every page kept from any width to any other, and back again")
@@ -330,15 +423,14 @@ func voiceOver(_ s: Strip, _ detail: String) {
         defer { first += n }
         for (i, stop) in s.stops.enumerated() {
             guard let reach = s.reach(group, from: i) else { violated("a group nowhere", "\(group) \(detail)"); continue }
-            let inView = (first..<first + n).filter { stop <= $0 && $0 < stop + s.whole }
+            let here = pages(s)[i], inView = (first..<first + n).filter(here.contains)
             let offered = s.offered(page: i).contains(group)
-            let want = group == .functions ? stop + s.whole <= first : inView.count < n
+            let want = group == .functions ? here.upperBound <= first : inView.count < n
             if offered != want { violated("an action too many or too few", "\(group) at \(stop): \(offered) \(detail)") }
             guard s.stops.indices.contains(reach.page) else { violated("the action takes the row where it never rests", "\(group): \(reach) \(detail)"); continue }
-            let there = s.stops[reach.page]
-            if !(there <= reach.cap && reach.cap < there + s.whole) { violated("VoiceOver on a cap out of view", "\(group): \(reach) \(detail)") }
+            if !pages(s)[reach.page].contains(reach.cap) { violated("VoiceOver on a cap out of view", "\(group): \(reach) \(detail)") }
             if offered, reach.page == i { violated("an action that goes nowhere", "\(group) at \(stop) \(detail)") }
-            let rest = inView.first == first ? (first..<first + n).first { $0 >= stop + s.whole } ?? first : first
+            let rest = inView.first == first ? (first..<first + n).first { $0 >= here.upperBound } ?? first : first
             if reach.cap != rest { violated("VoiceOver on another cap", "\(group) at \(stop): \(reach), want \(rest) \(detail)") }
         }
     }
@@ -353,10 +445,12 @@ for groups in combos + shared {
     }
 }
 settle("K7 each group's action takes the row to a page with more of that group, and VoiceOver to its first cap there")
-eq(duo.offered(page: 0), [.arrows, .functions], "K7 at the start of the cover's row: the arrows (two are out of view) and the function keys")
-eq(duo.offered(page: 1), [.modifiers, .arrows], "K7 on the page with ↑, → and F1: the modifiers and the arrows")
-eq(duo.offered(page: 2), [.modifiers, .arrows], "K7 at the last F keys: the same")
-eq([duo.reach(.arrows, from: 0)!.cap, duo.reach(.arrows, from: 1)!.cap, duo.reach(.functions, from: 0)!.cap], [8, 6, 10], "K7 to ↑, back to ←, to F1")
+eq(duo.offered(page: 0), [.arrows, .functions], "K7 at the start of the cover's row: the arrows and the function keys")
+eq(duo.offered(page: 1), [.modifiers], "K7 on the page with the arrows and F1: the modifiers alone")
+eq(duo.offered(page: 2), [.modifiers, .arrows], "K7 at the last F keys: the modifiers and the arrows")
+eq([duo.reach(.arrows, from: 0)!.cap, duo.reach(.arrows, from: 1)!.cap, duo.reach(.functions, from: 0)!.cap], [6, 6, 10], "K7 to ←, there still, to F1")
+eq([cover.offered(page: 0), cover.offered(page: 1)], [[.toggles(three), .arrows, .functions], [.modifiers, .toggles(three)]], "K7 the toggles, cut after Camera: from either page")
+eq([cover.reach(.toggles(three), from: 0)!.cap, cover.reach(.toggles(three), from: 1)!.cap], [8, 6], "K7 to Flip, back to Mic")
 eq(Strip(rowWidth: 520, gap: gap, groups: [.modifiers]).offered(page: 0), [], "K7 the six alone: nowhere else to go")
 
 // MARK: K11 Mic and Camera
@@ -432,7 +526,7 @@ for (row, toggles, spotlight, f) in [(CGFloat(641), three, true, true), (641, [R
 settle("K11 the dots are right of the sliding line's middle, by half of Keyboard and its gap")
 let line = pinned(641, three, spotlight: true, true)
 near((line.rowWidth / 2).truncatingRemainder(dividingBy: line.capWidth + line.gap), line.capWidth / 2, "K11 the line's own middle is a cap's (Mic's), where the dots stood")
-eq(pinned(572, three, spotlight: true, false).stops, [0, 12], "K11 an iPad window's narrowest: twelve, then → and Spotlight")
+eq(pinned(572, three, spotlight: true, false).stops, [0, 9], "K11 an iPad window's narrowest, twelve a page: the arrows and Spotlight on the second")
 eq(pinned(641, three, spotlight: true, false).stops, [0, 13], "K11 the inner display without F1 to F12: Spotlight alone on the second page")
 var halvesRows = 0
 for w in stride(from: 600.0 - 28, through: 1_400, by: 0.5) { for t in [[.microphone], [.camera, .flip], three] as [[R.Toggle]] { for spotlight in [false, true] { for f in [false, true] {
@@ -453,11 +547,12 @@ for w in stride(from: 600.0 - 28, through: 1_400, by: 0.5) { for t in [[.microph
     if abs(s.rowWidth + s.gap + s.capWidth - CGFloat(w)) > 1e-6 { violated("Keyboard not as wide as the rest", at) }
     for rest in s.rests where !cut(s, rest).isEmpty { violated("a cap cut at rest", at) }
     if s.stops != s.stops.sorted() || Set(s.stops).count != s.stops.count { violated("the stops out of order", "\(s.stops) \(at)") }
-    if s.stops != Array(stride(from: 0, to: s.count, by: want)) { violated("not whole pages", "\(s.stops) \(at)") }
+    if s.stops != paged(want, s.groups).map({ $0[0] }) { violated("not whole pages", "\(s.stops) \(at)") }
+    together(s, at)
     if (f ? 3 : 2) < s.stops.count { violated("more pages than groups to show", "\(s.stops) \(at)") }
     voiceOver(s, at)
 } } } }
-settle("K11 \(halvesRows) of the halves' rows from 572 to 1,400 pt: whole caps at every rest, every arrow in the first view from the Duo's 641 pt up, Keyboard always there")
+settle("K11, K14 \(halvesRows) of the halves' rows from 572 to 1,400 pt: whole caps at every rest, every arrow in the first view from the Duo's 641 pt up, Keyboard always there")
 
 // MARK: K12 Flip
 
@@ -567,6 +662,7 @@ for _ in 0..<20_000 {
     let detail = "row \(row), gap \(g), \(groups): \(s)"
     if s.whole != m.whole || abs(s.capWidth - m.cap) > 1e-6 || s.stops != m.stops { violated("not the model's row", detail + ", want \(m)") }
     for rest in s.rests where !cut(s, rest).isEmpty { violated("a cap cut at rest", detail) }
+    together(s, detail)
     // A slide: on a page, or on the way to it; let go anywhere, at any speed. It ends at most one page from that one, never
     // further that way than the next page, on the side the flick or the drag went to.
     let here = rng.below(s.rests.count), full = s.rowWidth + s.gap
