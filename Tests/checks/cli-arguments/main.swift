@@ -222,9 +222,10 @@ check(mac.filter { $0.contains("CommandLine") }.count == 2, "Sill.app's main rea
 let used = cli.joined(separator: "\n")
 let unused = H.allCases.filter { n in !["has", "value"].contains { used.contains("arguments.\($0)(.\(n))") } }
 check(unused.isEmpty, "every argument in the table is one main.swift uses\(unused.isEmpty ? "" : ", but not " + unused.map(\.rawValue).joined(separator: ", "))")
-/// The three that read them another way: pairing's command, whose two are in the table (checked above); a test host's own
-/// command line, for its copy; and the program's path.
+/// The four that read them another way: pairing's command, whose two are in the table (checked above); an agent's, whose
+/// `--mcp` is; a test host's own command line, for its copy; and the program's path.
 let own = [(file: "TerminalPairingLink.swift", line: "static func runIfAsked(_ arguments: [String] = CommandLine.arguments) {"),
+           (file: "AgentHost.swift", line: "static func runIfAsked(_ arguments: [String] = CommandLine.arguments) {"),
            (file: "Reopener.swift", line: "command = [me] + CommandLine.arguments.dropFirst()"),
            (file: "FirewallCheck.swift", line: "Bundle.main.executablePath ?? CommandLine.arguments.first")]
 var strays: [String] = [], looks = 0
