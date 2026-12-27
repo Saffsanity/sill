@@ -289,10 +289,53 @@ public final class SyncDisk {
         }
         l.unknown = walk(nil, level: 0) == nil
         if depth == SyncPaths.maxDepth, !l.unknown {
-            cache = cache.filter { live.contains($0.key) }
+            // One that stopped at its limit saw its first items alone: what it did not come to is not gone. Forgotten, the files
+            // past the limit were read again at every listing once `readAhead` had read them (a device asks every 30 s then).
+            if !l.overflow { cache = cache.filter { live.contains($0.key) } }
             folders = l.folders
         }
         return l
+    }
+
+    /// What a read-ahead has read (`readAhead`): each file once, so one that keeps changing or never reads ends it all the same.
+    public struct Ahead: Sendable {
+        fileprivate var tried = Set<String>()
+        public init() {}
+    }
+
+    /// Hashes files the cache does not have yet, for about `seconds` and one file at least, and says whether none is left:
+    /// `list` then finds them read. Only where there is a cache (the Mac): tens of gigabytes put into the folder at once
+    /// would else be read in one go, and nothing else on the owner's queue would run meanwhile. What cannot be read is
+    /// passed over here; `list` says so.
+    public func readAhead(_ ahead: inout Ahead, depth: Int, seconds: Double) -> Bool {
+        guard useStat else { return true }
+        let end = ProcessInfo.processInfo.systemUptime + seconds
+        var read = 0, seen = 0
+        /// False: the time is up.
+        func walk(_ dir: String?, level: Int) -> Bool {
+            for name in ((try? FileManager.default.contentsOfDirectory(atPath: dir.map(path) ?? folder.path)) ?? []).sorted() where name.utf8.first != UInt8(ascii: ".") {
+                seen += 1
+                guard seen <= 2 * SyncPolicy.maxEntries else { return true }       // more than a listing takes: it reads none of it
+                let rel = SyncPaths.join(dir, name)
+                guard SyncPaths.valid(rel, depth: level + 1), let m = meta(path(rel)) else { continue }
+                if m.kind == .folder, SyncPaths.validFolder(rel, depth: depth) {
+                    guard walk(rel, level: level + 1) else { return false }
+                } else if m.kind == .file, m.size <= SyncPolicy.maxFileBytes, !ahead.tried.contains(rel), !cached(rel, m) {
+                    guard read == 0 || ProcessInfo.processInfo.systemUptime < end else { return false }
+                    ahead.tried.insert(rel)
+                    _ = self.read(rel, m)
+                    read += 1
+                }
+            }
+            return true
+        }
+        return walk(nil, level: 0)
+    }
+
+    /// Whether the cache has the hash of file `rel` as `m` sees it.
+    private func cached(_ rel: String, _ m: Meta) -> Bool {
+        guard let stamp = m.stamp, let c = cache[rel] else { return false }
+        return c.stamp == stamp + [Int64(bitPattern: m.ino), Int64(bitPattern: m.size)]
     }
 
     /// A cheap fingerprint of the folder (paths, inodes, sizes, change times; no file read) to SyncPaths.maxDepth: a side
