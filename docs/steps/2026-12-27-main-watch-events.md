@@ -21,3 +21,5 @@ more. Half a second of work follows each question, and "not too early" is measur
 a second (the check's limit) after the question's end is the fault, however slow the machine.
 
 **Not verified:** a real question of macOS's answered after more than a minute, on a real Mac.
+
+**Verified:** `main-watch` 332 of 332, all 128 mutants caught, 6 of them new (R57 to R62).
