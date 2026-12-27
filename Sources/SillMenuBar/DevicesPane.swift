@@ -25,6 +25,7 @@ struct LiveDevicesPane: View {
                     lockOnlyAfterAway: $settings.config.lockOnlyAfterAway,
                     lockWait: $settings.config.lockWait,
                     unlockByDevices: $settings.config.unlockByDevices,
+                    shortcutsByDevices: $settings.config.shortcutsByDevices,
                     darkenScreen: $settings.darkenScreenOn,
                     darkenOnlyAway: $settings.darkenOnlyAway,
                     darkenKeysLock: $settings.config.darkenKeysLock,
@@ -91,6 +92,8 @@ struct DevicesPane: View {
     /// Let devices unlock this Mac (HostConfig.unlockByDevices; kind 51, UnlockTyping; docs/unlock-biometric-plan.md),
     /// beside the lock's switches, off by default.
     @Binding var unlockByDevices: Bool
+    /// Devices Can Run Your Shortcuts (HostConfig.shortcutsByDevices; kind 67, MacKeyHub), on by default.
+    @Binding var shortcutsByDevices: Bool
     /// Darken this Mac's screen (HostConfig.darkenScreen; docs/privacy-mode-plan.md, part 2), and the rows shown under it
     /// while it is on: Only while a device is away from home (HostSettings.darkenOnlyAway, which the scope is made from:
     /// DarkenPolicy.scope), A key or click on this Mac locks it (HostConfig.darkenKeysLock), Hide the pointer too
@@ -245,6 +248,12 @@ struct DevicesPane: View {
                 Toggle(UnlockTyping.Words.toggle, isOn: $unlockByDevices)
             } footer: {
                 Footnote(unlockByDevices ? UnlockTyping.Words.footnoteOn : UnlockTyping.Words.footnoteOff)
+            }
+            // Devices Can Run Your Shortcuts (kind 67, MacKeyHub): at once, no restart; the Mac's alone.
+            Section {
+                Toggle(MacKeyWords.shortcutsToggle, isOn: $shortcutsByDevices)
+            } footer: {
+                Footnote(shortcutsByDevices ? MacKeyWords.shortcutsOn : MacKeyWords.shortcutsOff)
             }
             pairedDevices
             ConnectionTestSection(last: connectionTest, testThisMac: actions.testThisMac, now: now)

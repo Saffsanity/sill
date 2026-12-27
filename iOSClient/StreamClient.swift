@@ -1200,6 +1200,12 @@ final class StreamClient: ObservableObject {
     /// in this session, by `AppDates.of`, so the list opened again shows its last order at once. Cleared with the session.
     @Published var hostAppDates: Int?
     @Published var appDates: [String: AppDates] = [:]
+    /// The keys of the key row that this session's Mac does itself (kind 67, MacKeyLink): which it offers, how its toggles
+    /// stand, and what is asked of it. An object of its own, never published here: only the keys watch it.
+    let macKeys = MacKeyLink()
+    #if DEBUG
+    var macKeyScriptRan = false
+    #endif
     /// The stream's input view's handler of the Mac's kind 56, on the main queue (`dictatedBreakLink`).
     private var dictatedBreakReceived: ((DictatedBreak) -> Void)?
     /// Whether this session's Mac shows that a device records the stream (`WindowList.recordings`, #284): 1 from a
@@ -1592,6 +1598,7 @@ final class StreamClient: ObservableObject {
         // The hello is built here, on the main thread: it reads UIDevice (the device's name), which
         // the network queue, where connections become ready and send it, must not be first to touch.
         _ = Self.helloBase
+        linkMacKeys()
         AppIconNow.refresh()                // iOS's own word for the app icon, which the hello carries too
         #if DEBUG
         // Read from the command line itself: the argument domain drops a value that starts like a
@@ -4827,6 +4834,7 @@ final class StreamClient: ObservableObject {
         hostDictatedBreaks = nil
         hostAppDates = nil
         appDates = [:]
+        macKeys.ended()
         hostRecordings = nil
         hostDesktopPick = nil
         hostDesktopStart = nil
@@ -5892,6 +5900,10 @@ final class StreamClient: ObservableObject {
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks
                 if self.hostAppDates != list.appDates { self.hostAppDates = list.appDates }
+                self.macKeys.listed(list.macKeys)
+                #if DEBUG
+                self.runMacKeyScript()      // -SillMacKey
+                #endif
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
                 if self.hostDesktopStart != list.desktopStart { self.hostDesktopStart = list.desktopStart }
@@ -6043,6 +6055,14 @@ final class StreamClient: ObservableObject {
             DispatchQueue.main.async {
                 guard self.connection === from, self.appDates[answer.of] != answer else { return }
                 self.appDates[answer.of] = answer
+            }
+        case .macKey:
+            // The Mac's answer to one of its own keys, or a toggle that changed (MacKeyLink).
+            guard let answer = MacKeyAnswer.read(data) else { return }
+            let from = connection
+            DispatchQueue.main.async {
+                guard self.connection === from else { return }
+                self.macKeys.received(answer)
             }
         case .dictatedBreak:
             // The Mac's answer to a dictated line break's ask, or a correction it dropped (DictatedBreaks.swift):

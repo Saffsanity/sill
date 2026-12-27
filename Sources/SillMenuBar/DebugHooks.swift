@@ -18,6 +18,7 @@ import StreamProtocol
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
 ///                                              shareClipboard, shareClipboardImages, offConsoleView, lockAfterSession,
 ///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30, unlockByDevices,
+///                                              shortcutsByDevices,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
 ///                                              darkenHidesPointer, darkenWait=5|30,
 ///                                              darkenCoversDrops, darkenVoiceOverLocks,
@@ -410,6 +411,7 @@ enum DebugHooks {
         case "offConsoleView": config.offConsoleView = flag
         case "lockAfterSession": config.lockAfterSession = flag
         case "unlockByDevices": config.unlockByDevices = flag
+        case "shortcutsByDevices": config.shortcutsByDevices = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
         case "lockWait":
@@ -479,6 +481,7 @@ enum DebugHooks {
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
                                    lockWait: .constant(sample.lockWait),
                                    unlockByDevices: .constant(sample.unlockByDevices),
+                                   shortcutsByDevices: .constant(sample.shortcutsByDevices),
                                    darkenScreen: .constant(sample.darkenScreen),
                                    darkenOnlyAway: .constant(sample.darkenOnlyAway),
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
@@ -1012,6 +1015,11 @@ enum DebugHooks {
         if var cameraTwo = list.first(where: { $0.name == "two" })?.snapshot, cameraTwo.devices.count == 2 {
             cameraTwo.devices[1].camera = ""
             list.append(Sample(name: "camera-two", snapshot: cameraTwo))
+        }
+        // Stay Awake turned on from a device (kind 67): its line in the menu.
+        if var awake = list.first(where: { $0.name == "idle" })?.snapshot {
+            awake.stayAwake = "iPhone (iPhone17,1)"
+            list.append(Sample(name: "stay-awake", snapshot: awake))
         }
         // Pairing at home (docs/home-pairing-plan.md §6.4): a device's ask while its window shows
         // the code, while the limits kept one from opening, and while this Mac was locked; an older
@@ -1548,6 +1556,7 @@ extension DebugHooks {
         var lockOnlyAfterAway = false
         var lockWait = HostConfig.LockWait.long
         var unlockByDevices = false
+        var shortcutsByDevices = true
         var privacyLock = PrivacyLockStatus()
         var darkenScreen = false
         var darkenOnlyAway = true
@@ -1638,6 +1647,7 @@ extension DebugHooks {
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
             DevicesPaneSample(name: "names", status: RemoteStatus(paired: namesSample(now: now), homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "unlockon", status: RemoteStatus(homeDoor: .pairingRequired), unlockByDevices: true),
+            DevicesPaneSample(name: "shortcutsoff", status: RemoteStatus(homeDoor: .pairingRequired), shortcutsByDevices: false),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
                               lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,

@@ -30,6 +30,8 @@ M = [
     ("the doors open to any", T, "        case .proven: return proven()\n", "        case .proven: return true\n"),
     ("the doors shut to all", T, "        case .proven: return proven()\n", "        case .proven: return false\n"),
     # In.
+    ("a key's shortcut or address to any Mac", T, "        case .macKey:\n            return .proven\n        // This device's own", "        case .macKey:\n            return .any\n        // This device's own"),
+    ("any Mac's answers to the keys heard", T, "        case .macKey:\n            return .proven\n        // Pairing", "        case .macKey:\n            return .any\n        // Pairing"),
     ("any Mac's copies heard", T, "        case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping:\n            return .proven\n", "        case .clipboard: return .any\n        case .fileTransfer, .fileChunk, .camera, .unlockTyping:\n            return .proven\n"),
     ("any Mac's files and plan heard", T, "        case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping:\n            return .proven\n", "        case .fileTransfer, .fileChunk: return .any\n        case .clipboard, .camera, .unlockTyping:\n            return .proven\n"),
     ("any Mac's wish for the camera heard", T, "        case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping:\n            return .proven\n", "        case .camera: return .any\n        case .clipboard, .fileTransfer, .fileChunk, .unlockTyping:\n            return .proven\n"),

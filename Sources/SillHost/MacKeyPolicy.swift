@@ -303,6 +303,12 @@ enum MacKeyPolicy {
         }.joined()
     }
 
+    // MARK: Stage Manager
+
+    /// "Turn Stage Manager on/off" in macOS's table of keyboard shortcuts (KeyboardSettings.appex's DefaultShortcutsTable,
+    /// read on 27.3): a place with no key until the person sets one.
+    static let stageManagerHotKey = 222
+
     // MARK: Words
 
     /// Not done, and why; `say` where the plain words for it are not enough.
@@ -395,4 +401,13 @@ enum MacKeyPolicy {
     }
 
     static func dropped(_ count: Int) -> String { "Keys refused: \(count) more than \(perSecond) a second." }
+}
+
+/// What Sill for Mac itself says about these keys: the switch in Settings › Devices, and Stay Awake's line in the menu.
+package enum MacKeyWords {
+    package static let shortcutsToggle = "Devices Can Run Your Shortcuts"
+    package static let shortcutsOn = "Put a Shortcut key in the key row on your iPhone or iPad and it runs one of your own shortcuts, right here on your Mac. Only paired devices can do this, and only while your Mac is unlocked."
+    package static let shortcutsOff = "Your devices can’t see your shortcuts or run them."
+    package static let stayAwake = "Stay Awake"
+    package static func stayAwakeNote(_ device: String) -> String { "Turned on from \(device). Click to let your Mac sleep again." }
 }
