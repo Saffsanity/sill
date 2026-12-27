@@ -112,6 +112,13 @@ row("⌥1a ⌥1e ⌃6", "⌥w, ⌥1, ⌃c", locked: .option) { $0.eachKey("w1");
 row("\"é\" \"😀\"", "⌘ and a character with no key: as text", locked: .command) { $0.eachKey("é😀") }
 check(RowTyping.shifted.count == 21 && RowTyping.shifted.values.allSatisfy { HIDKey.usage(for: $0) != nil }
       && RowTyping.shifted.keys.allSatisfy { HIDKey.usage(for: $0) == nil }, "the 21 marks a US keyboard types with Shift, each on a key of its own")
+row("\"1\" \"-\" \" \"", "nothing latched: a digit, a mark and a space are text") { $0.eachKey("1- ") }
+check(RowTyping.chord(for: "+", row: .command).map { $0.usage == 0x2E && $0.modifiers == [.command, .shift] } == true, "⌘ and +: the = key with Shift, as a US keyboard has it")
+do {
+    var once = RowTyping.Capitals.first
+    let said = [once.taken(by: "ab", language: nil), once.taken(by: "cd", language: nil)]
+    check(said == ["Ab", "cd"], "a tapped shift is spent within an edit of two parts", "\(said)")
+}
 // Words that come whole: a swiped word, dictation, an input method's pick.
 row("\"HELLO THERE 2\"", "shift locked, words whole: every letter", locked: .shift) { $0.types("hello there 2") }
 row("\" Hello\" \"x\"", "shift tapped, a word whole: its first letter, then none", latched: .shift) { $0.types(" hello"); $0.types("x") }
