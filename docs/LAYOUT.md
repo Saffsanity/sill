@@ -2179,6 +2179,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
+  `TipJar` (the Tip Jar, docs/tip-jar-plan.md: its switch `isOn`, the products' ids, the buttons, what a typed amount finds,
+  the steps `TipFlow` whose Are You Sure? makes the only `ConfirmedTip`, every word; pure, `Tests/checks/tip-jar`; pbxproj
+  71B071A1/71F071A1), `TipStore` (its App Store side, the only purchase in the app, and DEBUG `-SillTips`'s `TipMock`; 71A2),
+  `TipJarPage` (its page, a sheet from Settings › About and Help; 71A3; no other file imports StoreKit),
+  `TipJar.storekit` (the first 42 products for Xcode's stand-in App Store, in no target),
   `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
@@ -2663,7 +2668,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   smooth", the settings panel) is out of the README and the App Store since 0.7.0, kept for its URL.
   `.github/FUNDING.yml` — the Sponsor button: GitHub Sponsors, Buy Me a
   Coffee and Ko-fi (since 2026-12-14). Tip links live there, in the
-  README's Tips and on the site (its home page, contribute page and terms), never in the iOS app:
+  README's Tips and on the site (its home page, contribute page and terms), never in the iOS app
+  (its own Tip Jar goes through the App Store alone, docs/tip-jar-plan.md):
   a platform added to one is added to all of them. `SECURITY.md` — how to
   report a vulnerability (support@getsill.app, never a public issue) and what
   is in scope. `.github/ISSUE_TEMPLATE/` — issue forms: a bug report, an idea,

@@ -134,6 +134,11 @@ MUTANTS = [
     ("G15 Mirror Camera tells the camera nothing", P, "            client.cameraMirrorChanged()\n", ""),
     ("G16 Mirror Camera on by default", P, "private var cameraMirrored = CameraPolicy.mirrorDefaultOn", "private var cameraMirrored = true"),
     ("G17 Mirror Camera's line shown with the switch off", P, "            if sharing, row == .enabled {\n                Footnote(", "            if row == .enabled {\n                Footnote("),
+    # The Tip Jar (docs/tip-jar-plan.md).
+    ("I1 the Tip Jar's row without anything to sell", M, "case .tips: return h.tips", "case .tips: return true"),
+    ("I2 its name said where it does not show", M, 'add("the Tip Jar", h.tips)', 'add("the Tip Jar")'),
+    ("I3 the Tip Jar after Sponsors and Contributors", M, "case .about: return [.tour, .tips, .thanks]", "case .about: return [.tour, .thanks, .tips]"),
+    ("I4 the panel never asks the App Store's side", P, "            tipStore.settingsOpened()", "            // tipStore."),
     # The stack.
     ("T1 Connection Test not first", M, "if all.contains(.connectionTest) { mac = [.connectionTest] + mac }", "if all.contains(.connectionTest) { mac += [.connectionTest] }"),
     ("T2 the test runs on behind another page", P, "            if top == .test { client.connectionTester.stop() }\n", ""),

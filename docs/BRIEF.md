@@ -12,6 +12,9 @@ Built for the iPhone Duo (5.4" outer display, 7.6" inner display, ships
 Oct 23 2026 on iOS 27.1) first, iPad second. Apple Pencil acts as the mouse.
 
 Free, open source, tip jar. Adoption is the goal, income is not. Zero servers.
+The tip jar is on the site, and since 2026-12-27 built into the iPhone and iPad app too, switched off until its App Store
+products exist: one-time and monthly tips through Apple, every one behind "Are You Sure?", unlocking nothing
+(docs/tip-jar-plan.md).
 
 ## Competition (checked 2026-09-21)
 
@@ -61,7 +64,7 @@ grid.
 https://claude.ai/artifact/J8nMsghXKkzUVKv6wkJYAn — 9 artboards:
 top bar, side rail, app list drawer, two panes with a Mac prompt, laptop mode,
 outer display portrait, outer display landscape, first-run pairing, unlock sheet
-(now obsolete: replace with a tip jar sheet).
+(now obsolete: the tip jar has a page of its own, docs/tip-jar-plan.md).
 
 Agreed UI points: bar shows live window previews (thumbnail + app icon badge,
 fixed order, badge on windows with open dialogs); leftmost searchable app

@@ -42,7 +42,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
-check("forty-nine settings in all", settings.count == 49)
+check("fifty settings in all", settings.count == 50)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -60,7 +60,7 @@ let expected: [Page: [Row]] = [
     .recording: [.recording],
     .connection: [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock],
     .look: [.appIcon, .cameraCorner, .hingeDown, .hideAa],
-    .about: [.tour, .thanks],
+    .about: [.tour, .tips, .thanks],
 ]
 for p in Page.allCases { check("\(p.rawValue): its rows in order", M.rows(p) == expected[p]) }
 
@@ -137,7 +137,7 @@ all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWir
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
-all.appIcon = true; all.duo = true; all.fastScreen = true
+all.appIcon = true; all.duo = true; all.fastScreen = true; all.tips = true
 check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
 
 // An iPhone on a new Mac: no Pencil, no Look but the icon and Aa, no Mac key commands.
@@ -258,7 +258,10 @@ check("Look", M.summary(.look, all, device: "iPhone") == "App Icon, Around the C
 check("Hide Aa When It Can’t Be Used on every device and Mac, this device's own, last on Look", [all, phone, pad, duo, bare, older].allSatisfy { M.shows(.hideAa, $0) }
       && !Row.hideAa.macs && Row.hideAa.kind == .setting && M.rows(.look).last == .hideAa)
 check("Hinge Down When Sideways on the Duo alone", M.shows(.hingeDown, duo) && !M.shows(.hingeDown, phone) && !M.shows(.hingeDown, pad))
-check("About and Help", M.summary(.about, all, device: "iPad") == "The tour, What’s New, Sponsors and Contributors")
+check("About and Help", M.summary(.about, all, device: "iPad") == "The tour, What’s New, the Tip Jar, Sponsors and Contributors")
+check("the Tip Jar only where the App Store sells tips, whatever the Mac, and unsaid where it does not", [phone, pad, duo, bare, older].allSatisfy {
+    !M.shows(.tips, $0) && !M.content(.about, $0).device.contains(.tips) } && M.shows(.tips, all) && !Row.tips.macs && !M.Here().tips
+      && M.summary(.about, phone, device: "iPhone") == "The tour, What’s New, Sponsors and Contributors")
 for p in Page.allCases {
     check("\(p.rawValue): its summary is its words as a line", M.summary(p, all, device: "iPad") == M.line(M.summaryItems(p, all, device: "iPad"))
           && M.summaryItems(p, all, device: "iPad").count > 0)
@@ -285,7 +288,7 @@ for key in M.anchorKeys {
     let page = M.startPage(page: nil, scroll: key)
     check("\(key): opens on \(row.rawValue)'s page", page == M.page(of: row) && (page.map { M.rows($0).contains(row) } ?? M.firstScreenRows.contains(row)))
 }
-let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
+let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "tips": .tips, "mic": .microphone, "gamepad": .gameController,
                                "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "fill": .virtualDisplay, "commands": .keys,
                                "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "camera": .camera, "typing": .hideThumbnails,
                                "stats": .statsForNerds, "textfields": .textFields, "hinge": .hingeDown, "aa": .hideAa, "evenmotion": .evenMotion]
@@ -322,6 +325,7 @@ check("Disconnect on the first screen alone", panel.contains("let foot = page ==
 check("around a fold, the two parts as SettingsMenus splits them", panel.components(separatedBy: "let sides = content.aroundFold").count == 3)
 check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
       && panel.contains("SettingsMenus.startPage(page: UserDefaults.standard.string(forKey: \"SillSettingsPage\")"))
+check("the Tip Jar's row: the panel asks the App Store's side as Settings opens", panel.contains("h.tips = tipStore.offered") && panel.contains("tipStore.settingsOpened()"))
 check("the menus card from SettingsMenus, with each summary where the look has them (SettingsLook)", panel.contains("let shown = SettingsMenus.menus(h)")
       && panel.contains("ForEach(look.cards(shown), id: \\.self) { card in")
       && panel.contains("MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }"))

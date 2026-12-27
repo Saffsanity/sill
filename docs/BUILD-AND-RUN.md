@@ -792,6 +792,12 @@ toomany|own|moving` (DEBUG: that notice on the chip, docs/files-sync-plan.md §1
 `-SillSettingsScroll thanks` (the panel at Sponsors and Contributors' row over the version) and `-SillThanks 1` (with
 `-SillSettings 1`: its thank-you page open over the panel, issue #154; DEBUG only; `-SillThanks 2` the same scrolled to
 the Contributors, Sill's maker first),
+`-SillTips <state>` (DEBUG: the Tip Jar with made-up products, which its switch and the App Store otherwise decide; Apple is never
+asked and nothing can be bought. `row` shows the row alone, any other opens its page there, with `-SillSettings 1`: `once`,
+`monthly`, `exact`, `between`, `above`, `sureonce`, `suremonthly`, `replace`, `buying`, `thanks`, `thanksmonthly`, `active`,
+`ending`, `waiting`, `failed`, `changed`, `cancelled`, `test`; `-SillTipsMoney eur` in euros; `-SillTipsEnds
+tipped|cancelled|waiting|failed|changed` what a Yes tapped by hand comes to; `-SillSettingsScroll tips` the panel at the row;
+docs/tip-jar-plan.md),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in
@@ -1036,3 +1042,10 @@ moved there first), and the stats count `in.pinchPhase` and `in.pinchTimeout`; `
 `"degrees"`) sends one, to a `--synthetic` host on this Mac only. From the device, `-SillInputScript '<t> pinch 1.5'`
 (the picture's pinch through the stroke rule's own path) sends the Mac's pinch under `-Sill.pinchZoomsMac 1`, with
 `-SillLive 1` against such a host only (not yet run: it needs a live simulator). Photos: `Scripts/harness-photos/pinch-duo.cases` and `pinch-ipad.cases`.
+
+## The Tip Jar with Xcode's own App Store
+
+`iOSClient/TipJar.storekit` holds the first 42 tips for Xcode's stand-in App Store, on a simulator: Apple's real sheet, no
+account and no money. The file is in no target and never in the app. By hand, in Xcode: set `TipJar.isOn` to true (not to be
+committed), Product › Scheme › Edit Scheme… › Run › Options › StoreKit Configuration › TipJar.storekit, then run on a simulator.
+Debug › StoreKit › Manage Transactions refunds, approves an Ask to Buy or ends a monthly tip. Photos need none of it: `-SillTips`.

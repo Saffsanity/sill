@@ -1095,6 +1095,35 @@ repository only, and revoke it (Users and Access › Integrations) when TestFlig
 use; a revoked key stops at once. Uploading from this Mac with `release-ios.sh --upload` needs no
 key at all. A run takes about 5 minutes of macOS time (What it costs, below).
 
+## Tip Jar
+
+The iPhone and iPad app's Tip Jar (docs/tip-jar-plan.md) is built and switched off: `TipJar.isOn` in `iOSClient/TipJar.swift`.
+**A release sent to App Review with the products has it true; a release without them has it false** (guideline 2.5.19: no hidden or
+dormant feature). While it is true the row still shows only where the App Store returns a product.
+
+Once, by the Account Holder:
+
+- [ ] Business › Agreements: Paid Apps accepted, bank account and tax form in, and the agreement says **Active**. Until then the
+      App Store returns no product, on TestFlight too.
+- [ ] The EU trader status looked at again (metadata §2), and whether tips are sold in the EU.
+- [ ] The In-App Purchase capability: on by itself for the App ID `me.saffer.sill`, and it needs no entitlement in the project.
+      Look once: developer.apple.com › Identifiers › me.saffer.sill › In-App Purchase is ticked.
+- [ ] The products, as `iOSClient/TipJar.storekit` lists them: 26 consumables, and 16 one-month subscriptions in one group, **all at
+      level 1**. US price = the number in the id. Family Sharing off, multiple seats off.
+
+The release that turns it on:
+
+- [ ] `TipJar.isOn` true. `Tests/checks/tip-jar` then fails until the texts below have changed.
+- [ ] `site/terms.html`: "no in-app purchase" and "Neither app sells anything" are no longer true, and "the amount you paid for
+      Sill, which is nothing" wants another look. Say that tips are optional, unlock nothing, go through Apple, and that a monthly one renews until canceled.
+- [ ] `site/privacy.html` (name the Tip Jar): Sill on the device asks the App Store for the tips' prices when Settings opens, Apple
+      handles the payment, and Sill sends and keeps nothing about it. "Talks only to Sill on your own Mac" needs the exception.
+- [ ] `docs/app-store-metadata.md` §2 and §7, and the trader row above: no longer "no in-app purchase". Review notes: where the Tip
+      Jar is, that tips unlock nothing, and that the monthly tip supports Sill's ongoing updates.
+- [ ] App Privacy stays "Data Not Collected": Apple handles the purchase, and Sill gets nothing it could keep.
+- [ ] Tried on TestFlight first: one time, monthly, cancel Apple's sheet, change the monthly amount, cancel it.
+- [ ] The first consumable, the first subscription and its group go to review together with the version.
+
 ## Nightlies
 
 `.github/workflows/nightly.yml` (2026-10-29; issue #134) builds main every night it moved, at 09:17
