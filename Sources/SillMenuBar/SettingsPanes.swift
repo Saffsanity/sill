@@ -17,6 +17,8 @@ struct SettingsPane: View {
     var previewClipboardAccess: ClipboardPolicy.MacAccess?
     /// …and what the macOS firewall does as given (FirewallRule), never asked.
     var previewFirewall: FirewallRule.Verdict?
+    /// …and the language General's row says: the bare binary the previews come from has none, so no row.
+    var previewLanguage: String?
     /// …and Virtual Display's with this host status (Sill's display for a Mac with no screen, the guard for #380).
     var previewStatus: HostStatusSnapshot?
 
@@ -24,7 +26,8 @@ struct SettingsPane: View {
         Group {
             switch tab {
             case .general: GeneralPane(model: model, settings: model.settings, previewUpdates: previewUpdates,
-                                       previewClipboardAccess: previewClipboardAccess, previewFirewall: previewFirewall)
+                                       previewClipboardAccess: previewClipboardAccess, previewFirewall: previewFirewall,
+                                       previewLanguage: previewLanguage)
             case .devices: LiveDevicesPane(model: model, settings: model.settings)
             case .streaming: StreamingPane(model: model, settings: model.settings)
             case .virtualDisplay: VirtualDisplayPane(model: model, settings: model.settings, previewStatus: previewStatus)
@@ -97,6 +100,7 @@ private struct GeneralPane: View {
     var previewUpdates: UpdatePolicy.Pane?
     var previewClipboardAccess: ClipboardPolicy.MacAccess?
     var previewFirewall: FirewallRule.Verdict?
+    var previewLanguage: String?
 
     private static let runsFromApplications = Bundle.main.bundlePath.hasPrefix("/Applications/")
     /// Sponsors and Contributors' sheet (ThanksView).
@@ -121,6 +125,8 @@ private struct GeneralPane: View {
             // How Sill shows on this Mac, beside whether it starts with it (issue #495): at once, no restart.
             MenuBarIconSection(follows: $settings.menuBarIconFollows, chosen: $settings.menuBarIconChosen,
                                shown: settings.menuBarIcon, said: settings.deviceIcons.latest?.icon, device: model.menuBarIconDevice)
+            // The language Sill is in, only while it has more than one; macOS keeps the choice.
+            if let language = previewLanguage ?? AppLanguage.ofThisApp { LanguageSection(language: language) }
             Section {
                 LabeledContent("Running from") {
                     Text(Bundle.main.bundlePath)
@@ -235,6 +241,30 @@ private struct GeneralPane: View {
         case .failed: return String(localized: "Not visible (the listener failed)")
         case .waiting: return String(localized: "Not yet (waiting for the network)")
         case .starting, .registering: return String(localized: "Registering…")
+        }
+    }
+}
+
+// MARK: Language
+
+/// Settings › General's Language (AppLanguage; Noah, 2026-12-25): the language Sill is in, in its own name, and the way to
+/// macOS's own choice of it: Language & Region has no link to its list of apps, so the footnote says where that is.
+struct LanguageSection: View {
+    let language: String
+
+    var body: some View {
+        Section {
+            LabeledContent(AppLanguage.title) { Text(language) }
+        } footer: {
+            // As the Mac's name has its link, under the footnote.
+            VStack(alignment: .leading, spacing: 4) {
+                Footnote(String(localized: "macOS keeps this under Applications in Language & Region: click +, then choose Sill and a language. Sill changes the next time it opens."))
+                Button("Change It in Language & Region…") {
+                    if let url = URL(string: AppLanguage.macSettings) { NSWorkspace.shared.open(url) }
+                }
+                .buttonStyle(.link)
+                .font(.footnote)
+            }
         }
     }
 }

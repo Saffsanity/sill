@@ -136,6 +136,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pick sends kind 54 (`brings`, `offered`: the window list's `desktopPick`), when 0.7's Open Apps on the Virtual Desktop
   still applies on the device (`legacyOpensThere`), the switch's first value from the Mac's old setting (`seed`), the
   words of both apps, and `BringToDesktop` (kind 54's JSON, `checked`); pure, `Tests/checks/desktop-pick`.
+  `AppLanguage.swift` — the Language row of both apps' Settings (Noah, 2026-12-25): shown while Sill has more than one language
+  (`shown`, `ofThisApp`), the language it is in by its own name, Language & Region's link on the Mac; the rows are
+  HostSettingsPanel's `languageRow` (last on Look) and SettingsPanes' `LanguageSection` (General); pure, `Tests/checks/app-language`.
   `ConnectionTest.swift` — the Connection Test (docs/connection-test-plan.md): what one test measured (`Report`), what it means (the
   verdicts' limits, the weak spot, the quality that fits), how much it may send and take (`Limits`), the picture's steady seconds (`pace`), what limits it (`limit`), a burst's speed; with
   `ConnectionTestWords.swift` (every word both apps show of it, the figures and the copied text), `ConnectionTestWire.swift` (kind 62's
@@ -2101,7 +2104,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sideways, nothing in Full Screen: the island from the regions iOS 27.1 reports, `read`, at rest whatever an app has on it, `now`,
   its measure kept under `SillIslandAtRest`; where the style goes, its swipes, a lying pill turned to stand, `CameraCorner.placement(island:…)`;
   pure, `Tests/checks/camera-corner`; pbxproj AC0D03/FC0D03; `DuoPostureReader` reads it into `\.duoEnvironment`'s `island`),
-  `AaButton` (2026-12-23, docs/steps/2026-12-23-aa-hide.md: Hide Aa When It Can’t Be Used, Settings' last row on Look,
+  `AaButton` (2026-12-23, docs/steps/2026-12-23-aa-hide.md: Hide Aa When It Can’t Be Used, Settings' row on Look,
   off by default: when the bar has the Aa button, `hold`, its words; pure, `Tests/checks/aa-button`; pbxproj AC1E01/FC1E01;
   StreamScreen's `AaFollows` keeps what it holds, and the bars' room without it is DuoPosture's and PhonePortraitLayout's
   `textSize`),
@@ -3063,7 +3066,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
   beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; a case's `--log` keeps what the app printed; `clipboard-chip-duo.cases` (the chip's rule played), `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-two-pages-duo.cases` and `settings-two-pages-ipad.cases` its two pages side by side; `settings-favorites-duo.cases` and `settings-favorites-ipad.cases` its Favorites, the menu they are added from and Edit; `settings-favorites-drag-duo.cases` and `settings-favorites-drag-ipad.cases` a favorite carried by a finger on its handle; `settings-search-duo.cases` and `settings-search-ipad.cases` its search; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `language-row-duo.cases` the Language row; `settings-two-pages-duo.cases` and `settings-two-pages-ipad.cases` its two pages side by side; `settings-favorites-duo.cases` and `settings-favorites-ipad.cases` its Favorites, the menu they are added from and Edit; `settings-favorites-drag-duo.cases` and `settings-favorites-drag-ipad.cases` a favorite carried by a finger on its handle; `settings-search-duo.cases` and `settings-search-ipad.cases` its search; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
   `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;
   `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
