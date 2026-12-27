@@ -297,7 +297,7 @@ device keeps working with Macs from the first public build on, or each says why
   before a swipe made over a window. An older device skips the key, so its button picks the Desktop and leaves the Mac on the
   app, as before; with two stops or more its next press, a kind 47, goes back.
 - What kind of Mac it is (2026-12-25), once a public build carries it: `kind` in kind 18's `MacInfo`, one of MacKind's words
-  ("macmini", "macbookair", "macbookpro", "macbookneo", "macbook", "imac", "macstudio", "macpro"), left out by a Mac that
+  ("macmini", "macbookair", "macbookpro", "macbookneo", "macbook", "imac", "macstudio", "macpro", and for the shapes before Apple changed them "macbookairgen1", "macbookprogen1", "macminigen2"), left out by a Mac that
   cannot tell. The words are never renamed; a kind of later years is a later word. An older device skips the key; an older
   Mac says none, and a device then draws no particular Mac. A device keeps the word with a paired Mac under kind 18's own
   rule (signed by the key of this very connection), only as 1 to 24 small letters and digits, known to it or not.
