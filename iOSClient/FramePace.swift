@@ -196,13 +196,11 @@ enum FramePace {
             let last = times.filter { $0 > now - 1 && $0 <= now }
             guard last.count > Self.few, let first = last.first, let end = last.last, end > first else { return 0 }
             let rate = Double(last.count - 1) / (end - first)
-            // On its step already: a frame lost now and then is no reason to leave it.
-            if let step, step != most, rate >= Double(step) * 0.93, rate <= Double(step) * 1.02 { return step }
-            let half = last.filter { $0 > now - 0.5 }.count, longest = zip(last, last.dropFirst()).map { $1 - $0 }.max() ?? 0
+            // As many as a film has may come in clumps of three and more, of which its step would lose some: the typical time apart says so.
+            let apart = zip(last, last.dropFirst()).map { $1 - $0 }.sorted()[(last.count - 1) / 2]
             return steps.first { s in
-                let hz = Double(s), share = Double(half) - hz / 2
-                return s >= FramePace.slowest && s < most && rate >= hz * 0.96 && rate <= hz * 1.02
-                    && abs(share) <= 1 + hz * 0.075 && abs(Double(last.count - half) - hz / 2) <= 1 + hz * 0.075 && longest <= 4 / hz
+                let hz = Double(s)
+                return s >= FramePace.slowest && s < most && rate >= hz * 0.95 && rate <= hz * 1.02 && apart >= 0.6 / hz
             } ?? most
         }
 
