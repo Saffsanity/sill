@@ -7,7 +7,7 @@ import IOKit.hid
 /// IOHIDUserDevice as the game controllers are (VirtualPads), under the same entitlement.
 ///
 /// UNPROVEN until Noah has run the test app (Tests/touchprobe), which makes the same device in the same way: no agent makes
-/// one. A real one is made only by Sill.app, signed with the entitlement, and only with NativeTouchPolicy.key set.
+/// one. A real one is made only by Sill.app, signed with the entitlement, and only with Native Touch on (HostConfig.nativeTouch).
 ///
 /// What ties it to a display is `displayUUID`, a label Apple does not document: macOS's window server reads it once, as the
 /// device attaches, as a string, and turns away a touchscreen without a usable one (its own text, macOS 27.3.1: "digitizer
@@ -146,9 +146,9 @@ final class VirtualTouchscreen: @unchecked Sendable {
             }
             print("Test touch: report [\(words.joined(separator: "; "))] \(bytes.count) bytes")
         case .real:
-            guard let device else { return }
+            guard let device else { LostInputs.count(.touchNoScreen); return }
             let result = bytes.withUnsafeBufferPointer { IOHIDUserDeviceHandleReportWithTimeStamp(device, mach_absolute_time(), $0.baseAddress!, $0.count) }
-            if result != kIOReturnSuccess { Stats.shared.bump("touch.reportFailed") }
+            if result != kIOReturnSuccess { LostInputs.count(.touchReportFailed) }
         }
     }
 
