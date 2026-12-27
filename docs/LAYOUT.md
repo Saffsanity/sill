@@ -2509,7 +2509,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SetupRun`, what Continue stores, what Not Now takes back, where each button goes), `SetupCopy` (every sentence),
   `SetupLayout` (where the page goes on every screen, the Duo's fold and the camera's column clear, how much it says to fit without scrolling, the buttons whole at the
   bottom), `SetupDevice` (which device the pictures draw, the one in the hand; what it looks like with Sill on it, where it
-  stands; `SetupCamera`, the camera page's two devices and its closer view) and `DuoBody` (the iPhone Duo's own body, which
+  stands; `SetupCamera`, the camera page's two devices and its closer view) and `DeviceBody` (the iPhone Duo's own body, which
   every picture of a Duo draws: square and with the hinge's spine on one side when closed, round on the other; open, half open,
   either way round), all pure, `Tests/checks/setup`; `SetupScreen`
   (`SetupMemory`, decided once at launch and holding the search for a Mac until the setup lets go; the page, its cards,

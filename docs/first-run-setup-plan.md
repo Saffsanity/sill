@@ -65,7 +65,7 @@ of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, s
 - **The device in the pictures is the one in the hand** (`SetupDevice`): an iPhone with its island, notch or Home button, the Duo in its pose,
   an iPad; upright or on its side. A turn or a fold while a page shows draws it anew. An island is told from a notch by what iOS keeps
   at that edge (59 points and more against 50 and less), never by a list of models.
-- **The Duo is drawn as itself** (`DuoBody`; Noah, 2026-12-27: "The duo has one edge that's squared and one edge that's rounded … as similar
+- **The Duo is drawn as itself** (`DeviceBody`; Noah, 2026-12-27: "The duo has one edge that's squared and one edge that's rounded … as similar
   to the duo as possible, including the front screen."): one body for every picture, from measures and never from a picture of it. Closed, in
   points of the cover (466 by 678): its screen's corners 8 at the hinge and 59 where it opens, a frame 14 wide (12 at the opening side), the
   frame's corners 2 and 73, the hinge's spine 11 wide along the square side, the camera where iOS reports it. Open (669 by 951): the screen's
