@@ -210,6 +210,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/protocol` and `scroll-mark`. Kind 44, `keyframeRequest` (device → host, no
   payload: this device's picture was interrupted and waits for a keyframe;
   issue #101), has no type of its own.
+  `SillItself.swift` — Sill for Mac's own bundle ID: no device offers it as an app, and no Mac opens it for one
+  (`OwnApp`; `Tests/checks/own-app`, `apps-list`);
   `AppDates.swift` — `AppDatesAsk` and `AppDates` (kind 63, both ways: when the Mac's apps
   were last used or last updated, asked for by an open Apps list sorted by it;
   `Tests/checks/apps-list`, `Tests/checks/compatibility`).
@@ -710,7 +712,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `AppReach`, where Bring Windows to the Desktop asks an app for its windows and brings one, on queues of its own and
   never on the main thread, every device's input's; an app that was not running is opened hidden until its window is
   where it goes, DesktopBring's `Hidden`, and one hidden on the Mac shows only there too;
-  `unminimize`, a window back from the Dock; an extension of WindowSizer); the coordinator drives them (StreamCoordinator.swift's "The Virtual
+  `unminimize`, a window back from the Dock; an extension of WindowSizer) and
+  `OwnApp` (Sill never works on itself for a device, 2026-12-27: an ask for its own app refused at the door, `refuses`, with
+  the Desktop instead where `showsDesktop`; its own process never asked through Accessibility, `element`, `asksFocus`,
+  `asksWhatLies`; pure, `Tests/checks/own-app`, whose rules.py holds every host file to it) with
+  `AppElement` (the one maker of an app's Accessibility element in the host); the coordinator drives them (StreamCoordinator.swift's "The Virtual
   Desktop": its stop, its make and removal through SillDisplays, its windows, following its device in
   place (`followVirtualDesktopInPlace`, `driveInPlace`; the device it is for kept as devices come and go,
   `adoptVirtualDesktopDevice`), the roles changing hands, kind 16's `virtualDesktopState`, Quit),
