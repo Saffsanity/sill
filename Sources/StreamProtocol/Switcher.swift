@@ -135,6 +135,11 @@ public struct WindowList: Codable {
     /// sends that one the plain F1 to F12. Left out while the Mac is locked or another user is on its screen
     /// (LockPolicy.list). Set after the initializer, as `keyRepeat`.
     public var specialKeys: Int?
+    /// Whether this host takes a combination by its key's character (`InputEvent.combination`): 1 (`KeyCombination.generation`)
+    /// takes the case and presses the key that has it on this Mac's keyboard layout. Nil from every host before it, which could
+    /// not decode it: a device sends that one the key in the US place, as it always did. Left out while the Mac is locked or
+    /// another user is on its screen (LockPolicy.list). Set after the initializer, as `keyRepeat`.
+    public var combinations: Int?
     /// Whether this host repeats a device's key held down (KeyRepeat, #162): 1 is a key repeated between
     /// its down and its up, after the Mac's own Delay Until Repeat and at its Key Repeat Rate, each repeat
     /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then

@@ -32,6 +32,9 @@ public enum MacKey: String, CaseIterable, Sendable {
     case sleep
     /// Stage Manager, by the shortcut the person set for it in System Settings.
     case stageManager
+    /// A new Quick Note, Notification Center and Control Center, by the Mac's own shortcuts for them, which need the fn key
+    /// that no device can send.
+    case quickNote, notificationCenter, controlCenter
 
     /// Whether the key has an on and an off, which `MacKeyAnswer.on` says.
     public var isToggle: Bool { self == .muteMic || self == .stayAwake }

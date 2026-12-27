@@ -5145,6 +5145,7 @@ package final class StreamCoordinator {
         case .text, .inputSource: needsFocus = true
         // A key of the function row as its icon says is macOS's own; only dictation writes into the app in front.
         case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.needsFocus) == true else { return }; needsFocus = true
+        case .combination: needsFocus = true
         }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - lastRaiseCheck > 0.5 else { return }     // a burst of keys or scroll ticks is one check
@@ -6195,6 +6196,7 @@ package final class StreamCoordinator {
         switch event {
         case .pointer(let action, _, _): guard action == .leftDown || action == .rightDown else { return }
         case .key(_, let down, _): guard down else { return }
+        case .combination: break
         default: return
         }
         menuFrontCheckPending = true
@@ -8863,7 +8865,7 @@ package final class StreamCoordinator {
     //
     // Noah, 2026-12-27, about the key row's new keys: "It can literally be anything that the Mac can do". The hub judges each
     // ask and does what needs no window; here, what does: the window keys (Accessibility, as Sill moves windows anyway), Switch
-    // App, Stage Manager's shortcut, and what a device looks at after a folder or an address opened.
+    // App, the keys that are a shortcut of macOS's, and what a device looks at after a folder or an address opened.
 
     private var macKeysOffered: [String]? {
         MacKeyPolicy.offered(identity: filesIdentity, appKit: appKitLoop || synthetic, shortcuts: target.shortcutsByDevices)
@@ -8890,9 +8892,9 @@ package final class StreamCoordinator {
             guard let self else { return MacKeyPolicy.No(.failed) }
             return await self.macKeySwitchApp(device)
         }
-        macKeys.stageManager = { [weak self] in
+        macKeys.pressHotKey = { [weak self] key in
             guard let self else { return MacKeyPolicy.No(.failed) }
-            return self.macKeyStageManager()
+            return self.macKeyHotKey(key)
         }
         macKeys.opened = { [weak self] pid, device in if let pid { await self?.follow(pid, for: device) } }
         macKeys.onStayAwake = { [weak self] device in self?.status.update { $0.stayAwake = device } }
@@ -9005,12 +9007,13 @@ package final class StreamCoordinator {
         }
     }
 
-    /// Stage Manager, by the shortcut set for it (macOS has a place for one and leaves it empty).
-    private func macKeyStageManager() -> MacKeyPolicy.No? {
-        if synthetic { print("Test key: would press Stage Manager's shortcut."); return nil }
-        let id = MacKeyPolicy.stageManagerHotKey
-        guard let key = SymbolicHotKeys.read([id])?[id], key.enabled, key.keyCode != HotKey.unbound else { return MacKeyPolicy.No(.noKeys) }
-        injector.chord(keyCode: key.keyCode, flags: key.modifiers & GestureChords.deviceIndependentBits)
+    /// Stage Manager, Quick Note, Notification Center and Control Center, by the shortcut each has on this Mac now
+    /// (MacKeyPolicy.HotKeys), posted as a gesture's is, fn with it. macOS drops what Sill posts without Accessibility.
+    private func macKeyHotKey(_ key: MacKey) -> MacKeyPolicy.No? {
+        if synthetic { print("Test key: would press \(MacKeyPolicy.name(key))'s shortcut."); return nil }
+        guard AXIsProcessTrusted() else { return MacKeyPolicy.No(.noAccess, MacKeyPolicy.HotKeys.noAccess) }
+        guard let found = MacKeyPolicy.HotKeys.pick(key, from: SymbolicHotKeys.read(MacKeyPolicy.HotKeys.ids(key))) else { return MacKeyPolicy.No(.noKeys) }
+        injector.chord(keyCode: found.keyCode, flags: found.modifiers & GestureChords.deviceIndependentBits)
         return nil
     }
 
@@ -9029,7 +9032,7 @@ package final class StreamCoordinator {
         // A switch of the input source closes none of them, as Caps Lock at the Mac does not.
         case .inputSource: return .keyUp
         // Mission Control's key closes what a gesture opened, as a key at the Mac does.
-        case .specialKey: return .keyDown
+        case .specialKey, .combination: return .keyDown
         }
     }
 
@@ -9080,6 +9083,8 @@ package final class StreamCoordinator {
         list.capsLockSwitches = injector.inputSources.capsLockSwitches ? true : nil
         // This host presses an Apple keyboard's function row as its icons say (SpecialKeys, issue #297).
         list.specialKeys = SpecialKey.generation
+        // And a combination by its key's character, on this Mac's own keyboard layout (CombinationKeys).
+        list.combinations = KeyCombination.generation
         // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
         // device whose Pinch is Zoom on ‹Mac› sends them.
         list.pinch = Pinch.generation

@@ -36,7 +36,7 @@ struct MacMics: Equatable, Sendable {
 
 /// The keys of the devices' key rows that this Mac does itself (kind 67): takes each ask, judges it (MacKeyPolicy.refusal,
 /// when it comes and again when its turn does), has it done and answers that device. Main actor, the coordinator's. What
-/// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `stageManager`, `opened`).
+/// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `pressHotKey`, `opened`).
 @MainActor
 final class MacKeyHub {
     typealias Why = MacKeyAnswer.Why
@@ -58,7 +58,8 @@ final class MacKeyHub {
     var moveWindow: (MacKey) async -> No? = { _ in No(.unknown) }
     /// These two with the device's name, for the log's line of what streams then.
     var switchApp: (String) async -> No? = { _ in No(.unknown) }
-    var stageManager: () -> No? = { No(.unknown) }
+    /// Stage Manager, Quick Note, Notification Center, Control Center.
+    var pressHotKey: (MacKey) -> No? = { _ in No(.unknown) }
     var opened: (Int32?, String) async -> Void = { _, _ in }
     /// Stay Awake turned on from a device (its name) or off (nil), for the Mac's menu.
     var onStayAwake: (String?) -> Void = { _ in }
@@ -235,7 +236,7 @@ final class MacKeyHub {
             a.on = awakeBy != nil
         case .switchApp: failed = await switchApp(name)
         case .leftHalf, .rightHalf, .fill, .nextDisplay: failed = await moveWindow(key)
-        case .stageManager: failed = stageManager()
+        case .stageManager, .quickNote, .notificationCenter, .controlCenter: failed = pressHotKey(key)
         case .open:
             guard let place = MacPlace.read(ask.with) else { failed = No(.notThat); break }
             switch await doer.open(place) {
