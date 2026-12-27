@@ -141,10 +141,36 @@ check(SwipeWords.list("the\nto\tx\nif\t-3\n\nis\t4").map(\.word) == ["is"], "a b
 
 // Asked of a checker that completes: one with every counted word, the common ones first.
 let sorted = counted.map(\.word)
-var hunt = SwipeWordHunt(), rounds: [Int] = [], questions: [String] = []
+var hunt = SwipeWordHunt(), rounds: [Int] = [], questions: [String] = [], uses: [Int] = [], shares: [Int] = []
+func answer(_ prefix: String) -> [String] { Array(sorted.lazy.filter { $0.lowercased().hasPrefix(prefix) }.prefix(SwipeWordHunt.full)) }
+/// How many of the everyday sentences' words are among those found.
+func everydayShare(_ hunt: SwipeWordHunt) -> Double {
+    let have = Set(hunt.list.map { $0.word.lowercased() })
+    return Double(everyday.filter { have.contains($0) }.count) / Double(everyday.count)
+}
+var early = 0.0, everydayWords = 0.0
 while let prefix = hunt.prefix, questions.count < 25_000 {
     questions.append(prefix)
-    if hunt.took(Array(sorted.lazy.filter { $0.lowercased().hasPrefix(prefix) }.prefix(SwipeWordHunt.full))) { rounds.append(questions.count) }
+    let round = hunt.depth, use = hunt.took(answer(prefix))
+    shares.append(hunt.percent)
+    if use { uses.append(questions.count) }
+    if hunt.depth > round { rounds.append(questions.count) }
+    if use, questions.count == 26 { early = everydayShare(hunt) }
+    if hunt.hasEveryday, everydayWords == 0 { everydayWords = everydayShare(hunt) }
+}
+check(early > 0.5 && everydayWords > 0.8, "after the 26 letters \(early) of what people write, after two letters \(everydayWords)")
+check(uses.prefix(3) == [26, 100, 250] && uses.contains(702) && uses.last == questions.count && uses.count <= 16, "taken into use as they come, not at every one: \(uses)")
+check(zip(shares, shares.dropFirst()).allSatisfy { $0 <= $1 } && shares.last == 100 && !shares.dropLast().contains(100), "how far it is only grows, and is 100 at the end alone")
+check(questions.firstIndex(of: "th")! < 60 && questions.firstIndex(of: "zz")! > 400 && questions.firstIndex(of: "the")! < 900, "the beginnings of the commonest words first")
+// Interrupted anywhere, kept and gone on with: nothing asked twice, nothing lost.
+for stop in [1, 26, 27, 400, 702, 1500] {
+    var one = SwipeWordHunt(), asked: [String] = []
+    while let prefix = one.prefix, asked.count < 25_000 {
+        if asked.count == stop { one = try! JSONDecoder().decode(SwipeWordHunt.self, from: JSONEncoder().encode(one)) }
+        asked.append(prefix)
+        _ = one.took(answer(prefix))
+    }
+    check(asked == questions && one.list.map(\.word) == hunt.list.map(\.word), "interrupted after \(stop)")
 }
 let calendar: Set = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February", "March", "April",
                      "June", "July", "August", "September", "October", "November", "December"]
@@ -196,6 +222,33 @@ for (hand, one, three) in [(Hand.careful, 94.0, 98.0), (.usual, 87.0, 95.0), (.s
     check(s.ms / Double(s.n) < 20, "\(hand.name): slow, \(s.text)")
 }
 
+// How long the words take where a question takes four times what it did on the Mac (2026-12-27: 7.7 ms for a letter, 3.7 after), a finger
+// landing every `every` seconds: until the first are there, until the everyday ones are.
+func asking(every: Double) -> (first: Double, everyday: Double) {
+    var t = 0.0, landing = 0.0, pace = SwipeHuntPace(), first = 0.0
+    for n in 0..<702 {
+        while true {
+            while landing <= t { pace.key(at: landing); landing += every }
+            guard let wait = pace.wait(at: t) else { break }
+            t += max(0.02, wait)
+            if t > 600 { return (first, t) }
+        }
+        let took = n < 26 ? 0.031 : 0.015
+        t += took + SwipeHuntPace.pause(after: took, everyday: false)
+        if n == 25 { first = t }
+    }
+    return (first, t)
+}
+let still = asking(every: 1e9), trying = asking(every: 1), quick = asking(every: 0.12)
+check(still.first < 3 && still.everyday < 35, "nobody types: \(still)")
+check(trying.first < 3.5 && trying.everyday < 42, "somebody tries to swipe all the time: \(trying)")
+check(quick.everyday < 600, "somebody types without end: \(quick)")
+check(SwipeHuntPace.pause(after: 0.03, everyday: false) >= 0.06 && SwipeHuntPace.pause(after: 0.03, everyday: true) >= 0.18 && SwipeHuntPace.pause(after: 9, everyday: false) <= 0.5
+      && SwipeHuntPace.pause(after: 0, everyday: true) == 0.02, "a third of the main thread at most, a seventh once the everyday words are there")
+var held = SwipeHuntPace()
+held.key(at: 10)
+check(held.wait(at: 10.05).map { abs($0 - 0.1) < 1e-9 } == true && held.wait(at: 10.16) == nil, "a moment after a key")
+
 // MARK: - Swipe or slip
 
 let caps = (0..<26).map { board.frames[key($0).id] }, floor = board.frames[key(UInt16(0x2C)).id].maxY
@@ -234,11 +287,18 @@ check(SwipeGate.off == B.Board.slide, "a finger that holds its key swipes nothin
 
 check(!T.defaultOn && T.switchKey == "Sill.swipeToType", "off unless turned on")
 let field = TextFocus(editable: true), secret = TextFocus(editable: true, secure: true), nothing = TextFocus(editable: false)
-check(T.allowed(switchOn: true, field: field) && !T.allowed(switchOn: false, field: field), "by the switch")
-check(!T.allowed(switchOn: true, field: secret) && !T.allowed(switchOn: true, field: nothing), "never in a password, nor outside a field")
+func refusal(_ on: Bool, _ field: TextFocus, _ words: Bool = true) -> SwipeWhy? { T.refusal(switchOn: on, field: field, words: words) }
+check(refusal(true, field) == nil && refusal(false, field) == .off && refusal(false, nothing, false) == .off, "by the switch")
+check(refusal(true, secret) == .password && refusal(true, nothing) == .noField, "never in a password, nor outside a field")
+check(refusal(true, field, false) == .noWords && refusal(true, nothing, false) == .noField, "nor before there are words")
 check(T.asks(switchOn: true, laptopKeyboard: true) && !T.asks(switchOn: false, laptopKeyboard: true) && !T.asks(switchOn: true, laptopKeyboard: false),
       "the Mac looks at its fields for it only while Laptop Keyboard is there")
-check(T.room == T.rowHeight + T.rowGap && T.rowHeight == 30, "the row's room")
+// Where the words show: nothing gives way for them. On the Duo folded like a laptop: the pane's foot at 456, the keys from 482.
+let over = T.Place(width: 669, sides: 14, pictureFoot: 456, keys: 482)
+check(over.row == CGRect(x: 14, y: 422, width: 641, height: 30), "over the lower edge of the picture, as wide as the keys: \(over.row)")
+check(over.touch == CGRect(x: 0, y: 415, width: 669, height: 67), "and down to the keys all of it is theirs: \(over.touch)")
+let strip = CGRect(x: 14, y: 479, width: 641, height: 30), room = CGRect(x: 0, y: 456, width: 669, height: 55)
+check(T.Place(strip: strip, touch: room).row == strip && T.Place(strip: strip, touch: room).touch == room, "in the strip's own place with a strip")
 func center(_ usage: UInt16) -> CGPoint { let f = board.frames[key(usage).id]; return CGPoint(x: f.midX, y: f.midY) }
 check(centers[0] == center(0x04) && centers[25] == center(0x1D) && abs(centers[22].x - centers[16].x - pitch) < 0.01, "a to z where the caps are")
 check(abs(pitch - 646 / 14.5) < 0.01 && centers[0].y - centers[16].y == 46 && centers[25].y - centers[0].y == 46, "a key's pitch \(pitch)")
@@ -250,7 +310,7 @@ let fr = T.centers(board, french)
 check(fr?[0] == center(0x14) && fr?[12] == center(0x33) && T.letter(key(UInt16(0x33)), french) == "m" && T.letter(key(UInt16(0x33)), us) == nil, "on a French layout the letters stand where its caps say")
 check(T.centers(board, greek) == nil, "no English on a Greek one")
 check(T.letter(B.keys.first { $0.code == .modifier(0xE1) }!, us) == nil && T.letter(key(UInt16(0x1E)), us) == nil && T.letter(key(UInt16(0x2C)), us) == nil, "shift, 1 and space are no letters")
-for words in [T.Copy.title, T.Copy.badge, T.Copy.footnote, T.Copy.gettingReady, T.Copy.noEnglish, T.Copy.recorded, T.Copy.olderMac(mac: "Studio")] {
+for words in [T.Copy.title, T.Copy.badge, T.Copy.footnote, T.Copy.gettingReady, T.Copy.usable(percent: 40), T.Copy.waiting, T.Copy.ready, T.Copy.noEnglish, T.Copy.recorded, T.Copy.olderMac(mac: "Studio")] {
     check(!words.isEmpty && !words.contains("—") && !words.contains("'") && !words.contains("Claude"), "the words: \(words)")
 }
 check(T.Copy.title == "Swipe to Type" && T.Copy.badge == "Experimental" && T.Copy.choice("so", chosen: true) == "so, typed" && T.Copy.choice("so", chosen: false) == "so instead", "names")
@@ -267,7 +327,8 @@ struct Desk {
     var legends = B.Legends(), field = TextFocus(editable: true), on = true, words = listed
     var text = "", sent: [InputEvent] = [], time = 100.0, next = 0
     var rules: LaptopKeys.Rules { var r = LaptopKeys.Rules(); r.legends = legends; return r }
-    var allowed: Bool { T.allowed(switchOn: on, field: field) }
+    var refusal: SwipeWhy? { T.refusal(switchOn: on, field: field, words: words.count > 0) }
+    var news: [SwipeNews] = []
 
     mutating func send(_ event: InputEvent) {
         sent.append(event)
@@ -295,13 +356,15 @@ struct Desk {
     mutating func down(_ key: B.Key, at place: CGPoint? = nil) -> Int {
         next += 1; time += 0.05
         let touch = next, at = time
+        news = []
         let f = board.frames[key.id], first = swipe.landed(touch, on: key, at: at, place: place ?? CGPoint(x: f.midX, y: f.midY), board: board, keys: keys,
-                                                          latched: latched, legends: legends, allowed: allowed)
+                                                          latched: latched, legends: legends, refusal: refusal)
+        news += swipe.takeNews()
         if !first.typed.isEmpty { send(.text(first.typed)) }
         if first.key { apply { $0.down(touch, on: key, at: at, $1) } } else { apply { keys, _ in keys.silent(touch, on: key, at: at) } }
         return touch
     }
-    mutating func up(_ touch: Int) { time += 0.05; let at = time; apply { $0.up(touch, at: at, $1) }; swipe.left(touch) }
+    mutating func up(_ touch: Int) { time += 0.05; let at = time; apply { $0.up(touch, at: at, $1) }; swipe.left(touch); news += swipe.takeNews() }
     mutating func tap(_ key: B.Key) { up(down(key)) }
     mutating func tap(_ usage: UInt16) { tap(B.keys.first { $0.code == .key(usage) }!) }
     mutating func tap(code: B.Code) { tap(B.keys.first { $0.code == code }!) }
@@ -312,11 +375,12 @@ struct Desk {
         for p in path {
             time += seconds / Double(path.count)
             swipe.moved(touch, to: p, at: time)
-            if !slid, !board.holds(key, at: p) { apply { keys, _ in keys.slid(touch) }; slid = true }
+            if !slid, !board.holds(key, at: p) { swipe.slid(touch); apply { keys, _ in keys.slid(touch) }; slid = true }
         }
+        defer { news += swipe.takeNews() }
         guard lifts else { return }
         if slid {
-            let out = swipe.lifted(touch, at: path.last!, time: time, words: words, allowed: allowed)
+            let out = swipe.lifted(touch, at: path.last!, time: time, words: words, refusal: refusal)
             if !out.typed.isEmpty { send(.text(out.typed)) }
         } else { up(touch) }
         swipe.left(touch)
@@ -382,7 +446,7 @@ d = desk { d in
     d.move(t, along: path, from: key(19), lifts: false)
     check(d.swipe.follows(t) && d.swipe.trace.count == path.count + 1 && !d.swipe.follows(t + 1), "the line under the finger")
     d.field = secret
-    let out = d.swipe.lifted(t, at: path.last!, time: d.time, words: listed, allowed: d.allowed)
+    let out = d.swipe.lifted(t, at: path.last!, time: d.time, words: listed, refusal: d.refusal)
     check(out == SwipeTyping.Out() && d.swipe.trace.isEmpty, "the cursor came to a password before the finger lifted")
 }
 d = desk { $0.tap(code: cmd); $0.swipe("there") }
@@ -425,8 +489,137 @@ d = desk { $0.legends = greek; $0.swipe("there") }
 check(d.text == "t" && d.swipe.typing.last == nil, "a layout without the letters: taps alone")
 // An assistive technology's press begins none.
 var session = SwipeSession()
-_ = session.landed(1, on: key(19), at: 0, place: nil, board: nil, keys: LaptopKeys(), latched: [], legends: us, allowed: true)
+_ = session.landed(1, on: key(19), at: 0, place: nil, board: nil, keys: LaptopKeys(), latched: [], legends: us, refusal: nil)
 check(session.way == nil, "no place, no swipe")
+
+// Every way a swipe ends in nothing says which it was, a tap says nothing.
+func news(_ change: (inout Desk) -> Void) -> [SwipeNews] { desk(change).news }
+func path(_ word: String) -> [CGPoint] { var r = Rng(s: 3); return straight.swipe(letters(word), &r) }
+check(news { $0.swipe("there") } == [.landed, .swipes, .word], "a word: \(news { $0.swipe("there") })")
+check(news { $0.tap(0x17) } == [.landed] && news { $0.on = false; $0.tap(0x17) } == [.landed], "a tap")
+check(news { $0.on = false; $0.swipe("there") } == [.landed, .nothing(.off)], "off")
+check(news { $0.words = SwipeWords([]); $0.swipe("there") } == [.landed, .swipes, .nothing(.noWords)], "no list yet")
+check(news { $0.words = SwipeWords([]); $0.tap(0x17) } == [.landed], "a tap before there is a list")
+check(desk { $0.words = SwipeWords([]); $0.swipe("there") }.text == "t", "the letter stays")
+check(news { $0.field = nothing; $0.swipe("there") } == [.landed, .nothing(.noField)], "no field")
+check(news { $0.field = secret; $0.swipe("there") } == [.landed, .nothing(.password)], "a password")
+check(news { $0.legends = greek; $0.swipe("there") } == [.landed, .nothing(.noLetters)] || news { $0.legends = greek; $0.swipe("there") } == [.landed, .nothing(.notALetter)], "a Greek layout")
+check(news { $0.legends = greek; $0.swipe("so") } == [.landed, .nothing(.noLetters)], "a letter on a Greek layout: \(news { $0.legends = greek; $0.swipe("so") })")
+check(news { d in let f = board.frames[key(UInt16(0x1E)).id]; d.swipe([CGPoint(x: f.midX, y: f.midY)] + path("there")) } == [.landed, .nothing(.notALetter)], "from 1")
+check(news { $0.tap(code: cmd); $0.swipe("there") } == [.landed, .nothing(.chord)] && news { $0.tap(code: .fn); $0.swipe("there") } == [.landed, .nothing(.chord)], "with cmd, with fn")
+check(news { let a = $0.down(key(0)); $0.swipe("there"); _ = a } == [.landed, .nothing(.twoFingers)], "another finger was there")
+check(news { d in
+    let p = path("there"), t = d.down(key(19), at: p[0]), o = d.down(key(14))
+    d.move(t, along: p, from: key(19)); _ = o
+} == [.landed, .nothing(.twoFingers)], "another lands before it leaves its key")
+check(news { d in
+    let p = path("there"), t = d.down(key(19), at: p[0])
+    d.move(t, along: Array(p.prefix(p.count / 2)), from: key(19), lifts: false)
+    _ = d.down(key(14))
+} == [.landed, .nothing(.twoFingers)] || news { d in
+    let p = path("there"), t = d.down(key(19), at: p[0])
+    d.move(t, along: Array(p.prefix(p.count / 2)), from: key(19), lifts: false)
+    _ = d.down(key(14))
+} == [.landed, .nothing(.twoFingers), .landed], "another lands while it swipes")
+check(news { $0.swipe(Array(repeating: path("there")[0], count: 400) + path("there")) } == [.landed, .nothing(.rested)], "it stayed on its key first")
+check(news { d in let t = d.down(key(19)); d.move(t, along: Array(repeating: centers[19], count: 9), from: key(19), seconds: 2) } == [.landed], "a key only held")
+check(news { $0.swipe(path("there") + [CGPoint(x: 200, y: floor + 30)]) } == [.landed, .swipes, .nothing(.leftKeys)], "to the trackpad")
+check(news { $0.swipe([centers[0], CGPoint(x: caps[16].minX - 20, y: 60), CGPoint(x: 5, y: 150)]) } == [.landed, .nothing(.oneLetter)], "no second letter")
+check(news { $0.words = few; $0.swipe("jump") } == [.landed, .swipes, .nothing(.noMatch)], "no word like it")
+check(news { d in
+    let c = centers[19], t = d.down(key(19))
+    d.move(t, along: (0..<(SwipeSession.longest + 50)).map { CGPoint(x: c.x + 80 * cos(Double($0) / 9), y: c.y + 40 + 40 * sin(Double($0) / 9)) }, from: key(19))
+} == [.landed, .swipes, .nothing(.tooLong)], "circles")
+for (how, why) in [("taken", SwipeWhy.taken), ("moved", .cursorMoved), ("gone", .keysGone)] {
+    let said = news { d in
+        let p = path("there"), t = d.down(key(19), at: p[0])
+        d.move(t, along: p, from: key(19), lifts: false)
+        if how == "taken" { d.swipe.taken(t) } else { d.swipe.settled(why) }
+        d.move(t, along: [p.last!], from: key(19))
+    }
+    check(said == [.landed, .swipes, .nothing(why)], "\(how): \(said)")
+}
+check(news { d in
+    let p = path("there"), t = d.down(key(19), at: p[0])
+    d.move(t, along: p, from: key(19), lifts: false)
+    d.field = secret
+    _ = d.swipe.lifted(t, at: p.last!, time: d.time, words: listed, refusal: d.refusal)
+    d.news += d.swipe.takeNews()
+} == [.landed, .swipes, .nothing(.password)], "a password by the lift")
+check(news { $0.swipe("there"); $0.swipe.settled(); $0.news += $0.swipe.takeNews() } == [.landed, .swipes, .word], "a click after a word is no cause")
+
+// The lines of it: how it stands, the first of each, each cause once, the counts.
+var diary = SwipeDiary()
+check(diary.took(.landed) == nil && diary.gone() == nil, "nothing before the keys are up")
+let upLine = diary.shown(list: 29768, field: field, missed: [])
+check(upLine == "Swipe to Type: the keys are up; 29768 words; the Mac's cursor is in a text field; fingers reach the keys." && diary.open, upLine)
+check(diary.took(.landed) != nil && diary.took(.landed) == nil && diary.took(.swipes) != nil && diary.took(.swipes) == nil && diary.took(.word) != nil && diary.took(.word) == nil, "the first of each")
+check(diary.took(.nothing(.off)) == nil && diary.took(.nothing(.rested)) == "Swipe to Type: no word from a finger that left its key: it stayed on its first key too long." && diary.took(.nothing(.rested)) == nil
+      && diary.took(.nothing(.noMatch)) != nil, "each cause once, the switch never")
+let goneLine = diary.gone()
+check(goneLine == "Swipe to Type: the keys are gone; fingers 2, swipes 2, words 2; none: rested 2, noMatch 1." && diary.gone() == nil && !diary.open, goneLine ?? "nil")
+let bareLine = diary.shown(list: nil, field: nothing, missed: ["q _UIHostingView<SomethingWithAVeryLongNameOfItsOwnThatGoesOn>", "g X", "z Y"])
+check(bareLine.contains("no words yet") && bareLine.contains("in no text field") && bareLine.contains("NOT THE KEYS under a finger: q _UI") && bareLine.contains(", g X") && !bareLine.contains("z Y") && bareLine.count <= 200, bareLine)
+check(diary.gone() == "Swipe to Type: the keys are gone; fingers 0, swipes 0, words 0.", "no finger is news too")
+check(diary.shown(list: 1, field: secret, missed: []).contains("in a password field"), "a password field")
+for why in SwipeWhy.allCases {
+    var one = SwipeDiary()
+    _ = one.shown(list: 1, field: field, missed: [])
+    check((one.took(.nothing(why)) ?? "").count <= 200, "a line the Mac cuts: \(why)")
+}
+check(Set(SwipeWhy.allCases.map(\.words)).count == SwipeWhy.allCases.count, "no two causes alike")
+
+// The three words as they show.
+var shelf = SwipeShelf(), typed = SwipeTyping()
+shelf.follow(typed, swiping: true, at: 0)
+check(shelf == SwipeShelf(), "nothing swiped, nothing shows")
+_ = typed.swiped(["so", "do", "go"], typed: "s", capitals: false)
+shelf.follow(typed, swiping: true, at: 10); shelf.follow(typed, swiping: false, at: 11)
+check(shelf.words == ["so", "do", "go"] && shelf.chosen == 0 && shelf.live && shelf.until == 10 + SwipeShelf.stays, "from the lift, for \(SwipeShelf.stays) s")
+_ = typed.choose(2)
+shelf.follow(typed, swiping: false, at: 14)
+check(shelf.chosen == 2 && shelf.until == 14 + SwipeShelf.stays, "a tap on one, and the time again")
+var gone = shelf
+gone.due(at: 19.9)
+check(gone == shelf, "not before its time")
+gone.due(at: 20)
+check(gone.words.isEmpty && !gone.live && gone.until == nil, "then what is under them comes back")
+gone.follow(typed, swiping: false, at: 21)
+check(gone.words.isEmpty && typed.last == "go", "and they stay away, though one delete still takes the word")
+_ = typed.tapped(.types("a"))
+var next = shelf
+next.follow(typed, swiping: true, at: 15)
+check(next.words == ["so", "do", "go"] && !next.live && next.until == nil, "still there under the next swipe, deaf")
+next.follow(typed, swiping: false, at: 15.1)
+check(next.words.isEmpty, "a tap was all it was")
+shelf.follow(typed, swiping: false, at: 15)
+check(shelf.words.isEmpty && !shelf.live, "a click, another field, another key: gone at once")
+_ = typed.swiped(["so"], typed: "s", capitals: false)
+next.follow(typed, swiping: true, at: 16)
+check(next.words == ["so"] && next.live, "the next word")
+
+// A swipe before there are words says so where they would be, a slip or a tap does not.
+var wait = SwipeShelf()
+wait.follow(SwipeTyping(), swiping: false, news: [.landed, .nothing(.rested)], complete: false, at: 0)
+check(!wait.shows, "no swipe, no word of it")
+wait.follow(SwipeTyping(), swiping: true, news: [.nothing(.noWords)], complete: false, at: 1)
+wait.follow(SwipeTyping(), swiping: false, news: [], complete: false, at: 1)
+check(wait.shows && wait.waiting && wait.words.isEmpty && wait.until == 4, "still getting the words ready")
+var over3 = wait
+over3.due(at: 4)
+check(!over3.shows && !over3.waiting, "for three seconds")
+over3 = wait
+over3.follow(SwipeTyping(), swiping: true, news: [.landed], complete: false, at: 2)
+check(!over3.shows, "or until the next finger")
+over3 = wait
+over3.follow(typed, swiping: false, news: [.word], complete: false, at: 2)
+check(over3.words == ["so"] && !over3.waiting && over3.live, "a word takes its place")
+var match = SwipeShelf()
+match.follow(SwipeTyping(), swiping: false, news: [.nothing(.noMatch)], complete: true, at: 0)
+check(!match.shows, "no word like it, with every word there: nothing to wait for")
+match.follow(SwipeTyping(), swiping: false, news: [.nothing(.noMatch)], complete: false, at: 0)
+check(match.waiting, "with more to come: they are still coming")
+check(T.Copy.waiting == "Still getting the words ready", "the words of it")
 
 // Any hands: words with a hand's faults, choices, taps, deletes; the page is always what was meant to be there.
 for scene in 0..<400 {
@@ -477,7 +670,7 @@ func source(_ name: String) -> String { read("iOSClient/" + name) }
 let view = source("LaptopKeyboardView.swift"), glue = source("SwipeToTypeView.swift"), panel = source("HostSettingsPanel.swift"), client = source("StreamClient.swift")
 let link = source("TextFieldKeyboardLink.swift"), portrait = source("PortraitStreamScreen.swift"), stream = source("StreamScreen.swift")
 check(source("SwipeRecorder.swift").hasPrefix("#if DEBUG\n") && source("SwipeRecorder.swift").hasSuffix("#endif\n"), "the recorder is in no build people get")
-check(view.contains("SwipeToType.allowed(switchOn: link.swipes(), field: link.field())") && portrait.contains("field: { client.textField }"), "a swipe asks the Mac's last word")
+check(view.contains("SwipeToType.refusal(switchOn: link.swipes(), field: link.field(), words: SwipeWordBook.shared.words != nil)") && portrait.contains("field: { client.textField }"), "a swipe asks the Mac's last word")
 check(client.contains("textField = TextFocus(editable: false)\n        textFocusStopped = false") && client.contains("textFocusStopped = false\n        textField = TextFocus(editable: false)"),
       "a new connection and a new Mac have said nothing yet")
 check(link.contains("switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus,") && link.contains("self.textField = focus.state") && link.contains("textField = TextFocus(editable: false)      // until"),
@@ -485,10 +678,23 @@ check(link.contains("switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus,")
 check(view.contains("SwipeToType.asks(switchOn: swipeOn, laptopKeyboard: now.takesPlace), initial: true)") && stream.contains("swipeAsks: { client.swipeAsksTextFocus = $0; client.updateTextFocusAsk() }"),
       "while the Duo is folded like a laptop")
 check(link.components(separatedBy: "caretMoved()").count == 4 && portrait.contains("overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() }"), "a click, Spotlight and leaving the field end the word")
-check(view.contains("swipe.settled()\n        keys.releaseAll()"), "and so does the keyboard going")
+check(view.contains("swipe.gone()\n        keys.releaseAll()") && glue.contains("over(.keysGone)"), "and so does the keyboard going")
 check(panel.contains("if laptopKeyboard { SwipeToTypeRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }") && panel.contains("        #if DEBUG\n        if on { Footnote(text: SwipeToType.Copy.recorded) }\n        #endif"),
       "its row under Laptop Keyboard, and a test build says that it records")
-check(glue.contains("actions = [\"path\": NSNull()") && portrait.contains("(swipeRow ? SwipeToType.room : 0)"), "the line and the row")
+check(glue.contains("actions = [\"path\": NSNull()") && portrait.contains(".frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)") && portrait.contains("return LaptopKeyboardView(typing: typing"),
+      "the keys and the trackpad are where they are without it")
+check(portrait.components(separatedBy: "SwipeWordsOver(desk: typing.swipe").count == 2 && glue.contains("DragGesture(minimumDistance: 0)") && glue.contains("guard shelf.live else { return SwipeTyping.Out() }"),
+      "the words over them, and a miss is nobody's")
+// The Mac's log is told.
+check(portrait.contains("note: { client.noteForMac($0) })") && stream.contains("note: { [weak client] in client?.noteForMac($0) }") && view.contains("SwipeWordBook.shared.tell = note") && view.contains("typing.swipe.tell = link.note"),
+      "the lines go to the Mac's log")
+check(view.contains("hit === self ? nil") && view.components(separatedBy: "tellUp()").count == 4 && view.contains("typing?.swipe.taken(finger.id)") && view.contains("swipe.slid(touch)\n"), "how things stand as the keys come up, and at a finger")
+check(panel.contains("case .usable(let percent) = book.state { Footnote(text: SwipeToType.Copy.usable(percent: percent)) }"), "Settings says how far it is")
+// The words are kept on the way: with every part taken into use, when the switch goes off, and gone on with.
+check(glue.contains("Self.keep(sofar, in: part)") && glue.contains("Self.keep(hunt.now, in: hunt.file)") && glue.contains("from: kept.part ?? SwipeWordHunt()") && glue.contains("self.hunt = nil                 // one owner"),
+      "what is found is kept through an interruption")
+check(glue.contains("refusal == nil || refusal == .noWords, let way = record") && glue.components(separatedBy: "SwipeRecorder.shared.over()").count == 3, "a test build keeps the swipes from before there were words too")
+for state in ["gettingReady", "ready", "noEnglish"] { check(panel.contains("book.state == .\(state) { Footnote(text: SwipeToType.Copy.\(state)"), "Settings says \(state)") }
 
 print(failures == 0 ? "swipe-typing: \(checks) checks passed" : "swipe-typing: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)

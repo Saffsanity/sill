@@ -3094,7 +3094,7 @@ private struct BetaTag: View {
 }
 
 /// Swipe to Type, under Laptop Keyboard while that is on: dimmed, with one line, for a Mac that does not say where its cursor
-/// stands; while the words are being got ready, that.
+/// stands; while it is on, how its word list fares.
 private struct SwipeToTypeRows: View {
     let offered: Bool
     let mac: String
@@ -3119,6 +3119,8 @@ private struct SwipeToTypeRows: View {
         if !offered { Footnote(text: SwipeToType.Copy.olderMac(mac: mac), warning: true) }
         Footnote(text: SwipeToType.Copy.footnote)
         if on, book.state == .gettingReady { Footnote(text: SwipeToType.Copy.gettingReady) }
+        if on, case .usable(let percent) = book.state { Footnote(text: SwipeToType.Copy.usable(percent: percent)) }
+        if on, book.state == .ready { Footnote(text: SwipeToType.Copy.ready) }
         if on, book.state == .noEnglish { Footnote(text: SwipeToType.Copy.noEnglish, warning: true) }
         #if DEBUG
         if on { Footnote(text: SwipeToType.Copy.recorded) }

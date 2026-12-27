@@ -133,7 +133,7 @@ struct SwipeGate: Equatable {
     private let cap: CGRect
     private let landed: Double
     /// The space bar's lower edge: past it the finger is on its way to the trackpad.
-    private let floor: CGFloat
+    let floor: CGFloat
 
     /// `letter`: the finger landed on a letter's cap. `chord`: ctrl, opt or cmd is held or latched, or fn is on. `alone`: no
     /// other finger is on the keys, but one that holds shift.

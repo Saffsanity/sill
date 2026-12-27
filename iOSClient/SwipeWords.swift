@@ -81,12 +81,18 @@ struct SwipeWords: Sendable {
 /// then two letters, then three, each only under a beginning that gave a full answer. The checker names the likelier word
 /// first, so how common a word is, is guessed from how short a beginning first gave it and how far up it stood.
 ///
-/// Pure: the caller asks `prefix` and hands the answer to `took`, when it has a moment.
-struct SwipeWordHunt {
+/// **Usable at once** (Noah, 2026-12-27, ten minutes after he turned it on: "Yes it says getting the word list ready what is
+/// that?"). The 26 first answers have the words of three everyday swipes in four, the 702 with two letters 97 of 100. So what is
+/// found is taken into use as it comes (`took`), and of the longer beginnings the ones with the commonest words are asked first.
+/// It can be kept and gone on with (Codable): nothing is asked twice, whatever interrupts it.
+///
+/// Pure: the caller asks `prefix` and hands the answer to `took`, when it has a moment (`SwipeHuntPace`).
+struct SwipeWordHunt: Codable, Sendable {
     /// The most completions the checker gives at once: so many, and there are more behind them.
     static let full = 20
     /// Three letters: about 5,600 questions and 30,000 words in English (measured on the Mac's checker, 2026-12-27).
     static let depths = 3
+    static let usual = 5600
 
     private(set) var depth = 1
     private(set) var asked = 0
@@ -99,21 +105,35 @@ struct SwipeWordHunt {
     /// The beginning to ask next; nil once all were.
     var prefix: String? { at < ring.count ? ring[at] : nil }
     var count: Int { found.count }
+    /// Both beginnings of one and of two letters are asked: the everyday words are there.
+    var hasEveryday: Bool { depth >= Self.depths }
+    /// How many questions there will be: known once the last round begins.
+    var total: Int { depth >= Self.depths ? asked + ring.count - at : max(Self.usual, asked + ring.count - at + next.count) }
+    var percent: Int { prefix == nil ? 100 : min(99, asked * 100 / max(1, total)) }
 
-    /// The checker's answer for `prefix`. True when a round of beginnings of one length ended with it: what is found by then
-    /// can be used meanwhile.
+    /// The checker's answer for `prefix`. True when what is found by then should be taken into use and kept: after the 26 letters,
+    /// a few times while the everyday words come, then with every tenth of the way, and at the end.
     mutating func took(_ words: [String]) -> Bool {
         guard let prefix else { return false }
+        let tenth = percent / 10
         asked += 1
         for (place, word) in words.enumerated() where SwipeWords.swiped(word) != nil {
             found[word] = max(found[word] ?? 0, 1e9 / pow(6, Double(depth)) / Double(place + 1))
         }
         if depth < Self.depths, depth == 1 || words.count >= Self.full { next += Self.az.map { prefix + $0 } }
         at += 1
-        guard at == ring.count else { return false }
-        (ring, next, at) = (next, [], 0)
+        guard at == ring.count else { return asked == 100 || asked == 250 || percent / 10 > tenth }
+        (ring, next, at) = (commonest(next), [], 0)
         depth += 1
         return true
+    }
+
+    /// `beginnings`, those of the commonest words first, by what is found so far (in whole numbers: a sum the same in any order).
+    private func commonest(_ beginnings: [String]) -> [String] {
+        let length = beginnings.first?.count ?? 0
+        var weight: [String: Int] = [:]
+        for (word, count) in found where word.count >= length { weight[word.prefix(length).lowercased(), default: 0] += Int(count) }
+        return beginnings.map { ($0, weight[$0] ?? 0) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }.map(\.0)
     }
 
     /// The checker leaves most of these out, having them only with a capital (measured 2026-12-27).
@@ -132,5 +152,29 @@ struct SwipeWordHunt {
         }
         for word in Self.calendar where words[word] == nil && words[word.lowercased()] == nil { words[word] = 1e9 / pow(6, 3) / 2 }
         return words.map { (word: $0.key, count: $0.value) }.sorted { $0.count != $1.count ? $0.count > $1.count : $0.word < $1.word }
+    }
+}
+
+/// When the checker may be asked again: it belongs to the main thread, which has the fingers and the picture. Until the everyday
+/// words are there it may have a third of that thread, a minute at most; the rare ones after them come with a seventh.
+struct SwipeHuntPace {
+    static func pause(after took: Double, everyday: Bool) -> Double { everyday ? min(0.5, max(0.02, took * 6)) : min(0.5, max(0.008, took * 2)) }
+    /// After a finger lands, so that its key is not late; a swipe's own way holds nothing back.
+    static let afterKey = 0.15
+    /// Nobody types so long and so fast that no question goes in between.
+    static let longest = 1.0
+    private var until = 0.0
+    private var since: Double?
+
+    mutating func key(at time: Double) { until = max(until, time + Self.afterKey) }
+    /// How long to wait yet; nil: ask.
+    mutating func wait(at now: Double) -> Double? {
+        let from = since ?? now
+        guard now < until, now - from < Self.longest else {
+            (until, since) = (now, nil)
+            return nil
+        }
+        since = from
+        return until - now
     }
 }
