@@ -501,9 +501,9 @@ final class SetupArt {
                 let p = mine(part.path)
                 path(p, p.boundingBox, fill: Self.hex(part.colour), stroke: part.edged ? edge : nil, width: 1.3 * thin)
             }
-            for p in face.glass.map(mine) { path(p, p.boundingBox, fill: glass) }
+            for p in face.glass.map(mine) { path(p, p.boundingBox, fill: Self.black) }
             // No light between the two halves.
-            if face.leaves { rect(Face.fold - 2, 0, 4, h, glass) } else if face.bent { rect(0, Face.fold - 2, w, 4, glass) }
+            if face.leaves { rect(Face.fold - 2, 0, 4, h, Self.black) } else if face.bent { rect(0, Face.fold - 2, w, 4, Self.black) }
             if face.leaves {
                 // In a layer of their own, which is flat: what comes after is in front of both.
                 group(0, 0, w, h) { for left in [true, false] { leaf(left, h) { cut(all, to: mine(duo.glassPath), shows) } } }
