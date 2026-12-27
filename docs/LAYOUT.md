@@ -766,7 +766,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/door-policy`), `StallRun` (devices' connections that never
   finish their TLS handshake one after another, issue #314: when the menu and the
   log say so, when the home door's listener is replaced, what ends a run, the
-  words; pure, `Tests/checks/stall-run`), `CableLink`
+  words; pure, `Tests/checks/stall-run`), `FilterSigns` (which lines of macOS's own
+  log say that its network filter failed inside Sill, counted, and Sill.log's one
+  line about it after such a run, #314; pure, `Tests/checks/filter-signs`) and
+  `FilterLog` (reads them, of this process alone, with OSLogStore), `CableLink`
   Remove at both doors; names the sessions each cut-off closes to the
   coordinator as it decides, `onCutOff`, and says whether a session that
   registers later is still served, `stillServes`). Pairing at home (docs/home-pairing-plan.md): `Door`
