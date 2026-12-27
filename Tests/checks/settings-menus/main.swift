@@ -353,7 +353,9 @@ check("on two pages side by side, each page's rows SettingsMenus' too, in one li
       && panel.contains("way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves)")
       && panel.contains("motion: pageMotion, held: heldPull, back: goBack) { shows in"))
 check("no two parts by hand anywhere in the panel", !panel.contains("aroundFold"))
-check("one column: the Mac's rows and this device's in one scroll view", panel.contains("rows(content.mac)\n                    rows(content.device)"))
+check("the search over the list of menus on two pages, under the header in one list, what it finds in the list's place, no Disconnect with it",
+      panel.contains("if leaf == .menus { searchField.inColumn(") && panel.contains("            if leaf == .menus, finds {\n                results(l, column: column,")
+      && panel.components(separatedBy: "if foot { searchField.inColumn(").count == 2 && panel.components(separatedBy: "if foot, finds {\n").count == 2)
 check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
       && panel.contains("SettingsMenus.startPage(page: UserDefaults.standard.string(forKey: \"SillSettingsPage\")"))
 check("the menus card from SettingsMenus, with each summary where the look has them (SettingsLook)", panel.contains("let shown = SettingsMenus.menus(h)")
@@ -364,7 +366,7 @@ check("Share Camera on: Camera: Front | Back, then Mirror Camera, off unless tur
       && panel.contains("private var cameraRowsUnder: Bool { cameraShared && cameraRow == .enabled }")
       && panel.contains("case .cameraMirror: return AnyView(cameraMirrorRow)")
       && panel.contains("@AppStorage(StreamClient.cameraMirroredKey) private var cameraMirrored = CameraPolicy.mirrorDefaultOn")
-      && panel.contains("Toggle(isOn: $cameraMirrored) {\n            Text(CameraPolicy.Copy.mirror)")
+      && panel.contains("Toggle(isOn: $cameraMirrored) {\n            RowName(CameraPolicy.Copy.mirror)")
       && panel.contains(".onChange(of: cameraMirrored) { _, _ in\n            client.noteAction()\n            client.cameraMirrorChanged()")
       && panel.contains("            if cameraRowsUnder {\n                Footnote(text: CameraPolicy.Copy.mirrorFootnote(mac: mac))"))
 check("Recording's footnote names Send Audio's menu as it is called",
@@ -376,7 +378,8 @@ check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
       && pager.contains(".keyboardShortcut(\"[\", modifiers: .command)")
       && pager.contains(".background(SettingsBackSwipe(active: open && !covered, moved:") && panel.contains("motion: pageMotion, back: goBack, held:")
       && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { escape() } }")
-      && panel.contains("private func escape() { addingFavorites ? closeAdding() : close() }"))
+      && panel.contains("if addingFavorites { closeAdding() } else if seeking, !sought.isEmpty { sought = \"\" } else { close() }")
+      && panel.contains("Button(action: { addingFavorites ? closeAdding() : close() }) {\n            Text(\"Done\")"))
 
 // MARK: - The swipe back
 
@@ -446,14 +449,14 @@ check("Connection Test's pages are given the way back too", panel.contains("moti
 check("Settings opens on its first screen (no page stored anywhere)", panel.contains("@State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart")
       && panel.contains("#else\n        return nil\n        #endif\n    }\n\n") && !panel.contains("@AppStorage(\"Sill.settingsPage"))
 check("Stats for Nerds' switch, its .onChange and its footnote as the test build has them",
-      panel.contains("Toggle(isOn: $statsForNerds) {\n            Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
+      panel.contains("Toggle(isOn: $statsForNerds) {\n            RowName(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: statsForNerds) { _, _ in client.noteAction() }")
       && panel.contains("Footnote(text: StatsForNerds.Copy.footnote(device: device))"))
 check("Hide Aa When It Can’t Be Used: its switch, its words", panel.contains("@AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn")
-      && panel.contains("Toggle(isOn: $hidesAa) {\n            Text(AaButton.Copy.title).foregroundStyle(Palette.text)")
+      && panel.contains("Toggle(isOn: $hidesAa) {\n            RowName(AaButton.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains("Footnote(text: AaButton.Copy.footnote)"))
 check("Even Motion's switch, its words, the pictures told at once",
-      panel.contains("Toggle(isOn: $evenMotion) {\n            Text(EvenMotion.title).foregroundStyle(Palette.text)")
+      panel.contains("Toggle(isOn: $evenMotion) {\n            RowName(EvenMotion.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: evenMotion) { _, on in\n            FrameClock.setEven(on)")
       && panel.contains("Footnote(text: EvenMotion.footnote).accessibilityLabel(EvenMotion.footnoteSpoken)")
       && panel.contains("h.fastScreen = offersHighFrameRateAway\n")

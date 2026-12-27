@@ -271,6 +271,8 @@ enum SettingsMenus {
         var iPad = false
         /// The three switches under Pencil Pressure and Tilt.
         var pencilRowsUnder = false
+        /// The touch controller's Trackpad, while Touch Controller is on.
+        var controllerTrackpad = false
         var pictureInPicture = false
         /// This device's screen shows more than 60 fps (High Frame Rate Away, Even Motion; EvenMotion.offered).
         var fastScreen = false
