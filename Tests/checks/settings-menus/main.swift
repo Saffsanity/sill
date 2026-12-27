@@ -8,9 +8,10 @@
 // first argument) as text: every row drawn behind its own AnyView by one getter each, the one-builder parts gone, the
 // screen's rows from SettingsMenus, Disconnect on the first screen alone, the harness keys through SettingsMenus; the way
 // back in it and in SettingsPager.swift (the third argument); Recording's footnote (RecordingPolicy.swift, the fourth),
-// which names a menu, naming it as it is called; and the
+// which names a menu, naming it as it is called; the swipe back from a page (SettingsBackDrag.swift, played stroke by
+// stroke, and SettingsBackSwipe.swift, the fifth, as text); and the
 // Xcode project (the second argument) keeping the 16 MB main-thread stack in Debug and Release (the iOS 27.3 crash).
-//   swiftc -O iOSClient/SettingsMenus.swift Tests/checks/settings-menus/main.swift -o .build/checks/settings-menus/check
+//   swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsBackDrag.swift … (run.sh) Tests/checks/settings-menus/main.swift -o .build/checks/settings-menus/check
 import Foundation
 
 typealias M = SettingsMenus
@@ -200,6 +201,32 @@ check("Connection: the Mac's, This iPad, High Frame Rate Away, the name, the bac
       == [.connectionTest, .problem, .directWireless, .sillHostNote, .awayFromHome] && M.content(.connection, all).device == [.deviceHeading, .highFrameRateAway, .name, .keepInBackground, .unlock])
 check("High Frame Rate Away: only where the screen shows more than 60 fps", !M.shows(.highFrameRateAway, phone)
       && !M.content(.connection, phone).device.contains(.highFrameRateAway) && M.shows(.highFrameRateAway, all))
+// MARK: - Two pages side by side (Noah, 2026-12-25)
+
+check("at the start the important settings on the left, the menus on the right", M.leaves(nil, []) == [.first, .menus])
+for p in Page.allCases {
+    let open = M.leaves(p, [])
+    check("\(p.rawValue) open: the menus on the left, its page on the right; back is Settings", Array(open.suffix(2)) == [.menus, .page(p)] && open.count == 3
+          && M.back(open) == "Settings" && M.backHint(open) == M.backHint)
+    for h in [phone, pad, duo, older] {
+        let c = M.content(p, h)
+        check("\(p.rawValue): every row of one list, in its order, on the one page", M.rows(.page(p), h) == c.mac + c.device)
+    }
+}
+let testOpen = M.leaves(.connection, [.test]), figuresOpen = M.leaves(.connection, [.test, .figures])
+check("Connection Test open: the menu it came from on the left; back brings the list of menus in", Array(testOpen.suffix(2)) == [.page(.connection), .deep(.test)]
+      && M.back(testOpen) == "Settings" && M.backHint(testOpen) == "Goes back to Connection and Security.")
+check("All Figures open: the test on the left; back brings the connection's page in", Array(figuresOpen.suffix(2)) == [.deep(.test), .deep(.figures)]
+      && M.back(figuresOpen) == "Connection" && M.backHint(figuresOpen) == "Goes back to the test.")
+check("a page goes from the right to the left as the next opens, and back", [M.leaves(nil, []), M.leaves(.connection, []), testOpen, figuresOpen].enumerated()
+      .allSatisfy { i, l in l.count == i + 2 && Array(figuresOpen.prefix(l.count)) == l })
+check("no menu, no page of Connection Test's", M.leaves(nil, [.test]) == [.first, .menus])
+for h in [phone, pad, duo, older] {
+    check("the first page has the Mac's rows and Full Screen, the second the menus and the version", M.rows(.first, h) == M.firstScreen(h).mac
+          && M.rows(.menus, h) == [.menus, .version])
+}
+check("Connection Test's own pages whole", M.rows(.deep(.test), phone) == M.Deep.test.rows && M.rows(.deep(.figures), phone) == M.Deep.figures.rows)
+
 var noVD = all; noVD.virtualDesktop = false
 check("a row that does not show is left out", !M.content(.picture, noVD).mac.contains(.virtualDesktop))
 check("around a fold: the Mac's leading, this device's trailing", picture.aroundFold.leading == picture.mac
@@ -319,9 +346,12 @@ check("the parts of one builder are gone (thisDevice1…8, macPart, devicePart)"
       !panel.contains("thisDevice1") && !panel.contains("var macPart") && !panel.contains("var devicePart") && !panel.contains("var thisDevice:"))
 check("the screen's rows come from SettingsMenus", panel.contains("let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)"))
 check("Disconnect on the first screen alone", panel.contains("let foot = page == nil") && panel.contains("if foot {\n            withDisconnect("))
-check("around a fold, the two parts as SettingsMenus splits them, in the book pose alone (Noah, 2026-12-25: one list in the laptop pose)",
-      panel.components(separatedBy: "content.aroundFold").count == 2
-      && panel.contains("case .twoColumns:\n            // The book pose: the header across both pages, each page's scroll view up to the fold's band.\n            let sides = content.aroundFold"))
+check("on two pages side by side, each page's rows SettingsMenus' too, in one list, Disconnect under the first alone",
+      panel.contains("let leaves = SettingsMenus.leaves(page, deep), level = leaves.count - 2")
+      && panel.contains("let list = SettingsMenus.rows(leaf, here)") && panel.contains("rowsWithFoot(leaf == .first, footBottom:")
+      && panel.contains("way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves)")
+      && panel.contains("motion: pageMotion, held: heldPull, back: goBack) { shows in"))
+check("no two parts by hand anywhere in the panel", !panel.contains("aroundFold"))
 check("one column: the Mac's rows and this device's in one scroll view", panel.contains("rows(content.mac)\n                    rows(content.device)"))
 check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
       && panel.contains("SettingsMenus.startPage(page: UserDefaults.standard.string(forKey: \"SillSettingsPage\")"))
@@ -343,11 +373,72 @@ check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
       && pager.contains(".keyboardShortcut(\"[\", modifiers: .command)")
       && pager.contains(".background(SettingsBackSwipe(active: open && !covered, moved:") && panel.contains("motion: pageMotion, back: goBack, held:")
       && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }"))
-check("the swipe in judged by full screen's rule, finished by its reveal's", panel.contains("var rule = EdgeSwipe()")
-      && panel.contains("return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe")
-      && panel.contains("if EdgeReveal.finishes("))
-check("the swipe in holds nothing back", panel.contains("pan.cancelsTouchesInView = false")
-      && panel.contains("shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {\n            true"))
+
+// MARK: - The swipe back
+
+/// A stroke, its places from its landing, until UIKit's pan would begin (10 pt from the landing) or it is refused: whether it begins.
+func begins(from x: Double, inset: Double = 0, alone: Bool = true, by step: (x: Double, y: Double), rests: Int = 0, first: [(Double, Double)] = []) -> Bool {
+    var drag = SettingsBackDrag()
+    guard drag.landed(x: x, y: 300, inset: inset, alone: alone) else { return false }
+    for _ in 0..<rests { guard drag.moved(x: x, y: 300) else { return false } }
+    for p in first { guard drag.moved(x: x + p.0, y: 300 + p.1) else { return false } }
+    let from = first.last ?? (0, 0)
+    for i in 1...200 {
+        let dx = from.0 + step.x * Double(i), dy = from.1 + step.y * Double(i)
+        guard drag.moved(x: x + dx, y: 300 + dy) else { return false }
+        if (dx * dx + dy * dy).squareRoot() >= 10 { return drag.begins }
+    }
+    return false
+}
+for speed in [0.25, 1, 3, 9.9, 10, 40] {
+    check("a finger from the edge, \(speed) pt a sample, goes back", begins(from: 3, by: (speed, 0)))
+}
+for x in [0.0, 5, 14.5, 20, 24] { check("landed \(x) pt in, on the band", begins(from: x, by: (2, 0.3))) }
+for x in [24.5, 40, 200] { check("landed \(x) pt in, off it: the rows'", !begins(from: x, by: (2, 0))) }
+check("the band as wide as the safe area at that edge (the Duo's cover, 84 pt)", begins(from: 84, inset: 84, by: (2, 0)) && !begins(from: 85, inset: 84, by: (2, 0)))
+for slant in [0.0, 20, 40, 44, 46, 60, 90, 135, 180] {
+    let a = slant * Double.pi / 180
+    for up in [1.0, -1] {
+        for speed in [0.2, 1, 6, 12] {
+            check("\(slant)° \(up > 0 ? "down" : "up") at \(speed) pt a sample: \(slant < 45 ? "back" : "the rows' own")",
+                  begins(from: 6, by: (cos(a) * speed, up * sin(a) * speed)) == (slant < 45))
+        }
+    }
+}
+check("a finger that rests at the edge first may still go back", begins(from: 6, by: (1, 0), rests: 300))
+check("a scroll that turns toward the middle stays a scroll", !begins(from: 6, by: (3, 0), first: [(0, 4), (0, 9)]))
+check("beside another finger, none", !begins(from: 6, alone: false, by: (3, 0)))
+var pair = SettingsBackDrag()
+check("a second finger ends it", pair.landed(x: 6, y: 300, inset: 0, alone: true) && !pair.another() && !pair.moved(x: 30, y: 300) && !pair.begins)
+check("nothing begins at the landing", { var d = SettingsBackDrag(); return !d.begins && d.landed(x: 6, y: 300, inset: 0, alone: true) && !d.begins }())
+for width in [200.0, 390, 744, 1133] {
+    let far = min(width / 3, 80)
+    check("\(width) pt wide: past \(Int(far)) pt it goes back, short of it not", SettingsBackDrag.goesBack(travel: far + 1, velocity: 0, width: width)
+          && !SettingsBackDrag.goesBack(travel: far - 1, velocity: 0, width: width))
+    check("\(width) pt wide: a flick goes back, one toward the edge never", SettingsBackDrag.goesBack(travel: 15, velocity: 500, width: width)
+          && !SettingsBackDrag.goesBack(travel: far + 40, velocity: -400, width: width))
+    check("\(width) pt wide: the page with the finger, and no further", SettingsBackDrag.drawn(travel: width / 4, width: width) == 0.25
+          && SettingsBackDrag.drawn(travel: -9, width: width) == 0 && SettingsBackDrag.drawn(travel: width * 2, width: width) == 1)
+}
+// A slider at its least stands at the start of its row: clear of the band, so the swipe never takes it.
+check("no row's own control stands in the band", panel.contains("minHeight: 44, alignment: .leading).padding(.horizontal, 14)")
+      && Double(SettingsPane.margin) + 14 > EdgeSwipe.band)
+let swipe = (try? String(contentsOfFile: args.count > 5 ? args[5] : "iOSClient/SettingsBackSwipe.swift", encoding: .utf8)) ?? ""
+check("the pan asks that rule, told of the finger and not of the pan's travel", swipe.contains("return !sheet && pan.drag.begins")
+      && swipe.contains("if !drag.moved(x: edge.x(at.x), y: Double(at.y)) { state = .failed; break }\n            }\n        }\n        super.touchesMoved(touches, with: event)")
+      && swipe.contains("landing = touch.location(in: view)") && swipe.components(separatedBy: "translation(in:").count == 2)
+check("and at the lift, and draws the page by it", swipe.contains("let goes = SettingsBackDrag.goesBack(travel: travel, velocity: velocity, width: width)")
+      && swipe.contains("if goes { back() } else { settle() }") && swipe.components(separatedBy: "moved(SettingsBackDrag.drawn(travel: travel, width: width))").count == 3)
+check("the swipe in holds nothing back", swipe.contains("pan.cancelsTouchesInView = false")
+      && swipe.contains("shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {\n            true"))
+check("a finger's stroke, once a swipe, is nothing else", swipe.contains("                takeStroke(from: pan, in: view)\n") && swipe.contains("other.isEnabled = false\n                    other.isEnabled = true"))
+check("a stroke starts afresh", swipe.contains("        drag = SettingsBackDrag()\n        finger = nil\n"))
+// Connection Test's own pagers: the way back, and the harness's held finger, as the first screen's pager has them. On its own
+// line since 2026-12-25: beside `back:` it made the first pager's words stand twice, and the mutant that takes its way back
+// away (G12) was no longer applied.
+check("Connection Test's pages are given the way back too", panel.contains("motion: pageMotion, back: goBack,\n                                  held: heldPull, nests: nests, covered: deep.count > i + 1))")
+      && panel.components(separatedBy: "motion: pageMotion, back: goBack, held:").count == 2)
+
 check("Settings opens on its first screen (no page stored anywhere)", panel.contains("@State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart")
       && panel.contains("#else\n        return nil\n        #endif\n    }\n\n") && !panel.contains("@AppStorage(\"Sill.settingsPage"))
 check("Stats for Nerds' switch, its .onChange and its footnote as the test build has them",
