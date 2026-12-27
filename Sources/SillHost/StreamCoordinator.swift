@@ -8069,6 +8069,7 @@ package final class StreamCoordinator {
         files.quit()
         pads.quit()
         nativeTouch.quit()
+        macKeys.quit()
         injector.releaseAll()
         restoreFits(keeping: nil)
     }
