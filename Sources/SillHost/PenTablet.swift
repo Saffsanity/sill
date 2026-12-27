@@ -83,11 +83,14 @@ package struct PenTablet: Sendable {
 
     package init() {}
 
+    /// Whether another device than `device` is drawing now, so that `take` posts nothing of `device`'s.
+    package func isAnothers(than device: Device) -> Bool { tipDown && owner != nil && owner != device }
+
     /// One pen message from `device`. A message that is not usable (`PenInput.checked`) posts nothing.
     package mutating func take(_ input: PenInput, from device: Device, now: Double) -> [Post] {
         guard let input = input.checked() else { return [] }
         // While one device draws, another's pen is not this tablet's.
-        if tipDown, let owner, owner != device { return [] }
+        if isAnothers(than: device) { return [] }
         let samples = input.samples ?? []
         var posts: [Post] = []
         func enter(_ posts: inout [Post]) {
