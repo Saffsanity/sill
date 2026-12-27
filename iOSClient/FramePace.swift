@@ -23,8 +23,11 @@ enum FramePace {
     /// does not name the iPhone Duo.
     static let phoneSteps = [10, 12, 15, 16, 20, 24, 30, 40, 48, 60, 80, 120]
     static let padSteps = [24, 30, 40, 60, 120]
-    /// Those of an iPhone's screen or an iPad's, `screen` at the most.
-    static func steps(screen: Int, phone: Bool) -> [Int] { (phone ? phoneSteps : padSteps).filter { $0 <= screen } }
+    /// Those of an iPhone's screen or an iPad's. Of any other than ProMotion's 120 (an iPad's external display of 75 or 100) only what
+    /// divides it.
+    static func steps(screen: Int, phone: Bool) -> [Int] {
+        (phone ? phoneSteps : padSteps).filter { $0 <= screen && (screen == 120 || screen % $0 == 0) }
+    }
     /// The slowest Sill holds a screen at for a picture that moves, a film's 24. Below it Sill asks for nothing (`Follow`).
     static let slowest = 24
     /// How long after the last frame the screen is let go: at rest it rests.

@@ -53,6 +53,10 @@ MUTANTS = [
     ("a capture that runs on says the old rate", "is at \\(Int(to.rounded())) Hz now", "is at \\(Int(from.rounded())) Hz now"),
     ("it says what one begun now would ask", "captureInterval(rate: rate, displayHz: from, sills: true))", "captureInterval(rate: rate, displayHz: to, sills: true))"),
     ("its line with no change", ", from.rounded() != to.rounded() else { return nil }", " else { return nil }"),
+    ("asked by the rate the display is leaving", "every(rate: rate, displayHz: wanted, sills: true) == 1 else { return now }\n        return wanted", "every(rate: rate, displayHz: wanted, sills: true) == 1 else { return now }\n        return now"),
+    ("asked by any rate it goes to", ",\n              every(rate: rate, displayHz: wanted, sills: true) == 1 else { return now }", " else { return now }"),
+    ("by the coming one though this one's refreshes can be counted", "wanted < hz, every(rate: rate, displayHz: hz, sills: true) == nil,", "wanted < hz,"),
+    ("by one it goes up to", "wanted < hz, every(rate", "every(rate"),
     ("the line in tenths of a tenth", "* 10_000).rounded() / 10", "* 1_000).rounded() / 10"),
     ("the line without its display", '" of a \\(Int(hz.rounded())) Hz display"', '""'),
 ]

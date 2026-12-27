@@ -16,26 +16,26 @@ func sent(_ asks: Int, of stream: Int, frames: Int, marks: Bool = true, every: I
 func gaps(_ s: [Int]) -> [Int] { zip(s.dropFirst(), s).map { $0 - $1 } }
 
 // What each asks and gets.
-for (asks, stream, gets) in [(120, 120, 120), (90, 120, 90), (60, 120, 60), (30, 120, 60), (24, 120, 60), (120, 90, 90), (90, 90, 90), (60, 90, 60), (30, 90, 45),
-                             (60, 60, 60), (30, 60, 30), (90, 60, 60), (75, 120, 75), (24, 75, 38)] {
+for (asks, stream, gets) in [(120, 120, 120), (80, 120, 80), (60, 120, 60), (30, 120, 60), (24, 120, 60), (120, 80, 80), (80, 80, 80), (60, 80, 60), (30, 80, 40),
+                             (60, 60, 60), (30, 60, 30), (80, 60, 60), (75, 120, 75), (24, 75, 38)] {
     check(DevicePace.sent(asks: asks, stream: stream, layers: true) == gets, "\(asks) asked of \(stream): \(gets) sent")
     check(DevicePace.sent(asks: asks, stream: stream, layers: false) == stream, "... all \(stream) where no frame can be left out")
     check((DevicePace(asks: asks, stream: stream) == nil) == (asks >= stream) && DevicePace(asks: asks, stream: stream).map { $0.rate == gets } != false,
           "... \(asks >= stream ? "every frame, no pace kept" : "paced at \(gets)")")
 }
 check(DevicePace(asks: 60, stream: 0) == nil, "no stream: no pace")
-check(DevicePace.wantsLayers(asks: [120, 90], stream: 120) && DevicePace.wantsLayers(asks: [60, 90], stream: 90) && !DevicePace.wantsLayers(asks: [120, 120], stream: 120)
-      && !DevicePace.wantsLayers(asks: [90], stream: 90) && !DevicePace.wantsLayers(asks: [120, 90], stream: 60) && !DevicePace.wantsLayers(asks: [], stream: 60),
+check(DevicePace.wantsLayers(asks: [120, 80], stream: 120) && DevicePace.wantsLayers(asks: [60, 80], stream: 80) && !DevicePace.wantsLayers(asks: [120, 120], stream: 120)
+      && !DevicePace.wantsLayers(asks: [80], stream: 80) && !DevicePace.wantsLayers(asks: [120, 80], stream: 60) && !DevicePace.wantsLayers(asks: [], stream: 60),
       "frames that can be left out are made only while some device asks for less than the stream has")
 
 // The frames, one by one.
-check(Array(sent(90, of: 120, frames: 13)) == [0, 2, 3, 4, 6, 7, 8, 10, 11, 12], "90 of 120: three frames sent, one left out: \(sent(90, of: 120, frames: 13))")
+check(Array(sent(80, of: 120, frames: 13)) == [0, 2, 3, 4, 6, 8, 9, 10, 12], "80 of 120: two frames sent of three, 8.3, 8.3, 16.7 and 16.7 ms apart in turn: \(sent(80, of: 120, frames: 13))")
 check(gaps(sent(60, of: 120, frames: 121)).allSatisfy { $0 == 2 }, "60 of 120: every second frame, evenly")
-check(gaps(sent(60, of: 90, frames: 13)) == [2, 1, 1, 2, 2, 1, 1, 2], "60 of 90: four of six, 22, 11, 11 and 22 ms apart: \(gaps(sent(60, of: 90, frames: 13)))")
+check(gaps(sent(60, of: 80, frames: 13)) == [2, 1, 1, 2, 1, 1, 2, 1, 1], "60 of 80: three of four, 25, 12.5 and 12.5 ms apart: \(gaps(sent(60, of: 80, frames: 13)))")
 check(gaps(sent(30, of: 60, frames: 61)).allSatisfy { $0 == 2 }, "30 of 60: every second frame")
 check(gaps(sent(30, of: 120, frames: 121)).allSatisfy { $0 == 2 }, "30 of 120: 60, no frame a later one needs is left out")
 // Ten minutes: the count is right in every second.
-for (asks, stream) in [(90, 120), (60, 120), (60, 90), (30, 60), (75, 120), (100, 120)] {
+for (asks, stream) in [(80, 120), (60, 120), (60, 80), (30, 60), (75, 120), (100, 120)] {
     let s = sent(asks, of: stream, frames: stream * 600)
     var second = [Int](repeating: 0, count: 600)
     for i in s { second[i / stream] += 1 }
@@ -43,14 +43,14 @@ for (asks, stream) in [(90, 120), (60, 120), (60, 90), (30, 60), (75, 120), (100
     check(Set(s).isSuperset(of: stride(from: 0, to: stream * 600, by: 2)), "... and every frame a later one needs")
 }
 // Shown a little early or late, up to a twelfth of a refresh each.
-for (asks, stream) in [(90, 120), (60, 120), (60, 90)] {
+for (asks, stream) in [(80, 120), (60, 120), (60, 80)] {
     let s = sent(asks, of: stream, frames: stream * 60) { i in (Double((i * 7919) % 101) / 100 - 0.5) / 6 / Double(stream) }
     check(abs(s.count - asks * 60) <= 6 && gaps(s).max()! == 2, "\(asks) of \(stream), display times early and late: \(s.count) in a minute, never two left out in a row")
 }
 // An encoder that marks none: all of them, to everyone.
-check(sent(90, of: 120, frames: 500, marks: false).count == 500 && sent(60, of: 120, frames: 500, marks: false).count == 500, "no frame can be left out: every device gets every one")
-// A picture that changes 60 or 40 times a second under a device of 90 loses nothing.
-check(sent(90, of: 120, frames: 600, every: 2).count == 600 && sent(90, of: 120, frames: 600, every: 3).count == 600 && sent(60, of: 120, frames: 600, every: 2).count == 600,
+check(sent(80, of: 120, frames: 500, marks: false).count == 500 && sent(60, of: 120, frames: 500, marks: false).count == 500, "no frame can be left out: every device gets every one")
+// A picture that changes 60 or 40 times a second under a device of 80 loses nothing.
+check(sent(80, of: 120, frames: 600, every: 2).count == 600 && sent(80, of: 120, frames: 600, every: 3).count == 600 && sent(60, of: 120, frames: 600, every: 2).count == 600,
       "a picture no faster than the device's rate: every frame")
 
 // A keyframe always goes, and starts the count again.
@@ -76,7 +76,7 @@ do {
     var p = DevicePace(asks: 60, stream: 120)!
     _ = p.came(1, key: true, leavable: false)
     _ = p.came(1 + 1 / 120.0, key: false, leavable: true)
-    check(abs(p.wait - 2 / 120.0) < 1e-9 && abs(DevicePace(asks: 60, stream: 90)!.wait - 2 / 90.0) < 1e-9, "a frame left out waits two of the stream's frames for a newer one")
+    check(abs(p.wait - 2 / 120.0) < 1e-9 && abs(DevicePace(asks: 60, stream: 80)!.wait - 2 / 80.0) < 1e-9, "a frame left out waits two of the stream's frames for a newer one")
     let before = p.owed
     p.keptGoes()
     check(p.owed == max(-1, before - 1), "... then goes, and is counted")
@@ -96,7 +96,7 @@ do {
 var rng = SystemRandomNumberGenerator()
 var wrong: [String] = []
 for life in 0..<2000 {
-    let stream = [60, 90, 120].randomElement(using: &rng)!, asks = [24, 30, 60, 75, 90, 120].randomElement(using: &rng)!
+    let stream = [60, 80, 120].randomElement(using: &rng)!, asks = [24, 30, 60, 75, 80, 120].randomElement(using: &rng)!
     guard var p = DevicePace(asks: asks, stream: stream) else { if asks < stream { wrong.append("life \(life): no pace") }; continue }
     var t = 1.0, n = 0, times: [Double] = [], leftInRow = 0
     for i in 0..<400 {
