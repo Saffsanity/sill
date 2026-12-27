@@ -43,7 +43,7 @@ MUTANTS = [
     ("E8 Even Motion in the summary where it is not", M, 'add("Even Motion", h.fastScreen)', 'add("Even Motion")'),
     ("F6 the evenmotion key dropped", M, 'case "evenmotion": return .evenMotion\n', ''),
     ("G10 Even Motion's switch tells no picture", P, "                FrameClock.setEven(on)\n", ""),
-    ("G20 no badge under Touch Mode's choices", P, "                    TouchModeBadgeRow(mode: mode)\n", "                    EmptyView()\n"),
+    ("G20 no badge under Touch Mode's choices", P, " TouchModeBadgeRow(mode: mode)\n", " EmptyView()\n"),
     ("G21 a name with no badge", P, "        if let badge = mode.badge { ExperimentalBadge(text: badge) }\n", ""),
     ("G22 the way out only while Native Touch is chosen", P, "            if TouchMode.offersNative(client.hostNativeTouch) { Footnote(text: TouchMode.whenTouchesStop", "            if touchMode == .native { Footnote(text: TouchMode.whenTouchesStop"),
     ("G23 VoiceOver not told", P, ".accessibilityLabel([mode.title, mode.badge].compactMap { $0 }.joined(separator: \", \"))", ".accessibilityLabel(mode.title)"),
