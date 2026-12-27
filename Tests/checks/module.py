@@ -67,7 +67,9 @@ def build(check, root, exe, overrides=None):
             lines = [l for l in text.split("\n") if l.strip() not in ("import StreamProtocol", "import SillAudio")]
             open(os.path.join(t, os.path.basename(f)), "w").write("\n".join(lines))
         open(os.path.join(t, "main.swift"), "w").write(open(os.path.join(HERE, check, "main.swift")).read())
-        r = subprocess.run(["swiftc", "-O", *flags, *sorted(glob.glob(os.path.join(t, "*.swift"))), "-o", exe],
+        # -wmo: the module in one pass. Without it swiftc starts a compiler for each few files, and each reads all of the
+        # others again: with StreamProtocol's 59 files that took half as long again, for the same optimised code.
+        r = subprocess.run(["swiftc", "-O", "-wmo", *flags, *sorted(glob.glob(os.path.join(t, "*.swift"))), "-o", exe],
                            capture_output=True, text=True)
         return r.returncode == 0, r.stdout + r.stderr
 
