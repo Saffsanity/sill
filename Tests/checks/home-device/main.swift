@@ -879,5 +879,21 @@ check("…where one key for both browsers read it as M by its old tag: dialed pi
       && P.remoteRows(saved: [(macID: "M", name: noah)], listedIDs: ["M"], now: 10, searchingSince: 0, localNetworkDenied: false).isEmpty
       && P.afterPinRefused(macID: "M", tried: ["network:\(noah)"], rows: [("network:\(noah)", "M")], tagNamed: true, tapped: false) == .newKey)
 
+// A refusal lost in a reset (2026-12-26): asked for silently, never guessed.
+var mrOK = 0, mr = 0
+let mrTrusts: [P.HomeTrust?] = [nil, .plain, .open(seen: nil), .open(seen: kA), .saved(pin: kA)]
+for t in mrTrusts { for g in [nil, "removed", "quit", "busy"] as [String?] { for e in [nil, EPIPE, ECONNRESET, ECONNABORTED, ETIMEDOUT, ENETDOWN, ENOTCONN, ECONNREFUSED] as [Int32?] {
+    for ready in [false, true] { for listed in [false, true] { for ago in [nil, 0, 29.9, 30, 600] as [TimeInterval?] {
+        let wanted = t == .saved(pin: kA) && g == nil && [EPIPE, ECONNRESET, ECONNABORTED].contains(e ?? 0) && ready && !listed && (ago ?? 30) >= 30
+        mr += 1; if P.mayBeRefusal(trust: t, goodbye: g, posix: e, ready: ready, listed: listed, sinceAsked: ago) == wanted { mrOK += 1 }
+    } } }
+} } }
+check("a refusal lost in a reset: \(mrOK) of \(mr) combinations", mr == mrOK && mr == 3200)
+check("…a saved Mac's key answered, then a reset before a word: asked, by any of the three ways a reset reads",
+      [EPIPE, ECONNRESET, ECONNABORTED].allSatisfy { P.mayBeRefusal(trust: .saved(pin: kA), goodbye: nil, posix: $0, ready: true, listed: false, sinceAsked: nil) })
+check("…the reset itself never revokes: homeEnd without a TLS status is the ordinary end", P.homeEnd(trust: .saved(pin: kA), goodbye: nil, tls: nil) == .other)
+check("…asked in good time: the silent connection is over before the reconnect's third dial, and the next is half a minute off",
+      P.refusalAskWait >= 1 && P.refusalAskWait <= 2 && P.refusalAskGap >= 30)
+
 print(fails == 0 ? "ALL PASS (\(passes))" : "\(fails) FAIL, \(passes) pass")
 if fails > 0 { exit(1) }

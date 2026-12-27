@@ -114,12 +114,14 @@ final class TourStore {
     }
 
     /// Next, Done and Skip save as they go, so a session that ends mid-tour keeps what was passed.
-    /// The version is the upgrade's alone.
+    /// The version is the upgrade's alone. What another window saved meanwhile stays (`joining`).
     func save(_ m: TourMemory) {
         memory = m
         guard persists else { return }
-        UserDefaults.standard.set(m.names, forKey: Self.seenKey)
-        UserDefaults.standard.set(m.skipped, forKey: Self.skippedKey)
+        let d = UserDefaults.standard
+        memory = m.joining(TourMemory(names: d.stringArray(forKey: Self.seenKey) ?? [], skipped: d.bool(forKey: Self.skippedKey)))
+        d.set(memory.names, forKey: Self.seenKey)
+        d.set(memory.skipped, forKey: Self.skippedKey)
     }
 
     /// Whether what is saved outlives this run, for the console.
@@ -312,7 +314,7 @@ struct TourOverlay: View {
                 .id(reduceMotion ? run.at.rawValue : "dim")
                 .transition(.opacity.lettingGo)
             TourCardLayout {
-                TourCard(copy: copy, run: run, geometry: g, nudges: nudges, next: next, skip: skip, openSettings: openSettings)
+                TourCard(copy: copy, run: run, geometry: g, shadow: card?.shades == false, nudges: nudges, next: next, skip: skip, openSettings: openSettings)
                     .layoutValue(key: TourGeometryKey.self, value: g)
                     .id(reduceMotion ? run.at.rawValue : "card")
                     .transition(.opacity.lettingGo)
@@ -413,6 +415,8 @@ struct TourCardReport: Equatable {
     var frame: CGRect
     var tail: TourTail?
     var coversTargets = false
+    /// Its shadow would fall on what the step lights (TourPolicy.shades).
+    var shades = false
 }
 
 private struct TourCardReportKey: PreferenceKey {
@@ -539,6 +543,8 @@ private struct TourCard: View {
     let copy: TourCopy
     let run: TourRun
     let geometry: TourGeometry
+    /// Whether it throws a shadow: not on the buttons it points at (TourPolicy.shades).
+    let shadow: Bool
     let nudges: Int
     let next: () -> Void
     let skip: () -> Void
@@ -587,7 +593,7 @@ private struct TourCard: View {
         .padding(14)
         .background(Self.shape.fill(Palette.bar))
         .overlay(Self.shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
-        .shadow(color: .black.opacity(0.65), radius: 30, x: 0, y: 24)
+        .shadow(color: .black.opacity(shadow ? 0.65 : 0), radius: TourPolicy.shadowRadius, x: 0, y: TourPolicy.shadowDrop)
         .overlay { tail }
         .contentShape(Self.shape)
         .tint(Palette.accent)
@@ -806,7 +812,8 @@ private struct TourCard: View {
             }
             .frame(width: g.size.width, height: g.size.height)
             .preference(key: TourCardReportKey.self,
-                        value: TourCardReport(frame: placed.card, tail: placed.tail, coversTargets: placed.coversTargets))
+                        value: TourCardReport(frame: placed.card, tail: placed.tail, coversTargets: placed.coversTargets,
+                                              shades: TourPolicy.shades(card: placed.card, targets: geometry.targets, isStream: geometry.isStream)))
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)

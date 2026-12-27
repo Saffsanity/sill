@@ -49,6 +49,8 @@
 	<string>Unlocks your Mac from this device by typing its saved password after Face ID.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Sill sends what your microphone hears to your Mac while Share Microphone is on in Sill’s settings, so apps there can use it as a microphone.</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>Only in a test build with Debug Mode on and its video asked for: Sill keeps the last seconds of the screen when you mark a keyboard flash, on this device alone.</string>
 	<!-- sill://pair links from the Camera or Messages. Never acted on without a confirmation, since
 	     another app could claim the scheme too; the in-app scanner is the main path. -->
 	<key>CFBundleURLTypes</key>
