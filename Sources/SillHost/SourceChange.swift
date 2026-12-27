@@ -29,6 +29,9 @@ enum SourceChange {
         case minimized
         /// The window's tab moved to another window, which streams now.
         case tabMoved
+        /// The app that streamed in the Mac's full screen brought another one's forward, after that device's input
+        /// (FullScreenPick.Handover).
+        case broughtForward(by: String, device: String)
         /// The capture stopped and Sill gave up restarting it.
         case captureStopped
         /// The capture came back after it had stopped.
@@ -74,6 +77,7 @@ enum SourceChange {
         case .leftList: "the window left the Mac's window list, though it is still open"
         case .minimized: "the window was minimized"
         case .tabMoved: "the window's tab moved to another window"
+        case .broughtForward(let app, let device): "\(app) brought it forward after \(device)'s input"
         case .captureStopped: "the capture stopped and could not be restarted"
         case .captureBack: "the capture came back"
         case .encoderStopped: "the encoder stopped answering"
