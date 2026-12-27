@@ -108,7 +108,10 @@ same(N.explanation(accessibility: false), touchPurpose + ". On this Mac it’s u
      "native touch: the row, not allowed: the three steps")
 same(N.openSettings, C.openSettings, "native touch: the button's words are Game Controllers'")
 // Settings › Streaming's switch, its footnote and its line.
-same(N.toggle, "Native Touch", "native touch: the switch, by the device's own name for it")
+same(N.badge, "Experimental", "native touch: the badge, in the device's word (TouchMode.experimental)")
+same(N.spoken, "Native Touch, Experimental", "native touch: its name and badge to VoiceOver")
+same(N.whenTouchesStop, "If your touches ever stop working, just switch Touch Mode to Trackpad on your iPhone or iPad, click once in this Mac’s menu bar, and then switch back.",
+     "native touch: what to do when touches stop")
 same(N.footnote, "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s settings on the device. Needs macOS 27.3 or later.",
      "native touch: the footnote")
 check(N.switchOn(true, macOSTakesIt: true) && !N.switchOn(false, macOSTakesIt: true) && !N.switchOn(true, macOSTakesIt: false), "native touch: before macOS 27.3 the switch reads off, whatever is saved")
@@ -120,6 +123,15 @@ same(touchLine(false, true, false, false), nil, "native touch: off: no line, wha
 for on in [true, false] { same(touchLine(on, false, false, false), "This Mac’s macOS is too old for it.", "native touch: an older macOS, in plain words, on or off") }
 same(touchLine(true, true, true, false), "! Native Touch needs Accessibility (Settings › Permissions). Until then devices use Direct Touch.", "native touch: Accessibility missing")
 same(touchLine(true, true, false, false), "! This version of Sill can’t make a touchscreen: it needs Apple’s approval (Settings › Permissions).", "native touch: a version that can't, first")
+
+// Both rows as SettingsPanes.swift draws them: the name with its badge, and the way out under the switch where macOS has it.
+if CommandLine.arguments.count > 1, let panes = try? String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8) {
+    check(panes.contains("set: { on = $0 })) { NativeTouchName() }\n"), "native touch: the switch has the badge")
+    check(panes.contains("            NativeTouchName()\n            Text(NativeTouchPermission.explanation("), "native touch: Permissions' row has the badge")
+    check(panes.contains("            Text(NativeTouchPermission.badge)\n") && panes.contains(".accessibilityLabel(NativeTouchPermission.spoken)"), "native touch: the badge is drawn and read")
+    check(panes.contains("                Footnote(NativeTouchPermission.footnote)\n                if macOSTakesIt { Footnote(NativeTouchPermission.whenTouchesStop) }\n"),
+          "native touch: what to do when touches stop, under the switch's footnote")
+} else { check(false, "SettingsPanes.swift is read: give its path") }
 
 print(failures == 0 ? "ok   permission-rows: \(checks) checks" : "FAIL permission-rows: \(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

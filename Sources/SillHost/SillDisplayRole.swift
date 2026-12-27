@@ -46,4 +46,8 @@ enum SillDisplayRole: String, CaseIterable {
     /// `hdr`: an HDR display is another display to macOS, so nothing it remembers of the ordinary one (its mode, that it has
     /// no HDR) comes back with it: the HDR one measured on 2026-12-22 had an identity macOS had never seen (HDRPolicy).
     func serial(beside: Int, hdr: Bool = false) -> UInt32 { serial + 100 * UInt32(max(0, beside)) + (hdr ? 10_000 : 0) }
+
+    /// Whether `serial` is one of the HDR kind. A display that changed Color in place (VirtualDesktopColor) keeps the serial it was made with, so it
+    /// is this, never what it shows, that says which kind another beside it must have.
+    static func hdrKind(_ serial: UInt32) -> Bool { serial >= 10_000 }
 }
