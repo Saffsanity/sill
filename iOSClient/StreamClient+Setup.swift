@@ -48,6 +48,30 @@ extension StreamClient {
         #endif
     }
 
+    // MARK: A setup that was put off, and one from Settings
+
+    /// Something of this window's is under way that the setup may not cover: a session, one being made or got back, a pairing, or a
+    /// link or a file that waits for the person (SetupPolicy.opens).
+    var busyForSetup: Bool {
+        if connected || session != nil || reconnect != nil || reconnectAtReturn != nil || remoteDial != nil || pairingDial != nil { return true }
+        return pairing != .idle || homeAsk != nil || pendingLink != nil || filesShared != nil
+    }
+
+    /// The Macs this device is paired with, the last used first, by the names the connect screen has for them; not one that removed
+    /// this device or was set up again, which has to be paired again.
+    var macsForSetup: [String] {
+        savedMacs.filter { $0.revoked != true && $0.newKey != true }
+            .sorted { ($0.lastConnectedAt ?? $0.pairedAt) > ($1.lastConnectedAt ?? $1.pairedAt) }
+            .map { displayName($0.macID) }
+    }
+
+    /// This session's Mac can be asked for its Virtual Desktop now (SetupPolicy.desktopNow).
+    var takesDesktopNow: Bool {
+        let host = settings.host
+        return SetupPolicy.desktopNow(on: settings.displayed?.virtualDesktop, paired: host?.takesVirtualDesktop == true,
+                                      available: host?.virtualDesktopState?.available)
+    }
+
     // MARK: The first picture
 
     /// This device's own first ask for the Desktop, held until the answer has gone out (SetupCarry.holds). True: held.

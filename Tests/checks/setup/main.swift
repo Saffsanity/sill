@@ -26,7 +26,43 @@ check("passed or done: never again, nothing written", [1, 2, 9].allSatisfy { lau
 check("done, and every Mac forgotten: not again", launch(P.version, ["Sill.setup", "Sill.savedMacs"]) == .init(shows: false, write: nil))
 check("never on a Mac that runs the iPad app, nothing written", [nil, 0, 1].allSatisfy { launch($0, onMac: true) == .init(shows: false, write: nil) })
 check("the settings it asks for hold keys the rule sees", [P.key, TouchMode.defaultsKey, TextFieldKeyboard.key, CameraCorner.key].allSatisfy { $0.hasPrefix(P.prefix) })
-check("the key and its numbers", P.key == "Sill.setup" && P.owed == 0 && P.version == 1)
+check("the key and its numbers", P.key == "Sill.setup" && P.owed == 0 && P.version == 1 && P.later == -1)
+
+// Put off: a pairing code opened Sill before the questions were asked.
+let used = ["Sill.setup", "Sill.savedMacs", "Sill.touchMode", "Sill.tourSeen"]
+check("a pairing code opened Sill first: put off, and the search for a Mac let go", P.gaveWay(asked: false) == P.later && !P.holdsSearch(stored: P.later) && P.holdsSearch(stored: P.owed) && P.holdsSearch(stored: nil))
+check("the next launch shows it, whatever the first session paired and stored", launch(P.later, used, mac: true) == .init(shows: true, write: nil)
+      && launch(P.later, ["Sill.setup"]) == .init(shows: true, write: nil))
+check("put off, never on a Mac either", launch(P.later, used, mac: true, onMac: true) == .init(shows: false, write: nil))
+check("someone at the last page, sent to the code by it, had every question: over", P.gaveWay(asked: P.asked(at: .find)) == P.version)
+check("and nobody on a page before it", SetupPage.allCases.filter { P.asked(at: $0) } == [.find])
+check("back after a minute away with nothing going on: it shows", P.opens(stored: P.later, away: 60, busy: false) && P.opens(stored: P.later, away: 86_400, busy: false) && P.awayLeast == 60)
+check("a glance at another app is no opening", !P.opens(stored: P.later, away: 59, busy: false) && !P.opens(stored: P.later, away: 0, busy: false))
+check("nor iOS's own question or Control Center over Sill, which never left", !P.opens(stored: P.later, away: nil, busy: false))
+check("never over a session, a connection being made or a pairing", !P.opens(stored: P.later, away: 86_400, busy: true))
+check("only one that was put off comes so: not one done, not one owed since this launch, nobody who used Sill before", [nil, P.owed, P.version, 9].allSatisfy { !P.opens(stored: $0, away: 86_400, busy: false) })
+/// A person's whole story, from a phone without Sill: each step's opening, and what ends it.
+func story(_ steps: [(link: Bool, page: SetupPage)]) -> (shown: [Bool], kept: Int?) {
+    var kept: Int?, mac = false, keys: [String] = [], shown: [Bool] = []
+    for step in steps {
+        let l = launch(kept, keys, mac: mac)
+        shown.append(l.shows)
+        kept = l.write ?? kept
+        if l.shows { kept = step.link ? P.gaveWay(asked: P.asked(at: step.page)) : P.version }
+        if step.link { mac = true }
+        keys = used
+    }
+    return (shown, kept)
+}
+check("a code first, then an ordinary opening, then others: shown there, once", story([(true, .welcome), (false, .welcome), (false, .welcome), (true, .welcome)]) == ([true, true, false, false], P.version))
+check("two codes first: at the first ordinary opening after them", story([(true, .welcome), (true, .touch), (false, .welcome), (false, .welcome)]) == ([true, true, true, false], P.version))
+check("done, then a code: never again", story([(false, .welcome), (true, .welcome), (false, .welcome)]) == ([true, false, false], P.version))
+check("at the last page, then the code: never again", story([(true, .find), (false, .welcome)]) == ([true, false], P.version))
+
+// What Find your Mac says.
+check("no Mac: it looks, and iOS asks; put off before, iOS has asked", SetupFinds.of(macs: [], holdsSearch: true) == .asks && SetupFinds.of(macs: [], holdsSearch: false) == .looks)
+check("a Mac this device is paired with is found, whatever the search does", [true, false].allSatisfy { SetupFinds.of(macs: ["Mac mini"], holdsSearch: $0) == .known(["Mac mini"]) }
+      && SetupFinds.known(["Mac mini"]).knows && !SetupFinds.asks.knows && !SetupFinds.looks.knows)
 
 // MARK: The pages
 
@@ -37,10 +73,14 @@ check("without the desktop's, seven where the camera has a style and six elsewhe
 let eight: [SetupPage] = [.welcome, .touch, .keyboard, .sound, .desktop, .icon, .camera, .find]
 check("the Desktop page fifth of eight; seven where the camera has no style", P.desktopOffered && P.pages(icon: true, camera: true, again: false) == eight
       && P.pages(icon: true, camera: false, again: false) == eight.filter { $0 != .camera })
-check("never in a run from Settings, which has the switch", !P.pages(icon: true, camera: true, desktop: true, again: true).contains(.desktop))
+check("in a run from Settings too, where the Mac's switch can be turned", P.pages(icon: true, camera: true, desktop: true, again: true) == [.touch, .keyboard, .sound, .desktop, .icon, .camera]
+      && P.pages(icon: true, camera: false, desktop: false, again: true) == [.touch, .keyboard, .sound, .icon])
+check("which is Settings' own rule: a paired session, a Mac that has it and can make it, or has it on", P.desktopNow(on: false, paired: true, available: true) && P.desktopNow(on: false, paired: true, available: nil)
+      && P.desktopNow(on: true, paired: true, available: false) && !P.desktopNow(on: false, paired: true, available: false)
+      && !P.desktopNow(on: nil, paired: true, available: true) && !P.desktopNow(on: true, paired: false, available: true))
 check("its answer is kept on this device", P.desktopKey == "Sill.setupDesktop")
-check("from Settings: no Welcome, no Find your Mac", P.pages(icon: true, camera: true, again: true) == [.touch, .keyboard, .sound, .icon, .camera]
-      && P.pages(icon: true, camera: false, again: true) == [.touch, .keyboard, .sound, .icon])
+check("from Settings: no Welcome, no Find your Mac", P.pages(icon: true, camera: true, again: true) == Array(eight.dropFirst().dropLast())
+      && P.pages(icon: true, camera: false, again: true) == [.touch, .keyboard, .sound, .desktop, .icon])
 check("no icon page where iOS cannot change it", P.pages(icon: false, camera: false, again: false) == [.welcome, .touch, .keyboard, .sound, .desktop, .find])
 check("the pages change under a page that stays: it stays", seven.allSatisfy { P.settled($0, in: seven) == $0 } && P.settled(.find, in: six) == .find)
 check("the camera's page goes under it: the icon's", P.settled(.camera, in: six) == .icon)
@@ -93,7 +133,17 @@ check("Not Now there takes the pick back", desk.declined(in: eight) == .page(.ic
 check("quit after Continue: what was picked", !SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: false, iconName: nil, camera: nil, again: false).ownDesktop
       && SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: true, iconName: nil, camera: nil, again: false).ownDesktop)
 check("Continue on what was there stores it too: a choice was made", start.writes == [.touch(.direct), .keyboard(true), .mute(false), .icon(.original)])
-let five = P.pages(icon: true, camera: true, again: true)
+let five = P.pages(icon: true, camera: true, desktop: false, again: true)
+// Set Up Sill Again's Desktop page: the switch of this session's Mac.
+for on in [true, false] {
+    var now = SetupRun(page: .desktop, again: true, picks: SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: on, iconName: nil, camera: nil, again: true))
+    let pages = P.pages(icon: true, camera: true, again: true)
+    check("from Settings, a Mac's desktops \(on ? "with" : "without") a Virtual Desktop: the page starts so, and Continue on it changes nothing", now.picks.ownDesktop == on && now.write == nil && now.confirmed(in: pages) == .page(.icon))
+    now.picks.ownDesktop = !on
+    check("the other card picked: the Mac is told", now.write == .desktop(own: !on))
+    _ = now.confirmed(in: pages)
+    check("told once: Back and Continue change nothing more", now.write == nil)
+}
 let re = through(five, mine, again: true) { let w = $0.write; return (w, $0.confirmed(in: five)) }
 check("from Settings the last page is the end, done", re.end == .over(done: true) && re.pages == five && re.writes.count == 5)
 let no = through(Array(seven.dropFirst()), mine) { (nil, $0.declined(in: seven)) }
@@ -141,7 +191,18 @@ for d in ["iPhone", "iPad"] {
           && C.desktop(own: true, device: d) == .init(name: "A Virtual Desktop", sentence: "An extra desktop, sized for this \(d). Your Mac’s screens don’t show it.",
                                                       note: "It shows first. Tap Desktop again for your Mac’s screens. All your devices can use it.")
           && C.desktop(own: false, device: d) == .init(name: "Just Your Mac’s Screens", sentence: "What’s on your Mac, made smaller to fit.", note: "Tap Desktop to see them.")
-          && C.desktopWaits == "Your Mac takes this when you first connect.")
+          && C.desktopWaits(again: false, knows: false) == "Your Mac takes this when you first connect.")
+    check("with a Mac paired already, and from Settings, on an \(d)", C.desktopWaits(again: false, knows: true) == "Your Mac takes this when you next connect."
+          && [true, false].allSatisfy { C.desktopWaits(again: true, knows: $0) == "Your Mac changes when you continue." }
+          && C.desktop(own: true, device: d, first: false).note == "Tap Desktop to go between it and your Mac’s screens. All your devices can use it."
+          && C.desktop(own: true, device: d, first: false).sentence == C.desktop(own: true, device: d).sentence && C.desktop(own: false, device: d, first: false) == C.desktop(own: false, device: d))
+    let one = SetupFinds.known(["MacBook Pro"]), three = SetupFinds.known(["MacBook Pro", "Mac mini", "iMac"])
+    check("a Mac found, on an \(d)", C.title(.find, device: d, finds: one) == "Sill found your Mac" && C.body(.find, device: d, finds: one) == "Tap it on the next screen to connect."
+          && C.Mac.known(["MacBook Pro"], device: d) == ("MacBook Pro", "Paired with this \(d)."))
+    check("and three, on an \(d)", C.title(.find, device: d, finds: three) == "Sill found your Macs" && C.body(.find, device: d, finds: three) == "Tap one on the next screen to connect."
+          && C.Mac.known(["MacBook Pro", "Mac mini", "iMac"], device: d) == ("MacBook Pro", "And 2 more paired with this \(d)."))
+    check("put off with no Mac, on an \(d): iOS has asked, so nothing says that it will", C.title(.find, device: d, finds: .looks) == "Find your Mac" && C.body(.find, device: d, finds: .looks) == "Sill looks for your Mac on your Wi‑Fi network.")
+    check("the other pages say what they say, on an \(d)", SetupPage.allCases.filter { $0 != .find }.allSatisfy { C.title($0, device: d, finds: one) == C.title($0, device: d) && C.body($0, device: d, finds: one) == C.body($0, device: d) })
     check("a Mac that kept its own desktops, on an \(d)", C.Kept.title(mac: "MacBook Pro") == "MacBook Pro kept its own setting" && C.Kept.title(mac: "") == "Your Mac kept its own setting" && C.Kept.close == "Close"
           && C.Kept.body(device: d) == "Someone already chose the desktops there, so this \(d) has no extra one. To add it, turn on Virtual Desktop in Settings.")
     check("Welcome's words on an \(d)", C.body(.welcome, device: d) == "Your Mac’s windows, on this \(d). A few choices first. They take about a minute, and you can change each one later in Settings.")
@@ -160,7 +221,7 @@ do {
     var said = SetupPage.allCases.flatMap { [C.title($0, device: d), C.body($0, device: d) ?? "", C.picture($0, picks, device: d)] }
     said += [true, false].flatMap { [C.sound(muted: $0, device: d), C.desktop(own: $0, device: d), C.keyboard(byItself: $0)] }.flatMap { [$0.name, $0.sentence, $0.note] }
     said += C.touchOrder.map(C.touch).flatMap { [$0.name, $0.sentence, $0.note] } + AppIconChoice.allCases.map { C.iconNote($0).rest } + CameraCorner.order.map(C.cameraNote)
-    said += [C.Mac.sentence, C.Mac.tour, C.desktopWaits, C.settingsHint(device: d), C.settingsFootnote(device: d)]
+    said += [C.Mac.sentence, C.Mac.tour, C.Mac.known(["Mac mini"], device: d).sentence, C.Mac.known(["Mac mini", "iMac"], device: d).sentence, C.settingsHint(device: d), C.settingsFootnote(device: d)]
     let slips = said.filter { $0.contains("iPhone") || $0.contains("iOS") }
     check("no sentence of an iPad's setup says iPhone or iOS", slips.isEmpty, "\(slips)")
 }
@@ -186,8 +247,10 @@ check("VoiceOver's step, and a card's words", C.step(2, of: 7) == "Step 2 of 7" 
       && C.touch(.direct).spoken == "Direct Touch, Recommended. Tap, drag, and pinch to zoom the entire screen. Three-finger gestures also supported.")
 /// Every sentence there is, for what holds of all.
 func sentences(_ d: String) -> [String] {
-    var all = eight.map { C.title($0, device: d) } + eight.compactMap { C.body($0, device: d) } + [C.desktopWaits, C.Kept.title(mac: ""), C.Kept.body(device: d),C.settingsTitle, C.settingsHint(device: d), C.settingsFootnote(device: d), C.Mac.sentence, C.Mac.tour, C.Mac.send]
+    var all = eight.map { C.title($0, device: d) } + eight.compactMap { C.body($0, device: d) } + [C.desktopWaits(again: false, knows: false), C.desktopWaits(again: false, knows: true), C.desktopWaits(again: true, knows: true), C.Kept.title(mac: ""), C.Kept.body(device: d),C.settingsTitle, C.settingsHint(device: d), C.settingsFootnote(device: d), C.Mac.sentence, C.Mac.tour, C.Mac.send]
     for c in C.touchOrder.map(C.touch) + [true, false].map(C.keyboard) + [true, false].map({ C.sound(muted: $0, device: d) }) + [true, false].map({ C.desktop(own: $0, device: d) }) { all += [c.name, c.sentence, c.note, c.spoken] }
+    for macs in [["Mac mini"], ["Mac mini", "iMac"]] { all += [C.title(.find, device: d, finds: .known(macs)), C.body(.find, device: d, finds: .known(macs)) ?? "", C.Mac.known(macs, device: d).sentence] }
+    all += [C.body(.find, device: d, finds: .looks) ?? "", C.desktop(own: true, device: d, first: false).note]
     all += AppIconChoice.allCases.map(iconLine) + CameraCorner.order.map(C.cameraNote)
     for page in eight {
         var picks = SetupPicks()

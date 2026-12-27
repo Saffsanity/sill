@@ -65,6 +65,7 @@ struct ContentView: View {
             #if DEBUG
             SecondWindow.openFromLaunchArgument()   // -SillSecondWindow 1
             #endif
+            setup.watch(client)
             client.startBrowsing()               // with the setup on screen: once it lets it (SetupMemory.holdsSearch)
             client.startRemote()                 // saved Macs without a key are cleared; DEBUG pairing arguments
             client.takeQuickOpens()              // the Control Center button's, one from before this window was there included
@@ -83,9 +84,9 @@ struct ContentView: View {
         }
         .onChange(of: setup.holdsSearch) { _, holds in if !holds { client.startBrowsing() } }
         // sill://pair from the Camera, Messages or `xcrun simctl openurl`: a confirmation first. The setup on screen gives way
-        // to whatever came, as Not Now would.
+        // to whatever came, and shows at the next opening (SetupPolicy.gaveWay).
         .onOpenURL {
-            setup.end()
+            setup.giveWay()
             client.handleOpenURL($0)
         }
     }
