@@ -585,8 +585,8 @@ P3 and P4 found it, so with its controls showing an iPhone 15 Pro's is 1297 ×
 540 on its side and 866 × 540 upright, the picture scaled; the size that works
 if macOS does not keep it), refreshing as fast as the fastest connected
 device's own screen (120 Hz, or 60 with only 60 Hz screens; 120 for a device that does
-not say) at every Frame Rate limit but 90, which does not divide 120 and has it
-refresh at 90 (back to 120 by making it again), unless another Refresh Rate was chosen (lowered in
+not say), or at 90 where 90 is the highest rate a connected device asks for or the Frame Rate
+limit is 90 (back to 120 in place if it was made at 120, else by making it again), unless another Refresh Rate was chosen (lowered in
 place, for a faster device that left once it has been away as long as the display itself
 waits; made again to be higher, about 3 seconds of the main display; the limit holds what is sent: of 120 refreshes every second or every fourth
 is taken, exactly, `EvenCap`), or the main display's mode,
@@ -851,7 +851,8 @@ the package reference. Nothing else. A new source file needs its four
 ## Settings from a device
 
 A connected iPhone or iPad changes the same settings from its own Settings
-panel (the gear, the last button of its bar): Quality, Resolution, Frame Rate,
+panel (the gear, the last button of its bar; Frame Rate there is that device's own since 2026-12-27, and raises the Mac's only where
+that would hold it): Quality, Resolution, Frame Rate,
 Prioritize Encoding Speed, Virtual Display, Send Audio (a beta: The Mac's
 sound, below) and Direct Wireless Connection, with exactly the Mac's choices.
 Direct Wireless Connection widens who can reach the Mac, so only a device whose

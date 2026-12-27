@@ -416,6 +416,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   after a still stretch at once, the newest one left out sent at its slot when nothing newer comes, the slots moved to an app that draws beside them, 2026-12-23; pure,
   `Tests/checks/even-cap`), `CappedFrames` (runs it for the real capture and a test host's alike, on the capture's
   queue, with the held frame's timer and the stats line's `cap.complete`, `cap.leftOut`, `cap.held` and `cap.gap`),
+  `DevicePace` (which frames of the one stream a device that asks for fewer is sent: 90 of 120, 60 of 90; only those no later frame needs, which
+  `HEVCEncoder.setLayers` has the encoder make while the devices' rates differ, 2026-12-27; pure, `Tests/checks/device-pace`),
   `CaptureRestart` (when
   macOS stops the capture by itself, the host starts again what streamed: which
   stops, by ScreenCaptureKit's code, the tries 0.25, 1, 2, 4, 8 and 15 s apart,
@@ -661,7 +663,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   another mode after a change of Sill's display; pure, `Tests/checks/display-facts`), `HeadlessDesktopPolicy` (VirtualDisplay.swift,
   PR #200 finished: Sill's own display for a Mac with no working screen, `Watch`; TEST ONLY
   SILL_TEST_HEADLESS; `HeadlessDisplayKind`, a display's kind by role; `VirtualDesktopSize`, its
-  size, the device's, and its rate, the fastest connected device's screen's own whatever a device asks and the Frame Rate limit says (`fastest`, `rate`, `evenRate`, 2026-12-23; `ViewportScreen.hz`), or with a limit that does not divide it (90) the stream's own, by the device it is shown for (Noah, 2026-12-27), made at the most those can ask (`makeRate`; `headlessRate`, a Mac with no screen's) (rule A, 2026-11-24: the space its picture has, its panel; an iPhone's pixel for
+  size, the device's, and its rate, the fastest connected device's screen's own whatever a device asks and the Frame Rate limit says (`fastest`, `rate`, `evenRate`, 2026-12-23; `ViewportScreen.hz`), or where the highest rate the devices ask, under the limit, does not divide it (90) that one, whichever device it is shown for (Noah, 2026-12-27), made at the most the limit lets them ask (`makeRate`; `headlessRate`, a Mac with no screen's) (rule A, 2026-11-24: the space its picture has, its panel; an iPhone's pixel for
   pixel since 2026-11-25, `phone`, `device(space:screen:refused:)`: the space counted in its pixels, made as a 2x
   desktop of that many, grown evenly to the least macOS keeps at 2x where a layout is smaller, 540 points a side and
   800 on the longer, `phoneShort`, `phoneLong`, as Noah's probes P3 and P4 measured it on 2026-11-26; the size that
@@ -1591,8 +1593,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   on eight test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
   device's rate or the Frame Rate limit; at 60 for one that says 60, made again as a 120 Hz one joins, 60 again once it left;
   the Desktop alone restarted; an external screen's 100 Hz, 75 in place, back to 120 by making it again;
-  the Frame Rate at 90 for a 120 Hz screen, 90 in place and 120 again for 60; made at 90: Low Power Mode and a 60 Hz iPad beside the iPhone, 60 and 90 in
-  place, and made again where its apps would not follow (`apps-keep`); and a said
+  the Frame Rate at 90 for a 120 Hz screen, 90 in place and 60 the same way; made at 90: Low Power Mode, 60 and 90 in place; an iPhone at 120 beside an iPad
+  at 90, 120 for as long as it is there and the wait after, then 90; made again where its apps would not follow (`apps-keep`); and a said
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
   `Scripts/desktop-check/even.py OUT` (TEST ONLY; EvenCap, 2026-12-23) runs it on one test host whose pattern moves on every
   refresh of a 120 Hz stop (SILL_TEST_PATTERN_HZ): the limit at 120, 60, 30 and 60, the frames taken in each second and the
@@ -2243,7 +2245,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   only while a meter is on screen; Foundation only; A944/F944; both `Tests/checks/stats-for-nerds`) and `MicrophoneMeterView`
   (the meter's layers in the strip and the panel; A945/F945),
   `StreamClient+Viewport`, `StreamFrameRate` (the viewport's requested fps from the screen, Low Power Mode,
-  the route and High Frame Rate Away, `Sill.highFrameRateAway`, #561; its words, the warning's gigabytes an hour
+  the route, High Frame Rate Away, `Sill.highFrameRateAway`, #561, and this device's own Frame Rate, `Sill.frameRate`, 2026-12-27; its words, the warning's gigabytes an hour
   among them; when the switch is why a stream is fast, `rateFromSwitch`; pure, `Tests/checks/away-rate`; pbxproj
   A091/F091) and `RemoteRoute` (a remote session's way in: a VPN, the internet, by address; pbxproj A092/F092),
   `ContentView` (connect screen with rows ending in

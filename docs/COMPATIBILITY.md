@@ -334,6 +334,11 @@ device keeps working with Macs from the first public build on, or each says why
   120. A Mac without it says 30, 60 and 120, or nothing, so no device asks it for 90; a device without it offers the three it
   knows of the four a Mac says and shows a 90 the Mac holds with no segment selected. The stream's rate itself is a number both
   ends have always taken (a 75 Hz monitor's 75), so an older device plays a stream of 90.
+- Each device's own Frame Rate (2026-12-27): no new field. A device asks for it in its viewport's `fps`, which every Mac has
+  always taken, and changes the Mac's Frame Rate (kind 17) only to raise it to a rate it would hold. A Mac before sends every device the highest rate
+  asked; an older device's pick still sets the Mac's Frame Rate. While the devices' rates differ the encoder may put half its frames in
+  a second temporal layer (HEVC's own, in its parameter sets), which every device's decoder takes; frames of that layer are left out for the
+  slower one, and kind 16's `stream.fps` says each device the rate it is sent.
 - Whose size the Virtual Desktop has (2026-12-22, Sill for Mac 0.7.1): kind 16's `virtualDesktopState` says
   `matchesDevice`, optional: true while it follows the device ("This device"), false with a size the person chose on the
   Mac or the main display's. A Mac before says nothing, and a device takes that as true; an older device skips the key.
