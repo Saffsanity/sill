@@ -1,4 +1,4 @@
-**Native Touch says Experimental wherever a person meets it, and both switches say what to do when touches stop working (2026-12-27, branch `touch-experimental`, stacked on `native-touch-next` at 5ad9390d3, pull request #720).**
+**Native Touch says Experimental wherever a person meets it, and both switches say what to do when touches stop working (2026-12-27, branch `touch-experimental`, stacked on `native-touch-next` at 5ad9390d3, pull request #720; this one is #751).**
 Noah, 2026-12-27: "0.8 should ship with native touch marked as experimental."
 
 ## What it does
@@ -32,7 +32,7 @@ Noah, 2026-12-27: "0.8 should ship with native touch marked as experimental."
 
 ## Verified, and not
 
-`pointer-presence` 471 cases, `permission-rows` 82, `settings-menus` 440, `settings-look`, `tour` and repo-rules pass; the changed files
+`pointer-presence` 470 cases, `permission-rows` 82, `settings-menus` 440, `settings-look`, `tour` and repo-rules pass; the changed files
 type-check, the app's in Debug and Release. Drawn off screen with macOS's SwiftUI from the files' own code: the device's card 264 to
 560 points wide at five text sizes up to the largest (the closed Duo's column is 350 upright): the badge is whole in all 25; the
 Mac's section and row in each state, light and dark.
