@@ -76,7 +76,7 @@ struct QuickAppIcon: View {
     var body: some View {
         Group {
             if let image = app.icon.flatMap({ paint.icons[$0] }) {
-                picture(Image(uiImage: image).resizable().interpolation(.high)).frame(width: size * Self.air, height: size * Self.air)
+                picture(Image(uiImage: paint.own ? image : Self.grey(image)).resizable().interpolation(.high)).frame(width: size * Self.air, height: size * Self.air)
             } else {
                 RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).fill(paint.colours.tile)
                     .overlay {
@@ -89,8 +89,25 @@ struct QuickAppIcon: View {
         .accessibilityHidden(true)
     }
 
+    /// The picture as it is, in every look. Never `.desaturated`: in iOS 18 and later a Link that holds a picture drawn so is no
+    /// Link (Apple's forums, threads 763804 and 795408), and a tap on it opens the widget's own link, the Desktop. That is what a
+    /// tap on an app did on Noah's iPhone Duo on 2026-12-27.
     @ViewBuilder private func picture(_ image: Image) -> some View {
-        if #available(iOS 18.0, *) { image.widgetAccentedRenderingMode(.desaturated) } else { image }
+        if #available(iOS 18.0, *) { image.widgetAccentedRenderingMode(.fullColor) } else { image }
+    }
+
+    /// The icon without its colours, for Tinted and Clear: drawn here, not asked of iOS.
+    static func grey(_ image: UIImage) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = image.scale
+        format.opaque = false
+        let whole = CGRect(origin: .zero, size: image.size)
+        return UIGraphicsImageRenderer(size: image.size, format: format).image { _ in
+            image.draw(in: whole)
+            UIColor.gray.setFill()
+            UIRectFillUsingBlendMode(whole, .saturation)
+            image.draw(in: whole, blendMode: .destinationIn, alpha: 1)     // its own shape again
+        }
     }
 }
 

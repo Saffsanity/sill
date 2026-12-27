@@ -244,5 +244,24 @@ for change in [{ $0.macs[0].name = "N" }, { $0.macs[0].kind = "imac" }, { $0.mac
     check(Q.face(next) != Q.face(was!), "what is drawn changed: told")
 }
 
+// MARK: What it says of itself (a widget only opened Sill on a real iPhone, and nothing could say why: 2026-12-27)
+let doors: [P.Door] = [.link, .button, .menu], begins: [P.Begin] = [.nothing, .here, .connect, .leaveFirst]
+let lines = doors.flatMap { d in targets.flatMap { t in begins.map { P.came(d, t, $0) } } }
+check(Set(lines).count == 48, "each door, each thing asked for and each way there has a line of its own")
+check(!lines.contains { $0.contains("Notes") || $0.contains(mac) }, "no app's name or ID and no Mac's in them")
+check(P.came(.link, .app("a"), .here) == "Quick launch: a widget's link asks for an app; connected to that Mac already.", "a widget's app on the Mac that streams")
+check(P.came(.button, .virtualDesktop, .connect) == "Quick launch: the Control Center button asks for the Virtual Desktop; connecting to that Mac.", "the button's Virtual Desktop")
+let refusals: [P.Refused] = [.noGroup, .noShelf, .unreadable, .otherPass, .notOurs]
+check((lines + refusals.map(P.letBe) + [P.End.asked, .already, .person, .late].map(P.ended)).allSatisfy { $0.utf8.count <= 200 && !$0.contains("\n") }, "each fits the Mac's log (DeviceNote.limit), on one line")
+check(Set(refusals.map(P.letBe)).count == 5, "each reason a link was let be has its own")
+let own = Q.link(.init(macID: mac, target: .desktop), pass: pass)!, zeros = String(repeating: "0", count: 64)
+check(P.refused(own, pass: nil) == .noShelf && P.refused(own, pass: zeros) == .otherPass, "a link with no shelf here, and one of another pass")
+check(P.refused(URL(string: own.absoluteString + "&more=1")!, pass: pass) == .notOurs && P.refused(URL(string: "sill://open?mac=\(mac)&show=desktop")!, pass: pass) == .otherPass, "one with something more in it, and one with no pass")
+check(P.end(pend(.app("a")), .open("a"), now: 101) == .asked && P.end(pend(.app("a")), .pick(2), now: 101) == .asked, "an app or its window asked for")
+check(P.end(pend(.desktop), .none, now: 101) == .already, "the Desktop while it shows: nothing asked, and said so")
+check(P.end(pend(.virtualDesktop) { $0.steps = 1 }, .none, now: 101) == .asked && P.end(pend(.virtualDesktop) { $0.expects = 2 }, .none, now: 101) == .asked
+      && P.end(pend(.virtualDesktop) { $0.cameBack = true }, .none, now: 101) == .asked, "the Virtual Desktop reached by the button's steps was asked for")
+check(P.end(pend(.app("a")), .none, now: 200) == .late, "over after its time")
+
 print("quick-open: \(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

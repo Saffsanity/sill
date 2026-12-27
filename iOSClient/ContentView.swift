@@ -73,7 +73,13 @@ struct ContentView: View {
         }
         // sill://pair from the Camera, Messages or `xcrun simctl openurl`: a confirmation first.
         .onOpenURL { client.handleOpenURL($0) }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { client.takeQuickOpens() } }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            client.takeQuickOpens()
+            #if DEBUG
+            QuickOpenRecorder.note("Sill is in front, " + (client.connected ? "connected" : "not connected"))
+            #endif
+        }
     }
 
     #if DEBUG

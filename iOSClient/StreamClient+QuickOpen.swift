@@ -15,8 +15,9 @@ import WidgetKit
 enum QuickOpenShelf {
     /// The apps watched, with their windows' titles: the app's own folder, unreadable while the device is locked.
     static let memoryFile = SillDocuments.support.appendingPathComponent("Sill/QuickOpen", isDirectory: true).appendingPathComponent("memory.json")
-    /// What the widgets were last told of (QuickOpen.face), in UserDefaults.
-    static let toldKey = "Sill.widgetsTold"
+    /// What the widgets were last told of (QuickOpen.face), in UserDefaults. A new name when the views draw another way, so that
+    /// the widgets out there are told once more: 2, the icons' links (QuickAppIcon.picture, 2026-12-27).
+    static let toldKey = "Sill.widgetsTold2"
 
     /// The apps' memory as every window of Sill's has it, one for all of them: with a copy in each, the window that wrote last
     /// took away what another had learned. Nil until it was read. `unwritten`: a title in it changed since it was written.
@@ -50,27 +51,41 @@ extension StreamClient {
 
     /// A `sill://open` link. Only one of this device's own widgets' counts (QuickOpen.request); any other does nothing.
     func quickOpen(link url: URL) {
-        guard let file = QuickOpen.file, case .data(let data) = QuickOpen.read(file),
-              let request = QuickOpen.request(from: url, pass: QuickOpen.decode(data)?.pass) else {
-            #if DEBUG
-            print("quick open: a link that is not this device's own: ignored")
-            #endif
+        guard let file = QuickOpen.file else { quickOpenSays(QuickOpenPolicy.letBe(.noGroup)); return }
+        let pass: String?
+        switch QuickOpen.read(file) {
+        case .none: pass = nil
+        case .unreadable: quickOpenSays(QuickOpenPolicy.letBe(.unreadable)); return
+        case .data(let data): pass = QuickOpen.decode(data)?.pass
+        }
+        guard let request = QuickOpen.request(from: url, pass: pass) else {
+            quickOpenSays(QuickOpenPolicy.letBe(QuickOpenPolicy.refused(url, pass: pass)))
             return
         }
-        quickOpen(request)
+        quickOpen(request, from: .link)
+    }
+
+    /// One line of a quick launch's: to the Mac's log with this device's next report, a paired Mac's alone, and to a
+    /// development build's own record. On 2026-12-27 a widget only opened Sill on a real iPhone, and nothing could say whether
+    /// iOS had handed Sill its link.
+    func quickOpenSays(_ line: String) {
+        noteForMac(line)
+        #if DEBUG
+        QuickOpenRecorder.note(line)
+        #endif
     }
 
     /// This window takes what the Control Center button asks for from now on: the one the person used last.
     @MainActor func takeQuickOpens() {
         QuickOpenDoor.taker = { [weak self] request in
             guard let self, self.windowPlace != .gone else { return false }     // closed: the window that opens now takes it
-            self.quickOpen(request)
+            self.quickOpen(request, from: .button)
             return true
         }
     }
 
     /// Goes to the request's Mac as a tap on its row would, and opens what it names there.
-    func quickOpen(_ request: QuickOpen.Request) {
+    func quickOpen(_ request: QuickOpen.Request, from door: QuickOpenPolicy.Door = .menu) {
         let saved = savedMac(request.macID)
         let usable = saved.map { $0.revoked != true && $0.newKey != true && $0.fingerprintData != nil } ?? false
         var busy = pendingLink != nil || homeAsk != nil
@@ -79,6 +94,7 @@ extension StreamClient {
         #if DEBUG
         print("quick open: \(request.target) on \(request.macID): \(begin)")
         #endif
+        quickOpenSays(QuickOpenPolicy.came(door, request.target, begin))
         let pending = QuickOpenPolicy.Pending(target: request.target, macID: request.macID, since: ProcessInfo.processInfo.systemUptime)
         switch begin {
         case .nothing:
@@ -102,7 +118,7 @@ extension StreamClient {
     /// Dials the Mac's row once the connect screen lists it (within DiscoveryPolicy.networkFirst: a Remote row at the latest).
     func continueQuickOpen() {
         guard var pending = quickOpening, !pending.dialled, !connected else { return }
-        guard !QuickOpenPolicy.expired(pending, now: ProcessInfo.processInfo.systemUptime) else { quickOpening = nil; return }
+        guard !QuickOpenPolicy.expired(pending, now: ProcessInfo.processInfo.systemUptime) else { quickOpening = nil; quickOpenSays(QuickOpenPolicy.ended(.late)); return }
         // Pinned to its key or not at all, and not given up for a row that is not yet: `discoveryChanged` calls this again.
         let rows = macs.map { row in
             (macID: row.savedID, remote: row.route == .remote,
@@ -124,6 +140,7 @@ extension StreamClient {
     func endQuickOpen() {
         guard quickOpening != nil, !quickOpenActs else { return }
         quickOpening = nil
+        quickOpenSays(QuickOpenPolicy.ended(.person))
     }
 
     /// The Mac answered a ping sent at `sent` (uptime), four times a second: a quick launch on a session from before it goes on.
@@ -150,6 +167,7 @@ extension StreamClient {
         let last = quickMemory()?[pending.macID]?.recent.first
         let (action, next) = QuickOpenPolicy.decide(pending, list: list, last: last, now: ProcessInfo.processInfo.systemUptime)
         quickOpening = next
+        if next == nil { quickOpenSays(QuickOpenPolicy.ended(QuickOpenPolicy.end(pending, action, now: ProcessInfo.processInfo.systemUptime))) }
         guard action != .none else { return false }
         #if DEBUG
         print("quick open: \(action)\(next == nil ? ", done" : "")")
@@ -300,7 +318,8 @@ extension StreamClient {
         WidgetCenter.shared.reloadAllTimelines()
         if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
         #if DEBUG
-        print("widgets: told to draw again")
+        QuickOpenRecorder.note("widgets told to draw again")
+        QuickOpenRecorder.placed()
         #endif
     }
 
@@ -341,3 +360,41 @@ extension StreamClient {
     }
     #endif
 }
+
+#if DEBUG
+/// What came of every link and press on this device (2026-12-27), and each time Sill came to the front, so that a tap which
+/// brought no link shows as one: `quick-open.log` in the app's Documents, read from the device with `devicectl device copy
+/// from` on the person's word. The lines the Mac's log gets and no more: no pass, no app's name, no title. At most 200 KB.
+/// DEBUG only.
+enum QuickOpenRecorder {
+    private static let queue = DispatchQueue(label: "me.saffer.sill.quick-open-recorder")
+    private static let stamp: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "MM-dd HH:mm:ss.SSS"
+        return f
+    }()
+
+    static func note(_ line: String) {
+        print("quick open: \(line)")
+        let text = stamp.string(from: Date()) + " " + line + "\n", url = SillDocuments.quickOpenLog
+        queue.async {
+            if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 200_000 { try? FileManager.default.removeItem(at: url) }
+            guard let data = text.data(using: .utf8) else { return }
+            guard let handle = try? FileHandle(forWritingTo: url) else { try? data.write(to: url); return }
+            handle.seekToEndOfFile()
+            handle.write(data)
+            try? handle.close()
+        }
+    }
+
+    /// Which of Sill's widgets this device has out, by iOS's own list: their kinds and sizes.
+    static func placed() {
+        WidgetCenter.shared.getCurrentConfigurations { result in
+            switch result {
+            case .success(let widgets): note("widgets out: " + (widgets.isEmpty ? "none" : widgets.map { "\($0.kind) \($0.family)" }.joined(separator: ", ")))
+            case .failure(let error): note("widgets out: iOS does not say (\(error.localizedDescription))")
+            }
+        }
+    }
+}
+#endif

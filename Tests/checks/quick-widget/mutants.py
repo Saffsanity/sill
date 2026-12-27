@@ -74,6 +74,10 @@ MUTANTS = [
     ("R: another action on the card at any time", A, "struct StopMicrophoneIntent: LiveActivityIntent {", "struct OtherIntent: LiveActivityIntent {\n    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed\n}\n\nstruct StopMicrophoneIntent: LiveActivityIntent {"),
     ("R: a widget's form that acts", G, '    @Parameter(title: "Macs", size: 4) var macs: [MacEntity]?\n', '    @Parameter(title: "Macs", size: 4) var macs: [MacEntity]?\n    func perform() async throws -> some IntentResult { .result() }\n'),
     ("R: the button runs another action", S, "action: OpenMacIntent(word: value.word)", "action: OtherIntent(word: value.word)"),
+    ("R: iOS takes an app's Link away", V, "widgetAccentedRenderingMode(.fullColor)", "widgetAccentedRenderingMode(.desaturated)"),
+    ("R: so does its other mode", V, "widgetAccentedRenderingMode(.fullColor)", "widgetAccentedRenderingMode(.accentedDesaturated)"),
+    ("R: colours in Tinted and Clear", V, "paint.own ? image : Self.grey(image)", "image"),
+    ("R: the four apps are drawn, not Links", V, "if let url = paint.link(tile.request) { Link(destination: url) { look } } else { look }", "look"),
     ("R: the app without its App Group", E, "group.me.saffer.sill", "group.me.saffer.other"),
 ]
 KEEP = [Z, H, "StreamClient.swift", "QuickOpen.swift", "MacIcon.swift", W, V, I, A, C, G, B, P, E, S, "SillWidgets/SillWidgets.entitlements", "SillWidgets/Info.plist", "SillWidgets/PrivacyInfo.xcprivacy"]
@@ -92,7 +96,8 @@ def fails(name, f, old, new):
         if f not in (W, Z):
             return subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True).returncode == 1
         shutil.copy(os.path.join(HERE, "main.swift"), t)
-        built = subprocess.run(["swiftc", "-Onone", "iOSClient/QuickOpen.swift", "iOSClient/MacIcon.swift", f"iOSClient/{W}", f"iOSClient/{Z}", "main.swift", "-o", "check"], cwd=t, capture_output=True, text=True)
+        shutil.copy(os.path.join(ROOT, "iOSClient", "QuickOpenPolicy.swift"), os.path.join(t, "iOSClient"))     # as it is: quick-open has its mutants
+        built = subprocess.run(["swiftc", "-Onone", "iOSClient/QuickOpen.swift", "iOSClient/QuickOpenPolicy.swift", "iOSClient/MacIcon.swift", f"iOSClient/{W}", f"iOSClient/{Z}", "main.swift", "-o", "check"], cwd=t, capture_output=True, text=True)
         if built.returncode != 0:
             print(built.stderr[:600]); return None
         try: return subprocess.run(["./check"], cwd=t, capture_output=True, timeout=60).returncode != 0
