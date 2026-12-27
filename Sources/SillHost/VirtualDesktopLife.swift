@@ -35,12 +35,14 @@ import Foundation
 /// - **Another display has its number** (`shares`: DisplayNumbers, #357; a monitor that came later, once the displays are
 ///   quiet): every stream of either then shows the same one's picture, so it goes, shown or not, but for a locked Mac
 ///   (until the unlock). A device that shows it has it made again at the spacing's end, with a number of its own.
-/// - **HDR turned on or off** (`remakes`; HDRPolicy: a display is HDR from its first settings or not at all), not while
-///   locked. While a device shows it, another takes its place (`swap`; Noah, 2026-12-25, of "the main screen shows for about 3 seconds"): the
+/// - **HDR turned on or off** (`remakes`), not while locked. It changes in place (`inPlace`; VirtualDesktopColor), whether a
+///   device shows it or not: the same display, its windows where they are, one change for the spacing. Nothing is made, so the guard for #380 has no say.
+///   Where that cannot be (a size that lands at 1x first, or macOS refused it once in this run) it is made anew: while a device shows it, another takes its place (`swap`; Noah, 2026-12-25, of "the main screen shows for about 3 seconds"): the
 ///   new one is made beside it, just like it but for HDR (SillDisplays.makeInPlace), its windows go over once, the Desktop starts on it, and only then
 ///   does the old one go. The Desktop never shows another display meanwhile: the devices keep the last picture. A new one that
 ///   is no use goes, and the old one stays as it was (`swapEnd`). Shown by none, it goes, and the next make has it right;
 ///   only held for a device that shows something else, it waits until one shows it again (`waitsForHDR`).
+///   A Mac with no screen (the headless role) has it the same way, while a device is there: never removed, for it is the only display.
 /// - **A real screen is the main display beside it** (open decision 7 (a), "never main beside a real screen"; the
 ///   2026-11-12 build 1411 night's shape, #357's suspect). macOS decides which display is the main one, and brings Sill's
 ///   up as it at times (MainDisplay says when and why). While a device shows it, it is never removed for that: Sill gives
@@ -105,8 +107,12 @@ struct VirtualDesktopLife: Equatable {
         var realScreens = 1
         /// Another display has its number (DisplayNumbers.sharing), and this Mac's displays have been quiet since.
         var shares = false
-        /// HDR was turned on or off, and it was made the other way (HDRPolicy.remakes).
+        /// HDR was turned on or off, and it is the other way (HDRPolicy.remakes).
         var remakes = false
+        /// It can change that in place (VirtualDesktopColor), and has not failed to in this run.
+        var inPlace = false
+        /// A device is connected and the screens are awake: a Mac with no screen may have another display in the place of its only one.
+        var watched = false
     }
 
     enum Role: Equatable { case headless, virtualDesktop }
@@ -133,6 +139,8 @@ struct VirtualDesktopLife: Equatable {
         case remove(Why)
         /// Another takes its place, while a device shows it.
         case swap(Why)
+        /// It changes as it is.
+        case inPlace(Why)
     }
 
     /// One look's answer.
@@ -154,6 +162,8 @@ struct VirtualDesktopLife: Equatable {
         /// Make another beside it now, and let that one take its place: `made(.virtualDesktop, at:)` as it is made, `swapped(at:)` as
         /// the other of the two goes.
         case swap(Why)
+        /// Change it as it is now (VirtualDesktopColor), then `changedInPlace(at:)`.
+        case inPlace(Why)
         /// A make or a removal is due, but waits for the spacing until then; look again then.
         case spaced(Change, until: Double)
     }
@@ -226,7 +236,11 @@ struct VirtualDesktopLife: Equatable {
             guard s.realScreens > 0, s.shown, s.switchOn, s.available, !s.locked, !s.offConsole, !s.guardHolds else { return .idle }
             return spaced(.make, now: now)
         }
-        guard role == .virtualDesktop else { return .headless }
+        guard role == .virtualDesktop else {
+            // In place nothing is made, so the guard for #380 has no say.
+            guard s.remakes, s.watched, s.realScreens == 0, !s.locked, !s.offConsole, s.inPlace || !s.guardHolds else { return .headless }
+            return spaced(s.inPlace ? .inPlace(.hdr) : .swap(.hdr), now: now)
+        }
         if s.offConsole { return .remove(.offConsole) }
         if s.isMain, !s.shown, !(kept && s.switchOn && mayHandBack) {
             let due = (realSince ?? now) + Self.mainAfter
@@ -238,6 +252,8 @@ struct VirtualDesktopLife: Equatable {
         }
         if s.locked { return .keep(until: nil) }
         if !s.switchOn { return spaced(.remove(.switchedOff), now: now) }
+        // In place its windows stay on it, so it waits for no device to show it (`waitsForHDR`).
+        if s.remakes, s.inPlace, s.available { return spaced(.inPlace(.hdr), now: now) }
         if s.remakes, !waitsForHDR(s) { return spaced(s.shown && s.available && !s.guardHolds ? .swap(.hdr) : .remove(.hdr), now: now) }
         if s.shares { return spaced(.remove(.shares), now: now) }
         if kept { return .keep(until: nil) }
@@ -249,8 +265,8 @@ struct VirtualDesktopLife: Equatable {
     private func keeps(_ s: Seen) -> Bool { s.shown || (stays && s.held) }
 
     /// To be made anew for HDR, but only kept for a device that shows something else: not until a device shows it again, as for
-    /// a new size (`Refit`), or its windows would come to the Mac's screen for nobody.
-    func waitsForHDR(_ s: Seen) -> Bool { s.remakes && !s.shown && keeps(s) }
+    /// a new size (`Refit`), or its windows would come to the Mac's screen for nobody. One that can change in place does at once.
+    func waitsForHDR(_ s: Seen) -> Bool { s.remakes && !s.shown && keeps(s) && !(s.inPlace && s.available) }
 
     // MARK: The main place (MainDisplay)
 
@@ -300,6 +316,9 @@ struct VirtualDesktopLife: Equatable {
     /// One of the two displays of a swap went at `now`, the other staying: a change like any, so a swap counts as two in the minute.
     mutating func swapped(at now: Double) { record(now) }
 
+    /// It changed in place at `now`: a change like any, for the spacing; the display, and what is counted of its life, go on.
+    mutating func changedInPlace(at now: Double) { record(now) }
+
     /// What becomes of a swap once the new display is up, or is not.
     enum SwapEnd: Equatable {
         /// The windows go over, the Desktop starts on the new one, and the old one goes.
@@ -345,6 +364,7 @@ struct VirtualDesktopLife: Equatable {
         case .make: return .make
         case .remove(let why): return .remove(why)
         case .swap(let why): return .swap(why)
+        case .inPlace(let why): return .inPlace(why)
         }
     }
 
@@ -385,17 +405,19 @@ struct VirtualDesktopLife: Equatable {
     /// A swap done, one line: "Virtual Desktop: Color changed, so an HDR display took its place (id 184, then 185) in 840 ms; 2
     /// windows went over. The devices kept the last picture meanwhile.": `ids` nil, a test host's, none made; `held`: a device
     /// was shown it, whose picture stood still from the start of `ms` to the new display's first.
-    static func swappedLine(hdr: Bool, ids: (old: UInt32, new: UInt32)?, ms: Int, moved: Int, of: Int, held: Bool) -> String {
+    static func swappedLine(hdr: Bool, ids: (old: UInt32, new: UInt32)?, ms: Int, moved: Int, of: Int, held: Bool, headless: Bool = false) -> String {
         let windows = of == 0 ? "" : moved == of ? "; \(of) window\(of == 1 ? "" : "s") went over"
             : "; \(moved) of \(of) windows went over (the rest go where macOS puts them)"
-        return "Virtual Desktop: Color changed, so an \(hdr ? "HDR" : "SDR") display took its place"
+        return (headless ? "Headless display" : "Virtual Desktop") + ": Color changed, so an \(hdr ? "HDR" : "SDR") display took its place"
             + (ids.map { " (id \($0.old), then \($0.new))" } ?? "") + " in \(ms) ms" + windows + "."
             + (held ? " The devices kept the last picture meanwhile." : "") + (ids == nil ? " (TEST ONLY: none was made.)" : "")
     }
 
-    /// A swap whose new display was no use (`why`): it stays as it was until Color is chosen again.
-    static func swapFailedLine(hdr: Bool, why: String) -> String {
-        "Virtual Desktop: could not be made anew for \(hdr ? "HDR" : "SDR") (\(why)); it stays as it was, sent in SDR, until Color is chosen again."
+    /// A swap whose new display was no use (`why`): it stays as it was until Color is chosen again. `changed`: it had changed in place already, and
+    /// only the apps that were open were not told (VirtualDesktopColor).
+    static func swapFailedLine(hdr: Bool, why: String, changed: Bool = false) -> String {
+        if changed { return "Virtual Desktop: another \(hdr ? "HDR" : "SDR") display could not take its place (\(why)); it stays, and apps that were open may show HDR wrong until they are opened again." }
+        return "Virtual Desktop: could not be made anew for \(hdr ? "HDR" : "SDR") (\(why)); it stays as it was, sent in SDR, until Color is chosen again."
     }
 
     /// The grace (`grace` seconds) ended while the Mac is locked: once a lock.
@@ -503,6 +525,7 @@ struct VirtualDesktopLife: Equatable {
         case .make: what = "making it"
         case .remove: what = "removing it"
         case .swap: what = "making it anew"
+        case .inPlace: what = "changing it"
         }
         let why = fullMinute ? "\(perMinute) changes in a minute" : "\(Int(spacing)) s since the last change"
         return "Virtual Desktop: waited \(String(format: "%.1f", waited)) s before \(what) (\(why))."

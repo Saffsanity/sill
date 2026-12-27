@@ -66,8 +66,8 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
   well inside macOS's two seconds before its Clamshell Sleep, with no wait and no "none made until they wake".
 - lidalone: the same closing with no device connected: nothing made, nothing held.
 - hdr (Noah, 2026-12-25: "Why can't a Mac with no screen attached get HDR on the display"): Color on HDR, a device whose screen shows HDR: the
-  display is said to be an HDR one and the Desktop is sent in 10 bits from its first stream; Color to SDR: today's picture, the display left alone.
-- hdrlate: Color on SDR as the display is made, HDR chosen after: the display stays, the picture SDR, and the log says so once.
+  display is said to be an HDR one and the Desktop is sent in 10 bits from its first stream; Color to SDR: today's picture, the display an ordinary one in place.
+- hdrlate: Color on SDR as the display is made, HDR chosen after: it becomes an HDR display in place, and the picture is 10-bit.
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
@@ -741,9 +741,10 @@ def run_hdrlate(out):
     c = client(h, out, "hdrlate-c1", 12, ["desktop", "--device=iPhone Duo", "--hdr"], start=1.0)
     c.join(); h.at(15.0); h.stop()
     verdict(len(h.all(CREATED)) == 1 and not h.all(REMOVED), f"one display, left where it is: {h.all(CREATED)}")
-    verdict(not h.all(STREAMING + r".*HDR"), "the picture stays SDR")
-    said = h.all(r"^HDR: Sill's display for this Mac, which has no screen, was made without HDR")
-    verdict(len(said) == 1 and said[0] >= 8, f"said once: {said}")
+    swapped = h.all(r"^Headless display: Color changed, so it is an HDR display now, in place")
+    verdict(len(swapped) == 1 and swapped[0] >= 8, f"in place, once: {swapped}")
+    last = h.all(STREAMING + r".*HDR \(PQ, 10-bit\)")
+    verdict(len(last) >= 1 and last[0] >= 8, f"and 10-bit from then on: {last}")
 
 
 def main():
