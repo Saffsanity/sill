@@ -84,6 +84,7 @@ final class HostSettings {
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
         static let unlockByDevices = "unlockByDevices"
+        static let shortcutsByDevices = "shortcutsByDevices"
         static let filesFolder = "filesFolder"
         static let syncFolder = "syncFolder"
         /// Use iPhone and iPad controllers (docs/game-controller-plan.md): off unless turned on.
@@ -366,6 +367,8 @@ final class HostSettings {
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
             Key.unlockByDevices: base.unlockByDevices,
+            // On, like the CLI: a paired device can use the whole Mac, its Shortcuts app too; a saved key wins.
+            Key.shortcutsByDevices: base.shortcutsByDevices,
             // Off, like the CLI: a device's controller becomes a game controller here only once turned on.
             Key.deviceControllers: base.deviceControllers,
             // Kept 5 s once no device shows it (or 30), like the CLI (Noah, 2026-11-29: "a choice in Settings of 5 or 30
@@ -444,6 +447,7 @@ final class HostSettings {
                             deviceCamera: defaults.bool(forKey: Key.deviceCamera),
                             cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
+        saved.shortcutsByDevices = defaults.bool(forKey: Key.shortcutsByDevices)
         saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
         config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
@@ -509,6 +513,7 @@ final class HostSettings {
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
+        if config.shortcutsByDevices != old.shortcutsByDevices { defaults.set(config.shortcutsByDevices, forKey: Key.shortcutsByDevices) }
         if config.deviceControllers != old.deviceControllers { defaults.set(config.deviceControllers, forKey: Key.deviceControllers) }
         if config.filesFolder != old.filesFolder {
             if let folder = config.filesFolder { defaults.set(folder, forKey: Key.filesFolder) } else { defaults.removeObject(forKey: Key.filesFolder) }

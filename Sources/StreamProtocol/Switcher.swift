@@ -280,6 +280,12 @@ public struct WindowList: Codable {
     /// before it: a device sends it no kind 65, and gets both all the time. Set after the initializer, as `keyRepeat`.
     public var deviceTakes: Int?
 
+    /// What this host does itself for a key of a device's key row (kind 67, MacKeys.swift): the names of `MacKey` it does
+    /// now, so a device offers those alone and asks for no other. Nil from every host before it, from one no device can pair
+    /// with, and while the Mac is locked or another user is on its screen (LockPolicy.list). `shortcut` is in it only while
+    /// the Mac's Devices Can Run Your Shortcuts is on. Set after the initializer, as `keyRepeat`.
+    public var macKeys: [String]?
+
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
     /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says

@@ -99,6 +99,8 @@ enum MockCatalog {
             client.appDates = [AppDates.used: dates(AppDates.used, \.used), AppDates.updated: dates(AppDates.updated, \.updated)]
         }
         client.hostAppDates = UserDefaults.standard.bool(forKey: "SillAppDatesOld") ? nil : AppDates.generation
+        // The keys a Mac does itself (kind 67), all of them; `-SillMacKeysOld 1`: a Mac from before them. Nobody answers one.
+        client.macKeys.listed(UserDefaults.standard.bool(forKey: "SillMacKeysOld") ? nil : MacKey.allCases.map(\.rawValue))
         client.videoSize = CGSize(width: 2800, height: 1800)
         // `-SillVideoSize 848x844`: the mock's frame at another shape, so the harness draws a phone's
         // Larger Picture pane as a window the Mac fitted to its room would make it (or a taller one).

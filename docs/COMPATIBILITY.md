@@ -341,6 +341,18 @@ device keeps working with Macs from the first public build on, or each says why
   whose window list says `deviceTakes` 1 or more, whole each time: `{}` everything, as each connection starts, `sound` false no
   kind 43, `picture` false no kind 1, each until a message leaves it out. A later field that stops something else goes only to a
   host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
+- The keys of a device's key row that the Mac does itself (kind 67, MacKeys.swift; branch key-row-mac-keys), once a public build
+  carries it: the window list's `macKeys`, the names of those this host does now (`shortcut`, `soundOutput`, `muteMic`, `switchApp`,
+  `leftHalf`, `rightHalf`, `fill`, `nextDisplay`, `open`, `stayAwake`, `ejectDisks`, `pickColor`, `sleep`, `stageManager`), left out
+  by every host before, by one no device can pair with and while the Mac is locked. A device's kind 67, JSON `MacKeyAsk` (`key`, `n`
+  its own number for the ask, `look` true to ask how a key stands or what it can be given and do nothing, `with` what it is done with,
+  `on` for a toggle), only for a key the last list names, 8 KB at most; the host's, JSON `MacKeyAnswer` to that device alone, one for
+  each ask with its `n` (`done`, `on`, `why`, `say`, `items` of `id` and `name`, `more`), 256 KB at most, and one without `n` when a
+  toggle that connection asked about was changed by something else. A key's name is never renamed or used again; a later key is one
+  more name and needs no generation, for a device asks only for what the list names and a host answers a name it does not know with
+  `why` "unknown". `why` is a string: a reason a device does not know is shown by its `say`. Honoured from a paired session on an
+  unlocked Mac alone, ten a second. An older device never asks and skips the key in the list; an older host names none and is asked
+  nothing. An app to open stays kind 7, and a key that is only a combination stays kind 8, which every host takes.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,

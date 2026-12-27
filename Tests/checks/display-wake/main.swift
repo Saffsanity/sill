@@ -105,7 +105,9 @@ eq(W.userActiveVariable, "SILL_TEST_USER_ACTIVE", "the TEST ONLY variable's name
 /// The kinds that are a person at the device, written out: the rule's table must be exactly this.
 let personKinds: [UInt8: W.Activity] = [7: .launch, 8: .input, 15: .windowButton, 25: .menuItem, 28: .gesture, 45: .input,
                                         47: .nextDisplay,   // only the Desktop button sends 47 (docs/virtual-desktop-plan.md §1)
-                                        51: .input]         // Unlock with Face ID: a person's tap, typed at the lock screen
+                                        51: .input,         // Unlock with Face ID: a person's tap, typed at the lock screen
+                                        67: .input]         // a key of the device's row that the Mac does itself (a look at one, the
+                                                            // device's own, is never handed to the rule: StreamCoordinator.handle)
 var kinds = 0
 let fresh = W(testHost: false)
 for raw in 0...255 {
@@ -128,7 +130,7 @@ for raw in 0...255 {
 // 57, fingers as fingers (native touch, 2026-12-25): a person, but not by its own number: the coordinator says each as the
 // kind 8 it amounts to (`tookTouches`: a press as a finger lands, a move while one is down), so kind 8's rules hold for it
 // and a device that only turns its Touch Mode (`on`) wakes nothing.
-eq(kinds, 50, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+eq(kinds, 51, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),
@@ -694,7 +696,7 @@ func isPerson(_ event: W.Event, now: TimeInterval, lastChange: TimeInterval?) ->
     case .connect, .wakingPress, .files: return true
     case .message(let kind, let input):
         switch kind.rawValue {
-        case 7, 15, 25, 28, 47, 51: return true
+        case 7, 15, 25, 28, 47, 51, 67: return true
         case 45: return input != nil                // an Apple Pencil with a place; never its leave
         case 8:
             guard let input else { return false }
@@ -704,7 +706,7 @@ func isPerson(_ event: W.Event, now: TimeInterval, lastChange: TimeInterval?) ->
         }
     }
 }
-let otherKinds: [Kind] = (0...255).compactMap { Kind(rawValue: UInt8($0)) }.filter { ![7, 8, 15, 25, 28, 45, 47, 51].contains($0.rawValue) }
+let otherKinds: [Kind] = (0...255).compactMap { Kind(rawValue: UInt8($0)) }.filter { ![7, 8, 15, 25, 28, 45, 47, 51, 67].contains($0.rawValue) }
 var steps = 0, declared = 0, counted = 0, heldOff = 0, clockBacks = 0, streamed = 0, own = 0, ownMoves = 0, changes = 0, wakingPresses = 0
 for session in 0..<20_000 {
     let testHost = rng.below(4) == 0

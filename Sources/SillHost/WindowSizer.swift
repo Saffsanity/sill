@@ -195,6 +195,22 @@ final class WindowSizer {
         }
     }
 
+    /// The window of `pid` that has the keyboard, else its main one: a standard window or a dialog, never a sheet, a panel or
+    /// a menu. For a key that moves "the window" while the Desktop streams.
+    static func focusedWindow(of pid: pid_t) -> AXUIElement? {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1.0)
+        for attribute in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(app, attribute as CFString, &value) == .success, let value,
+                  CFGetTypeID(value) == AXUIElementGetTypeID() else { continue }
+            let window = value as! AXUIElement
+            AXUIElementSetMessagingTimeout(window, 1.0)
+            if [kAXStandardWindowSubrole, kAXDialogSubrole].contains(string(of: window, kAXSubroleAttribute) ?? "") { return window }
+        }
+        return nil
+    }
+
     /// Moves a window's top-left corner (CG global points).
     static func setPosition(_ element: AXUIElement, _ origin: CGPoint) -> AXError { set(element, position: origin) }
 

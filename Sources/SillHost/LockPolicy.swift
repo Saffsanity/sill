@@ -500,6 +500,9 @@ enum LockPolicy {
         /// never through the main actor; docs/camera-plan.md §6.3). Refused at any lock, a paired device's
         /// too: nothing a device sends acts on a locked Mac but the password typed at its lock screen.
         case camera
+        /// Kind 67 from a device: a key of its row that the Mac does itself (MacKeyHub). Refused at any lock, a paired
+        /// device's too: each acts on what the lock hides.
+        case macKey
         /// Anything else: settings (17), the viewport (9), a keyframe (44), Pair This iPad… (21, whose
         /// ask answers "locked" by itself), pings, stats, the hello.
         case other
@@ -507,7 +510,7 @@ enum LockPolicy {
 
     /// What the lock refuses, one line each a minute at most.
     enum Refusal: String, CaseIterable, Equatable {
-        case pick, launch, windowCommand, menus, gesture, clipboard, input, files, microphone, camera
+        case pick, launch, windowCommand, menus, gesture, clipboard, input, files, microphone, camera, macKey
     }
 
     enum Decision: Equatable {
@@ -538,6 +541,7 @@ enum LockPolicy {
         case .input(let letsGo): return takesInput(r, paired: paired) ? .take : (letsGo ? .letGo : .refuse(.input))
         case .microphone: return .refuse(.microphone)
         case .camera: return .refuse(.camera)
+        case .macKey: return .refuse(.macKey)
         case .menuSubscription, .clipboardSubscription, .other: return .take
         }
     }
@@ -576,7 +580,7 @@ enum LockPolicy {
     /// then, and offers no Paste), no `files` (it offers no file), no `gamepads` (it sends no controller), no
     /// `nativeTouch` off console (at this Mac's lock screen it stays: a paired device's fingers land there, Noah 2026-12-25), no
     /// `microphone` (a device sends no kind 48, and stops recording), no `camera` (a device sends no kind 46, and its
-    /// camera stops), no `appDates` (it asks for none), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames`, `desktopVirtual` or `desktopReturns` (one
+    /// camera stops), no `appDates` and no `macKeys` (it asks for none), no `desktopDisplays`, `desktopDisplay`, `desktopDisplayNames`, `desktopVirtual` or `desktopReturns` (one
     /// stop, the main display: no kind 47, and nothing of the Mac's screens), `locked` true and, off
     /// console, `offConsole` true; unlocked, `list` as it is, both left out, so the bytes are what they
     /// were before this change.
@@ -603,6 +607,7 @@ enum LockPolicy {
         l.gamepads = nil
         if r == .offConsole { l.nativeTouch = nil }
         l.appDates = nil
+        l.macKeys = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
         // One in the Dock would have to come out to be seen, and nothing of a device acts on the Mac then.
@@ -798,6 +803,7 @@ enum LockPolicy {
         case .windowCommand: what = n == 1 ? "a window's button" : "\(n) presses of windows' buttons"
         case .menus: what = n == 1 ? "a menu request" : "\(n) menu requests"
         case .gesture: what = n == 1 ? "a gesture" : "\(n) gestures"
+        case .macKey: what = n == 1 ? "a key this Mac does itself" : "\(n) keys this Mac does itself"
         case .clipboard:
             return "Locked: dropped " + (n == 1 ? "a device's clipboard text or image" : "\(n) clipboard texts or images from devices")
                 + "; the clipboard waits for this Mac to be unlocked."

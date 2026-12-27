@@ -59,6 +59,8 @@ config.shareFiles = !CommandLine.arguments.contains("--no-files")
 // lock screen. Off by default, as in Sill.app. A --synthetic host posts nothing (its test log says one line, never
 // the keys). Without the flag the output is what it always was.
 config.unlockByDevices = CommandLine.arguments.contains("--let-devices-unlock")
+// `SillHost --no-device-shortcuts`: Devices Can Run Your Shortcuts off for this run (kind 67, MacKeyHub), on without it.
+config.shortcutsByDevices = !CommandLine.arguments.contains("--no-device-shortcuts")
 
 // `SillHost --audio`: Send Audio for this run, a beta (docs/audio-plan.md): every connected device that
 // plays the Mac's sound (its hello lists a codec) gets the streamed app's sound, or every app's for the

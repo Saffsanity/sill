@@ -210,6 +210,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/protocol` and `scroll-mark`. Kind 44, `keyframeRequest` (device → host, no
   payload: this device's picture was interrupted and waits for a keyframe;
   issue #101), has no type of its own.
+  `MacKeys.swift` — `MacKey`, `MacKeyAsk`, `MacKeyAnswer` and `MacPlace` (kind 67, both ways: the keys of a
+  device's key row that the Mac does itself, by name, and where Open may go;
+  `Tests/checks/mac-keys`, `Tests/checks/compatibility`).
   `AppDates.swift` — `AppDatesAsk` and `AppDates` (kind 63, both ways: when the Mac's apps
   were last used or last updated, asked for by an open Apps list sorted by it;
   `Tests/checks/apps-list`, `Tests/checks/compatibility`).
@@ -388,7 +391,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   last used, the newer of macOS's own date and `AppUseRecord`'s, which Sill.app notes
   as an app comes to the front, and last updated, its Info.plist's change time;
   `AppDatesHub` reads them only when a device asks; `Tests/checks/app-dates`,
-  `Scripts/app-dates-check`), `InstalledApps`
+  `Scripts/app-dates-check`), the keys the Mac does itself (kind 67): `MacKeyPolicy`
+  (whose press counts, where a window goes, the next speaker, what mutes a
+  microphone, which disks, the words and the log's line; pure), `MacKeyHub`
+  (each ask judged, done in turn and answered), `MacKeyDoer` (`SystemMacKeys`
+  with Apple's frameworks; `RecordedMacKeys`, every test host's, which does
+  nothing), `MacSound` (Core Audio on its own queue, with an end to every wait),
+  `CommandRun` (Apple's `shortcuts` command run to its end or stopped);
+  `Tests/checks/mac-keys`, `Scripts/mac-keys-check`), `InstalledApps`
   (where those are found: each applications folder and the folders inside it,
   at any depth (#135's), never inside a bundle, another package or a
   framework, and never walking into a link or a Finder alias inside a scanned
@@ -1844,7 +1854,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; the drawer's Apps list, which on the Mac's Virtual
   Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; its sections, its sort
   and this device's favorites are `AppsList`, `AppSort` and `FavoriteApps` (AppsList.swift, pure,
-  `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; layout
+  `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; the keys the Mac does itself,
+  asked for and answered, `MacKeyLink` (it draws nothing; `StreamClient+MacKeys` joins
+  it to the session; `Tests/checks/mac-keys`); layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`
@@ -2693,7 +2705,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   host starts (`--internet` alone, exit 2; `--print-reachability`); by hand
   with "mutants", each check's mutants in a job of its own (up to 120 minutes), the checks read
   from the folders by `Tests/checks/mutant-checks.py`, which stops the run on a list that is empty
-  or leaves one out. `release.yml`: a
+  or leaves one out. A draft pull request is checked only when asked (marked ready, by hand, or the
+  label `run-checks`): `draft.yml`, seconds of a Linux machine, puts a waiting commit status on its commits
+  until then and starts `ci.yml` for the label (`ci.yml` then puts its result in that status), but not for a fork's (GitHub lets those only read); its token
+  may write, so it fetches nothing of the pull request's (`repo-rules` holds all of it). `release.yml`: a
   pushed tag `v*`, or by hand with one; verify only (the tag, the checks,
   `make-app.sh` signed ad hoc, zipped, and `make-dmg.sh`'s image of it, ad hoc
   too, as two artifacts) unless the repository

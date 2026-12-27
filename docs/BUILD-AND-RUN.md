@@ -36,6 +36,7 @@ python3 Scripts/sillclient.py PORT 8 desktop --set=bitrate=25000000@3 --expect=b
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_STILL_AFTER=3 .build/release/SillHost --synthetic   # the Desktop still from 3 s on: a device's picture comes back only through its keyframe request
 python3 Scripts/sillclient.py PORT 8 desktop --keyframe@3   # kind 44: "Keyframe for …" on the host, and the summary's "keyframes at" shows the one it brought
 python3 Scripts/sillclient.py PORT 20 desktop --recording@2 --recording-off@13 --expect=recordings=1   # a device recording the stream (#284): the host's "Recording: sillclient started recording the stream." at 2 s and "… stopped …" at 13 s (at most a line every 10 s per connection, the changes between counted, one as it closes), recordings=1 in each list
+Scripts/mac-keys-check/run.sh           # the keys the Mac does itself (kind 67) on loopback: synthetic hosts one after the other, whose keys only say what they were asked ("Test key: would play on Studio Display."), about 40 s, inside the heavy lock, after swift build -c release; one device by hand, paired: sillclient.py PORT 5 none --tls --identity=ID --mac-key='shortcut?@1' --mac-key=soundOutput@2; the CLI's --no-device-shortcuts is Devices Can Run Your Shortcuts off
 Scripts/app-dates-check/run.sh          # the Apps list's sorts by date (kind 63) on loopback: two synthetic hosts one after the other, under 20 s, inside the heavy lock, after swift build -c release; one device by hand: sillclient.py PORT 5 desktop --app-dates=used@1 --app-dates=updated@2
 python3 Scripts/sillclient.py PORT 10 desktop --nerd-stats --nerd-stats-off@6   # Stats for Nerds (kind 58): the hello says stats 1, the ask at once, the stop at 6 s; the window list's stats=1, the first figures printed, and the summary's MACSTATS line (how many, when, the last). --nerd-stats-ask asks without the hello's stats (none come), --nerd-stats-on@T asks again
 Scripts/connection-check/run.sh         # the Connection Test's loopback gate (docs/connection-test-plan.md): two synthetic hosts, each under a minute, inside the heavy lock, after swift build -c release
@@ -903,9 +904,11 @@ app with `-SillConnect`, or `-SillLive 1`) `-SillDrawer 1`, `-SillSettings 1`
 and `-SillScaleOpen 1` open theirs 1.5 s after the stream starts
 (`-SillDrawerSearch <text>`: the open drawer searches with its field's keyboard
 up; in the mock also `-SillAppsMore 1` (a Mac's worth of apps with dates), `-SillAppsFewOpen 1` (two apps open), `-SillAppsMenu 1` (the
-sort's menu opened), `-SillAppsEdit 1` (Edit Favorites on), `-SillAppDatesOld 1` (a Mac too old for the dates), `-Sill.appsSort lastUsed`,
+sort's menu opened), `-SillAppsEdit 1` (Edit Favorites on), `-SillAppDatesOld 1` (a Mac too old for the dates), `-SillMacKeysOld 1` (a Mac from before the keys it does itself; the mock's offers them all and answers none), `-Sill.appsSort lastUsed`,
 `-Sill.showFavorites 0` and `-Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail");}'`; `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as its button opens it, in the mock too,
 with the keyboard by Keyboard When Apps Opens, `-Sill.appsKeyboard 1`;
+`-SillMacKey "soundOutput, stayAwake=on, shortcut?, open=~/Downloads"` (a live session, only with a synthetic host: each key asked of it a
+second apart, `?` only looking, and every answer printed as "mac key: …");
 the Aa ruler only while a window streams: over a synthetic host's Desktop
 Aa is dimmed and the console says the ruler stays closed;
 `-SillScaleScript '<s> <scale|off>[; …]'` sets Aa's value at those seconds as
