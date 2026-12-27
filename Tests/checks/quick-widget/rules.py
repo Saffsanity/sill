@@ -73,6 +73,13 @@ bare = [n for n, its in acting.items() if "static let authenticationPolicy: Inte
 rule("OpenMacIntent" in acting and not bare, f"every action asks for this device to be unlocked first: {sorted(acting)}, without it: {bare}")
 run = re.findall(r"\b(?:action|intent):\s*(\w+)\(", "\n".join(own.values()) + drawn)
 rule(run == ["OpenMacIntent"], f"and the button runs that one, the widgets none: {run}")
+# A tap on an app. iOS drops a Link that holds a picture in another accented mode, and the widget's own link, the Desktop, opens
+# in its place (Apple's forums, 763804): 2026-12-27, on a real iPhone. Over all of iOSClient, whatever draws in the extension next.
+modes = [m for path in glob.glob(os.path.join(base, "**", "*.swift"), recursive=True)
+         for m in re.findall(r"widgetAccentedRenderingMode\(([^)]*)\)", code(open(path, encoding="utf-8").read()))]
+rule(modes and set(modes) == {".fullColor"}, f"a tap on an app is the app's: no picture in a mode that takes its Link away: {modes}")
+rule("Image(uiImage: paint.own ? image : Self.grey(image))" in drawn, "its colours are taken away here, in Tinted and Clear alone")
+rule(drawn.count("Link(destination: url) { look }") == 2 and "paint.link(tile.request)" in drawn and "paint.link(face.request)" in drawn, "each part of a wide one is a Link of its own")
 # What Apple reads.
 group = ["group.me.saffer.sill"]
 for path in ("Sill.entitlements", "SillWidgets/SillWidgets.entitlements"):

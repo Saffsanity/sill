@@ -91,6 +91,52 @@ check(taps.count == 16 && taps.allSatisfy { r in W.link(r, on: shelf).flatMap { 
 check(W.link(nil, on: shelf) == nil && W.link(taps[0], on: nil) == nil, "no Mac, no link; no shelf, no link")
 check(W.link(taps[0], on: shelf).flatMap { Q.request(from: $0, pass: String(repeating: "cd", count: 32)) } == nil, "another device's pass opens nothing")
 
+// MARK: A tap on the wide one, to the Mac (Noah, 2026-12-27: "it just opened up Sill, but it didn't open Chrome")
+typealias P = QuickOpenPolicy
+let chrome = Q.App(id: "com.google.Chrome", name: "Google Chrome"), photos = Q.App(id: "com.apple.Photos", name: "Photos")
+let his = Q.shelf(pass: pass, macs: [.init(id: id(1), name: "Mac", kind: "macbookpro", favorites: [chrome, photos, a, b])], last: id(1))!
+let four = W.apps(on: his.macs[0], .favorites), two = W.places(on: his.macs[0], .favorites)
+let start = "sill://open?mac=\(id(1))&show=", end = "&pass=\(pass)"
+let written = four.tiles.map { W.link($0.request, on: his)?.absoluteString ?? "none" }
+check(written == ["com.google.Chrome", "com.apple.Photos", "com.a", "com.b"].map { "\(start)app&app=\($0)\(end)" }, "the links of its four apps")
+let whole = W.link(four.head.request, on: his)?.absoluteString
+check(whole == "\(start)desktop\(end)", "the link of all the rest of it: the Desktop's")
+
+enum From { case closed, here, otherMac }
+/// What the Mac is asked for after a tap on this link: the link read by the app, the Mac gone to, then its lists as they come.
+func asked(_ link: String?, _ from: From) -> [P.Action]? {
+    guard let url = link.flatMap({ URL(string: $0) }), let r = Q.request(from: url, pass: his.pass) else { return nil }
+    let begin = P.begin(usable: true, pairing: false, connected: from != .closed, session: from == .here ? id(1) : from == .otherMac ? id(2) : nil, macID: r.macID)
+    let window = P.Window(id: 7, app: chrome.id, title: "A page")
+    var showing = P.Showing.nothing, stop = 1, at = 1.0, did: [P.Action] = [], next: P.Pending?
+    switch begin {
+    case .nothing: return nil
+    case .here: showing = .desktop; next = P.heard(P.here(r.target, macID: r.macID, since: 0), sent: 0.5)
+    case .connect, .leaveFirst:
+        guard (begin == .leaveFirst) == (from == .otherMac) else { return nil }
+        next = P.Pending(target: r.target, macID: r.macID, since: 0)
+        next?.dialled = P.row([(macID: id(1), remote: false, pinned: true)], macID: r.macID) == 0
+        if next?.dialled != true { return nil }
+    }
+    // Nothing streams at the first list, and the device asks for the Desktop by itself; then the Desktop does.
+    for _ in 0..<8 {
+        guard let p = next else { break }
+        let (action, after) = P.decide(p, list: .init(showing: showing, windows: [window], stops: 3, stop: stop, virtual: 3), last: nil, now: at)
+        if action != .none { did.append(action) }
+        if action == .step { stop = stop % 3 + 1 }
+        next = after; showing = .desktop; at += 1
+    }
+    return next == nil ? did : nil
+}
+for (from, word) in [(From.closed, "Sill closed"), (.here, "Sill connected to that Mac"), (.otherMac, "Sill connected to another Mac")] {
+    check(asked(written[0], from) == [.pick(7)], "\(word): Chrome's link brings Chrome's window")
+    check(asked(written[1], from) == [.open(photos.id)], "\(word): Photos' link opens Photos, which has no window")
+    check(asked(W.link(two.tiles[0].request, on: his)?.absoluteString, from) == [], "\(word): the Desktop's link: the Desktop that shows, nothing more")
+    check(asked(W.link(two.tiles[1].request, on: his)?.absoluteString, from) == [.step, .step], "\(word): the Virtual Desktop's link steps to it")
+    // What his Mac's log held: a connection, the Desktop, no app. So it was this link that came, not Chrome's (rules.py has why).
+    check(asked(whole, from) == [], "\(word): the widget's own link asks for no app")
+}
+
 // MARK: The button's word
 for place in places { check(W.request(word: W.word((id(1), place))) == .init(macID: id(1), target: place.target), "the button: \(place.id)") }
 check(W.word(nil) == "" && W.request(word: "") == nil, "no Mac: nothing asked for")

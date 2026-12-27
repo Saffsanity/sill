@@ -38,7 +38,7 @@ Verified and not verified: the pull request says.
   this device, not an unlocked Apple Watch in its place). It is the one action Sill has here: a widget's tap is a link, and the five
   forms (`WidgetConfigurationIntent`, `ControlConfigurationIntent`) hold choices and cannot be run. `quick-widget`'s rules read every
   Swift file of the app and the extension, so a new action needs the line too.
-- 2026-12-27: **a widget still only opens Sill on Noah's iPhone Duo, and the cause is not known** ("The widget just opens the app. It didn't open Chrome or
+- 2026-12-27: **a widget still only opens Sill on Noah's iPhone Duo, and the cause was not known then (below)** ("The widget just opens the app. It didn't open Chrome or
   Claude or whatever else I clicked within the widget or the virtual desktop"), with a build that passed the end-to-end run on a simulator (18 of 18).
   - Measured: that night's log of the Mac holds three requests that came within two seconds of Sill coming to the front (Chrome once, Photos twice), all
     carried out, and none in the 5 times the iPhone connected or came back after them. The button's requests look the same there, so the log cannot say
@@ -50,3 +50,14 @@ Verified and not verified: the pull request says.
   - Never played by the simulator run, which has Sill open its own link: a link from outside Sill, Sill not running, a session ended while Sill was away,
     another Mac's session, Settings open, a locked device, and a widget itself.
   - Known, by design: Desktop, while the Virtual Desktop shows, asks for nothing, and so does Virtual Desktop. To the person that is "it just opened Sill".
+- 2026-12-27, later: **the cause, and the mend.** A tap on an app's icon opened the widget's own link, the Desktop, not the app's.
+  - Measured, his trial with Sill closed: a tap on Chrome connected and asked for the Desktop alone; Sill opened from its icon connects to nothing. So a link
+    came and its Mac was honoured. Played through the app's own reader and rules (`quick-widget`, "A tap on the wide one"), Chrome's link asks the Mac for
+    Chrome, with Sill closed, connected there or to another Mac; the link of the rest of the widget gives his log exactly. The app was not lost in Sill.
+  - Why: the icons were drawn with `widgetAccentedRenderingMode(.desaturated)`. From iOS 18 on, a Link that holds such a picture is no Link, and the
+    `widgetURL` opens instead: Apple's forums, 763804 (an Apple engineer says it is being worked on, December 2025) and 795408.
+  - The mend: `.fullColor`, which leaves the Link alone, and in Tinted and Clear the icon's colours are taken away by Sill (`QuickAppIcon.grey`). Laying a clear
+    Link over the picture, the older way round it, is reported not to hold on iOS 26. A rule keeps every other mode out of iOSClient; it fails on 8b92f2adf.
+  - Not shown on a device: no test here can tap a widget on a Home Screen. The next build's line in the Mac's log tells: after a tap on Chrome, "a widget's
+    link asks for an app" is the mend holding; "asks for the Desktop" is iOS still opening the widget's own link.
+  - A widget already on a Home Screen keeps what it drew until it is told: `QuickOpenShelf.toldKey` has a new name, so Sill tells them once as it leaves the front.

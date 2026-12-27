@@ -15,8 +15,9 @@ import WidgetKit
 enum QuickOpenShelf {
     /// The apps watched, with their windows' titles: the app's own folder, unreadable while the device is locked.
     static let memoryFile = SillDocuments.support.appendingPathComponent("Sill/QuickOpen", isDirectory: true).appendingPathComponent("memory.json")
-    /// What the widgets were last told of (QuickOpen.face), in UserDefaults.
-    static let toldKey = "Sill.widgetsTold"
+    /// What the widgets were last told of (QuickOpen.face), in UserDefaults. A new name when the views draw another way, so that
+    /// the widgets out there are told once more: 2, the icons' links (QuickAppIcon.picture, 2026-12-27).
+    static let toldKey = "Sill.widgetsTold2"
 
     /// The apps' memory as every window of Sill's has it, one for all of them: with a copy in each, the window that wrote last
     /// took away what another had learned. Nil until it was read. `unwritten`: a title in it changed since it was written.
