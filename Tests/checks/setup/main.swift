@@ -367,6 +367,33 @@ check("no such picture where there is no such page", [D.pad, .padSide, .notch, .
 check("the page is offered on the Duo and on an iPhone whose island iOS reports", CameraCorner.offers(duo: true, island: nil) && !CameraCorner.offers(duo: false, island: nil)
       && CameraCorner.offers(duo: false, island: CameraIsland.standIn(inset: 62, edge: .top, size: CGSize(width: 402, height: 874))))
 check("and starts on the Mac Battery (Noah, 2026-12-26)", SetupPicks().camera == .macBattery)
+// The whole of it on an iPhone (Noah, 2026-12-27: "The setups camera page should open with Start Mac Batteries selected").
+let away: CameraIsland? = CameraIsland.now([CameraIsland.Region(frame: CGRect(x: 103, y: 0, width: 184, height: 45), leading: 11, bottom: 11, trailing: 11)],
+                                           size: CGSize(width: 390, height: 844), kept: nil, last: nil, lastSize: nil).island
+for (what, island) in [("a notch", away), ("no island", nil)] {
+    check("\(what): no page for it, at first or from Settings", [true, false].allSatisfy { !P.pages(icon: true, camera: CameraCorner.offers(duo: false, island: island), again: $0).contains(.camera) })
+}
+func cameraRun(_ stored: String?, again: Bool = false) -> SetupRun {
+    SetupRun(page: .camera, again: again, picks: SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: nil, iconName: nil, camera: stored, again: again))
+}
+var untouched = cameraRun(nil)
+check("nothing chosen: it opens on the Mac Battery, and Continue stores it", untouched.picks.camera == .macBattery && untouched.write == .camera(.macBattery)
+      && untouched.confirmed(in: seven) == .page(.find) && untouched.kept.camera == .macBattery)
+untouched = cameraRun(nil)
+untouched.picks.camera = .none
+check("None picked there is stored too", untouched.write == .camera(.none))
+check("Not Now goes back to the Mac Battery, which shows then", untouched.declined(in: seven) == .page(.find) && untouched.picks.camera == .macBattery)
+check("what Continue stored shows as Dots with a Mac that has no battery or does not say, as nothing chosen does", [MacBattery.noBattery, nil].allSatisfy {
+    CameraCorner.shown(.macBattery, battery: $0) == .dots && CameraCorner.shown(CameraCorner.stored(nil), battery: $0) == .dots })
+for style in CameraCorner.Style.allCases {
+    for again in [true, false] {
+        var run = cameraRun(style.rawValue, again: again)
+        check("\(style) chosen before is where it opens, again \(again)", run.picks.camera == style && run.write == .camera(style))
+        run.picks.camera = style == .dots ? .none : .dots
+        _ = run.declined(in: again ? five : seven)
+        check("\(style) chosen before, and Not Now: still that", run.picks.camera == style && run.kept.camera == style)
+    }
+}
 
 print("setup: \(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

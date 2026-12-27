@@ -93,6 +93,8 @@ CODE = [
     ("a confirmed When I Ask forgotten", P, "keyboard == nil && !again ||", "!again ||"),
     ("Mute not read", P, "        self.muted = muted\n", ""),
     ("the icon not read", P, "        icon = AppIconChoice.current(alternateIconName: iconName)\n", ""),
+    ("the camera's page opens on None", P, "self.camera = CameraCorner.stored(camera)", "self.camera = camera == nil ? .none : CameraCorner.stored(camera)"),
+    ("Continue keeps no style nobody touched", P, "case .camera: return .camera(picks.camera)", "case .camera: return picks.camera == kept.camera ? nil : .camera(picks.camera)"),
     ("the style not read", P, "        self.camera = CameraCorner.stored(camera)\n", ""),
     # The buttons.
     ("Continue stores nothing on the touch page", P, "case .welcome, .find: return nil\n        case .touch: return .touch(picks.touch)", "case .welcome, .find, .touch: return nil"),

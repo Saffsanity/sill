@@ -13,3 +13,8 @@ the harness asks for the camera's before iOS has said where the island is, and t
 there. A person never meets that at the start, but the same rule would leave the camera's page if iOS said nothing of its island for a
 moment as the iPhone turns, and turning it is what the page is for. So the page, once offered, stays while the setup is up
 (`cameraOffered`), and the harness's own ask keeps it.
+
+**The page opens on the Mac Battery (2026-12-27).** Noah: "The setups camera page should open with Start Mac Batteries selected." For an hour it
+had opened on None round an island and stored nothing with it (#749 merged in, 34d271962); that merge is reverted, not rebased away. As
+before: the Mac Battery selected, Continue stores what is selected, Not Now stores nothing, a style chosen before is where it opens, no page
+with a notch or without an island. `Tests/checks/setup` has a case for each now. Who sees what: docs/steps/2026-12-26-camera-island.md.
