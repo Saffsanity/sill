@@ -77,7 +77,7 @@ MUTANTS = [
     ("R: the four apps are drawn, not Links", V, "if let url = paint.link(tile.request) { Link(destination: url) { look } } else { look }", "look"),
     ("R: the app without its App Group", E, "group.me.saffer.sill", "group.me.saffer.other"),
 ]
-KEEP = [Z, H, "StreamClient.swift", "QuickOpen.swift", "QuickOpenPolicy.swift", "MacIcon.swift", W, V, I, C, G, B, P, E, S, "SillWidgets/SillWidgets.entitlements", "SillWidgets/Info.plist", "SillWidgets/PrivacyInfo.xcprivacy"]
+KEEP = [Z, H, "StreamClient.swift", "QuickOpen.swift", "MacIcon.swift", W, V, I, C, G, B, P, E, S, "SillWidgets/SillWidgets.entitlements", "SillWidgets/Info.plist", "SillWidgets/PrivacyInfo.xcprivacy"]
 sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in KEEP}
 for name, f, old, new in MUTANTS:
     if sources[f].count(old) != 1 or old == new:
@@ -93,6 +93,7 @@ def fails(name, f, old, new):
         if f not in (W, Z):
             return subprocess.run([sys.executable, os.path.join(HERE, "rules.py"), t], capture_output=True).returncode == 1
         shutil.copy(os.path.join(HERE, "main.swift"), t)
+        shutil.copy(os.path.join(ROOT, "iOSClient", "QuickOpenPolicy.swift"), os.path.join(t, "iOSClient"))     # as it is: quick-open has its mutants
         built = subprocess.run(["swiftc", "-Onone", "iOSClient/QuickOpen.swift", "iOSClient/QuickOpenPolicy.swift", "iOSClient/MacIcon.swift", f"iOSClient/{W}", f"iOSClient/{Z}", "main.swift", "-o", "check"], cwd=t, capture_output=True, text=True)
         if built.returncode != 0:
             print(built.stderr[:600]); return None
