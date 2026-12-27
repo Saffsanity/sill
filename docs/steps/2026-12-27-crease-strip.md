@@ -42,7 +42,7 @@ away to get to them." Or, with the name Crease Strip: "A small strip of controls
 **With the Sound key (`sound-key`).** The strip shows whatever toggles the key row has (`ShareKeys.shown`, but Flip), so Sound comes with a tap that works. Its hold (the
 menu with Mute and Send Audio) and the switch Sound Key want a case of their own in `CreaseStripView.item`, by whichever is merged second.
 
-**Found.** With no Mic or Camera on the strip, Aa stands near its end, and a ruler under the finger had 21 pt a step: it now begins left of the finger there. Hide Aa When
+**Found.** With no Mic or Camera on the strip, Aa stands near its end, and a ruler under the finger had 21 pt a step: it now begins left of the finger there (and, on the taller strip, a little right of it at 1.5×, for the same reason on the other side). Hide Aa When
 It Can’t Be Used is off by default, so on the Desktop Aa dims on the strip as it does in the bar.
 
 Check: `crease-strip` with its mutants. `WindowLights` and `WindowSpoken` came out of the thumbnails' code, which both now use. Photos: `Scripts/harness-photos/crease-strip-duo.cases`.

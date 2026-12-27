@@ -58,7 +58,8 @@ M = [
     ("the card on the fold", F, "y: pictureFoot - 5 - card.height", "y: pictureFoot + 15 - card.height"),
     ("the card off the screen", F, "min(max(x - card.width / 2, 14), max(14, width - 14 - card.width))", "max(x - card.width / 2, 14)"),
     # Aa's ruler
-    ("the ruler always under the finger", F, "max(start, min(finger, end - after * Self.wish))", "max(start, finger)"),
+    ("the ruler always under the finger", F, "max(start + before * Self.wish, min(finger, end - after * Self.wish))", "max(start, finger)"),
+    ("no room for what is under it", F, "max(start + before * Self.wish, min(finger,", "max(start, min(finger,"),
     ("the ruler over Settings", F, "let end = (layout.x(.settings) ?? layout.width) - CreaseStrip.gap - Self.label", "let end = layout.width"),
     ("the ruler over Apps", F, "let start = layout.windows.lowerBound + Self.label", "let start = -CGFloat(200)"),
     ("a finger off the screen before the last", F, "right = each(layout.width + side - Self.edge - finger, after, step)", "right = step"),

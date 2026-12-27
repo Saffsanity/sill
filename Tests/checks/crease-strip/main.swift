@@ -147,8 +147,8 @@ for bits in 0..<32 {
     let start = l.slot + 12 + 18, end = 641 - l.slot - 12 - 18
     for from in TextScale.detents(offered: offered) {
         let r = C.Ruler(l, side: 14, from: from, offered: offered), all = TextScale.detents(offered: offered), last = all[all.count - 1]
-        check(r.detents == all && r.x(from) <= finger + 0.01, "\(c): \(from) under the finger, or left of it")
-        check(near(r.x(from), finger) || near(r.x(last), end), "\(c), \(from): left of it only for want of room: \(r)")
+        check(r.detents == all && r.value(0, offered: offered) == from, "\(c): from \(from)")
+        check(near(r.x(from), finger) || (r.x(from) < finger ? near(r.x(last), end) : near(r.x(all[0]), start)), "\(c), \(from): under the finger, or beside it only for want of room: \(r)")
         check(r.x(all[0]) >= start - 0.01 && r.x(last) <= end + 0.01, "\(c), \(from): between Apps and Settings: \(r.x(all[0])) to \(r.x(last))")
         check(r.step >= 60 - 0.01 && r.step <= 76, "\(c), \(from): \(r.step) points a step")
         check(r.right >= 24 && r.right <= r.step && r.left >= 60 - 0.01 && r.left <= r.step, "\(c), \(from): a finger goes \(r.right) right, \(r.left) left for one")
@@ -163,7 +163,7 @@ for bits in 0..<32 {
 }
 do {
     let r = C.Ruler(layout(full), side: 14, from: 1, offered: true)
-    check(near(r.anchor, 365) && r.step == 76 && r.right < r.step && r.right > 60, "at 1×, under the finger and as long as the room: \(r)")
+    check(near(r.anchor, 365) && r.step == 76 && r.right == r.step, "at 1×, under the finger and as long as the room: \(r)")
 }
 
 // MARK: Apps opens without iOS's keyboard

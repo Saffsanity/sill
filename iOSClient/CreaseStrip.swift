@@ -213,7 +213,7 @@ enum CreaseStrip {
     // MARK: Aa
 
     /// Aa's ruler along the strip while a finger is on it: the bar's, longer (TextScaleControl), between Apps and Settings.
-    /// What Aa is set to now is under the finger as it lands on Aa, or left of it where the rest would not fit beside it, and
+    /// What Aa is set to now is under the finger as it lands on Aa, or beside it where the rest would not fit on that side, and
     /// the knob goes with the finger from there.
     struct Ruler: Equatable {
         let detents: [Double]
@@ -240,7 +240,7 @@ enum CreaseStrip {
             let before = CGFloat((position - detents[0]) / 0.25), after = CGFloat((detents[detents.count - 1] - position) / 0.25)
             let start = layout.windows.lowerBound + Self.label
             let end = (layout.x(.settings) ?? layout.width) - CreaseStrip.gap - Self.label
-            let anchor = max(start, min(finger, end - after * Self.wish))
+            let anchor = max(start + before * Self.wish, min(finger, end - after * Self.wish))
             self.anchor = anchor
             func each(_ room: CGFloat, _ count: CGFloat, _ most: CGFloat) -> CGFloat { count > 0 ? max(1, min(most, room / count)) : most }
             let step = min(each(anchor - start, before, Self.most), each(end - anchor, after, Self.most))
