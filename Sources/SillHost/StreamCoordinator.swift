@@ -454,8 +454,8 @@ package final class StreamCoordinator {
     private var bringFills: [String: Bool] = [:]
     // Start on the Virtual Desktop (DesktopDisplays.startsOnVirtual): the devices whose hello asked to start there, from
     // their hello until a stream starts (`select`'s end): a device that joins a stream, or whose first one has started, is
-    // moved nowhere by it later.
-    private var virtualStarters = Set<ObjectIdentifier>()
+    // moved nowhere by it later. True: a quick launch's, whatever stop still stands (DesktopDisplays.startOutright).
+    private var virtualStarters: [ObjectIdentifier: Bool] = [:]
     /// The apps a kind 54 opened hidden, until their first window is on the Desktop and they show (DesktopBring.Hidden).
     private var openedHidden: [String: DesktopBring.Hidden] = [:]
     /// The waited apps a look is out for (AppReach.waited): one look at a time for each.
@@ -1286,7 +1286,7 @@ package final class StreamCoordinator {
                 self.files.stop(connection: id, .lost, tellPeer: false)     // its partial files deleted
                 self.filesTakers.remove(id)
                 self.desktopPickers.remove(id)
-                self.virtualStarters.remove(id)
+                self.virtualStarters[id] = nil
                 self.hdrDevices[id] = nil
                 self.lookAtHDR()
                 self.syncTakers.remove(id)
@@ -1550,10 +1550,10 @@ package final class StreamCoordinator {
                 Task { @MainActor in self?.desktopPickers.insert(id) }
             }
             // Start on the Virtual Desktop: asked for as it connects, for when nothing streams yet (startOnVirtualDesktop).
-            if (hello.desktopStart ?? 0) >= DesktopDisplays.startGeneration {
+            if let start = hello.desktopStart, start >= DesktopDisplays.startGeneration {
                 Task { @MainActor in
                     guard let self, self.connections[id] != nil, self.active == .none || self.switching else { return }
-                    self.virtualStarters.insert(id)
+                    self.virtualStarters[id] = start >= DesktopDisplays.startOutright
                 }
             }
             // Whether its screen shows HDR: the stream is 10-bit only while every device's does (HDRPolicy).
@@ -2840,8 +2840,15 @@ package final class StreamCoordinator {
             // The Desktop button tapped while the Desktop streams (DesktopDisplays). A synthetic host's
             // Desktop is the test pattern, which has stops only under SILL_TEST_DISPLAYS.
             guard !synthetic || catalog.testDisplays != nil else { return }
-            desktopAsker = ObjectIdentifier(connection)
-            await nextDesktopDisplay(askedBy: deviceName(connection))
+            switch DesktopDisplays.ask(message.payload) {
+            case .next:
+                desktopAsker = ObjectIdentifier(connection)
+                await nextDesktopDisplay(askedBy: deviceName(connection))
+            case .virtualDesktop:
+                await showVirtualDesktop(for: ObjectIdentifier(connection))
+            case .unknown:
+                break
+            }
         case .windowCommand:
             // The bar's long-press menu: the window's own traffic lights, pressed through
             // Accessibility. The staged window's element is already matched; others are looked up.
@@ -4574,6 +4581,63 @@ package final class StreamCoordinator {
         arrived(onStop: next.uuid)
     }
 
+    /// A device asks for the Virtual Desktop itself (kind 47 with its name, DesktopDisplays.toVirtual): shown from any stop and
+    /// any window, its display made if need be, and nothing done where it shows already. An ask that comes while the picture
+    /// changes waits for that to end (`askWaits`) and is judged after: the Desktop starts a second time just after its first
+    /// start, at the display's own rate, and a step that came in between was lost without a word (2026-12-27).
+    private func showVirtualDesktop(for id: ObjectIdentifier) async {
+        let who = deviceName(id: id), end = CFAbsoluteTimeGetCurrent() + DesktopDisplays.askWaits
+        func changing() -> Bool { switching || goingBack }
+        while changing(), connections[id] != nil, !shuttingDown, CFAbsoluteTimeGetCurrent() < end { try? await Task.sleep(for: .milliseconds(20)) }
+        // A fresh look at the displays, as before a step; what began meanwhile is waited for too.
+        if !synthetic { await catalog.refreshWindows() }
+        while changing(), connections[id] != nil, !shuttingDown, CFAbsoluteTimeGetCurrent() < end { try? await Task.sleep(for: .milliseconds(20)) }
+        guard connections[id] != nil, !shuttingDown, !lockReading.locked else { return }
+        guard !changing() else {
+            print("Desktop: the \(VirtualDesktopWords.name) not shown, as \(who) asks: the picture is still changing.")
+            return
+        }
+        refreshVirtualDesktop()
+        let why = SourceChange.Why.picked(device: who, fromNothing: active == .none)
+        switch DesktopDisplays.toVirtual(desktop: active == .desktop, streaming: catalog.desktopDisplayID, among: catalog.desktopCandidates) {
+        case .stays:
+            print("Desktop: \(who) asks for the \(VirtualDesktopWords.name): \(catalog.virtualDesktopStop ? "it shows already" : "this Mac has none now, the Desktop shows").")
+            return
+        case .desktop:
+            print("Desktop: \(who) asks for the \(VirtualDesktopWords.name): this Mac has none now, so the Desktop is shown.")
+            desktopAsker = id
+            await handlePick(.desktop, why: why)
+            return
+        case .goes:
+            break
+        }
+        print("Desktop: the \(VirtualDesktopWords.name), as \(who) asks.")
+        Stats.shared.bump("desk.named")
+        desktopAsker = id
+        gestureChords.forget()              // another display shows: a view a gesture opened is left behind
+        if active == .none {
+            // Nothing streams: a start there, which waits for the device's own size and for the spacing.
+            virtualStarters[id] = true
+            if !(await startOnVirtualDesktop(id)) { await handlePick(.desktop, why: why) }
+            return
+        }
+        let previous = catalog.desktopDisplayUUID, from = active
+        catalog.chooseDesktopDisplay(DesktopDisplays.virtualDesktopChoice)
+        defer { darken.stepped() }          // as after a step (nextDesktopDisplay)
+        await handlePick(.desktop, why: why)
+        guard !shuttingDown, catalog.desktopDisplayUUID == DesktopDisplays.virtualDesktopChoice else { return }
+        if active != .desktop, !switching {
+            // It did not stream: back to what showed, as after a step that does not.
+            print("Desktop: the \(VirtualDesktopWords.name) did not stream; back to what showed.")
+            catalog.chooseDesktopDisplay(previous)
+            await select(from)
+        } else if !catalog.virtualDesktopStop {
+            catalog.chooseDesktopDisplay(previous)      // it could not be made (its line says why): the stop from before
+        } else if active == .desktop {
+            arrived(onStop: DesktopDisplays.virtualDesktopChoice)
+        }
+    }
+
     /// The Desktop streams on the stop a device stepped to, or started on (`uuid`): the Virtual Desktop is that device's
     /// now, and the Mac's pointer goes to the stop's centre, so the device's arrow shows at once.
     private func arrived(onStop uuid: String) {
@@ -4601,10 +4665,10 @@ package final class StreamCoordinator {
     /// without the switch. Locked: the lock screen's main display now, the Virtual Desktop at the unlock, as for a stop
     /// chosen before a lock. False, and nothing done: the ask goes on as any device's.
     private func startOnVirtualDesktop(_ id: ObjectIdentifier) async -> Bool {
-        guard virtualStarters.contains(id), !switching, !shuttingDown else { return false }
+        guard let outright = virtualStarters[id], !switching, !shuttingDown else { return false }
         refreshVirtualDesktop()
         guard DesktopDisplays.startsOnVirtual(asked: true, idle: active == .none, chosen: catalog.desktopDisplayUUID,
-                                              among: catalog.desktopCandidates) else { return false }
+                                              among: catalog.desktopCandidates, outright: outright) else { return false }
         let who = deviceName(id: id)
         print("Desktop: starting on the \(VirtualDesktopWords.name), as \(who) asks.")
         Stats.shared.bump("desk.start")
@@ -8931,6 +8995,8 @@ package final class StreamCoordinator {
         list.desktopPick = DesktopPick.generation
         // This host starts a device on the Virtual Desktop when its hello asks (startOnVirtualDesktop), in every list too.
         list.desktopStart = DesktopDisplays.startGeneration
+        // And takes the Virtual Desktop by its name (showVirtualDesktop).
+        list.desktopByName = DesktopDisplays.byNameGeneration
         // This host answers kind 56 (DictatedBreaks.swift, LineBreakField), so a device's dictation may correct
         // words across a dictated line break in a chat box.
         list.dictatedBreaks = DictatedBreak.generation

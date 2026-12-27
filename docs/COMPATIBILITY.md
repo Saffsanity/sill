@@ -214,6 +214,13 @@ device keeps working with Macs from the first public build on, or each says why
   Virtual Desktop: `desktopDisplay` and `desktopVirtual` keep their meaning and their order (the main display first, the
   Virtual Desktop last), and so does kind 47, whose cycle is one circle wherever a device starts to count. While nothing
   streams, `desktopDisplay` is the stop the Desktop comes back to or starts on, before its display is made too.
+- The Virtual Desktop by name (DesktopDisplays.swift; branch virtual-by-name), once a public build carries it: kind 47 with
+  `{"stop":"virtual"}` shows the Virtual Desktop from any stop and any window, waits for a change of the picture under way,
+  and does nothing where it shows; only to a host whose window list says `desktopByName` 1, in every list, a locked Mac's
+  too (the ask is refused while locked, as every kind 47). A host from before reads no payload and would step to the next
+  stop, so a device sends it the empty kind 47 alone, and repeats a step it was not shown. Empty, kind 47 is the next stop,
+  as ever; any other payload does nothing on a host that reads it. The hello's `desktopStart` 2: a quick launch that asks
+  for the Virtual Desktop starts there whatever stop still stands; a host before it reads it as 1.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions
