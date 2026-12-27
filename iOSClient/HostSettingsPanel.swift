@@ -251,6 +251,10 @@ struct HostSettingsPanel: View {
     @State private var photosPickerShown = false
     /// The thank-you page (ThanksPage, issue #154) over the pane. DEBUG `-SillThanks 1` opens it at once, for a photo.
     @State private var thanksShown = HostSettingsPanel.thanksAtStart
+    /// The key row's editor (KeyRowEditor) over the whole pane, from the Keys group's first row; and the rows it makes, which the
+    /// switches of that group turn too (`rowSwitch`). DEBUG `-SillKeyRowEditor <words>` opens it at once, for a photo.
+    @State private var keyRowShown = HostSettingsPanel.keyRowAtStart
+    @ObservedObject private var keyRows = KeyRowStore.shared
     /// Files from the Mac (docs/files-plan.md §9): Ask Before Receiving Files, on unless turned off; Save Photos and
     /// Videos to Photos, off unless turned on (it asks for add-only access as it goes on). Read by StreamClient+Files.
     @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
@@ -323,6 +327,14 @@ struct HostSettingsPanel: View {
         #endif
     }
 
+    private static var keyRowAtStart: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "SillKeyRowEditor") != nil
+        #else
+        false
+        #endif
+    }
+
     /// The row `-SillSettingsScroll` names (DEBUG; nil in Release).
     private static var startsAt: SettingsMenus.Row? {
         #if DEBUG
@@ -387,11 +399,18 @@ struct HostSettingsPanel: View {
                           width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
                           nests: page == .connection, covered: !deep.isEmpty)
                 .ignoresSafeArea(edges: .horizontal)
+                .accessibilityHidden(keyRowShown)
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }
             .onChange(of: page, initial: true) { _, p in print("settings: page " + (p?.rawValue ?? "first")) }
             #endif
+            // The key row's editor, over all of it, as a page is over the first screen.
+            if keyRowShown {
+                KeyRowEditor(client: client, fold: fold, bottomInset: bottomInset, back: { withAnimation(pageMotion) { keyRowShown = false } }, close: close)
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                    .zIndex(1)
+            }
         }
         // The bars' colour over the whole screen: under the status bar and into the side insets too, as the
         // top bar's runs; the content keeps to the safe area.
@@ -403,7 +422,7 @@ struct HostSettingsPanel: View {
         .accessibilityAddTraits(.isModal)
         // On a page, VoiceOver's escape gesture goes back to the first screen, as it does in a navigation; there, it
         // closes Settings. Done, Esc and ⌘. close it from anywhere.
-        .accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }
+        .accessibilityAction(.escape) { if keyRowShown { withAnimation(pageMotion) { keyRowShown = false } } else if page != nil { goBack() } else { close() } }
         // Settings closed: a test it runs is over (its picture would come back to a screen that shows it).
         .onDisappear { if !deep.isEmpty { client.connectionTester.stop() } }
         // Esc on a hardware keyboard closes it, with priority over the text and focus systems, as the
@@ -2359,9 +2378,14 @@ struct HostSettingsPanel: View {
             .padding(.top, 6)
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
+        // Key Row (KeyRowEditor; Noah, 2026-12-27): which keys, in which order, how wide, and which are pinned.
+        Rows {
+            MenuRow(title: KeyRowCopy.title, lines: [KeyRowCopy.rowNote]) { withAnimation(pageMotion) { keyRowShown = true } }
+        }
+        .padding(.bottom, 12)
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
-                Toggle(isOn: $arrowKeys) {
+                Toggle(isOn: rowSwitch($arrowKeys, KeyRowKeys.arrowKeys, slots: [.phone])) {
                     Text(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
                 }
                 .rowFrame()
@@ -2371,7 +2395,7 @@ struct HostSettingsPanel: View {
         functionKeyRows
         // Sound Key (SoundKey), on every device and for every Mac: one without sound has no key, whatever this says.
         Rows {
-            Toggle(isOn: $soundKey) {
+            Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey)) {
                 Text(SoundKey.Copy.title).foregroundStyle(Palette.text)
             }
             .rowFrame()
@@ -2433,13 +2457,31 @@ struct HostSettingsPanel: View {
         HardwareKeyRows(mac: mac, device: device, onAMac: Self.onAMac, macSwitches: client.hostCapsLockSwitches)
     }
 
+    /// The key row on screen: a phone's, or the halves' (an iPad's, and the iPhone Duo's inner screen).
+    private var keyRowSlot: KeyRowLayout.Slot {
+        guard DuoLayout.phoneArrangement else { return .halves }
+        return duoEnvironment.hinge == .unknown || duoEnvironment.hinge == .closed ? .phone : .halves
+    }
+
+    /// A switch that adds keys to the row: `kept` for the row as Sill draws it, and in one a person made (KeyRowStore) whether it
+    /// has those keys, put in and taken out there.
+    private func rowSwitch(_ kept: Binding<Bool>, _ keys: [String], slots: [KeyRowLayout.Slot] = KeyRowLayout.Slot.allCases) -> Binding<Bool> {
+        let slot = slots.contains(keyRowSlot) ? keyRowSlot : slots[0]
+        return Binding(get: { keyRows.has(keys, in: slot) ?? kept.wrappedValue }, set: { on in
+            kept.wrappedValue = on
+            keyRows.turn(keys, on: on, in: slots)
+        })
+    }
+
     /// Function Keys (#297, FunctionKeys.swift), on every device, off unless turned on, and while it is on and the Mac takes
     /// what the icons show, Standard Function Keys. The words say what a tap does with this Mac: a locked one, whose list
     /// offers nothing, is not taken for an older one.
     @ViewBuilder private var functionKeyRows: some View {
         let macTakes = SpecialKey.macTakes(client.hostSpecialKeys) || client.lockWhy != nil
+        // In a row of one's own, any of them.
+        let functionKeys = keyRows.layouts[keyRowSlot].map { $0.all.contains { KeyRowKeys.functionKeys.contains($0.key) } } ?? functionKeys
         Rows {
-            Toggle(isOn: $functionKeys) {
+            Toggle(isOn: rowSwitch($functionKeys, KeyRowKeys.functionKeys)) {
                 Text(FunctionKey.Copy.title).foregroundStyle(Palette.text)
             }
             .rowFrame()
@@ -3514,7 +3556,7 @@ private extension View {
 /// A part's top and bottom edges, where its rows scroll out of sight under the header, Disconnect or the fold:
 /// 12 pt over which they fade, so a row cut there reads as scrolled away rather than cut off (the panel cut them
 /// sharply). The rows begin 12 pt down and end in a footnote's 12 pt, so at rest nothing shows faded.
-private struct ScrollEdgeFade: ViewModifier {
+struct ScrollEdgeFade: ViewModifier {
     static let height: CGFloat = 12
     @ViewBuilder func body(content: Content) -> some View {
         #if DEBUG

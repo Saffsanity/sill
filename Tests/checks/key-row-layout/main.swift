@@ -10,7 +10,8 @@
 //      never offered, never in a preset's row, and offered as soon as the Mac says it does it;
 //   R5 Sill's Own is the row as it was: the same keys in the same order as PhoneKeyRow's, with every switch either way;
 //   R6 what is saved: nothing until something changes, each screen its own, Undo, Reset, one switch, what a later Sill saved;
-//   R7 Switch App's hold; a combination's key and words; moves by one place past a key that is not here.
+//   R7 Switch App's hold; a combination's key and words; moves by one place past a key that is not here;
+//   R8 where a key let go in the editor goes; R9 the editor's words.
 import Foundation
 
 // A mutant that never ends or never stops taking memory is stopped here: 120 s, 2 GB.
@@ -168,7 +169,9 @@ for one in mockup.keys {
     guard let key = KeyRowKeys.byID[one[0]] else { continue }
     eq([key.group.rawValue, key.name, key.does], [one[1], one[2], one[3]], "R4 \(key.id)")
 }
-eq(mockup.why, KeyRowPreset.all.map { [$0.id, $0.name, $0.why] }, "R4 the presets' words")
+// Sill's Own said "What you have today." in the mockup: of a row somebody has changed that is not so.
+eq(mockup.why.dropFirst().map { $0 }, KeyRowPreset.all.dropFirst().map { [$0.id, $0.name, $0.why] }, "R4 the presets' words")
+eq([KeyRowPreset.all[0].name, KeyRowPreset.all[0].why], [mockup.why[0][1], "The row Sill comes with."], "R4 and Sill's Own")
 let shift = KeyModifiers.shift, ctrl = KeyModifiers.control, opt = KeyModifiers.option, cmd = KeyModifiers.command
 let combos: [String: (UInt16, KeyModifiers)] = [
     "win": (0x35, cmd), "expo": (0x51, ctrl), "desk": (0x44, []), "hide": (0x0B, [opt, cmd]), "full": (0x09, [ctrl, cmd]), "close": (0x1A, cmd),
@@ -293,7 +296,11 @@ eq([store.has(["snd"], in: .phone), store.has(["A"], in: .phone)], [false, true]
 store.turn(["snd"], on: true)
 eq([store.has(["snd"], in: .phone), store.has(["snd"], in: .halves)], [true, true], "R6 Sound Key puts Sound in both")
 store.turn(["A"], on: false)
-eq([store.has(["A"], in: .phone), store.has(["A"], in: .halves)], [false, false], "R6 Arrow Keys takes them out")
+eq([store.has(["A"], in: .phone), store.has(["A"], in: .halves)], [false, false], "R6 a switch takes them out")
+store.undo()
+store.turn(["A"], on: false, in: [.phone])
+eq([store.has(["A"], in: .phone), store.has(["A"], in: .halves)], [false, true], "R6 Arrow Keys is the phone's row's alone")
+eq(store.has(["A", "esc"], in: .phone), false, "R6 some of a switch's keys are not all of them")
 store.undo()
 store.undo()
 eq(store.layouts, [.phone: first, .halves: second], "R6 Undo, a step at a time")
@@ -339,6 +346,35 @@ eq([row.pinning(on: .left).step(.pins, 0, by: 1), row.pinning(on: .left).step(.p
 let three = L(pins: ["mic", "undo", "redo"].enumerated().map { Entry(id: $0.offset + 1, key: $0.element) })
 check("R7 a hidden pin takes no room", three.adding(Entry(id: 0, key: "copy"), to: .pins, at: 0, limit: 3, hidden: noMic.hides) != nil
       && three.adding(Entry(id: 0, key: "copy"), to: .pins, at: 0, limit: 3) == nil)
+
+// MARK: R8 where a drop lands
+
+func items(_ source: L.Source, _ indexes: [Int]) -> [L.Item] { indexes.map { .init(entry: Entry(id: $0 + 1, key: "esc"), source: source, index: $0, width: .regular) } }
+eq((0...3).map { KeyRowAim.index(next: $0, items: items(.list, [4, 5, 7]), page: 1, lead: false, list: 9, pins: 2) }, [4, 5, 7, 8], "R8 on a page, before the key it is dropped at, past one that is not here")
+eq(KeyRowAim.index(next: 0, items: [], page: 2, lead: false, list: 9, pins: 2), 9, "R8 on the empty page at the end")
+eq((0...2).map { KeyRowAim.index(next: $0, items: items(.pins, [0]) + items(.list, [0]), page: 0, lead: false, list: 9, pins: 2) }, [0, 0, 1], "R8 beside a pinned key that gave way")
+eq((0...2).map { KeyRowAim.index(next: $0, items: items(.pins, [1, 2]), page: nil, lead: false, list: 9, pins: 3) }, [1, 2, 3], "R8 among the pinned ones")
+eq((0...2).map { KeyRowAim.index(next: $0, items: items(.pins, [2, 1]), page: nil, lead: true, list: 9, pins: 3) }, [3, 2, 1], "R8 on the left they run the other way")
+eq(KeyRowAim.index(next: 0, items: [], page: nil, lead: true, list: 9, pins: 0), 0, "R8 the first one pinned")
+
+// MARK: R9 the words
+
+typealias C = KeyRowCopy
+eq(C.fits(7, limit: 3), "7 fit across. You can pin up to 3.", "R9")
+eq([0, 0.5, 1, 2.5].map(C.half), ["0", "½", "1", "2½"], "R9 halves")
+eq(C.count(1.5, of: 3), "1½ of 3", "R9")
+eq([C.out(["esc"]), C.out(["esc", "tab"])], ["esc doesn’t fit in Pinned here, so it’s first on page 1 until there’s room.", "esc and tab don’t fit in Pinned here, so they’re first on page 1 until there’s room."], "R9")
+eq([C.hidden(["Mic"]), C.hidden(["Mic", "Camera", "Flip"])], ["Mic isn’t in the row right now, because your Mac can’t use it. It keeps its place.", "Mic, Camera and Flip aren’t in the row right now, because your Mac can’t use them. They keep their places."], "R9")
+eq([C.full(.iPhone), C.full(.front)], ["That’s all this iPhone can pin. Take one out first.", "That’s all the front screen can pin. Take one out first."], "R9")
+eq([C.noPin(size: 1, arrows: false, limit: 3, .inner), C.noPin(size: 4, arrows: true, limit: 3, .iPhone), C.noPin(size: 4, arrows: false, limit: 3, .iPad)],
+   ["The inner screen can pin 3. Take one out first.", "They’re four keys, and this iPhone can pin 3", "It’s 4 keys wide, and this iPad can pin 3"], "R9")
+eq([C.onlyRoom(0.5), C.onlyRoom(0)], ["Pinned only has room for ½ more", "Pinned is full"], "R9")
+eq([C.carry(to: .inner), C.carried(to: .front)], ["Use These Keys on the Inner Screen", "Done. The front screen has these keys too."], "R9")
+eq([C.spoken("cmd", .wide, pinned: true), C.spoken("esc", .regular, pinned: false)], ["cmd, Wide, pinned", "esc"], "R9")
+eq(C.added("Undo", page: 2, does: "Takes back the last thing you did."), "Undo is on page 2. Takes back the last thing you did.", "R9")
+eq([C.join(2), C.page(3), C.edited("Code"), C.removed("esc")], ["Join with Page 2", "Page 3", "Your own version of Code. Tap it to start over.", "esc is back in More Keys."], "R9")
+check("R9 the laptop's sentence on the inner screen alone", C.duoNote(inner: true).contains("laptop") && !C.duoNote(inner: false).contains("laptop"))
+eq(L.Width.allCases.map(C.width), ["Regular", "Wide", "Extra Wide"], "R9")
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

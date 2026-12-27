@@ -2,9 +2,10 @@
 Sources/StreamProtocol/*.swift
 iOSClient/KeyRowLayout.swift
 iOSClient/KeyRowKeys.swift
+iOSClient/KeyRowStore.swift
 iOSClient/KeyChords.swift
 iOSClient/RowTyping.swift
 iOSClient/FunctionKeys.swift
 iOSClient/PhoneKeyRow.swift
 iOSClient/TextComposition.swift
-iOSClient/KeyRowStore.swift
+iOSClient/KeyRowCopy.swift

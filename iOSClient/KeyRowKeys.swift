@@ -342,7 +342,7 @@ struct KeyRowPreset: Equatable, Identifiable {
     private static let six = ["esc", "tab", "ctrl", "opt", "cmd", "shift"]
 
     static let all: [KeyRowPreset] = [
-        .init(id: own, name: "Sill’s Own", why: "What you have today.", list: six + ["mic", "snd", "cam", "flip", "A", "spot"]),
+        .init(id: own, name: "Sill’s Own", why: "The row Sill comes with.", list: six + ["mic", "snd", "cam", "flip", "A", "spot"]),
         .init(id: "arrows", name: "Arrows First", why: "esc and the arrows up front, for moving around in text.", list: ["esc", "ctrl", "A", "tab", "cmd", "opt", "shift", "snd", "spot"]),
         .init(id: "calls", name: "Calls", why: "Mic, Sound, Camera and Flip first, so you’re never hunting for mute.",
               list: ["mic", "snd", "cam", "flip", "esc", "cmd", "tab", "ctrl", "opt", "shift", "mmic", "outp", "A", "spot"]),

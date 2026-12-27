@@ -1,0 +1,37 @@
+"""The places the app hangs on a key row of one's own, read from the source. usage: rules.py ROOT (exit 1: one fails)"""
+import os, sys
+
+FILES = ["KeyRowLayout", "KeyRowKeys", "KeyRowStore", "KeyRowCopy", "KeyRowOwn", "KeyRowEditor"]
+
+
+def failures(read):
+    out = []
+    def rule(name, ok):
+        if not ok: out.append(name)
+    row, own, editor = read("iOSClient/PortraitStreamScreen.swift"), read("iOSClient/KeyRowOwn.swift"), read("iOSClient/KeyRowEditor.swift")
+    panel, store, project = read("iOSClient/HostSettingsPanel.swift"), read("iOSClient/KeyRowStore.swift"), read("iOSClient/Sill.xcodeproj/project.pbxproj")
+    rule("without a layout the row is Sill's own code, asked first and alone",
+         "            if let own {\n" in row and "                ownRow(own)\n            } else if keys == .phone && PhoneKeyRow.scrolls(" in row and row.count("ownRow(own)") == 1)
+    rule("the row reads this screen's layout", "return kept.layouts[slot]" in row and "keys == .phone ? .phone : .halves" in row)
+    rule("whatever is held comes up as the row changes, goes or is covered", row.count("stopFunctions(); stopOwn() }") == 4)
+    rule("both rows of keys can bring Finder forward", row.count("launch: { client.launch(bundleID: $0) })") == 2)
+    rule("Sill's Own keeps nothing", "guard preset.id != KeyRowPreset.own else { return change(to: nil) }" in editor)
+    rule("Reset keeps nothing", "store.set(nil, for: slot)" in editor)
+    rule("the row and the editor hide the same keys", "hidden: here.hides" in own and "hidden: here.hides" in editor)
+    rule("everything a drag does is VoiceOver's too", "ForEach(choices.filter { $0.refused == nil && !$0.on }) { one in Button(one.title, action: one.act) }" in editor)
+    rule("the switches of the Keys group turn the rows people made",
+         all(f"Toggle(isOn: rowSwitch(${s}, KeyRowKeys.{k}{e}))" in panel
+             for s, k, e in [("arrowKeys", "arrowKeys", ", slots: [.phone]"), ("functionKeys", "functionKeys", ""), ("soundKey", "soundKey", "")]))
+    rule("Settings opens the editor", "MenuRow(title: KeyRowCopy.title, lines: [KeyRowCopy.rowNote])" in panel and "KeyRowEditor(client: client" in panel)
+    rule("no Mac says yet what it does for a key: the draft that joins the two changes this", "static let macDoes: Set<String> = []" in store)
+    rule("nothing here is sent: the layouts are the device's own", all(w not in store for w in ("client", "Wire", "send(")))
+    rule("the project builds every file", all(project.count(f"{f}.swift") == 6 for f in FILES))
+    return out
+
+
+if __name__ == "__main__":
+    root = sys.argv[1]
+    bad = failures(lambda p: open(os.path.join(root, p)).read())
+    for b in bad: print("FAIL (source):", b)
+    print(f"key-row-layout: the source's 13 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
+    sys.exit(1 if bad else 0)

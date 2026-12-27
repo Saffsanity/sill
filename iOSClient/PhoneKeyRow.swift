@@ -98,7 +98,11 @@ enum PhoneKeyRow {
     }
 
     /// One cap of the row, the same one wherever it stands: as Mic or Camera comes or goes with the Mac's switch, every other cap is still itself.
-    enum Cap: Hashable { case named(Int), toggle(Toggle), arrow(Int), keyboard, spotlight, function(Int) }
+    enum Cap: Hashable {
+        case named(Int), toggle(Toggle), arrow(Int), keyboard, spotlight, function(Int)
+        /// A key of a row of one's own, by its number there (KeyRowLayout.Entry.id); none of Sill's own rows has one.
+        case own(Int)
+    }
 
     /// This device's switches as caps of the row: Share Microphone, the Mac's sound here (SoundKey), Share Camera, and which
     /// camera it shares.

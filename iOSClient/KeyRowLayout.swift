@@ -343,3 +343,20 @@ struct KeyRowLayout: Codable, Equatable {
     /// The iPhone Duo's two screens upright, for editing the row of the one that is not in use.
     static func duoScreen(_ slot: Slot) -> Double { slot == .phone ? 466 : 669 }
 }
+
+/// Where a key let go before the `next` of a zone's keys on screen goes in what is kept (KeyRowEditor's drops): `items` as they stand
+/// from the leading edge, `page` nil for Pinned, `lead` with the pinned ones at that edge, which are kept from the line on their
+/// other side to the corner.
+enum KeyRowAim {
+    static func index(next: Int, items: [KeyRowLayout.Item], page: Int?, lead: Bool, list: Int, pins: Int) -> Int {
+        guard page != nil else {
+            guard !items.isEmpty else { return pins }
+            if lead { return next < items.count ? items[next].index + 1 : items[items.count - 1].index }
+            return next < items.count ? items[next].index : items[items.count - 1].index + 1
+        }
+        guard !items.isEmpty else { return list }
+        if next < items.count, items[next].source == .list { return items[next].index }
+        if next > 0, items[next - 1].source == .list { return items[next - 1].index + 1 }
+        return 0
+    }
+}

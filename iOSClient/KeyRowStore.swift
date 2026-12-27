@@ -30,6 +30,10 @@ final class KeyRowStore: ObservableObject {
 
     static func key(_ slot: Slot) -> String { "Sill.keyRow." + slot.rawValue }
 
+    /// What the Mac this device streams from says it does for a key (KeyRowKey.Need.mac): nothing yet. The Mac's side of those keys
+    /// is a draft of its own; the one that joins the two says it here.
+    static let macDoes: Set<String> = []
+
     /// `layout` for `slot` from now on; nil, Sill's own row.
     func set(_ layout: KeyRowLayout?, for slot: Slot) {
         guard layouts[slot] != layout else { return }
@@ -46,17 +50,19 @@ final class KeyRowStore: ObservableObject {
 
     /// One of Settings' switches that change the row (Arrow Keys, Function Keys, Sound Key), turned: Sill's own row reads the
     /// switch itself, and in a row of one's own the switch puts those keys in, or takes them out.
-    func turn(_ keys: [String], on: Bool) {
-        let changed = layouts.mapValues { $0.with(keys, on: on) }
+    /// Arrow Keys is the phone's row's alone: the halves have the arrows whatever it says.
+    func turn(_ keys: [String], on: Bool, in slots: [Slot] = Slot.allCases) {
+        var changed = layouts
+        for slot in slots { changed[slot] = layouts[slot]?.with(keys, on: on) }
         guard changed != layouts else { return }
         remember()
         layouts = changed
         save()
     }
 
-    /// Whether the row of `slot` has the keys a switch adds; nil where it is Sill's own, and the switch says.
+    /// Whether the row of `slot` has all the keys a switch adds; nil where it is Sill's own, and the switch says.
     func has(_ keys: [String], in slot: Slot) -> Bool? {
-        layouts[slot].map { layout in keys.contains { key in layout.all.contains { $0.key == key } } }
+        layouts[slot].map { layout in keys.allSatisfy { key in layout.all.contains { $0.key == key } } }
     }
 
     private func remember() {
