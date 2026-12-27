@@ -228,6 +228,8 @@ controller: with SILL_TEST_PADS=log it prints each report):
   --pad-script=FILE  a type 1 for each line of FILE: "T SLOT HELD TAPPED LX LY RX RY LT RT" (# starts a comment)
   --pad-list=JSON@T  a type 2 T seconds in: this literal PadList JSON
   --raw55=HEX@T      this literal kind 55 payload T seconds in
+  --raw57=HEX@T      this literal kind 57 payload (JSON TouchFrame, as hex) T seconds in: the fingers of native touch, only to
+                     a --synthetic host on this Mac, which makes no touchscreen
 Files from the Mac (the hello says files 1 with any of these, sent even without --hello):
   --accept-files=DIR take the host's offers as a device does with Ask Before Receiving Files off: each part written
                      at once into DIR/.incoming, acknowledged, each file kept in DIR under its name (numbered when
@@ -373,7 +375,7 @@ CAMERA_PAUSES = ("waiting", "background", "multitasking", "busy", "scanner", "th
 EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS | CAMERA_KEYS | set(HDR_KEYS) | {"profile"}
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
          "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw54", "next-display",
-         "recording", "recording-off", "pen", "raw45", "pad", "pad-list", "raw55",
+         "recording", "recording-off", "pen", "raw45", "pad", "pad-list", "raw55", "raw57",
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
          "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
          "camera-claim", "camera-stop", "camera-pause", "raw46",
@@ -836,7 +838,7 @@ try:
                           else open(text, "rb").read() if name == "copy-image"
                           else pen(text) if name == "pen"
                           else pad_state(text) if name == "pad"
-                          else bytes.fromhex(text) if name == "raw55"
+                          else bytes.fromhex(text) if name in ("raw55", "raw57")
                           else held_key(text) if name == "key"
                           else mic_file(text) if name == "mic"
                           else number(text, "--mic-formats") if name == "mic-formats"
@@ -942,6 +944,9 @@ try:
     if any(e[2] in ("pad", "pad-list", "raw55") for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--pad, --pad-script, --pad-list and --raw55 only go to a --synthetic host on this Mac, which makes no controller; nothing on port {port} is one.")
+    if any(e[2] == "raw57" for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--raw57 only goes to a --synthetic host on this Mac, which makes no touchscreen; nothing on port {port} is one.")
     if any(e[2] in ("pen", "raw45") for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--pen and --raw45 only go to a --synthetic host on this Mac, which never posts input; nothing on port {port} is one.")
@@ -1740,6 +1745,8 @@ def fire(e, now):
         s.sendall(msg(55, b"\x02" + text.encode())); print(f"  sent pad list {text} at {at}")
     elif name == "raw55":
         s.sendall(msg(55, parsed)); print(f"  sent raw kind 55 {text} at {at}")
+    elif name == "raw57":
+        s.sendall(msg(57, parsed)); print(f"  sent raw kind 57 {parsed.decode(errors='replace')} at {at}")
     elif name in ("raw7", "raw15", "raw54"):
         s.sendall(msg(int(name[3:]), text.encode())); print(f"  sent raw kind {name[3:]} {text} at {at}")
     elif name == "mic":
@@ -1927,6 +1934,7 @@ while time.time() - t0 < dur:
                   + (f" sync={d['sync']}" if "sync" in d else "")
                   + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else "")
                   + (f" gamepads={d['gamepads']}" if "gamepads" in d else "")
+                  + (f" nativeTouch={d['nativeTouch']}" if "nativeTouch" in d else "")
                   + (f" microphone={d['microphone']}" if "microphone" in d else "")
                   + (f" camera={d['camera']}" if "camera" in d else "")
                   + (f" stats={d['stats']}" if "stats" in d else "")

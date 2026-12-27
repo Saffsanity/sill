@@ -5,7 +5,8 @@ import Foundation
 /// carries out. In every state, not only behind the black (there PrivacyWatchdog ends it after 10 s, its own rule).
 ///
 /// - **60 s, as the watch itself saw them** (`Seen`): on a clock that stops while the Mac sleeps, afresh from each wake,
-///   and a gap in which this process did not run (stopped, App Nap) counts as one tick at most.
+///   and a gap in which this process did not run (stopped, App Nap) counts as one tick at most. Afresh from the end of a
+///   question too: the time a person took to answer it is none of Sill's, and what the main thread does next has its 60 s.
 /// - **Never a loop** (`most` in `within`): the times are kept in a file, written before Sill ends; the fourth hang in an
 ///   hour is only said, and that Sill stays as it is, also once the hour is over. With no file written, nothing ends.
 /// - **Never while a question holds the main thread** (`Hold.question`): the main run loop still turns (a panel, an alert or
@@ -48,6 +49,12 @@ enum ReopenPolicy {
             lost += max(0, now - max(lastTick, from) - every)
         }
         mutating func answered(at now: Double) { from = now; lost = 0 }
+        /// A question held the main thread until `t` (`Hold.question`): counted from there, never from before it.
+        mutating func question(until t: Double) {
+            guard let from, t > from else { return }
+            self.from = t
+            lost = 0
+        }
         func stuck(at now: Double) -> Double { from.map { now - $0 - lost } ?? 0 }
     }
 
