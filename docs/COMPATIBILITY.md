@@ -22,7 +22,10 @@ device keeps working with Macs from the first public build on, or each says why
   host whose list says `gamepads` 1, type 4 host → device only to a device whose hello says `gamepads` 1, type 3 kept
   for rumble; type 1's binary layout and its 88-byte cap, the button bits, PadList's and PadStatus's fields and the
   states' words; PadList's `kind` `touch` and `has` `attached`, 2026-12-20, read as `other` and ignored by a host
-  before them), once a public build carries it; 29 to 31, 33 and 35 to 42 stay
+  before them), once a public build carries it; 57, native touch (NativeTouch.swift: JSON TouchFrame, device → host, `on`
+  only to a host whose list says `nativeTouch` at all, a stroke of `touches` begun only while it says 2; the words `up` and
+  `cancel`, numbers 1 to 10, the 0.1 s repeat a host's 0.7 s of patience rests on), once a public build with it turned on
+  carries it; 29 to 31, 33 and 35 to 42 stay
   free, pull request #66's; 46, 48, 60 and 61 are held for work being built, as the
   list of held numbers in StreamMessage.swift says, where every new kind's number is claimed
   first; and 43 is the Mac's sound's, below), inside `sill/1` at both doors (19 and 20 on their own
@@ -139,7 +142,9 @@ device keeps working with Macs from the first public build on, or each says why
   as the same answer, which changes nothing, and keeps its own 5 s clock; a device of 2 says "still locked" only on
   the host's word. An older
   device never sends 51; an older host never says `unlockTyping`, so no device sends it 51, and one that came anyway
-  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off.
+  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off. A locked list also leaves
+  `unlockTyping` out while no witness of the host's says the screen is locked (`LockPolicy.lockSeen`), and says it again
+  in a new list once one does: every device reads a missing one as no Unlock to offer, so nothing new is on the wire.
 - Kind 56 (DictatedBreaks.swift's `DictatedBreak`, Dictated Line Breaks across a chat box's lines), once
   a public build carries it: a device sends it only to a host whose window list says `dictatedBreaks` 1 or
   more, and a host sends it only in answer to one. `{"ask":n}` follows the kind 8 ⇧Return of a dictated
@@ -354,6 +359,18 @@ device keeps working with Macs from the first public build on, or each says why
   device never sends it, and its words may change with any version.
 - `SillProtocol.current` (1) rises only with a change an older peer cannot skip, and the floor
   rises with it.
+- The registry (`Tests/checks/wire-registry/registry.tsv`, 2026-12-26): every kind number, every field of every message, every
+  case of an enum a peer decodes, every generation number and every key the apps keep in UserDefaults has ONE line there, with
+  its owner, the release it first shipped in and what an older peer does with it (`floor`, `skipped`, `gated:` and the field a
+  peer says first, or `answer`). A number or a name is claimed there first, in the pull request that adds it (`claimed`, then
+  `main`), and its check fails the source that has one without its line, a second line for one number or name, a held number
+  made a case, a field retyped or renamed, a required field added to a message that shipped, a case added without its gate,
+  and anything that was on main and is gone: such a line says `never`, and its number or name is not used again. The numbers
+  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 59, 60 and 61); the list in
+  StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
+  with all of it is compiled, not only argued: `Tests/checks/wire-floor` keeps Sill 0.3.0's own readers (`floor.swift`, the
+  tag's types, never edited) and gives them each of that build's messages as this build writes it with every registered
+  field set at once: it must read each exactly as it reads one of its own time, and this build must read 0.3.0's.
 - Decided (Noah, 2026-09-25; the plan's open question 14): home pairing ships before 1.0, so the
   floor is the TLS home door with pairing, and no 1.0 device speaks plain TCP to Sill.app.
   Settled at the merge of main into `home-pairing` (2026-09-27, d11aa60; home pairing landed

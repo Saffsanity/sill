@@ -138,6 +138,7 @@ MUTANTS = [
     ("T15 a closed app's window never appears", "apps", "            guard let a = app(bundleID), a.frame != nil else { return false }\n            mac.show(a)",
      "            guard let a = app(bundleID), a.frame != nil else { return false }"),
     # The words
+    ("L9 looked away said as gone", "apps", "\"Virtual Desktop: no device looks at it any more; \\(app)'s window", "\"Virtual Desktop: it went before \\(app)'s window"),
     ("V1 the device's row without its name", "words", "    public static let appsRow = \"Open Apps on the \\(name)\"", "    public static let appsRow = \"Open Apps There\""),
     # V2 and V4 (the Mac's switch and its footnote) went with the Mac's row on 2026-12-15 (Bring Windows to the Desktop).
     ("V3 the footnotes swapped", "words", "        on ? \"An app you open from the Apps list while", "        !on ? \"An app you open from the Apps list while"),

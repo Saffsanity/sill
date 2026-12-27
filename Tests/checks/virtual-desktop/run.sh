@@ -12,7 +12,9 @@
 # and its TEST ONLY hook, the make's line, and VirtualDesktopWords' note (why this Mac cannot make it now; StreamProtocol's,
 # with DesktopDisplays.swift for the stop's name). Part B (2026-11-25): a size the person types and each device's budget
 # (VirtualDesktopBudget; CaptureScale.swift compiled for #295's EncoderLimit). The rate followed in place (2026-12-20:
-# rateWanted, ScreensLeft, rateStep, RateInPlace against the said display's rate, 2,000 random lives).
+# rateWanted, ScreensLeft, rateStep, RateInPlace against the said display's rate, 2,000 random lives). Since 2026-12-24 it
+# stays while a device that showed it is connected (Holders, Refit), and only-while-shown.swift is the rule before, frozen,
+# which the switch brings back: the same sessions, every answer the same.
 #   Tests/checks/virtual-desktop/run.sh             compile and run the check
 #   Tests/checks/virtual-desktop/run.sh --mutants   one-line mutants of the seven files; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -22,5 +24,5 @@ rm -f "$out/check"
 swiftc -O -package-name sill Sources/SillHost/VirtualDesktopSize.swift Sources/SillHost/DisplayMakeGuard.swift Sources/SillHost/VirtualDesktopLife.swift \
     Sources/SillHost/MainDisplay.swift Sources/SillHost/DesktopWindowLedger.swift Sources/SillHost/WindowRestore.swift Sources/StreamProtocol/VirtualDesktopWords.swift \
     Sources/StreamProtocol/DesktopDisplays.swift Sources/SillHost/VirtualDesktopBudget.swift Sources/SillHost/CaptureScale.swift \
-    "$here/main.swift" -o "$out/check"
+    "$here/only-while-shown.swift" "$here/main.swift" -o "$out/check"
 "$out/check" "$out"
