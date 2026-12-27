@@ -48,13 +48,15 @@ enum WindowSessionPolicy {
         var staysConnected = false
         /// A transfer of files runs over this session.
         var transferring = false
+        /// Its microphone goes on under a Live Activity, or waits for a call's end (LiveActivities).
+        var microphone = false
 
         /// Nothing runs: no look is needed.
         var idle: Bool { !connected && !busy }
     }
 
     /// Whether something keeps a hidden window's session, for as long as it lasts.
-    static func keeps(_ s: Session) -> Bool { s.pictureInPicture || s.staysConnected || s.transferring }
+    static func keeps(_ s: Session) -> Bool { s.pictureInPicture || s.staysConnected || s.transferring || s.microphone }
 
     /// Whether a window dials by itself (the automatic reconnect): only while it is seen, or its picture is in Picture in
     /// Picture, which counts as the foreground (PictureInPicturePolicy.running). A tap's dial asks nothing here.

@@ -2169,3 +2169,23 @@ Noah's acceptance in so many words); for the secret, check the bypass with optio
 and use the web page's checkbox if the PUT left it on. Nothing in this branch changes a GitHub setting; the
 commands above were for Noah to run or approve. Decided and done on 2026-11-12 (above): option 4, the ruleset
 "main", and the bypass off on `nightly`.
+
+## 17. A second, post-quantum signature (2026-12-25; docs/post-quantum-plan.md, step 5)
+
+A quantum computer that can forge signatures could one day forge both of what a release is checked by: Noah's Ed25519 key and
+Apple's certificates. So a release can carry a third signature, by an ML-DSA-65 key of Noah's own. **No such key exists yet**
+(`UpdateManifest.releaseQuantumKeys` is empty), and until one does nothing here is read, asked for, or said.
+
+- **The file:** `Sill.zip.manifest-pq`, beside the manifest, at most 8 KB: `Sill update pq 1`, `manifest-sha256`, `signed`, `key`,
+  `signature`, a line each. It signs the manifest's exact bytes by their SHA-256. A file of its own, for every Sill out there refuses
+  a manifest over 4 KB or with a line after its signature.
+- **The rule:** a Sill that carries such a key, on macOS 26 or later, needs both signatures (`QuantumNeed.required`): a release
+  without the file is "not signed with Sill's post-quantum update key yet", so taking the file away gets nobody past it. On macOS 14
+  and 15, whose CryptoKit has no ML-DSA, the release is checked as today, and the log says so. A Sill without a key never looks at
+  the file, whatever it is.
+- **Not for a stop** (the plan had one): a stop only ever refuses. One that does not check out refuses as well (§10, Q10), and whoever
+  could forge one could simply delete the genuine one. **Not for nightlies:** their key is GitHub's to use (§16), so a second one
+  there would guard against nothing the first does not; it can be added the same way if Noah wants it.
+- **Signing:** `Scripts/sign-update.sh --new-pq-key` makes the key on Noah's Mac (docs/release-checklist.md, part 1 §7); from the
+  first release whose sources carry it, one Touch ID signs with both, the new file goes up first, and without the key nothing is
+  signed. One key, one line in `releaseQuantumKeys`, a rotation as for the first (both listed, then the old one dropped).

@@ -1,0 +1,6 @@
+# The connection's line in Settings on an iPad ("iPadOS 26", never "iOS 26") and the card in the middle of the screen
+# (ConnectionPane; docs/post-quantum-plan.md, steps 2 and 3), upright on the simulator's own screen and on its side.
+up-identity        -SillLayout device -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity proved
+up-olddevice       -SillLayout device -SillSettings 1 -SillMockKeyExchange olddevice
+up-card            -SillLayout device -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity proved -SillConnectionDetails 1
+side-card-older    -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillMockKeyExchange olddevice -SillConnectionDetails 1

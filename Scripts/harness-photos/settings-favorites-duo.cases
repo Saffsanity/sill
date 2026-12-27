@@ -1,0 +1,61 @@
+# Settings' Favorites (Noah, 2026-12-25; docs/settings-pane-plan.md, "Favorites") on the agents' Duo (iOS 27.1): the list empty, with three and
+# with many, the menu they are added from open, typed in and picked from, Edit with a minus asked and a row carried, favorites that open
+# their pictures or a page, the largest type, right to left.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-favorites-duo.cases
+# Half open like a book: the menu stands over the right page.
+book-none                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites none --pose=book
+book-three                 -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites three --pose=book
+book-many                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites many --pose=book
+book-many-end              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll fullScreen; 2 edit; 3 edit' --pose=book --wait=6
+book-add                   -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites none -SillSettingsGo '1 add' --pose=book --wait=5
+book-add-rising            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSlowMotion 20 -SillSettingsGo '1 add' --pose=book --wait=4
+book-add-picked            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 pick pinch; 3.5 pick mute' --pose=book --wait=7
+book-add-many              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites many -SillSettingsGo '1 add; 3 pick pinch' --pose=book --wait=7
+book-type-scroll           -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type scroll' --pose=book --wait=6
+book-type-trackpad         -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type trackpad sp' --pose=book --wait=6
+book-type-none             -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type pizza' --pose=book --wait=6
+book-type-first            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type quality' --pose=book --wait=6
+book-shut                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites none -SillSettingsGo '1 add; 3 pick mute; 4 shut' --pose=book --wait=7
+book-edit                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit' --pose=book --wait=4
+book-edit-delete           -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 minus touchController' --pose=book --wait=5
+book-edit-carry            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 carry touchMode 52' --pose=book --wait=5
+book-edit-many             -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit' --pose=book --wait=5
+book-pictures              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites appIcon,cameraCorner,connectionTest,name,trackpadSpeed,paste,thumbnailHold --pose=book
+book-ax3                   -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=book
+book-ax3-add               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 add' --pose=book --wait=5
+book-ax3-edit              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 edit; 2 minus touchController' --pose=book --wait=5
+book-rtl-edit              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 edit; 2 minus touchMode' --pose=book --wait=5
+book-rtl-add               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 add; 3 type scroll' --pose=book --wait=6
+# Open flat: a turn with the menu open, and with Edit on, keeps both.
+side-add                   -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add' --pose=flat-landscape --wait=5
+side-turn-add              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 2 type mouse; 4 turn 669x669' --pose=flat-landscape --wait=7
+side-turn-edit             -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 3 turn 669x669' --pose=flat-landscape --wait=6
+# One list: upright, the menu from the foot of the screen; the laptop pose; the cover.
+upright-none               -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites none
+upright-three              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites three
+upright-many               -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites many
+upright-many-end           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll fullScreen; 2 edit; 3 edit' --wait=6
+upright-add                -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites none -SillSettingsGo '1 add' --wait=5
+upright-add-rising         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSlowMotion 20 -SillSettingsGo '1 add' --wait=4
+upright-add-picked         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 pick pinch; 3.5 pick mute' --wait=7
+upright-add-many           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites many -SillSettingsGo '1 add; 3 pick pinch' --wait=7
+upright-type-scroll        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type scroll' --wait=6
+upright-type-trackpad      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type trackpad sp' --wait=6
+upright-type-none          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type pizza' --wait=6
+upright-type-first         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type quality' --wait=6
+upright-shut               -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites none -SillSettingsGo '1 add; 3 pick mute; 4 shut' --wait=7
+upright-edit               -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit' --wait=4
+upright-edit-delete        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 minus touchController' --wait=5
+upright-edit-carry         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites three -SillSettingsGo '1 edit; 2 carry touchMode 52' --wait=5
+upright-edit-many          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit' --wait=5
+upright-pictures           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites appIcon,cameraCorner,connectionTest,name,trackpadSpeed,paste,thumbnailHold
+upright-ax3                -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+upright-ax3-add            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 add' --wait=5
+upright-ax3-edit           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites three -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL -SillSettingsGo '1 edit; 2 minus touchController' --wait=5
+upright-rtl-edit           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 edit; 2 minus touchMode' --wait=5
+upright-rtl-add            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES -SillSettingsGo '1 add; 3 type scroll' --wait=6
+laptop-add                 -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add' --pose=laptop --wait=5
+cover-many                 -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillFavorites many --pose=closed-upright
+cover-add                  -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add; 3 type scroll' --pose=closed-upright --wait=6
+cover-side-add             -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillHardwareKeyboard 0 -SillFavorites three -SillSettingsGo '1 add' --pose=closed-side --wait=5
+cover-side-edit            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillFavorites many -SillSettingsGo '1 scroll favorites; 2 edit' --pose=closed-side --wait=5

@@ -47,6 +47,11 @@ final class SillDisplays {
     /// Displays of the role made before the one in `made` that have another display's number (DisplayNumbers): there until
     /// the next one is up, whose number goes by how many are there.
     private var sharers: [SillDisplayRole: [VirtualDisplay]] = [:]
+    /// The role's display that another is taking the place of (`makeInPlace`), with what the manager knew of it: there until
+    /// the Desktop streams the new one (`oldGoes`), or for good when that one is no use (`putBack`).
+    private var leaving: [SillDisplayRole: (display: VirtualDisplay, generation: Int, make: Int?, listed: SCDisplay?)] = [:]
+    /// Sill's displays whose number another of its own had for a moment (`waitUntilUp`): macOS may read no mode of one since.
+    private var numberHad: Set<CGDirectDisplayID> = []
     /// The guard's number of the make announced last (`willMake`), and of each role's display (DisplayMakeGuard.Store).
     private var announced = 0
     private var makes: [SillDisplayRole: Int] = [:]
@@ -94,12 +99,13 @@ final class SillDisplays {
     /// such a mode as not usable, probes P2 and P2b); `backing`: pixels each way its backing holds at least, so the live
     /// display can take another size in place (the Virtual Desktop's: VirtualDesktopSize.backing; none: its own);
     /// `hdr`: an HDR display from its first settings (HDRPolicy: the Virtual Desktop's, and a window's that came from an HDR screen);
-    /// `beside`: how many of the role's are kept beside it (`waitUntilUp`'s alone). A
+    /// `beside`: how many of the role's are kept beside it (`waitUntilUp`'s alone); `kind`: which kind of serial it gets (`SillDisplayRole.hdrKind`; nil:
+    /// `hdr`'s own). A
     /// throw is VirtualDisplay's (a missing private method, a size out of bounds, a mode refused), with the guard's marker
     /// taken back as a make that failed. The display is online a moment later (`waitUntilUp`).
     func make(_ role: SillDisplayRole, widthPt: Int, heightPt: Int, scale: Int = 2, refreshHz: Double,
               otherModes: [VirtualDisplay.ModeSize] = [], backing: (wide: Int, high: Int)? = nil, beside: Int = 0,
-              hdr: Bool = false) throws -> VirtualDisplay {
+              hdr: Bool = false, kind: Bool? = nil) throws -> VirtualDisplay {
         let d: VirtualDisplay
         MainWork.began("making a display of Sill's")
         MainWatch.shared.closely()
@@ -109,7 +115,7 @@ final class SillDisplays {
         noteScreens()
         do {
             d = try VirtualDisplay(name: role.name, widthPt: widthPt, heightPt: heightPt, scale: scale, refreshHz: refreshHz,
-                                   vendorID: role.vendor, productID: role.product, serialNum: role.serial(beside: beside, hdr: hdr), otherModes: otherModes,
+                                   vendorID: role.vendor, productID: role.product, serialNum: role.serial(beside: beside, hdr: kind ?? hdr), otherModes: otherModes,
                                    backing: backing, hdr: hdr)
         } catch {
             makeGuard?.over(announced)
@@ -124,9 +130,74 @@ final class SillDisplays {
         listedBy[role] = nil
         // Never one of the Desktop's stops (DesktopDisplays.role), even once it has gone.
         if role == .stage { catalog.stageDisplayIDs.insert(d.displayID) }
+        // Nor the one that is to take the place of the role's, until its windows are on it (`turnOver`).
+        if leaving[role] != nil { catalog.setAside.insert(d.displayID) }
         // Fires on the display's private queue; the roles live on the main actor.
         d.onTerminated = { [weak self] in Task { @MainActor [weak self] in self?.lost(role, generation: gen) } }
         return d
+    }
+
+    // MARK: One display in the place of another (VirtualDesktopLife's `swap`: Color changed while a device shows it)
+
+    /// Makes another display of `role` beside the one it has, at that one's size, scale, rate and backing, an HDR one or not, with a serial
+    /// of the other kind than the old one's (SillDisplayRole.hdrKind: macOS makes no second display of one identity). `size`: the size it should have, for one that
+    /// a change of Color in place left at another. It is
+    /// the role's display from here on, waited for as every one (`waitUntilUp`); the old one stays, with its windows, and stays the
+    /// Desktop's stop, until `turnOver`. A throw leaves the role as it was.
+    func makeInPlace(_ role: SillDisplayRole, size: VirtualDisplay.ModeSize, hdr: Bool) throws -> VirtualDisplay {
+        guard let old = made[role], leaving[role] == nil else {
+            makeGuard?.over(announced)              // nothing is made
+            throw VirtualDisplay.Failure.noDisplayID
+        }
+        leaving[role] = (old, generations[role] ?? 0, makes[role], listedBy[role])
+        do {
+            return try make(role, widthPt: size.width, heightPt: size.height, scale: old.scale, refreshHz: old.refreshHz,
+                            backing: old.backing, hdr: hdr, kind: !SillDisplayRole.hdrKind(old.serialNum))
+        } catch {
+            leaving[role] = nil
+            throw error
+        }
+    }
+
+    /// The new one is the Desktop's stop from the catalog's next look on, and the old one none.
+    func turnOver(_ role: SillDisplayRole) {
+        guard let old = leaving[role], let d = made[role] else { return }
+        catalog.setAside.remove(d.displayID)
+        catalog.setAside.insert(old.display.displayID)
+    }
+
+    /// The old one goes, and is waited for a second at most: macOS arranges the displays anew as it does, and only then is
+    /// the new one's mode sure.
+    func oldGoes(_ role: SillDisplayRole) async {
+        guard let id = dropLeaving(role) else { return }
+        let t0 = Date()
+        while WindowCatalog.onlineDisplayIDs().contains(id), Date().timeIntervalSince(t0) < 1 {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if let d = made[role], d.bounds.width > 0 { await d.waitUntilOnline(timeout: 1) }
+    }
+
+    /// The new one goes, and the one that was there is the role's again, as it was.
+    func putBack(_ role: SillDisplayRole) {
+        guard let old = leaving.removeValue(forKey: role) else { return }
+        dropSharers(role)
+        if let d = made.removeValue(forKey: role) {
+            catalog.setAside.insert(d.displayID)
+            goes(role)
+            drop(d)
+        }
+        catalog.setAside.remove(old.display.displayID)
+        made[role] = old.display
+        generations[role] = old.generation
+        makes[role] = old.make
+        listedBy[role] = old.listed
+    }
+
+    @discardableResult
+    private func dropLeaving(_ role: SillDisplayRole) -> CGDirectDisplayID? {
+        guard let old = leaving.removeValue(forKey: role) else { return nil }
+        if let make = old.make { makeGuard?.over(make) }
+        return drop(old.display)
     }
 
     /// What `waitUntilUp` came to.
@@ -150,6 +221,7 @@ final class SillDisplays {
         var d = first, count = 1
         var online = await comeUp(d, as: role, timeout: timeout)
         while let other = await sharingOnceNumbered(d, as: role) {
+            if other.what == .sills { numberHad.insert(other.id) }
             guard DisplayNumbers.again(after: count), mayMake() else {
                 print(DisplayNumbers.gaveUpLine(other: other, made: count))
                 dropSharers(role)
@@ -158,7 +230,7 @@ final class SillDisplays {
             print(DisplayNumbers.sharedLine(mine: d.displayID, other: other))
             willMake(role)
             guard let next = try? make(role, widthPt: d.widthPt, heightPt: d.heightPt, scale: d.scale, refreshHz: d.refreshHz,
-                                       backing: d.backing, beside: count, hdr: d.hdr) else {
+                                       backing: d.backing, beside: count, hdr: d.hdr, kind: SillDisplayRole.hdrKind(d.serialNum)) else {
                 dropSharers(role)
                 return Up(display: d, online: online, shares: other)
             }
@@ -201,15 +273,19 @@ final class SillDisplays {
     /// The role's displays kept for their number's sake go; the IDs they had.
     @discardableResult
     private func dropSharers(_ role: SillDisplayRole) -> [CGDirectDisplayID] {
-        (sharers.removeValue(forKey: role) ?? []).map { d in
-            MainWatch.shared.closely()
-            noteScreens()
-            let id = d.displayID
-            removed[id] = MainWork.uptime()
-            d.destroy()
-            lookAtScreens(after: .went)
-            return id
-        }
+        (sharers.removeValue(forKey: role) ?? []).map(drop)
+    }
+
+    /// One of two displays of a role goes, its fellow staying; the ID it had.
+    @discardableResult
+    private func drop(_ d: VirtualDisplay) -> CGDirectDisplayID {
+        MainWatch.shared.closely()
+        noteScreens()
+        let id = d.displayID
+        removed[id] = MainWork.uptime()
+        d.destroy()
+        lookAtScreens(after: .went)
+        return id
     }
 
     // MARK: The displays' numbers (DisplayNumbers, issue #357)
@@ -228,6 +304,13 @@ final class SillDisplays {
     /// The other display that has the number of the role's; nil with none, or no display of the role's.
     func sharing(_ role: SillDisplayRole) -> DisplayNumbers.Display? {
         made[role].flatMap { DisplayNumbers.sharing($0.displayID, in: numbers()) }
+    }
+
+    /// macOS reads no mode of the role's display, which is still there, since another had its number for a moment (DisplayNumbers): it can
+    /// take no other size and streams at half its sharpness. Asked once this Mac's displays are quiet.
+    func unread(_ role: SillDisplayRole) -> Bool {
+        guard let d = made[role], d.displayID != 0, numberHad.contains(d.displayID) else { return false }
+        return d.reading == nil
     }
 
     /// The displays online that are not this Sill's own: what its next one is made beside.
@@ -311,6 +394,7 @@ final class SillDisplays {
         }
         said.remove(role)
         listedBy[role] = nil
+        dropLeaving(role)
         dropSharers(role)
         guard let d = made.removeValue(forKey: role) else {
             goes(role)
@@ -368,6 +452,8 @@ final class SillDisplays {
     /// is an older display's). Forgotten here, then the role's `onLost`; a role with none keeps it as it was.
     private func lost(_ role: SillDisplayRole, generation gen: Int) {
         guard gen == generations[role], made[role] != nil, let handler = onLost[role] else { return }
+        // It was to take the place of the one there: that one stays.
+        if leaving[role] != nil { putBack(role); return }
         made[role] = nil
         listedBy[role] = nil
         dropSharers(role)
