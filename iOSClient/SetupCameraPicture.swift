@@ -16,10 +16,8 @@ struct SetupCameraPicture: View {
             ZStack(alignment: .topLeading) {
                 phone(camera.upright)
                 // The one in front stands clear of the one behind it.
-                RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .fill(.black.opacity(0.4))
-                    .frame(width: camera.sideways.size.width * camera.sideways.scale + 9, height: camera.sideways.size.height * camera.sideways.scale + 9)
-                    .offset(x: camera.sideways.at.x - 4.5, y: camera.sideways.at.y - 4.5)
+                shape(camera.sideways, camera.sideways.device.face.duo?.parts.map(\.path) ?? [])
+                    .stroke(.black.opacity(0.4), style: StrokeStyle(lineWidth: 6, lineJoin: .round))
                 phone(camera.sideways)
                 closer
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -48,22 +46,38 @@ struct SetupCameraPicture: View {
         .background(.black)
     }
 
-    /// The whole device at its scale.
+    /// The whole device at its scale: the Duo's own body (DuoBody), and the screen cut to its corners.
     private func phone(_ shown: SetupCamera.Shown) -> some View {
-        let w = shown.size.width * shown.scale, h = shown.size.height * shown.scale, r = shown.device.face.corner * shown.scale
-        return screen(shown)
-            .scaleEffect(shown.scale, anchor: .topLeading)
-            .frame(width: w, height: h, alignment: .topLeading)
-            .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
-            .padding(3.5)
-            .background(RoundedRectangle(cornerRadius: r + 3.5, style: .continuous).fill(.black))
-            .overlay(RoundedRectangle(cornerRadius: r + 3.5, style: .continuous).strokeBorder(Color(hex: 0x5A5F6B), lineWidth: 1.4))
-            .offset(x: shown.at.x - 3.5, y: shown.at.y - 3.5)
+        let duo = shown.device.face.duo
+        return ZStack(alignment: .topLeading) {
+            ForEach(Array((duo?.parts ?? []).enumerated()), id: \.offset) { _, part in
+                shape(shown, [part.path]).fill(Color(hex: part.colour))
+                if part.edged { shape(shown, [part.path]).stroke(Color(hex: 0x7A7F8B), lineWidth: 1) }
+            }
+            screen(shown)
+                .clipShape(Drawn(path: Path(duo?.glassPath ?? CGPath(rect: .zero, transform: nil))))
+                .scaleEffect(shown.scale, anchor: .topLeading)
+                .frame(width: shown.size.width * shown.scale, height: shown.size.height * shown.scale, alignment: .topLeading)
+                .offset(x: shown.at.x, y: shown.at.y)
+        }
+    }
+
+    /// Paths of the device's own points where it stands on the picture.
+    private func shape(_ shown: SetupCamera.Shown, _ paths: [CGPath]) -> Drawn {
+        var all = Path()
+        for p in paths { all.addPath(Path(p)) }
+        return Drawn(path: all.applying(CGAffineTransform(a: shown.scale, b: 0, c: 0, d: shown.scale, tx: shown.at.x, ty: shown.at.y)))
+    }
+    private struct Drawn: Shape {
+        let path: Path
+        func path(in rect: CGRect) -> Path { path }
     }
 
     private var closer: some View {
         let window = camera.closer, k = camera.closerScale, shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return screen(camera.sideways)
+            // Up to the corner of the real one's screen, which is round there.
+            .clipShape(Drawn(path: Path(camera.sideways.device.face.duo?.glassPath ?? CGPath(rect: CGRect(origin: .zero, size: camera.sideways.size), transform: nil))))
             .offset(x: -camera.from.x, y: -camera.from.y)
             .scaleEffect(k, anchor: .topLeading)
             .frame(width: window.width, height: window.height, alignment: .topLeading)

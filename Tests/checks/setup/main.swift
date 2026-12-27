@@ -314,8 +314,8 @@ typealias D = SetupDevice
 func drawn(_ s: Screen) -> D { L(size: s.size, safe: s.safe, pose: s.pose, fold: s.fold, pad: s.name.hasPrefix("iPad"), padSideways: s.size.width > s.size.height).device }
 let hand: [(String, D)] = [("iPhone 393×852", .island), ("iPhone 852×393 on its side", .islandSide), ("iPhone 402×874", .island), ("iPhone 874×402 on its side", .islandSide), ("iPhone 420×912", .island), ("iPhone 440×956", .island),
                            ("iPhone 390×844", .notch), ("iPhone 844×390 on its side", .notchSide), ("iPhone 375×812", .notch), ("iPhone 375×667", .home), ("iPhone 667×375 on its side", .homeSide), ("Duo closed", .cover),
-                           ("Duo closed, right to left", .cover), ("Duo closed on its side", .coverSide), ("Duo closed on its other side", .coverSide), ("Duo open", .open), ("Duo open with the status bar's strip", .open),
-                           ("Duo as a book", .open), ("Duo as a laptop", .laptop), ("Duo open upright", .openUpright), ("iPad 744×1133", .pad), ("iPad 1133×744 on its side", .padSide), ("iPad 1032×1376", .pad)]
+                           ("Duo closed, right to left", .cover), ("Duo closed on its side", .coverSide), ("Duo closed on its other side", .coverSideHingeUp), ("Duo open", .open), ("Duo open with the status bar's strip", .open),
+                           ("Duo as a book", .book), ("Duo as a laptop", .laptop), ("Duo open upright", .openUpright), ("iPad 744×1133", .pad), ("iPad 1133×744 on its side", .padSide), ("iPad 1032×1376", .pad)]
 for (name, device) in hand {
     guard let s = screens.first(where: { $0.name == name }) else { check("a screen named \(name)", false); continue }
     check("\(name): drawn as itself", drawn(s) == device, "\(drawn(s))")
@@ -327,7 +327,7 @@ for d in D.allCases {
     let parts = [f.picture] + cells + (f.trackpad.map { [$0] } ?? [])
     check("\(d): all of Sill's screen on its screen, nothing over another", parts.allSatisfy { screen.contains($0) } && !parts.indices.contains { i in parts.indices.contains { $0 > i && parts[$0].intersects(parts[i]) } }, "\(parts)")
     check("\(d): the Desktop button is one of its buttons, never the first (Apps)", f.rows.indices.contains(f.desktop.row) && f.rows[f.desktop.row].cells.indices.contains(f.desktop.cell) && f.desktop.cell > 0)
-    check("\(d): held as it is", (f.screen.width > f.screen.height) == [.islandSide, .notchSide, .homeSide, .coverSide, .open, .padSide].contains(d))
+    check("\(d): held as it is", (f.screen.width > f.screen.height) == [.islandSide, .notchSide, .homeSide, .coverSide, .coverSideHingeUp, .open, .book, .padSide].contains(d))
     // Where it stands: whole on each picture's grid, clear of the Mac, larger than a thumbnail.
     let grid = CGRect(x: 0, y: 0, width: 360, height: 240), (beside, mac, m) = d.besideMac, macRect = CGRect(x: mac.x, y: mac.y, width: D.macSize.width * m, height: D.macSize.height * m)
     check("\(d): beside the Mac, whole and clear of it", grid.contains(beside.bounds) && grid.contains(macRect) && beside.bounds.minX - macRect.maxX >= 8 && beside.bounds.height >= 80, "\(beside.bounds) \(macRect)")
@@ -341,16 +341,58 @@ for d in D.allCases {
 }
 check("the laptop's lower half lies towards you: as wide at the fold as the upper, wider at the front", D.Face.bend(0, D.Face.fold) == CGPoint(x: 0, y: D.Face.fold) && D.Face.bend(0, 951).x < -50 && D.Face.bend(669, 951).x > 720 && D.Face.bend(0, 951).y < 951)
 
+// MARK: The iPhone Duo's own shape (Noah, 2026-12-27: "The duo has one edge that's squared and one edge that's rounded")
+
+/// Which corners of `path` are there within `inset` of `rect`'s: top left, top right, bottom right, bottom left.
+func square(_ path: CGPath, _ rect: CGRect, _ inset: CGFloat) -> [Bool] {
+    let r = rect.insetBy(dx: inset, dy: inset)
+    return [CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.minY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)].map { path.contains($0) }
+}
+func part(_ b: DuoBody, _ kind: DuoBody.Part.Kind) -> CGPath { b.parts.first { $0.kind == kind }!.path }
+let closed: [(D, DuoBody.Side, [Bool])] = [(.cover, .left, [true, false, false, true]), (.coverSide, .bottom, [false, false, true, true]), (.coverSideHingeUp, .top, [true, true, false, false])]
+for (d, hinge, corners) in closed {
+    let b = d.face.duo!, all = CGRect(origin: .zero, size: b.screen), spine = b.spine!, lens = b.lens!
+    check("\(d): square where the hinge is, round where it opens: the frame, the front and the screen", b == .closed(hinge: hinge) && b.screen == d.face.screen
+          && square(part(b, .shell), b.shellRect, 4) == corners && square(part(b, .front), b.frontRect, 8) == corners && square(b.glassPath, all, 10) == corners,
+          "\(square(part(b, .shell), b.shellRect, 4)) \(square(b.glassPath, all, 10))")
+    let beside: Bool, far: Bool
+    switch hinge {
+    case .left: (beside, far) = (spine.maxX == b.shellRect.minX, lens.midX > all.midX)
+    case .bottom: (beside, far) = (spine.minY == b.shellRect.maxY, lens.midY < all.midY)
+    case .right: (beside, far) = (spine.minX == b.shellRect.maxX, lens.midX < all.midX)
+    case .top: (beside, far) = (spine.maxY == b.shellRect.minY, lens.midY > all.midY)
+    }
+    check("\(d): the hinge's spine along the square side, the camera on the far one", beside && far && d.face.body.contains { $0.kind == .spine } && b.whole == b.shellRect.union(spine))
+}
+func near(_ a: CGRect, _ b: CGRect) -> Bool { abs(a.minX - b.minX) < 0.2 && abs(a.minY - b.minY) < 0.2 && abs(a.width - b.width) < 0.2 && abs(a.height - b.height) < 0.2 }
+check("the drawn camera is where iOS says the cover's is", [D.cover, .coverSide].allSatisfy { near($0.face.duo!.lens!, DuoPosture.standInOcclusions($0.face.screen, boxBottom: nil)![0]) }
+      && near(D.coverSideHingeUp.face.duo!.lens!, CGRect(x: 611.7, y: 399.7, width: 37, height: 37)))
+for d in [D.open, .book, .openUpright, .laptop] {
+    let b = d.face.duo!
+    check("\(d): the open Duo, its four corners round alike, the hinge's line in its frame", b == .open(sideways: b.screen.width > b.screen.height) && b.screen == d.face.screen && b.spine == nil && b.lens == nil && b.seams.count == 2
+          && square(part(b, .shell), b.shellRect, 12) == [false, false, false, false] && square(b.glassPath, CGRect(origin: .zero, size: b.screen), 10) == [false, false, false, false])
+}
+check("the buttons and the seams stand on the frame's edge", (closed.map(\.0) + [D.open, .openUpright]).allSatisfy { d in let b = d.face.duo!
+    return b.buttons.count == 3 && (b.buttons + b.seams).allSatisfy { $0.intersects(b.shellRect) && !$0.insetBy(dx: 0.5, dy: 0.5).intersects(CGRect(origin: .zero, size: b.screen)) } && b.buttons.allSatisfy { !b.shellRect.contains($0) } })
+check("a half open one is two halves, each turned to you", [D.book, .laptop].allSatisfy { $0.face.glass.count == 2 && $0.face.body.filter { $0.kind == .shell }.count == 2 } && D.open.face.glass.count == 1
+      && D.Face.leaf(0, 0).y < -10 && D.Face.leaf(0, 669).y > 679 && D.Face.leaf(0, 0).x > 20 && abs(D.Face.leaf(951, 0).x + D.Face.leaf(0, 0).x - 951) < 0.01 && D.Face.leaf(D.Face.fold, 100) == CGPoint(x: D.Face.fold, y: 100))
+for d in D.allCases {
+    let f = d.face, seen = f.body.reduce(CGRect.null) { $0.union($1.path.boundingBoxOfPath) }
+    check("\(d): its size counts all that is drawn of it, but the buttons' 3 points", f.duo == nil || f.whole.insetBy(dx: -3.6, dy: -3.6).contains(seen), "\(f.whole) \(seen)")
+}
+let others: [D: CGFloat] = [.island: 62, .islandSide: 62, .notch: 47, .notchSide: 47, .home: 4, .homeSide: 4, .pad: 30, .padSide: 30]
+check("an iPhone and an iPad keep their own shape, four corners alike", others.allSatisfy { d, r in d.face.duo == nil && d.face.corner == r && d.face.body.isEmpty && d.face.whole.midX == d.face.screen.width / 2 && d.face.whole.midY == d.face.screen.height / 2 }
+      && D.allCases.allSatisfy { ($0.face.duo == nil) == (others[$0] != nil) })
+
 // MARK: Around the camera: the app's own style where the app puts it, both ways
 
 let duo = SetupCamera.duo!
-check("the Duo closed, upright and on its side", duo.upright.device == .cover && duo.sideways.device == .coverSide && [D.cover, .coverSide, .open, .openUpright, .laptop].allSatisfy { SetupCamera.of($0) == duo })
+check("the Duo closed, upright and on its side", duo.upright.device == .cover && duo.sideways.device == .coverSide && [D.cover, .coverSide, .coverSideHingeUp, .open, .book, .openUpright, .laptop].allSatisfy { SetupCamera.of($0) == duo })
 check("upright: a halo round iOS's pill down to the picture's bottom, the words under it", duo.upright.place.pill != nil && abs(duo.upright.place.area.maxY - D.cover.face.picture.maxY) < 0.01 && duo.upright.place.area.minX == 384 && duo.upright.place.words != nil)
 check("on its side: round the lens, down to the bar's bottom", duo.sideways.place.pill == nil && duo.sideways.place.area == CGRect(x: 0, y: 0, width: 84, height: D.coverSide.face.picture.minY))
 for (name, c) in [("the Duo", duo)] {
-    func whole(_ s: SetupCamera.Shown) -> CGRect { CGRect(x: s.at.x, y: s.at.y, width: s.size.width * s.scale, height: s.size.height * s.scale) }
-    let grid = CGRect(origin: .zero, size: SetupCamera.grid), front = whole(c.sideways).insetBy(dx: -3.5, dy: -3.5)
-    check("\(name): on its side whole on the picture, in front", grid.contains(front))
+    let grid = CGRect(origin: .zero, size: SetupCamera.grid), front = c.sideways.whole
+    check("\(name): on its side whole on the picture, in front", grid.contains(front) && grid.contains(c.upright.whole) && !c.closer.intersects(c.upright.whole), "\(front) \(c.upright.whole)")
     let place = c.upright.place.area, shown = CGRect(x: c.upright.at.x + place.minX * c.upright.scale, y: c.upright.at.y + place.minY * c.upright.scale, width: place.width * c.upright.scale, height: (c.upright.place.pill ?? place).maxY * c.upright.scale)
     check("\(name): upright its camera clear of the one in front and of the closer view", grid.contains(shown) && !shown.intersects(front) && !shown.intersects(c.closer), "\(shown) \(front)")
     let from = CGRect(x: c.from.x, y: c.from.y, width: c.closer.width / c.closerScale, height: c.closer.height / c.closerScale)
