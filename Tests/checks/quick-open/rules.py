@@ -49,6 +49,13 @@ rule("guard !QuickOpenPolicy.sameApps(memory, before) else {" in kept and kept.i
 for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "func bringToDesktop(window", "func launch(bundleID", "func connect(to mac: FoundMac",
              "private func sendInput(_ event: InputEvent, byPerson"):
     rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")
+byname = body(client, "func showVirtualDesktop()")
+rule("sendAfterInput(.nextDisplay, DesktopDisplays.virtualDesktopAsk)" in byname and client.count("virtualDesktopAsk") == 1 and wiring.count("showVirtualDesktop()") == 1
+     and "byName: (hostDesktopByName ?? 0) >= DesktopDisplays.byNameGeneration)" in wiring, "the Virtual Desktop's name goes only to a Mac that says it takes it")
+rule("self.hostDesktopByName = list.desktopByName\n" in client and "        hostDesktopByName = nil\n" in client, "said by the session's own Mac, and forgotten with it")
+rule("if starts, virtual { hello.desktopStart = DesktopDisplays.startOutright } else if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }" in client,
+     "a connection a quick launch makes for it starts there outright")
+rule("if QuickOpenPolicy.waitsForStep(pending) { quickOpenList() }" in body(wiring, "func quickOpenHeard("), "a step the Mac did not show is looked at again by its answers, for no list comes")
 rule("endQuickOpen()" in body(remote, "func connectRemotely("), "Connect Remotely ends it too")
 rule("containerURL(forSecurityApplicationGroupIdentifier: group)?" in shared and "guard QuickOpen.file != nil, !savedMacsSeeded else { return nil }" in body(wiring, "private func quickMemory()") and "guard QuickOpen.file != nil, let id" in body(wiring, "func iconsToSharpen()")
      and "guard let file = QuickOpen.file, let all" in wiring, "asleep without the App Group")

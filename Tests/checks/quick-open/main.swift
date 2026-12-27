@@ -151,7 +151,7 @@ check(P.inputEnds(streaming: true, locked: false) && !P.inputEnds(streaming: fal
 
 // The Virtual Desktop. A Mac of `stops` whose button steps as the real one does; lists come once a second.
 func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop, returns: Bool = false, lag: Int = 0, refuses: Bool = false,
-          names: Int? = nil, seconds: Int = 40) -> (steps: Int, desktops: Int, stop: Int?, done: Bool, at: Int) {
+          names: Int? = nil, seconds: Int = 40, drops: Int = 0) -> (steps: Int, desktops: Int, stop: Int?, done: Bool, at: Int) {
     var p: P.Pending? = pend(.virtualDesktop), stop = from, shows = showing, back = returns, steps = 0, desktops = 0, queue: [(Int, () -> Void)] = []
     for s in 0..<seconds {
         for q in queue where q.0 <= s { q.1() }
@@ -161,9 +161,10 @@ func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop,
         let (a, n) = P.decide(now, list: .init(showing: shows, stops: stops, stop: shown, virtual: virtual, returns: back), last: nil, now: 100 + Double(s))
         p = n
         switch a {
-        case .step:
+        case .step, .stepAgain:
+            check((a == .stepAgain) == (now.expects != nil && now.expects != 0 && stop != now.expects), "said as the same step again only when the last did not show")
             steps += 1
-            if refuses { break }
+            if refuses || steps <= drops { break }
             queue.append((s + 1 + lag, { if back { back = false } else { stop = stop! % stops! + 1 } }))
         case .desktop: desktops += 1; queue.append((s + 1 + lag, { shows = .desktop }))
         case .none: break
@@ -182,7 +183,46 @@ check(walk(stops: 2, virtual: 2, from: 1, lag: 3, names: 1).steps == 1, "one ste
 let odd = walk(stops: 3, virtual: 3, from: 2, lag: 4, names: 1)
 check(odd.steps == 1 && odd.stop == 3, "a list that names another stop while the display is made: no second step: \(odd)")
 let refused = walk(stops: 3, virtual: 3, from: 1, refuses: true)
-check(refused.steps == 1 && refused.done && refused.at == 8, "a step the Mac refuses is the last, given up after 6 s: \(refused)")
+check(refused.steps == 3 && refused.done && refused.at == 10 && refused.stop == 1, "a step the Mac refuses goes out twice more, then it is given up: \(refused)")
+// Noah, 2026-12-27: "only works from Desktop 2". A Mac from before the name loses the step that comes as its picture changes.
+for from in 1...3 { for drops in 0...2 {
+    let w = walk(stops: 4, virtual: 4, from: from, drops: drops)
+    check(w.stop == 4 && w.done && w.steps == 4 - from + drops, "from display \(from), \(drops) lost: \(w)")
+} }
+let slow = walk(stops: 3, virtual: 3, from: 2, lag: 2)
+check(slow.steps == 1 && slow.stop == 3, "a display that takes 3 s to make is not stepped past: \(slow)")
+check(P.waitsForStep(pend(.virtualDesktop) { $0.expects = 2 }) && !P.waitsForStep(pend(.virtualDesktop)) && !P.waitsForStep(pend(.virtualDesktop) { $0.expects = 2; $0.answers = false }),
+      "looked at again while a step is owed, and only of a session that answers")
+
+// By its name, where the Mac takes it: one ask, from every state, and none where it shows.
+for (showing, stop, returns) in [(P.Showing.desktop, 1, false), (.desktop, 2, false), (.desktop, 1, true), (.window(4), 1, false), (.window(4), 2, true), (.window(4), 3, false)] {
+    check(P.decide(pend(.virtualDesktop), list: .init(showing: showing, windows: ws, stops: 3, stop: stop, virtual: 3, returns: returns, byName: true), last: nil, now: 101) == (.virtualDesktop, nil),
+          "by name from \(showing), stop \(stop), returns \(returns)")
+}
+check(P.decide(pend(.virtualDesktop), list: .init(showing: .desktop, stops: 3, stop: nil, virtual: 3, byName: true), last: nil, now: 101) == (.virtualDesktop, nil), "and from a display that is no stop")
+for returns in [false, true] {
+    check(P.decide(pend(.virtualDesktop), list: .init(showing: .desktop, stops: 3, stop: 3, virtual: 3, returns: returns, byName: true), last: nil, now: 101) == (.none, nil), "it shows already: nothing asked")
+}
+check(P.decide(pend(.virtualDesktop), list: .init(showing: .desktop, stops: 2, stop: 1, virtual: nil, byName: true), last: nil, now: 101) == (.none, nil)
+      && P.decide(pend(.virtualDesktop), list: .init(showing: .window(4), windows: ws, stops: 2, stop: 1, virtual: nil, byName: true), last: nil, now: 101) == (.desktop, nil), "a Mac without one: its Desktop")
+check(P.decide(pend(.virtualDesktop), list: .init(showing: .nothing, stops: 3, stop: 1, virtual: 3, byName: true), last: nil, now: 101) == (.none, pend(.virtualDesktop)), "nothing yet: the start's hello asked for it")
+check(P.decide(pend(.virtualDesktop), list: .init(showing: .desktop, stops: 3, stop: 1, virtual: 3, locked: true, byName: true), last: nil, now: 101) == (.none, pend(.virtualDesktop)), "nor of a locked Mac")
+for s in [P.Showing.desktop, .window(4)] {
+    check(P.decide(pend(.desktop), list: .init(showing: s, windows: ws, stops: 3, stop: 2, virtual: 3, byName: true), last: nil, now: 101) == (s == .desktop ? .none : .desktop, nil), "Desktop is what it was")
+}
+
+// Sill for Mac itself is no app to open (2026-12-27: a tap on it in a widget crashed it).
+let sillID = "me.saffer.sill.mac"
+check(Q.isSill(sillID) && Q.isSill("Me.Saffer.Sill.Mac") && !Q.isSill("me.saffer.sill") && !Q.isSill("me.saffer.sill.mac.camera") && !Q.isSill("com.apple.Notes"), "which one is Sill")
+check(Q.opening(.app(sillID)) == .desktop && Q.opening(.app("com.a")) == .app("com.a") && Q.opening(.lastWindow) == .lastWindow && Q.opening(.virtualDesktop) == .virtualDesktop, "asked for, the Desktop")
+check(Q.request(from: URL(string: "sill://open?mac=\(mac)&show=app&app=\(sillID)&pass=\(pass)")!, pass: pass) == .init(macID: mac, target: .desktop), "a widget drawn before still holds it: its link opens the Desktop")
+check(Q.link(.init(macID: mac, target: .app(sillID)), pass: pass) == Q.link(.init(macID: mac, target: .desktop), pass: pass), "and no new link names it")
+for s in [P.Showing.desktop, .window(4)] { check(act(.app(sillID), s) == (s == .desktop ? .none : .desktop, true), "whoever asks: the Desktop, never Sill") }
+let sills = Q.shelf(pass: pass, macs: [.init(id: mac, name: "M", favorites: [.init(id: sillID, name: "Sill"), .init(id: "com.a", name: "A")], recent: [.init(id: sillID, name: "Sill")])], last: nil)
+check(sills?.macs[0].favorites.map(\.id) == ["com.a"] && sills?.macs[0].recent.isEmpty == true, "nor is it on the shelf, one written before included")
+let withSill = P.Memory(recent: [last(sillID, "Settings")] + (0..<8).map { last("com.a\($0)", "") }, names: [sillID: "Sill", "com.a": "A"])
+check(P.recent(withSill).count == 8 && !P.recent(withSill).contains { $0.id == sillID } && P.favorites([sillID, "com.a"], memory: withSill).map(\.id) == ["com.a"], "and it takes no other app's place")
+check(P.watching(last(sillID, "Settings"), in: P.Memory()) == P.Memory(), "nor is it remembered")
 let away = walk(stops: 3, virtual: 3, from: 2, showing: .window(4), lag: 1)
 check(away.desktops == 1 && away.steps == 1 && away.stop == 3, "from a window: the Desktop once, then a step: \(away)")
 let full2 = walk(stops: 3, virtual: 3, from: 2, returns: true, lag: 1)

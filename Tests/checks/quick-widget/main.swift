@@ -42,6 +42,9 @@ check(places.prefix(3).map(\.id) == ["desktop", "virtual", "last"], "the places'
 for bad in ["", "Desktop", "app", "app:com.a", "app:no id:X", "app::X", "win:com.a:X"] { check(W.Place(id: bad) == nil, "no place: \(bad)") }
 check(W.Place(id: "app:com.a:") == .app(id: "com.a", name: "com.a"), "an app without a name shows its ID")
 check(W.Place(id: "app:com.a:\n") == .app(id: "com.a", name: "com.a"), "nor a name of nothing")
+// Sill for Mac itself, offered until 2026-12-27: a widget set to it is its Mac's Desktop now, in its words and by its tap.
+let sillSet = W.Place(id: "app:me.saffer.sill.mac:Sill")
+check(sillSet == .desktop && W.face(mini, sillSet!) == W.face(mini, .desktop) && W.request(word: "\(id(1))/app:me.saffer.sill.mac:Sill")?.target == .desktop, "set to Sill: the Desktop")
 check(places.map(\.title) == ["Desktop", "Virtual Desktop", "Last Window", "Notes: mine"], "their titles")
 check(places.map(\.target) == [.desktop, .virtualDesktop, .lastWindow, .app("com.a")], "what each opens")
 check(W.places(on: nil) == [.desktop, .virtualDesktop, .lastWindow], "offered without a Mac")

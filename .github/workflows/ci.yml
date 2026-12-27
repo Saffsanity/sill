@@ -1,6 +1,9 @@
 # CI for Sill: on pull requests and pushes to main (unless they touch only documents), and by hand
 # (Actions › CI › Run workflow).
 #
+# A pull request that is a DRAFT is checked only when somebody asks: a push to it skips every job here, and
+# draft.yml says on the commit that nothing was checked. Its header says how to ask.
+#
 # One macOS job builds the Mac side with SwiftPM (release: the host library, the CLI, Sill.app's
 # executable and the probes), makes the app bundle with Sill Camera inside (signed for nobody) and
 # checks it, runs the pure checks in Tests/checks, builds the iOS app for the simulator without
@@ -23,6 +26,8 @@ name: CI
 # design/DMGBackground.svg (the disk image's window).
 on:
   pull_request:
+    # GitHub's own three, and the moment a draft is marked ready for review.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ['**.md', 'docs/**', 'site/**', 'design/screenshots/**', 'LICENSE']
   push:
     branches: [main]
@@ -52,6 +57,8 @@ concurrency:
 jobs:
   build:
     name: Build and check
+    # Not on a draft (GitHub has no way to start no run for one: a skipped job takes no machine).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # The newest macOS image GitHub offers, and the only one with Xcode 27, which Sill is built
     # with: macOS 27 with Xcode 27.0, Xcode_27.1_beta.app and a 27.2 beta, a public preview, in
     # October 2026. macos-latest (macOS 26) has Xcode 26.6 at most. See docs/release-checklist.md.
@@ -200,3 +207,48 @@ jobs:
         env:
           CHECK: ${{ matrix.check }}
         run: Tests/checks/run-all.sh --mutants "$CHECK"
+
+  # Run by hand on a draft's branch, or by draft.yml for the label: GitHub leaves such a run out of the pull
+  # request's own list, so the commit status draft.yml began (the same words) says that it goes, and then how
+  # it ended. Never on main, which has no such status. These two jobs fetch and run nothing of the branch's.
+  asked:
+    name: Say that the check was asked for
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: The commit status, waiting for the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state=pending -f context="Check asked for" \
+            -f description="Asked for: waiting for a Mac, or running. The result will be here"
+
+  answered:
+    name: Say how the check ended
+    needs: [asked, build]
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: The commit status, with the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULT: ${{ needs.build.result }}
+        run: |
+          case "$RESULT" in
+            success) state=success; words="Passed: Build and check on this commit" ;;
+            failure) state=failure; words="FAILED: Build and check on this commit" ;;
+            *) state=pending; words="NOT CHECKED: the check was stopped before its end. Ask again" ;;
+          esac
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state="$state" -f context="Check asked for" \
+            -f description="$words" -f target_url="$RUN"
