@@ -1028,8 +1028,8 @@ struct HostSettingsPanel: View {
     private var figuresFirst: some View { testRows(.figuresFirst) }
     private var figuresRest: some View { testRows(.figuresRest) }
     private func testRows(_ group: ConnectionTestRows.Group) -> some View {
-        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, openFigures: openFigures,
-                           figuresOpen: deep.contains(.figures),
+        ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, macSymbol: client.sessionMacSymbol,
+                           openFigures: openFigures, figuresOpen: deep.contains(.figures),
                            // From beside All Figures, which has none while it runs: back to the test, which shows it.
                            starts: { if deep.last == .figures { goBack() } })
     }
