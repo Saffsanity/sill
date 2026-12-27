@@ -56,7 +56,7 @@ for (text, want) in [("~/Downloads", MacPlace.folder("~/Downloads")), (" /Applic
 }
 for text in [nil, "", "  ", "hello", "file:///etc/passwd", "ssh://example.com", "shortcuts://run-shortcut?name=x", "mailto:someone@example.com", "tel:123",
              "javascript:alert(1)", "x-apple.systempreferences:com.apple.preference", "https://", "https://user@example.com", "https://user:pw@example.com", "two words.com",
-             "exa\u{0}mple.com", "example.com\nrm", "ftp://example.com", ".com", "example.", "https://nodots", String(repeating: "a", count: 2045) + ".com"] {
+             "exa\u{0}mple.com", "example.com\nrm", "/Users/a\nb", "~/a\u{7F}", "ftp://example.com", ".com", "example.", "https://nodots", String(repeating: "a", count: 2045) + ".com"] {
     check(MacPlace.read(text) == nil, "\(text?.prefix(40) ?? "nothing") is no place, got \(String(describing: MacPlace.read(text)))")
 }
 

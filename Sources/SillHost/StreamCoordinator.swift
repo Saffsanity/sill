@@ -8881,9 +8881,19 @@ package final class StreamCoordinator {
             self.server.send(StreamMessage(kind: .macKey, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                            payload: Wire.encode(answer)), to: connection)
         }
-        macKeys.moveWindow = { [weak self] key in await self?.macKeyWindow(key) ?? MacKeyPolicy.No(.unknown) }
-        macKeys.switchApp = { [weak self] device in await self?.macKeySwitchApp(device) ?? MacKeyPolicy.No(.unknown) }
-        macKeys.stageManager = { [weak self] in self?.macKeyStageManager() ?? MacKeyPolicy.No(.unknown) }
+        // Nil is done, so a coordinator that went is said apart (`self?.… ??` would read every key done as one that failed).
+        macKeys.moveWindow = { [weak self] key in
+            guard let self else { return MacKeyPolicy.No(.failed) }
+            return await self.macKeyWindow(key)
+        }
+        macKeys.switchApp = { [weak self] device in
+            guard let self else { return MacKeyPolicy.No(.failed) }
+            return await self.macKeySwitchApp(device)
+        }
+        macKeys.stageManager = { [weak self] in
+            guard let self else { return MacKeyPolicy.No(.failed) }
+            return self.macKeyStageManager()
+        }
         macKeys.opened = { [weak self] pid, device in if let pid { await self?.follow(pid, for: device) } }
         macKeys.onStayAwake = { [weak self] device in self?.status.update { $0.stayAwake = device } }
     }
