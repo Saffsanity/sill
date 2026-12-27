@@ -393,6 +393,12 @@ check(ninetyRows[1].text == "17 fps arriving · 13 shown · Mac at 90 (its Frame
       && ninetyRows[2].text == "This iPhone’s screen at 120 Hz (asked for 120)", "whose screen each rate is: \(ninetyRows[1].text) / \(ninetyRows[2].text)")
 check(ninetyRows[1].spoken == "17 frames a second arriving, 13 shown, the Mac streams at 90: its Frame Rate setting, its display at 90 hertz"
       && ninetyRows[2].spoken == "This iPhone’s screen at 120 hertz (asked for 120)", "and spoken: \(ninetyRows[1].spoken)")
+// 2026-12-27: the screen follows the pictures, and is at its full rate for a touch: the row says why it was asked for more.
+ninety.macRate = 80; ninety.macDisplay = 80; ninety.screenRaised = true
+check(S.sections(ninety)[0].rows[2].text == "This iPhone’s screen at 120 Hz (asked for 120, for a touch or Sill’s own movement)", "while a finger is down: \(S.sections(ninety)[0].rows[2].text)")
+ninety.screenRaised = false; ninety.screenRate = 80; ninety.screenAsked = 80
+check(S.sections(ninety)[0].rows[2].text == "This iPhone’s screen at 80 Hz (asked for 80)", "and the picture's own again: \(S.sections(ninety)[0].rows[2].text)")
+ninety.screenRate = 120; ninety.screenAsked = 120
 ninety.deviceKind = "iPad"; ninety.rateReason = nil; ninety.macDisplay = 120; ninety.macRate = 120
 check(S.sections(ninety)[0].rows[1].text == "17 fps arriving · 13 shown · Mac at 120, its display at 120 Hz"
       && S.sections(ninety)[0].rows[2].text == "This iPad’s screen at 120 Hz (asked for 120)", "an iPad's, and no reason: \(S.sections(ninety)[0].rows[1].text)")
