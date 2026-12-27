@@ -474,12 +474,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   through a hardware session at launch; for the re-check a short quiet run at
   the stream's size, one frame at a time like a stream, the rate it keeps and
   the rate a return needs), `EncoderSelfTest`
-  (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
-  `.cursorShape`; `showsTextCursor`, whether the Mac shows its text cursor now), `TextFocusWatcher` (kind 64: when the
+  (`--encoder-selftest`), `CursorShapeWatcher` (reads NSCursor.currentSystem on its own
+  queue, one read at a time, for `.cursorShape`, tested by `Tests/checks/cursor-shape`; `showsTextCursor`, whether the
+  Mac shows its text cursor now, never asked on the main queue), `TextFocusWatcher` (kind 64: when the
   Mac's focus is looked at, while something streams, pointer state is allowed and a device wants it: at each focus
   notification, a 500 ms fallback poll, and a few times after a device's click; main-actor lifecycle),
   `TextFocusReader` (the questions to Accessibility, on a queue of their own: what has the keyboard, its role, whether it
-  takes text, its frame, what lies under a click; never a field's text), `TextFocusPolicy.swift` (pure: which elements
+  takes text, its frame, what lies under a click and whether the Mac shows its text cursor there; never a field's text), `TextFocusPolicy.swift` (pure: which elements
   take text, Terminal and its like, whether a click was in the field that has the cursor, `TextFocusClicks`,
   `TextFocusTracker`, what is said to whom, and `TextFocusDebouncer`, 120 ms; `Tests/checks/text-focus`),
   `TextFocusWhy` (why a device is told "none", "editable" or a tap, in the log's words: a role and macOS's answer, never a
