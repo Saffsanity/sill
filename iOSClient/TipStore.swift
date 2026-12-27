@@ -226,11 +226,6 @@ struct TipMock {
     var isTest: Bool { state == .test }
     var opensPage: Bool { state != .row }
     var kind: TipJar.Kind { [.monthly, .suremonthly, .replace, .thanksmonthly, .active, .ending].contains(state) ? .monthly : .once }
-    /// `-SillTipsTapped <y>`: the amount's button was 50 points tall, its top there on the screen (SurePlace).
-    var tapped: ClosedRange<Double>? {
-        let y = UserDefaults.standard.double(forKey: "SillTipsTapped")
-        return y > 0 ? y...(y + 50) : nil
-    }
     var typed: String { state == .exact ? "25" : state == .between ? "27" : state == .above ? "500" : "" }
 
     /// The page's step, reached the way a person does.

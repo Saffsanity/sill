@@ -3,7 +3,7 @@ import Foundation
 /// The Tip Jar (Noah, 2026-12-27; docs/tip-jar-plan.md): one-time and monthly tips through the App Store, from Settings ›
 /// About and Help. This is everything about it that needs no StoreKit: the products' ids, where they are offered, which
 /// amounts are buttons, what a typed amount finds, the steps from an amount to Apple's sheet (`TipFlow`, whose "Are you
-/// sure?" nothing goes round), where that page puts its two buttons (`SurePlace`), and every word a person reads.
+/// sure?" nothing goes round), and every word a person reads.
 ///
 /// It has no switch in the code. It is turned on and off in App Store Connect, with no new version of Sill: the row shows
 /// while the App Store has tips to sell and is absent, with no message, while it has none (`offered`).
@@ -234,7 +234,8 @@ struct TipFlow: Equatable {
 
     private(set) var step: Step = .amounts(cancelled: false)
 
-    /// Yes takes no tap in its first moment, so the second tap of a double tap on an amount can't be a yes.
+    /// Yes takes no tap in the first moment its page is up, twice as long as a double tap takes: the page always has its
+    /// buttons in one place, so where the list was scrolled Yes can come up right under the finger. Go Back answers at once.
     static let yesWaits = 0.7
 
     mutating func choose(_ offer: TipOffer) {
@@ -270,32 +271,6 @@ struct TipFlow: Equatable {
     mutating func arrived(_ id: String) {
         guard case .waiting(let offer) = step, offer.id == id else { return }
         step = .thanks(offer)
-    }
-}
-
-/// Where "Are You Sure?" puts Go Back (Noah, 2026-12-27: where the last button was, so that a second tap can't be a yes).
-/// Yes is at the bottom of the page, and never under the finger that chose the amount. Numbers are the screen's own points,
-/// from the top.
-enum SurePlace: Equatable {
-    /// Right where the amount's button was, `gap` under the words.
-    case there(gap: Double)
-    /// Over Yes: the words reach to where the button was, or nothing was tapped (a hardware keyboard's Return).
-    case overYes
-    /// At the bottom, `gap` under Yes: the button was where Yes would be, so Yes stands clear over that place.
-    case underYes(gap: Double)
-
-    /// The least room between the words and a button under them, and between the two buttons.
-    static let room = 8.0
-
-    /// `underYes`'s gap, or nil.
-    var underYes: Double? { if case .underYes(let gap) = self { return gap } else { return nil } }
-
-    /// `tapped`: the amount's button. `wordsEnd`: where this page's words end. `bottom`: the page's lowest button.
-    static func place(tapped: ClosedRange<Double>?, wordsEnd: Double, bottom: ClosedRange<Double>) -> SurePlace {
-        guard let tapped else { return .overYes }
-        if tapped.overlaps(bottom) { return .underYes(gap: max(10, bottom.lowerBound - tapped.lowerBound + room)) }
-        guard tapped.lowerBound >= wordsEnd + room, tapped.upperBound <= bottom.lowerBound - room else { return .overYes }
-        return .there(gap: tapped.lowerBound - wordsEnd)
     }
 }
 

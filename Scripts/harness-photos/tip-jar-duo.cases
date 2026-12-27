@@ -34,8 +34,4 @@ flat-thanks            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -Sill
 flat-active            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTips active --wait=5
 flat-failed            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTips failed --wait=5
 book-once              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillTips once --pose=book --wait=5
-# Go Back where the amount's button was (-SillTipsTapped, its top on the screen): there, over Yes, under Yes. A country of the EU: no row.
-cover-sure-there       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips sureonce -SillTipsTapped 340 --pose=closed-upright --wait=5
-cover-sure-under       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips sureonce -SillTipsTapped 600 --pose=closed-upright --wait=5
-cover-monthly-there    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips suremonthly -SillTipsTapped 340 --pose=closed-upright --wait=5
 cover-eu-no-row        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage about -SillTips row -SillTipsCountry DEU --pose=closed-upright --wait=5

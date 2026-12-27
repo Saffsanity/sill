@@ -2180,8 +2180,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
   `TipJar` (the Tip Jar, docs/tip-jar-plan.md: the products' ids, the 27 App Store countries with no tips,
-  `noTipsIn`, the buttons, what a typed amount finds, the steps `TipFlow` whose Are You Sure? makes the only `ConfirmedTip`,
-  `SurePlace`, where that page puts Go Back, every word; no switch, the App Store's products are it; pure, `Tests/checks/tip-jar`; pbxproj
+  `noTipsIn`, the buttons, what a typed amount finds, the steps `TipFlow` whose Are You Sure? makes the only `ConfirmedTip`
+  and whose Yes waits 0.7 s, every word; no switch, the App Store's products are it; pure, `Tests/checks/tip-jar`; pbxproj
   71B071A1/71F071A1), `TipStore` (its App Store side, the only purchase in the app, and DEBUG `-SillTips`'s `TipMock`; 71A2),
   `TipJarPage` (its page, a sheet from Settings › About and Help; 71A3; no other file imports StoreKit),
   `TipJar.storekit` (the first 39 products for Xcode's stand-in App Store, in no target),

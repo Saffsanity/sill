@@ -19,7 +19,3 @@ phone-failed           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHard
 phone-changed          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips changed --wait=5
 phone-cancelled        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips cancelled --wait=5
 phone-test             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips test --wait=5
-phone-sure-row1        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips sureonce -SillTipsTapped 336 --wait=5
-phone-sure-row2        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips sureonce -SillTipsTapped 396 --wait=5
-phone-sure-other       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips sureonce -SillTipsTapped 580 --wait=5
-phone-monthly-row2     -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips suremonthly -SillTipsTapped 396 --wait=5

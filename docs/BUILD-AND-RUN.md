@@ -796,7 +796,7 @@ the Contributors, Sill's maker first),
 asked and nothing can be bought. `row` shows the row alone, any other opens its page there, with `-SillSettings 1`: `once`,
 `monthly`, `exact`, `between`, `above`, `sureonce`, `suremonthly`, `replace`, `buying`, `thanks`, `thanksmonthly`, `active`,
 `ending`, `waiting`, `failed`, `changed`, `cancelled`, `test`; `-SillTipsMoney cad` in Canadian dollars; `-SillTipsCountry DEU` another App Store country, where
-an EU one has no row; `-SillTipsTapped <y>` where the amount's button was, for Go Back on Are You Sure?; `-SillTipsEnds
+an EU one has no row; `-SillTipsEnds
 tipped|cancelled|waiting|failed|changed` what a Yes tapped by hand comes to; `-SillSettingsScroll tips` the panel at the row;
 docs/tip-jar-plan.md),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another

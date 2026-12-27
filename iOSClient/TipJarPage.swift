@@ -14,14 +14,10 @@ struct TipJarPage: View {
     @State private var typed = ""
     /// The price its minus and plus landed on, until something is typed.
     @State private var picked: TipOffer?
-    /// When "Are You Sure?" came up (TipFlow.yesWaits).
+    /// When "Are You Sure?" came up (TipFlow.yesWaits): from the amount's tap, and again once the page is there, so that a
+    /// slow moment in between does not use the wait up.
     @State private var sureSince = ContinuousClock.now
     @State private var restoring = false
-    /// Where the amount's button was on the screen, where the lowest button of "Are You Sure?" is, and how tall its words
-    /// are: what `SurePlace` puts Go Back by.
-    @State private var tapped: ClosedRange<Double>?
-    @State private var bottomSlot: ClosedRange<Double>?
-    @State private var wordsHeight = 0.0
     /// VoiceOver goes to each step's first words.
     @AccessibilityFocusState private var headline: Bool
 
@@ -84,47 +80,35 @@ struct TipJarPage: View {
         }
     }
 
-    private func choose(_ offer: TipOffer, _ button: CGRect?) {
+    private func choose(_ offer: TipOffer) {
         sureSince = .now
-        tapped = button.map(Self.span)
         flow.choose(offer)
     }
 
     // MARK: - Are You Sure?
 
-    /// The step no tip goes round. Neither button answers a hardware keyboard's Return. Yes is at the bottom; Go Back is
-    /// where the amount's button was (`SurePlace`).
+    /// The step no tip goes round, laid out the same whichever way someone came: the amount, the words, and at the bottom Go
+    /// Back right over Yes (Noah, 2026-12-27). Only the words scroll. Neither button answers a hardware keyboard's Return.
     private func sure(_ offer: TipOffer) -> some View {
-        GeometryReader { page in
-            let place = bottomSlot.map {
-                SurePlace.place(tapped: tapped, wordsEnd: Double(page.frame(in: .global).minY) + wordsHeight, bottom: $0)
-            }
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        sureWords(offer)
-                            .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { wordsHeight = $0 }
-                        if case .there(let gap)? = place { goBack.padding(.top, gap) }
-                    }
+        VStack(spacing: 0) {
+            ScrollView {
+                sureWords(offer)
                     .padding(.horizontal, 24)
                     .frame(maxWidth: 520)
                     .frame(maxWidth: .infinity)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                VStack(spacing: 0) {
-                    if place == .overYes { goBack.padding(.bottom, 10) }
-                    let under = place?.underYes
-                    if let under { yesButton(offer).padding(.bottom, under) }
-                    Group { if under != nil { goBack } else { yesButton(offer) } }
-                        .onGeometryChange(for: ClosedRange<Double>.self, of: { Self.span($0.frame(in: .global)) }) { bottomSlot = $0 }
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
-                .frame(maxWidth: 520)
-                .frame(maxWidth: .infinity)
-                .background(Palette.bar)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 10) {
+                goBack
+                yesButton(offer)
+            }
+            .padding(.horizontal, 24)
+            .padding(.vertical, 12)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
+            .background(Palette.bar)
         }
+        .onAppear { sureSince = .now }
         // The keyboard Other Amount had up may still be leaving: it moves no button here.
         .ignoresSafeArea(.keyboard)
     }
@@ -162,8 +146,6 @@ struct TipJarPage: View {
         TipButton(title: TipJar.Copy.yes(offer), filled: true, busy: isBuying) { yes() }
     }
 
-    private static func span(_ frame: CGRect) -> ClosedRange<Double> { Double(frame.minY)...Double(frame.maxY) }
-
     private func yes() {
         let waited = sureSince.duration(to: .now) / .seconds(1)
         guard let confirmed = flow.yes(after: waited) else { return }
@@ -174,7 +156,7 @@ struct TipJarPage: View {
     private func startAtOnce() {
         if let only = TipJar.kinds(store.offers).first, TipJar.kinds(store.offers).count == 1 { kind = only }
         #if DEBUG
-        if let mock = store.mock { kind = mock.kind; typed = mock.typed; tapped = mock.tapped; flow = mock.flow }
+        if let mock = store.mock { kind = mock.kind; typed = mock.typed; flow = mock.flow }
         #endif
     }
 }
@@ -188,8 +170,7 @@ private struct TipAmounts: View {
     @Binding var picked: TipOffer?
     @Binding var restoring: Bool
     let cancelled: Bool
-    /// The amount, and where its button is (nil for Return).
-    let choose: (TipOffer, CGRect?) -> Void
+    let choose: (TipOffer) -> Void
 
     @State private var managing = false
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -263,7 +244,7 @@ private struct TipAmounts: View {
         let columns = max(1, typeSize.isAccessibilitySize ? across - 1 : across)
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
             ForEach(offers) { offer in
-                TipButton(title: title(offer), tappedAt: { choose(offer, $0) })
+                TipButton(title: title(offer)) { choose(offer) }
                     .accessibilityLabel(TipJar.Copy.amountLabel(offer))
             }
         }
@@ -281,7 +262,7 @@ private struct TipAmounts: View {
             HStack(spacing: 10) {
                 TextField(TipJar.Copy.other, text: field)
                     .keyboardType(.numberPad)
-                    .onSubmit { if case .exact(let offer) = match { choose(offer, nil) } }
+                    .onSubmit { if case .exact(let offer) = match { choose(offer) } }
                 if let currency = choices.first?.currency {
                     Text(currency).foregroundStyle(Palette.muted)
                 }
@@ -357,15 +338,10 @@ private struct TipButton: View {
     let title: String
     var filled = false
     var busy = false
-    var action: () -> Void = {}
-    /// Instead of `action`, with the button's place on the screen.
-    var tappedAt: ((CGRect) -> Void)?
-    /// A box, so that scrolling draws nothing again.
-    @State private var place = Place()
-    private final class Place { var frame = CGRect.zero }
+    let action: () -> Void
 
     var body: some View {
-        Button { if let tappedAt { tappedAt(place.frame) } else { action() } } label: {
+        Button(action: action) {
             ZStack {
                 Text(title)
                     .font(.body.weight(.semibold))
@@ -383,7 +359,6 @@ private struct TipButton: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { [place] in place.frame = $0 }
         .hoverEffect(.highlight)
         .disabled(busy)
         .accessibilityLabel(busy ? TipJar.Copy.buying : title)

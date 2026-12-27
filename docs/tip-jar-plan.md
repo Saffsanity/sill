@@ -51,12 +51,25 @@ A page of its own, every time, for a button and a typed amount alike, the amount
 - **Monthly:** "Just making sure! You're about to tip $5.00 every month. You'll pay $5.00 today, then $5.00 each month until you
   cancel.", then where to cancel, the subscription's name, the privacy policy and the terms.
 
-"Yes, Tip $25.00" is at the bottom. **Go Back is where the amount's button was** (`SurePlace`), so a second tap lands on it. Where the
-words reach that far it stands over Yes instead, and where the amount's button was at the very bottom, Go Back takes the bottom and
-Yes stands clear over it: Yes is never under the finger. No setting skips the page.
+**One layout, whichever way someone came** (Noah, 2026-12-27: "Shouldn't it be like the monthly they tap $5 where the go back button is
+right next to the yes button?"): the amount, the words, and at the bottom Go Back right over "Yes, Tip $25.00". The two never move; only
+the words scroll, where they need to. No setting skips the page.
+
+**What keeps a double tap from saying yes is time, not place.** Yes takes no tap for its first 0.7 s, twice as long as a double tap
+takes, counted from when the page is up. Go Back answers at once. Measured on the drawing, in points from the top of the screen:
+
+| | The amounts' buttons, list not scrolled | Go Back | Yes |
+|---|---|---|---|
+| iPhone (402 by 874) | 310 to 420; a typed amount's to 636 | 718 to 768 | 778 to 828 |
+| iPhone Duo, closed (466 by 678) | 256 to 366; a typed amount's to 582 | 538 to 588 | 598 to 648 |
+| iPad mini (744 by 1133) | 442 to 552; a typed amount's to 748 | 794 to 844 | 854 to 904 |
+
+So Yes comes up under no amount's button there. In a scrolled list, or on the closed Duo with a monthly tip and the test version's lines
+over them, a button can be right where Yes comes up, and there the wait alone does it. The number pad on an iPhone has no Done or Return;
+an iPad's Return and a hardware keyboard's open the page and never answer it.
 
 The code can't go round it: `TipStore.buy`, the app's one purchase, takes a `ConfirmedTip`, and only `TipFlow.yes` makes one, on
-that page. Yes also takes no tap for 0.7 s, and no key answers it. Then Apple's own payment sheet, which asks once more.
+that page. No key answers it. Then Apple's own payment sheet, which asks once more.
 
 What it does not do: Apple alone decides refunds, and looks at nothing of Sill's.
 

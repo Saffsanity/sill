@@ -71,14 +71,16 @@ MUTANTS = [
     ("D9 a cancel in silence", J, "case .cancelled: step = .amounts(cancelled: true)", "case .cancelled: step = .amounts(cancelled: false)"),
     ("D10 any tip's approval thanked", J, "offer.id == id else { return }", "!id.isEmpty else { return }"),
     ("D11 anyone can confirm a tip", J, "    fileprivate init(_ offer: TipOffer) { self.offer = offer }", "    init(_ offer: TipOffer) { self.offer = offer }"),
-    # Where Go Back is.
-    ("P1 Yes where the last button was", J, "if tapped.overlaps(bottom) { return .underYes(gap: max(10, bottom.lowerBound - tapped.lowerBound + room)) }", ""),
-    ("P2 Yes half under the finger", J, "max(10, bottom.lowerBound - tapped.lowerBound + room)", "10"),
-    ("P3 Go Back always over Yes", J, "return .there(gap: tapped.lowerBound - wordsEnd)", "return .overYes"),
-    ("P4 Go Back on the words", J, "tapped.lowerBound >= wordsEnd + room, ", ""),
-    ("P5 Go Back a little off", J, ".there(gap: tapped.lowerBound - wordsEnd)", ".there(gap: room)"),
-    ("P6 the page forgets where the button was", P, "        tapped = button.map(Self.span)\n", ""),
+    # One layout, and the wait.
+    ("P1 one time without Go Back beside Yes", P, "                goBack\n                yesButton(offer)\n", "                if offer.kind == .monthly { goBack }\n                yesButton(offer)\n"),
+    ("P2 Yes over Go Back", P, "                goBack\n                yesButton(offer)\n", "                yesButton(offer)\n                goBack\n"),
+    ("P3 Go Back away from Yes", P, "VStack(spacing: 10) {\n                goBack", "VStack(spacing: 200) {\n                goBack"),
+    ("P4 Go Back scrolls with the words", P, "                sureWords(offer)\n                    .padding", "                sureWords(offer)\n                goBack\n                    .padding"),
+    ("P5 the wait from the tap alone", P, "        .onAppear { sureSince = .now }\n", ""),
+    ("P6 a wait shorter than two taps", J, "static let yesWaits = 0.7", "static let yesWaits = 0.4"),
     ("P7 the keyboard moves Yes", P, "        .ignoresSafeArea(.keyboard)\n", ""),
+    ("P8 Go Back waits too", P, "            .disabled(isBuying)\n            .opacity", "            .disabled(isBuying || sureSince.duration(to: .now) < .seconds(0.7))\n            .opacity"),
+    ("P9 a yes that is meant ignored", J, "static let yesWaits = 0.7", "static let yesWaits = 3.0"),
     # The words.
     ("E1 a monthly tip that does not say it renews", J, "then \\(offer.shown) each month until you cancel.", "then nothing."),
     ("E2 the one-time page without its amount", J, "Tip \\(offer.shown) once?", "Tip once?"),

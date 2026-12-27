@@ -195,36 +195,34 @@ func walk(_ f: TipFlow, _ depth: Int, asked: TipOffer?) {
 walk(TipFlow(), 7, asked: nil)
 check("\(walks) orders of taps: no purchase without Are You Sure? (\(unasked)), none twice (\(twice))", walks == 2_097_152 && unasked == 0 && twice == 0)
 
-// Go Back where the last button was, Yes never under the finger: every place a button of 50 points can be on the closed Duo, an
-// iPhone and an iPad, words from a line to more than the page holds.
-var places = 0, under = 0, covered = 0, beside = 0, kinds: Set<String> = []
-for bottom in [560.0...610, 762...812, 846...896] {
-    for wordsEnd in stride(from: 120.0, through: 1000, by: 10) {
-        for top in stride(from: 60.0, through: bottom.upperBound, by: 5) {
-            let tapped = top...(top + 50), finger = top + 25
-            places += 1
-            let back: ClosedRange<Double>, yes: ClosedRange<Double>
-            switch SurePlace.place(tapped: tapped, wordsEnd: wordsEnd, bottom: bottom) {
-            case .there(let gap):
-                back = (wordsEnd + gap)...(wordsEnd + gap + 50); yes = bottom; kinds.insert("there")
-                if back != tapped || back.upperBound > yes.lowerBound - 8 || gap < 8 { beside += 1 }
-            case .overYes:
-                yes = bottom; back = (bottom.lowerBound - 60)...(bottom.lowerBound - 10); kinds.insert("overYes")
-                if top >= wordsEnd + 8 && top + 50 <= bottom.lowerBound - 8 { beside += 1 }
-            case .underYes(let gap):
-                back = bottom; yes = (bottom.lowerBound - gap - 50)...(bottom.lowerBound - gap); kinds.insert("underYes")
-                if !tapped.overlaps(bottom) || gap < 10 { beside += 1 }
+// Are You Sure? has its buttons in one place, so a second tap can land on Yes: it must do nothing there. Points from the top of the
+// screen, measured on the drawing of the page (2026-12-27): the amounts' buttons with the list not scrolled (each row, then the
+// button of a typed 25 and of a typed 27), and the two buttons of Are You Sure?, the same one time, typed and monthly.
+struct Screen { let name: String, rows: [ClosedRange<Double>], page: ClosedRange<Double>, back: ClosedRange<Double>, yes: ClosedRange<Double> }
+let screens = [Screen(name: "iPhone", rows: [310...360, 370...420, 514...564, 586...636], page: 62...874, back: 718...768, yes: 778...828),
+               Screen(name: "the closed Duo", rows: [256...306, 316...366, 460...510, 532...582], page: 8...678, back: 538...588, yes: 598...648),
+               Screen(name: "iPad mini", rows: [442...492, 502...552, 646...696, 698...748], page: 216...916, back: 794...844, yes: 854...904)]
+for s in screens {
+    check("\(s.name): no amount's button is where Yes comes up, with the list not scrolled", !s.rows.contains { $0.overlaps(s.yes) })
+}
+// Scrolled, a button can be anywhere: every point of the page, every hundredth of a second of the wait.
+var seconds = 0, onYes = 0, said = 0, stuck = 0
+for s in screens {
+    for y in stride(from: s.page.lowerBound, through: s.page.upperBound, by: 1) {
+        for hundredth in 0..<70 {
+            var f = TipFlow(); f.choose(ten); seconds += 1
+            if s.yes.contains(y) {
+                onYes += 1
+                if f.yes(after: Double(hundredth) / 100) != nil || f.step != .sure(ten) { said += 1 }
+            } else if s.back.contains(y) {
+                f.goBack()
+                if f.step != .amounts(cancelled: false) { stuck += 1 }
             }
-            if yes.overlaps(tapped) { under += 1 }
-            if back.contains(finger) { covered += 1 }
         }
     }
 }
-check("\(places) places of the last button: Yes is under none of them (\(under)), and Go Back is right there wherever the words leave room (\(beside))",
-      under == 0 && beside == 0 && covered > places / 4 && kinds.count == 3)
-check("nothing tapped (Return): Go Back over Yes", SurePlace.place(tapped: nil, wordsEnd: 200, bottom: 762...812) == .overYes)
-check("the closed Duo, a button low on the page: Go Back takes it, not Yes", SurePlace.place(tapped: 570...620, wordsEnd: 240, bottom: 560...610) == .underYes(gap: 10)
-      && SurePlace.place(tapped: 530...580, wordsEnd: 240, bottom: 560...610) == .underYes(gap: 38))
+check("\(seconds) second taps within 0.7 s: \(onYes) land on Yes and none says it (\(said)); Go Back answers each (\(stuck))", onYes > 10_000 && said == 0 && stuck == 0)
+check("the wait: twice a double tap (0.35 s), and short enough for a yes that is meant", TipFlow.yesWaits >= 0.7 && TipFlow.yesWaits <= 1)
 
 // MARK: - The words
 
@@ -314,11 +312,20 @@ check("Apple's answers", ends.allSatisfy(release.contains) && release.filter { $
       && release.filter { $0 == "return .tipped" }.count == 1)
 check("the page buys only with the flow's yes", page.contains("guard let confirmed = flow.yes(after: waited) else { return }")
       && page.contains("Task { flow.ended(await store.buy(confirmed, with: purchase)) }") && page.filter { $0.contains("store.buy(") }.count == 1)
-check("every price button goes to Are You Sure?", page.contains("flow.choose(offer)") && page.contains("TipButton(title: title(offer), tappedAt: { choose(offer, $0) })"))
-check("Go Back where that button was, as SurePlace says", page.contains("tapped = button.map(Self.span)")
-      && page.contains("SurePlace.place(tapped: tapped, wordsEnd: Double(page.frame(in: .global).minY) + wordsHeight, bottom: $0)")
-      && page.contains("if case .there(let gap)? = place { goBack.padding(.top, gap) }") && page.contains("if place == .overYes { goBack.padding(.bottom, 10) }")
-      && page.contains("Group { if under != nil { goBack } else { yesButton(offer) } }") && page.contains("if let under { yesButton(offer).padding(.bottom, under) }") && page.contains(".ignoresSafeArea(.keyboard)"))
+check("every price button goes to Are You Sure?", page.contains("flow.choose(offer)") && page.contains("TipButton(title: title(offer)) { choose(offer) }"))
+// One layout, whichever way someone came: the whole of the page as text, with no `if` in it.
+let laid = page.firstIndex(of: "private func sure(_ offer: TipOffer) -> some View {").map { Array(page[$0...].prefix { $0 != "private func sureWords(_ offer: TipOffer) -> some View {" }) } ?? []
+check("Are You Sure?: one layout for every tip, Go Back right over Yes at the bottom, only the words scrolling", laid == [
+    "private func sure(_ offer: TipOffer) -> some View {", "VStack(spacing: 0) {",
+    "ScrollView {", "sureWords(offer)", ".padding(.horizontal, 24)", ".frame(maxWidth: 520)", ".frame(maxWidth: .infinity)", "}", ".scrollBounceBehavior(.basedOnSize)",
+    "VStack(spacing: 10) {", "goBack", "yesButton(offer)", "}", ".padding(.horizontal, 24)", ".padding(.vertical, 12)", ".frame(maxWidth: 520)", ".frame(maxWidth: .infinity)",
+    ".background(Palette.bar)", "}", ".onAppear { sureSince = .now }", ".ignoresSafeArea(.keyboard)", "}"])
+check("both ways to that page draw it", page.contains("case .sure(let offer): sure(offer)") && page.contains("case .buying(let offer): sure(offer)")
+      && page.filter { $0 == "goBack" }.count == 1 && page.filter { $0.contains("yesButton(") }.count == 2)
+check("Yes waits from when the page is up, not only from the tap", page.filter { $0.contains("sureSince = .now") }.count == 2
+      && page.contains("let waited = sureSince.duration(to: .now) / .seconds(1)"))
+check("Go Back answers at once", page.contains("TipButton(title: TipJar.Copy.goBack) { flow.goBack() }") && page.contains("Button(action: action) {")
+      && page.filter { $0.contains(".disabled(") } == [".disabled(isBuying)", ".disabled(restoring)", ".disabled(busy)"])
 check("no Done beside Are You Sure?, where it could read as a yes", page.contains("if !isAsking {"))
 check("no key says yes", !page.contains { $0.contains("keyboardShortcut") || $0.contains("defaultAction") })
 check("the sheet can't be swiped away during a purchase", page.contains(".interactiveDismissDisabled(isBuying)"))
