@@ -54,5 +54,6 @@ it is read once and deleted, and the count must last the hour. A person's openin
 - The three in an hour count from the disk, so after three reopenings Sill also stays closed (or stuck) for a new fault until the first is an hour old.
 - A crash can't let go of the keys a device held or put back the windows Sill had sized, as before.
 
-**Verified:** see the pull request. **Not verified:** a real crash of the real Sill.app (no agent crashes or starts it): macOS's report and window, the
+**Verified:** `crash-reopen` 4,164 checks and its 87 mutants, `main-watch` 337 and its 129, the checks around them, the release build (the pull request has the
+list). **Not verified:** a real crash of the real Sill.app (no agent crashes or starts it): macOS's report and window, the
 time until Sill is back, a device that connects again. Noah's trial.
