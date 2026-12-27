@@ -45,4 +45,5 @@ menu with Mute and Send Audio) and the switch Sound Key want a case of their own
 **Found.** With no Mic or Camera on the strip, Aa stands near its end, and a ruler under the finger had 21 pt a step: it now begins left of the finger there (and, on the taller strip, a little right of it at 1.5×, for the same reason on the other side). Hide Aa When
 It Can’t Be Used is off by default, so on the Desktop Aa dims on the strip as it does in the bar.
 
-Check: `crease-strip` with its mutants. `WindowLights` and `WindowSpoken` came out of the thumbnails' code, which both now use. Photos: `Scripts/harness-photos/crease-strip-duo.cases`.
+Check: `crease-strip` (400,986 cases) with its mutants (58). Its 19 photos on the agents' Duo (iOS 27.1, at 4d7780651) were looked at: the pane ends in one place under a full, a wide and a tall picture;
+iOS hangs Menus from the strip down over the keys, its top edge over the lowest 13 pt of the strip. `WindowLights` and `WindowSpoken` came out of the thumbnails' code, which both now use. Photos: `Scripts/harness-photos/crease-strip-duo.cases`.
