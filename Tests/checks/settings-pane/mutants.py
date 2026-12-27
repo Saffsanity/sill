@@ -13,18 +13,17 @@ MUTANTS = {
     "M1 margins of 8": ("static let margin: CGFloat = 16", "static let margin: CGFloat = 8"),
     "M3 a book page's column from 280": ("static let minColumn: CGFloat = 300", "static let minColumn: CGFloat = 280"),
     "M6 one column at the full width": ("let column = min(SettingsPane.maxColumn, max(0, W - 2 * m))", "let column = max(0, W - 2 * m)"),
-    "M7 pages of 150": ("static let minPage: CGFloat = 200", "static let minPage: CGFloat = 150"),
-    # The laptop pose.
-    "M8 the laptop pose ignored": ("if let across = fold.horizontalBand, across.minY >= SettingsPane.minPage,",
-                                   "if let across = fold.horizontalBand, across.minY >= SettingsPane.minPage, false,"),
-    "M9 the lower page's least without the home indicator": ("H - across.maxY - max(0, bottomInset) >= SettingsPane.minPage {",
-                                                             "H - across.maxY >= SettingsPane.minPage {"),
-    "M10 the upper page onto the fold": ("mac = CGRect(x: centred, y: 0, width: column, height: across.minY)",
-                                         "mac = CGRect(x: centred, y: 0, width: column, height: across.maxY)"),
-    "M11 the lower page from the fold's top": ("device = CGRect(x: centred, y: across.maxY, width: column, height: max(0, H - across.maxY))",
-                                               "device = CGRect(x: centred, y: across.minY, width: column, height: max(0, H - across.minY))"),
+    # The laptop pose: one list over the whole screen, across the fold (Noah, 2026-12-25: "just one list that scrolls the
+    # entire screen"): a list each side of the fold, either half alone, or the fold kept to must fail the check.
+    "M57 the laptop pose in two lists again, one each side of the fold": (
+        "macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: H)\n            deviceScroll = macScroll",
+        "let across = fold.horizontalBand\n            macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: across?.minY ?? H)\n"
+        "            deviceScroll = across.map { CGRect(x: -L, y: $0.maxY, width: W + L + T, height: max(0, H - $0.maxY)) } ?? macScroll"),
+    "M58 the laptop pose's list ends at the fold": ("macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: H)",
+                                                    "macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: fold.horizontalBand?.minY ?? H)"),
+    "M59 the laptop pose's fold kept to": ("            band = nil\n", "            band = fold.horizontalBand\n"),
     # The book pose.
-    "M12 the book pose ignored": ("if let down = fold.verticalBand {", "if let down = fold.verticalBand, false {"),
+    "M12 the book pose's fold ignored": ("let b = kept ?? CGRect(", "let b = CGRect("),
     "M13 the fold not mirrored right to left": ("rightToLeft ? CGRect(x: width - r.maxX, y: r.minY, width: r.width, height: r.height) : r",
                                                 "r"),
     "M14 the leading column against the fold": ("mac = CGRect(x: (leadingPage - first) / 2, y: 0, width: first, height: H)",
@@ -33,15 +32,26 @@ MUTANTS = {
                                                      "device = CGRect(x: b.maxX, y: 0, width: second, height: H)"),
     "M16 the pages' columns without their margins": ("let first = min(SettingsPane.maxColumn, leadingPage - 2 * m)",
                                                      "let first = min(SettingsPane.maxColumn, leadingPage)"),
-    "M17 narrow pages kept to": ("if first >= SettingsPane.minColumn, second >= SettingsPane.minColumn {", "if first > 0, second > 0 {"),
-    "M18 the trailing page as wide as the leading": ("let leadingPage = b.minX, trailingPage = W - b.maxX", "let leadingPage = b.minX, trailingPage = b.minX"),
+    "M17 narrow pages kept to": (" && $0.minX - 2 * m >= SettingsPane.minColumn ? $0 : nil }", " ? $0 : nil }"),
+    "M18 a fold off the middle kept to": ("abs($0.midX - W / 2) <= 0.5 && ", ""),
+    # Two pages side by side (Noah, 2026-12-25: "2 pages only when the screen is wider than tall and at least 800 by 560 points").
+    "N1 two pages from 700 pt across": ("static let twoFrom = CGSize(width: 800, height: 560)", "static let twoFrom = CGSize(width: 700, height: 560)"),
+    "N2 two pages on an iPhone on its side": ("static let twoFrom = CGSize(width: 800, height: 560)", "static let twoFrom = CGSize(width: 800, height: 390)"),
+    "N3 two pages upright": ("area.width > area.height && area.width", "area.width"),
+    "N4 from more than 800 by 560": ("area.width >= twoFrom.width && area.height >= twoFrom.height", "area.width > twoFrom.width && area.height > twoFrom.height"),
+    "N5 the status bar's room not counted": ("height: H + max(0, topInset))) {", "height: H)) {"),
+    "N6 the room beside the screen not counted": ("CGSize(width: W + L + T, height: H + max", "CGSize(width: W, height: H + max"),
+    "N7 a gap between two halves": ("CGRect(x: W / 2, y: 0, width: 0, height: H)", "CGRect(x: W / 2 - 20, y: 0, width: 40, height: H)"),
+    "N8 a fold said where there is none": ("band = kept\n", "band = b\n"),
+    "N9 the pages moving on by the leading page's width, short of the fold": ("var turn: CGFloat { device.minX - mac.minX }", "var turn: CGFloat { mac.width + 2 * mac.minX }"),
+    "N10 the page gone back over the list left in view": ("CGFloat(place) * turn : page(deviceScroll)", "CGFloat(place) * turn / 2 : page(deviceScroll)"),
+    "N11 a page standing from the stream screen's edge, not the pane's": ("return from - span.x", "return from"),
     # One column wherever no fold is kept to (Noah, 2026-11-23: "Settings should not be 2 columns, please make
     # it 1 column"): two columns brought back without a fold must fail the check.
     "M21 one column at the leading edge": ("mac = CGRect(x: centred, y: 0, width: column, height: H)\n            device = mac",
                                            "mac = CGRect(x: m, y: 0, width: column, height: H)\n            device = mac"),
     "M35 two columns again on a screen held sideways": ("arrangement = .oneColumn", "arrangement = W > H ? .twoColumns : .oneColumn"),
-    "M36 a fold made up down the middle of every screen": ("if let down = fold.verticalBand {",
-                                                          "if let down = fold.verticalBand ?? Optional(CGRect(x: W / 2 - 10, y: 0, width: 20, height: H)) {"),
+    "M36 two pages on every screen": ("if SettingsPane.sideBySide(", "if W > 0 || SettingsPane.sideBySide("),
     # Each scroll view across its page, the whole screen in one column, out to the screen's edges through the safe area
     # beside it (Noah, 2026-11-23: "on iPad in landscape, you have to touch the middle 3rd of the display to scroll
     # instead of anywhere on the screen"): a scroll view narrowed back to its column, short of the screen's edge, or on
@@ -55,12 +65,6 @@ MUTANTS = {
         ("deviceScroll = CGRect(x: b.maxX, y: 0, width: trailingPage + T, height: H)", "deviceScroll = device"),
     "M41 the book pose's leading scroll view across the fold's band": ("macScroll = CGRect(x: -L, y: 0, width: leadingPage + L, height: H)",
                                                                        "macScroll = CGRect(x: -L, y: 0, width: b.maxX + L, height: H)"),
-    "M42 the laptop pose's upper scroll view narrowed to its column":
-        ("macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: across.minY)", "macScroll = mac"),
-    "M43 the laptop pose's lower scroll view narrowed to its column":
-        ("deviceScroll = CGRect(x: -L, y: across.maxY, width: W + L + T, height: max(0, H - across.maxY))", "deviceScroll = device"),
-    "M44 the laptop pose's upper scroll view onto the fold": ("macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: across.minY)",
-                                                              "macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: across.maxY)"),
     "M45 one column's scroll view short of the safe area beside the screen":
         ("macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: H)", "macScroll = CGRect(x: 0, y: 0, width: W, height: H)"),
     "M46 the leading and trailing strips swapped": ("let L = max(0, leadingInset), T = max(0, trailingInset)",
@@ -85,10 +89,8 @@ MUTANTS = {
                                                    "arrangement == .twoColumns ? mac.width : nil"),
     # The bottom.
     "M26 the home indicator forgotten": ("self.bottom = max(0, bottomInset)", "self.bottom = 0"),
-    "M32 Disconnect in the home indicator's room": ("arrangement == .twoPages ? SettingsPane.foldGap : max(bottom, SettingsPane.footGap)",
-                                                     "arrangement == .twoPages ? SettingsPane.foldGap : SettingsPane.footGap"),
-    "M33 the laptop page's Disconnect as at the screen's foot": ("arrangement == .twoPages ? SettingsPane.foldGap : max(bottom, SettingsPane.footGap)",
-                                                                 "max(bottom, SettingsPane.footGap)"),
+    "M32 Disconnect in the home indicator's room": ("var footBottom: CGFloat { max(bottom, SettingsPane.footGap) }",
+                                                     "var footBottom: CGFloat { SettingsPane.footGap }"),
     "M34 Disconnect at the very foot without a home indicator": ("static let footGap: CGFloat = 16", "static let footGap: CGFloat = 0"),
     # iOS's own scroll edge effect off every edge of both scroll views, on every screen (2026-11-24: left on, it blurred
     # all but the last rows of the 13-inch iPad's sideways harness photos): left on, or off only where the photo showed
@@ -105,6 +107,17 @@ MUTANTS = {
         "var systemEdgeEffectHidden: SettingsPane.Edges { arrangement == .oneColumn ? .all : [] }"),
     "M53 every edge without the sides": ("static let all: Edges = [.top, .leading, .bottom, .trailing]",
                                          "static let all: Edges = [.top, .bottom]"),
+    # The card a tapped badge opens.
+    "M54 a card on the other page of the fold": ("let page = there ? lower : page(macScroll), column = there ? device : mac",
+                                                 "let page = page(macScroll), column = mac"),
+    "M55 a card past the column's end": ("let x = min(max(badge.minX - 12, column.minX), column.maxX - room.width)", "let x = max(badge.minX - 12, column.minX)"),
+    "M56 a card before the column's start": ("let x = min(max(badge.minX - 12, column.minX), column.maxX - room.width)", "let x = min(badge.minX - 12, column.maxX - room.width)"),
+    "M57 a card always under its badge": ("y: under + tall <= end ? under : over >= top ? over : end - tall", "y: under"),
+    "M58 a card over the page's top": ("under : over >= top ? over : end - tall", "under : over"),
+    "M59 a card taller than its page": ("let tall = min(height(room), room.height)", "let tall = height(room)"),
+    "M60 a card on the home indicator": ("? SettingsPane.noteGap : max(bottom, SettingsPane.noteGap)))", "? SettingsPane.noteGap : SettingsPane.noteGap))"),
+    "M61 a card wider than its column": ("width: min(SettingsPane.noteWidest, column.width)", "width: SettingsPane.noteWidest"),
+    "M62 a card never over its badge": ("under : over >= top ? over : end - tall", "under : end - tall"),
     # Closing.
     "M27 the overlay puts the keyboard back":("var backToStream: Bool { self == .done || self == .harness }",
                                                "var backToStream: Bool { self == .done || self == .harness || self == .overlay }"),
@@ -114,6 +127,18 @@ MUTANTS = {
                               "var waitsForClose: Bool { self == .tour || self == .fullScreen || self == .overlay }"),
     "M31 a slower close": ("static let closeSeconds: Double = 0.25", "static let closeSeconds: Double = 0.4"),
     "M32 its top left at the screen's foot": ("{ max(0, height) + max(0, topInset) }", "{ max(0, height) }"),
+    "M33 the card over the fold": ("            if band != nil { return .page }\n", ""),
+    "M33a the card on one of two pages without a fold": ("            if band != nil { return .page }\n", "            if arrangement != .oneColumn { return .page }\n"),
+    "M33b the card over the laptop pose's fold": ("belowFold(fold) == nil ? cardPlace : .page", "cardPlace"),
+    "M33c the card's page from the screen's top": ("return CGRect(x: 0, y: across.maxY, width: size.width", "return CGRect(x: 0, y: 0, width: size.width"),
+    "M33d a page below a fold by the screen's foot": ("size.height - across.maxY - bottom >= SettingsPane.minCardPage", "true"),
+    "M33e a page below a fold by the screen's top": ("across.minY >= SettingsPane.minCardPage", "true"),
+    "M34 the card in the middle of a low screen": ("size.width >= SettingsPane.cardCentres && size.height >= SettingsPane.cardCentres", "size.width >= SettingsPane.cardCentres"),
+    "M35 the card in the middle of a narrow screen": ("size.width >= SettingsPane.cardCentres && size.height >= SettingsPane.cardCentres", "size.height >= SettingsPane.cardCentres"),
+    "M36 a card as wide as the screen": ("min(SettingsPane.maxCard, cardPlace == .page", "max(0, cardPlace == .page"),
+    "M37 a page's card as wide as the screen": ("cardPlace == .page ? device.width :", "false ? device.width :"),
+    "M38 thrown and not closed": ("drawn > 0 && (drawn > 90 || heading > 220)", "drawn > 90"),
+    "M39 closed by a finger drawing up": ("drawn > 0 && (drawn > 90 || heading > 220)", "drawn > 90 || heading > 220"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():
