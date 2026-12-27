@@ -643,6 +643,17 @@ extension DuoPosture {
         return BarRoom(buttonWidth: max(0, (width - (n - 1) * close) / n), gap: close, strip: nil)
     }
 
+    /// The same for a bar without Aa (AaButton) and nothing in its place: its other buttons stay as they stand beside Aa, their
+    /// size and gaps the same, so none of them moves as it goes and comes (in an iPad's window 560 pt
+    /// wide they grew 8 pt and Keyboard moved 32), and the thumbnails take its room. In a row with no thumbnails even then, the buttons share it. `buttons`: without Aa.
+    static func barRoom(withoutAa buttons: Int, width: CGFloat, buttonWidth: CGFloat, gap: CGFloat, thumbWidth: CGFloat) -> BarRoom {
+        let beside = barRoom(width: width, buttons: buttons + 1, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+        guard let strip = beside.strip else {
+            return barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+        }
+        return BarRoom(buttonWidth: beside.buttonWidth, gap: beside.gap, strip: strip + beside.buttonWidth + beside.gap)
+    }
+
     /// The landscape bar's buttons besides Menus and Spotlight: Apps, Aa, Keyboard, Desktop and Settings.
     static let barButtons = 5
 

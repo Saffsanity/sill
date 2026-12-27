@@ -290,7 +290,7 @@ struct HostSettingsPanel: View {
     /// Around the Camera (CameraCorner): the style around the Duo's cover camera or an iPhone's Dynamic Island, this device's own, never sent.
     @AppStorage(CameraCorner.key) private var cameraCornerRaw = CameraCorner.defaultStyle.rawValue
     @AppStorage(CoverTurning.key) private var hingeDownOnly = CoverTurning.defaultOn
-    /// Hide Aa When It Can’t Be Used (AaButton): off unless turned on, this device's own, never sent.
+    /// Hide Aa When It Can’t Be Used (AaButton): on unless turned off, this device's own, never sent.
     @AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn
     /// Right to left (Arabic, Hebrew): the Mac's part is still on the leading side, and a fold's pages swap.
     @Environment(\.layoutDirection) private var layoutDirection
