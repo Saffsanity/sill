@@ -32,8 +32,10 @@ enum EmptyMenuBar {
 
     private static func look(on display: CGRect, notch: CGRect?, front: pid_t) -> NativeTouchTitleBar.Spot {
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        var bar: CGRect?, menuOpen = false
+        var bar: CGRect?, menuOpen = false, windows: [(pid: pid_t, frame: CGRect)] = []
         for info in list {
+            if let pid = info[kCGWindowOwnerPID as String] as? pid_t, let b = info[kCGWindowBounds as String] as? NSDictionary,
+               let r = CGRect(dictionaryRepresentation: b as CFDictionary) { windows.append((pid, r)) }
             let layer = info[kCGWindowLayer as String] as? Int
             if layer == Int(CGWindowLevelForKey(.popUpMenuWindow)) { menuOpen = true }
             guard layer == Int(CGWindowLevelForKey(.mainMenuWindow)), let b = info[kCGWindowBounds as String] as? NSDictionary,
@@ -44,13 +46,12 @@ enum EmptyMenuBar {
         let menus = bar == nil || menuOpen ? [] : self.menus(of: front)
         let spot = NativeTouchTitleBar.spot(bar: bar, menus: menus, notch: notch, menuOpen: menuOpen)
         guard case .at(let p) = spot else { return spot }
-        for probe in NativeTouchTitleBar.probes(p) where !isBar(probe) { return .none("something else is in the menu bar beside the menus") }
+        for probe in NativeTouchTitleBar.probes(p) where !(OwnApp.asksWhatLies(at: probe, windows: windows) && isBar(probe)) { return .none("something else is in the menu bar beside the menus") }
         return spot
     }
 
     private static func menus(of pid: pid_t) -> [CGRect] {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, timeout)
+        guard let app = AppElement.of(pid, timeout: timeout) else { return [] }     // Sill's own menus are never asked for: no place is sure then
         guard let its = value(app, kAXMenuBarAttribute), CFGetTypeID(its) == AXUIElementGetTypeID() else { return [] }
         let bar = its as! AXUIElement
         AXUIElementSetMessagingTimeout(bar, timeout)

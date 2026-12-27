@@ -142,8 +142,8 @@ final class TextFocusWatcher {
         case .app(let pid): app = pid
         case .no(let why): took(TextFocusLook(notAsked: why), app: nil, of: click, at: now); return
         }
-        let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, terminal: isTerminal(app),
-                                      secureInput: IsSecureEventInputEnabled(), click: click)
+        let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, ownKey: NSApp?.keyWindow != nil,
+                                      terminal: isTerminal(app), secureInput: IsSecureEventInputEnabled(), click: click)
         looking = true
         let epoch = epoch
         reader.queue.async { [weak self, reader] in
