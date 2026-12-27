@@ -83,8 +83,7 @@ line at 640 points and two at 560 and less at the ordinary size. At 264 points t
 no layout here is known to be that narrow).
 
 The tap: `settings-pane` 498 cases, `pointer-presence` 478, `settings-menus` 443 and the ten checks that read the changed files pass; drawn off
-screen for both badges on an iPhone's width and a low wide screen, ordinary and larger text, both ways round. Its photos are queued.
+screen for both badges on an iPhone's width and a low wide screen, ordinary and larger text, both ways round. All mutants of the first three are caught (60, 112, 106). Its photos are queued.
 
-Queued for a quiet Mac: the checks `pointer-presence` and `settings-menus` after this change, the mutants (nineteen new, nine of them for this badge), the Mac's
-release build, photos of each choice on the Duo (closed, open), an iPhone and an iPad mini. The first badge's photos were taken (Duo, iPhone). Not tried on a real
+Queued for a quiet Mac: the mutants of `permission-rows`, the Mac's release build, photos of each choice on the Duo (closed, open), an iPhone and an iPad mini. The first badge's photos were taken (Duo, iPhone). Not tried on a real
 Mac by this branch: the way out itself, which rests on macOS's log.
