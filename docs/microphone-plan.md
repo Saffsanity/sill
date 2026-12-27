@@ -797,6 +797,14 @@ silence until the microphone was turned off and on. Now it is tried again after 
 as long as a device records (`MicrophoneFeedPolicy.StartAgain`); each failure is its line in the log. What is said on the
 way is lost, as before; from the start on the playout begins on the new timeline.
 
+## 18. An iPad that said it had no microphone (2026-12-25)
+
+An iPad mini's voice engine started, stopped itself as the sound's configuration changed, and the one made in its place in that
+moment did not start; the first failure was the last, so each start ended within a second as "This iPad has no microphone to use right
+now." The engine is now started again where it is, then as a new one, with waits of 0.1 to 1.6 s (`DeviceMicrophone.Restarts`), a start
+without sound counts as failed, and the Mac's log has the device's line of each start (`DeviceMicrophone.Report`). Evidence, reasons and
+what is not known yet: docs/steps/2026-12-25-ipad-microphone.md.
+
 ## Progress
 
 **The first part (branch `microphone`, pull request #415, 2026-11-19): everything that needs nothing installed.**
