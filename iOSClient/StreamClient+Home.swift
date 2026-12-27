@@ -52,6 +52,15 @@ enum DeviceTLS {
         let params = RemoteTLS.parameters(tls: options(identity: identity, alpn: alpn, pin: pin, queue: queue, onPinRefused: onPinRefused),
                                           tcp: tcp, peerToPeer: peerToPeer)
         if ipv6Only, let ip = params.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options { ip.version = .v6 }
+        return observe(params, route: "home")
+    }
+
+    /// The observer below TLS (TLSGroupObserver; docs/post-quantum-plan.md, step 1): one line in this
+    /// device's log per connection saying which key-exchange group its TLS and the Mac's agreed on,
+    /// what this device offered, and the hellos' sizes. It reads the two hellos in plain and steps
+    /// aside; it never refuses a connection. `route`: "home" or "remote", the line's first word.
+    static func observe(_ params: NWParameters, route: String) -> NWParameters {
+        TLSGroupObserver.add(to: params) { o, _ in print("\(route): \(TLSHello.logLine(o))") }
         return params
     }
 
