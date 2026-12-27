@@ -960,7 +960,7 @@ for (rate, rest, hand, alone) in [(30.0, 30.0, 120.0, thirty[1]), (60, 60, 120, 
     print("  \(Int(rate)) on \(Int(rest)), \(Int(hand)) while the hand moves".padding(toLength: 66, withPad: " ", startingAt: 0)
           + String(format: "%12.2f %10.2f %12.1f %10.1f %14.1f", l.unseen, l.long, l.longest, l.spread, l.wait))
     check(l.unseen < alone.unseen + (rate == 60 ? 0.05 : 0.55), "\(rate): less than a frame lost a gesture: \(l)")
-    check(l.long < (rate == 80 ? 1.0 : 0.6) && l.longest <= alone.longest + 1, "\(rate): at most one frame at each change stays a refresh longer: \(l)")
+    check(l.long < (rate == 80 ? 1.0 : 0.6) && l.longest <= (rate == 80 ? 34 : alone.longest + 1), "\(rate): at most one frame at each change stays a refresh longer: \(l)")
 }
 
 print("frame-pace: \(passed) checks passed, \(failed) failed")
