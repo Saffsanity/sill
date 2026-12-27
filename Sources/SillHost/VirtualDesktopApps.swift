@@ -265,6 +265,11 @@ enum VirtualDesktopApps {
         "Virtual Desktop: it went before \(app)'s window came; that window stays where macOS puts it."
     }
 
+    /// "Virtual Desktop: no device looks at it any more; Pages's window stays where macOS put it."
+    static func lookedAwayLine(app: String) -> String {
+        "Virtual Desktop: no device looks at it any more; \(app)'s window stays where macOS put it."
+    }
+
     /// "Virtual Desktop: 1 window opened on it from a device went back where it was."; nil for none.
     static func homeLine(_ n: Int) -> String? {
         guard n > 0 else { return nil }

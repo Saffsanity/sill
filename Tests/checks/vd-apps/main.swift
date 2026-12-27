@@ -248,6 +248,8 @@ check(VA.pickedLine(app: "Numbers", why: .fullScreen) == "Virtual Desktop: Numbe
 check(VA.expiredLine(app: "Pages", seconds: 30) == "Virtual Desktop: Pages showed no window within 30 s; one it opens later stays where macOS puts it.",
       "the wait's line")
 check(VA.goneBeforeLine(app: "Pages") == "Virtual Desktop: it went before Pages's window came; that window stays where macOS puts it.", "gone before its window")
+check(VA.lookedAwayLine(app: "Pages") == "Virtual Desktop: no device looks at it any more; Pages's window stays where macOS put it.",
+      "the devices look elsewhere as its window comes, at none of the Desktop's stops")
 
 // MARK: TEST ONLY: a test host's said apps (SILL_TEST_VD_APPS)
 

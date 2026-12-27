@@ -22,6 +22,7 @@ enum HostArgument: String, ArgumentName {
     case noFillPicture = "--no-fill-picture"
     case noHeadlessDisplay = "--no-headless-display"
     case virtualDesktop = "--virtual-desktop"
+    case virtualDesktopOnlyWhileShown = "--virtual-desktop-only-while-shown"
     case virtualDesktopWait = "--virtual-desktop-wait"
     case noVirtualDesktopApps = "--no-virtual-desktop-apps"
     case hdr = "--hdr"
@@ -64,7 +65,7 @@ enum HostArgument: String, ArgumentName {
     var value: ArgumentValue {
         switch self {
         case .synthetic, .internet, .pairing, .directWireless, .audio, .noClipboard, .noClipboardImages, .noFiles, .letDevicesUnlock,
-             .offConsoleView, .virtualDisplay, .noFillPicture, .noHeadlessDisplay, .noVirtualDesktopApps, .printReachability, .printCable,
+             .offConsoleView, .virtualDisplay, .noFillPicture, .noHeadlessDisplay, .noVirtualDesktopApps, .virtualDesktopOnlyWhileShown, .printReachability, .printCable,
              .printWindows, .encoderSelfTest, .penSelfTest, .virtualDisplaySelfTest:
             return .none
         case .remote:
@@ -73,7 +74,7 @@ enum HostArgument: String, ArgumentName {
         case .name: return .required("NAME") { _ in nil }
         case .virtualDesktop: return .optional("device|main|WxH@S[:HZ]") { VirtualDesktopBudget.flagRefusal($0) }
         case .virtualDesktopWait:
-            return .oneOf(HostConfig.VirtualDesktopWait.allCases.map { String($0.rawValue) }, "seconds the Virtual Desktop stays once no device shows it")
+            return .oneOf(HostConfig.VirtualDesktopWait.allCases.map { String($0.rawValue) }, "seconds the Virtual Desktop stays once its devices are gone")
         case .hdr: return .required("sdr|hdr") { HDRChoice.typed($0) != nil ? nil : HDRWords.typed }
         case .lockAfterSession:
             return .optional("away,nosleep,afterunlock") {
@@ -120,7 +121,8 @@ enum HostArgument: String, ArgumentName {
         case .noFillPicture: "leave black bars beside a window that won't fit the device's picture"
         case .noHeadlessDisplay: "with --virtual-display: make no display when this Mac has no working screen"
         case .virtualDesktop: "a desktop of Sill's own, at the device's size and rate or this one's"
-        case .virtualDesktopWait: "seconds it stays once no device shows it (5)"
+        case .virtualDesktopOnlyWhileShown: "it goes once no device shows it, though a device stays connected"
+        case .virtualDesktopWait: "seconds it stays once its devices are gone (5)"
         case .noVirtualDesktopApps: "an app picked on a device doesn't open on the Virtual Desktop"
         case .hdr: "the Virtual Desktop's color (sdr)"
         case .lockAfterSession: "with --synthetic only: say when this Mac would lock, and lock nothing"
