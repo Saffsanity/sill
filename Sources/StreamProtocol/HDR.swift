@@ -160,8 +160,8 @@ public enum HDRWords {
     /// The codec as Stats for Nerds names it: "HEVC", or "HEVC 10-bit, HDR".
     public static func codec(_ c: HDRChoice) -> String { c.isOn ? "HEVC 10-bit, HDR" : "HEVC" }
 
-    /// How bright the device's screen goes while HDR shows: "Screen up to 2.4× white now, 8× at most".
-    public static func room(now: Double, most: Double) -> String { "Screen up to \(times(now))× white now, \(times(most))× at most" }
+    /// How bright the device's screen goes while HDR shows: "This iPhone’s screen up to 2.4× white now, 8× at most".
+    public static func room(now: Double, most: Double, device: String) -> String { "This \(device)’s screen up to \(times(now))× white now, \(times(most))× at most" }
     /// One decimal, none for a whole number; a point, as Stats for Nerds' other numbers.
     private static func times(_ v: Double) -> String {
         guard v.isFinite else { return "?" }
