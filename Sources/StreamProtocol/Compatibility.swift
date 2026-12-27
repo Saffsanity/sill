@@ -147,7 +147,9 @@ public struct Hello: Codable, Sendable, Equatable {
     /// 1 from a device whose Start on the Virtual Desktop is on as it connects (`DesktopDisplays.startGeneration`): a host
     /// that says `desktopStart` too starts it there when nothing streams yet (DesktopDisplays.startsOnVirtual). Left out with
     /// the switch off, on a connection a running session moves to, and by every device before; a host before it skips the
-    /// key and starts the device on the main display. Set after the initializer, as `desktopPick`.
+    /// key and starts the device on the main display. 2 (`DesktopDisplays.startOutright`) from a quick launch that asks for
+    /// the Virtual Desktop: there whatever stop was shown last; a host before it takes it as 1. Set after the initializer,
+    /// as `desktopPick`.
     public var desktopStart: Int?
     /// 1 from a device that takes the Sill Folder's messages (SyncPolicy.generation; docs/files-sync-plan.md §5): a
     /// host answers its `syncList` with a plan, asks it to list again, and offers it the folder's files. Nil from every
