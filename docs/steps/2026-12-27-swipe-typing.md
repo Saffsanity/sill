@@ -55,3 +55,13 @@ those do. While the Mac's input method is Japanese, Chinese or Korean a swipe ty
 
 **Verified.** `swipe-typing` (12,044) and the 21 other checks that read the changed files (`laptop-keys`, `laptop-keyboard`, `text-field-keyboard`, `text-focus`, `settings-menus`, `protocol`, …); nine app files type-checked, Debug and Release. **Not verified**: any real finger, the app
 built whole, photos, iOS's own list (its words and how long the asking takes there: the photo case `words` prints them), the mutants (62 of `swipe-typing`, three of `laptop-keys`, two of `text-focus`). See the pull request for what has run since.
+
+**Main merged in (2026-12-27)**, by way of `laptop-keyboard`, with the Touch Controller's trackpad (#671): no conflict. A mutant of `laptop-keys` that had
+matched nothing since `LaptopKeys` got `.silent` names today's line again. The check `device-words` (#740, in neither main nor this branch yet) will want
+three lines of this branch in its `said.txt`, beside the four in Laptop Keyboard's step file (tabs between the three parts):
+
+```
+iOSClient/SwipeToType.swift	Swipe across the keys to type a whole word, the same way you can on the iOS keyboard. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back.	the iPhone Duo's switch only
+iOSClient/SwipeToType.swift	This iPhone has no English dictionary yet, so there are no words to swipe.	the iPhone Duo's switch only
+iOSClient/SwipeToType.swift	This test build saves the shape of your swipes on this iPhone so they can be measured. Nothing gets sent anywhere.	the iPhone Duo's switch only
+```
