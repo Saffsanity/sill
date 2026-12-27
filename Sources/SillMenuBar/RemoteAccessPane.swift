@@ -288,7 +288,8 @@ struct RemoteAccessPane: View {
     }
 
     /// The field in a box of its own: a form draws one without, and beside its label an empty one read as text nobody can
-    /// change (issue #511). Saved whenever it is left (AddressNameEdit).
+    /// change (issue #511). Saved whenever it is left (AddressNameEdit). Its title and the words under it ask for the
+    /// router's internet address where the router did not say it and none is saved (`nameNeeded`).
     @ViewBuilder private var addressNameRow: some View {
         LabeledContent {
             TextField("Address name", text: Binding(get: { name.shown(saved: addressName) }, set: { name.type($0, saved: addressName) }),
@@ -302,11 +303,14 @@ struct RemoteAccessPane: View {
                 .onChange(of: nameFocused) { _, now in if !now { saveAddressName() } }
                 .onDisappear { saveAddressName() }
         } label: {
-            Text("Address name (optional)")
-            Text("If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port.")
+            Text(AddressNameEdit.title(needed: nameNeeded))
+            Text(AddressNameEdit.help(needed: nameNeeded))
         }
         if let problem = name.problem { Warning(problem) }
     }
+
+    /// The router did not say its internet address and no name is saved: the row asks for the address (AddressNameEdit.needed).
+    private var nameNeeded: Bool { AddressNameEdit.needed(routerSilent: status.router == .noAnswer, saved: addressName) }
 
     /// The field was left: what was typed is saved, or said to be no address.
     private func saveAddressName() {

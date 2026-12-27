@@ -1,0 +1,101 @@
+# A draft pull request is checked only when somebody asks (ci.yml skips its build there). GitHub counts a
+# skipped job as a success, so this says on the commit itself that nothing was checked: the commit status
+# "Check asked for" waits (pending, a yellow dot, never a green tick) until the check is asked for. A check
+# asked for by the label or by hand is missing from the pull request's own list (GitHub lists there only what
+# the pull request started: seen on #756), so the status then waits on until that check ends and has its
+# result, from ci.yml's jobs `asked` and `answered`.
+#
+# To ask: mark the pull request ready for review, put the label run-checks on it, or
+# `gh workflow run ci.yml --ref <branch>` (Actions › CI › Run workflow). Each ask is for the newest commit
+# only: after the next push, ask again (take the label off and put it back). GitHub's "Re-run" on a skipped
+# run does not ask: it runs again as a draft. docs/release-checklist.md, "A draft is checked only when asked".
+#
+# pull_request, never pull_request_target: GitHub refuses to start that one in a public repository unless a
+# setting allows it (since 2026-12-02; this file asked for it until 2026-12-27 and never ran).
+# With pull_request a pull request from a FORK gets a token that only reads, so both jobs skip it: no status,
+# and the label does nothing there. Nor does GitHub start this file while a pull request conflicts with its base.
+#
+# On a branch of this repository the token may write what each job names, so nothing of the pull request's is
+# fetched or run: no checkout, no action, and GitHub's values reach the script as environment variables
+# alone. Tests/checks/repo-rules holds that. (This file itself is the pull request's, merged with its base:
+# whoever can change it there can push to this repository already.) Seconds of a Linux machine, never a Mac.
+name: Draft pull requests
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    # As in ci.yml: what starts no check there needs no word here.
+    paths-ignore: ['**.md', 'docs/**', 'site/**', 'design/screenshots/**', 'LICENSE']
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+# A group for each run, so none waits for or cancels another: in a shared one, a push or another label
+# could drop a waiting ask.
+concurrency:
+  group: draft-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  REPO: ${{ github.repository }}
+  SHA: ${{ github.event.pull_request.head.sha }}
+
+jobs:
+  not-checked:
+    name: Say that this draft is not checked
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.draft
+      && contains(fromJSON('["opened", "synchronize", "reopened"]'), github.event.action)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      # A draft opened with the label on, or closed and opened again, may have been asked for already.
+      - name: The commit status, waiting
+        run: |
+          asked="$(gh api "repos/$REPO/commits/$SHA/status?per_page=100" \
+            --jq '[.statuses[] | select(.context == "Check asked for" and (.description | startswith("NOT CHECKED") | not))] | length')"
+          if [ "$asked" != 0 ]; then echo "This commit's check was asked for already."; exit 0; fi
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state=pending -f context="Check asked for" \
+            -f description="NOT CHECKED: a draft. To ask: mark it ready, or add the label run-checks"
+
+  asked:
+    name: Ask for the check
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.action == 'ready_for_review'
+          || (github.event.action == 'labeled' && github.event.label.name == 'run-checks'
+              && github.event.pull_request.draft))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      statuses: write
+    steps:
+      # Marked ready, ci.yml starts by itself. For the label it is started here, by hand as it were: the one
+      # event GitHub lets this token start a run with. (On one that is not a draft the label does nothing.)
+      - name: Start ci.yml on the branch (the label only)
+        if: github.event.action == 'labeled'
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          gh api --silent "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="refs/heads/$BRANCH"
+
+      - name: The commit status, waiting for the result (the label only)
+        if: github.event.action == 'labeled'
+        run: |
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state=pending -f context="Check asked for" \
+            -f description="Asked for: waiting for a Mac, or running. The result will be here"
+
+      # Marked ready, "Build and check" is in the pull request's own list and shows its own result.
+      - name: The commit status, no longer waiting (marked ready only)
+        if: github.event.action == 'ready_for_review'
+        run: |
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state=success -f context="Check asked for" \
+            -f description="Asked for. The result is that of Build and check, not this line"

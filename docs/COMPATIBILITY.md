@@ -143,7 +143,9 @@ device keeps working with Macs from the first public build on, or each says why
   as the same answer, which changes nothing, and keeps its own 5 s clock; a device of 2 says "still locked" only on
   the host's word. An older
   device never sends 51; an older host never says `unlockTyping`, so no device sends it 51, and one that came anyway
-  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off.
+  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off. A locked list also leaves
+  `unlockTyping` out while no witness of the host's says the screen is locked (`LockPolicy.lockSeen`), and says it again
+  in a new list once one does: every device reads a missing one as no Unlock to offer, so nothing new is on the wire.
 - Kind 56 (DictatedBreaks.swift's `DictatedBreak`, Dictated Line Breaks across a chat box's lines), once
   a public build carries it: a device sends it only to a host whose window list says `dictatedBreaks` 1 or
   more, and a host sends it only in answer to one. `{"ask":n}` follows the kind 8 ⇧Return of a dictated
@@ -182,6 +184,9 @@ device keeps working with Macs from the first public build on, or each says why
   1970},"system":[…]}`, an app without a date left out, `system` (the apps that are part of macOS) with "updated" alone. A word a
   host does not know is answered nothing; a later generation says 2. An older device never asks; it skips `appDates`. The
   favorites themselves, the sort and Show Favorites are the device's own and never sent.
+- Settings' Favorites (2026-12-25, `SettingsFavorites`): which settings a device has in its list is that device's own, one list for
+  every Mac, kept there and never sent, so nothing of it depends on the Mac's version. Its names are for good on the device
+  (`SettingsMenus.Setting`): a later Sill never renames one, and keeps one it does not know.
 - The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
   number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
   rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at
@@ -358,6 +363,18 @@ device keeps working with Macs from the first public build on, or each says why
   device never sends it, and its words may change with any version.
 - `SillProtocol.current` (1) rises only with a change an older peer cannot skip, and the floor
   rises with it.
+- The registry (`Tests/checks/wire-registry/registry.tsv`, 2026-12-26): every kind number, every field of every message, every
+  case of an enum a peer decodes, every generation number and every key the apps keep in UserDefaults has ONE line there, with
+  its owner, the release it first shipped in and what an older peer does with it (`floor`, `skipped`, `gated:` and the field a
+  peer says first, or `answer`). A number or a name is claimed there first, in the pull request that adds it (`claimed`, then
+  `main`), and its check fails the source that has one without its line, a second line for one number or name, a held number
+  made a case, a field retyped or renamed, a required field added to a message that shipped, a case added without its gate,
+  and anything that was on main and is gone: such a line says `never`, and its number or name is not used again. The numbers
+  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 59, 60 and 61); the list in
+  StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
+  with all of it is compiled, not only argued: `Tests/checks/wire-floor` keeps Sill 0.3.0's own readers (`floor.swift`, the
+  tag's types, never edited) and gives them each of that build's messages as this build writes it with every registered
+  field set at once: it must read each exactly as it reads one of its own time, and this build must read 0.3.0's.
 - Decided (Noah, 2026-09-25; the plan's open question 14): home pairing ships before 1.0, so the
   floor is the TLS home door with pairing, and no 1.0 device speaks plain TCP to Sill.app.
   Settled at the merge of main into `home-pairing` (2026-09-27, d11aa60; home pairing landed
