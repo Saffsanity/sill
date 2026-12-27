@@ -452,8 +452,8 @@ final class SetupArt {
     private func mac(ringed: Bool = false, _ screen: () -> Void) {
         let its = SetupDevice.macScreen
         gradient(0, 0, 150, 104, r: 12, Self.metal)
-        gradient(67, 104, 16, 13, Self.metal)
-        gradient(44, 116, 62, 9, r: 4.5, Self.metal)
+        gradient(55, 104, 40, 15, Self.metal)
+        gradient(51, 118, 48, 7, r: 3, Self.metal)
         scaled(its.minX, its.minY, 1, screen)
         if ringed { rect(5, 5, 140, 82, r: 8.5, nil, stroke: tint, width: 2.4) }
     }
@@ -462,15 +462,15 @@ final class SetupArt {
     /// (`comes`: it comes late in the play); the Desktop button lit with `lit`. With `empty` nothing is on its screen: it still looks for a Mac.
     private func device(_ s: SetupDevice.Stand, size: CGSize = CGSize(width: 1, height: 1), lit: Bool = false, comes: Bool = false, empty: Bool = false, picture: () -> Void = {}) {
         typealias Face = SetupDevice.Face
-        let face = s.device.face, w = face.screen.width, h = face.screen.height, b = face.border, thin = 1 / s.scale
-        let edge = Self.white.withAlphaComponent(0.55), shell = Self.hex(0x1F232C), glass = Self.hex(0x07080B)
+        let face = s.device.face, w = face.screen.width, h = face.screen.height, thin = 1 / s.scale
+        let edge = Self.white.withAlphaComponent(0.55)
         func cell(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ corner: CGFloat, _ fill: UIColor) {
             guard face.bent, y > Face.fold else { rect(x, y, width, height, r: corner, fill); return }
             // On a laptop's lower half.
             let p = CGPath(roundedRect: CGRect(x: x, y: y, width: width, height: height), cornerWidth: corner, cornerHeight: corner, transform: nil).bent(face.seen)
             path(mine(p), mine(p).boundingBox, fill: fill)
         }
-        /// Sill on its screen, and its camera.
+        /// Sill on its screen, and what is in the screen.
         func shows() {
             if !empty {
                 let p = face.picture, fit = min(p.width / size.width, p.height / size.height)
@@ -486,33 +486,26 @@ final class SetupArt {
                 }
                 if let pad = face.trackpad { cell(pad.minX, pad.minY, pad.width, pad.height, 24, Self.hex(0x15181E)) }
             }
-            hardware(face, thin: thin, shell: shell, edge: edge)
+            hardware(face, thin: thin)
         }
         scaled(s.origin.x, s.origin.y, s.scale) {
             let all = CGRect(x: 0, y: 0, width: w, height: h)
-            guard let duo = face.duo else {
-                rect(-b - face.sideChin, -b - face.chin, w + 2 * (b + face.sideChin), h + 2 * (b + face.chin), r: face.corner + (face.corner > 10 ? b * 0.9 : 34), shell, stroke: edge, width: 1.3 * thin)
-                rect(0, 0, w, h, r: face.corner, glass)
-                // On its side the picture reaches the screen's own corners.
-                group(0, 0, w, h, clip: face.corner, shows)
-                return
-            }
-            for part in face.body {
+            for part in face.parts {
                 let p = mine(part.path)
                 path(p, p.boundingBox, fill: Self.hex(part.colour), stroke: part.edged ? edge : nil, width: 1.3 * thin)
             }
             for p in face.glass.map(mine) { path(p, p.boundingBox, fill: Self.black) }
-            // No light between the two halves.
+            // No light between a Duo's two halves.
             if face.leaves { rect(Face.fold - 2, 0, 4, h, Self.black) } else if face.bent { rect(0, Face.fold - 2, w, 4, Self.black) }
             if face.leaves {
                 // In a layer of their own, which is flat: what comes after is in front of both.
-                group(0, 0, w, h) { for left in [true, false] { leaf(left, h) { cut(all, to: mine(duo.glassPath), shows) } } }
+                group(0, 0, w, h) { for left in [true, false] { leaf(left, h) { cut(all, to: mine(face.body.glassPath), shows) } } }
             } else if face.bent {
                 let its = CGMutablePath()
                 face.glass.forEach { its.addPath(mine($0)) }
                 cut(all.insetBy(dx: -w * Face.spread, dy: 0), to: its, shows)
             } else {
-                cut(all, to: mine(duo.glassPath), shows)
+                cut(all, to: mine(face.body.glassPath), shows)
             }
             crease(face)
         }
@@ -531,7 +524,7 @@ final class SetupArt {
 
     /// An open Duo's fold: a soft shade on the screen, a line where it is half open.
     private func crease(_ face: SetupDevice.Face) {
-        guard face.duo?.spine == nil else { return }
+        guard !face.body.seams.isEmpty else { return }
         let (w, h) = (face.screen.width, face.screen.height), clear = Self.black.withAlphaComponent(0), dark = Self.black.withAlphaComponent(face.bent || face.leaves ? 0.6 : 0.4)
         if w > h {
             gradient(w / 2 - 14, 0, 28, h, [(0, clear), (0.5, dark), (1, clear)], to: CGPoint(x: 1, y: 0))
@@ -540,34 +533,15 @@ final class SetupArt {
         }
     }
 
-    /// The camera, the notch or the Home button, in the device's own points.
-    private func hardware(_ face: SetupDevice.Face, thin: CGFloat, shell: UIColor, edge: UIColor) {
-        let (w, h) = (face.screen.width, face.screen.height), rim = Self.white.withAlphaComponent(0.42), side = face.sideways
-        func pill(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) { rect(x, y, width, height, r: min(width, height) / 2, Self.black, stroke: rim, width: 0.8 * thin) }
-        switch face.cut {
-        case .none: break
-        case .island: side ? pill(14, h / 2 - 62.7, 36.7, 125.4) : pill(w / 2 - 62.7, 14, 125.4, 36.7)
-        case .notch:
-            // One with the frame, whose inside it begins in.
-            if side {
-                rect(-9, h / 2 - 80, 22, 160, shell)
-                rect(-4, h / 2 - 80, 34, 160, r: 17, shell)
-            } else {
-                rect(w / 2 - 80, -9, 160, 22, shell)
-                rect(w / 2 - 80, -4, 160, 34, r: 17, shell)
-            }
-        case .home:
-            let slot = Self.hex(0x3A3F4A), button = Self.hex(0x0C0D11)
-            circle(side ? w + 37 : w / 2, side ? h / 2 : h + 37, 25, button, stroke: edge, width: 1.3 * thin)
-            side ? rect(-42, h / 2 - 30, 9, 60, r: 4.5, slot) : rect(w / 2 - 30, -42, 60, 9, r: 4.5, slot)
-        case .lensAndPill:
-            pill(391, 21, 54, 143)
-            circle(418, 48, 13, Self.hex(0x1D2430))
-        case .lens:
-            guard let lens = face.duo?.lens else { break }
-            circle(lens.midX, lens.midY, 21, Self.black, stroke: rim, width: 0.8 * thin)
-            circle(lens.midX, lens.midY, 11, Self.hex(0x1D2430))
-        }
+    /// The Dynamic Island, the notch or the closed Duo's camera, in the device's own points: thinly rimmed, as a real one shows against black.
+    private func hardware(_ face: SetupDevice.Face, thin: CGFloat) {
+        let rim = Self.white.withAlphaComponent(0.42)
+        func pill(_ r: CGRect) { rect(r.minX, r.minY, r.width, r.height, r: min(r.width, r.height) / 2, Self.black, stroke: rim, width: 0.8 * thin) }
+        if let island = face.body.island { pill(island) }
+        if let notch = face.body.notch.map(mine) { path(notch, notch.boundingBox, fill: Self.black, stroke: rim, width: 0.8 * thin) }
+        guard let lens = face.body.lens else { return }
+        pill(face.pill ?? lens.insetBy(dx: lens.width / 2 - 21, dy: lens.height / 2 - 21))
+        circle(lens.midX, lens.midY, face.pill == nil ? 11 : 13, Self.hex(0x1D2430))
     }
 
     private func shade() { ellipse(180, 228, 150, 9, tint.withAlphaComponent(0.18)) }
@@ -602,8 +576,8 @@ final class SetupArt {
     private func welcome(_ kind: SetupDevice) {
         let (its, turn) = kind.welcome
         func stand() {
-            gradient(125, 174, 22, 20, Self.metal)
-            gradient(92, 192, 88, 12, r: 6, Self.metal)
+            gradient(105, 174, 62, 21, Self.metal)
+            gradient(99, 194, 74, 10, r: 4, Self.metal)
         }
         func turned() {
             let b = its.bounds

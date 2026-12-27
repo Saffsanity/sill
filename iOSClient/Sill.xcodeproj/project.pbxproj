@@ -26,7 +26,7 @@
 		A1000001000000000000A1C2 /* AppIconChoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F1C2 /* AppIconChoice.swift */; };
 		A100000100000000005E7A08 /* StreamClient+Setup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F08 /* StreamClient+Setup.swift */; };
 		A100000100000000005E7A07 /* SetupCameraPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F07 /* SetupCameraPicture.swift */; };
-		A100000100000000005E7A0D /* DuoBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F0D /* DuoBody.swift */; };
+		A100000100000000005E7A0D /* DeviceBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F0D /* DeviceBody.swift */; };
 		A100000100000000005E7A06 /* SetupDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F06 /* SetupDevice.swift */; };
 		A100000100000000005E7A05 /* SetupScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F05 /* SetupScreen.swift */; };
 		A100000100000000005E7A04 /* SetupPicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000005E7F04 /* SetupPicture.swift */; };
@@ -222,7 +222,7 @@
 		A1000001000000000000F1C2 /* AppIconChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconChoice.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F08 /* StreamClient+Setup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+Setup.swift"; sourceTree = "<group>"; };
 		A100000100000000005E7F07 /* SetupCameraPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupCameraPicture.swift; sourceTree = "<group>"; };
-		A100000100000000005E7F0D /* DuoBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoBody.swift; sourceTree = "<group>"; };
+		A100000100000000005E7F0D /* DeviceBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceBody.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F06 /* SetupDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupDevice.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F05 /* SetupScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupScreen.swift; sourceTree = "<group>"; };
 		A100000100000000005E7F04 /* SetupPicture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupPicture.swift; sourceTree = "<group>"; };
@@ -520,7 +520,7 @@
 				A1000001000000000000F1C2 /* AppIconChoice.swift */,
 				A100000100000000005E7F08 /* StreamClient+Setup.swift */,
 				A100000100000000005E7F07 /* SetupCameraPicture.swift */,
-				A100000100000000005E7F0D /* DuoBody.swift */,
+				A100000100000000005E7F0D /* DeviceBody.swift */,
 				A100000100000000005E7F06 /* SetupDevice.swift */,
 				A100000100000000005E7F05 /* SetupScreen.swift */,
 				A100000100000000005E7F04 /* SetupPicture.swift */,
@@ -821,7 +821,7 @@
 				A1000001000000000000A1C2 /* AppIconChoice.swift in Sources */,
 				A100000100000000005E7A08 /* StreamClient+Setup.swift in Sources */,
 				A100000100000000005E7A07 /* SetupCameraPicture.swift in Sources */,
-				A100000100000000005E7A0D /* DuoBody.swift in Sources */,
+				A100000100000000005E7A0D /* DeviceBody.swift in Sources */,
 				A100000100000000005E7A06 /* SetupDevice.swift in Sources */,
 				A100000100000000005E7A05 /* SetupScreen.swift in Sources */,
 				A100000100000000005E7A04 /* SetupPicture.swift in Sources */,

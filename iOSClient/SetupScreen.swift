@@ -155,10 +155,17 @@ struct SetupScreen: View {
     }
     private var device: String { StreamClient.deviceWord }
     private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
-    /// The iPad's screen as it is held, whatever window of it Sill has; the harness's own screen is all there is.
-    private func padSideways(_ size: CGSize) -> Bool {
-        let screen = SetupHarness.mock ? size : UIScreen.main.bounds.size
-        return screen.width > screen.height
+    /// The device itself, whatever window of it Sill has: which model, its screen's pixels and how it is held; the harness's own screen is
+    /// all there is.
+    private func hand(_ size: CGSize) -> SetupDevice.Hand {
+        let model = ClientStatsReporter.hardwareIdentifier
+        if SetupHarness.mock {
+            return .init(model: pad ? "" : model, pixels: CGSize(width: size.width * 2, height: size.height * 2), hold: size.width > size.height ? .topLeft : .upright)
+        }
+        // The top is at the right where the Home button, or the home bar's end of an iPhone, is at the left: landscapeLeft.
+        let way = UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first?.effectiveGeometry.interfaceOrientation
+        let screen = UIScreen.main.bounds.size
+        return .init(model: model, pixels: UIScreen.main.nativeBounds.size, hold: screen.width <= screen.height ? .upright : way == .landscapeLeft ? .topRight : .topLeft)
     }
     private var look: SetupLook { SetupLook(light: SetupHarness.light ?? (SetupLook.follows && colorScheme == .light)) }
     private var hue: SetupHue { SetupHue.of(run.page, run.picks) }
@@ -171,7 +178,7 @@ struct SetupScreen: View {
             let size = CGSize(width: geo.size.width + e.leading + e.trailing, height: geo.size.height + e.top + e.bottom)
             let posture = DuoPosture.read(geo, duoEnvironment)
             let l = SetupLayout(size: size, safe: .init(top: e.top, leading: e.leading, bottom: max(e.bottom, bottomInset), trailing: e.trailing),
-                                pose: posture.pose(size), fold: posture.fold?.offsetBy(dx: e.leading, dy: e.top), pad: pad, padSideways: padSideways(size))
+                                pose: posture.pose(size), fold: posture.fold?.offsetBy(dx: e.leading, dy: e.top), pad: pad, hand: hand(size))
             ZStack(alignment: .topLeading) {
                 SetupGround(hue: hue, page: look.page, sideways: l.kind == .book || l.kind == .side,
                             moves: moves && !SetupHarness.still, turn: turn)
