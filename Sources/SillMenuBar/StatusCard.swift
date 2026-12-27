@@ -21,6 +21,8 @@ struct StatusCard: View {
                 StatusRow(row: source)
             }
             ForEach(presentation.devices) { StatusRow(row: $0) }
+            // Files either way (FilesMenu): the percentage live while the menu is open, the end for a while after.
+            ForEach(presentation.files) { StatusRow(row: $0) }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 6)
@@ -48,8 +50,9 @@ private struct StatusRow: View {
                 .frame(width: 16)
             VStack(alignment: .leading, spacing: 1) {
                 Text(row.title)
-                    .lineLimit(1)
+                    .lineLimit(row.lines)
                     .truncationMode(.middle)
+                    .fixedSize(horizontal: false, vertical: row.lines > 1)
                 if let detail = row.detail {
                     Text(detail)
                         .font(.caption)

@@ -1,5 +1,10 @@
 # The Mac's sound on the device — the plan
 
+Since 2026-11-18 (branch `sill-audio`) `AudioEncoder`, `AudioDecoder`, `AudioPlayout` and the packetizer
+(`PCMChunk`, `AudioBlock`, `AudioPacketizer`) are in `Sources/SillAudio`, a library both apps link, and
+`AudioKey`, `AudioSourceRule`, `PCMLayout` and `AudioBufferTally` in `Sources/SillHost/AudioSourceRule.swift`;
+the paths below are those of before.
+
 2026-09-26. It stands alone: the implementer needs no other design document. Written from a
 read-only survey of origin/main at 8b0d418 ("Merge pull request #18", update-notice), of the
 `remote-pacing` branch at 3126821 ("remote pacing counts bytes") and of the plans that hold message
@@ -329,7 +334,10 @@ the device's own delays.
 - A path of its own for the sound, past a keyframe on the wire (§14).
 - Silence suppression on the host (silent packets cost 8–12 KB/s with their headers on a still
   link, §8).
-- Sound while the app is in the background (no `UIBackgroundModes`).
+- Sound while the app is in the background (no `UIBackgroundModes`). Since Picture in Picture (#291,
+  docs/picture-in-picture-plan.md) the Info.plist has the audio mode, which iOS needs for Picture in
+  Picture: the sound plays with the app away only while that window plays the picture
+  (`PictureInPicturePolicy.soundHeard`), and never otherwise.
 
 ---
 
@@ -639,7 +647,11 @@ Turns chunks into blocks of F frames with their host time, and decides the segme
 - **`AudioSourceRule`** (same file, pure): what `follow` does with the current and the wanted source
   (§4.5). The same app (by pid) with its stream running → keep. The same app whose stream ended by
   itself → start it again, at most once every 10 s. Another app, the Desktop, the test tone → a new
-  stream and a new epoch. None → stop.
+  stream and a new epoch. None → stop. **Since #365 (PR #367, 2026-11-18):** an app is the same by its
+  pid and the display its filter is built on (`AudioKey.app(pid, display, name)`), so the same app on
+  another display is a new stream, at once; and the pipeline's own retry waits `retryIn` (10 s after
+  the last start, twice as long for each failure in a row before it, at most 160 s), counting the
+  failures in a row with `failures` (an end after 10 s or more of running starts a new count).
 
 #### 4.4 `AudioEncoder.swift` (new; AudioToolbox only, so the harness links it: no CoreMedia, no AVFoundation)
 
@@ -680,7 +692,13 @@ epoch counter, and what the coordinator and the server see of them.
 - **Failures never touch the picture.** A source that fails to start, or stops by itself, sets
   `audioNote` and logs one line. The next `follow` tries again: the picture's next select (a pick, a
   rotation, a restart), another source, or Send Audio off and on; the same app at most once every
-  10 s. No retry loop.
+  10 s. No retry loop. **Since #365 (PR #367, 2026-11-18), a bounded one:** with no `follow` meanwhile,
+  the sound stayed off for the rest of a stream (issue #365; its two lines 8 and 10 times in two days
+  in Noah's log), so the pipeline asks again by itself (`onRetry`, the coordinator's `audioFollow`,
+  never during a select, whose end asks anyway), 10 s after the start that failed or ended, then 20,
+  40, 80 and every 160 s while the tries keep failing (`AudioSourceRule.retryIn`); the key is the
+  coordinator's as it is then, never the one that failed (another source, another display, none).
+  Each try says `Audio: trying Safari's sound again.` before its start line.
 - **Status:** `HostStatus.audio` (§4.8), and `audioNote` for kind 16.
 
 #### 4.6 `StreamServer.swift`
@@ -740,6 +758,12 @@ epoch counter, and what the coordinator and the server see of them.
     at once when nothing is switching, else not (`switching`): the select committing the change
     sets `active` once its picture has started, and the didSet follows then.
   - With `.none` in `shutdownForExit` (:1520-1524), after the goodbye.
+  - **Since #365:** at the pipeline's own retry (`audio.onRetry`), unless a select is under way
+    (`switching`): its end sets `active`, and the stage it ran may have just removed the display the
+    failed sound was built on.
+- **The display an app's sound is built on** (since #365, `appAudioDisplay`): Sill's virtual display
+  while the streamed window is staged there (`stage.isStaged`, its placement that window,
+  `stage.scDisplay`), else the main display, as before; its ID is in the key.
 - **`settingsState`** (:1852-1861): `sendAudio: config.sendAudio` in `StreamSettings`, and
   `audioNote: audio.note`.
 - **A device's change** goes through the kind 17 handler unchanged (:691-729,
@@ -771,6 +795,7 @@ Mac", "Test Tone"), `devices` (how many get it), `problem: String?`.
 | When | Line |
 |---|---|
 | Sound starts for a window | `Audio: capturing Safari's sound (every window of it).` |
+| … staged on Sill's display (since #365) | `Audio: capturing Safari's sound (every window of it) on virtual display 6.` |
 | … for the Desktop | `Audio: capturing the whole Mac's sound (every app but Sill).` |
 | … on a synthetic host | `Audio: a test tone (440 Hz at -30 dBFS, a click at each second).` |
 | Its first buffer | `Audio: first buffer 1024 frames, 48000 Hz, 2 channels, 32-bit float, non-interleaved, 9 ms after its time stamp.` |
@@ -779,6 +804,7 @@ Mac", "Test Tone"), `devices` (how many get it), `problem: String?`.
 | It stops | `Audio stopped: nothing streams.` · `Audio stopped: no connected device plays sound.` · `Audio stopped: Send Audio is off.` · `Audio stopped: Sill is quitting.` |
 | A start fails | `Audio: could not capture Safari's sound: <error>. The picture is unaffected.` |
 | It ends by itself | `Audio capture ended: <error>. The picture is unaffected.` |
+| The same source again (since #365; by itself or at the next select) | `Audio: trying Safari's sound again.`, before its start line |
 | A device's stats | the `client …` line gains `, sound 42 ms behind` (and `, 3 late` in a second with late packets) when the report's `audioBehindMs` is 0 or more |
 | A setting | `Settings: send audio off → on` · `Settings from iPad (iPad14,1): send audio off → on` (`HostConfig.changes`) |
 
@@ -790,6 +816,9 @@ gap).
 
 `SILL_TEST_AUDIO_CHUNK=1024` (§4.2), and `SILL_TEST_AUDIO_PAUSE=S@T[,S@T…]`: the tone makes
 nothing for S seconds from T seconds after it starts, then goes on from where the clock is (H8).
+**Since #365:** `SILL_TEST_AUDIO_END=S[,S…]`: the n-th start of a tone in the process ends by itself
+S seconds after it starts, as the system stops a capture, 0 failing that start, as "Start stream fail"
+does; the starts after the list run on (the pipeline's own retry, headless).
 Nothing else: the test tone is the test source. Every test host also runs with main's
 `SILL_TEST_LOOPBACK=1` (both doors on 127.0.0.1 alone) and `SILL_TEST_SOFTWARE_ENCODER=1` (never a
 hardware encoder session), PointerTestHooks' since #31, honoured by a synthetic host alone; with
@@ -1029,7 +1058,9 @@ and dropped, jumps.
   nodes keep their old formats, and it must not be torn down in the handler (Apple: it can
   deadlock there). On `sill.audio`: connect the mixer to the output in the output's new format,
   start, read the latencies again and reset.
-- **No `UIBackgroundModes`:** in the background the app is not heard.
+- **No `UIBackgroundModes`:** in the background the app is not heard. (Since #291 the audio mode is
+  there for Picture in Picture: heard in the background only while its window plays the picture;
+  docs/picture-in-picture-plan.md.)
 - **DEBUG `-SillSoundSink manual`:** the engine in manual rendering mode
   (`enableManualRenderingMode(.offline, format:maximumFrameCount:)`): it never opens an output
   device and the session is never activated, so nothing can reach a speaker, the simulator's (the
@@ -1214,10 +1245,10 @@ thumbnail strip, as the Menus button (#36) takes its own.
 | A window of another app | The sound's stream restarts with a new epoch: about 0.1–0.3 s of silence, then a fade in |
 | The streamed window closes | The app's sound goes on (the filter is the app's, not the window's); the device asks for the Desktop 2 s later (today's rule) and the sound follows it, a new epoch |
 | The app has no window on screen (minimized) | Still captured: the filter is the app's (P5) |
-| A window on the virtual display | The same app filter on the main display (P5) |
+| A window on the virtual display | The same app's filter on Sill's virtual display while the window is staged there (since #365; until then on the main display, where the app may have no window: "Start stream fail" in #359's log, P5). Sill's display made again (a rate change, a larger window, its loss) is a new capture at the select's end; when Sill's display goes (Virtual Display off, the Desktop) the capture on it is expected to end with it (one "Audio capture ended" line; not yet seen on a Mac) and the next source starts |
 | Two displays, the Desktop | Every app's sound, whatever the display (per app; P5) |
 | The app goes quiet | Silent packets (8–12 KB/s with their headers) if ScreenCaptureKit keeps delivering (P2's minute line says); if it stops, the device plays out and fades, and the next chunk starts a new segment, placed by its stamp |
-| The Mac's output device changes | ScreenCaptureKit's behaviour is not documented (P12). If the stream ends: one line and `audioNote`; the picture's next select, or Send Audio off and on, starts it again (§4.5) |
+| The Mac's output device changes | ScreenCaptureKit's behaviour is not documented (P12). If the stream ends: one line and `audioNote`; the picture's next select, or Send Audio off and on, starts it again (§4.5), and since #365 the pipeline's own retry, 10 s after its start |
 | The Mac locks its screen, sleeps its display or switches user | Not documented for sound (P12). If the stream ends: as above |
 | The Mac's volume muted | Not documented whether capture comes before the volume (P11) |
 | FaceTime or a phone call on the Mac | Not heard: daemon sound (P4) |
@@ -1286,6 +1317,7 @@ thumbnail strip, as the Menus button (#36) takes its own.
 | H10 | **Previews.** The bare app's `-SillRenderPreviews` before and after | Only the Streaming and Permissions panes, menu.txt's Send Audio and the new `sound` card sample differ |
 | H11 | **Hard rules** (grep) | No `captureMicrophone`, `AudioHardwareCreateProcessTap`, `updateConfiguration` or `assumeIsolated` in Sources/SillHost; no `UIBackgroundModes` in the iOS Info.plist; `HostConfig.standard` has `sendAudio: false`; the sound's send path never calls the counting `send(_:to:isFrame:isKeyframe:)` and never touches `keyframesInFlight` or `backlogFloor`; no AVFoundation or CoreMedia import in AudioEncoder, AudioPacketizer, AudioPipeline or SyntheticAudio; no render block in iOSClient; `-SillSoundSink` and `-SillSoundVolume` only under `#if DEBUG` |
 | H12 | **Cost.** The harness host's CPU (`ps`, 60 s) with and without sound | At most 1.5 percentage points more |
+| H13 | **The sound tried again by itself** (#365, PR #367, 2026-11-18). `audio-packetizer`'s `retryIn` and `failures` with their mutants; the harness's `retry` case (`SILL_TEST_AUDIO_END=3,0`); and a synthetic `SillHost --audio` on loopback with the same variable and `sillclient.py --audio`, then `=12`, then `=3` with Send Audio off at 6 s and on at 16 s, and `=3` with the Mac read locked from 5 to 14 s (`SILL_TEST_LOCKED_FILE`) | The tone ends at 3 s, "Audio: trying the test tone again." 10 s after its start, that start refused, the next try 20 s after it and the tone runs on: the device hears epoch 1 for 3 s, nothing, then epoch 2, no seq gap; an end after 12 s of running tried again at once; no try while Send Audio is off or the Mac is locked, and Send Audio's return or the unlock starts the tone with no "trying" |
 
 **The harness** (`Scripts/audio/`, step 4) is built the way Scripts/pacing/build.sh builds its host:
 a throwaway package under `.build/audio` with StreamServer.swift and its neighbours (pacing's list:
@@ -1323,7 +1355,7 @@ P6 and P14.
 | P9 | **Interruptions and routes.** A FaceTime call to the iPad, Siri, AirPods in and out (out mutes and says so), wired headphones, AirPlay to a speaker (the console's output latency, and the sound trailing by it), and a stream started during a call (no sound and one line; sound once the call ends) |
 | P10 | **Away.** Tailscale over the iPhone's hotspot at Low: the sound goes on while `net.dropped` counts; the `client …` line's "sound … behind" |
 | P11 | **The Mac muted** (its volume): does the iPad still hear it? |
-| P12 | **The Mac's output changed** mid-stream (headphones into the Mac, AirPods on the Mac): the sound goes on, or one "Audio capture ended" line, and the next pick, or Send Audio off and on, brings it back. The same for the Mac's lock screen and a fast user switch |
+| P12 | **The Mac's output changed** mid-stream (headphones into the Mac, AirPods on the Mac): the sound goes on, or one "Audio capture ended" line, and the next pick, or Send Audio off and on, brings it back (since #365 also the pipeline's own retry, "Audio: trying … again.", 10 s after its start). The same for the Mac's lock screen and a fast user switch |
 | P13 | **An hour** of music: no drift (the console's error within ±5 ms and no jump after the first minute); Sill.app's CPU in Activity Monitor with sound on and off |
 | P14 | **Two devices** (the iPad and the iPhone): both play; muting one leaves the other |
 | P15 | **Mixed builds.** This iPad with Sill for Mac 0.3.1, the public release: no row, no button, no sound. An iPad build from before this step that reaches this Sill.app (main's Debug; once #37 is in, a build from before pairing at home, TestFlight's 0.5 among them, reaches its home door not at all) with Send Audio on: nothing changes for it |
@@ -2424,3 +2456,33 @@ it on this ‹device› alone; ‹Mac› keeps sending and playing it." and, whi
 muted."; `muteFooter` is gone. Mute was off by default already (`soundMuted` reads `Sill.soundMuted`,
 false when unset); an iPad that ran the beta's bar button may carry a saved true, which the row shows.
 The results above photographed Mute first in This iPad; the panel's photos change by that row's place.
+
+## Silence is not sent (2026-12-23, branch `battery-wins`)
+
+Why: in 58 of the 67 first minutes the log tells of, every buffer was silent (`AudioBufferTally`: every sample zero), and the Mac
+sent it all the same, 100 packets a second. The device's rule 14 (its output off after 10 s without a packet) never met a gap, so
+its sound hardware ran for whole sessions of silence, and the packets kept its Wi-Fi from ever resting.
+
+- **The Mac** (`AudioQuiet`, in `AudioPipeline.took`): after 10 s in which every sample was exactly zero, nothing is encoded or
+  sent. The capture goes on, so the first sound is seen in the buffer it comes in, and that buffer goes out whole, at once, as a
+  new segment behind one packet of silence (`AudioPacketizer.lead`): the codec's priming and the device's 5 ms fade in fall on the
+  silence. Pure silence only: the quietest hiss is sent, for ever if it lasts. `aud.rest` counts the buffers left out.
+- **The device** (`AudioPlayout`, rule 15): its output has been off since 10 s after the last packet, and starting it takes longer
+  than the first packet can wait, so its start was dropped as late (85 ms of it in the check, for an output that takes 120 ms). Now
+  the sound waits for the output instead: it plays from its first frame, later than it is due by what the start took (at most
+  300 ms), and the time is given back by single frames, 1.5 ms a second (100 ms in about a minute), with no jump. So a video that
+  starts after a silence has its sound up to about a tenth of a second behind the picture at first, in step within a minute; a
+  notification's sound is whole.
+- **The cover** (rule 2) of the link before a stretch of 10 s without packets counts for the first 10 s after it, so a link that
+  needed a wide one does not lose packets as late at every sound that ends a silence.
+- **Who gets it**: only devices that say `soundRests` in their hello. One older device listening, and all get the silence.
+- **A recording** (`RecordedSound`) writes silence where no packets came, so its track is as long as its picture, as before.
+- Not known: how long a real device's output takes to start, on its speaker and on Bluetooth.
+
+### A muted device gets none (the same day)
+
+A muted device tells the Mac that it takes no sound now (kind 65, `DeviceTakes`: `{"sound":false}`), to a Mac whose window list says
+`deviceTakes`; `{}` when it is unmuted, or while it records the stream, whose movie has the sound whatever Mute says. The Mac sends
+that device none, and encodes none while every device that plays the sound is muted (`AudioPipeline.setHeard`, `aud.unheard`). The
+capture goes on, so unmuting costs one round trip and the start of the device's output: the sound is joined where it is, and what was
+played before it was ready is not made up. An older device never says it and an older Mac is never told: the sound is sent as before.

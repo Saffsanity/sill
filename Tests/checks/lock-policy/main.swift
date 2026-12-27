@@ -59,6 +59,11 @@ check(P.screen(registered: 0, got: 0, state: 1) == .locked && P.screen(registere
 check(P.screen(registered: 1, got: 0, state: 0) == .unreadable && P.screen(registered: 0, got: 2, state: 0) == .unreadable,
       "a registration or a read that failed: unreadable")
 check(P.screenStateName == "com.apple.sessionagent.screenIsLocked", "the screen's notify name")
+// loginwindow posts a lock under the state's own name and an unlock under another (its log, 2026-12-21): both are heard.
+check(P.screenUnlockedName == "com.apple.sessionagent.screenIsUnlocked" && P.screenNames(state: P.screenStateName) == [P.screenStateName, P.screenUnlockedName],
+      "the state's name, then the unlock's: \(P.screenNames(state: P.screenStateName))")
+check(P.screenNames(state: "me.saffer.sill.test.x") == ["me.saffer.sill.test.x", "me.saffer.sill.test.x.unlocked"],
+      "a test's own name has its own unlock's, never macOS's: \(P.screenNames(state: "me.saffer.sill.test.x"))")
 
 check(P.session(nil) == .noDictionary, "no session dictionary (no GUI session): none")
 check(P.session([:]) == .offConsole, "a dictionary without kCGSSessionOnConsoleKey: off console")
@@ -214,6 +219,42 @@ r.session(.unlocked, startedAt: 10.2)
 check(r.look(at: 10.2) == P.Change(from: .screenLocked, to: .unlocked) && r.gate == .unlocked && r.unlockedSince == nil,
       "2.2 s, a session read made since confirms it: unlocked")
 check(P.Reader.settle == 2, "the settle is 2 s")
+// Run 9 of PR #400: the raw unlock (`unlocking`), for the darkening alone: every witness unlocked while the reading is
+// still a locked one, from the settle's start to its end; never while a witness says locked, never once unlocked.
+do {
+    var u = P.Reader()
+    u.console(.thisUser); u.screen(.unlocked); u.session(.unlocked, startedAt: 0)
+    _ = u.look(at: 0)
+    check(!u.unlocking, "unlocked from the first reading: no raw unlock")
+    u.screen(.locked); u.session(.screenLocked, startedAt: 1)
+    _ = u.look(at: 1)
+    check(!u.unlocking && u.gate == .screenLocked, "locked: none")
+    u.screen(.unlocked)
+    _ = u.look(at: 2)
+    check(!u.unlocking, "the screen unlocked but the session dictionary still says locked from before: none")
+    u.session(.unlocked, startedAt: 2.001)
+    _ = u.look(at: 2.002)
+    check(u.unlocking && u.gate == .screenLocked, "every witness unlocked, the settle under way: the raw unlock, the gate still locked")
+    u.screen(.locked)
+    _ = u.look(at: 3)
+    check(!u.unlocking && u.gate == .screenLocked, "locked again before the settle ended: none")
+    u.screen(.unlocked)
+    _ = u.look(at: 4)
+    check(u.unlocking, "unlocked again: the raw unlock again")
+    u.session(.unlocked, startedAt: 6.1)
+    _ = u.look(at: 6.1)
+    check(!u.unlocking && u.gate == .unlocked, "the settle over: unlocked, no raw unlock any more")
+}
+do {
+    let g = LockGate(.screenLocked)
+    check(!g.unlocking, "a gate starts with no raw unlock")
+    check(g.setUnlocking(true) && g.unlocking, "set: changed, and read")
+    check(!g.setUnlocking(true) && g.unlocking, "set again: no change")
+    check(g.setUnlocking(false) && !g.unlocking, "cleared: changed")
+    _ = g.setUnlocking(true)
+    check(g.reading == .screenLocked && g.withholds(.appList) && !LockGate(.unlocked).withholds(.appList),
+          "and the devices' view never moves with it (the reading, what is withheld)")
+}
 
 // The flap: back on the console, unlocked for 1.2 s, then macOS's own lock (loginwindow, 2026-10-31).
 var flap = P.Reader()
@@ -338,11 +379,20 @@ for rd in readings { for paired in [false, true] {
     let want = rd == .unlocked || (rd == .screenLocked && paired)
     check(P.takesInput(rd, paired: paired) == want, "takesInput(\(rd), paired: \(paired)) is \(want)")
 } }
+// The one display Sill makes while locked (PR #200, #298, written down 2026-11-18): Sill's own Desktop display for a Mac
+// with no working screen, at a locked screen too; never off console, the off-console view included. The stage's (a
+// picked window's, `virtualDisplay`) stays off while locked.
+check(P.makesDesktopDisplay(.unlocked) && P.makesDesktopDisplay(.screenLocked) && !P.makesDesktopDisplay(.offConsole),
+      "Sill's Desktop display: unlocked and at a locked screen, never off console")
+check(!screen.virtualDisplay && P.makesDesktopDisplay(.screenLocked),
+      "at a locked screen: no stage display, Sill's Desktop display the written exception")
+check(!P.allowed(.offConsole, offConsoleView: true).virtualDisplay && !P.makesDesktopDisplay(.offConsole),
+      "the off-console view: neither display")
 
 // MARK: - The server's gate
 
 let gateKinds: [StreamMessageKind] = [.parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick, .cursorShape,
-                                      .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio]
+                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera, .appDates]
 let pictures: [P.Picture?] = [nil, .placeholder, .display, .window]
 for rd in readings { for kind in gateKinds { for picture in pictures {
     let got = P.withheld(kind, picture: picture, reading: rd)
@@ -351,7 +401,9 @@ for rd in readings { for kind in gateKinds { for picture in pictures {
         switch kind {
         // A window's frames always; the display's where the rule does not let it stream (a locked screen does, off console never).
         case .frame, .parameterSets: want = (picture ?? .window) == .window || (picture == .display && !P.allowed(rd).display)
-        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .macPointer: want = true
+        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: want = true
+        case .camera: want = true   // a device's camera is refused at any lock: no demand goes either
+        case .appDates: want = true  // what runs here and when, as the app list
         default: want = false
         }
     }
@@ -372,21 +424,28 @@ check(session.locked && session.withholds(.thumbnail) && session.withholds(.macP
 let everyRequest: [(R, String)] = [
     (.pick(.window(7)), "a window picked"), (.pick(.desktop), "the Desktop picked"), (.pick(.none), "nothing picked"),
     (.launch, "an app launched"), (.windowCommand, "a window's buttons"), (.menuSubscription, "the menus' subscription"),
-    (.menuRequest, "a menu fetched or chosen"), (.gesture, "a gesture"), (.clipboardText, "a device's clipboard text"),
+    (.menuRequest, "a menu fetched or chosen"), (.gesture, "a gesture"), (.clipboardSet, "a device's clipboard text or image"),
     (.clipboardSubscription, "the clipboard's subscription or stop"), (.input(letsGo: false), "input"),
     (.input(letsGo: true), "the up of what the device holds down"), (.other, "settings, the viewport, a keyframe, Pair This iPad…"),
+    (.nextDisplay, "the Desktop's next display (kind 47)"), (.microphone, "a device's microphone (kind 48)"),
+    (.camera, "the device's camera (kind 46)"),
+    (.files(cancels: false), "a device's files (kinds 34 and 49)"), (.files(cancels: true), "a transfer's cancel"),
 ]
 func expectedDecision(_ r: R, _ rd: Reading, paired: Bool) -> P.Decision {
     guard rd.locked else { return .take }
     switch r {
     case .pick(.window): return .refuse(.pick)
     case .pick: return .take
+    case .nextDisplay: return .refuse(.pick)
     case .launch: return .refuse(.launch)
     case .windowCommand: return .refuse(.windowCommand)
     case .menuSubscription, .clipboardSubscription, .other: return .take
     case .menuRequest: return .refuse(.menus)
     case .gesture: return .refuse(.gesture)
-    case .clipboardText: return .refuse(.clipboard)
+    case .clipboardSet: return .refuse(.clipboard)
+    case .files(let cancels): return cancels ? .take : .refuse(.files)
+    case .microphone: return .refuse(.microphone)
+    case .camera: return .refuse(.camera)   // a paired device's too, at a locked screen as off console
     case .input(let letsGo):
         let types = rd == .screenLocked && paired
         return types ? .take : (letsGo ? .letGo : .refuse(.input))
@@ -400,8 +459,49 @@ check(P.decide(.input(letsGo: false), reading: .offConsole, paired: true) == .re
       "off console a paired session's input is dropped too (nothing typed here reaches another session's login window)")
 check(P.decide(.input(letsGo: true), reading: .offConsole, paired: true) == .letGo, "off console the up of a key or button held down still goes")
 check(P.decide(.input(letsGo: false), reading: .screenLocked, paired: true) == .take, "at a locked screen a paired session types (the owner's password)")
-check(P.Refusal.allCases.map(\.rawValue) == ["pick", "launch", "windowCommand", "menus", "gesture", "clipboard", "input"],
-      "seven refusal kinds, each its own summary line")
+check(P.Refusal.allCases.map(\.rawValue) == ["pick", "launch", "windowCommand", "menus", "gesture", "clipboard", "input", "files", "microphone", "camera"],
+      "ten refusal kinds, each its own summary line")
+check(P.decide(.camera, reading: .screenLocked, paired: true) == .refuse(.camera) && P.decide(.camera, reading: .unlocked, paired: false) == .take,
+      "the camera: refused at a locked screen even from a paired device; unlocked, the lock takes it (CameraHostPolicy judges pairing)")
+// A device's kind 32 as the lock weighs it (#300's D2: an image has no text, so it counted as a subscription,
+// taken at any reading, and one sent while the Mac read locked landed on its clipboard after the unlock).
+func kind32(_ json: String) -> Clipboard? { Wire.decode(Clipboard.self, from: Data(json.utf8)) }
+check(P.clipboardRequest(kind32(#"{"text":"pasted"}"#)) == .clipboardSet, "a device's text: a set")
+check(P.clipboardRequest(kind32(#"{"image":"iVBORw0KGgo="}"#)) == .clipboardSet, "a device's image: a set (the defect's case)")
+check(P.clipboardRequest(kind32(#"{"text":"t","image":"iVBORw0KGgo="}"#)) == .clipboardSet, "both: a set")
+check(P.clipboardRequest(kind32("{}")) == .clipboardSubscription && P.clipboardRequest(kind32(#"{"accepts":2}"#)) == .clipboardSubscription,
+      "{} and {\"accepts\":2}: subscriptions, taken at any reading")
+check(P.clipboardRequest(kind32(#"{"text":""}"#)) == .clipboardSubscription, "empty text sets nothing: a subscription, as HostClipboard takes it")
+check(P.clipboardRequest(kind32(#"{"stop":true}"#)) == .clipboardSubscription
+      && P.clipboardRequest(kind32(#"{"stop":true,"text":"t"}"#)) == .clipboardSubscription
+      && P.clipboardRequest(kind32(#"{"stop":true,"image":"iVBORw0KGgo="}"#)) == .clipboardSubscription,
+      "a stop wins over anything with it: taken, so a device's switch going off is heard at a locked Mac too")
+check(P.clipboardRequest(nil) == .clipboardSubscription, "what does not decode: taken, and HostClipboard ignores it")
+for rd in readings {
+    let image = P.decide(P.clipboardRequest(kind32(#"{"image":"iVBORw0KGgo="}"#)), reading: rd, paired: true)
+    check(image == (rd.locked ? .refuse(.clipboard) : .take), "\(rd): a device's image \(rd.locked ? "refused" : "taken"), even from a paired session (got \(image))")
+}
+for arrived in readings { for now in readings {
+    let took = P.decide(P.clipboardRequest(kind32(#"{"image":"iVBORw0KGgo="}"#)), arrived: arrived, now: now, paired: true) == .take
+    check(took == (arrived == .unlocked && now == .unlocked),
+          "an image that arrived \(arrived) and is handled \(now): written only if unlocked both times (the defect: it came locked, was handled after the unlock)")
+} }
+// Files (docs/files-plan.md §11): the gate lets a refusal or a cancel go, nothing else of kind 49.
+check(P.passesLocked(.cancel(transfer: 1, reason: .locked)) && P.passesLocked(.refused(transfer: 1, reason: .locked))
+      && P.passesLocked(FileTransfer(op: "answer", transfer: 1)), "a cancel and a refusal pass the gate")
+check(!P.passesLocked(.accepted(transfer: 1)) && !P.passesLocked(.ack(transfer: 1, file: 1, offset: 1))
+      && !P.passesLocked(.done(transfer: 1, kept: ["a"], place: "p")) && !P.passesLocked(.offer(transfer: 1, files: []))
+      && !P.passesLocked(.end(transfer: 1, file: 1, sha256: "x")) && !P.passesLocked(.pick(transfer: 1))
+      && !P.passesLocked(FileTransfer(op: "resume", transfer: 1)), "nothing else of kind 49 does")
+// The Sill Folder (docs/files-sync-plan.md): its refusal of a listing passes (the device hears the lock), nothing else.
+check(P.passesLocked(.syncRefused(.locked)), "a refused listing passes the gate")
+check(!P.passesLocked(.syncPlan(steps: [SyncStep(.remove, "a", sha256: "x")], skipped: 0)) && !P.passesLocked(.syncPlan(steps: [], skipped: 0))
+      && !P.passesLocked(.syncAsk) && !P.passesLocked(.syncOffer(transfer: 1, files: [])) && !P.passesLocked(.syncList(folder: "f", entries: [], skipped: 0)),
+      "a plan, an ask, a sync offer or a listing never does")
+check(P.decide(.microphone, reading: .screenLocked, paired: true) == .refuse(.microphone)
+      && P.decide(.microphone, arrived: .screenLocked, now: .unlocked, paired: true) == .refuse(.microphone)
+      && P.decide(.microphone, arrived: .unlocked, now: .unlocked, paired: false) == .take,
+      "a device's microphone: refused at any lock, a paired one's too, and judged at its arrival; taken unlocked")
 // Judged at the more restrictive of the reading at arrival and now: what came while locked never acts after.
 for arrived in readings { for now in readings {
     let rd = P.restrictive(arrived, now)
@@ -416,18 +516,51 @@ let windows = [WindowInfo(id: 11, title: "Budget.numbers", appName: "Numbers", b
 var full = WindowList(macName: "Noah’s MacBook Pro", windows: windows, active: .window(11), launchID: "L1", hostVersion: "0.6.0",
                       protocol: 1, gestures: 1, clipboard: 1)
 full.keyRepeat = 1
+full.recordings = 1
+full.inputSource = 1             // issue #482: this Mac's input source follows a device's keyboard, and its Caps Lock switches it
+full.capsLockSwitches = true
+full.specialKeys = 1             // issue #297: this Mac takes the function row as its icons say
+full.desktopDisplays = 2
+full.desktopDisplay = 1
+full.desktopDisplayNames = ["Built-in Retina Display", "DELL U2723QE"]
+full.desktopVirtual = 2          // phase 2b: the second stop the Virtual Desktop
+full.desktopReturns = true       // an app in the Mac's full screen, which the Desktop button goes back from
+full.camera = 1
+full.files = 1
+full.sync = 1
+full.gamepads = 1
+full.nativeTouch = 2
+full.appDates = 1
+full.microphone = 1
 let unlockedList = P.list(full, reading: .unlocked)
 check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).count == Wire.encode(full).count,
       "unlocked: the list as it is, byte for byte: \(sortedJSON(unlockedList))")
 check(!json(unlockedList).contains("locked") && !json(unlockedList).contains("offConsole"), "unlocked: no `locked`, no `offConsole`")
 for rd in [Reading.screenLocked, .offConsole] {
     let l = P.list(full, reading: rd)
+    check(l.inputSource == nil && l.capsLockSwitches == nil && !json(l).contains("inputSource") && !json(l).contains("capsLock"),
+          "\(rd): no switch of the input source (the login window has its own), and a device's Caps Lock types a password's capitals")
+    check(l.specialKeys == nil && !json(l).contains("specialKeys"), "\(rd): no brightness, Spotlight or media keys (a device's function row sends the plain F keys)")
     check(l.windows.isEmpty && l.clipboard == nil && !json(l).contains("clipboard"), "\(rd): no windows, no clipboard")
+    check(l.camera == nil && !json(l).contains("camera"), "\(rd): no camera (a device sends no kind 46, and its camera stops)")
+    check(l.files == nil && !json(l).contains(#""files""#), "\(rd): no files (a device offers none)")
+    check(l.sync == nil && !json(l).contains(#""sync""#), "\(rd): no sync (a device lists nothing)")
+    check(rd == .screenLocked ? l.nativeTouch == 2 : l.nativeTouch == nil && !json(l).contains("nativeTouch"), "\(rd): nativeTouch at the lock screen alone (a paired device's fingers land there; off console they go as Direct Touch's)")
+    check(l.gamepads == nil && !json(l).contains("gamepads"), "\(rd): no gamepads (a device sends no controller)")
+    check(l.appDates == nil && !json(l).contains("appDates"), "\(rd): no appDates (a device asks for none)")
+    check(l.microphone == nil && !json(l).contains("microphone"), "\(rd): no microphone (a device sends no kind 48, and stops recording)")
+    check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
+          && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")
+    check(l.desktopVirtual == nil && !json(l).contains("desktopVirtual"), "\(rd): no Virtual Desktop's stop either (phase 2b)")
+    check(l.desktopReturns == nil && !json(l).contains("desktopReturns"), "\(rd): nor anything to go back from")
     check(l.locked == true && json(l).contains(#""locked":true"#), "\(rd): `locked` true")
     check(rd == .offConsole ? (l.offConsole == true && json(l).contains(#""offConsole":true"#)) : (l.offConsole == nil && !json(l).contains("offConsole")),
           "\(rd): `offConsole` \(rd == .offConsole ? "true" : "left out")")
     check(l.macName == full.macName && l.active == full.active && l.launchID == "L1" && l.hostVersion == "0.6.0" && l.protocol == 1
           && l.gestures == 1 && l.keyRepeat == 1, "\(rd): the rest of the list as it is")
+    // A recording on the device goes on through a lock (it records the lock screen, or the placeholder): the Mac
+    // still says it shows one (#284, RecordingNotice).
+    check(l.recordings == 1 && json(l).contains(#""recordings":1"#), "\(rd): `recordings` kept")
     check(!json(l).contains("Budget") && !json(l).contains("Inbox") && !json(l).contains("com.apple.mail"), "\(rd): no window's title, app or bundle in the bytes")
     let back = Wire.decode(WindowList.self, from: Wire.encode(l))
     check(back?.locked == true && back?.offConsole == l.offConsole && back?.windows.isEmpty == true, "\(rd): the list round-trips")
@@ -540,7 +673,33 @@ check(P.line(P.Change(from: .screenLocked, to: .offConsole)) == "Locked: another
       "off console's line")
 check(P.line(P.Change(from: .offConsole, to: .unlocked)) == P.unlockedLine
       && P.unlockedLine == "Unlocked: this Mac's screen is unlocked; devices see its windows again.", "the unlock's line")
+// A lock that only means macOS did not answer (#380: twice, 1.1 and 1.3 s after Sill removed a display): said so, and still a
+// lock; any witness that says locked, or off console, has the line it always had.
+var busy = P.Witnesses()
+busy.console = .thisUser; busy.screen = .unlocked; busy.session = .unanswered
+check(P.reading(busy) == .screenLocked && P.onlyUnanswered(busy), "the session's dictionary did not answer, everything else says unlocked: locked, and only for that")
+for (what, change) in [("the dictionary said locked", { $0.session = .screenLocked }), ("it answered unlocked", { $0.session = .unlocked }), ("it was never asked", { $0.session = .notRead }),
+                       ("the screen's state says locked", { $0.screen = .locked }), ("the screen's state could not be read", { $0.screen = .unreadable }),
+                       ("a lock was notified", { $0.screenNote = .screenLocked }), ("a switch away was notified", { $0.consoleNote = .offConsole }),
+                       ("another user is on the console", { $0.console = .otherUser }), ("a test host's file says locked", { $0.test = .screenLocked })] as [(String, (inout P.Witnesses) -> Void)] {
+    var w = busy
+    change(&w)
+    check(!P.onlyUnanswered(w), "not only for that: \(what)")
+}
+let unansweredLine = P.line(P.Change(from: .unlocked, to: .screenLocked), unanswered: true)
+check(unansweredLine?.hasPrefix("Locked: macOS did not say within 0.5 s whether this Mac's screen is locked, and Sill counts it as locked until it does; nothing else says it is.") == true
+      && unansweredLine?.contains("only a paired device types at it") == true, "its line (\(unansweredLine ?? "nil"))")
+check(P.line(P.Change(from: .screenLocked, to: .offConsole), unanswered: true) == P.line(P.Change(from: .screenLocked, to: .offConsole))
+      && P.line(P.Change(from: .screenLocked, to: .unlocked), unanswered: true) == P.unlockedLine, "the other lines as they were")
 check(P.menuNote == "The Mac is locked.", "the menus' note")
+// The displays as a lock or an unlock finds them (#298: a Mac with no active display turns its password away).
+check(P.displaysLine(online: 2, active: 0, asleep: 2, sills: 0, standIn: 0) == "Displays: 2 online, 0 active, 2 asleep, 0 Sill's, 0 macOS's stand-in.",
+      "the displays' line: a closed lid, its two monitors asleep")
+check(P.displaysLine(online: 1, active: 1, asleep: 0, sills: 1, standIn: 0) == "Displays: 1 online, 1 active, 0 asleep, 1 Sill's, 0 macOS's stand-in.",
+      "the displays' line: Sill's own display alone")
+check(P.displaysLine(online: 0, active: 0, asleep: 0, sills: 0, standIn: 0) == "Displays: 0 online, 0 active, 0 asleep, 0 Sill's, 0 macOS's stand-in.",
+      "the displays' line: none")
+check(P.displaysLine(online: 1, active: 1, asleep: 0, sills: 0, standIn: 1).hasSuffix("1 macOS's stand-in."), "the displays' line: macOS's stand-in counted")
 let words: [(P.Refusal, String, String)] = [
     (.pick, "Locked: refused a window pick; devices see none of this Mac until it is unlocked.",
      "Locked: refused 3 window picks; devices see none of this Mac until it is unlocked."),
@@ -552,10 +711,16 @@ let words: [(P.Refusal, String, String)] = [
      "Locked: refused 3 menu requests; devices see none of this Mac until it is unlocked."),
     (.gesture, "Locked: refused a gesture; devices see none of this Mac until it is unlocked.",
      "Locked: refused 3 gestures; devices see none of this Mac until it is unlocked."),
-    (.clipboard, "Locked: dropped a device's clipboard text; the clipboard waits for this Mac to be unlocked.",
-     "Locked: dropped 3 clipboard texts from devices; the clipboard waits for this Mac to be unlocked."),
+    (.clipboard, "Locked: dropped a device's clipboard text or image; the clipboard waits for this Mac to be unlocked.",
+     "Locked: dropped 3 clipboard texts or images from devices; the clipboard waits for this Mac to be unlocked."),
     (.input, "Locked: dropped an input event; only a paired device types at a locked Mac, and no device at one switched to another user.",
      "Locked: dropped 3 input events; only a paired device types at a locked Mac, and no device at one switched to another user."),
+    (.camera, "Locked: dropped a device's camera message; Sill Camera waits for this Mac to be unlocked.",
+     "Locked: dropped 3 camera messages from devices; Sill Camera waits for this Mac to be unlocked."),
+    (.files, "Locked: refused a device's file transfer; files wait for this Mac to be unlocked.",
+     "Locked: refused 3 file transfers from devices; files wait for this Mac to be unlocked."),
+    (.microphone, "Locked: dropped a device's microphone message; Sill Microphone waits for this Mac to be unlocked.",
+     "Locked: dropped 3 microphone messages from devices; Sill Microphone waits for this Mac to be unlocked."),
 ]
 for (kind, one, three) in words {
     check(P.refusedLine(kind, count: 1) == one, "\(kind)'s line for one: \(P.refusedLine(kind, count: 1))")
@@ -623,6 +788,211 @@ for _ in 0..<2_000 {
 }
 check(shadeBroken == 0, "2000 random sessions of lists and frames: the cover while another user has the console (a locked screen streams its lock screen), Unlocking… until a keyframe after it, none otherwise")
 
+// MARK: - The off-console view (docs/off-console-plan.md, issue #316)
+
+// The console's own witness: another user, loginwindow or nobody by SCDynamicStore, or a test host's 2;
+// never a notification, the session dictionary, or an unread or unreadable witness.
+var takenWrong = 0, takenCombos = 0
+for c in consoles { for s in screens { for d in sessions { for sn in [nil, P.Note.screenLocked] { for cn in [nil, P.Note.offConsole] {
+    for t in [nil] + readings {
+        var w = P.Witnesses()
+        w.console = c; w.screen = s; w.session = d; w.screenNote = sn; w.consoleNote = cn; w.test = t
+        takenCombos += 1
+        let want = c == .otherUser || c == .nobody || t == .offConsole
+        if P.consoleTaken(w) != want { takenWrong += 1 }
+        // Taken only where the reading is off console: the view can never stand for a locked screen.
+        if P.consoleTaken(w), P.reading(w) != .offConsole { takenWrong += 1 }
+    }
+} } } } }
+check(takenWrong == 0, "\(takenCombos) witness combinations: the console taken only by the console's user (another, loginwindow or nobody) or a test host's 2, and only where the reading is off console")
+var noteOnly = P.Witnesses(); noteOnly.console = .thisUser; noteOnly.screen = .unlocked; noteOnly.session = .offConsole; noteOnly.consoleNote = .offConsole
+check(P.reading(noteOnly) == .offConsole && !P.consoleTaken(noteOnly),
+      "a switch-away notification or a stale session dictionary reads off console but never takes the console (no view)")
+for r in readings { for est in [false, true] { for taken in [false, true] { for on in [false, true] {
+    check(P.offConsoleView(reading: r, established: est, consoleTaken: taken, switchOn: on) == (r == .offConsole && est && taken && on),
+          "the view at \(r), \(est ? "established" : "unknown"), console \(taken ? "taken" : "not taken"), switch \(on ? "on" : "off"): only all four")
+} } } }
+
+// What the view allows: to look at, nothing that acts or is the console's.
+check(P.offConsoleViewAllowed == P.Allowed(display: true, windows: true, appsAndIcons: true, launches: false, sound: false, clipboard: false,
+                                            pointer: false, gestures: false, virtualDisplay: false, input: .nobody,
+                                            wakeOnConnect: false, wakeOnActivity: false, viewOnly: true),
+      "the view: the display, windows, icons and apps; no launch, sound, clipboard, pointer, gesture, virtual display, input or wake")
+check(P.allowed(.offConsole, offConsoleView: true) == P.offConsoleViewAllowed && !P.offConsoleViewAllowed.actsOnWindows,
+      "off console with the view: the view's allowance, and nothing acts on a window (no raise, size, buttons or menus)")
+for r in [Reading.unlocked, .screenLocked] {
+    check(P.allowed(r, offConsoleView: true) == P.allowed(r), "\(r): the view changes nothing (a locked screen stays 0.6.0's)")
+}
+for r in readings { check(P.allowed(r).actsOnWindows == P.allowed(r).windows, "\(r): acting on a window goes with its windows, as before") }
+for kind in gateKinds { for picture in pictures {
+    let got = P.withheld(kind, picture: picture, reading: .offConsole, offConsoleView: true)
+    let a = P.offConsoleViewAllowed
+    let want: Bool
+    switch kind {
+    case .audio: want = !a.sound
+    case .clipboard: want = !a.clipboard
+    case .cursorShape, .cursorKind, .macPointer, .textFocus: want = !a.pointer   // kind 50 describes the cursor shape after it
+    case .fileChunk, .fileTransfer: want = true          // nothing a device sends acts in the view, nor goes to it
+    case .camera: want = true   // off console the camera is refused, the view or not
+    case .appDates: want = true  // no All apps in the view: nothing asks, and when the apps were used is not its to say
+    default: want = false
+    }
+    check(got == want, "the view: kind \(kind.rawValue) (\(picture.map { "\($0)" } ?? "no picture")) \(want ? "withheld" : "sent")")
+    for r in [Reading.unlocked, .screenLocked] {
+        check(P.withheld(kind, picture: picture, reading: r, offConsoleView: true) == P.withheld(kind, picture: picture, reading: r),
+              "\(r): kind \(kind.rawValue) (\(picture.map { "\($0)" } ?? "no picture")) as without the view")
+    }
+} }
+
+// A device's requests in the view, and at arrival and now.
+for (q, what) in everyRequest { for paired in [false, true] {
+    var want = expectedDecision(q, .offConsole, paired: paired)
+    if case .pick = q { want = .take }
+    check(P.decide(q, reading: .offConsole, paired: paired, offConsoleView: true) == want, "the view, \(what): \(want)")
+    for r in [Reading.unlocked, .screenLocked] {
+        check(P.decide(q, reading: r, paired: paired, offConsoleView: true) == P.decide(q, reading: r, paired: paired), "\(r), \(what): as without the view")
+    }
+    for arrived in readings { for now in readings {
+        check(P.decide(q, arrived: arrived, now: now, paired: paired) == P.decide(q, reading: P.restrictive(arrived, now), paired: paired),
+              "\(what) arrived \(arrived), handled \(now), the view off: 0.6.0's answer at the more restrictive reading")
+        let both = P.stricter(P.decide(q, reading: arrived, paired: paired, offConsoleView: true), P.decide(q, reading: now, paired: paired, offConsoleView: true))
+        check(P.decide(q, arrived: arrived, now: now, paired: paired, offConsoleView: true) == both, "\(what) arrived \(arrived), handled \(now) in the view: the stricter")
+    } }
+} }
+check(P.decide(.pick(.window(4)), arrived: .screenLocked, now: .offConsole, paired: true, offConsoleView: true) == .refuse(.pick),
+      "a window pick sent at a locked screen is refused, even if handled in the view")
+check(P.decide(.pick(.window(4)), arrived: .offConsole, now: .offConsole, paired: false, offConsoleView: true) == .take
+      && P.decide(.launch, arrived: .offConsole, now: .offConsole, paired: true, offConsoleView: true) == .refuse(.launch)
+      && P.decide(.input(letsGo: false), arrived: .offConsole, now: .offConsole, paired: true, offConsoleView: true) == .refuse(.input),
+      "in the view: a window picked; a launch and a paired device's input refused")
+check(P.stricter(.take, .letGo) == .letGo && P.stricter(.letGo, .refuse(.input)) == .refuse(.input) && P.stricter(.take, .take) == .take
+      && P.stricter(.refuse(.pick), .take) == .refuse(.pick), "stricter: a refusal, then letting go, then taking")
+
+// The lists: the view's to a device that shows it; the plain one as 0.6.0's.
+let viewList = P.list(full, reading: .offConsole, offConsoleView: true)
+check(viewList.windows == full.windows && viewList.locked == true && viewList.offConsole == true && viewList.offConsoleView == true
+      && viewList.clipboard == nil && json(viewList).contains(#""offConsoleView":true"#), "the view's list: the windows, `locked`, `offConsole` and `offConsoleView`, no clipboard")
+var withDock = full; withDock.windows[0].minimized = true
+check(P.list(withDock, reading: .offConsole, offConsoleView: true).windows == Array(full.windows.dropFirst()) && P.list(withDock, reading: .unlocked).windows == withDock.windows,
+      "the view's list: none of the windows in the Dock (nothing could bring one out); unlocked, with them")
+check(viewList.camera == nil && !json(viewList).contains("camera"), "the view's list: no camera")
+check(viewList.files == nil, "the view's list: no files (nothing a device sends acts in the view)")
+check(viewList.desktopDisplays == nil && viewList.desktopDisplay == nil && viewList.desktopDisplayNames == nil && !json(viewList).contains("desktopDisplay")
+      && viewList.desktopVirtual == nil && !json(viewList).contains("desktopVirtual"),
+      "the view's list: no displays, nor the Virtual Desktop's stop (one stop, this session's main display: no kind 47)")
+check(sortedJSON(P.list(full, reading: .offConsole)) == sortedJSON(P.list(full, reading: .offConsole, offConsoleView: false))
+      && !json(P.list(full, reading: .offConsole)).contains("offConsoleView"), "the plain list off console: 0.6.0's, no `offConsoleView`")
+check(sortedJSON(P.list(full, reading: .screenLocked, offConsoleView: true)) == sortedJSON(P.list(full, reading: .screenLocked))
+      && sortedJSON(P.list(full, reading: .unlocked, offConsoleView: true)) == sortedJSON(full), "the view's flag changes no other reading's list")
+check(Wire.decode(OlderReader.self, from: Wire.encode(viewList)).map { $0.windows.count == 2 } == true
+      && Wire.decode(WindowList.self, from: Wire.encode(viewList))?.offConsoleView == true, "the view's list decodes, for an older reader too")
+
+// Reconciling and the window that comes back, in the view.
+for streams in [P.Streams.nothing, .placeholder, .display, .window] { for listed in [false, true] {
+    check(P.reconciles(.offConsole, streams: streams, lockedListSent: listed, offConsoleView: true) == (streams == .placeholder),
+          "the view, \(streams) streaming: \(streams == .placeholder ? "acted on (this session's picture)" : "nothing to put right")")
+    for r in [Reading.unlocked, .screenLocked] {
+        check(P.reconciles(r, streams: streams, lockedListSent: listed, offConsoleView: true) == P.reconciles(r, streams: streams, lockedListSent: listed),
+              "\(r), \(streams): as without the view")
+    }
+} }
+var vr = P.Restore(); vr.lockBegan(active: .window(5))
+check(vr.select(.window(6), active: .window(5), pick: true, reading: .offConsole, offConsoleView: true) == .proceed && vr.comesBack == nil,
+      "the view: a window picked streams, and nothing else comes back after")
+vr = P.Restore(); vr.lockBegan(active: .window(5))
+check(vr.select(.window(5), active: .window(5), pick: false, reading: .offConsole, offConsoleView: true) == .proceed && vr.comesBack == 5,
+      "the view: a restart of the window streams it on and keeps what comes back")
+check(vr.select(.window(5), active: .desktop, pick: false, reading: .screenLocked, offConsoleView: true) == .stay,
+      "a locked screen with the switch on: 0.6.0's (the window waits)")
+
+// The lines.
+check(P.line(P.Change(from: .unlocked, to: .offConsole), offConsoleView: true) == P.offConsoleViewLine
+      && P.offConsoleViewLine == "Locked: another user, or the login window, is on this Mac's screen; devices see this session's own desktop and windows instead, but nothing they send reaches it until it is back.",
+      "off console with the view: its line")
+check(P.line(P.Change(from: .offConsole, to: .screenLocked), offConsoleView: true) == P.line(P.Change(from: .offConsole, to: .screenLocked))
+      && P.line(P.Change(from: .screenLocked, to: .unlocked), offConsoleView: true) == P.unlockedLine, "the other lines as without the view")
+check(P.viewChangedLine(true) == P.offConsoleViewLine && P.viewChangedLine(false) == P.line(P.Change(from: .unlocked, to: .offConsole)),
+      "the view starting or ending off console: the matching off-console line")
+check(P.offConsoleViewStartLine.hasPrefix("Off-console view: ") && P.offConsoleViewStartLine.contains("to look at"), "the start line")
+
+// The gate with the view: the switch and the console's witness, only once established and off console.
+let vg = LockGate(.offConsole, established: false)
+_ = vg.setOffConsoleView(true); _ = vg.setConsoleTaken(true)
+check(!vg.offConsoleView && vg.withholds(.frame, picture: .display) && !vg.allowed.windows, "an unknown reading never shows the view")
+vg.set(.offConsole)
+check(vg.offConsoleView && !vg.withholds(.frame, picture: .display) && !vg.withholds(.frame, picture: .window) && !vg.withholds(.thumbnail)
+      && vg.withholds(.audio) && vg.withholds(.macPointer) && vg.withholds(.cursorShape) && vg.withholds(.cursorKind) && vg.withholds(.clipboard)
+      && vg.allowed == P.offConsoleViewAllowed,
+      "established off console, the console taken, the switch on: the view (its pictures go, nothing of the console's)")
+check(vg.setConsoleTaken(false) == (true, false) && vg.withholds(.frame, picture: .display) && vg.withholds(.frame, picture: .window),
+      "the console's witness back to this user: the view ends at once, before any settle")
+check(vg.setConsoleTaken(true) == (false, true) && vg.setOffConsoleView(false) == (true, false) && vg.withholds(.frame, picture: .window),
+      "the switch turned off: the view ends at once")
+_ = vg.setOffConsoleView(true); vg.set(.screenLocked)
+check(!vg.offConsoleView && vg.withholds(.frame, picture: .window) && vg.allowed == P.allowed(.screenLocked), "a locked screen with the switch on: 0.6.0's")
+vg.set(.unlocked)
+check(!vg.offConsoleView && !vg.withholds(.frame, picture: .window), "unlocked: everything, the view not in play")
+
+// The device: the view's list, no cover and a live picture; the words.
+var viewL = WindowList(macName: "M", windows: [], active: .desktop); viewL.locked = true; viewL.offConsole = true; viewL.offConsoleView = true
+var oddView = WindowList(macName: "M", windows: [], active: .desktop); oddView.offConsoleView = true
+var lockedView = oddView; lockedView.locked = true
+check(LockedMac.view(viewL) && !LockedMac.view(oddView) && !LockedMac.view(lockedView) && !LockedMac.view(locked2) && LockedMac.why(viewL) == .otherUser,
+      "the view only with `locked`, `offConsole` and `offConsoleView` together (still switched to another user)")
+check(LockedMac.covers(.otherUser, view: false) && !LockedMac.covers(.otherUser, view: true) && !LockedMac.covers(.screenLocked, view: false)
+      && !LockedMac.covers(nil, view: false), "covered (and its picture cleared) only off console without the view")
+check(LockedMac.shade(nil, list: .otherUser, view: true) == nil && LockedMac.shade(.locked(.otherUser), list: .otherUser, view: true) == nil
+      && LockedMac.shade(nil, list: .otherUser, view: false) == .locked(.otherUser) && LockedMac.shade(.locked(.otherUser), list: .screenLocked, view: false) == .unlocking
+      && LockedMac.shade(nil, list: .screenLocked, view: false) == nil && LockedMac.shade(nil, list: nil, view: false) == nil,
+      "the view's list: no cover (the picture is live); otherwise 0.6.0's cover")
+var viewBroken = 0
+for _ in 0..<2_000 {
+    var shade: LockedMac.Shade? = nil
+    var covered = false
+    for _ in 0..<30 {
+        let why: LockedMac.Why? = [nil, .screenLocked, .otherUser][rng.int(3)]
+        let isView = why == .otherUser && rng.int(2) == 0
+        if rng.int(2) == 0 { shade = LockedMac.shade(shade, list: why, view: isView); covered = LockedMac.covers(why, view: isView) }
+        else { shade = LockedMac.shade(shade, frameIsKeyframe: rng.int(3) == 0) }
+        if covered != (shade == .locked(.otherUser)) { viewBroken += 1 }
+    }
+}
+check(viewBroken == 0, "2000 random sessions with the view: the cover exactly while off console without it")
+check(LockedMac.viewGeneration == 1 && LockedMac.viewLine.contains("not this Mac’s screen") && LockedMac.viewLine.contains("Taps and keys")
+      && LockedMac.viewPanelLine.hasPrefix("Another user is on this Mac’s screen.") && LockedMac.viewTextScaleHint.contains("back on this Mac’s screen"),
+      "the device's words: the picture is not the screen, and taps and keys wait")
+// The lock screen on Sill's own display with no real screen (Noah's try of PR #533, 2026-12-15: "Typing blind unlocked
+// it, the field never appeared"): `lockOnSills` with a locked screen alone, never off console, never unlocked.
+var blindL = WindowList(macName: "M", windows: [], active: .desktop); blindL.locked = true; blindL.lockOnSills = true
+var blindOff = blindL; blindOff.offConsole = true
+var blindUnlocked = WindowList(macName: "M", windows: [], active: .desktop); blindUnlocked.lockOnSills = true
+var lockedOnly = WindowList(macName: "M", windows: [], active: .desktop); lockedOnly.locked = true
+check(LockedMac.blind(blindL) && !LockedMac.blind(blindOff) && !LockedMac.blind(blindUnlocked) && !LockedMac.blind(lockedOnly),
+      "the blind lock's line only with `locked` and `lockOnSills`, this session's own screen locked")
+let blindJSON = String(data: Wire.encode(blindL), encoding: .utf8) ?? ""
+let plainJSON = String(data: Wire.encode(lockedOnly), encoding: .utf8) ?? ""
+check(blindJSON.contains("\"lockOnSills\":true") && !plainJSON.contains("lockOnSills")
+      && Wire.decode(WindowList.self, from: Wire.encode(blindL))?.lockOnSills == true,
+      "`lockOnSills` on the wire only when said (an older device skips it; a list without it is the bytes it was)")
+check(LockedMac.blindLine.contains("password field may not show") && LockedMac.blindLine.contains("Type the Mac’s password and press Return")
+      && !LockedMac.blindLine.contains("Unlocking"), "the blind lock's words: the field may not show, type the password anyway")
+let hv = Hello(appVersion: "0.6.1", device: "iPad", offConsoleView: LockedMac.viewGeneration)
+check(Wire.decode(Hello.self, from: Wire.encode(hv))?.offConsoleView == 1 && Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.6.0"}"#.utf8))?.offConsoleView == nil
+      && !json(Hello(appVersion: "0.6.0")).contains("offConsoleView"), "the hello's `offConsoleView`: 1 from this device, nil (and left out) before")
+
+// The gate keeps the console's own witness as SessionLock last read it: Sill.app's camera feed goes by its changes
+// (SessionLock.onScreen), whatever the off-console view's switch says.
+do {
+    let g = LockGate(.unlocked)
+    check(!g.consoleTaken, "not taken until read so")
+    g.setConsoleTaken(true)
+    check(g.consoleTaken, "taken: another session holds the console")
+    g.setOffConsoleView(true); g.set(.offConsole); g.setUnlocking(true)
+    check(g.consoleTaken, "nothing else of the gate changes it")
+    g.setConsoleTaken(false)
+    check(!g.consoleTaken, "back")
+}
+
 // MARK: - The coordinator's glue
 
 /// A copy of StreamCoordinator's glue around LockPolicy: the gate (SessionLock's effective reading, which
@@ -646,6 +1016,22 @@ struct Glue {
     /// Windows a device picked while the gate read locked, at arrival or after: none may ever stream before an unlock.
     var refusedPicks: Set<UInt32> = []
     var started: [String] = []
+    /// The off-console view (docs/off-console-plan.md): the Mac's switch; the console's witness counts as
+    /// taken whenever the gate reads off console here (SessionLock's side is checked above).
+    var switchOn = false
+    var actedView = false
+    /// Sill's virtual display is on in settings, and the window streaming is staged on it.
+    var virtualDisplay = true
+    var staged = false
+    var view: Bool { switchOn && gate == .offConsole }
+    var allowed: P.Allowed { P.allowed(gate, offConsoleView: view) }
+
+    mutating func switchChanges(to on: Bool) {
+        guard on != switchOn else { return }
+        let was = view
+        switchOn = on
+        if view != was { jobs.append(.lockChanged) }
+    }
 
     mutating func gateChanges(to r: Reading) {
         guard r != gate else { return }
@@ -658,9 +1044,10 @@ struct Glue {
 
     mutating func lockChanged() {
         let now = gate
-        let was = acted
+        let was = acted, wasView = actedView
         acted = now
-        guard now != was || P.reconciles(now, streams: streams, lockedListSent: false) else { return }
+        actedView = view
+        guard now != was || view != wasView || P.reconciles(now, streams: streams, lockedListSent: false, offConsoleView: view) else { return }
         if now.locked {
             pendingLaunch = nil
             restore.lockBegan(active: active)
@@ -672,14 +1059,18 @@ struct Glue {
 
     mutating func enforceLock() {
         guard gate.locked, inFlight == nil, devices > 0 else { return }
-        if active == .desktop, placeholder != P.allowed(gate).display { return }
+        if isWindow(active), allowed.windows {
+            if virtualDisplay, staged, !allowed.virtualDisplay { select(active, pick: false) }
+            return
+        }
+        if active == .desktop, placeholder != allowed.display { return }
         select(.desktop, pick: false)
     }
 
     mutating func select(_ source: StreamSource, pick: Bool) {
         guard inFlight == nil else { return }       // `switching`: refused
         var source = source
-        switch restore.select(source, active: active, pick: pick, reading: gate) {
+        switch restore.select(source, active: active, pick: pick, reading: gate, offConsoleView: view) {
         case .proceed: break
         case .desktop: source = .desktop
         case .stay: return
@@ -692,30 +1083,35 @@ struct Glue {
         guard let source = inFlight else { return }
         inFlight = nil
         placeholder = false
+        staged = false
         switch source {
         case .none:
             active = .none
         case .window(let id):
-            if gate.locked { lockedMidSwitch(source); return }
+            if !allowed.windows { lockedMidSwitch(source); return }
             active = listed.contains(id) ? source : .none
-            if case .window = active { started.append("window \(id) at \(gate)") }
+            if case .window = active {
+                started.append("window \(id) at \(gate)\(view ? " (the view)" : "")")
+                staged = virtualDisplay && allowed.virtualDisplay
+            }
         case .desktop:
-            if P.allowed(gate).display {
+            if allowed.display {
                 active = .desktop
-                started.append("display at \(gate)")
-                if !P.allowed(gate).display { violations.append("the display started while the gate read \(gate)") }
+                started.append("display at \(gate)\(view ? " (the view)" : "")")
+                if !allowed.display { violations.append("the display started while the gate read \(gate)") }
             } else {
                 active = .desktop
                 placeholder = true
             }
         }
-        if gate.locked, case .window(let id) = active { violations.append("window \(id) began streaming while the gate read \(gate)") }
-        if case .window(let id) = active, refusedPicks.contains(id), gate.locked { violations.append("a refused pick of \(id) streams") }
+        if !allowed.windows, case .window(let id) = active { violations.append("window \(id) began streaming while the gate read \(gate)") }
+        if staged, !allowed.virtualDisplay { violations.append("a window staged on the virtual display at \(gate)") }
+        if case .window(let id) = active, refusedPicks.contains(id), gate.locked, !view { violations.append("a refused pick of \(id) streams") }
         if deselectWhenSettled {
             deselectWhenSettled = false
             if devices == 0, active != .none { select(.none, pick: false) }
         }
-        if gate.locked, active != .none, !placeholder { jobs.append(.enforce) }
+        if gate.locked, active != .none, !placeholder || view { jobs.append(.enforce) }
     }
 
     mutating func lockedMidSwitch(_ source: StreamSource) {
@@ -747,7 +1143,7 @@ struct Glue {
     /// A device's messages (`handle`): judged by the more restrictive of the gate as it arrived and now.
     mutating func devicePick(_ s: StreamSource, arrived: Reading) {
         guard devices > 0 else { return }
-        if P.decide(.pick(s), reading: P.restrictive(arrived, gate), paired: true) != .take {
+        if P.decide(.pick(s), arrived: arrived, now: gate, paired: true, offConsoleView: view) != .take {
             if case .window(let id) = s { refusedPicks.insert(id) }
             return
         }
@@ -757,7 +1153,7 @@ struct Glue {
 
     mutating func deviceLaunch(_ id: UInt32, arrived: Reading) {
         guard devices > 0 else { return }
-        guard P.decide(.launch, reading: P.restrictive(arrived, gate), paired: true) == .take else { return }
+        guard P.decide(.launch, arrived: arrived, now: gate, paired: true, offConsoleView: view) == .take else { return }
         pendingLaunch = id
     }
 
@@ -766,7 +1162,7 @@ struct Glue {
     mutating func windowAppears(_ id: UInt32) {
         listed.insert(id)
         guard devices > 0 else { return }
-        if gate.locked, !isWindow(active) { return }
+        if !allowed.windows, !isWindow(active) { return }
         if pendingLaunch == id {
             pendingLaunch = nil
             select(.window(id), pick: true)
@@ -776,7 +1172,7 @@ struct Glue {
     mutating func windowCloses(_ id: UInt32) {
         listed.remove(id)
         guard devices > 0 else { return }
-        if gate.locked, !isWindow(active) { return }
+        if !allowed.windows, !isWindow(active) { return }
         if active == .window(id) { select(.none, pick: false) }
     }
 
@@ -803,6 +1199,13 @@ struct Glue {
     }
 
     var settledViolation: String? {
+        if view {
+            // The off-console view: this session's picture (a window where it is, or the display), never the
+            // placeholder, never Sill's virtual display.
+            if staged { return "settled in the view with a window on the virtual display" }
+            if devices > 0, active == .desktop, placeholder { return "settled in the view with the placeholder" }
+            return nil
+        }
         if gate.locked, case .window(let id) = active { return "settled at \(gate) with window \(id) streaming" }
         if gate.locked, active == .desktop, !placeholder, !P.allowed(gate).display { return "settled at \(gate) with the display streaming" }
         if gate.locked, devices > 0, active != .desktop, active != .none { return "settled at \(gate) without the placeholder" }
@@ -938,15 +1341,63 @@ scenario("S15: the display streams, another user takes the console: the placehol
     return g.active == .desktop && !g.placeholder
 }
 
+scenario("V1: the view (switch on), another user takes the console with the Desktop streaming: this session's display, never the placeholder") { g in
+    g.switchOn = true
+    g.devicePick(.desktop, arrived: .unlocked); g.settle()
+    g.gateChanges(to: .offConsole); g.settle()
+    guard g.active == .desktop, !g.placeholder else { return false }
+    g.restart(); g.settle()      // the capture restarted (a user switch takes this session's displays away first)
+    return g.active == .desktop && !g.placeholder && g.started.contains("display at offConsole (the view)")
+}
+scenario("V2: the view: a window staged on the virtual display streams on where it is, never staged") { g in
+    g.switchOn = true
+    g.devicePick(.window(2), arrived: .unlocked); g.settle()
+    guard g.active == .window(2), g.staged else { return false }
+    g.gateChanges(to: .offConsole); g.settle()
+    return g.active == .window(2) && !g.staged && g.started.contains("window 2 at offConsole (the view)")
+}
+scenario("V3: the view: a window picked streams (to look at); back on the console locked: the lock screen; unlocked: that window again") { g in
+    g.switchOn = true
+    g.gateChanges(to: .offConsole); g.settle()
+    g.devicePick(.window(3), arrived: .offConsole); g.settle()
+    guard g.active == .window(3) else { return false }
+    g.gateChanges(to: .screenLocked); g.settle()
+    guard g.active == .desktop, g.placeholder == !P.lockScreenStreams, g.restore.comesBack == 3 else { return false }
+    g.gateChanges(to: .unlocked); g.settle()
+    return g.active == .window(3)
+}
+scenario("V4: the switch turned off in the view: the placeholder at once; on again: this session's display") { g in
+    g.switchOn = true
+    g.gateChanges(to: .offConsole); g.settle()
+    g.devicePick(.window(1), arrived: .offConsole); g.settle()
+    g.switchChanges(to: false); g.settle()
+    guard g.active == .desktop, g.placeholder, g.restore.comesBack == 1 else { return false }
+    g.switchChanges(to: true); g.settle()
+    return g.active == .desktop && !g.placeholder
+}
+scenario("V5: the switch off: off console is 0.6.0's (the placeholder, a window pick refused)") { g in
+    g.gateChanges(to: .offConsole); g.settle()
+    g.devicePick(.window(1), arrived: .offConsole); g.settle()
+    return g.active == .desktop && g.placeholder && g.refusedPicks.contains(1) && g.started.isEmpty
+}
+scenario("V6: a launch in the view is refused; a window pick sent at a locked screen and handled in the view too") { g in
+    g.switchOn = true
+    g.gateChanges(to: .screenLocked); g.settle()
+    g.gateChanges(to: .offConsole)
+    g.devicePick(.window(2), arrived: .screenLocked)
+    g.deviceLaunch(9, arrived: .offConsole); g.settle()
+    return g.pendingLaunch == nil && g.refusedPicks.contains(2) && g.active == .desktop && !g.placeholder
+}
+
 // Random sessions: the rule's invariants under every interleaving the glue allows.
-var sessionsRun = 0, sessionsBroken = 0, returned = 0, lockedSettles = 0, refusedSeen = 0
+var sessionsRun = 0, sessionsBroken = 0, returned = 0, lockedSettles = 0, refusedSeen = 0, viewSettles = 0
 var firstBroken: String?
 for _ in 0..<5_000 {
     var g = Glue()
     var log: [String] = []
     var previousGate = g.gate
     for _ in 0..<(20 + rng.int(40)) {
-        let e = rng.int(13)
+        let e = rng.int(14)
         let arrived = rng.int(3) == 0 ? previousGate : g.gate     // a message that arrived a moment ago
         switch e {
         case 0: previousGate = g.gate; g.gateChanges(to: readings[rng.int(3)]); log.append("gate \(g.gate)")
@@ -961,6 +1412,7 @@ for _ in 0..<5_000 {
         case 9: let w = UInt32(5 + rng.int(2)); g.deviceLaunch(w, arrived: arrived); log.append("launch \(w)")
         case 10: if rng.int(3) == 0 { g.deviceLeaves(); log.append("leave") } else { g.deviceJoins(); log.append("join") }
         case 11: g.devicePick(.none, arrived: arrived); log.append("pick none")
+        case 12: g.switchChanges(to: !g.switchOn); log.append("switch \(g.switchOn ? "on" : "off")")
         default: g.settle(); log.append("settle")
         }
         if !g.refusedPicks.isEmpty { refusedSeen += 1 }
@@ -969,6 +1421,7 @@ for _ in 0..<5_000 {
     g.jobs.append(.lockChanged); g.settle()
     if let v = g.settledViolation { g.violations.append(v) }
     if g.gate.locked { lockedSettles += 1 }
+    if g.view { viewSettles += 1 }
     // Then unlock and settle: what was remembered, if listed with a device left, streams.
     let remembered = g.restore.comesBack
     let wasLocked = g.gate.locked
@@ -987,6 +1440,7 @@ for _ in 0..<5_000 {
 }
 check(sessionsBroken == 0, "\(sessionsRun) random sessions: no window starts while the gate reads locked and the display only where the rule lets it (a locked screen), a locked Mac settles on the placeholder or the lock screen, the remembered window comes back"
       + (firstBroken.map { ": \($0)" } ?? ""))
+check(viewSettles > 300, "the random sessions settle in the off-console view: \(viewSettles)")
 check(returned > 150 && lockedSettles > 1_000 && refusedSeen > 1_000,
       "the random sessions reach what they test: \(returned) windows came back after an unlock, \(lockedSettles) settled locked, \(refusedSeen) steps after a refused pick")
 

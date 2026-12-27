@@ -1,0 +1,10 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift (`package` access
+# needs the package name). The rules the lock on a Mac with no screen rests on, as they are in Sources/SillHost.
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+Sources/SillHost/LockPolicy.swift
+Sources/SillHost/PrivacyPolicy.swift
+Sources/SillHost/VirtualDisplay.swift
+Sources/SillHost/HeadlessDisplayKind.swift
+Sources/SillHost/DisplayWake.swift
+Sources/SillHost/DisplayMakeGuard.swift

@@ -1,0 +1,13 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift: the rule
+# (MacTrust, SharedWith), the door it stands at (SessionLink), and what stands behind it: the device's files and Sill
+# Folder (DeviceFiles, with its reader and words) and the camera's, the microphone's and the unlock's own policies.
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+iOSClient/MacTrust.swift
+iOSClient/SessionLink.swift
+iOSClient/MessageReader.swift
+iOSClient/DeviceFiles.swift
+iOSClient/FilesCopy+Device.swift
+iOSClient/SillDocuments.swift
+iOSClient/CameraPolicy.swift
+iOSClient/UnlockPolicy.swift

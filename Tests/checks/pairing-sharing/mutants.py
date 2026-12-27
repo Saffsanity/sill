@@ -23,6 +23,18 @@ MUTANTS = [
      "        case .hidden: .readOnly\n        case .shown: .none\n"),
     ("hidden told .readOnly: never left out", HIDDEN, "        case .hidden: .readOnly\n"),
     ("shown told .none: never shown", SHOWN, "        case .shown: .none\n"),
+    # The menu's request note (#502, #515).
+    ("the request's note inverted", "switchOn ? nil : \"Hidden", "!switchOn ? nil : \"Hidden"),
+    ("the request's note never shown", "switchOn ? nil : \"Hidden from screen sharing.\"", "nil as String?"),
+    # The notice in its place (#502, #515).
+    ("the notice over a window that shows", "{ windowUp && sharing == .hidden }", "{ windowUp }"),
+    ("the notice with no window up", "{ windowUp && sharing == .hidden }", "{ sharing == .hidden }"),
+    ("no notice", "{ windowUp && sharing == .hidden }", "{ false }"),
+    ("the notice as large as the window: its corners show", "static let noticeInset: CGFloat = 16", "static let noticeInset: CGFloat = 4"),
+    ("the notice too narrow to read", "static let noticeInset: CGFloat = 16", "static let noticeInset: CGFloat = 60"),
+    ("the switch by another name", "turn on “Show the pairing window to screen sharing”", "turn on “Show the window to screen sharing”"),
+    ("the shown line's two ends swapped", "            + (switchOn ? \"and in screen", "            + (!switchOn ? \"and in screen"),
+    ("the screen left out", "\"Pairing window: up on \\(screen.map { \"“\\($0)”\" } ?? \"no screen\"), \"", "\"Pairing window: up, \""),
 ]
 caught = 0
 for name, old, new in MUTANTS:

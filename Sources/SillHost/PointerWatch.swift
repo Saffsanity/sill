@@ -399,11 +399,16 @@ enum PointerTestHooks {
 
     /// SILL_TEST_SOFTWARE_ENCODER=1: streams start on the software encoder, the launch probe never
     /// runs and the re-check never starts, so a gate never touches the Mac's one hardware encoder
-    /// while Noah streams. Any other value is ignored with one line.
-    static func softwareEncoder(synthetic: Bool, environment env: [String: String]) -> (on: Bool, line: String?) {
-        guard let value = env["SILL_TEST_SOFTWARE_ENCODER"], !value.isEmpty else { return (false, nil) }
-        guard synthetic else { return (false, "SILL_TEST_SOFTWARE_ENCODER ignored: only a --synthetic host takes it.") }
-        guard value == "1" else { return (false, "SILL_TEST_SOFTWARE_ENCODER=\(value) ignored: 1 turns it on.") }
-        return (true, "Test encoder: software only (SILL_TEST_SOFTWARE_ENCODER); the hardware encoder is never probed.")
+    /// while Noah streams. 61 to 120 the same, and streams run at up to that many frames a second where the software
+    /// encoder is asked for 60 at most (`most`; StreamRate.softwareMost): a small test picture keeps up, so a loopback
+    /// host shows what a 120 Hz device gets. Any other value is ignored with one line.
+    static func softwareEncoder(synthetic: Bool, environment env: [String: String]) -> (on: Bool, most: Int?, line: String?) {
+        guard let value = env["SILL_TEST_SOFTWARE_ENCODER"], !value.isEmpty else { return (false, nil, nil) }
+        guard synthetic else { return (false, nil, "SILL_TEST_SOFTWARE_ENCODER ignored: only a --synthetic host takes it.") }
+        if value == "1" { return (true, nil, "Test encoder: software only (SILL_TEST_SOFTWARE_ENCODER); the hardware encoder is never probed.") }
+        guard let most = Int(value), (61...120).contains(most) else {
+            return (false, nil, "SILL_TEST_SOFTWARE_ENCODER=\(value) ignored: 1 turns it on, 61 to 120 lets it run at that many frames a second.")
+        }
+        return (true, most, "Test encoder: software only, up to \(most) fps (SILL_TEST_SOFTWARE_ENCODER); the hardware encoder is never probed.")
     }
 }

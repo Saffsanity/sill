@@ -1,0 +1,10 @@
+# A window minimized to the Mac's Dock (Noah, 2026-12-23), on "Sill agents Duo" (iOS 27.1): its thumbnail dimmed under the
+# Dock's mark, or its app's icon where the Mac has no picture of it; Bring Back on its yellow light; "Minimized" in the Apps list.
+#   Scripts/harness-photos.sh Scripts/harness-photos/minimized-windows-duo.cases
+phone-thumb       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillWindowMinimized 3
+phone-icon        -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillWindowMinimized 3 -SillWindowNoPicture 1
+phone-lights      -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillWindowMinimized 3 -SillWindowMenu 3
+duo-thumb         -SillLayout 669x951 -SillHinge flat -SillWindowMinimized 3
+duo-side-icon     -SillLayout 951x669 -SillHinge flat -SillWindowMinimized 3 -SillWindowNoPicture 1
+duo-apps          -SillLayout 669x951 -SillHinge flat -SillWindowMinimized 3 -SillDrawer 1
+cover-thumb       -SillLayout 466x678 -SillHinge closed -SillWindowMinimized 3 --pose=closed-upright

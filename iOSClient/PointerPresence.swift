@@ -10,7 +10,7 @@ import Foundation
 // sent to every device but the one moving it.
 //
 // Pure: Foundation and CoreGraphics only, so it is checked on its own with swiftc
-// (Tests/checks/pointer-presence). Three parts:
+// (Tests/checks/pointer-presence). Four parts:
 // • PointerPresence (main): what the sprite shows, the trackpad's linger (Q1's flip), and the rules a
 //   report from the Mac is judged by.
 // • PointerFeedState (the network queue): who moved the pointer last as this device knows it, where
@@ -18,6 +18,8 @@ import Foundation
 //   carry-over; PointerFeed keeps it under a lock for main to read.
 // • PadCursor (the portrait pad): where a stroke, and a move after the Mac moved the pointer,
 //   carry on from.
+// • TouchMode (#178): Direct Touch or Trackpad on the picture, who takes what lands on the picture in
+//   Trackpad mode, and the Settings panel's words.
 
 /// What the device's one pointer sprite shows (§7.2):
 ///
@@ -25,17 +27,28 @@ import Foundation
 ///     the Mac, or another device             any         the Mac's pointer while it is over the stream
 ///     this device, the on-screen trackpad    portrait    this device's own, until another input takes over (Q1)
 ///     this device, the on-screen trackpad    landscape   hidden
+///     this device, the picture as a          any         this device's own, as the on-screen trackpad's in
+///       trackpad (TouchMode.trackpad), or the            portrait (`portrait` is true then: TouchMode.showsPointer)
+///       touch controller's trackpad
 ///     this device, a finger on the stream,   any         hidden
 ///       typing, a hardware key, the iPad's
 ///       own trackpad or mouse
 ///     this device, the Pencil                any         hidden (Q2)
+///     this device, the Pencil hovering        any         this device's own while the Mac's cursor is an
+///       as a pen (kind 29)                                app's own (a drawing app's brush outline);
+///                                                         hidden over a standard cursor (Q2)
+///
+/// The last row is Hunter's (2026-10-14, docs/pencil-pressure-plan.md Q1): a Pencil hovering as a pen
+/// shows a drawing app's brush preview under it, and still no arrow, I-beam or hand anywhere else, as
+/// Q2 wants (the Mac says which, kind 50: `cursorIsAppOwn`). It hides as the tip lands (`.pencil`
+/// again: a stroke draws nothing under the tip) until the next hover.
 ///
 /// Nothing shows while nothing streams. The shape is kind 14's in every row. A value; main thread.
 struct PointerPresence: Equatable {
     /// Who moved the pointer last: this device, or the Mac or another device.
     enum Control: Equatable { case here, elsewhere }
     /// What drew this device's own pointer.
-    enum Origin: Equatable { case trackpad, pencil, none }
+    enum Origin: Equatable { case trackpad, pencil, penHover, none }
 
     /// A new session: the Mac has the pointer until this device's first input (Q6).
     var control: Control = .elsewhere
@@ -53,6 +66,10 @@ struct PointerPresence: Equatable {
     /// Q2: the Pencil draws no pointer, hovering or touching (the request, by its letter). True draws
     /// it again, in any layout (the harness's `-SillPencilPointer 1`).
     var pencilShowsPointer = PointerPresence.pencilShowsPointerByDefault
+    /// The Mac's current cursor is an app's own, not one of macOS's standard ones (kind 50 said
+    /// `standard: false` for the kind 14 that made it the shape). False when nothing said so (a Mac
+    /// from before kind 50): a hovering Pencil then shows nothing, as Q2 has it.
+    var cursorIsAppOwn = false
     /// Q1: the trackpad's pointer stays until another input takes over: in the laptop layout it is the
     /// only way to aim a tap. A number of seconds hides it that long after the last finger lifts.
     var trackpadLinger = PointerPresence.trackpadLingerByDefault
@@ -78,6 +95,8 @@ struct PointerPresence: Equatable {
                 return own
             case .pencil:
                 return pencilShowsPointer ? own : nil
+            case .penHover:
+                return cursorIsAppOwn ? own : nil
             case .none:
                 return nil
             }
@@ -133,9 +152,11 @@ struct PointerPresence: Equatable {
     /// A new frame size (another source, an Aa resize) changes what a fraction means (§7.3): this
     /// device's own pointer, only while it shows under this device's control, starts again in the
     /// middle, and the Mac's pointer is moved there too, so the two agree (as before this plan). The
-    /// Mac's arrow needs nothing: the host's next report is in the new geometry.
+    /// Mac's arrow needs nothing: the host's next report is in the new geometry. Nor does a hovering
+    /// Pencil's: its next hover says where it is, and a move to the middle would pull the Mac's
+    /// pointer away from under it.
     func recentresOnNewFrame(now: Double) -> Bool {
-        control == .here && own != nil && sprite(now: now) != nil
+        control == .here && own != nil && origin != .penHover && sprite(now: now) != nil
     }
 
     /// §3.3: a report (kind 26) counts only if the Mac had read every input this device sent on the
@@ -351,5 +372,238 @@ struct PadCursor: Equatable {
 
     static func clamped(_ p: CGPoint) -> CGPoint {
         CGPoint(x: min(max(p.x, 0), 1), y: min(max(p.y, 0), 1))
+    }
+}
+
+/// How a finger on the picture reaches the Mac (issue #178; the Settings panel's This ‹device›, Touch Mode): Direct
+/// Touch, where the pointer goes where the finger touches (the picture's own input view, the default, as before the
+/// option), or Trackpad, the whole picture as the Mac's trackpad: the portrait trackpad's own surface
+/// (TrackpadView) laid over it, its pointer carried on from wherever it is (PadCursor) and this device's own arrow
+/// shown in every layout. This device's own, stored under `Sill.touchMode` (`-Sill.touchMode trackpad` for one run),
+/// never sent: nothing goes to the Mac that the on-screen trackpad does not already send.
+///
+/// Native Touch (2026-12-25; NativeTouchStroke): the fingers go to the Mac as fingers, for a touchscreen it makes, and its
+/// apps decide what they do. A third choice only with a Mac that says it has it (`WindowList.nativeTouch`), which none does
+/// unless its hidden switch is on (the host's NativeTouchPolicy.key). While it is chosen and the Mac cannot at that moment,
+/// or with any other Mac, a finger is Direct Touch's.
+enum TouchMode: String, CaseIterable, Equatable, Sendable {
+    case native
+    case direct
+    case trackpad
+
+    static let defaultsKey = "Sill.touchMode"
+
+    /// The segmented control's words.
+    var title: String {
+        switch self {
+        case .native: "Native Touch"
+        case .direct: "Direct Touch"
+        case .trackpad: "Trackpad"
+        }
+    }
+
+    /// The mode of a device that never chose one, with a Mac that has native touch. Noah, 2026-12-25: "Native touch should be
+    /// the default. Once we test the lock screen, of course." His test of that day passed (real touches on the main display
+    /// and on the Virtual Desktop; at the lock screen they reach the lock screen alone, and he keeps them there).
+    static let defaultWhereOffered: TouchMode = .native
+
+    /// What the Mac says of native touch (`WindowList.nativeTouch`) that makes it a choice: anything at all.
+    static func offersNative(_ mac: Int?) -> Bool { mac != nil }
+
+    /// The segments Settings shows with a Mac that says `mac`.
+    static func choices(mac: Int?) -> [TouchMode] { offersNative(mac) ? allCases : [.direct, .trackpad] }
+
+    /// What `Sill.touchMode` holds, with a Mac that says `mac` of native touch: "trackpad" is Trackpad; "native" is Native Touch
+    /// with a Mac that has it; anything else, and "native" with any other Mac, is Direct Touch. Nothing chosen is
+    /// `defaultWhereOffered` with a Mac that has it, else Direct Touch.
+    static func stored(_ raw: String?, mac: Int? = nil) -> TouchMode {
+        guard let raw, !raw.isEmpty else { return offersNative(mac) ? defaultWhereOffered : .direct }
+        let mode = TouchMode(rawValue: raw) ?? .direct
+        return mode == .native && !offersNative(mac) ? .direct : mode
+    }
+
+    /// Whether the sprite may show this device's own trackpad pointer (`PointerPresence.portrait`, through
+    /// StreamClient.setPointerLayout): in the laptop layouts, whose on-screen trackpad it is (`isPortrait`, false
+    /// while full screen hides that trackpad), and in every layout while the picture itself is a trackpad, full
+    /// screen included; and wherever the touch controller has its trackpad (`controllerTrackpad`, GamepadPolicy), which
+    /// stands over the picture on its side and stays in full screen.
+    static func showsPointer(isPortrait: Bool, mode: TouchMode, controllerTrackpad: Bool = false) -> Bool {
+        isPortrait || mode == .trackpad || controllerTrackpad
+    }
+
+    // MARK: Who takes what lands on the picture in Trackpad mode
+
+    /// What reaches the trackpad over the picture, as UIKit tells it apart: a touch by its kind (`UITouch.TouchType`:
+    /// a finger; the Apple Pencil; a click of a trackpad or mouse connected to an iPad, iPadOS's pointer), or an event
+    /// that carries no touch (`UIEvent.EventType`: the pointer or the Pencil hovering, a trackpad's or a wheel's
+    /// scroll, a trackpad's pinch or rotation).
+    enum Arrival: CaseIterable, Equatable, Sendable { case finger, pencil, pointerClick, hover, scroll, transform }
+    /// Who takes it: the trackpad, or the picture's own input view under it, which takes it as in Direct Touch.
+    enum Taker: Equatable, Sendable { case trackpad, picture }
+
+    /// Only a finger is the trackpad's (the review's decision 4, 2026-11-18: the Apple Pencil and a connected
+    /// trackpad or mouse stay absolute). The Pencil clicks and drags where it touches, and iPadOS's pointer clicks,
+    /// drags, hovers and scrolls where it is, on the picture as in Direct Touch; the surface over it hands their
+    /// touches on and lets their events through. A trackpad's pinch and rotation go through as well: the picture
+    /// does nothing with them yet, and a pinch for the Mac (#261) will find them there.
+    static func taker(_ arrival: Arrival) -> Taker {
+        arrival == .finger ? .trackpad : .picture
+    }
+
+    /// Under the Settings panel's Touch Mode, for ‹Mac› (its name, or "the Mac") and this ‹device› ("iPad" or
+    /// "iPhone"): what each mode does (the review's words, 2026-11-18); that a pinch zooms nothing in Trackpad mode,
+    /// while the trackpad lies over the picture; and on an iPad, that the Pencil and a connected trackpad keep
+    /// clicking where they point (`taker`).
+    /// With a Mac that has native touch (`native`), its sentence first.
+    static func footnote(mac: String, device: String, native: Bool = false) -> String {
+        (native ? "Native Touch: apps on \(mac) feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. " : "")
+            + "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
+            + " In Trackpad mode, a pinch doesn’t zoom the picture."
+            + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
+    }
+
+    /// Whether Settings offers Touch Mode: on an iPhone and an iPad, never on a Mac running the iPad app, which has no
+    /// touch screen: its mouse's and trackpad's clicks are iPadOS's pointer there, which the pad over the picture hands
+    /// on to the picture in Trackpad mode too (`taker`), so the mode would change nothing but the arrow drawn.
+    static func offered(isiOSAppOnMac: Bool) -> Bool { !isiOSAppOnMac }
+
+    // MARK: The rows that are Direct Touch's
+
+    /// Whether Hold, Then Drag (TouchHold, #292) and Follow the Pointer (StreamZoom.FollowPointer, #327) act in `mode`,
+    /// and so whether Settings shows their switches enabled: in Direct Touch alone. In Trackpad mode the pad over the
+    /// picture takes every finger (`taker`), with a trackpad's own touch and hold, then drag, so the picture's hold
+    /// never runs; and no pinch reaches the picture, whose zoom the change of mode gave back whole, so the pointer
+    /// has no zoomed picture to move or to slow down for. Each switch keeps its value, and acts again in Direct Touch.
+    static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }
+
+    /// After Hold, Then Drag's footnote, in Trackpad mode (`directTouchRowsAct`).
+    static let holdThenDragInTrackpadMode = "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad."
+    /// After Follow the Pointer's footnote, in Trackpad mode.
+    static let followPointerInTrackpadMode = "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow."
+
+    /// After Hold, Then Drag's and Follow the Pointer's footnotes, in the mode they do not act in; nil in Direct Touch.
+    static func holdThenDragNote(_ mode: TouchMode, mac: String) -> String? {
+        switch mode {
+        case .native: "In Native Touch, \(mac) decides what a touch does."
+        case .direct: nil
+        case .trackpad: holdThenDragInTrackpadMode
+        }
+    }
+    static func followPointerNote(_ mode: TouchMode) -> String? {
+        switch mode {
+        case .native: "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow."
+        case .direct: nil
+        case .trackpad: followPointerInTrackpadMode
+        }
+    }
+}
+
+/// Trackpad Speed (issues #86 and #428; PR #172 by addhumal, built on here): how far the Mac's pointer moves for a
+/// stroke on Sill's trackpad, the pane below the picture and the whole picture in Trackpad mode (TouchMode), both
+/// `TrackpadSurface`. This device's own, stored under `Sill.trackpadSpeed` (`-Sill.trackpadSpeed 1.3` for one run),
+/// read at each move, so a stroke under way feels the slider at once, never sent: the Mac sees the pointer's positions as
+/// before.
+///
+/// A slider since 2026-12-22 (Noah: "I just wish it was a slider with numbers shown instead."): a multiple of 1.0×, which
+/// is exactly the movement before the setting (1.25 frames for a stroke across the pad's width), from 0.5× to 1.8× in
+/// tenths, the reach of the five steps it replaces. 1.0× stands in the slider's middle: the half below it runs from 0.5×,
+/// the half above to 1.8×, each evenly (`position`), and a finger near the middle takes it (`detent`).
+///
+/// Each speed scales a stroke the same across and down, so a picture taller than wide (#538's span, the pad's
+/// `verticalSpan`) and Follow the Pointer's zoom (`StreamZoom.FollowPointer.padStep`, applied after) keep their own rules.
+/// Linear, as before: no acceleration. Two-finger scrolling is not changed. A trackpad connected to an iPad points with the
+/// iPad's own pointer, at its own Tracking Speed, never through this.
+struct TrackpadSpeed: Equatable, Sendable {
+    /// The multiple in tenths: 5 (0.5×) to 18 (1.8×).
+    let tenths: Int
+
+    static let defaultsKey = "Sill.trackpadSpeed"
+    static let range: ClosedRange<Int> = 5...18
+    /// The default, and what a device that never chose or holds a stray value moves at: the movement before the setting.
+    static let standard = TrackpadSpeed(tenths: 10)
+
+    init(tenths: Int) { self.tenths = min(max(tenths, Self.range.lowerBound), Self.range.upperBound) }
+
+    // MARK: Stored
+
+    /// The five steps' words, as builds of 0.7.1's tests before 2026-12-22 stored them, and their places on the slider
+    /// (Slow was ¾×: 0.8×, the nearest tenth above).
+    static let steps = ["slowest": 5, "slow": 8, "normal": 10, "fast": 14, "fastest": 18]
+
+    /// What `Sill.trackpadSpeed` holds: a number as text ("1.3"), kept in the range and to a tenth; one of the five steps'
+    /// words; anything else, nothing included, 1.0×. (A build with the five steps reads a number as Normal, its own rule for
+    /// a word it does not know; no public build ever had the steps.)
+    static func stored(_ raw: String?) -> TrackpadSpeed {
+        guard let raw else { return standard }
+        if let step = steps[raw] { return TrackpadSpeed(tenths: step) }
+        guard let number = Double(raw), number.isFinite else { return standard }
+        let kept = min(max(number, Double(range.lowerBound) / 10), Double(range.upperBound) / 10)
+        return TrackpadSpeed(tenths: Int((kept * 10).rounded(.toNearestOrAwayFromZero)))
+    }
+
+    /// The text stored: "0.5", "1.0", "1.8".
+    var raw: String { "\(tenths / 10).\(tenths % 10)" }
+
+    // MARK: The slider
+
+    /// Within this of the slider's middle (its whole length is 1), a finger takes 1.0×.
+    static let detent = 0.04
+
+    /// Where this speed stands on the slider, 0 to 1: 1.0× in the middle.
+    var position: Double {
+        let low = Double(Self.range.lowerBound), high = Double(Self.range.upperBound), middle = Double(Self.standard.tenths)
+        let t = Double(tenths)
+        return t <= middle ? 0.5 * (t - low) / (middle - low) : 0.5 + 0.5 * (t - middle) / (high - middle)
+    }
+
+    /// The speed at a place on the slider: the nearest tenth, 1.0× for anything within `detent` of the middle.
+    init(position: Double) {
+        guard position.isFinite else { self = .standard; return }
+        let p = min(max(position, 0), 1)
+        guard abs(p - 0.5) > Self.detent else { self = .standard; return }
+        let low = Double(Self.range.lowerBound), high = Double(Self.range.upperBound), middle = Double(Self.standard.tenths)
+        let t = p < 0.5 ? low + p / 0.5 * (middle - low) : middle + (p - 0.5) / 0.5 * (high - middle)
+        self.init(tenths: Int(t.rounded()))
+    }
+
+    /// A tenth faster or slower, no further than the ends: VoiceOver's swipe up and down.
+    func stepped(up: Bool) -> TrackpadSpeed { TrackpadSpeed(tenths: tenths + (up ? 1 : -1)) }
+
+    /// Whether a change on the slider is felt: it came to 1.0×, or went over it.
+    static func felt(from old: TrackpadSpeed, to new: TrackpadSpeed) -> Bool {
+        let a = old.tenths - standard.tenths, b = new.tenths - standard.tenths
+        return a != 0 && (b == 0 || (a < 0) != (b < 0))
+    }
+
+    // MARK: The pointer
+
+    /// Frames of pointer travel for one stroke across the pad's width (and down its span): 1.0×'s 1.25 is the constant the
+    /// pad had before the setting.
+    var travel: CGFloat { 1.25 * CGFloat(tenths) / 10 }
+
+    /// One move of a finger on the pad, `dx` across a pad `width` wide and `dy` down its span `ySpan` (its height, or
+    /// the layout's span for the picture's shape), as fractions of the frame the pointer moves: the pointer's whole
+    /// rule before Follow the Pointer's zoom. Nothing for a pad with no size.
+    func step(dx: CGFloat, dy: CGFloat, width: CGFloat, ySpan: CGFloat) -> CGPoint {
+        guard width > 0, ySpan > 0 else { return .zero }
+        return CGPoint(x: dx / width * travel, y: dy / ySpan * travel)
+    }
+
+    /// The number a person sees, "1.3×", and what VoiceOver says for it.
+    var label: String { raw + "×" }
+    var spoken: String { raw + " times" }
+
+    static let reset = "Reset"
+
+    /// The row's title in Settings › This ‹device›.
+    static let rowTitle = "Trackpad Speed"
+
+    /// Under the row, for this ‹device› ("iPad" or "iPhone"): what it changes; on an iPhone and an iPad, that the
+    /// picture in Trackpad mode moves at it too (`TouchMode.offered`: never on a Mac running the iPad app, which says
+    /// "iPad" too and has no Touch Mode); and on an iPad, that a connected trackpad keeps the iPad's own speed.
+    static func footnote(device: String, isiOSAppOnMac: Bool) -> String {
+        "How far the pointer moves when you drag on the trackpad"
+            + (TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac) ? ", and on the picture in Trackpad mode." : ".")
+            + (device == "iPad" && !isiOSAppOnMac ? " A trackpad connected to this iPad moves at the iPad’s own speed." : "")
     }
 }

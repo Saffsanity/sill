@@ -1,0 +1,5 @@
+# `listener-retry`
+
+**Checks:** when Sill for Mac tries a failed home listener again (issue #318: "Not Visible on the Network" with "-65563: ServiceNotRunning" until Sill was reopened): the waits (2, 5, 15 s, then every 30 s, never giving up, never shrinking), what ends a run of failures (a registered service where Sill advertises, ready where it does not), the log's lines and the menu's subtitle ("… Sill is trying again.", no longer "Quit and reopen"); and, read as text, the wiring: the CLI still exits on a failed listener, the app schedules a try after a failure and after a replacement that failed on every port, the try is StreamServer's replacement (the one Direct Wireless uses) even with Direct Wireless unchanged, any replacement started meanwhile is the try, a try once listening says its own line and disconnects nobody, and a wake runs a waiting try at once
+
+**Compiles:** `Sources/SillHost/ListenerRetry.swift` (`-package-name sill`); reads `Sources/SillHost/StreamServer.swift`, `Sources/SillHost/StreamCoordinator.swift` and `Sources/SillMenuBar/StatusText.swift` as text

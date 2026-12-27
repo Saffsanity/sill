@@ -1,0 +1,4 @@
+# The same on the agents' iPad: a Slide Over's width and the third accessibility text size.
+#   Scripts/harness-photos.sh Scripts/harness-photos/vd-apps-again-ipad.cases --device ipad
+ipad-slide-over-vdapps     -SillLayout 375x1000 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll vdesk
+ipad-vdapps-ax3            -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll vdesk -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL

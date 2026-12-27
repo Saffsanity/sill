@@ -365,7 +365,7 @@ StatusText.swift: a pure `present(snapshot:permissions:startupError:hasCoordinat
 - Header; the first match wins:
   1. 'Sill Couldn’t Start' / <error>
   2. 'Starting…'
-  3. 'Not Visible on the Network' / '<error>. Quit and reopen Sill to try again.'
+  3. 'Not Visible on the Network' / '<error>. Sill is trying again.' (until 0.7.1: '<error>. Quit and reopen Sill to try again.'; issue #318, ListenerRetry)
   4. 'Waiting for the Network' / 'Sill appears on your iPhone and iPad once this Mac is on Wi-Fi or Ethernet and Local Network access is allowed.'
   5. 'Test Pattern Mode' / 'Not advertised; test clients connect to port N.'
   6. 'Screen Recording Is Off' / 'Devices can connect but can’t see any windows.'

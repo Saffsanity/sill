@@ -1,0 +1,6 @@
+# The closed Duo's allowed ways, and the inner screen, as before the rule (CoverTurning): run with --baseline.
+same-up             -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillCameraCorner macBattery
+same-side           -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillCameraCorner macBattery
+same-side-full      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillFullScreen 1 -SillPictureFill 1 --wait=5
+same-side-connect   -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillConnectCase methods
+same-inner          -SillLayout 669x951 -SillHinge flat

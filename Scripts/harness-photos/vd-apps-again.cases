@@ -1,0 +1,5 @@
+# Open Apps on the Virtual Desktop's row where its name takes two lines, with the pane's 6 points above and below it (as Hide
+# Thumbnails While Typing and Paste Right Away have): the Duo's cover and inner display, upright.
+#   Scripts/harness-photos.sh Scripts/harness-photos/vd-apps-again.cases
+duo-vdapps-cover       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll vdesk --pose=closed-upright
+duo-vdapps-upright     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase vdeskon -SillSettingsScroll vdesk

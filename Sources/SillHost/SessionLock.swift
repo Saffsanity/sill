@@ -13,7 +13,8 @@ import os
 /// - the console's user, State:/Users/ConsoleUser in the dynamic store (SCDynamicStoreCopyConsoleUser):
 ///   watched, so a change calls back on the queue, and read at each look;
 /// - the screen's lock state, notify(3)'s com.apple.sessionagent.screenIsLocked: registered with
-///   notify_register_dispatch, so a change calls back on the queue, and read at each look;
+///   notify_register_dispatch, so a lock calls back on the queue, and read at each look; an unlock calls back by its own
+///   name (LockPolicy.screenNames);
 /// - the session dictionary (CGSessionCopyCurrentDictionary), a WindowServer round trip read on a queue of
 ///   its own with a bound (LockPolicy.sessionBound), once at start whatever the others say (the first
 ///   reading needs every witness), then only to confirm an unlock the others say
@@ -44,6 +45,14 @@ package final class SessionLock: @unchecked Sendable {
     /// The coordinator's: the gate changed. Called on whatever thread changed it, holding no lock. Set
     /// before `start`.
     package var onChange: (@Sendable () -> Void)?
+    /// The coordinator's, for the darkening alone (run 9 of PR #400): the gate's `unlocking` changed (every witness said
+    /// unlocked before the settle, or no longer). Called as `onChange` is. Set before `start`.
+    package var onUnlocking: (@Sendable () -> Void)?
+    /// Sill.app's camera feed's (CameraSink.accountOnScreen): this account left the Mac's screen (false) or is back on it
+    /// (true), by the console's own witness (LockPolicy.consoleTaken), never a notification. Called on `queue`, holding no
+    /// lock, before anything else of that look: macOS suspends the cameras about 0.9 s after this witness changes
+    /// (docs/camera-plan.md §22). Nothing until the account first leaves. Set before `start`.
+    package var onScreen: (@Sendable (Bool) -> Void)?
 
     private struct Inner {
         var reader = LockPolicy.Reader()
@@ -60,6 +69,7 @@ package final class SessionLock: @unchecked Sendable {
     private var store: SCDynamicStore?
     private var notifyStatus: UInt32 = 1          // not NOTIFY_STATUS_OK until registered
     private var notifyToken: Int32 = 0
+    private var unlockToken: Int32 = 0
     private var pollTimer: DispatchSourceTimer?
     private var settleTimer: DispatchSourceTimer?
     private var settleAt: Double?
@@ -138,13 +148,29 @@ package final class SessionLock: @unchecked Sendable {
     /// The ask rule's step 1: this Mac's console is this user's and its screen unlocked, now.
     package var unlocked: Bool { gate.established && gate.reading == .unlocked }
 
+    /// This session's lock screen up at this very moment (LockPolicy.lockScreenUpNow): the console's user and
+    /// the screen's state read now, on `queue`, not the settled reading the devices and `gate` go by, which an
+    /// unlock reaches only after the settle. UnlockTyping (kind 51) asks it just before the Mac types a
+    /// device's password. The TEST ONLY hooks as a look reads them. Never called on `queue`.
+    package func lockScreenUpNow() -> Bool {
+        queue.sync {
+            let ignoreScreen = hooks.ignoreMac && hooks.notifyName == nil
+            let console = hooks.ignoreMac ? LockPolicy.Console.thisUser : readConsole()
+            let screen = ignoreScreen ? LockPolicy.Screen.notRead : readScreen()
+            return LockPolicy.lockScreenUpNow(console: console, screen: screen, test: testReading(),
+                                              screenWitnessed: !ignoreScreen)
+        }
+    }
+
     // MARK: The witnesses (on `queue`)
 
     private func registerScreen() {
-        let name = hooks.notifyName ?? LockPolicy.screenStateName
+        let names = LockPolicy.screenNames(state: hooks.notifyName ?? LockPolicy.screenStateName)
         var token: Int32 = 0
-        notifyStatus = notify_register_dispatch(name, &token, queue) { [weak self] _ in self?.look(cause: "the screen's lock state") }
+        notifyStatus = notify_register_dispatch(names[0], &token, queue) { [weak self] _ in self?.look(cause: "the screen's lock state") }
         if notifyStatus == NOTIFY_STATUS_OK { notifyToken = token }
+        // The unlock's own name: without it only the main thread's notifications and the poll said one.
+        _ = notify_register_dispatch(names[1], &unlockToken, queue) { [weak self] _ in self?.look(cause: "the screen's unlock") }
     }
 
     private func readScreen() -> LockPolicy.Screen {
@@ -189,19 +215,36 @@ package final class SessionLock: @unchecked Sendable {
         let screen = hooks.ignoreMac && hooks.notifyName == nil ? LockPolicy.Screen.unlocked : readScreen()
         let test = testReading()
         let now = Self.clock()
-        let (change, startRead, line) = state.withLockUnchecked { s -> (LockPolicy.Change?, Bool, String?) in
+        let (change, view, startRead, line, unlockingFlipped, screenNow) = state.withLockUnchecked { s -> (LockPolicy.Change?, (was: Bool, now: Bool), Bool, String?, Bool, Bool?) in
             update?(&s.reader)
             s.reader.console(console)
             s.reader.screen(screen)
             s.reader.test(test)
             if hooks.ignoreMac { s.reader.session(.unlocked, startedAt: now) }
+            // The off-console view follows the console's own witness (LockPolicy.consoleTaken), set at every look
+            // with the reading: a console back to this user ends it at this look, before the reading's settle.
+            // Each step on the way only narrows it (the view needs both), so no picture of this session goes
+            // out in between, and one that stays on never flickers off.
+            let before = gate.offConsoleView
             let change = settle(&s, now: now)
+            let taken = LockPolicy.consoleTaken(s.reader.witnesses)
+            let screenNow = gate.consoleTaken == taken ? nil : !taken
+            let after = gate.setConsoleTaken(taken).now
             let startRead = !hooks.ignoreMac && s.sessionReadStarted == nil && LockPolicy.readsSession(s.reader.witnesses)
             if startRead { s.sessionReadStarted = now }
-            return (change, startRead, hooks.log ? logLine(s.reader, cause: cause) : nil)
+            let flipped = gate.setUnlocking(s.reader.unlocking)
+            return (change, (before, after), startRead, hooks.log ? logLine(s.reader, cause: cause) : nil, flipped, screenNow)
         }
+        if let screenNow { onScreen?(screenNow) }          // first: the cameras' suspension is a second away at most
         if let line { print(line) }
-        if let change { changed(change) }
+        if unlockingFlipped { onUnlocking?() }
+        if let change {
+            changed(change)
+        } else if view.was != view.now {
+            // The view began or ended while the reading stayed off console: its line, and the coordinator.
+            print(LockPolicy.viewChangedLine(view.now))
+            onChange?()
+        }
         if startRead { readSession(startedAt: now) }
         scheduleSettle()
     }
@@ -217,9 +260,13 @@ package final class SessionLock: @unchecked Sendable {
         LockPolicy.testLogLine(r.witnesses, raw: LockPolicy.reading(r.witnesses), gate: r.gate, established: r.established, cause: cause)
     }
 
-    /// A change of the gate: its line now, then the coordinator.
+    /// A change of the gate: its line now (the off-console view's when it applies), then the coordinator.
     private func changed(_ change: LockPolicy.Change) {
-        if let line = LockPolicy.line(change) { print(line) }
+        let unanswered = state.withLockUnchecked { LockPolicy.onlyUnanswered($0.reader.witnesses) }
+        if let line = LockPolicy.line(change, offConsoleView: gate.offConsoleView, unanswered: unanswered) {
+            print(line)
+            print(WindowCatalog.displaysLine())
+        }
         onChange?()
     }
 
@@ -282,10 +329,12 @@ package final class SessionLock: @unchecked Sendable {
     package func note(_ name: String) {
         guard let note = LockPolicy.noteNames[name] else { return }
         let now = Self.clock()
-        let change = state.withLockUnchecked { s -> LockPolicy.Change? in
+        let (change, unlockingFlipped) = state.withLockUnchecked { s -> (LockPolicy.Change?, Bool) in
             s.reader.note(note)
-            return settle(&s, now: now)
+            let change = settle(&s, now: now)
+            return (change, gate.setUnlocking(s.reader.unlocking))
         }
+        if unlockingFlipped { onUnlocking?() }
         if let change { changed(change) }
         queue.async { [weak self] in self?.look(cause: name) }
     }

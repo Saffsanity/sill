@@ -3,7 +3,7 @@
 # ticket stapled, in a disk image and in a zip, each checked the way Gatekeeper will check it on
 # someone else's Mac.
 #
-#   SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary \
+#   SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary \
 #     Scripts/release.sh             build, zip, notarize, staple, zip again, verify; then the disk
 #                                    image of the stapled app, signed, notarized, stapled, verified
 #   Scripts/release.sh --dry-run     the same checks, build, first zip and a disk image signed with
@@ -55,6 +55,11 @@
 #   any HEAD but the commit tagged v<version> (Packaging/Info.plist's CFBundleShortVersionString),
 #   the tag every Sill.app's update check compares with the version it runs. A dry run only
 #   warns about the tag: it rehearses on any commit, and its zip is never notarized.
+# - Nothing ships with a part missing: Sill Camera inside (SILL_CAMERA_EXTENSION=1), and the entitlements that let
+#   Sill install and feed it and make game controllers, which make-app.sh leaves out, saying so only in its log, where
+#   the profile doesn't grant them. A real run, a release or a nightly, stops on a missing one before it builds where it can tell
+#   (preflight_problems) and always before anything goes to Apple (require_parts, on the built app). A dry run only
+#   warns: it is the way to a build without them on this Mac, as make-app.sh --release by itself is.
 # - ditto -c -k --keepParent is the zip Apple's notarization docs use; it keeps the bundle intact.
 # - Notarization is Apple's automated malware scan, not App Review. Apple also publishes the
 #   ticket online, but stapling puts it inside the app, so Gatekeeper finds it on a Mac that is
@@ -85,7 +90,7 @@ usage() {
 usage: Scripts/release.sh [--dry-run | --publish | --check-tag]
        Scripts/release.sh --nightly [--dry-run | --publish]
 
-  SILL_SIGN_IDENTITY='Developer ID Application: … (TEAMID)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh
+  SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY='Developer ID Application: … (TEAMID)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh
       builds Sill.app with make-app.sh --release, zips it, has Apple notarize it, staples the
       ticket, zips it again, checks the zip's copy with stapler and spctl; then puts the stapled
       app in a disk image (make-dmg.sh), signs it, has Apple notarize it, staples it, checks it
@@ -114,7 +119,10 @@ usage: Scripts/release.sh [--dry-run | --publish | --check-tag]
 
   With SILL_RELEASE_TAG set, every run makes the same check before it builds anything.
 
-The one-time setup (certificate, notary credentials) is in docs/release-checklist.md.
+  Every run but a dry run refuses a Sill.app without Sill Camera (SILL_CAMERA_EXTENSION=1) or without
+  what lets it install Sill Camera and make game controllers (the provisioning profile).
+
+The one-time setup (certificate, notary credentials, profile) is in docs/release-checklist.md.
 USAGE
 }
 
@@ -154,6 +162,20 @@ tag_problems() {
         if [ "$tagged" != "$head" ]; then
             echo "The tag $tag names commit ${tagged:0:12}, but the commit checked out is ${head:0:12}. Check out $tag, or move the tag."
         fi
+    fi
+}
+
+# A release is tagged on main's line (the fourth security pass's N11 e): Update Now orders a release and a nightly of
+# one version by their build numbers, commit counts, which say which is newer only while the release's commit is
+# one main carries (docs/one-click-update-plan.md §12e, N10 b). So HEAD must be an ancestor of origin/main as this
+# checkout knows it (the release workflow's checkout fetches every branch). Prints the problem, or nothing.
+main_ancestry_problem() {
+    local head
+    head="$(git rev-parse HEAD 2>/dev/null)" || return 0
+    if ! git rev-parse -q --verify refs/remotes/origin/main >/dev/null 2>&1; then
+        echo "This checkout has no origin/main, so it can't tell whether HEAD (${head:0:12}) is on main, where a release is tagged: git fetch origin, then again."
+    elif ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+        echo "HEAD (${head:0:12}) isn't on origin/main as this checkout knows it. A release is tagged on main's line, so every later nightly carries it (docs/one-click-update-plan.md §12f, N11 e): merge it to main and tag main's commit, or git fetch origin if origin/main here is old."
     fi
 }
 
@@ -209,6 +231,9 @@ preflight_problems() {
         && version="$(plist_value CFBundleShortVersionString Packaging/Info.plist)"; then
         remote_tag_problem "$version"
     fi
+    if [ "$dry_run" = 0 ] && [ "$nightly" = 0 ]; then
+        main_ancestry_problem
+    fi
     if [ "$dry_run" = 0 ]; then
         if [ -z "$profile" ]; then
             echo "SILL_NOTARY_PROFILE is not set. Store your notary credentials once with 'xcrun notarytool store-credentials sill-notary', then set SILL_NOTARY_PROFILE=sill-notary."
@@ -218,17 +243,50 @@ preflight_problems() {
                 || echo "xcrun can't find $tool. Select Xcode as the developer directory: sudo xcode-select -s /Applications/Xcode.app"
         done
     fi
-    # A nightly keeps its identity where the release does (the data-protection keychain), so a device
-    # paired with one stays paired with the other: the profile is not optional for it.
-    if [ "$nightly" = 1 ] && [ "$dry_run" = 0 ] && [ ! -f "${SILL_PROVISION_PROFILE:-Packaging/embedded.provisionprofile}" ]; then
-        echo "A nightly embeds the Developer ID provisioning profile, as a release does, so it keeps its identity in the data-protection keychain and a device paired with it stays paired with the release: put the profile at ${SILL_PROVISION_PROFILE:-Packaging/embedded.provisionprofile} (docs/release-checklist.md, Part 1 §5)."
-    fi
+    if [ "$dry_run" = 0 ]; then parts_preflight_problems; fi
     tag_problems
     if [ "$publish" = 1 ] && [ "$nightly" = 1 ]; then
         nightly_publish_problems
     elif [ "$publish" = 1 ]; then
         publish_problems
     fi
+}
+
+# What a Sill for Mac people download must be able to do and only its signature can say: the entitlements a build has
+# only when its provisioning profile grants the first and the last (make-app.sh adds the camera's beside the first), each
+# with what is missing without it.
+part_entitlements() {
+    cat <<'PARTS'
+com.apple.developer.system-extension.install	it can't install Sill Camera
+com.apple.security.device.camera	it can't pass a device's camera to Sill Camera
+com.apple.developer.hid.virtual.device	it can't make game controllers
+PARTS
+}
+
+# The cure for a profile that grants too little, wherever that is found.
+profile_cure="use the Developer ID provisioning profile of 2026-12-23 or a later one (Packaging/embedded.provisionprofile or SILL_PROVISION_PROFILE here, the secret SILL_PROVISION_PROFILE of the environments release and nightly on GitHub; docs/release-checklist.md, Part 1 §5)"
+
+# What a real run can tell before it builds about the parts require_parts asks for at its end: the variable that builds
+# Sill Camera, and a profile that grants what they need. The profile is never optional: without it the build would keep its
+# identity in the login keychain too, so a device paired with a nightly would not stay paired with the release, nor the
+# other way round. Prints one problem per line, and nothing when all is well.
+parts_preflight_problems() {
+    local profile="${SILL_PROVISION_PROFILE:-Packaging/embedded.provisionprofile}" granted key lost
+    if [ "${SILL_CAMERA_EXTENSION:-}" != 1 ]; then
+        echo "SILL_CAMERA_EXTENSION is not 1, so Sill Camera would not be inside: set SILL_CAMERA_EXTENSION=1 (release.yml and nightly.yml set it for their Mac jobs)."
+    fi
+    if [ ! -f "$profile" ]; then
+        echo "There is no Developer ID provisioning profile at $profile. A release and a nightly both embed it, so each keeps its identity in the data-protection keychain, a device paired with one stays paired with the other, and Sill can install Sill Camera and make game controllers: $profile_cure."
+        return 0
+    fi
+    granted="$(security cms -D -i "$profile" 2>/dev/null)" || granted=""
+    while IFS=$'\t' read -r key lost; do
+        # The hardened runtime's own: no profile grants it, and make-app.sh adds it with the one before.
+        if [ "$key" = com.apple.security.device.camera ]; then continue; fi
+        if [ "$(plist_value "Entitlements:$key" /dev/stdin <<<"$granted")" != true ]; then
+            echo "The provisioning profile $profile doesn't grant $key, so Sill would be built without it and $lost: $profile_cure."
+        fi
+    done < <(part_entitlements)
 }
 
 # Whether HEAD carries the tag a release needs: v + Packaging/Info.plist's CFBundleShortVersionString.
@@ -319,12 +377,93 @@ check_signature() {
                 || fail "$app ($arch) embeds a provisioning profile but does not carry com.apple.application-identifier (a Mac profile grants no other application identifier); it would be killed at launch"
         fi
     done
+    # Sill Microphone (docs/microphone-plan.md §3.2): the Audio Server Plug-in inside the app, which an
+    # administrator copies into /Library/Audio/Plug-Ins/HAL from Sill's Settings, so each of its slices is
+    # held to the same: Developer ID, the hardened runtime, a timestamp, its own bundle ID, both architectures.
+    local driver="$app/Contents/Library/Audio/Sill Microphone.driver"
+    [ -f "$driver/Contents/MacOS/Sill Microphone" ] || fail "$app carries no Sill Microphone driver"
+    [ "$(plist_value CFBundleIdentifier "$driver/Contents/Info.plist")" = "me.saffer.sill.microphone" ] \
+        || fail "$driver's bundle ID is not me.saffer.sill.microphone"
+    codesign --verify --strict "$driver" || fail "codesign can't verify $driver"
+    for arch in arm64 x86_64; do
+        lipo "$driver/Contents/MacOS/Sill Microphone" -verify_arch "$arch" || fail "$driver has no $arch slice"
+        details="$(codesign -dvvv --architecture "$arch" "$driver" 2>&1)"
+        grep -q '^Authority=Developer ID Application: ' <<<"$details" || fail "$driver ($arch) is not signed with Developer ID"
+        grep -q '^CodeDirectory .*flags=.*runtime' <<<"$details" || fail "$driver ($arch) is not signed with the hardened runtime"
+        grep -q '^Timestamp=' <<<"$details" || fail "$driver ($arch) has no secure timestamp"
+    done
+    # Sill Camera, when the build carries it (SILL_CAMERA_EXTENSION=1, docs/camera-plan.md §7): every slice of it
+    # signed as the app is (Developer ID, the hardened runtime, a secure timestamp, no get-task-allow), sandboxed
+    # (macOS runs no camera extension that is not), and of the app's slices and build.
+    local ext ext_exe ext_archs
+    for ext in "$app"/Contents/Library/SystemExtensions/*.systemextension; do
+        [ -d "$ext" ] || continue
+        ext_exe="$ext/Contents/MacOS/$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$ext/Contents/Info.plist")"
+        ext_archs="$(lipo -archs "$ext_exe")" || fail "lipo can't read $ext_exe"
+        [ "$(tr ' ' '\n' <<<"$ext_archs" | sort | xargs)" = "$(tr ' ' '\n' <<<"$archs" | sort | xargs)" ] \
+            || fail "$ext is built for $ext_archs, the app for $archs"
+        [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$ext/Contents/Info.plist")" = "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Contents/Info.plist")" ] \
+            || fail "$ext is of another build than the app"
+        for arch in $ext_archs; do
+            details="$(codesign -dvvv --architecture "$arch" "$ext" 2>&1)"
+            grep -q '^Authority=Developer ID Application: ' <<<"$details" || fail "$ext ($arch) is not signed with Developer ID"
+            grep -q '^CodeDirectory .*flags=.*runtime' <<<"$details" || fail "$ext ($arch) is not signed with the hardened runtime"
+            grep -q '^Timestamp=' <<<"$details" || fail "$ext ($arch) has no secure timestamp"
+            entitlements="$(codesign -d --architecture "$arch" --entitlements - --xml "$ext" 2>/dev/null)" || entitlements=""
+            if grep -q 'get-task-allow' <<<"$entitlements"; then
+                fail "$ext ($arch) carries the get-task-allow entitlement, which notarization refuses"
+            fi
+            grep -q '<key>com.apple.security.app-sandbox</key>' <<<"$entitlements" \
+                || fail "$ext ($arch) is not sandboxed; macOS runs no camera extension that is not"
+        done
+        say "Sill Camera: $(basename "$ext") inside, signed as the app is, for $ext_archs"
+    done
     # No profile means the login keychain, the safe fallback, worth naming in a release's log so it
     # is never a silent surprise.
     if [ -f "$app/Contents/embedded.provisionprofile" ]; then
         say "Identity keychain: data-protection (embedded provisioning profile, keychain-access-groups present)"
     else
         say "Identity keychain: login keychain (no embedded provisioning profile; docs/keychain-plan.md — safe, but the hardened data-protection keychain needs the profile)"
+    fi
+}
+
+# Which parts the built app lacks: Sill Camera itself (check_signature has checked the signature of one that is there),
+# and in every slice each entitlement of part_entitlements, as true. make-app.sh builds and signs a Sill.app without them
+# and only says so in its log, so without this one could be notarized and published unseen. Prints one line per missing
+# part, and nothing when all are there.
+missing_parts() {
+    local app="$1" cam_id cam_exe archs arch entitlements key lost
+    cam_id="$(plist_value CFBundleIdentifier Packaging/CameraExtension-Info.plist)" || cam_id="?"
+    cam_exe="$(plist_value CFBundleExecutable Packaging/CameraExtension-Info.plist)" || cam_exe="?"
+    if [ ! -f "$app/Contents/Library/SystemExtensions/$cam_id.systemextension/Contents/MacOS/$cam_exe" ]; then
+        echo "Sill Camera is not inside $app (Contents/Library/SystemExtensions/$cam_id.systemextension)."
+    fi
+    archs="$(lipo -archs "$app/Contents/MacOS/Sill" 2>/dev/null)" || archs=""
+    if [ -z "$archs" ]; then echo "$app has no program to read the entitlements of (Contents/MacOS/Sill)."; fi
+    for arch in $archs; do
+        entitlements="$(codesign -d --architecture "$arch" --entitlements - --xml "$app" 2>/dev/null)" || entitlements=""
+        while IFS=$'\t' read -r key lost; do
+            if [ "$(plist_value "$key" /dev/stdin <<<"$entitlements")" != true ]; then
+                echo "$app ($arch) does not carry $key, so $lost."
+            fi
+        done < <(part_entitlements)
+    done
+}
+
+# Stops the run when the built app lacks a part, before anything goes to Apple; a dry run ($2 is 1) only warns.
+require_parts() {
+    local app="$1" dry_run="$2" missing cure
+    cure="build with SILL_CAMERA_EXTENSION=1 (release.yml and nightly.yml set it for their Mac jobs), and $profile_cure."
+    missing="$(missing_parts "$app")"
+    if [ -z "$missing" ]; then
+        say "Every part is there: Sill Camera inside, and this Sill can install it, feed it and make game controllers"
+    elif [ "$dry_run" = 1 ]; then
+        printf '%s\n' "$missing" | sed 's/^/warning: a real run stops here: /' >&2
+        echo "warning: the cure: $cure" >&2
+    else
+        fail "this Sill.app lacks a part and must not ship. Nothing was sent to Apple.
+$(printf '%s\n' "$missing" | sed 's/^/  - /')
+The cure: $cure"
     fi
 }
 
@@ -443,7 +582,7 @@ main() {
             echo "error: --check-tag checks SILL_RELEASE_TAG, which is not set (SILL_RELEASE_TAG=v0.3.0 Scripts/release.sh --check-tag)" >&2
             exit 2
         fi
-        tag_problem="$(tag_problems)"
+        tag_problem="$(tag_problems; main_ancestry_problem)"
         if [ -n "$tag_problem" ]; then
             printf '%s\n' "$tag_problem" | sed 's/^/error: /' >&2
             exit 1
@@ -497,6 +636,7 @@ main() {
     zip=".build/$stem.zip"
     dmg=".build/$stem.dmg"
     check_signature "$app"
+    require_parts "$app" "$dry_run"
     # make-app.sh only warns when Quick Look or actool can't make the icon (a build machine without
     # them, such as a CI runner, would still build); a release must not ship the generic icon.
     [ -f "$app/Contents/Resources/Assets.car" ] && [ -f "$app/Contents/Resources/AppIcon.icns" ] \
@@ -709,13 +849,19 @@ nightly_prune_names() {
 # lines), and the comment with the commit's sha that nightly_last_sha reads.
 nightly_body() {
     local repo="$1" version="$2" build="$3" stem="$4" dmg_sha="$5" zip_sha="$6" notes="$7" older="$8"
-    local head date url
+    local head date url offered
     head="$(git rev-parse HEAD)"
+    # Whether this commit's Sill can take a nightly (Use nightly builds: a nightly key compiled in, plan §16).
+    if grep -m1 'static let nightlyKeys' Sources/SillMenuBar/UpdateManifest.swift 2>/dev/null | grep -q '"'; then
+        offered='Sill offers a nightly only to a Mac whose Settings › General has "Use nightly builds" turned on (off unless you turn it on).'
+    else
+        offered="Sill's update check never offers a nightly."
+    fi
     date="${stem#Sill-nightly-}"
     date="${date%%-*}"
     url="https://github.com/$repo/releases/download/nightly"
     cat <<BODY
-**Not a release.** A nightly is Sill for Mac built from \`main\` on a night it changed: signed with Developer ID and notarized like a release, but not tried by hand, so it can break. Sill's update check never offers a nightly. To go back, download the release from https://getsill.app/download and replace Sill in your Applications folder: a nightly keeps its settings, permissions and paired devices where the release keeps them, so nothing has to be set up again either way.
+**Not a release.** A nightly is Sill for Mac built from \`main\` on a night it changed: signed with Developer ID and notarized like a release, but not tried by hand, so it can break. $offered To go back, download the release from https://getsill.app/download and replace Sill in your Applications folder: a nightly keeps its settings, permissions and paired devices where the release keeps them, so nothing has to be set up again either way.
 
 **Newest: Sill for Mac $version ($build), ${date:0:4}-${date:4:2}-${date:6:2}, from [\`${head:0:7}\`](https://github.com/$repo/commit/$head)**
 

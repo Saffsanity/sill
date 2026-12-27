@@ -17,7 +17,8 @@ program").
 
 ```
 Tests/duorig/run.sh build                     # .build/duorig/duorig (clang for the simulator)
-Tests/duorig/run.sh UDID pose book            # closed-upright | closed-side | flat-portrait | flat-landscape | laptop | book
+Tests/duorig/run.sh UDID pose book            # closed-upright | closed-side | closed-side-hinge-up | 0 | landscape-right | the cover display, 678×466 pt, the hinge at the top (Sill stays as it was unless Hinge Down When Sideways is off) |
+| flat-portrait | flat-landscape | laptop | book
 Tests/duorig/run.sh UDID shot book out.png    # the display that pose shows: the cover when closed, else the inner
 Tests/duorig/run.sh UDID hinge 90             # 0 closed, 90 half-folded, 180 flat
 Tests/duorig/run.sh UDID orient landscape-left    # portrait | pud | landscape-left | landscape-right | faceup | facedown

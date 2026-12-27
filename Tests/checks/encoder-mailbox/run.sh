@@ -8,6 +8,6 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit; fi
-swiftc -O Sources/SillHost/EncoderMailbox.swift "$here/main.swift" -o "$out/check"
+swiftc -O Sources/SillHost/EncoderMailbox.swift Sources/SillHost/EncoderSecondPlace.swift "$here/main.swift" -o "$out/check"
 if otool -L "$out/check" | grep -q VideoToolbox; then echo "REFUSED: $out/check links VideoToolbox"; exit 1; fi
 "$out/check"

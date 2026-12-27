@@ -4,6 +4,8 @@ import Foundation
 #if canImport(Darwin)
 import Darwin
 #endif
+// Line by line, so a check that crashes (a mutant can make one) keeps the FAIL lines printed before it.
+setvbuf(stdout, nil, _IOLBF, 0)
 var fails = 0, passes = 0
 func check(_ name: String, _ ok: Bool) { if ok { passes += 1; print("ok   \(name)") } else { fails += 1; print("FAIL \(name)") } }
 typealias P = DiscoveryPolicy
@@ -153,35 +155,35 @@ check("a saved host must parse without a port",
       && !SavedMacs.keepable("mac.example.net:7460", allowLoopback: true))
 let info = MacInfo(macID: m1.macID, name: "Studio\u{202E}", issuedAt: 60, remoteAccess: true, remotePort: 7460, internet: false,
                    addresses: [a("mac.tail1.ts.net", "vpn", "Tailscale"), a("fe80::1", "lan", "Wi-Fi"), a("127.0.0.1", "lan", "This Mac"), a("192.168.1.5", "lan", "Wi-Fi")])
-let r1 = SavedMacs.refreshed(m1, info: info, fingerprint: key(1), allowLoopback: false)
+let r1 = SavedMacs.refreshed(m1, info: info, fingerprint: key(1), allowLoopback: false, now: 2_000)
 check("refresh: name (clean), port and the Mac's addresses; typed and lastWorked kept; link-local and loopback dropped",
       r1?.name == "Studio" && r1?.remotePort == 7460 && r1?.addresses.map(\.host) == ["mac.tail1.ts.net", "192.168.1.5"]
       && r1?.typedAddresses == m1.typedAddresses && r1?.lastWorked == m1.lastWorked && r1?.infoIssuedAt == 60)
-check("refresh: loopback kept when allowed (DEBUG)", SavedMacs.refreshed(m1, info: info, fingerprint: key(1), allowLoopback: true)?.addresses.map(\.host).contains("127.0.0.1") == true)
+check("refresh: loopback kept when allowed (DEBUG)", SavedMacs.refreshed(m1, info: info, fingerprint: key(1), allowLoopback: true, now: 2_000)?.addresses.map(\.host).contains("127.0.0.1") == true)
 check("refresh: another key, another Mac ID, or not newer: nothing",
-      SavedMacs.refreshed(m1, info: info, fingerprint: key(2), allowLoopback: false) == nil
-      && SavedMacs.refreshed(m1, info: { var i = info; i.macID = savedMac(2).macID; return i }(), fingerprint: key(1), allowLoopback: false) == nil
-      && SavedMacs.refreshed(m1, info: { var i = info; i.issuedAt = 50; return i }(), fingerprint: key(1), allowLoopback: false) == nil)
+      SavedMacs.refreshed(m1, info: info, fingerprint: key(2), allowLoopback: false, now: 2_000) == nil
+      && SavedMacs.refreshed(m1, info: { var i = info; i.macID = savedMac(2).macID; return i }(), fingerprint: key(1), allowLoopback: false, now: 2_000) == nil
+      && SavedMacs.refreshed(m1, info: { var i = info; i.issuedAt = 50; return i }(), fingerprint: key(1), allowLoopback: false, now: 2_000) == nil)
 // Review fixes: a kind 18 with no addresses (Remote Access off, or before the Mac's first look at
 // its networks) keeps the saved ones; the name, the port and issuedAt still refresh.
 let empty18 = { () -> MacInfo in var i = info; i.addresses = []; i.issuedAt = 70; return i }()
-let rEmpty = SavedMacs.refreshed(m1, info: empty18, fingerprint: key(1), allowLoopback: false)
+let rEmpty = SavedMacs.refreshed(m1, info: empty18, fingerprint: key(1), allowLoopback: false, now: 2_000)
 check("refresh: an empty list keeps the saved addresses (name, port and issuedAt still refresh)",
       rEmpty?.addresses == m1.addresses && rEmpty?.name == "Studio" && rEmpty?.remotePort == 7460 && rEmpty?.infoIssuedAt == 70
       && rEmpty?.typedAddresses == m1.typedAddresses)
 let off18 = { () -> MacInfo in var i = info; i.remoteAccess = false; i.issuedAt = 71; return i }()
-let rOff = SavedMacs.refreshed(m1, info: off18, fingerprint: key(1), allowLoopback: false)
+let rOff = SavedMacs.refreshed(m1, info: off18, fingerprint: key(1), allowLoopback: false, now: 2_000)
 check("refresh: a list from a Mac with Remote Access off keeps the saved addresses", rOff?.addresses == m1.addresses && rOff?.infoIssuedAt == 71)
 let onlyLocal18 = { () -> MacInfo in var i = info; i.addresses = [a("fe80::1", "lan", "Wi-Fi"), a("127.0.0.1", "lan", "This Mac")]; i.issuedAt = 72; return i }()
 check("refresh: a list with nothing keepable (link-local, loopback in Release) keeps the saved addresses",
-      SavedMacs.refreshed(m1, info: onlyLocal18, fingerprint: key(1), allowLoopback: false)?.addresses == m1.addresses)
+      SavedMacs.refreshed(m1, info: onlyLocal18, fingerprint: key(1), allowLoopback: false, now: 2_000)?.addresses == m1.addresses)
 check("refresh: a list with something in it replaces the saved one (Remote Access on)",
       SavedMacs.refreshed(m1, info: { var i = info; i.addresses = [a("100.101.102.103", "vpn", "Tailscale")]; i.issuedAt = 73; return i }(),
-                          fingerprint: key(1), allowLoopback: false)?.addresses.map(\.host) == ["100.101.102.103"])
+                          fingerprint: key(1), allowLoopback: false, now: 2_000)?.addresses.map(\.host) == ["100.101.102.103"])
 // Then a pairing made over the overlay's typed path (no addresses but the typed one), refreshed by
 // this session's kind 18: the Mac's own list, the typed one kept.
 var typedOnly = savedMac(1); typedOnly.addresses = []; typedOnly.infoIssuedAt = 0
-check("refresh: a typed pairing takes the session's kind 18 list", SavedMacs.refreshed(typedOnly, info: info, fingerprint: key(1), allowLoopback: false)?.allAddresses.map(\.host)
+check("refresh: a typed pairing takes the session's kind 18 list", SavedMacs.refreshed(typedOnly, info: info, fingerprint: key(1), allowLoopback: false, now: 2_000)?.allAddresses.map(\.host)
       == ["mac.tail1.ts.net", "192.168.1.5", "home.example.net"])
 
 // MARK: The scanner's gate (RemoteDialPolicy.scanStartsPairing)
@@ -304,8 +306,51 @@ check("#309: no answer over Tailscale: the Mac's end, as before",
       RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: vpnC, vpnName: "Tailscale", device: "iPhone")
         == "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac.")
 
+// A Mac paired at home while its Remote Access was off gives this device no address (kind 18 lists none then), so away from
+// home nothing is dialed, and until 2026-12-21 the device said "Mac mini didn't answer. It may be asleep.", which it had
+// never asked. Paired, away, home again with Remote Access on, away again:
+do {
+    let day = 86_400.0, t = 1_797_000_000.0
+    var mac = savedMac(9, paired: t)
+    mac.addresses = []; mac.typedAddresses = nil; mac.rememberedAddresses = nil; mac.infoIssuedAt = 0
+    let fp = mac.fingerprintData!
+    func info(_ list: [MacAddress], on: Bool, at: Double) -> MacInfo {
+        MacInfo(macID: mac.macID, name: "Mac mini", issuedAt: at, remoteAccess: on, remotePort: 7455, internet: false, addresses: list)
+    }
+    func dial(_ m: SavedMac, at now: Double) -> [R.Candidate] {
+        R.order(m.addresses, typed: m.typedAddresses ?? [], remembered: SavedMacs.remembered(m, now: now), remotePort: m.remotePort, lastWorked: m.lastWorked, localIPv4: [])
+    }
+    let words = "This iPhone has no address for Mac mini away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."
+    mac = SavedMacs.refreshed(mac, info: info([], on: false, at: t + 1), fingerprint: fp, allowLoopback: false, now: t + 1) ?? mac
+    check("no address: a Mac paired at home with Remote Access off leaves none", !SavedMacs.hasAddress(mac, now: t + 1) && dial(mac, at: t + 1).isEmpty)
+    let away = R.failed([], candidates: dial(mac, at: t + day))
+    check("no address: that is why the dial failed, not that the Mac didn't answer", away.failure == .noAddress && away.candidate == nil)
+    check("no address: the words say what is missing and what to do", RemoteCopy.dialFailure(away.failure, mac: "Mac mini", candidate: away.candidate, vpnName: nil, device: "iPhone") == words)
+    check("no address: they never say that it may be asleep", !words.contains("asleep") && !words.contains("didn’t answer"))
+    check("no address: with an address dialed, silence is silence still", R.failed([], candidates: [vpnC]).failure == .noAnswer)
+    check("no address: the last of every failure, since nothing else can come with it", R.priority.last == .noAddress && Set(R.priority) == Set(R.Failure.allCases) && R.priority.count == R.Failure.allCases.count)
+    // Home once with Remote Access on: the Mac lists its addresses, and away they are dialed.
+    let ts = MacAddress(host: "100.101.102.103", kind: MacAddress.vpn, via: "Tailscale")
+    let home = SavedMacs.refreshed(mac, info: info([ts], on: true, at: t + 2 * day), fingerprint: fp, allowLoopback: false, now: t + 2 * day) ?? mac
+    check("no address: connected once at home with Remote Access on, it has one", SavedMacs.hasAddress(home, now: t + 3 * day) && dial(home, at: t + 3 * day).map(\.host) == ["100.101.102.103"])
+    // Turned off again, the addresses stay (and a dial then says what the Mac's silence deserves).
+    let off = SavedMacs.refreshed(home, info: info([], on: false, at: t + 4 * day), fingerprint: fp, allowLoopback: false, now: t + 4 * day) ?? home
+    check("no address: Remote Access off again takes none away", SavedMacs.hasAddress(off, now: t + 5 * day))
+    // One typed here, or one an earlier list had, will do; one remembered too long will not.
+    var typed = mac; typed.typedAddresses = [MacAddress(host: "203.0.113.9", kind: MacAddress.internet, via: "")]
+    var kept = mac; kept.rememberedAddresses = [RememberedAddress(address: ts, listedAt: t)]
+    check("no address: a typed one is one", SavedMacs.hasAddress(typed, now: t))
+    check("no address: one remembered is one, for as long as it is dialed", SavedMacs.hasAddress(kept, now: t + SavedMacs.rememberFor) && !SavedMacs.hasAddress(kept, now: t + SavedMacs.rememberFor + 1))
+}
+
 // #140: the launch, a pairing, a SIGKILL and the next launch with each Keychain and UserDefaults fault, in launch.swift.
 launchModel()
+
+// A Mac's VPN addresses kept when a later list from it lacks them (2026-11-11), in vpnmemory.swift.
+vpnMemory()
+
+// An address typed onto a saved Mac's record without pairing (2026-11-27), in typedadd.swift.
+typedAdd()
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

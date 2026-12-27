@@ -6,6 +6,18 @@
 	     on those panels, so ask. iPads ignore this key. -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Sill reads game controllers (StreamClient+Gamepad): what Xcode's Game Controllers capability writes, "to indicate to
+	     the system that your game supports game controllers" (Apple, Configuring game controllers); with it iOS's own
+	     Game Controller settings list Sill, for a person's own mapping of the buttons. -->
+	<key>GCSupportedGameControllers</key>
+	<array>
+		<dict>
+			<key>ProfileName</key>
+			<string>ExtendedGamepad</string>
+		</dict>
+	</array>
+	<key>GCSupportsControllerUserInteraction</key>
+	<true/>
 	<!-- Export compliance: Sill uses no encryption but Apple's own, so uploads, TestFlight builds
 	     included, skip the encryption questions. Look again before adding cipher code or a crypto
 	     library of Sill's own (docs/app-store-metadata.md section 6). -->
@@ -19,9 +31,21 @@
 	<array>
 		<string>_sill._tcp</string>
 	</array>
+	<!-- Picture in Picture (docs/picture-in-picture-plan.md): AVKit takes a picture into iOS's floating
+	     window, and keeps the app running while it shows, only with the audio background mode (Xcode's
+	     "Audio, AirPlay, and Picture in Picture"). Nothing else uses it: Sill's sound still stops in the
+	     background unless that window plays it (PictureInPicturePolicy.soundHeard). -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<!-- Add a Mac: the embedded scanner reads the pairing code the Mac shows. -->
 	<key>NSCameraUsageDescription</key>
-	<string>Sill scans the code on your Mac to pair with it.</string>
+	<string>Sill scans the code on your Mac to pair with it. With Share Camera on, apps on your Mac can use this camera through Sill.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlocks your Mac from this device by typing its saved password after Face ID.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Sill sends what your microphone hears to your Mac while Share Microphone is on in Sill’s settings, so apps there can use it as a microphone.</string>
 	<!-- sill://pair links from the Camera or Messages. Never acted on without a confirmation, since
 	     another app could claim the scheme too; the in-app scanner is the main path. -->
 	<key>CFBundleURLTypes</key>
@@ -35,5 +59,33 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Files and photos (docs/files-plan.md §8.3): Sill among the apps of another app's share sheet for a file
+	     of any type (Open In, the Files app's Share), which it sends to the Mac it is connected to once the person
+	     says Send. Rank Alternate: never the default app for any type. With LSSupportsOpeningDocumentsInPlace iOS
+	     hands over the original, read in place under its security scope, rather than a copy in Documents/Inbox. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>File</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.item</string>
+			</array>
+		</dict>
+	</array>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<!-- Files from the Mac (docs/files-plan.md §8.4): Sill's Documents shows in the Files app as On My iPad › Sill,
+	     where they land in From ‹Mac› (SillDocuments); the recordings of #284 share this change. -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<!-- Save to Photos (PhotoSaver): add-only access, never read access, asked the first time. -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Sill saves photos and videos from your Mac to your library.</string>
 </dict>
 </plist>

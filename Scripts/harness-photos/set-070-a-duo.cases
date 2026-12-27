@@ -1,0 +1,31 @@
+# set-070-a (docs/steps/2026-11-29-set-070-a.md) on the agents' Duo (iOS 27.1): where #398's Touch Mode, #412's Follow
+# the Pointer, #397's Hold to Lock Modifiers and #404's ⌘ shortcuts meet each other and today's Settings pane and key
+# row. With touch-mode-duo.cases and follow-pointer.cases, against main:
+#   Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-duo.cases --baseline origin/main
+# Main knows none of -Sill.touchMode, -Sill.followPointer, -Sill.holdToLockModifiers, -Sill.macKeyCommands, -SillLocked,
+# -SillLatched, -SillSettingsMac or -SillSettingsScroll touch|follow|commands (its pane opens at its top then).
+#
+# The pane's rows about touch: Touch Mode first, Hold, Then Drag under it; in Trackpad mode both Direct Touch rows
+# dimmed, each footnote saying why (TouchMode.directTouchRowsAct), Follow the Pointer dimmed though on.
+phone-touch-direct      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll touch --wait=5
+phone-holddrag-trackpad -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll holddrag -Sill.touchMode trackpad --wait=5
+phone-follow-trackpad   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll follow -Sill.touchMode trackpad -Sill.followPointer 1 --wait=5
+# Keys: an iPhone's Arrow Keys, then Hold to Lock Modifiers (on); an iPad's (-SillIdiom pad) Hold to Lock alone, where
+# main has no Keys group; a Mac's Send ⌘ Shortcuts row, on (its default), then off (-SillSettingsMac 1 stands in for a
+# Mac running the iPad app).
+phone-keys              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -Sill.holdToLockModifiers 1 --wait=5
+pad-keys                -SillLayout 669x951 -SillHinge flat -SillIdiom pad -SillSettings 1 -SillSettingsScroll keys -Sill.holdToLockModifiers 1 --wait=5
+mac-keys-on             -SillLayout 669x951 -SillHinge flat -SillIdiom pad -SillSettings 1 -SillSettingsScroll commands -SillSettingsMac 1 --wait=5
+mac-keys-off            -SillLayout 669x951 -SillHinge flat -SillIdiom pad -SillSettings 1 -SillSettingsScroll commands -SillSettingsMac 1 -Sill.macKeyCommands 0 --wait=5
+# As on a Mac, the rows about touch start at Hold, Then Drag: no Touch Mode, a Mac having no touch screen.
+mac-touch-rows          -SillLayout 669x951 -SillHinge flat -SillIdiom pad -SillSettings 1 -SillSettingsScroll holddrag -SillSettingsMac 1 --wait=5
+# The key row with ⌘ locked and ⇧ latched (#397's photos, which its branch never took): a phone's six caps, the row
+# with Arrow Keys scrolled to the arrows, the Duo's inner display upright (the halves' twelve caps), and in Trackpad
+# mode (the pad over the picture draws nothing). Sideways no key row shows: that photo must be main's pixel for pixel,
+# and so must the phone's row with nothing latched.
+phone-lock              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLocked cmd -SillLatched shift
+phone-lock-arrows       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLocked cmd -SillLatched shift -Sill.arrowKeys 1 -SillKeyScroll end
+halves-lock             -SillLayout 669x951 -SillHinge flat -SillLocked cmd,opt -SillLatched shift
+phone-lock-trackpad     -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillLocked cmd -Sill.touchMode trackpad
+sideways-lock           -SillLayout 951x669 -SillHinge flat -SillLocked cmd -SillLatched shift
+phone-plain             -SillLayout 402x874 -SillSafeArea 62,0,34,0

@@ -32,6 +32,7 @@ package enum CableReport {
         }
         let device = String(CableLink.deviceID(serial: serial).prefix(4))
         let session = a.session.map { ", plug-in \($0)" } ?? ""
-        return "the USB cable to an \(name) (Apple, product \(product), NCM, device \(device)…\(session))"
+        let speed = a.mbps.map { ", \($0) Mb/s" } ?? ""
+        return "the USB cable to an \(name) (Apple, product \(product), NCM, device \(device)…\(session)\(speed))"
     }
 }

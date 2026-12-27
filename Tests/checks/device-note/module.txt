@@ -1,0 +1,3 @@
+# DeviceNote as one module with the wire's types, by ../module.py.
+Sources/StreamProtocol/*.swift
+Sources/SillHost/DeviceNote.swift

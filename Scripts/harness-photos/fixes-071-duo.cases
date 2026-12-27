@@ -1,0 +1,12 @@
+# The faults the two reviews of the 0.7.1 test build found in what is drawn (docs/steps/2026-12-21-fixes-071-ios.md), on
+# the agents' Duo (iOS 27.1): Stats for Nerds away from the Apps list; Start in Full Screen after What's New; the words that
+# changed. (The camera's and the microphone's signs, photographed here too, went on 2026-12-23: row-toggles-duo.cases.)
+#   Scripts/harness-photos.sh Scripts/harness-photos/fixes-071-duo.cases --baseline origin/test-build-071
+stats-list          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full -SillDrawer 1
+stats-no-list       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillStats full
+start-whatsnew      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.startInFullScreen 1 -SillTourState upgrade --wait=6
+start-after-tour    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.startInFullScreen 1 -SillTourState upgrade -SillTourPress next@1 -SillMicCase inuse --wait=9
+start-full          -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.startInFullScreen 1
+words-mic           -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll mic -SillMicCase inuse --wait=5
+words-recording     -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSettings 1 -SillSettingsScroll recording -SillSettingsCase soundoff --wait=5
+words-address       -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillConnectCase addaddress -Sill.macNicknames '{"A3C5HR4RBV67YR21":"Studio"}'

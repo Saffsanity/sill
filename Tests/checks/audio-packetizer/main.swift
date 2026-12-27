@@ -1,8 +1,9 @@
 import Foundation
 
-// H3 of docs/audio-plan.md (the packetizer): Sources/SillHost/AudioPacketizer.swift compiled on its own
-// with this file:
-//   swiftc -O Sources/SillHost/AudioPacketizer.swift Tests/checks/audio-packetizer/main.swift -o check
+// H3 of docs/audio-plan.md (the packetizer): Sources/SillAudio/AudioPacketizer.swift and the host's rules
+// around it, Sources/SillHost/AudioSourceRule.swift, compiled on their own with this file:
+//   swiftc -O Sources/SillAudio/AudioPacketizer.swift Sources/SillHost/AudioSourceRule.swift \
+//       Sources/SillHost/AudioQuiet.swift Tests/checks/audio-packetizer/main.swift -o check
 // The packet size from the first chunk; the stamps against the anchors (±1 µs); the continuity
 // tolerance at a quarter chunk ± 0.1 ms, later and earlier; a whole chunk missing; a format change;
 // a segment ended with nothing flushed and nothing filled; each block out with the chunk that
@@ -239,6 +240,38 @@ check(rule(safari, .running, .none) == .stop && rule(safari, .starting, .none) =
       "none wanted: stop, whatever the phase")
 check(R.retryInterval == 10, "the retry is 10 s")
 check(safari == safariRenamed && safari != music && AudioKey.desktop != .test && AudioKey.none != .desktop, "keys: an app by its pid")
+let safariStaged = AudioKey.app(pid: 501, display: 77, name: "Safari")
+let safariRemade = AudioKey.app(pid: 501, display: 78, name: "Safari")
+check(safari != safariStaged && safariStaged != safariRemade && safariStaged == AudioKey.app(pid: 501, display: 77, name: "Safari TP"),
+      "#365: an app moved to Sill's display, or Sill's display remade under a new ID, is a new source")
+check(rule(safari, .running, safariStaged) == .start && rule(safari, .ended, since: 0.2, safariStaged) == .start,
+      "#365: moving to Sill's display starts the sound there at once, even 0.2 s after an ended start")
+check(rule(safariStaged, .running, AudioKey.app(pid: 501, display: 77, name: "Safari")) == .keep
+      && rule(safariStaged, .ended, since: 3, AudioKey.app(pid: 501, display: 77, name: "Safari")) == .keep,
+      "#365: the same app on the same display: kept running, and not started again 3 s after it ended")
+check(AudioKey.app(pid: 501, name: "Safari") == AudioKey.app(pid: 501, display: 0, name: "Safari"), "#365: no display given is display 0")
+func retryIn(_ phase: R.Phase = .ended, _ wanted: AudioKey = safari, failures: Int = 1, now: Double) -> Double? {
+    R.retryIn(phase: phase, wanted: wanted, lastStartAt: 100, failures: failures, now: now)
+}
+check(near(retryIn(now: 100.3) ?? -1, 9.7) && retryIn(now: 100.25) == 9.75, "#365: failed 0.3 s in: retry in 9.7 s")
+check(retryIn(now: 125) == 0 && retryIn(now: 110) == 0, "#365: ended after 25 s of running: retry at once (and at exactly 10 s)")
+check(retryIn(now: 90) == 10, "#365: a start stamped after now waits the whole wait, never more")
+check(retryIn(.running, now: 102) == nil && retryIn(.starting, now: 102) == nil && retryIn(.idle, now: 102) == nil
+      && retryIn(.ended, .none, now: 102) == nil,
+      "#365: only an ended source that is still wanted schedules a retry")
+check(retryIn(failures: 0, now: 101) == 9 && retryIn(failures: -2, now: 101) == 9, "#365: no failure counted is the first's wait, 10 s")
+check(retryIn(failures: 2, now: 100) == 20 && retryIn(failures: 3, now: 100) == 40 && retryIn(failures: 4, now: 100) == 80
+      && retryIn(failures: 5, now: 100) == 160, "#365: the wait doubles with each failure in a row: 20, 40, 80, 160 s")
+check(retryIn(failures: 6, now: 100) == 160 && retryIn(failures: 60, now: 100) == 160 && retryIn(failures: Int.max, now: 100) == 160,
+      "#365: and is never more than 160 s, however many")
+check(R.retryCap == 160, "#365: the cap is 160 s")
+check(retryIn(failures: 3, now: 130) == 10 && retryIn(failures: 3, now: 140) == 0 && retryIn(failures: 5, now: 90) == 160,
+      "#365: the wait counts from the last start")
+check(R.failures(after: 0, ranFor: nil) == 1 && R.failures(after: 3, ranFor: nil) == 4, "#365: a start that failed is one more")
+check(R.failures(after: 2, ranFor: 0.4) == 3 && R.failures(after: 2, ranFor: 9.99) == 3, "#365: an end within 10 s of the start is one more")
+check(R.failures(after: 4, ranFor: 10) == 1 && R.failures(after: 4, ranFor: 600) == 1 && R.failures(after: 0, ranFor: 25) == 1,
+      "#365: an end after 10 s or more of running is the first of a new run")
+check(R.failures(after: -3, ranFor: nil) == 1, "#365: a count below 0 is none")
 
 // MARK: - PCMLayout
 
@@ -299,6 +332,57 @@ do {
     q.add(frames: 1024, sampleRate: rate, hostTime: 1024 / rate + 0.005, silent: false)
     check(q.gaps == 0 && near(q.worstJitter, 0.005) && q.line.hasSuffix("5.0 ms from contiguous, 0 gaps, 0 silent."),
           "1024-frame buffers take 5.3 ms of jitter: \(q.line)")
+}
+
+// MARK: - The silence that is not sent (AudioQuiet)
+
+do {
+    check(AudioQuiet.after == 10, "after 10 s")
+    check(AudioQuiet.silent([0, 0, -0.0]) && !AudioQuiet.silent([0, 0, 1e-9]) && !AudioQuiet.silent([-1e-9, 0]), "pure silence alone: the quietest sample is a sound")
+    /// Chunks of 10 ms from `t`: what each was given, `silent` by its number.
+    func run(_ q: inout AudioQuiet, from t: Double, _ n: Int, silent: (Int) -> Bool = { _ in true }, allowed: (Int) -> Bool = { _ in true }) -> [AudioQuiet.Step] {
+        (0..<n).map { q.take(silent: silent($0), from: t + Double($0) * 0.01, to: t + Double($0 + 1) * 0.01, allowed: allowed($0)) }
+    }
+    var q = AudioQuiet()
+    let first = run(&q, from: 1000, 1500)
+    let rests = first.firstIndex(of: .rest) ?? -1
+    check((998...1000).contains(rests) && first[..<rests].allSatisfy { $0 == .send } && first[rests...].allSatisfy { $0 == .rest },
+          "ten seconds of silence sent, then nothing: from chunk \(rests)")
+    check(q.resting, "resting")
+    check(run(&q, from: 1015, 3, silent: { _ in false }) == [.wake, .send, .send], "the first sound wakes it at once, the next follow")
+    check(!run(&q, from: 1015.03, 990).contains(.rest), "…and the ten seconds start again")
+    var h = AudioQuiet()
+    let ticking = run(&h, from: 0, 5000, silent: { $0 % 900 != 0 })
+    check(ticking.allSatisfy { $0 == .send }, "a sound every 9 s: never a rest")
+    var o = AudioQuiet()
+    check(run(&o, from: 0, 3000, allowed: { _ in false }).allSatisfy { $0 == .send }, "an older device listens: the silence is sent, for good")
+    check(o.take(silent: true, from: 30, to: 30.01, allowed: true) == .rest, "it leaves: thirty seconds of silence are enough at once")
+    check(run(&o, from: 30.01, 2, allowed: { _ in false }) == [.wake, .send], "one joins in a rest: the silence comes back, from a segment's start")
+    var s = AudioQuiet()
+    _ = run(&s, from: 0, 600)
+    s.sourceChanged()
+    check(!run(&s, from: 6, 900).contains(.rest), "another source's silence is counted from its own first chunk")
+    _ = run(&s, from: 15, 300)
+    check(s.resting, "it rests in its turn")
+    s.sourceChanged()
+    check(run(&s, from: 18, 2) == [.rest, .rest] && s.take(silent: false, from: 18.02, to: 18.03, allowed: true) == .wake,
+          "a source started in a rest is as quiet until it plays")
+}
+for (F, P, size) in [(480, 240, 480), (512, 256, 1024)] {   // the sound after a rest: a packet of silence, then every frame of it
+    var p = AudioPacketizer(framesPerPacket: F, priming: P, channels: 2, sampleRate: rate)
+    let each = Double(size) / rate
+    for n in 0..<3 { _ = p.push(chunk(size, at: 10 + Double(n) * each, first: 1)) }
+    _ = p.push(PCMChunk(samples: [Float](repeating: 0, count: 100), channels: 2, sampleRate: rate, hostTime: 10 + 3 * each))   // left short of a block
+    p.rest()
+    let sound = chunk(size, at: 40, first: 7)
+    let lead = p.lead(before: sound), out = p.push(sound)
+    check(lead.count == 1 && lead[0].segmentStart && lead[0].index == 0 && lead[0].samples.allSatisfy { $0 == 0 } && lead[0].samples.count == 2 * F,
+          "\(size)-frame chunks: a segment starts with one packet of silence")
+    check(near(lead.first?.hostTime ?? 0, 40 - Double(F + P) / rate), "…stamped a packet and the priming before the sound")
+    check(out.count == size / F && out.first.map { contiguous($0, from: 7, count: F) } == true && !out.contains(where: \.segmentStart),
+          "…the sound's first chunk whole behind it, at once, nothing left waiting")
+    check(near(out.first?.hostTime ?? 0, 40 - Double(P) / rate), "…at its own time")
+    check(p.gaps == 0, "a rest is no gap: \(p.gaps)")
 }
 
 print("\(checks) checks, \(failures) failed")

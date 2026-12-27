@@ -100,7 +100,7 @@ package enum VirtualDisplaySelfTest {
         if let s = VirtualStage.screen(for: d.displayID) {
             print("  NSScreen: frame \(s.frame), visibleFrame \(s.visibleFrame), menu bar \(Int(s.frame.maxY - s.visibleFrame.maxY)) pt, usable (CG) \(VirtualStage.usableArea(of: d.displayID) ?? .zero)")
         } else {
-            print("  NSScreen: not listed after 1 s (the stage would assume a 24 pt menu bar)")
+            print("  NSScreen: not listed after 1 s (the stage would keep the room it leaves for a menu bar)")
         }
 
         // ScreenCaptureKit's view. Needs Screen Recording; without it the call has been seen to

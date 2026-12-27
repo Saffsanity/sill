@@ -30,8 +30,9 @@ import StreamProtocol
 //     held before it.
 // Pointer and scroll events are made from the source as before, so they start from what is held.
 // Inferred, not observed: nothing may be posted while this is built, so every key's up is checked a
-// quarter of a second later (`KeyUpCheck`). Typed text is InputInjector's: it goes out with no flags,
-// after `text` has let go of the device's modifier keys.
+// quarter of a second later (`KeyUpCheck`). Typed text is InputInjector's (TypedKeys): after `text` has
+// let go of the device's modifier keys, it goes out with no flags but Shift's, Shift's own key pressed around
+// the characters that need it and let go before the text ends, so it too leaves no flag in the table.
 //
 // Pure: Foundation and StreamProtocol only, checked on its own with swiftc (Tests/checks/key-strokes;
 // its `package` access needs -package-name sill). Nothing here posts anything: InputInjector makes
@@ -55,7 +56,7 @@ package struct KeyStrokes: Sendable {
     package typealias Device = ObjectIdentifier
 
     /// Every key whose down went to the Mac and whose up has not, with the device that pressed it
-    /// (the last to, if two did). Only usages with a Mac key (`virtualKeys`), so at most 82.
+    /// (the last to, if two did). Only usages with a Mac key (`virtualKeys`), so at most 84.
     package private(set) var down: [UInt16: Device] = [:]
 
     package init() {}
@@ -182,7 +183,12 @@ package struct KeyStrokes: Sendable {
     package static let command: UInt64 = 0x10_0000
 
     /// USB HID usage (UIKeyboardHIDUsage on the client) → macOS virtual keycode (Carbon kVK_*).
-    /// Only the keys a phone keyboard can send; anything else is dropped and counted.
+    /// Only the keys a phone keyboard can send; anything else is dropped and counted. The ISO keyboards'
+    /// two extra keys since 2026-11-29 (ISOKeys: a Mac before dropped them, and a Spanish keyboard's ⌥º, the
+    /// backslash, with them), each the Mac key macOS makes of its usage from one of Apple's keyboards:
+    /// Non-US # is \'s key, as on every Mac, the one key two usages share.
+    /// The language keys beside the space bar since 2026-12-15 (LanguageKeys, #480: a JIS keyboard's Kana and
+    /// Eisu), each the Mac key macOS makes of its usage.
     package static let virtualKeys: [UInt16: UInt16] = [
         // Letters, 0x04…0x1D = A…Z
         0x04: 0, 0x05: 11, 0x06: 8, 0x07: 2, 0x08: 14, 0x09: 3, 0x0A: 5, 0x0B: 4, 0x0C: 34,
@@ -202,6 +208,7 @@ package struct KeyStrokes: Sendable {
         0x2F: 33,   // [
         0x30: 30,   // ]
         0x31: 42,   // \
+        0x32: 42,   // Non-US # (an ISO keyboard's key left of Return): \'s key (kVK_ANSI_Backslash), as macOS makes it
         0x33: 41,   // ;
         0x34: 39,   // '
         0x35: 50,   // `
@@ -209,6 +216,7 @@ package struct KeyStrokes: Sendable {
         0x37: 47,   // .
         0x38: 44,   // /
         0x39: 57,   // Caps Lock
+        0x64: 10,   // Non-US \ (Apple's ISO keyboards' key left of 1: § on a British one, º on a Spanish one): kVK_ISO_Section, as macOS makes it
         // F1…F12
         0x3A: 122, 0x3B: 120, 0x3C: 99, 0x3D: 118, 0x3E: 96, 0x3F: 97,
         0x40: 98, 0x41: 100, 0x42: 101, 0x43: 109, 0x44: 103, 0x45: 111,
@@ -222,6 +230,10 @@ package struct KeyStrokes: Sendable {
         0x50: 123,  // Left
         0x51: 125,  // Down
         0x52: 126,  // Up
+        // The language keys beside the space bar (LanguageKeys, issue #480: a JIS keyboard's Kana and Eisu, a
+        // Korean one's Hangul and Hanja), as macOS makes them
+        0x90: 104,  // LANG1, Kana: kVK_JIS_Kana
+        0x91: 102,  // LANG2, Eisu: kVK_JIS_Eisu
         // Modifiers, in case the client sends them as keys as well as flags
         0xE0: 59,   // Left Control
         0xE1: 56,   // Left Shift
@@ -244,8 +256,10 @@ package struct KeyStrokes: Sendable {
 /// (InputInjector.checkModifiersLeft, #38).
 package struct KeyUpCheck: Sendable {
     /// Each key whose down went to the Mac and whose up has not (by its Mac keycode, which names one
-    /// key: KeyStrokes' table has no two alike): the modifiers the down carried, and those the table
-    /// held that this host had not put there (the Mac's own keyboard), which its up leaves alone.
+    /// key: KeyStrokes' table has no two alike but \ and Non-US #, one Mac key, as on every Mac; both down
+    /// at once leave the last down here, the first up is checked against it and the second is not): the
+    /// modifiers the down carried, and those the table held that this host had not put there (the Mac's
+    /// own keyboard), which its up leaves alone.
     private var downs: [UInt16: (carried: UInt64, outside: UInt64)] = [:]
     /// The checks armed and not read yet, by number, with the modifiers each reads for. A down meanwhile
     /// that finds them in the table cannot tell an up that left them from the Mac's own keyboard, and

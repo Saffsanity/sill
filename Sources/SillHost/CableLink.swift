@@ -43,6 +43,8 @@ enum CableLink {
         var serial: String?
         /// Its sessionID: one plug-in (for the log and --print-cable only).
         var session: UInt64?
+        /// The speed the cable runs at, in Mb/s (480: USB 2), as macOS says it; nil when it says none.
+        var mbps: Int?
     }
 
     static let appleVendor = 0x05AC
@@ -90,7 +92,7 @@ enum CableLink {
     // MARK: Test hooks
 
     /// The stand-in's device: an "iPad" with serial "TEST", plug-in 1.
-    static let testAncestry = Ancestry(ncm: true, vendor: appleVendor, productName: "iPad", serial: "TEST", session: 1)
+    static let testAncestry = Ancestry(ncm: true, vendor: appleVendor, productName: "iPad", serial: "TEST", session: 1, mbps: 480)
 
     /// TEST ONLY: SILL_TEST_CABLE_INTERFACE=<if>, on a test host only (DoorPolicy.isTestHost): an
     /// interface name (a letter, then letters or digits, at most 15), anything else nil.
@@ -98,5 +100,16 @@ enum CableLink {
         guard testHost, let name = environment["SILL_TEST_CABLE_INTERFACE"], let first = name.first, first.isLetter,
               name.count <= 15, name.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber) }) else { return nil }
         return name
+    }
+
+    /// TEST ONLY: `SILL_TEST_CABLE_MBPS=<Mb/s>` on a --synthetic host: every device counts as on a USB cable of that speed (1
+    /// to 100,000) for what Stats for Nerds says of its link. Any other value is ignored with one line.
+    static func testSpeed(synthetic: Bool, environment env: [String: String]) -> (mbps: Int?, line: String?) {
+        guard let value = env["SILL_TEST_CABLE_MBPS"], !value.isEmpty else { return (nil, nil) }
+        guard synthetic else { return (nil, "SILL_TEST_CABLE_MBPS ignored: only a --synthetic host takes it.") }
+        guard let mbps = Int(value), (1...100_000).contains(mbps) else {
+            return (nil, "SILL_TEST_CABLE_MBPS=\(value) ignored: it takes a cable's speed in Mb/s, 1 to 100000.")
+        }
+        return (mbps, "Test cable: every device counts as on a USB cable at \(mbps) Mb/s (SILL_TEST_CABLE_MBPS).")
     }
 }

@@ -1,0 +1,5 @@
+# `display-numbers`
+
+**Checks:** the number macOS gives each display (`CGDisplayUnitNumber`) and Sill's display with another one's (issue #357, every picked window black until a restart), over a model of how macOS gives the numbers out (the Mac's own ports first, then by how many virtual displays are there): the night of 2026-11-12 replayed (a number of its own beside the two dock monitors while Sill Desktop is there, the main monitor's for every pick once that went, its own again with what Sill does now), the monitors there first (one make, no harm), the dock out and in again while a window streams (0.7.0's picks all share the monitor's number; made again beside itself, 6; the same dock once more: nothing shares), both of Sill's displays there as the dock comes (a third make), a monitor on every port of the Mac's own (never a second make), macOS's stand-in, a display that is not there or has no number yet, 4,000 random docks with a window's display and a Virtual Desktop; given up beside the same displays only once; the log's lines
+
+**Compiles:** `Sources/SillHost/DisplayNumbers.swift` with swiftc (Foundation only)
