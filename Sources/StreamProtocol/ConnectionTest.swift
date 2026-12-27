@@ -443,7 +443,7 @@ public enum ConnectionTest {
     }
 
     /// The fastest of `rates` under the running one and over 60 that the Mac's encoder held by this test's own figure: a frame
-    /// took it no longer than there is for one at that rate (11.1 ms at 90 fps), and as many a second came out of it. Nil when
+    /// took it no longer than there is for one at that rate (12.5 ms at 80 fps), and as many a second came out of it. Nil when
     /// none, or the figure is not known.
     public static func rateTheEncoderHolds(_ r: Report, of rates: [Int]) -> Int? {
         guard let e = r.picture.encodeMs, e > 0, let fps = r.picture.fps else { return nil }

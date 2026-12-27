@@ -90,12 +90,23 @@ enum StreamRate {
     /// ", one refresh in 2 taken (every 16.7 ms)", or on a faster display that it is asked for the stream's rate alone; or with
     /// no display known "asked every 6.8 ms".
     static func captureWords(rate: Int, displayHz: Double?, sills: Bool) -> String {
-        func tenth(_ s: Double) -> Double { (s * 10_000).rounded() / 10 }
         let asked = "asked every \(tenth(captureInterval(rate: rate, displayHz: displayHz, sills: sills))) ms"
         guard let hz = usable(displayHz) else { return asked }
         let of = asked + " of a \(Int(hz.rounded())) Hz display"
         guard let n = every(rate: rate, displayHz: hz, sills: sills) else { return of + ", for \(rate) a second" }
         return n == 1 ? of : of + ", one refresh in \(n) taken (every \(tenth(Double(n) / hz)) ms)"
+    }
+
+    /// Seconds as milliseconds to a tenth.
+    private static func tenth(_ s: Double) -> Double { (s * 10_000).rounded() / 10 }
+
+    /// The line for a capture of Sill's own display that runs on as the display goes from the rate it was begun at (`from`) to another (`to`): what it
+    /// goes on asking, and of which display now. Its own line, printed as it began, named the old one ("of a 120 Hz display", 45 ms before that was at
+    /// 90: Noah's Mac, 2026-12-27). Nil where the rate is the same, or either is not known.
+    static func runsOnLine(rate: Int, from: Double?, to: Double?) -> String? {
+        guard let from = usable(from), let to = usable(to), from.rounded() != to.rounded() else { return nil }
+        let asked = tenth(captureInterval(rate: rate, displayHz: from, sills: true))
+        return "Desktop: the Virtual Desktop is at \(Int(to.rounded())) Hz now (was \(Int(from.rounded())) Hz as its capture began); it runs on at \(rate) fps, asked every \(asked) ms."
     }
 
     /// A refresh rate that is one: above 0 (a display that reports none reads 0) and no nonsense.

@@ -73,7 +73,7 @@ enum SettingsLook: String, CaseIterable, Sendable {
     }
 
     /// How much of Quality's rate, which is per 60 fps, a faster stream gets (StreamRate.bitrate).
-    private static func share(_ fps: Int) -> String { fps == 120 ? "twice" : fps == 90 ? "one and a half times" : "more than" }
+    private static func share(_ fps: Int) -> String { fps == 120 ? "twice" : fps == 80 ? "a third more than" : "more than" }
 
     /// Full Screen the last row of the everyday card, not a card of its own with its own footnote.
     var fullScreenInCard: Bool { self == .b }

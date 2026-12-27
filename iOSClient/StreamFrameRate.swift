@@ -26,14 +26,16 @@ enum StreamFrameRate {
     /// up to it (`raises`), as a pick always could. A lower one leaves the Mac's, and so every other device, alone.
     static func picked(_ fps: Int, limit: Int) -> (own: Int, raises: Int?) { (fps, fps > limit ? fps : nil) }
 
-    /// What the row shows: this device's own, held by the Mac's (`limit`), which it is with none chosen.
-    static func shown(own: Int?, limit: Int) -> Int { min(own ?? limit, limit) }
+    /// What the row shows: this device's own, held by the Mac's (`limit`), which it is with none chosen, and by what its screen has (`screen`).
+    static func shown(own: Int?, limit: Int, screen: Int? = nil) -> Int { min(own ?? limit, limit, screen ?? limit) }
 
-    /// This device's own on a Mac that takes `offered` (SettingsChoices.frameRates; nil: not known yet): the nearest at or under it that the Mac takes, so an
-    /// older Mac is never asked for 90; nil for none chosen.
-    static func own(_ stored: Int?, offered: [Int]?) -> Int? {
-        guard let stored, stored > 0 else { return nil }
-        return offered?.filter { $0 <= stored }.max() ?? stored
+    /// This device's own where its row has `offered` (what its Mac takes and its screen shows evenly, SettingsChoices.even; nil: not known yet): the
+    /// nearest at or under it, so an older Mac is never asked for 80; a test build's 90 is 80. With none chosen nil, the Mac's `limit`; but where that is an
+    /// 80 this row has not (an iPad beside an iPhone at 80), the nearest under it, which its screen shows evenly.
+    static func own(_ stored: Int?, offered: [Int]?, limit: Int? = nil) -> Int? {
+        let nearest = { (fps: Int) in offered?.filter { $0 <= fps }.max() ?? fps }
+        guard let stored, stored > 0 else { return limit == 80 && offered?.contains(80) == false ? nearest(80) : nil }
+        return nearest(SettingsChoices.today(stored))
     }
 
     /// The rate this device asks for: its own Frame Rate (`own`) at the most, its screen's, up to 120; 60 while Low Power Mode is on, which holds the screen to 60

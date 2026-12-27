@@ -35,7 +35,7 @@ extension FramePace {
     /// One second of it.
     struct Even: Equatable {
         /// Refreshes that showed the frame before again, beyond those each frame of this stream has (one at the screen's own
-        /// rate, two for 60 on 120, up to two for 75 and 90 on 120: `Evenness.share`), while the Mac's frames came at the stream's rate; and those of them for which the Mac had
+        /// rate, two for 60 on 120, up to two for 75 on 120, or 80 on an iPad: `Evenness.share`), while the Mac's frames came at the stream's rate; and those of them for which the Mac had
         /// made no frame (it skipped a refresh of its own), which no device can fill.
         var repeats = 0
         var macs = 0

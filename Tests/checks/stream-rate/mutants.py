@@ -50,6 +50,9 @@ MUTANTS = [
     ("one already at its rate started again", "        return (every(rate: rate, displayHz: to, sills: true) ?? 1) > 1\n", "        return every(rate: rate, displayHz: to, sills: true) != nil\n"),
     ("an even one started again", "guard let from = usable(from), every(rate: rate, displayHz: from, sills: true) == nil else { return false }", "guard usable(from) != nil else { return false }"),
     ("one whose display was not known started again", "guard let from = usable(from), every(rate: rate, displayHz: from, sills: true) == nil else { return false }", "guard every(rate: rate, displayHz: from, sills: true) == nil else { return false }"),
+    ("a capture that runs on says the old rate", "is at \\(Int(to.rounded())) Hz now", "is at \\(Int(from.rounded())) Hz now"),
+    ("it says what one begun now would ask", "captureInterval(rate: rate, displayHz: from, sills: true))", "captureInterval(rate: rate, displayHz: to, sills: true))"),
+    ("its line with no change", ", from.rounded() != to.rounded() else { return nil }", " else { return nil }"),
     ("the line in tenths of a tenth", "* 10_000).rounded() / 10", "* 1_000).rounded() / 10"),
     ("the line without its display", '" of a \\(Int(hz.rounded())) Hz display"', '""'),
 ]

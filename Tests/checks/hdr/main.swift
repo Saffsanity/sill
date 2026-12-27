@@ -248,8 +248,8 @@ check(W.noticeTitle(rate: 120) == "HDR can’t keep up at 120 fps" && W.noticeBo
 check(HDRLever.allCases.map { W.lever($0, rate: 90) } == ["HDR at 90 fps", "HDR at 60 fps", "HDR at 90 fps, Standard Resolution", "SDR at 90 fps"], "its buttons, in the row's names")
 check(["sdr", "off", "hlg", "pq", "SDR", "hdr", ""].map { HDRChoice.typed($0) } == [.off, .off, nil, .pq, nil, .pq, nil] && W.typed == "--hdr takes sdr or hdr.", "the command line's words")
 check(W.codec(.off) == "HEVC" && W.codec(.pq) == "HEVC 10-bit, HDR", "Stats for Nerds")
-check(W.room(now: 2.437, most: 8) == "Screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04) == "Screen up to 1× white now, 16× at most"
-      && W.room(now: .nan, most: .infinity) == "Screen up to ?× white now, ?× at most", "and how bright the screen goes")
+check(W.room(now: 2.437, most: 8, device: "iPhone") == "This iPhone’s screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04, device: "iPad") == "This iPad’s screen up to 1× white now, 16× at most"
+      && W.room(now: .nan, most: .infinity, device: "iPhone") == "This iPhone’s screen up to ?× white now, ?× at most", "and how bright the screen goes")
 let everyWord = [W.row, W.footnote(mac: "M"), W.without("D"), W.smoothing, W.noticeTitle(rate: 1),
                  W.noticeBody(mac: "M", about: 1), W.macFootnote, W.macStatus, W.close, W.typed, W.codec(.pq)] + HDRChoice.allCases.map(W.name) + HDRLever.allCases.map { W.lever($0, rate: 1) }
 check(everyWord.allSatisfy { !$0.contains("'") && !$0.contains("—") }, "curly apostrophes, no dashes")

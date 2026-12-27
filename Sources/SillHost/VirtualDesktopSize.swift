@@ -244,19 +244,19 @@ package enum VirtualDesktopSize {
     /// every second refresh, every fourth), never the display.
     ///
     /// The one exception keeps the frames even: a stream rate that does not divide the screens' (30 and 60 divide both 60 and
-    /// 120; a limit of 90 does not divide 120, nor 60 an iPad's external display at 100 or 75 Hz) gets the highest rate under
+    /// 120; a limit of 80 does not divide 120, nor 60 an iPad's external display at 100 or 75 Hz) gets the highest rate under
     /// it that it does (`evenRate`).
     ///
-    /// So a 90 fps device alone has the display at 90 as well and every frame it draws is sent. Noah, 2026-12-27, offered 120 with
-    /// three of every four frames sent: "I would prefer that we lower the virtual desktop to 90 Hertz and send all the frames that will send
-    /// out, because 3 of every 4 frames is inconsistent." Held by a limit of 90 it never goes over it either.
+    /// So an 80 fps device alone has the display at 80 as well and every frame it draws is sent. Noah, 2026-12-27, of 90 then (80 since that
+    /// morning: no iPhone's screen has a 90), offered 120 with three of every four frames sent: "I would prefer that we lower the virtual desktop to 90 Hertz and send all the frames that will send
+    /// out, because 3 of every 4 frames is inconsistent." Held by a limit of 80 it never goes over it either.
     ///
     /// With several devices the display runs at the highest rate any of them asks (`asked`), and each is sent its own from that (`DevicePace`).
     /// Noah, 2026-12-27: "With both connected, the display stays at 120 and the 90 device is set at 90. With only a 90 device, the display is 90.
     /// … Basically, you can get 90 frames out of 120, but you can't get 120 out of 90. So render at 120 and only set 90 to 90 and send the full 120
     /// to 120."
     ///
-    /// `has`: the rate the display that exists was last asked for. One that shows the highest rate asked is not raised for a slower one: at 90 and
+    /// `has`: the rate the display that exists was last asked for. One that shows the highest rate asked is not raised for a slower one: at 80 and
     /// asked 60 (Low Power Mode) it goes to 60, not to 120 with every second frame sent; at 60 for an iPad mini it stays there beside an iPhone that
     /// asks 60 too. At 120 and asked 60 or 30 it stays at 120, evenly, as since 2026-12-23.
     static func rate(screens: [Int?], asked: Int?, limit: Int, has: Int? = nil) -> Int {
@@ -272,7 +272,7 @@ package enum VirtualDesktopSize {
     }
 
     /// The highest refresh rate, `most` at most, that a stream of `stream` frames a second divides, so that its frames are a
-    /// whole number of refreshes apart: 120 for 24, 30, 40, 60 and 120; 90 for 90; 100 for 50 and 100; 75 for 75; `most` for a faster one.
+    /// whole number of refreshes apart: 120 for 24, 30, 40, 60 and 120; 80 for 80; 100 for 50 and 100; 75 for 75; `most` for a faster one.
     static func evenRate(_ stream: Int, upTo most: Int) -> Int {
         stream >= most ? most : most / max(1, stream) * max(1, stream)
     }
@@ -401,9 +401,9 @@ package enum VirtualDesktopSize {
     package static var customRetinaLong: Int { 2 * phoneLong }
     package static var customRetinaShort: Int { 2 * phoneShort }
 
-    /// The refresh rates the picker offers: 0, Automatic (the default: the devices' fastest screen's, `rate`), then 30, 60, 90 and 120 Hz; Custom… takes any of
+    /// The refresh rates the picker offers: 0, Automatic (the default: the devices' fastest screen's, `rate`), then 30, 60, 80 and 120 Hz; Custom… takes any of
     /// `customRates`.
-    package static let rateChoices = [0, 30, 60, 90, 120]
+    package static let rateChoices = [0, 30, 60, 80, 120]
     /// A rate the person may type: a whole number of 24 (the least Sill streams at, `rate`) to 120 Hz (the most any iPhone
     /// or iPad shows).
     package static let customRates: ClosedRange<Int> = 24...120
@@ -412,7 +412,7 @@ package enum VirtualDesktopSize {
 
     /// The display's rate for the person's choice `choice` (0, Automatic, and a choice not allowed: `rate(screens:asked:limit:has:)`):
     /// the rate chosen, whatever the Mac's Frame Rate limit (`limit`) and the devices' own rates, which hold what is sent. Where what is sent does not
-    /// divide it (90 Hz with a limit of 60, 120 Hz for a device at 90), the highest rate under it that it does, so the frames sent stay even.
+    /// divide it (80 Hz with a limit of 60, 120 Hz for a device at 80), the highest rate under it that it does, so the frames sent stay even.
     static func rate(choice: Int, screens: [Int?], asked: Int?, limit: Int, has: Int? = nil) -> Int {
         guard choice != 0, customRates.contains(choice) else { return rate(screens: screens, asked: asked, limit: limit, has: has) }
         let limit = max(24, limit)
@@ -420,7 +420,7 @@ package enum VirtualDesktopSize {
     }
 
     /// The rate the Virtual Desktop is MADE at: as `rate`, but at a limit that does not divide the screens' the most it allows, and at a rate the
-    /// person chose that one, though the devices may ask for less now (Low Power Mode at 90): the look at the make's end lowers it in place, and as that
+    /// person chose that one, though the devices may ask for less now (Low Power Mode at 80): the look at the make's end lowers it in place, and as that
     /// is over it goes up in place too, never over the rate it was made at (`rateStep`). `keeps`: a change in place did not work out here, so it is
     /// made at the one wanted now.
     static func makeRate(choice: Int, screens: [Int?], asked: Int?, limit: Int, keeps: Bool) -> Int {
@@ -469,7 +469,7 @@ package enum VirtualDesktopSize {
         }
     }
 
-    /// A rate choice in words: "Automatic", "30 Hz", "60 Hz", "120 Hz", "90 Hz"; one not allowed reads as Automatic. Until
+    /// A rate choice in words: "Automatic", "30 Hz", "60 Hz", "120 Hz", "80 Hz"; one not allowed reads as Automatic. Until
     /// 2026-12-23 Automatic was "Match the device", which the display no longer does (`rate`): the stream does.
     package static func rateWords(_ hz: Int) -> String { hz == 0 || !customRates.contains(hz) ? "Automatic" : "\(hz) Hz" }
 
@@ -933,7 +933,7 @@ package enum VirtualDesktopSize {
     // made with (Noah's report of 2026-12-22, reproduced: made at 30, raised to 120, a page went on at 30), so it is removed and made again
     // at the rate, its windows out and back (DesktopWindowLedger), as is one that will not take a rate.
     //
-    // Since 2026-12-27 a rate up to the one it was made at is taken in place too (90 to 60 as Low Power Mode comes on, back to 90 as it goes). Whether
+    // Since 2026-12-27 a rate up to the one it was made at is taken in place too (80 to 60 as Low Power Mode comes on, back to 80 as it goes). Whether
     // the apps open on it follow is not known from any measurement, up or down, so each change asks: a display link of Sill's own on that display,
     // running since before the change, stands for an open app's (`appsRate`; #712 asks the same way what apps are told of Color). Told right, or a
     // rate the new one divides (`evenOn`: 120 on 60 Hz draws every second time for nothing, evenly): done. Told anything else: made again, and from then
@@ -1028,7 +1028,7 @@ package enum VirtualDesktopSize {
 
     /// The line for a display made again for another rate, before the windows moved are added: "Virtual Desktop: 120 Hz from
     /// now on (it was made at 60 Hz, which its apps would keep drawing at); removed it: the next one is made at 120 Hz." `next`: what it is made
-    /// at then (`makeRate`), where that is another (60 wanted of a display made at 90, and 120 for a new one).
+    /// at then (`makeRate`), where that is another (60 wanted of a display made at 80, and 120 for a new one).
     static func remadeRateLine(made: Int, to: Int, next: Int? = nil) -> String {
         "Virtual Desktop: \(to) Hz from now on (it was made at \(made) Hz, which its apps would keep drawing at); "
             + "removed it: the next one is made at \(next ?? to) Hz."

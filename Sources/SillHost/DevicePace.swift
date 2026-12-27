@@ -9,10 +9,11 @@ import Foundation
 /// none, and every device gets every frame, as before.
 ///
 /// What a slower device gets, in motion (a `leavable` frame is every second one):
-/// - 90 of 120: three frames, one left out. The gaps are 8.3, 8.3 and 16.7 ms: uneven by nature. That is Noah's decision for a 90 device BESIDE a
-///   120 one alone; by itself it has a 90 Hz display and every frame (VirtualDesktopSize.rate).
+/// - 80 of 120 (his 90 is 80 since that morning): two frames of three. As only every second one can be left out, the gaps are 8.3, 8.3, 16.7 and
+///   16.7 ms: uneven by nature. That is his decision for a slower device BESIDE a 120 one alone; by itself it has an 80 Hz display and every
+///   frame (VirtualDesktopSize.rate).
 /// - 60 of 120: every second frame, evenly.
-/// - 60 of 90: four frames of six (the 1st, 3rd, 4th and 5th): gaps of 22, 11, 11 and 22 ms, uneven.
+/// - 60 of 80: three frames of four: gaps of 12.5, 12.5 and 25 ms, uneven.
 /// - Less than half the stream's rate: half of it (30 beside 120 gets 60), for every other frame is one that later ones need.
 /// A picture that changes less often than the device's rate loses nothing: a frame is left out by the time since the last ones, never by count.
 ///

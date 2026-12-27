@@ -7872,8 +7872,8 @@ package final class StreamCoordinator {
 
     /// Noah, 2026-12-20: a change of the rate the Virtual Desktop should have reaches the display that exists, shown or not
     /// (VirtualDesktopSize.rateStep). Since 2026-12-23 a limit or a rate a device asks changes it only where it does not
-    /// divide the screen's (a limit of 90 on 120 Hz, and back); any other holds the stream alone (EvenCap), so this is mostly a device with a faster screen that comes, that one gone for its wait (ScreensLeft), or the person's
-    /// choice of a Refresh Rate; and with a limit of 90 the stream's own rate, 60 in Low Power Mode and away from home. A rate up to the one it was made at
+    /// divide the screen's (a limit of 80 on 120 Hz, and back); any other holds the stream alone (EvenCap), so this is mostly a device with a faster screen that comes, that one gone for its wait (ScreensLeft), or the person's
+    /// choice of a Refresh Rate; and with a limit of 80 the stream's own rate, 60 in Low Power Mode and away from home. A rate up to the one it was made at
     /// in place (RateInPlace): the same display, its windows where they are, the Desktop's capture restarted only if its rate changes with it or it was
     /// uneven before. A higher one by making it again (`remakeVirtualDesktop`): apps on it would go on drawing at the old rate; and so one that apps
     /// were seen not to follow (`ratesStay`). Nothing while locked, nor while a make, a removal,
@@ -7964,7 +7964,7 @@ package final class StreamCoordinator {
     /// up to `hz`); else it runs on as it is, its size the same. A Mac's catalog is looked at first, for the stop's new rate.
     ///
     /// And once more where the stream's rate is the same but its capture, started while the display was on its way, cannot take the new one's refreshes
-    /// evenly (`StreamRate.startsAgain`: the limit from 90 to 60 on a display made at 120). A switch under way is waited for.
+    /// evenly (`StreamRate.startsAgain`: the limit from 80 to 60 on a display made at 120). A switch under way is waited for.
     private func restartDesktopAtVirtualDesktopRate(_ hz: Int) async {
         for _ in 0..<100 where switching { try? await Task.sleep(for: .milliseconds(50)) }
         guard active == .desktop, !placeholderStreams, !shuttingDown, !switching else { return }
@@ -7973,8 +7973,10 @@ package final class StreamCoordinator {
         let rate = streamRate(for: .desktop)
         let uneven = StreamRate.startsAgain(rate: rate, from: streamDisplayHz, to: desktopHz(onDisplay: desktopStreamDisplay))
         guard rate != fps || uneven else {
-            // A stream that went down first (the Frame Rate limit) read the display at its old rate as it started.
-            streamDisplayHz = desktopHz(onDisplay: desktopStreamDisplay)
+            // A stream that went down first (the Frame Rate limit) read the display at its old rate as it started: its capture's line said that one.
+            let now = desktopHz(onDisplay: desktopStreamDisplay)
+            if let line = StreamRate.runsOnLine(rate: rate, from: streamDisplayHz, to: now) { print(line) }
+            streamDisplayHz = now
             return
         }
         print("Desktop: the Virtual Desktop is at \(hz) Hz now; restarting at \(rate) fps (was \(fps)" + (rate == fps ? ", unevenly" : "") + ").")
@@ -9182,7 +9184,7 @@ package final class StreamCoordinator {
         if let stream = state.stream, let asks = clientFPS[id], encoder?.leavesFrames == true {
             state.stream?.fps = DevicePace.sent(asks: asks, stream: stream.fps, layers: true)
         }
-        state.frameRates = SettingsChoices.maxFPS     // 30 (#489) and 90 too: a device offers them only to a Mac that says so
+        state.frameRates = SettingsChoices.maxFPS     // 30 (#489) and 80 too: a device offers them only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
         state.cameInOn = s.devices.first { $0.id == id }?.route.map(Self.cameIn)

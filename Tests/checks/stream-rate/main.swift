@@ -181,6 +181,12 @@ do {
 check([(90, 120.0, 90.0), (60, 90, 60), (60, 120, 60), (60, 120, 90), (120, 90, 120), (60, 60, 120)].allSatisfy { !R.startsAgain(rate: $0.0, from: $0.1, to: $0.2) }
       && !R.startsAgain(rate: 60, from: nil, to: 120) && !R.startsAgain(rate: 60, from: 90, to: nil), "a stream already at its rate runs on as the display comes to it, or was even before")
 check(R.startsAgain(rate: 60, from: 90, to: 120) && R.startsAgain(rate: 30, from: 100, to: 90), "one that was uneven starts again where the display's refreshes can be counted now: 60, from 90 Hz to 120")
+// Its line, printed as it began, named the display's old rate (Noah's Mac, 2026-12-27: "asked every 10.1 ms of a 120 Hz display", at 90 Hz 45 ms later).
+check(R.runsOnLine(rate: 90, from: 120, to: 90) == "Desktop: the Virtual Desktop is at 90 Hz now (was 120 Hz as its capture began); it runs on at 90 fps, asked every 10.1 ms.",
+      "one that runs on says the display's rate now: \(R.runsOnLine(rate: 90, from: 120, to: 90) ?? "nothing")")
+check(R.runsOnLine(rate: 60, from: 90, to: 60) == "Desktop: the Virtual Desktop is at 60 Hz now (was 90 Hz as its capture began); it runs on at 60 fps, asked every 15.7 ms.", "and for 60 begun on 90 Hz")
+check(R.runsOnLine(rate: 90, from: 90, to: 90) == nil && R.runsOnLine(rate: 60, from: 59.94, to: 60) == nil && R.runsOnLine(rate: 90, from: nil, to: 90) == nil
+      && R.runsOnLine(rate: 90, from: 120, to: nil) == nil && R.runsOnLine(rate: 90, from: 120, to: 0) == nil, "nothing where the rate is the same or not known")
 do {
     // Low Power Mode at 90: the stream starts at 60 while the display is at 90 still, which is at 60 a moment later: every refresh, with no second start.
     let got = delivered(interval: R.captureInterval(rate: 60, displayHz: 90, sills: true), displayHz: 60, late: R.late)

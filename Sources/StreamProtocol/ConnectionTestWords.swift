@@ -19,7 +19,7 @@ public extension ConnectionTest {
         public var onDevice: Bool
         /// "iOS" or "iPadOS".
         public var system: String
-        /// The Frame Rates the Mac takes, so that none is advised which its rows do not have (HostSettingsState.frameRates).
+        /// The Frame Rates the device's row has, so that no other is advised (SettingsChoices.even).
         public var frameRates = SettingsChoices.maxFPSBefore080
 
         /// On the device: `kind` is "iPhone" or "iPad".

@@ -845,7 +845,7 @@ struct HostSettingsPanel: View {
     private var figuresRest: some View { testRows(.figuresRest) }
     private func testRows(_ group: ConnectionTestRows.Group) -> some View {
         ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac,
-                           frameRates: SettingsChoices.frameRates(offered: client.settings.host?.frameRates), openFigures: openFigures)
+                           frameRates: client.frameRates, openFigures: openFigures)
     }
 
     /// Back to the first screen from a page: "‹ Settings", ⌘[, the swipe in from the leading edge, VoiceOver's escape.
@@ -931,7 +931,7 @@ struct HostSettingsPanel: View {
             // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
             if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
                 Callout(text: HDRWords.noticeTitle(rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
-                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, about: about, rates: SettingsChoices.frameRates(offered: state.frameRates), captureScale: state.settings.captureScale,
+                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, about: about, rates: client.frameRates, captureScale: state.settings.captureScale,
                                                                                                       paired: state.takesVirtualDesktop),
                                                 leading: true) { client.changeSettings($0.change) })
             }
@@ -1651,8 +1651,8 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// A Mac-held value such as 75 selects no segment, as on the Mac. 30 and 90 only on a Mac that takes them (#489:
-    /// HostSettingsState.frameRates); an older one would refuse them.
+    /// A Mac-held value such as 75 selects no segment, as on the Mac. 30 and 80 only on a Mac that takes them (#489:
+    /// HostSettingsState.frameRates), an older one would refuse them; and 80 only where this screen has one, 120 where it shows it (SettingsChoices.even).
     ///
     /// The rate is this device's own since 2026-12-27 (StreamFrameRate.picked): the Mac's own Frame Rate goes up for it, never down.
     private func ratePicker(_ shown: StreamSettings) -> some View {
@@ -1661,14 +1661,15 @@ struct HostSettingsPanel: View {
             ownFrameRate = pick.own
             if let raises = pick.raises { client.changeSettings(HostSettingsChange(maxFPS: raises)) } else { client.noteAction() }
         })) {
-            ForEach(SettingsChoices.frameRates(offered: client.settings.host?.frameRates), id: \.self) { Text("\($0) fps").tag($0) }
+            ForEach(client.frameRates, id: \.self) { Text("\($0) fps").tag($0) }
         }
         .pickerStyle(.segmented)
     }
 
     /// What the row shows (`ownFrameRate` read here, so that it is drawn again as it changes).
     private func rateShown(_ shown: StreamSettings) -> Int {
-        StreamFrameRate.shown(own: ownFrameRate > 0 ? client.ownFrameRate : nil, limit: shown.maxFPS)
+        _ = ownFrameRate
+        return StreamFrameRate.shown(own: client.ownFrameRate, limit: shown.maxFPS, screen: StreamClient.screenFacts()?.hz)
     }
 
     /// Quality's menu. The row shows the quality's name alone ("Extreme"; "12 Mbps" for a bitrate set by hand on

@@ -168,6 +168,7 @@ final class StatsSampler: ObservableObject {
         f.shown = s?.pace?.shown
         f.screenRate = s?.pace?.screen
         f.screenAsked = s?.pace?.asked
+        f.screenRaised = s?.pace?.raised == true
         f.toShown = s?.pace?.toShown
         f.decode = s?.pace?.decode
         f.even = s?.pace?.even
@@ -182,10 +183,10 @@ final class StatsSampler: ObservableObject {
             f.pixelHeight = Int(client.videoSize.height)
             f.codec = HDRWords.codec(client.hdrPicture)     // the only codec the display view decodes, and its light
             if client.hdrPicture.isOn, let room = HDRScreen.room(of: client.displayView.window?.windowScene?.screen) {
-                f.room = HDRWords.room(now: room.now, most: room.most)
+                f.room = HDRWords.room(now: room.now, most: room.most, device: deviceKind)
                 #if DEBUG
                 // -SillHDRLog: what the frames hold, beside what the screen gives, for one screenshot.
-                if HDRTest.logs { f.room = HDRWords.room(now: room.now, most: room.most) + " · picture " + (client.displayView.light.map(HDRPicture.words) ?? "not measured yet") }
+                if HDRTest.logs { f.room = HDRWords.room(now: room.now, most: room.most, device: deviceKind) + " · picture " + (client.displayView.light.map(HDRPicture.words) ?? "not measured yet") }
                 #endif
             }
         }
@@ -227,6 +228,7 @@ final class StatsSampler: ObservableObject {
                 f.macAgeMs = mac.figures.ageMs
                 f.macAgeMaxMs = mac.figures.ageMaxMs
                 f.captured = mac.figures.captured
+                f.macDisplay = mac.figures.displayHz.flatMap { $0 > 0 ? $0 : nil }
                 f.encoded = mac.figures.encoded
                 f.skipped = mac.figures.skipped
                 f.sent = mac.figures.sent
@@ -294,7 +296,7 @@ final class StatsSampler: ObservableObject {
         mocked = true
         var f = StatsForNerds.Figures()
         f.arriving = 116; f.shown = 115; f.pixelWidth = 1958; f.pixelHeight = 1188; f.codec = "HEVC"; f.scale = 1
-        f.macRate = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
+        f.macRate = 120; f.macDisplay = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
         f.screenRate = 120; f.screenAsked = 120; f.overtakenMinute = 14; f.repeatedMinute = 21
         f.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 64); f.lead = 16.7
         f.sent = 116; f.linkDropped = 1; f.link = MacStats.ethernet; f.linkMbps = 1000
@@ -318,7 +320,7 @@ final class StatsSampler: ObservableObject {
             f.olderMac = true
             f.macModel = nil; f.macOS = nil; f.encoder = nil; f.encodeMs = nil; f.encodeMaxMs = nil
             f.macAgeMs = nil; f.macAgeMaxMs = nil
-            f.captured = nil; f.encoded = nil; f.skipped = nil
+            f.captured = nil; f.encoded = nil; f.skipped = nil; f.macDisplay = nil
             f.sent = nil; f.linkDropped = nil; f.link = nil; f.linkMbps = nil
         }
         f.deviceKind = deviceKind; f.deviceModel = "\(UIDevice.current.model) (iPhone18,9)"; f.system = UIDevice.current.systemVersion

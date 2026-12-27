@@ -745,7 +745,7 @@ enum MockCatalog {
             sessionPaired: true)
         // `-SillFrameRate <fps>`: the Mac's Frame Rate is that one, for photos of the row.
         if let fps = UserDefaults.standard.string(forKey: "SillFrameRate").flatMap(Int.init) { state.settings.maxFPS = fps }
-        // A Mac from 0.7.1 on takes 30 fps (#489), and 90 (2026-12-24); `nodirect` and `nosound` are older Macs, which say nothing.
+        // A Mac from 0.7.1 on takes 30 fps (#489), and 80 (2026-12-27); `nodirect` and `nosound` are older Macs, which say nothing.
         state.frameRates = c == .nodirect || c == .nosound ? nil : SettingsChoices.maxFPS
         // Fill the Picture (issue #518), on as a Mac has it; none from an older Mac (`nodirect`, `nosound`).
         state.settings.fillPicture = true

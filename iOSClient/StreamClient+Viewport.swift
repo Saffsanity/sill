@@ -115,7 +115,14 @@ extension StreamClient {
     /// This device's own Frame Rate, on the Mac it is connected to (StreamFrameRate.own); nil follows the Mac's.
     var ownFrameRate: Int? {
         StreamFrameRate.own(UserDefaults.standard.object(forKey: StreamFrameRate.ownKey) as? Int,
-                            offered: settings.host.map { SettingsChoices.frameRates(offered: $0.frameRates) })
+                            offered: settings.host == nil ? nil : frameRates, limit: settings.host?.settings.maxFPS)
+    }
+
+    /// What this device's Frame Rate row has: what the Mac takes and this screen shows evenly.
+    var frameRates: [Int] {
+        let screen = Self.screenFacts(displayView.window?.windowScene?.screen)
+        return SettingsChoices.even(SettingsChoices.frameRates(offered: settings.host?.frameRates), screen: screen?.hz,
+                                    phone: UIDevice.current.userInterfaceIdiom == .phone)
     }
 
     /// This device's High Frame Rate Away switch, for what reads it outside a view.
