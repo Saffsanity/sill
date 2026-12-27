@@ -614,19 +614,23 @@ final class WindowCatalog {
         let desktops = spaces?.desktops(after: lastDesktops) ?? lastDesktops
         let covered = spaces?.covered(last: desktops) ?? []
         // Its toolbar's window is no tile (issue #456).
-        let strips = CatalogWindows.look(onScreen: shown, all: [], spaces: spaces, displays: displays, covered: [], streaming: nil).strips
+        let there = CatalogWindows.look(onScreen: shown, all: [], spaces: spaces, displays: displays, covered: [], streaming: nil)
+        let strips = there.strips
         var visible = zip(content.windows, shown).filter { $1.listable && !strips.contains($1.id) }.map(\.0)
         let currentTabs = visible.map(Self.tab)
         let onScreen = Set(currentTabs.map(\.id))
         // One minimized is still its own window, none another took the place of.
         let marked = spaces?.minimized ?? []
         let seenSwaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).union(marked).subtracting(shownIDs))
-        // What takes the place of a window in full screen is macOS's own window for its slide until it stays (FullScreenExit).
+        // What takes the place of a window in full screen is macOS's own window for its slide until it stays, or is seen to be
+        // the app's own in full screen (FullScreenExit).
         // Kept once this look is applied, below: a newer one may land during the awaits.
         let now = ProcessInfo.processInfo.systemUptime
         let wasFullScreen = Set(fullScreen.keys)
         var exit = fullScreenExit
-        let swaps = exit.sift(seenSwaps, fullScreen: wasFullScreen, onScreen: onScreen, titled: Set(shown.filter { !$0.untitled }.map(\.id)), now: now)
+        let titled = Set(shown.filter { !$0.untitled }.map(\.id))
+        let swaps = exit.sift(seenSwaps, fullScreen: wasFullScreen, onScreen: onScreen, titled: titled,
+                              tabs: FullScreenExit.tabs(titled: titled, filling: Set(there.fullScreen.keys), spaces: spaces), now: now)
         // The staged window, if the on-screen list dropped it without another tab of its window taking its
         // place, in this look or one the coordinator has not followed yet (#366): one extra
         // SCShareableContent call per poll, and only then. Fetched before the sequence check so its await
@@ -700,9 +704,11 @@ final class WindowCatalog {
         visible.removeAll { hidden.contains($0.windowID) }
         let watched = activeWindowID
         let leaver = watched.flatMap { id in every.first { $0.windowID == id } ?? windows.first { $0.windowID == id } }
+        // Hidden (Command-H): asked of macOS only for one off every screen that was in full screen, or is on its way out.
+        let hiddenApp = asksForLeaving && leaver?.owningApplication.map { NSRunningApplication(processIdentifier: $0.processID)?.isHidden == true } ?? false
         let (keeps, said) = exit.follow(watched: watched, listed: watched.map { id in marked.contains(id) || visible.contains { $0.windowID == id } } ?? false,
                                         wasFullScreen: watched.map(wasFullScreen.contains) ?? false,
-                                        exists: watched.map { PointerWatch.windowState(of: $0) != nil } ?? false,
+                                        exists: watched.map { PointerWatch.windowState(of: $0) != nil } ?? false, hidden: hiddenApp,
                                         followed: watched.map { swaps[$0] != nil } ?? false, now: now)
         if keeps, let leaver {
             visible.append(leaver)
