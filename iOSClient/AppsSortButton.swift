@@ -91,7 +91,7 @@ extension StreamClient {
     func storeFavorites(_ next: [String: [String]]) {
         guard next != favoriteApps else { return }
         favoriteApps = next
-        UserDefaults.standard.set(next, forKey: FavoriteApps.key)
+        SavedLists.favorites.store(next, from: self)
         rememberForQuickOpen()
         publishQuickOpenShelf()
     }
