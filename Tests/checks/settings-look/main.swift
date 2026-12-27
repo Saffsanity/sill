@@ -438,7 +438,7 @@ check("under Settings nothing is published that only the screen under it shows",
       && client.contains("if !self.underSettings || self.windows != list.windows { self.windows = list.windows }")
       && client.contains("if !self.underSettings || self.active != list.active { self.active = list.active }"))
 check("and the windows' pictures that came meanwhile are shown once it has gone", client.contains("if !came.isEmpty { thumbnails.merge(came) { $1 } }")
-      && streamScreen.contains(".modifier(SettingsCovers(client: client, open: settingsOpen))")
+      && streamScreen.contains(".modifier(SettingsCovers(client: client, open: settingsOpen, quickOpened: quickOpenShown))")
       && pager.contains("{ if opening == left { client.underSettings = false } }")
       && pager.contains(".onDisappear { client.underSettings = false }") && pager.contains("static let gone = 2.0"))
 let scroller = part(panel, "    private func part<Content: View>(", to: "    // MARK: Header and foot (pinned)")
