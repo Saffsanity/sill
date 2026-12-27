@@ -45,12 +45,14 @@ enum CameraCorner {
 
     /// Where the choice is kept across launches (UserDefaults).
     static let key = "SillCameraCorner"
-    /// The choice until one is made (Noah, 2026-12-26: "it should default to Mac battery"; Dots before), on the iPhone Duo and
-    /// on an iPhone with a Dynamic Island alike.
+    /// The iPhone Duo's choice until one is made (Noah, 2026-12-26: "it should default to Mac battery"; Dots before).
     static let defaultStyle: Style = .macBattery
-    /// What shows while the choice is not offered: the Mac Battery, with a Mac that has none or does not say. Not round a Dynamic
-    /// Island while nobody chose (`shown(raw:battery:island:)`).
+    /// What shows while the choice is not offered: the Mac Battery, with a Mac that has none or does not say.
     static let fallback: Style = .dots
+
+    /// What shows while nobody chose: round an iPhone's Dynamic Island nothing, whatever the Mac (Noah, 2026-12-27: "if they don't
+    /// set something up in the setup, then it should just default to none, but that's their choice"); on the Duo the Mac Battery.
+    static func start(island: Bool) -> Style { island ? .none : defaultStyle }
 
     /// The kept choice: the default for nothing kept or a value this build does not know.
     static func stored(_ raw: String?) -> Style {
@@ -78,13 +80,10 @@ enum CameraCorner {
     }
 
     /// What shows for what UserDefaults holds (`raw`; nil: nobody ever chose, for only a tap on a tile and a swipe write it).
-    /// `island`: round an iPhone's Dynamic Island, not on the Duo's cover. Nobody having chosen, and the Mac without a battery or
-    /// silent about it, nothing is drawn there: Dots would move for as long as a Mac streams, in a band that is unlit otherwise
-    /// (docs/steps/2026-12-26-island-default.md, with what each style draws). This only reads: a choice is never written over, and
-    /// Mac Battery shows as soon as a Mac says it has one.
+    /// `island`: round an iPhone's Dynamic Island, not on the Duo's cover. This only reads: a choice is never written over
+    /// (docs/steps/2026-12-26-island-default.md).
     static func shown(raw: String?, battery: MacBattery?, island: Bool) -> Style {
-        if island, raw == nil, !batteryShown(battery) { return .none }
-        return shown(stored(raw), battery: battery)
+        shown(raw == nil ? start(island: island) : stored(raw), battery: battery)
     }
 
     /// The style after a swipe of `by` (+1 the next, -1 the one before) from what shows, wrapping round. None stays
@@ -772,10 +771,10 @@ enum CameraCorner {
         /// The Settings panel's row, on the iPhone Duo and on an iPhone with a Dynamic Island.
         static let rowTitle = "Around the Camera"
         /// Under it: where it shows and how to change it there; and the Mac Battery, or why it is not in the menu.
-        /// `island`: an iPhone with a Dynamic Island, not the Duo.
-        static func footnote(mac: String, batteryOffered: Bool, island: Bool = false) -> String {
-            let first = island
-                ? "Sill draws around the Dynamic Island. With the iPhone sideways, swipe left or right above or below it to change it."
+        /// `island`: an iPhone with a Dynamic Island, not the Duo; `drawn`: a style shows there. With None nothing is there to swipe.
+        static func footnote(mac: String, batteryOffered: Bool, island: Bool = false, drawn: Bool = true) -> String {
+            let first = island && !drawn ? "Pick a style and Sill draws it around the Dynamic Island."
+                : island ? "Sill draws around the Dynamic Island. With the iPhone sideways, swipe left or right above or below it to change it."
                 : "On the cover, closed, Sill draws around the camera. Swipe sideways there to change it."
             return batteryOffered ? first + " Mac Battery shows \(mac)’s charge."
                                   : first + " Mac Battery is for a Mac with a battery that runs the latest Sill."

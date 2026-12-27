@@ -112,7 +112,8 @@ panel = files.get("HostSettingsPanel.swift", "")
 rule("@AppStorage(CameraCorner.key) private var storedRaw: String?\n" in corner and "@AppStorage(CameraCorner.key) private var cameraCornerRaw: String?\n" in panel
      and "CameraCorner.shown(raw: storedRaw, battery: battery, island: posture.hinge == .unknown)" in corner
      and "CameraCorner.shown(raw: stored, battery: battery, island: island)" in corner
-     and "CameraCornerPicker(battery: client.macBattery, island: duoEnvironment.hinge == .unknown, stored: $cameraCornerRaw)" in panel,
+     and "CameraCornerPicker(battery: client.macBattery, island: duoEnvironment.hinge == .unknown, stored: $cameraCornerRaw)" in panel
+     and "drawn: CameraCorner.shown(raw: cameraCornerRaw, battery: client.macBattery, island: duoEnvironment.hinge == .unknown) != .none)" in panel,
      "the style round the camera knows a choice from none", "CameraCornerView.swift, HostSettingsPanel.swift: CameraCorner.shown(raw:battery:island:) on an optional")
 written = found(r"\bstoredRaw = |\bstored = style|\bcameraCornerRaw = |forKey: CameraCorner\.key")
 rule({n: len(l) for n, l in written.items()} == {"CameraCornerView.swift": 2} and "        storedRaw = now.rawValue\n        flashTask?.cancel()" in corner

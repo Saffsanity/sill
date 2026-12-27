@@ -1,20 +1,24 @@
-**Around a Dynamic Island nothing until somebody chooses, with a Mac that has no battery (2026-12-26, branch `island-default`, stacked on
-`camera-island`, PR #719's; draft #749, waits for Noah's yes).** Three reviews of #719 found the same: the start there is Mac Battery, and with
-a Mac mini, an iMac or a Mac Studio that cannot show, so Dots does, which moves for as long as a Mac streams, in a band that is unlit
-today. Noah's rule (2026-12-23): the full work only while something needs it. So None there until its cost on a real iPhone is known.
+**Around a Dynamic Island nothing until somebody chooses (2026-12-26 and 12-27, branch `island-default`, stacked on `camera-island`, PR #719's;
+draft #749).** Noah, 2026-12-27: "The ring around the camera on dynamic island phones, if they don't set something up in the setup, then it
+should just default to none, but that's their choice." It replaces his 2026-12-26 start there, Mac Battery. The first form of this
+branch (280d970) had None only with a Mac that has no battery, where Dots stood in and moved for as long as the Mac streamed.
 
-- **The rule** (`CameraCorner.shown(raw:battery:island:)`): round an island, nothing kept under `SillCameraCorner`, and no battery from the Mac:
-  None. A Mac with a battery: Mac Battery, as decided. The Duo's cover and every choice: as they were.
+- **The rule** (`CameraCorner.start(island:)`, read by `shown(raw:battery:island:)`): nothing kept under `SillCameraCorner`: round an island
+  None, whatever the Mac, with a battery, without one, or silent about it. The Duo's cover: Mac Battery (Noah, 2026-12-26), Dots with a Mac
+  that has none, as it was. Every choice: as it was, None too.
 - **"Never chose"** is no value at all under that key. The views read it as an optional now; before, the start stood in for a missing
   value, so a chosen Mac Battery and no choice looked the same. Two places write it, a swipe on the style and a tap on a tile in
-  Settings, and what shows is never written back: so the rule cannot replace a choice. A value this build does not know (from a
-  later one) counts as a choice and reads as the start, as before. `Tests/checks/full-rate/rules.py` holds the views to it.
-- **A Mac that does not say** (Sill for Mac from before 2026-12-20, and the moment before the first window list) is taken as one without a
-  battery. The request named only a Mac that reports none; Dots would move just as long with the others.
-- **Mac Battery chosen by hand, then a Mac without a battery:** Dots, as on the Duo. The request left choices alone. Noah's to say.
-- **The first-time setup (draft #727) meets this:** its camera page starts on Mac Battery and keeps it when the page is confirmed, which is a
-  choice. A new user who goes past it has chosen, and a Mac mini shows Dots. Either Dots there becomes None too, or the setup keeps
-  only a tile that was tapped. Not changed here.
+  Settings (the setup's page is a third, draft #727), and what shows is never written back: so the rule cannot replace a choice. A value
+  this build does not know (from a later one) counts as a choice and reads as Mac Battery, as before. `Tests/checks/full-rate/rules.py`
+  holds the views to it.
+- **After an update:** a tester of #719's builds who never touched the style had Mac Battery (or Dots) round the island. Now nothing.
+  Somebody who swiped or tapped keeps what they picked.
+- **The words under the tiles.** With None nothing is there to swipe, so they no longer say to: "Pick a style and Sill draws it around the
+  Dynamic Island.", then the Mac Battery's sentence as before. The other version: "Nothing shows around the Dynamic Island until you pick a
+  style." With a style there the words are as they were. The Duo's are unchanged, with None chosen too.
+- **Mac Battery chosen by hand, then a Mac without a battery:** Dots, as on the Duo. A choice is left alone.
+- **The first-time setup (draft #727)** started its camera page on Mac Battery and kept it when the page was confirmed. Mended where the two
+  meet, on its branch `first-run-island`, which holds this one.
 
 **What each moving style draws**, counted on 2026-12-26 from the app's own layers (CornerLayersView, cut from CameraCornerView.swift), drawn
 off screen on a Mac by Core Animation's own renderer (CARenderer) 30 times a second for 10 s at the screen's 3 pixels a point, an
@@ -35,8 +39,7 @@ of 120 a second differs too. In the simulator iOS was asked for the same numbers
 30 a second`; Dots 8 and 17, Ripples 6 and Sun Rays 40 upright), and the app's own processor time was 0.3 to 0.4% of a core with every
 style, None too. **Not known:** power. The screen kept awake for those frames may cost more than drawing them, and only an iPhone says it.
 
-**Verified.** `camera-corner` 2,672 checks and the 20 of its 226 mutants this touches; `full-rate`'s 40 rules on the app's text and their 49 mutants;
-`harness-photos`, `repo-rules`; the app's Debug build. Photos of 91d3a47ef, all looked at: eight on the iPhone 17 simulator (nothing
-round the island with no battery or an older Mac, the ring with one, None marked in Settings, Dots for a chosen Mac Battery), three on the
-Duo beside #719 (two the same to the pixel, the third Dots at another moment). **Not verified:** every pure check (GitHub's run), a Release build, a
-real iPhone, power.
+**Verified** (2026-12-27). `camera-corner` 2,677 checks and `full-rate`'s 40 rules on the app's text, `settings-menus`, `harness-photos`, `repo-rules`; the
+changed app files type-check, Debug and Release. The counts above are of 12-26; the drawing has not changed. **Not verified:** the mutants
+these lines touch and the photos of the new rule (queued for a quiet Mac), every pure check (GitHub's run), a Release build, a real
+iPhone, power.

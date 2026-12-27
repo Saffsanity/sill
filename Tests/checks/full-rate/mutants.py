@@ -28,6 +28,7 @@ RULES = [
     ("an island drawn as the Duo", "CameraCornerView.swift", "let style = CameraCorner.shown(raw: storedRaw, battery: battery, island: posture.hinge == .unknown)",
      "let style = CameraCorner.shown(raw: storedRaw, battery: battery, island: false)"),
     ("Settings' tiles as on the Duo", "HostSettingsPanel.swift", "island: duoEnvironment.hinge == .unknown, stored:", "island: false, stored:"),
+    ("Settings' words without what shows", "HostSettingsPanel.swift", "drawn: CameraCorner.shown(raw: cameraCornerRaw, battery: client.macBattery, island: duoEnvironment.hinge == .unknown) != .none)", "drawn: true)"),
     ("what shows written as a choice", "CameraCornerView.swift", "        .ignoresSafeArea()\n        #if DEBUG\n", "        .ignoresSafeArea()\n        .onAppear { storedRaw = CameraCorner.stored(storedRaw).rawValue }\n        #if DEBUG\n"),
     ("Settings writing it as it opens", "HostSettingsPanel.swift", "            Rows { CameraCornerPicker(", "            let _ = UserDefaults.standard.set(CameraCorner.defaultStyle.rawValue, forKey: CameraCorner.key)\n            Rows { CameraCornerPicker("),
     ("the wave at iOS's 60", "MicrophoneMeterView.swift", "                slide.preferredFrameRateRange = ScreenPace.range()\n", ""),

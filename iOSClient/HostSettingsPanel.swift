@@ -1461,7 +1461,8 @@ struct HostSettingsPanel: View {
                 .accessibilityAddTraits(.isHeader)
             Rows { CameraCornerPicker(battery: client.macBattery, island: duoEnvironment.hinge == .unknown, stored: $cameraCornerRaw) }
             Footnote(text: CameraCorner.Copy.footnote(mac: mac, batteryOffered: offered.contains(.macBattery),
-                                                      island: duoEnvironment.hinge == .unknown))
+                                                      island: duoEnvironment.hinge == .unknown,
+                                                      drawn: CameraCorner.shown(raw: cameraCornerRaw, battery: client.macBattery, island: duoEnvironment.hinge == .unknown) != .none))
         }
     }
 
