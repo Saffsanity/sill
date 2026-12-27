@@ -35,3 +35,8 @@ of 120 a second differs too. In the simulator iOS was asked for the same numbers
 30 a second`; Dots 8 and 17, Ripples 6 and Sun Rays 40 upright), and the app's own processor time was 0.3 to 0.4% of a core with every
 style, None too. **Not known:** power. The screen kept awake for those frames may cost more than drawing them, and only an iPhone says it.
 
+**Verified.** `camera-corner` 2,672 checks and the 20 of its 226 mutants this touches; `full-rate`'s 40 rules on the app's text and their 49 mutants;
+`harness-photos`, `repo-rules`; the app's Debug build. Photos of 91d3a47ef, all looked at: eight on the iPhone 17 simulator (nothing
+round the island with no battery or an older Mac, the ring with one, None marked in Settings, Dots for a chosen Mac Battery), three on the
+Duo beside #719 (two the same to the pixel, the third Dots at another moment). **Not verified:** every pure check (GitHub's run), a Release build, a
+real iPhone, power.
