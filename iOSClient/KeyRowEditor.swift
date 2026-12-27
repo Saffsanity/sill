@@ -637,7 +637,8 @@ struct KeyRowEditor: View {
         column(.infinity) {
             if offered.isEmpty { note(KeyRowCopy.allUsed).padding(.top, 14) }
             if group == .yours, KeyRowMac.shortcutsAreOff(mac.offered) { note(KeyRowCopy.shortcutsOff).padding(.top, 14) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 104 : 74), spacing: 6, alignment: .top)], spacing: 12) {
+            // All of them laid out at once, no lazy grid: one left a group's room empty after the page had grown shorter at its end.
+            KeyGrid(least: typeSize.isAccessibilitySize ? 104 : 74) {
                 ForEach(offered) { key in moreKey(key, layout, here) }
             }
             .padding(.top, 14)
@@ -1165,6 +1166,41 @@ private struct Drop: DropDelegate {
     func dropUpdated(info: DropInfo) -> DropProposal? { moved(info.location); return DropProposal(operation: .move) }
     func dropExited(info: DropInfo) { left() }
     func performDrop(info: DropInfo) -> Bool { dropped(info.location); return true }
+}
+
+/// More Keys: columns of one width, as many as fit, each line as tall as its tallest name.
+private struct KeyGrid: Layout {
+    let least: CGFloat
+    private static let across: CGFloat = 6, between: CGFloat = 12
+
+    private func columns(_ width: CGFloat) -> (count: Int, width: CGFloat) {
+        let n = max(1, Int((width + Self.across) / (least + Self.across)))
+        return (n, (width - CGFloat(n - 1) * Self.across) / CGFloat(n))
+    }
+
+    private func lines(_ width: CGFloat, _ subviews: Subviews) -> [CGFloat] {
+        let columns = columns(width), one = ProposedViewSize(width: columns.width, height: nil)
+        return stride(from: 0, to: subviews.count, by: columns.count).map { first in
+            subviews[first..<min(first + columns.count, subviews.count)].map { $0.sizeThatFits(one).height }.max() ?? 0
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.map { $0.isFinite ? $0 : least } ?? least, lines = lines(width, subviews)
+        return CGSize(width: width, height: lines.reduce(0, +) + CGFloat(max(0, lines.count - 1)) * Self.between)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let columns = columns(bounds.width), lines = lines(bounds.width, subviews)
+        var y = bounds.minY
+        for (i, height) in lines.enumerated() {
+            for j in 0..<columns.count where i * columns.count + j < subviews.count {
+                subviews[i * columns.count + j].place(at: CGPoint(x: bounds.minX + CGFloat(j) * (columns.width + Self.across), y: y),
+                                                      proposal: ProposedViewSize(width: columns.width, height: nil))
+            }
+            y += height + Self.between
+        }
+    }
 }
 
 /// Keys one after another, on as many lines as they take; from the trailing end where the pinned ones are there.
