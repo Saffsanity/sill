@@ -61,7 +61,7 @@ battery or dots or anything else they had selected already."
   test build with the new start showed Mac Battery and keeps it: it holds the first-time setup's key (`Sill.setup`, #724), which was in
   every test build with this branch since 2026-12-26's second. An iPhone's island had no style before, so nothing is kept for it.
 - **Two mutants the check had missed** ("island: any thickness", "island: a circle taken for one"): everything it refused was at the edge or out of
-  range by its gap as well. Now a line, a thick bar, a circle and a nearly square one stand exactly where an island is.
+  range by its gap as well. Now a thin bar, a thick one, a circle and a nearly square one stand exactly where an island is.
 - None until somebody chooses (draft #749, closed) was tried between and is out. Kept of it: the counts below, and two photo cases
   (`up-start-older`, `up-chosen-nobattery`).
 

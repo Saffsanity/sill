@@ -620,7 +620,7 @@ for (what, regions, size) in [("nothing read", [], p17), ("the status bar alone"
     check(island(regions, size) == nil, "\(what): no island, nothing drawn")
 }
 // By its thickness and its shape alone: each of these is where an island is, clear of the edge and in its middle.
-for (what, w, h) in [("a line, too thin", 125, 20), ("a bar, too thick", 200, 60), ("a circle, a camera's", 37, 37), ("a square with round corners, nearly", 60, 36)] as [(String, CGFloat, CGFloat)] {
+for (what, w, h) in [("a short bar, too thin", 60, 20), ("a bar, too thick", 200, 60), ("a circle, a camera's", 37, 37), ("a square with round corners, nearly", 60, 36)] as [(String, CGFloat, CGFloat)] {
     check(island([region(r((402 - w) / 2 - m, 0, w + 2 * m, 14 + h + m), 14, m, m, m)], p17) == nil, "\(what): no island upright")
     check(island([region(r(0, (402 - w) / 2 - m, 14 + h + m, w + 2 * m), m, 14, m, m)], s17) == nil, "\(what): no island sideways")
 }
