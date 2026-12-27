@@ -22,7 +22,7 @@ struct FilesShared: Equatable {
 // task that lets a transfer outlast Sill leaving the screen for a while, the device's auto-lock and the moves a
 // transfer holds. From the Mac (docs/files-plan.md §8.4): its hello says `files` 1, so the Mac may offer it files
 // (asked about while Ask Before Receiving Files is on) and answer its Get Files; DeviceFiles keeps them in Documents ›
-// From ‹Mac›, and the chip shows them with Show and Save to Photos (PhotoSaver), or saves photos and videos to Photos
+// From ‹Mac›, and the chip shows them with Preview, Open and Save to Photos (PhotoSaver), or saves photos and videos to Photos
 // by itself while Save Photos and Videos to Photos is on.
 //
 // Everything here is main thread.
@@ -220,7 +220,7 @@ extension StreamClient {
         }
     }
 
-    /// The end of a transfer from the Mac leaves the chip after its time; not under Show or Open, which start it again as
+    /// The end of a transfer from the Mac leaves the chip after its time; not under Preview or Open, which start it again as
     /// they close (`filesClosed`).
     private func endIncomingLater() {
         fileInExpiry?.cancel()
@@ -242,12 +242,12 @@ extension StreamClient {
         if s != fileIn { fileIn = s }
     }
 
-    /// The notice's Show: Quick Look on the first kept file still there, the others beside it.
-    func showReceived() {
+    /// The notice's Preview: Quick Look on the first kept file still there, the others beside it.
+    func previewReceived() {
         lookAtKept()
         guard let i = fileIn, let folder = i.folder,
-              let first = DeviceFilesCopy.receivedButtons(i, photosAnswered: photosResult != nil).show else { return }
-        filesAsk = .show(folder.appendingPathComponent(first), i.here.map { folder.appendingPathComponent($0) })
+              let first = DeviceFilesCopy.receivedButtons(i, photosAnswered: photosResult != nil).preview else { return }
+        filesAsk = .preview(folder.appendingPathComponent(first), i.here.map { folder.appendingPathComponent($0) })
         noteAction()
     }
 
@@ -260,7 +260,7 @@ extension StreamClient {
         noteAction()
     }
 
-    /// Show or Open closed: files may have been moved, renamed or deleted there, and the notice has its time again.
+    /// Preview or Open closed: files may have been moved, renamed or deleted there, and the notice has its time again.
     func filesClosed() {
         filesUp = false
         lookAtKept()

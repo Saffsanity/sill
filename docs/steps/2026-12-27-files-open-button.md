@@ -1,4 +1,4 @@
-**When files arrive on the iPhone or iPad, an Open button beside Show opens their folder (2026-12-27, branch `files-open-button` from main at 8ac07f8).**
+**When files arrive on the iPhone or iPad, an Open button beside Preview (first: Show) opens their folder (2026-12-27, branch `files-open-button` from main at 8ac07f8).**
 Noah, after receiving files on his iPhone: "the prompt should not just say show. There should be another button called open,
 which would open the file folder in files so that they can do whatever they need to from files instead of having to navigate
 there themselves."
@@ -23,3 +23,22 @@ there themselves."
 - **Not verified.** The mutants, the app's builds and the photos (`Scripts/harness-photos/files-open-*.cases`) wait for a quiet
   Mac. That the picker really starts at the folder (Apple: it "tries to"), and what its touch-and-hold menu offers there, is
   for the photo `open-folder` and for a hand on a device.
+
+**Preview, Open and the folder icon (2026-12-27, same branch, main at 4fb81d8 merged in).** Noah: "show should move to preview.
+And then you can use the word open. And if the word open doesn't fit, you can use a files icon or something along those lines."
+
+- **Words.** Show is Preview: on the notice and for VoiceOver. No other place had a button of that name for this (the Live
+  Activity's card, #725, has none).
+- **When Open is an icon** (`DeviceFilesCopy.receivedRows`, tried in order by `FileChip`): all buttons on one row with the word;
+  the same with the icon; Save to Photos on its own row, with the word; and with the icon. So the icon comes before anything
+  leaves the row. The icon is a folder drawn in `FileChip` (`FolderIcon`), as high as a line of text and growing with it.
+- **Measured** (`files` holds the table: 9 languages, the default and the largest text, six widths; Preview and Open in Apple's
+  own words, Save to Photos in languages-2's). Preview and Open alone always fit as words: at most 220 points, and a 320 point
+  screen gives 282. The icon shows only beside Save to Photos, in 14 of the 216 cases. In English that is one: a single
+  photo on a 320 point screen. On the Duo it is French with several photos, closed. German at the largest text has it at
+  402 and 440 points.
+- **French with several photos at 320 points** did not fit even alone on its row at the two larger text sizes (up to 323
+  points in 282) and would have been cut: on its own row Save to Photos may now take two lines.
+- **Text size.** The notice stops growing at xxLarge (17 pt), as before; nothing is shrunk (the smallest text is iOS's own, 12 pt).
+- **Translations.** This branch has no catalog. "Preview" and "Open" are not in languages-2 yet; the words measured are
+  Vorschau/Öffnen, Aperçu/Ouvrir, Previsualizar/Abrir, Pré-visualizar/Abrir, プレビュー/開く, 미리보기/열기, 预览/打开, 預覽/打開.

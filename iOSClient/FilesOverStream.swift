@@ -3,15 +3,15 @@ import UIKit
 import QuickLook
 import UniformTypeIdentifiers
 
-/// What the notice's buttons ask for once files from the Mac are kept (StreamClient.showReceived, openReceived).
+/// What the notice's buttons ask for once files from the Mac are kept (StreamClient.previewReceived, openReceived).
 enum FilesAsk: Equatable {
     /// Quick Look on the first file, with the others beside it.
-    case show(URL, [URL])
+    case preview(URL, [URL])
     /// The folder they went to, in Files' own browser.
     case folder(URL)
 }
 
-/// Show and Open over the stream. Behind the stream's screen and not in the chip, which goes after its seconds and would
+/// Preview and Open over the stream. Behind the stream's screen and not in the chip, which goes after its seconds and would
 /// take them with it.
 ///
 /// Open is the system's document picker started at the folder (`directoryURL`), which is the Files app's browser inside
@@ -45,7 +45,7 @@ struct FilesOverStream: View {
                 .ignoresSafeArea()
             }
             .onAppear {
-                // A session that ended under Show or Open: its notice is over.
+                // A session that ended under Preview or Open: its notice is over.
                 if client.filesUp { client.filesUp = false; client.fileIn = nil; client.photosResult = nil }
                 take(client.filesAsk)
             }
@@ -64,7 +64,7 @@ struct FilesOverStream: View {
         guard preview == nil, folder == nil else { return }
         client.filesUp = true
         switch ask {
-        case .show(let first, let all):
+        case .preview(let first, let all):
             previewed = all
             preview = first
         case .folder(let url):

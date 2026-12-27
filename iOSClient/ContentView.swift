@@ -388,7 +388,7 @@ struct ContentView: View {
 ///   lost|folder|ask` shows a transfer to the Mac in that state on the chip over the stream and on the
 ///   line under the Settings panel's Files rows (`ask`: a file shared into Sill, "Send ‹name› to ‹Mac›?");
 ///   `-SillFiles incoming|picking|receiving|received|received3|photosSaved|receiveStopped` a transfer from
-///   the Mac (its question, Get Files waiting, the percentage, the end with Show, Open and Save to Photos, Photos'
+///   the Mac (its question, Get Files waiting, the percentage, the end with Preview, Open and Save to Photos, Photos'
 ///   answer, a full device; `receivedmoved`: the file gone to Photos by the switch, no buttons; `receivedopen`: the
 ///   folder Open opens, over the stream, with three files made in it), the mock Mac then giving files (Get Files and the receiving switches show);
 ///   neither goes away by itself. `-SillSettingsScroll files` starts the panel at the Files rows.

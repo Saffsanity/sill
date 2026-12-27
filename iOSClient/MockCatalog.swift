@@ -352,7 +352,7 @@ enum MockCatalog {
             case "received": client.fileIn = inc(.done(one), one, written: 48_000_000)
             case "received3": client.fileIn = inc(.done(three), three, written: 48_000_000)
             case "photosSaved": client.fileIn = inc(.done(three), three, written: 48_000_000); client.photosResult = .saved(2)
-            // Its only file has gone to Photos by the switch: neither Show nor Open.
+            // Its only file has gone to Photos by the switch: neither Preview nor Open.
             case "receivedmoved":
                 client.fileIn = inc(.done(one), one, written: 48_000_000)
                 client.fileIn?.gone = Set(one)
