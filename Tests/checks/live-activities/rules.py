@@ -57,6 +57,13 @@ rule("SillLiveActivity()" in code("SillWidgets/SillWidgets.swift"), "the extensi
 rule(set(re.findall(r"^import (\w+)", "\n".join(list(shared.values()) + [own]), re.M)) <= {"ActivityKit", "AppIntents", "Foundation", "SwiftUI", "WidgetKit"}, "Apple's drawing and intents alone in it")
 rule(not re.search(r"SecItem|URLSession|NWConnection|UserDefaults|fileName|\bfiles\b", drawn + shared["LiveFace.swift"] + shared["SillActivity.swift"]), "no settings, network, Keychain or file on Sill's own card")
 rule(not re.search(r"TimelineView|withAnimation|\.animation\(|repeatForever|symbolEffect", drawn), "nothing on it moves but iOS's clock")
+# The cards' words: each literal with a word in it is a key (String(localized:)), or it is English in every language, whatever a catalog holds.
+card = shared["LiveFace.swift"][shared["LiveFace.swift"].index("    private var macWord"):shared["LiveFace.swift"].index("    func stops(")]
+policy = code("LiveActivityPolicy.swift")
+card += policy[policy.index("    static func words("):policy.index("    static let tellEvery")]
+names = r'\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)'
+bare = [t for key, t in re.findall(r'(localized: )?"([^"\n]*)"', re.sub(names, "", card)) if not key and re.search(r"[A-Za-z][a-z]", t)]
+rule(not bare and '? "your Mac"' not in card and card.count("String(localized:") == 23, "every word of the two cards can be translated")
 rule("Text(timerInterval:" in drawn and "isDynamicIslandLimitedInWidth" in own and "Button(intent: StopMicrophoneIntent())" in drawn, "the clock is iOS's, the narrow island has its own signs, and the button stops")
 rule("static let isDiscoverable = false" in shared["SillActivity.swift"] and "LiveActivityIntent" in shared["SillActivity.swift"], "the button is the card's alone")
 rule(re.search(r"func perform\(\) async throws -> some IntentResult \{\s+LiveActivityDoor\.stopMicrophone\?\(\)\s+return \.result\(\)\s+\}", shared["SillActivity.swift"])
