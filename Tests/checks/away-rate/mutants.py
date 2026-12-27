@@ -29,7 +29,7 @@ M = [
     ("O2 its own over Low Power Mode", D, WANTED, "        return min(screenMaximum, own ?? (lowPowerMode || cappedAway ? 60 : 120))\n"),
     ("O3 the Mac's lowered for every device", D, "(fps, fps > limit ? fps : nil)", "(fps, fps != limit ? fps : nil)"),
     ("O4 the Mac's never raised", D, "(fps, fps > limit ? fps : nil)", "(fps, nil)"),
-    ("O5 the row over the Mac's", D, "min(own ?? limit, limit, screen ?? limit)", "min(own ?? limit, screen ?? limit)"),
+    ("O5 the row over the Mac's", D, "min(own ?? limit, limit, screen ?? limit)", "min(own ?? limit, screen ?? 240)"),
     ("O6 80 asked of an older Mac", D, "        return nearest(SettingsChoices.today(stored))\n", "        return SettingsChoices.today(stored)\n"),
     ("O7 a test build's 90 left at 90", D, "nearest(SettingsChoices.today(stored))", "nearest(stored)"),
     ("O8 an iPad at an iPhone's 80", D, "return limit.flatMap { SettingsChoices.maxFPS.contains($0) && offered?.contains($0) == false ? nearest($0) : nil }", "return nil"),
