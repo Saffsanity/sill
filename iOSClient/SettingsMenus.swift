@@ -134,8 +134,9 @@ enum SettingsMenus {
         /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Hide Aa When It Can’t
         /// Be Used (AaButton; Noah, 2026-12-23), every device's.
         case appIcon, cameraCorner, hingeDown, hideAa
-        // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
-        case tour, thanks
+        // About and Help: Take the Tour and What's New, the Tip Jar (TipJar, while the App Store sells tips here), then
+        // Sponsors and Contributors.
+        case tour, tips, thanks
         // Connection Test's own pages (`Deep`).
         case testTop, testParts, testMore, figuresFirst, figuresRest
 
@@ -185,7 +186,7 @@ enum SettingsMenus {
         case .recording: return [.recording]
         case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
         case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa]
-        case .about: return [.tour, .thanks]
+        case .about: return [.tour, .tips, .thanks]
         }
     }
 
@@ -243,6 +244,8 @@ enum SettingsMenus {
         var appIcon = false
         /// An iPhone Duo (Around the Camera, Hinge Down When Sideways).
         var duo = false
+        /// The Tip Jar (TipStore.offered): its switch is on and the App Store returned a tip.
+        var tips = false
 
         init() {}
     }
@@ -279,6 +282,7 @@ enum SettingsMenus {
         case .unlock: return h.unlock
         case .appIcon: return h.appIcon
         case .cameraCorner, .hingeDown: return h.duo
+        case .tips: return h.tips
         }
     }
 
@@ -408,6 +412,7 @@ enum SettingsMenus {
         case .about:
             add("the tour")
             add("What’s New")
+            add("the Tip Jar", h.tips)
             add("Sponsors and Contributors")
         }
         return items
@@ -457,6 +462,7 @@ enum SettingsMenus {
         case "files": return .sendFiles
         case "getfiles": return .getFiles
         case "sync": return .syncFolder
+        case "tips": return .tips
         case "thanks": return .thanks
         case "name": return .name
         case "gamepad": return .gameController
@@ -478,7 +484,7 @@ enum SettingsMenus {
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys",
-                             "camera", "cameracorner", "hinge", "aa", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
+                             "camera", "cameracorner", "hinge", "aa", "appicon", "recording", "pencil", "files", "getfiles", "sync", "tips", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
                              "stats"]
 

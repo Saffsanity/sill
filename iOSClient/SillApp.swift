@@ -13,6 +13,8 @@ struct SillApp: App {
         // files from a Mac that never came whole (SillDocuments.incoming).
         DeviceFiles.cleanOutbox()
         DeviceFiles.cleanIncoming()
+        // Tips that come through later (approved by a parent, renewed): nothing while the Tip Jar is off (TipJar.isOn).
+        TipStore.shared.listen()
     }
 
     var body: some Scene {
