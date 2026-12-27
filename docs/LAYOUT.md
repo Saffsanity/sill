@@ -2681,8 +2681,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from the folders by `Tests/checks/mutant-checks.py`, which stops the run on a list that is empty
   or leaves one out. A draft pull request is checked only when asked (marked ready, by hand, or the
   label `run-checks`): `draft.yml`, seconds of a Linux machine, puts a waiting commit status on its commits
-  until then and starts `ci.yml` for the label; it runs with main's token, so it fetches nothing of the
-  pull request's (`repo-rules` holds all of it). `release.yml`: a
+  until then and starts `ci.yml` for the label, but not for a fork's (GitHub lets those only read); its token
+  may write, so it fetches nothing of the pull request's (`repo-rules` holds all of it). `release.yml`: a
   pushed tag `v*`, or by hand with one; verify only (the tag, the checks,
   `make-app.sh` signed ad hoc, zipped, and `make-dmg.sh`'s image of it, ad hoc
   too, as two artifacts) unless the repository

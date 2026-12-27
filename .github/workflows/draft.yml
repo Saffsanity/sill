@@ -7,14 +7,19 @@
 # only: after the next push, ask again (take the label off and put it back). GitHub's "Re-run" on a skipped
 # run does not ask: it runs again as a draft. docs/release-checklist.md, "A draft is checked only when asked".
 #
-# pull_request_target, so that a pull request from a fork gets its status too: this file is then always
-# main's, with a token that may write. That is safe only while it never fetches or runs anything of the
-# pull request's: no checkout, no action, and GitHub's values reach the script as environment variables
-# alone. Tests/checks/repo-rules holds that. It takes a few seconds of a Linux machine, never a Mac.
+# pull_request, never pull_request_target: GitHub refuses to start that one in a public repository unless a
+# setting allows it (since 2026-12-02; this file asked for it until 2026-12-27 and never ran).
+# With pull_request a pull request from a FORK gets a token that only reads, so both jobs skip it: no status,
+# and the label does nothing there. Nor does GitHub start this file while a pull request conflicts with its base.
+#
+# On a branch of this repository the token may write what each job names, so nothing of the pull request's is
+# fetched or run: no checkout, no action, and GitHub's values reach the script as environment variables
+# alone. Tests/checks/repo-rules holds that. (This file itself is the pull request's, merged with its base:
+# whoever can change it there can push to this repository already.) Seconds of a Linux machine, never a Mac.
 name: Draft pull requests
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, labeled, ready_for_review]
     # As in ci.yml: what starts no check there needs no word here.
     paths-ignore: ['**.md', 'docs/**', 'site/**', 'design/screenshots/**', 'LICENSE']
@@ -40,7 +45,8 @@ jobs:
   not-checked:
     name: Say that this draft is not checked
     if: >-
-      github.event.pull_request.draft
+      github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.draft
       && contains(fromJSON('["opened", "synchronize", "reopened"]'), github.event.action)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -59,27 +65,23 @@ jobs:
   asked:
     name: Ask for the check
     if: >-
-      github.event.action == 'ready_for_review'
-      || (github.event.action == 'labeled' && github.event.label.name == 'run-checks'
-          && github.event.pull_request.draft)
+      github.event.pull_request.head.repo.full_name == github.repository
+      && (github.event.action == 'ready_for_review'
+          || (github.event.action == 'labeled' && github.event.label.name == 'run-checks'
+              && github.event.pull_request.draft))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: write
       statuses: write
     steps:
-      # Marked ready, ci.yml starts by itself. For the label it is started here, by hand as it were: that
-      # needs the branch in this repository. (On a pull request that is not a draft the label does nothing.)
+      # Marked ready, ci.yml starts by itself. For the label it is started here, by hand as it were: the one
+      # event GitHub lets this token start a run with. (On one that is not a draft the label does nothing.)
       - name: Start ci.yml on the branch (the label only)
         if: github.event.action == 'labeled'
         env:
-          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          if [ "$HEAD_REPO" != "$REPO" ]; then
-            echo "::error::The branch is in a fork, where the label cannot start the check: mark the pull request ready for review."
-            exit 1
-          fi
           gh api --silent "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="refs/heads/$BRANCH"
 
       - name: The commit status, no longer waiting

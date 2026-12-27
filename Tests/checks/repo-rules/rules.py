@@ -90,8 +90,9 @@ for name in sorted(untracked_names):
 rule(not real, "mutant-checks.py's guard passes on that list", "; ".join(real))
 
 # 4b. A draft pull request is checked only when asked (2026-12-26, branch `ci-on-request`), shows that it was not
-#     checked, and everything else is checked as before. draft.yml's token may write, on pull requests from forks
-#     too, so it fetches and runs nothing of theirs.
+#     checked, and everything else is checked as before. draft.yml's token may write on a branch of this
+#     repository, so it fetches and runs nothing of the pull request's; on a fork's it may not, so its jobs
+#     skip those. No workflow asks for pull_request_target, which GitHub does not start here (2026-12-27).
 def job(text, name):
     """One job of a workflow, its comment lines left out, each run of spaces one space."""
     m = re.search(rf"^  {name}:\n((?:(?:    .*)?\n)+)", re.sub(r"^ *#.*\n", "", text, flags=re.M), re.M)
@@ -106,13 +107,14 @@ rule("    types: [opened, synchronize, reopened, ready_for_review]\n" in ci
 ignored = re.findall(r"^    paths-ignore: (.*)$", ci + draft, re.M)
 rule(len(ignored) == 3 and len(set(ignored)) == 1, "ci.yml and draft.yml leave out the same files", str(ignored))
 waits, asked, by_hand = job(draft, "not-checked"), job(draft, "asked"), job(ci, "asked")
+ours = "github.event.pull_request.head.repo.full_name == github.repository"
 status = lambda text, state: f'-f state={state} -f context="Check asked for"' in text
 rule("types: [opened, synchronize, reopened, labeled, ready_for_review]" in draft
-     and "github.event.pull_request.draft && contains(fromJSON('[\"opened\", \"synchronize\", \"reopened\"]'), github.event.action)" in waits
+     and f"if: >- {ours} && github.event.pull_request.draft && contains(fromJSON('[\"opened\", \"synchronize\", \"reopened\"]'), github.event.action) runs-on:" in waits
      and status(waits, "pending") and "NOT CHECKED" in waits and not status(waits, "success"),
      "a push to a draft leaves a status that waits, never a green tick alone", "draft.yml's not-checked job")
-rule("github.event.action == 'ready_for_review' || (github.event.action == 'labeled' && github.event.label.name == "
-     "'run-checks' && github.event.pull_request.draft)" in asked and "actions/workflows/ci.yml/dispatches" in asked
+rule(f"if: >- {ours} && (github.event.action == 'ready_for_review' || (github.event.action == 'labeled' && "
+     "github.event.label.name == 'run-checks' && github.event.pull_request.draft)) runs-on:" in asked and "actions/workflows/ci.yml/dispatches" in asked
      and status(asked, "success") and status(by_hand, "success")
      and "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'" in by_hand,
      "asking (ready, the label run-checks, by hand) ends that wait", "the asked jobs of draft.yml and ci.yml")
@@ -122,6 +124,11 @@ rule(code.count("run: ") == len(runs) > 0 and not any("${{" in body for _, body 
      and not re.search(r"\buses:|secrets|\bgit |gh pr checkout|contents:", code) and "\npermissions: {}\n" in code,
      "draft.yml fetches and runs nothing of a pull request's (its token may write)",
      "no `uses:`, no checkout, no `${{ }}` inside a script, no permission but its jobs'")
+flows = sorted(glob.glob(os.path.join(root, ".github/workflows/*.y*ml")))
+target = [os.path.basename(p) for p in flows if "pull_request_target" in re.sub(r"#.*", "", read(p))]
+rule("\non:\n  pull_request:\n" in code and flows and not target,
+     "draft.yml starts at a pull_request, and no workflow at a pull_request_target (GitHub starts none here)",
+     ", ".join(target) or "draft.yml's `on:`")
 
 # 5. The notes: CLAUDE.md keeps the pointer and no step entries; docs/steps holds them, well named.
 claude = read(os.path.join(root, "CLAUDE.md"))
