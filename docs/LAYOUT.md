@@ -2641,8 +2641,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   picker's URLs as sources, `PhotosPickerSheet`, PHPicker's originals copied
   into the outbox; A18B/F18B) and `FileChip` (the chip over the stream, in
   the clipboard chip's corner, which waits while it shows, and a transfer from
-  the Mac: its question, Get Files waiting, the end with Show and Save to
-  Photos, and what the Sill Folder's sync did, SyncNotices; A18C/F18C). Files from the Mac (docs/files-plan.md §8.4): the hello
+  the Mac: its question, Get Files waiting, the end with Preview, Open and
+  Save to Photos, and what the Sill Folder's sync did, SyncNotices; A18C/F18C), and `FilesOverStream` (Preview's Quick Look and
+  Open's folder, the system's document picker started at From ‹Mac›, over the stream and outliving the chip;
+  AF0E/FF0E). Files from the Mac (docs/files-plan.md §8.4): the hello
   says `files` 1; `DeviceFiles`' incoming side (asked about, or taken at once
   for this device's own pick; parts written as they come and acknowledged)
   and `DeviceInbox` (in DeviceFiles.swift: staging, the checks, 0644,

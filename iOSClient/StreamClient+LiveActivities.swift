@@ -100,7 +100,7 @@ extension StreamClient {
     func holdFileInResult(_ serial: Int) {
         fileInExpiry?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.appInBackground, self.fileIn?.serial == serial, self.fileIn?.isOver == true else { return }
+            guard let self, !self.appInBackground, !self.filesUp, self.fileIn?.serial == serial, self.fileIn?.isOver == true else { return }
             self.fileIn = nil
             self.photosResult = nil
         }

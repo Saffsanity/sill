@@ -299,7 +299,8 @@ enum MockCatalog {
     /// file shared into Sill asking to be sent; `incoming|picking|receiving|received|received3|photosSaved|
     /// receiveStopped` a transfer from the Mac (the Mac then gives files: Get Files and the receiving switches
     /// show; `pickingpicture`: the Mac's Open panel in the picture; `pickcancelled`, `picktime`: closed with nothing chosen,
-    /// or after its 3 minutes). Neither goes away by itself here. The Sill Folder's below.
+    /// or after its 3 minutes; `receivedmoved`: its file gone to Photos by the switch; `receivedopen`: Open's folder over the
+    /// stream, with three files made in this simulator's From ‹Mac›). Neither goes away by itself here. The Sill Folder's below.
     private static func seedFiles(_ client: StreamClient) {
         let defaults = UserDefaults.standard
         seedSync(client)
@@ -331,9 +332,9 @@ enum MockCatalog {
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("Quarterly report.pdf")
             client.filesShared = FilesShared(sources: [DeviceFiles.Source(url: url, name: "Quarterly report.pdf", scoped: true)], at: 0)
         // From the Mac (docs/files-plan.md §8.4): its question, Get Files waiting, receiving, received, saved to
-        // Photos, stopped. Nothing is written: the folder is named only, for Show and Save to Photos.
+        // Photos, stopped. Nothing is written but for `receivedopen`: the folder is named only.
         case "incoming", "picking", "pickingpicture", "pickcancelled", "picktime", "receiving", "received", "received3", "photosSaved",
-             "receiveStopped":
+             "receivedmoved", "receivedopen", "receiveStopped":
             let folder = FileManager.default.temporaryDirectory.appendingPathComponent(DeviceFilesCopy.folderName(mac: client.macName))
             func inc(_ phase: IncomingFiles.Phase, _ names: [String], written: UInt64 = 0) -> IncomingFiles {
                 IncomingFiles(serial: 1, phase: phase, names: names, total: 48_000_000, written: written, since: 0, asked: false, folder: folder)
@@ -351,11 +352,24 @@ enum MockCatalog {
             case "received": client.fileIn = inc(.done(one), one, written: 48_000_000)
             case "received3": client.fileIn = inc(.done(three), three, written: 48_000_000)
             case "photosSaved": client.fileIn = inc(.done(three), three, written: 48_000_000); client.photosResult = .saved(2)
+            // Its only file has gone to Photos by the switch: neither Preview nor Open.
+            case "receivedmoved":
+                client.fileIn = inc(.done(one), one, written: 48_000_000)
+                client.fileIn?.gone = Set(one)
+                client.photosResult = .saved(1)
+            // Open's folder open over the stream, with files really in it (this simulator's own Documents).
+            case "receivedopen":
+                let real = SillDocuments.fromMac(client.macName), text = ["Notes.txt", "Plan.txt", "Shopping list.txt"]
+                try? FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+                for name in text { try? Data("\(name)\n".utf8).write(to: real.appendingPathComponent(name)) }
+                client.fileIn = inc(.done(text), text, written: 48_000_000)
+                client.fileIn?.folder = real
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { client.openReceived() }
             default: client.fileIn = inc(.stopped(reason: FileReason.noRoom.rawValue, message: nil, byPeer: false, name: one[0]), one)
             }
         default:
             print("-SillFiles \(state): not a state (preparing, offering, sending, finishing, saved, saved3, cancelled, refused, lost, folder, ask, "
-                  + "incoming, picking, pickingpicture, pickcancelled, picktime, receiving, received, received3, photosSaved, receiveStopped)")
+                  + "incoming, picking, pickingpicture, pickcancelled, picktime, receiving, received, received3, photosSaved, receivedmoved, receivedopen, receiveStopped)")
         }
     }
 
