@@ -2180,13 +2180,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   panel's `rowKeys` group has the switches), `KeyRowLayout` (a key row of one's own, Noah 2026-12-27, for each of a device's screens: its
   keys in order, each Regular, Wide or Extra Wide, the pinned ones and their side; how it falls on a row of any width, `fit`: keys of
   45 by 45 points, never closer than 4, never stretched, the pinned under half the row; every change of it; where a preset starts,
-  `start`; where a drop lands, `KeyRowAim`; the editor's hint, `KeyRowHint`; the mockup's rule and numbers; pbxproj A12271/F12271),
+  `start`; where a drop lands, `KeyRowAim`; the editor's hint, `KeyRowHint`; the mockup's rule and numbers; pbxproj A1227010/F1227010),
   `KeyRowKeys` (every key a row can have, `KeyRowKey`: its face, its sentence, what a tap sends, what it needs, `Need`, where
   `mac` is a key only Sill for Mac can do, hidden until a Mac says so; Switch App's hold, `AppSwitchHold`; the eleven presets,
-  `KeyRowPreset`; pbxproj A12272/F12272), `KeyRowStore` (what this device keeps, `Sill.keyRow.phone` and `Sill.keyRow.halves`, nothing until
-  something is changed, with Undo; pbxproj A12273/F12273), `KeyRowCopy` (the editor's words; pbxproj A12274/F12274), all pure,
-  `Tests/checks/key-row-layout`; `KeyRowOwn` (KeyRow draws such a row: `ownRow`, `KeyRowFace`; pbxproj A12275/F12275), `KeyRowEditor` (Settings ›
-  Bar and Keys › Key Row: presets, the pages, iOS's own drag, a key's choices, More Keys, the hint; pbxproj A12276/F12276), `KeyRowCopyText` (Copy Text: the picture held still, a box drawn on it, the words in it read by Vision on the device and copied; pbxproj A12277/F12277), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
+  `KeyRowPreset`; pbxproj A1227020/F1227020), `KeyRowStore` (what this device keeps, `Sill.keyRow.phone` and `Sill.keyRow.halves`, nothing until
+  something is changed, with Undo; pbxproj A1227030/F1227030), `KeyRowCopy` (the editor's words; pbxproj A1227040/F1227040), all pure,
+  `Tests/checks/key-row-layout`; `KeyRowOwn` (KeyRow draws such a row: `ownRow`, `KeyRowFace`; pbxproj A1227050/F1227050), `KeyRowEditor` (Settings ›
+  Bar and Keys › Key Row: presets, the pages, iOS's own drag, a key's choices, More Keys, the hint; pbxproj A1227060/F1227060), `KeyRowCopyText` (Copy Text: the picture held still, a box drawn on it, the words in it read by Vision on the device and copied; pbxproj A1227070/F1227070), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
   Mac's note, what a tap does in each, its look and words, the line on the other devices when Send Audio goes off, `tellsOff`; Sound Key,
   `Sill.soundKey`, on unless turned off; pure, `Tests/checks/sound-key`; pbxproj AD27/FD27; ShareKeys reads and taps it, KeyRow's
   `soundCap` draws it with its menu, `SoundOffLine` in StreamScreen.swift the line), `VersionLabel` (this app's version and build as its bundle says

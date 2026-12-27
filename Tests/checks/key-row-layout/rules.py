@@ -1,5 +1,5 @@
 """The places the app hangs on a key row of one's own, read from the source. usage: rules.py ROOT (exit 1: one fails)"""
-import os, sys
+import os, re, sys
 
 FILES = ["KeyRowLayout", "KeyRowKeys", "KeyRowStore", "KeyRowCopy", "KeyRowOwn", "KeyRowEditor", "KeyRowCopyText"]
 
@@ -30,6 +30,8 @@ def failures(read):
     rule("a tap on a key ends the hint for good, by a finger or VoiceOver", "chosen = id\n        tapped = true" in editor and editor.count("choose(entry.id)") == 2)
     rule("the hint runs with the editor alone, and VoiceOver hears it", ".task(id: tapped) { await showHint() }" in editor and "Announcement(KeyRowCopy.hint)" in editor)
     rule("Reset does not bring the hint back", editor.count(" tapped = true") == 1 and "tappedKey" not in store)
+    ids = {f: re.findall(r"(\w{24}) /\* " + f + r"\.swift(?: in Sources)? \*/ = ", project) for f in FILES}
+    rule("each file's two entries in the project are its own", all(len(i) == 2 for i in ids.values()) and len({x for i in ids.values() for x in i}) == 2 * len(FILES))
     rule("the project builds every file", all(project.count(f"{f}.swift") == 6 for f in FILES))
     return out
 
@@ -38,5 +40,5 @@ if __name__ == "__main__":
     root = sys.argv[1]
     bad = failures(lambda p: open(os.path.join(root, p)).read())
     for b in bad: print("FAIL (source):", b)
-    print(f"key-row-layout: the source's 17 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
+    print(f"key-row-layout: the source's 18 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
     sys.exit(1 if bad else 0)
