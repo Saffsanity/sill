@@ -196,12 +196,9 @@ enum FramePace {
             let last = times.filter { $0 > now - 1 && $0 <= now }
             guard last.count > Self.few, let first = last.first, let end = last.last, end > first else { return 0 }
             let rate = Double(last.count - 1) / (end - first)
-            // As many as a film has may come in clumps of three and more, of which its step would lose some: the typical time apart says so.
-            let apart = zip(last, last.dropFirst()).map { $1 - $0 }.sorted()[(last.count - 1) / 2]
-            return steps.first { s in
-                let hz = Double(s)
-                return s >= FramePace.slowest && s < most && rate >= hz * 0.95 && rate <= hz * 1.02 && apart >= 0.6 / hz
-            } ?? most
+            // For a whole second at every look (`hold`), which frames that come in clumps or now fast, now slow never are: their first and last in the
+            // window are now nearer, now further.
+            return steps.first { $0 >= FramePace.slowest && $0 < most && rate >= Double($0) * 0.95 && rate <= Double($0) * 1.02 } ?? most
         }
 
         /// Whether the clock ticks for the picture or the hand: at rest it need not.

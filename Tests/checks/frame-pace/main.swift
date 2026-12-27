@@ -137,7 +137,7 @@ for rate in 21...120 {
     check((p.at(19.9)?.preferred ?? 0) >= Int(Double(rate) * 0.98), "\(rate) a second: \(p.said)")
 }
 // A film that loses a frame now and then stays at its step.
-let lossy = film(30, on: 120, to: 60, late: 0.004).enumerated().filter { $0.offset % 41 != 40 }.map(\.element)
+let lossy = film(30, on: 120, to: 60, late: 0.004).enumerated().filter { $0.offset % 25 != 24 }.map(\.element)
 check(hz(play(lossy, stream: 120, until: 60)) == [120, 30], "a frame lost now and then is no reason: \(play(lossy, stream: 120, until: 60).said)")
 // As many pictures a second as a film has, but in clumps, or fast and slow in turn: no film.
 let clumped = (0..<40).flatMap { n in (0..<15).map { Double(n) * 0.5 + Double($0) / 80 } }
