@@ -1327,6 +1327,38 @@ only release.yml's publish job, in the environment `release` (Secrets and variab
 fourth, `.github/workflows/nightly.yml`, builds both apps from main every night it moved: Nightlies,
 above.
 
+### A draft is checked only when asked
+
+Since 2026-12-26 a push to a pull request that is a **draft** starts no check: ninety drafts pushed to all
+day had put GitHub's Macs twelve hours behind. A pull request that is not a draft, `main`, the nightly and
+releases are checked as before. To ask for a draft's check, any one of:
+
+- [ ] **Mark it ready for review**, when it is done. (An agent never does: that is Noah's.)
+- [ ] **By hand, the way for an agent:** `gh workflow run ci.yml --repo Saffsanity/sill --ref <branch>`, or
+      Actions › CI › Run workflow with the branch chosen. It checks the branch as it is, not merged with
+      main, and works while the pull request has a conflict. Merge main into the branch first: a branch
+      without this change is checked, but its "Check asked for" goes on waiting.
+- [ ] **The label `run-checks`** on the pull request. The first time, type the name in the Labels menu and
+      create it there. Not for a draft from a fork: mark that one ready.
+
+Ask once the work is finished, and not just before marking it ready, which checks it again. Each ask is for
+the newest commit: after another push, ask again (the label: take it off, put it back). GitHub's "Re-run" of
+a skipped run does not ask.
+
+**What GitHub shows.** A run is still listed for each push, its jobs skipped: that takes no Mac. GitHub
+counts a skipped job as a success ("[A job that is skipped will report its status as
+"Success"](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)"),
+so `.github/workflows/draft.yml` puts a commit status beside it, "Check asked for", which waits: "NOT
+CHECKED: a draft…". The commit then counts as pending, never as passed, until the check is asked for; from
+then on "Build and check" has the result. `gh pr checks` calls it pending too, so `--watch` on a draft
+nobody asked for never ends. A draft that changes documents alone shows nothing, as before. A draft stacked
+on a branch without this change is still checked at every push until main is merged into that branch, and
+its status waits all the same.
+
+**A merge does not wait for the check**, before this change or after: main's ruleset (read on 2026-12-26)
+asks for a pull request, with no approval and no required check. A draft cannot be merged; one just marked
+ready can be, before its check has ended. Look for "Build and check" itself.
+
 ### Why the download link did not work before 2026-09-26
 
 - There was no release until v0.3.0, published on 2026-09-26. The site's button links
@@ -1596,11 +1628,12 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
 - One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
-  136; 100 minutes on 2026-12-24, 85 of them the pure checks, before the app bundle's build): about $0.60 once the included minutes are gone,
+  136; 107 minutes on 2026-12-26, 83 of them the 197 pure checks, before those compiled in one pass): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
   runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
   use a week's share; making the repository public ends the question. A verify-only release
-  takes about the same (the disk image adds well under a minute). A signed release also waits for
+  takes about the same (the disk image adds well under a minute). (Since 2026-12-26 a push to a draft
+  is no such run: "A draft is checked only when asked", above.) A signed release also waits for
   Apple's notary service twice (the zip, then the disk image), usually 15 to 30 minutes in all.
   The mutants (CI started by hand with "mutants" ticked) run a job for each check with mutants,
   read from the folders (32 checks on 2026-09-27, 66 on 2026-11-12), each job allowed 120 minutes
