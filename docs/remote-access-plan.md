@@ -1667,8 +1667,15 @@ to add an address."
 | VPN off here or on the Mac | "Tailscale looks off on this ‹iPad› or on Mac mini. Turn it on for both, then tap Mac mini." ("Your VPN" when the address has no service name; both ends, as the device can't tell which is off: #309) |
 | name not found | ".ts.net" names: "This ‹iPad› can’t look up mac-mini.tail1234.ts.net. Is Tailscale on, here and on Mac mini?"; others: "This ‹iPad› can’t look up home.example.net." |
 | not Sill | "Something answered at 203.0.113.9, but it isn’t Sill. Your home’s internet address may have changed." |
-| didn't answer | "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac." (the VPN named by any address the dial had, a remembered one too, §7.2; without one, "Mac mini didn’t answer. It may be asleep.") For a raw internet IP: "Mac mini didn’t answer at 203.0.113.9. If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac." |
+| didn't answer | "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac." (the VPN named by any address the dial had, a remembered one too, §7.2; without one, "Mac mini didn’t answer. It may be asleep.") For a raw internet IP: "Mac mini didn’t answer at 203.0.113.9. If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac." For an IPv6 address that was the dial's only way in from the internet (2026-12-25, issue #511: the Mac's router did not say its internet address and no Address name is set, so the port forward's address was never dialed): "Mac mini didn’t answer at 2a0a:ef40:1::7. Most routers let nothing in to an address like this. In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once. If your provider shares that address among homes, use a VPN instead." (`RemoteCopy.onlyIPv6`; the device cannot tell a router that did not say from one whose address the provider shares, so the words serve both). On the Mac the Address name row then reads "Address name", not "(optional)", and asks for that address (`AddressNameEdit.needed`). |
 | Local Network | "To reach 192.168.1.20, allow Local Network for Sill in Settings." |
+| no address (2026-12-21: nothing was dialed; a Mac paired at home whose Remote Access has been off since gives the device none) | "This ‹iPad› has no address for Mac mini away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home." |
+
+Under the silent ones (refused, VPN off, name not found, not Sill, didn't answer, Local Network) a line says which way
+the connection went, with Copy for the whole dial's report (`DialReport`, issue #525, 2026-12-21): "Sill tried
+100.101.102.103 over cellular, not through your VPN.", "Sill tried 100.101.102.103 through your VPN.", "Sill tried 203.0.113.9
+over cellular.", "This ‹iPad› had no network.", "Cellular data is off for Sill in this ‹iPad›’s Settings." None under the
+Mac's own word: it answered, so the way was right.
 
 #### 7.9 The address parser (`Sources/StreamProtocol/AddressParser.swift`, pure; Foundation and `inet_pton`)
 
@@ -1769,7 +1776,7 @@ to add an address."
   - `addcodeerror`: "That code didn’t work…";
   - `pairing`: "Pairing with Mac mini…";
   - `remotedial`: "Connecting to Mac mini remotely…";
-  - `remotefail`, with `-SillRemoteFailure vpnoff|timeout|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff`;
+  - `remotefail`, with `-SillRemoteFailure vpnoff|timeout|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff`;
   - `camera`: the camera refused;
   - `externalpair`: the link confirmation.
 - **`-SillSettingsCase`** gains:
