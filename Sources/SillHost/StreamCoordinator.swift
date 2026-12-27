@@ -9186,7 +9186,7 @@ package final class StreamCoordinator {
         if let stream = state.stream, let asks = clientFPS[id], encoder?.leavesFrames == true {
             state.stream?.fps = DevicePace.sent(asks: asks, stream: stream.fps, layers: true)
         }
-        state.frameRates = SettingsChoices.maxFPS     // 30 (#489) and 80 too: a device offers them only to a Mac that says so
+        state.frameRates = SettingsChoices.maxFPS     // 30 (#489), 40 and 80 too: a device offers them only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }
         state.cameInOn = s.devices.first { $0.id == id }?.route.map(Self.cameIn)

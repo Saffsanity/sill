@@ -260,7 +260,8 @@ package enum VirtualDesktopSize {
     /// asked 60 (Low Power Mode) it goes to 60, not to 120 with every second frame sent; at 60 for an iPad mini it stays there beside an iPhone that
     /// asks 60 too. At 120 and asked 60 or 30 it stays at 120, evenly, as since 2026-12-23.
     static func rate(screens: [Int?], asked: Int?, limit: Int, has: Int? = nil) -> Int {
-        let limit = max(24, limit), most = evenRate(limit, upTo: fastest(screens)), sent = min(limit, max(24, asked ?? limit))
+        // A limit under 60 holds what is sent alone: 30 for an iPad mini under a limit of 40 is every second refresh of its 60, never a display at 40.
+        let limit = max(24, limit), sent = min(limit, max(24, asked ?? limit)), most = evenRate(limit < 60 ? sent : limit, upTo: fastest(screens))
         guard let has, has < most, has >= sent else { return evenRate(sent, upTo: most) }
         return evenRate(sent, upTo: has)
     }
@@ -272,7 +273,7 @@ package enum VirtualDesktopSize {
     }
 
     /// The highest refresh rate, `most` at most, that a stream of `stream` frames a second divides, so that its frames are a
-    /// whole number of refreshes apart: 120 for 24, 30, 40, 60 and 120; 80 for 80; 100 for 50 and 100; 75 for 75; `most` for a faster one.
+    /// whole number of refreshes apart: 120 for 24, 30, 40, 60 and 120, so a device at 40 alone has every third refresh of 120; 80 for 80; 100 for 50 and 100; 75 for 75; `most` for a faster one.
     static func evenRate(_ stream: Int, upTo most: Int) -> Int {
         stream >= most ? most : most / max(1, stream) * max(1, stream)
     }

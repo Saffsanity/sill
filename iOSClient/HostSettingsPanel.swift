@@ -1636,11 +1636,11 @@ struct HostSettingsPanel: View {
             }
             RowDivider()
             AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
-                // As wide as its words where that fits; on a screen too narrow for four of them, as wide as the row. The
-                // priority: beside the title it is offered all the room there is, not its share with the spacer.
+                // Every rate beside the title where that fits; on a screen too narrow for five of them a menu, so that the row stays
+                // one row. The priority: beside the title it is offered all the room there is, not its share with the spacer.
                 ViewThatFits(in: .horizontal) {
-                    ratePicker(shown).fixedSize()
-                    ratePicker(shown)
+                    ratePicker(shown).pickerStyle(.segmented).fixedSize()
+                    ratePicker(shown).pickerStyle(.menu).fixedSize()
                 }
                 .layoutPriority(1)
             }
@@ -1663,7 +1663,6 @@ struct HostSettingsPanel: View {
         })) {
             ForEach(client.frameRates, id: \.self) { Text("\($0) fps").tag($0) }
         }
-        .pickerStyle(.segmented)
     }
 
     /// What the row shows (`ownFrameRate` read here, so that it is drawn again as it changes).

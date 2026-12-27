@@ -298,8 +298,6 @@ private final class CornerLayersView: UIView {
     /// The animations that run, each with its layer, to ask for another rate in their place (`paced`).
     private var running: [(layer: CALayer, key: String, animation: CAAnimation)] = []
     private var pace = CameraCorner.Pace.rest
-    /// The rate its animations ask for now.
-    private var paces: Float?
     /// When the layers were built: every animation counts from it, so one put in another's place stands where that stood.
     private var epoch = 0.0
     private var slowing: DispatchWorkItem?
@@ -335,11 +333,8 @@ private final class CornerLayersView: UIView {
 
     /// The same animations at another rate, each where it was.
     private func paced(_ now: CameraCorner.Pace) {
-        let hz = Self.range(now).preferred
-        // At the full rate still, but the screen at another: 80 for the picture after a finger's 120. Left at 120 it would hold it there.
-        guard now != pace || hz != paces else { return }
+        guard now != pace else { return }
         pace = now
-        paces = hz
         for i in running.indices {
             guard let next = running[i].animation.copy() as? CAAnimation else { continue }
             next.preferredFrameRateRange = Self.range(now)
@@ -370,7 +365,6 @@ private final class CornerLayersView: UIView {
         running = []
         epoch = root.convertTime(CACurrentMediaTime(), from: nil)
         pace = CameraCorner.pace(fast: ScreenPace.fast, since: CameraCorner.paceHolds)
-        paces = Self.range(pace).preferred
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         root.sublayers?.forEach { $0.removeFromSuperlayer() }

@@ -2251,16 +2251,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ContentView` (connect screen with rows ending in
   `FullRate` (since 2026-12-23, docs/full-rate-plan.md: every animation and move of Sill's at the screen's full rate; one a window,
   `runsAtFullRate()`: the display link that asks, SwiftUI's own clock kept fast while something is animated, the watch of the fingers and what they scroll;
-  `ScreenPace`, whether the screen runs fast now and at what; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, and `ClockWatch`, when SwiftUI's clock is started again; pure; A6B5/F6B5),
+  `ScreenPace`, whether the screen runs fast now; pbxproj A6B4/F6B4), `FullRatePolicy` (when it is asked, and `ClockWatch`, when SwiftUI's clock is started again; pure; A6B5/F6B5),
   `FullRateAnimation` (SwiftUI's curves and `withAnimation` declared under their own names, each watched; `Settling`, Settings' motion; `FastClock`, what has SwiftUI run at 120; `Moves`; A6B6/F6B6),
   `MoveCount` (DEBUG, the frames a second of each move, at the screen's foot; A6B7/F6B7), all in `Tests/checks/full-rate`,
   `FramePace` (how the picture's frames meet the screen, docs/frame-pace-plan.md: what Sill asks the screen for and for how
-  long, `ask` for the stream, `full` for a touch, `Follow`, the screen after the pictures that arrive; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
+  long, `ask` and `moves`; the steps a flick coasts in; a pointer move's turn, `MovePace`; one second's count of what became of its frames, `Counts` and
   `Second`; why the Mac streams at fewer than the screen shows, `reason`; pure, `Tests/checks/frame-pace`; pbxproj
   A1000001000000120120A001/F001), `FrameCushion` (docs/frame-pacing-plan.md: `Grid`, the screen's refreshes; `Evenness`, those
   that repeated a frame and which of them the Mac skipped; Even Motion: `Cushion`, a refresh of its own for each frame, one held
   at most, `Lead`, how long before it a frame must have come, from this device's decoding time, and `EvenMotion`, the switch and its
-  words; what times the decoding for iOS's layer is `DecodeTimer`, beside `MetalStreamRenderer`; pure, the same check; A004/F004), `FrameClock` (the display link beside the picture on the main run loop: the ask (`FramePace.Follow`)
+  words; what times the decoding for iOS's layer is `DecodeTimer`, beside `MetalStreamRenderer`; pure, the same check; A004/F004), `FrameClock` (the display link beside the picture on the main run loop: the ask for the stream's rate (`FramePace.ask`, `Hand`)
   while frames or touches come, the ticks and the counts, one per `HEVCDisplayView`, found by window for a coast's steps;
   A002/F002), `FrameTest` (DEBUG, `-SillFrameTest`: what this device's own screen shows of 120 frames a second, no Mac and
   no network in it; A003/F003),

@@ -24,7 +24,7 @@ One, in three small parts, and nothing written where an animation is used:
    the screen goes along in the layout at 1,000 pt a second, for which SwiftUI asks its own display link for 120, and everything
    animated beside it is moved on at each of those ticks. "Why 58", below.
 
-It adds to the stream's ask and changes nothing of it (which since 2026-12-27 is the full rate too for a second after a touch): of two links the screen runs at the faster, so a 60 fps stream still rests
+It adds to the stream's ask and changes nothing of it: of two links the screen runs at the faster, so a 60 fps stream still rests
 at 60 while nothing of Sill's moves and no finger is down (the check plays a minute of it). Low Power Mode and heat stay iOS's; a
 60 Hz screen gets no link at all.
 

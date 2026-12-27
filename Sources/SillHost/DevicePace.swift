@@ -14,7 +14,7 @@ import Foundation
 ///   frame (VirtualDesktopSize.rate).
 /// - 60 of 120: every second frame, evenly.
 /// - 60 of 80: three frames of four: gaps of 12.5, 12.5 and 25 ms, uneven.
-/// - Less than half the stream's rate: half of it (30 beside 120 gets 60), for every other frame is one that later ones need.
+/// - Less than half the stream's rate: half of it (30 or 40 beside 120 gets 60); 40 beside 80 is every second frame, evenly, for every other frame is one that later ones need.
 /// A picture that changes less often than the device's rate loses nothing: a frame is left out by the time since the last ones, never by count.
 ///
 /// The last frame of a movement is never lost: one left out is kept, and goes out after all when nothing newer came in `wait`.

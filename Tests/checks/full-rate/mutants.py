@@ -37,7 +37,7 @@ RULES = [
     ("the pointer at the stream's rate", "HEVCDisplayView.swift", "        if place != cursorLayer.position { Moves.moved() }", "        "),
     ("a glide after a finger not followed", "FullRate.swift", "        if scrolled { Moves.moved() }\n", ""),
     ("the watch of the touches in others' way", "FullRate.swift", "func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }", "func canPrevent(_ other: UIGestureRecognizer) -> Bool { true }"),
-    ("only the stream's rate asked for", "FullRate.swift", "var ask = FramePace.full(screen: fastest)", "var ask = FramePace.ask(stream: 60, screen: fastest, phone: true)"),
+    ("only the stream's rate asked for", "FullRate.swift", "FramePace.ask(stream: fastest, screen: fastest)", "FramePace.ask(stream: 60, screen: fastest)"),
     ("the screen at 120 and SwiftUI still at 60", "FullRate.swift", "        #endif\n        keepFast(draws)\n", "        #endif\n"),
     ("SwiftUI fast only from a move's second frame", "FullRate.swift", "        keepFast(Moves.draws)\n", ""),
     ("SwiftUI's clock never at rest again", "FullRate.swift", "        keepFast(false)\n", ""),
@@ -55,11 +55,7 @@ RULES = [
     ("the bars keeping them into Full Screen", "StreamScreen.swift", ".move(edge: .leading).combined(with: .opacity)).lettingGo", ".move(edge: .leading).combined(with: .opacity))"),
     ("a chip that fades keeping them", "UnlockChip.swift", ".combined(with: .scale(scale: 0.96)).lettingGo)", ".combined(with: .scale(scale: 0.96)))"),
     ("letting go of nothing", "SettingsPager.swift", "TakesTouches(on: false), identity", "TakesTouches(on: true), identity"),
-    ("the style at rest beside a moving picture", "FrameClock.swift", "        ScreenPace.runs(self, at: ask.flatMap { $0.minimum >= FramePace.unasked ? $0 : nil })\n", ""),
-    ("a film's 24 for all that moves along", "FrameClock.swift", "ask.flatMap { $0.minimum >= FramePace.unasked ? $0 : nil }", "ask"),
-    ("the style left at a finger's 120", "FullRate.swift", "guard now != fast || (now && full.preferred != before) else { return }", "guard now != fast else { return }"),
-    ("a touch heard at the next refresh", "FrameClock.swift", "        lock.unlock()\n        if changed { apply() }\n", "        lock.unlock()\n"),
-    ("the link never still", "FrameClock.swift", "if link.isPaused == runs { link.isPaused = !runs }", "link.isPaused = false"),
+    ("the style at rest beside a moving picture", "FrameClock.swift", "link?.isPaused = false; say()", "link?.isPaused = false"),
 ]
 P, A, C = "iOSClient/FullRatePolicy.swift", "iOSClient/FullRateAnimation.swift", "iOSClient/CameraCorner.swift"
 CODE = [

@@ -594,7 +594,7 @@ same picture in two halves, the left saying it gets 500 nits bright, as the stre
 `-SillFrameTestSeconds N` (a case's time, 4), `-SillScreenAsk 0` (the screen asked for nothing, as before 2026-12-22, in a
 session too), `-Sill.evenMotion 0|1` (Even Motion's switch for the run, docs/frame-pacing-plan.md; on unless turned off; in every build,
 with `-SillEvenLead <ms>`, a fixed lead in place of the one from this device's decoding; `-SillFrameTest motion` plays uneven frames
-without it and with it, by iOS's layer and Sill's renderer, `even` with each of four leads, `rates` streams of 60, 75, 30, 120 and 80
+without it and with it, by iOS's layer and Sill's renderer, `even` with each of four leads, `rates` streams of 60, 75, 30 and 120
 on a screen asked for the stream's rate and for others (`askN`), with the hand at it now and then (`hand`); its cases' words `bare`, `leadN` and `look` are
 in FrameTest.swift; `-SillSettingsScroll evenmotion`, its row, which needs `-SillScreenFPS 120` on a simulator), `-SillLatency 1` (docs/latency-plan.md, DEBUG: in a session, how long after the Mac draws something this screen shows it, and a tap there and
 back, with `Scripts/latency/build.sh codewindow`'s window on the desktop shown; `picture` or `taps`: one of the two; `-SillLatencySeconds N` a

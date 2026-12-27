@@ -333,6 +333,11 @@ check(VDS.rate(screens: [120], asked: 30, limit: 80) == 60 && VDS.rate(screens: 
 // device, the display is 90.", and the same morning 80 in 90's place), whichever stepped onto it last.
 check(VDS.rate(screens: [120, 120], asked: 120, limit: 120) == 120 && VDS.rate(screens: [120], asked: 80, limit: 120) == 80 && VDS.rate(screens: [60, 120], asked: 80, limit: 120) == 80,
       "a 120 and a 80: 120; a 80 alone, or beside a 60: 80")
+// 40 (Noah, 2026-12-27: "80 and 40 should both come around"): every third refresh of 120, every second of an 80 that is there; a display is never made at 40.
+check(VDS.rate(screens: [120], asked: 40, limit: 120) == 120 && VDS.rate(screens: [120], asked: 40, limit: 40) == 120 && VDS.rate(screens: [120], asked: 40, limit: 120, has: 80) == 80 && VDS.rate(screens: [120, 120], asked: 80, limit: 120) == 80,
+      "a 40 alone: 120, or the 80 it finds; beside an 80: 80")
+check(VDS.rate(screens: [60], asked: 30, limit: 40) == 60 && make([60], asked: 30, limit: 40) == 60 && make([120], asked: 40, limit: 40) == 120 && make([120], asked: 40, limit: 120) == 120 && VDS.rate(screens: [60], asked: 30, limit: 40, has: 60) == 60,
+      "an iPad mini under a Mac at 40, which it asks 30 of: its 60, every second refresh")
 // `has`: one that shows the highest asked evenly is not raised for a slower one.
 check(VDS.rate(screens: [120], asked: 60, limit: 120, has: 80) == 60 && VDS.rate(screens: [120], asked: 60, limit: 120, has: 60) == 60 && VDS.rate(screens: [120], asked: 30, limit: 120, has: 80) == 60
       && VDS.rate(screens: [120], asked: 30, limit: 120, has: 60) == 60, "at 80 and asked 60: 60, not 120; at 60 it stays; asked 30, every second of 60")

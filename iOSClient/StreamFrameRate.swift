@@ -30,11 +30,11 @@ enum StreamFrameRate {
     static func shown(own: Int?, limit: Int, screen: Int? = nil) -> Int { min(own ?? limit, limit, screen ?? limit) }
 
     /// This device's own where its row has `offered` (what its Mac takes and its screen shows evenly, SettingsChoices.even; nil: not known yet): the
-    /// nearest at or under it, so an older Mac is never asked for 80; a test build's 90 is 80. With none chosen nil, the Mac's `limit`; but where that is an
-    /// 80 this row has not (an iPad beside an iPhone at 80), the nearest under it, which its screen shows evenly.
+    /// nearest at or under it, so an older Mac is never asked for 80; a test build's 90 is 80. With none chosen nil, the Mac's `limit`; but where that is a
+    /// choice this row has not (an iPad beside an iPhone at 80), the nearest under it, which its screen shows evenly.
     static func own(_ stored: Int?, offered: [Int]?, limit: Int? = nil) -> Int? {
         let nearest = { (fps: Int) in offered?.filter { $0 <= fps }.max() ?? fps }
-        guard let stored, stored > 0 else { return limit == 80 && offered?.contains(80) == false ? nearest(80) : nil }
+        guard let stored, stored > 0 else { return limit.flatMap { SettingsChoices.maxFPS.contains($0) && offered?.contains($0) == false ? nearest($0) : nil } }
         return nearest(SettingsChoices.today(stored))
     }
 

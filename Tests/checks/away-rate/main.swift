@@ -64,8 +64,8 @@ eq([F.own(80, offered: nil), F.own(80, offered: [30, 60, 80, 120]), F.own(80, of
 // A test build kept 90 for a morning of 2026-12-27: it is 80 now, and what an iPad's row has not is the nearest under it.
 eq([F.own(90, offered: [30, 60, 80, 120]), F.own(90, offered: [30, 60, 120]), F.own(90, offered: nil), F.own(80, offered: [30, 60, 120])], [80, 60, 80, 60], "a kept 90 is 80; on an iPad 60")
 // An iPad that follows the Mac's, set to 80 for an iPhone: 60, which its screen shows evenly. Any other rate of the Mac's stays the Mac's.
-eq([F.own(nil, offered: [30, 60, 120], limit: 80), F.own(nil, offered: [30, 60], limit: 80), F.own(nil, offered: [30, 60, 80, 120], limit: 80), F.own(nil, offered: nil, limit: 80), F.own(nil, offered: [30, 60, 120], limit: 75), F.own(nil, offered: [30, 60, 120], limit: 120)],
-   [60, 60, nil, nil, nil, nil], "an iPad beside an iPhone at 80")
+eq([F.own(nil, offered: [30, 60, 120], limit: 80), F.own(nil, offered: [30, 60], limit: 80), F.own(nil, offered: [30, 60, 80, 120], limit: 80), F.own(nil, offered: nil, limit: 80), F.own(nil, offered: [30, 60, 120], limit: 75), F.own(nil, offered: [30, 60, 120], limit: 120), F.own(nil, offered: [30, 60], limit: 40), F.own(nil, offered: [30, 40, 60, 80, 120], limit: 40)],
+   [60, 60, nil, nil, nil, nil, 30, nil], "an iPad beside an iPhone at 80")
 eq([F.shown(own: nil, limit: 120, screen: 60), F.shown(own: 60, limit: 120, screen: 60), F.shown(own: nil, limit: 120, screen: 120), F.shown(own: nil, limit: 75, screen: 120), F.shown(own: nil, limit: 30, screen: 60)], [60, 60, 120, 75, 30],
    "an iPad mini's row shows 60 under a Mac's 120")
 check("kept on this device, under its own name", F.ownKey == "Sill.frameRate")

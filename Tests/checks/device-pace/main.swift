@@ -16,7 +16,7 @@ func sent(_ asks: Int, of stream: Int, frames: Int, marks: Bool = true, every: I
 func gaps(_ s: [Int]) -> [Int] { zip(s.dropFirst(), s).map { $0 - $1 } }
 
 // What each asks and gets.
-for (asks, stream, gets) in [(120, 120, 120), (80, 120, 80), (60, 120, 60), (30, 120, 60), (24, 120, 60), (120, 80, 80), (80, 80, 80), (60, 80, 60), (30, 80, 40),
+for (asks, stream, gets) in [(120, 120, 120), (80, 120, 80), (60, 120, 60), (30, 120, 60), (24, 120, 60), (120, 80, 80), (80, 80, 80), (60, 80, 60), (30, 80, 40), (40, 80, 40), (40, 120, 60), (40, 60, 40),
                              (60, 60, 60), (30, 60, 30), (80, 60, 60), (75, 120, 75), (24, 75, 38)] {
     check(DevicePace.sent(asks: asks, stream: stream, layers: true) == gets, "\(asks) asked of \(stream): \(gets) sent")
     check(DevicePace.sent(asks: asks, stream: stream, layers: false) == stream, "... all \(stream) where no frame can be left out")
@@ -32,6 +32,7 @@ check(DevicePace.wantsLayers(asks: [120, 80], stream: 120) && DevicePace.wantsLa
 check(Array(sent(80, of: 120, frames: 13)) == [0, 2, 3, 4, 6, 8, 9, 10, 12], "80 of 120: two frames sent of three, 8.3, 8.3, 16.7 and 16.7 ms apart in turn: \(sent(80, of: 120, frames: 13))")
 check(gaps(sent(60, of: 120, frames: 121)).allSatisfy { $0 == 2 }, "60 of 120: every second frame, evenly")
 check(gaps(sent(60, of: 80, frames: 13)) == [2, 1, 1, 2, 1, 1, 2, 1, 1], "60 of 80: three of four, 25, 12.5 and 12.5 ms apart: \(gaps(sent(60, of: 80, frames: 13)))")
+check(gaps(sent(40, of: 80, frames: 81)).allSatisfy { $0 == 2 }, "40 of 80: every second frame, evenly")
 check(gaps(sent(30, of: 60, frames: 61)).allSatisfy { $0 == 2 }, "30 of 60: every second frame")
 check(gaps(sent(30, of: 120, frames: 121)).allSatisfy { $0 == 2 }, "30 of 120: 60, no frame a later one needs is left out")
 // Ten minutes: the count is right in every second.

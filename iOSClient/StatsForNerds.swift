@@ -85,15 +85,11 @@ enum StatsForNerds {
         /// the device can tell (FramePace.reason), and its bitrate target in Mbps.
         var macRate: Int?
         var rateReason: FramePace.Reason?
-        /// The refresh rate of the Mac's display that streams, as the Mac says it this second (MacStats.displayHz).
-        var macDisplay: Int?
         var targetMbps: Int?
         /// The screen's refreshes a second while the picture moved, as its clock ticked them (FrameClock); from a frame's
         /// arriving to its being on the screen, and to its being decoded (with Picture Smoothing, whose renderer knows).
         var screenRate: Int?
-        /// The screen was asked for more than the stream takes: a touch, or something of Sill's that moved (FramePace.Second.raised).
-        var screenRaised = false
-        /// The rate Sill asked the screen for (FramePace.Follow); nil: it asked for nothing.
+        /// The rate Sill asked the screen for (FramePace.ask); nil: it asked for nothing.
         var screenAsked: Int?
         var toShown: FramePace.Spread?
         var decode: FramePace.Spread?
@@ -307,17 +303,16 @@ enum StatsForNerds {
         if let shown = f.shown { rate += " · \(shown) shown"; rateSpoken += ", \(shown) shown" }
         if let mac = f.macRate {
             let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }
-            rate += " · Mac at \(mac)" + (why.map { " (\($0))" } ?? "") + (f.macDisplay.map { ", its display at \($0) Hz" } ?? "")
-            rateSpoken += ", the Mac streams at \(mac)" + (why.map { ": \($0)" } ?? "") + (f.macDisplay.map { ", its display at \($0) hertz" } ?? "")
+            rate += " · Mac at \(mac)" + (why.map { " (\($0))" } ?? "")
+            rateSpoken += ", the Mac streams at \(mac)" + (why.map { ": \($0)" } ?? "")
         }
         picture.append(Row(text: rate, spoken: rateSpoken))
         var screen: [String] = []
         var screenSpoken: [String] = []
         if let hz = f.screenRate {
-            let asked = f.screenAsked.map { " (asked for \($0)" + (f.screenRaised ? ", for a touch or Sill’s own movement)" : ")") } ?? ""
-            // Whose screen: "Screen 120 Hz" beside "Mac at 90" was read as the Mac's (Noah, 2026-12-27).
-            screen.append("This \(f.deviceKind)’s screen at \(hz) Hz\(asked)")
-            screenSpoken.append("This \(f.deviceKind)’s screen at \(hz) hertz\(asked)")
+            let asked = f.screenAsked.map { " (asked for \($0))" } ?? ""
+            screen.append("Screen \(hz) Hz\(asked)")
+            screenSpoken.append("Screen \(hz) hertz\(asked)")
         }
         if let t = f.toShown {
             screen.append("arriving to shown \(number(t.typical)) ms, worst \(number(t.worst))")

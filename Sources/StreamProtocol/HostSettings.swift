@@ -355,9 +355,9 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// `keyRepeat`.
     public var virtualDesktopState: VirtualDesktopState?
     /// The Frame Rate limits this Mac takes from a device (`SettingsChoices.maxFPS`): from Sill for Mac 0.7.1 on, 30, 60
-    /// and 120 (#489), and 80 from the first with it (2026-12-27; 90 in test builds of that week); nil from Macs before, which take 60 and 120 alone and
+    /// and 120 (#489), and 40 and 80 from the first with them (2026-12-27; 90 in test builds of that week); nil from Macs before, which take 60 and 120 alone and
     /// refuse the others. A device offers exactly these (`SettingsChoices.frameRates(offered:)`), so it never asks an older Mac
-    /// for 30 or 80; an older device shows a 30 or an 80 this Mac holds as it shows any other value it does not offer: no
+    /// for 30, 40 or 80; an older device shows a 30, 40 or 80 this Mac holds as it shows any other value it does not offer: no
     /// segment selected. Set after the initializer, as
     /// `virtualDesktopState`.
     public var frameRates: [Int]?
@@ -525,8 +525,9 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
 public enum SettingsChoices {
     /// Ascending, as the Mac's menu and Settings list them. 30 is new in 0.7.1 (#489), 80 after it, a step for a Mac whose encoder does
     /// not hold 120: a host says which it takes in `HostSettingsState.frameRates`. It was to be 90 (2026-12-24) until Noah, 2026-12-27,
-    /// saw that no iPhone's screen has a 90: "So instead of 90 let's shoot for 80 for native 80 fps promotion".
-    public static let maxFPS = [30, 60, 80, 120]
+    /// saw that no iPhone's screen has a 90: "So instead of 90 let's shoot for 80 for native 80 fps promotion". And 40, half of it and a third of 120: "80 and 40 should both
+    /// come around."
+    public static let maxFPS = [30, 40, 60, 80, 120]
     /// The rate a choice kept by a test build stands for now: 80 for its 90.
     public static func today(_ fps: Int) -> Int { fps == 90 ? 80 : fps }
     /// What a Mac took before it said (`HostSettingsState.frameRates` nil): 60 and 120.
@@ -540,10 +541,12 @@ public enum SettingsChoices {
     }
 
     /// Those of `rates` a device's own screen shows evenly, each picture for as long as the next: 80 on an iPhone's of 120 alone, since an
-    /// iPad Pro's has no 80 (Apple's table, iOSClient/FramePace.swift), and none past what the screen has, so 30 and 60 on one of 60.
+    /// iPad Pro's has no 80 (Apple, "Optimizing iPhone and iPad apps to support ProMotion displays"); 40 on both; and none past what the screen has, so 30 and
+    /// 60 on one of 60.
     /// `screen`: the most it refreshes at; nil: not known (`StreamFrameRate.screen`), and it counts as one of 120.
     public static func even(_ rates: [Int], screen: Int?, phone: Bool) -> [Int] {
-        rates.filter { $0 <= screen ?? 120 && ($0 != 80 || (phone && (screen ?? 120) >= 120)) }
+        let hz = screen ?? 120
+        return rates.filter { $0 <= hz && ($0 != 80 || (phone && hz >= 120)) && ($0 != 40 || hz % 40 == 0) }
     }
     public static let captureScale: [Double] = [2, 1]
     public static var bitrate: [Int] { QualityPreset.allCases.map(\.rawValue) }
