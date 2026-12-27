@@ -1203,7 +1203,7 @@ struct KeyRow: View {
     /// Brings an app of the Mac forward (StreamClient.launch): Hidden Files' and AirDrop's, Finder; nil in the mockups' rows.
     var launch: ((String) -> Void)? = nil
 
-    /// Sound Key (Settings › Keyboard and Dictation › Keys; SoundKey.switchKey): on unless turned off.
+    /// Sound Key (Settings › Bar and Keys › Keys; SoundKey.switchKey): on unless turned off.
     @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn
     /// The toggles in the row: what the Mac takes or has, Sound with its switch on.
     var toggles: [PhoneKeyRow.Toggle] { soundKey ? share.shown : share.shown.filter { $0 != .sound } }

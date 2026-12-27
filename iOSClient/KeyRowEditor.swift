@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Key Row, over Settings' Keyboard and Dictation (Noah, 2026-12-27, of the mockup this is drawn from: "Your mock-up for the key
+/// Key Row, over Settings' Bar and Keys (Noah, 2026-12-27, of the mockup this is drawn from: "Your mock-up for the key
 /// row you can touch is really good"): where a row starts (the presets), the pinned keys and each page as they will be, on the
 /// row's own black and at its own size where this screen is wide enough, and More Keys. Held and dragged, a key goes where the
 /// line stands, by iOS's own drag, which scrolls at the edges; tapped, it says what else it can be. Everything dragging does is in
@@ -13,6 +13,9 @@ struct KeyRowEditor: View {
     /// The stream screen's fold, as Settings has it (SettingsPane).
     let fold: FoldInfo
     let bottomInset: CGFloat
+    /// What lies beside the stream screen in this view's width (the camera's column on the Duo's cover): the words keep off it,
+    /// and the card of keys, on its own black, runs through, as the row does.
+    let lead: CGFloat, trail: CGFloat
     let back: () -> Void
     let close: () -> Void
 
@@ -38,6 +41,9 @@ struct KeyRowEditor: View {
     @State private var caret: Caret?
     @State private var drag = Drag()
     @AccessibilityFocusState private var titleFocus: Bool
+    /// The hint (KeyRowHint): whether this person has tapped a key once, and where it is now.
+    @AppStorage(KeyRowHint.tappedKey) private var tapped = false
+    @State private var hint = KeyRowHint.Step.rest
 
     struct SetUp: Identifiable { let id: Int; let key: KeyRowKey; let own: KeyRowLayout.Own? }
     struct Caret: Equatable { let zone: Int; let at: CGRect }
@@ -95,18 +101,44 @@ struct KeyRowEditor: View {
         .background(Palette.bar.ignoresSafeArea())
         .overlay(alignment: .bottom) { toastView }
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape, back)
         .sheet(item: $settingUp) { one in
             KeyRowSetUp(key: one.key, own: one.own) { own in store.set(layout.settingUp(one.id, own), for: slot) }
         }
         .onAppear { titleFocus = true }
+        // Started again at each opening, over as the editor closes or a key is tapped.
+        .task(id: tapped) { await showHint() }
         #if DEBUG
         .onAppear(perform: harness)
         #endif
     }
 
     private static let space = "keyRowEditor"
+
+    private func showHint() async {
+        hint = .rest
+        guard !tapped else { return }
+        #if DEBUG
+        // `-SillKeyRowHint <step>`: it stands at that one (KeyRowHint.once), for a photo.
+        if let at = UserDefaults.standard.string(forKey: "SillKeyRowHint").flatMap(Int.init), KeyRowHint.once.indices.contains(at) { hint = KeyRowHint.once[at].step; return }
+        #endif
+        if UIAccessibility.isVoiceOverRunning {
+            try? await Task.sleep(for: .seconds(1.5))       // after the title it lands on
+            if !Task.isCancelled { AccessibilityNotification.Announcement(KeyRowCopy.hint).post() }
+            return
+        }
+        guard KeyRowHint.way(tapped: tapped, reduceMotion: reduceMotion) == .moves else { return }
+        for (step, seconds) in KeyRowHint.steps {
+            withAnimation(.snappy(duration: 0.3)) { hint = step }
+            try? await Task.sleep(for: .seconds(seconds))
+            if Task.isCancelled { return }
+        }
+    }
+
+    /// A key's choices, opened by a person: the hint has said its piece.
+    private func choose(_ id: Int) {
+        chosen = id
+        tapped = true
+    }
 
     private var header: some View {
         VStack(alignment: .leading, spacing: SettingsPane.titleGap) {
@@ -134,6 +166,8 @@ struct KeyRowEditor: View {
                 .accessibilityFocused($titleFocus)
         }
         .padding(.horizontal, SettingsPane.margin + SettingsPane.Layout.headerInset)
+        .padding(.leading, lead)
+        .padding(.trailing, trail)
         .padding(.top, 16)
         .padding(.bottom, 8)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
@@ -148,7 +182,8 @@ struct KeyRowEditor: View {
             }
         } else if let band = fold.verticalBand {
             HStack(spacing: band.width) {
-                let first = direction == .rightToLeft ? size.width - band.maxX : band.minX
+                // The fold is told in the stream screen's space, from the left.
+                let first = direction == .rightToLeft ? size.width - (band.maxX + trail) : band.minX + lead
                 scroll(first) { rowPart(first) }.frame(width: first)
                 scroll(size.width - first - band.width) { morePart }
             }
@@ -175,6 +210,8 @@ struct KeyRowEditor: View {
         VStack(alignment: .leading, spacing: 0) { content() }
             .frame(maxWidth: SettingsPane.maxColumn, alignment: .leading)
             .padding(.horizontal, SettingsPane.margin)
+            .padding(.leading, lead)
+            .padding(.trailing, trail)
             .frame(maxWidth: .infinity)
     }
 
@@ -216,8 +253,12 @@ struct KeyRowEditor: View {
             note(presetNote(layout)).padding(.top, 8)
             heading(KeyRowCopy.yourKeys)
             note(KeyRowCopy.yourKeysNote).padding(.bottom, 12)
+            if KeyRowHint.way(tapped: tapped, reduceMotion: reduceMotion) == .words {
+                Text(KeyRowCopy.hint).font(.footnote).foregroundStyle(Palette.accent).fixedSize(horizontal: false, vertical: true).padding(.bottom, 12)
+            }
         }
         card(layout, rowWidth: rowWidth, width: width, here: here)
+            .zIndex(1)      // the hint's options hang over what is under the card
         column {
             let gone = layout.all.filter(here.hides).compactMap { KeyRowKeys.byID[$0.key] }
             if !gone.isEmpty { note(KeyRowCopy.hidden(gone.map(\.name))).padding(.top, 10) }
@@ -266,6 +307,7 @@ struct KeyRowEditor: View {
                 }
             }
             .padding(.horizontal, SettingsPane.margin)
+            .padding(.leading, lead)
         }
     }
     private func change(to new: KeyRowLayout?) {
@@ -301,6 +343,15 @@ struct KeyRowEditor: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 4)
         .background(Color.black)
+        .overlayPreferenceValue(HintKey.self) { anchor in
+            if hint != .rest, let anchor, let id = KeyRowHint.key(fit), let entry = layout.all.first(where: { $0.id == id }) {
+                GeometryReader { geo in HintView(entry: entry, step: hint, at: geo[anchor], width: geo.size.width) }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
+        }
+        .environment(\.keyRowHinted, hint == .rest ? nil : KeyRowHint.key(fit))
         .frame(maxWidth: .infinity)
     }
 
@@ -380,11 +431,12 @@ struct KeyRowEditor: View {
 
     private func editorKey(_ item: KeyRowLayout.Item, _ layout: KeyRowLayout, _ fit: KeyRowLayout.Fit, zone: Int, gap: CGFloat = 5) -> some View {
         let entry = item.entry, choices = choices(item, layout, fit), fixed = entry.key == KeyRowLayout.Entry.keyboard
-        return Button { chosen = entry.id } label: {
+        return Button { choose(entry.id) } label: {
             EditorKeyFace(entry: entry, width: item.width, gap: gap)
                 .overlay { if chosen == entry.id { RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Palette.accent, lineWidth: 2).padding(-2) } }
         }
         .buttonStyle(.plain)
+        .modifier(HintPlace(id: entry.id))
         .overlay(alignment: .topLeading) {
             if !fixed {
                 Button { remove(item, layout) } label: {
@@ -413,7 +465,7 @@ struct KeyRowEditor: View {
         .accessibilityLabel(KeyRowCopy.spoken(title(entry), item.width, pinned: item.source == .pins))
         .accessibilityHint(KeyRowCopy.opensChoices)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { chosen = entry.id }
+        .accessibilityAction { choose(entry.id) }
         .accessibilityActions {
             ForEach(choices.filter { $0.refused == nil && !$0.on }) { one in Button(one.title, action: one.act) }
         }
@@ -543,6 +595,7 @@ struct KeyRowEditor: View {
                 ForEach(KeyRowKey.Group.allCases, id: \.self) { one in chip(one.rawValue, on: group == one) { group = one } }
             }
             .padding(.horizontal, SettingsPane.margin)
+            .padding(.leading, lead)
         }
         column {
             if offered.isEmpty { note(KeyRowCopy.allUsed).padding(.top, 14) }
@@ -710,6 +763,75 @@ private struct EditorKeyFace: View {
             .frame(width: KeyRowLayout.points(width), height: KeyRowLayout.key)
             .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.control))
             .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+    }
+}
+
+private struct HintKey: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { value = value ?? nextValue() }
+}
+
+private struct KeyRowHintedKey: EnvironmentKey { static let defaultValue: Int? = nil }
+private extension EnvironmentValues {
+    /// The key the hint has lifted: only while it plays does any key say where it is.
+    var keyRowHinted: Int? {
+        get { self[KeyRowHintedKey.self] }
+        set { self[KeyRowHintedKey.self] = newValue }
+    }
+}
+
+private struct HintPlace: ViewModifier {
+    let id: Int
+    @Environment(\.keyRowHinted) private var hinted
+    func body(content: Content) -> some View {
+        content.anchorPreference(key: HintKey.self, value: .bounds) { id == hinted ? $0 : nil }
+    }
+}
+
+/// The hint drawn over the card: the key, lifted and as wide as its lit option, and its options under it. `at`: where the key is.
+private struct HintView: View {
+    let entry: KeyRowLayout.Entry
+    let step: KeyRowHint.Step
+    let at: CGRect
+    let width: CGFloat
+    private static let panel: CGFloat = 268
+
+    var body: some View {
+        let key = CGFloat(KeyRowLayout.points(step.width)), side = min(Self.panel, width)
+        ZStack(alignment: .topLeading) {
+            EditorKeyFace(entry: entry, width: step.width, gap: 0)
+                .overlay { RoundedRectangle(cornerRadius: 11, style: .continuous).stroke(Palette.accent, lineWidth: 2) }
+                .shadow(color: .black.opacity(0.7), radius: 8, y: 4)
+                .scaleEffect(1.12)
+                .position(x: min(max(at.midX, key * 0.56), width - key * 0.56), y: at.midY - 3)
+            if step.shows {
+                VStack(spacing: 8) {
+                    HStack(spacing: 6) {
+                        ForEach(KeyRowLayout.Width.allCases, id: \.self) { one in word(KeyRowCopy.width(one), lit: one == step.width) }
+                    }
+                    HStack(spacing: 6) {
+                        ForEach([KeyRowCopy.pin, KeyRowCopy.move, KeyRowCopy.remove], id: \.self) { one in word(one, lit: false) }
+                    }
+                }
+                .padding(10)
+                .frame(width: side)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Palette.control).shadow(color: .black.opacity(0.6), radius: 12, y: 6))
+                .offset(x: min(max(at.midX - side / 2, 0), max(0, width - side)), y: at.maxY + 10)
+                .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)      // placed by where the key is, measured from the left
+        .dynamicTypeSize(.large)
+    }
+
+    private func word(_ text: String, lit: Bool) -> some View {
+        Text(text)
+            .font(.footnote.weight(.medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle(lit ? Color.black : Palette.text)
+            .frame(maxWidth: .infinity, minHeight: 30)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(lit ? Palette.accent : Palette.controlOpen))
     }
 }
 

@@ -2163,7 +2163,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Sill.keepInBackground`, on unless turned off since 2026-12-22, a choice made by hand kept; when iOS is asked for
   time as Sill leaves; how soon after it the picture stops, `settle`; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its two switches, both
   off unless turned on: Arrow Keys, `Sill.arrowKeys`, offered on an iPhone alone, issue #287, PR #315, and Function
-  Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Keyboard and Dictation › Keys; both off the six
+  Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Bar and Keys › Keys; both off the six
   caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides by whole pages, `Strip`:
   as many caps as fit at 44 pt or wider and never fewer than six are a page, `stops` each page's first cap and the only
   places it rests, one page a slide, `turned`; no page ends among the four arrows, which begin the next one, and the caps

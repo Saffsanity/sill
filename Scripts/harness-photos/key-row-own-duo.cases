@@ -18,12 +18,19 @@ inner-web-left        -SillLayout 669x951 -SillHinge flat -SillSound on -SillAct
 laptop-watch          -SillLayout 669x951 -SillHinge half --pose=laptop -SillSound on -SillActive desktop -SillKeyRowPreset watch
 # Settings: its row, then the editor, of each screen, with a key's choices, a combination being set up, Pinned full, half folded.
 settings-row          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on --wait=5
-editor-cover          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor code --wait=5
-editor-cover-own      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor own --wait=5
-editor-cover-menu     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor code,menu --wait=5
-editor-inner-of-cover -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor av,inner --wait=5
-editor-inner          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor power --wait=5
-editor-inner-left     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor code,left,full --wait=5
-editor-setup          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor power,setup --wait=5
-editor-laptop         -SillLayout 669x951 -SillHinge half --pose=laptop -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor av --wait=5
-editor-book           -SillLayout 951x669 -SillHinge half --pose=book -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor av --wait=5
+editor-cover          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code --wait=5
+editor-cover-own      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own --wait=5
+editor-cover-menu     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,menu --wait=5
+editor-inner-of-cover -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor av,inner --wait=5
+editor-inner          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor power --wait=5
+editor-inner-left     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,left,full --wait=5
+editor-setup          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor power,setup --wait=5
+editor-laptop         -SillLayout 669x951 -SillHinge half --pose=laptop -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor av --wait=5
+editor-book           -SillLayout 951x669 -SillHinge half --pose=book -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor av --wait=5
+# Bar and Keys, the page of its own in Settings, and the menus with it among them.
+page                  -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+page-inner            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+page-laptop           -SillLayout 669x951 -SillHinge half --pose=laptop -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+page-keyboard         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage keyboard -SillSound on --wait=5
+menus-inner           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSound on --wait=5
+hint-inner            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 3 --wait=5

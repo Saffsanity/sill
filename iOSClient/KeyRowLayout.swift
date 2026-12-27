@@ -360,3 +360,33 @@ enum KeyRowAim {
         return 0
     }
 }
+
+/// The editor's hint (Noah, 2026-12-27: "some sort of animation that shows that tapping an icon gives the option to scale it or
+/// customize it"): one key lifts, its options show beside it while it grows to Wide and Extra Wide and back, and it settles.
+/// Twice at each opening of the editor, until the person has tapped a key once; then never again on this device, Reset Key Row
+/// or not. It ends by itself, so nothing moves on a screen left open. With Reduce Motion a line says it instead (KeyRowCopy.hint).
+enum KeyRowHint {
+    enum Step: Equatable {
+        case rest, lifted
+        /// Its options beside it, this width among them lit.
+        case options(KeyRowLayout.Width)
+        var width: KeyRowLayout.Width { if case .options(let width) = self { return width } else { return .regular } }
+        var shows: Bool { if case .options = self { return true } else { return false } }
+    }
+    static let once: [(step: Step, seconds: Double)] = [
+        (.rest, 1.0), (.lifted, 0.45), (.options(.regular), 1.0), (.options(.wide), 1.0), (.options(.extraWide), 1.0), (.options(.regular), 0.8), (.lifted, 0.25),
+    ]
+    static let times = 2
+    /// Every step of one opening, the last a rest.
+    static let steps: [(step: Step, seconds: Double)] = (0..<times).flatMap { _ in once } + [(.rest, 0)]
+    static let tappedKey = "Sill.keyRowTapped"
+
+    enum Way: Equatable { case none, moves, words }
+    static func way(tapped: Bool, reduceMotion: Bool) -> Way { tapped ? .none : reduceMotion ? .words : .moves }
+
+    /// The key it is about: on page 1, one the arrows are not, near the middle, so that both sides of it show.
+    static func key(_ fit: KeyRowLayout.Fit) -> Int? {
+        let items = (fit.pages.first?.lines.flatMap { $0 } ?? []).filter { $0.entry.count == 1 }
+        return items.isEmpty ? nil : items[(items.count - 1) / 2].entry.id
+    }
+}

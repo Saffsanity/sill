@@ -23,8 +23,13 @@ def failures(read):
          all(f"Toggle(isOn: rowSwitch(${s}, KeyRowKeys.{k}{e}))" in panel
              for s, k, e in [("arrowKeys", "arrowKeys", ", slots: [.phone]"), ("functionKeys", "functionKeys", ""), ("soundKey", "soundKey", "")]))
     rule("Settings opens the editor", "MenuRow(title: KeyRowCopy.title, lines: [KeyRowCopy.rowNote])" in panel and "KeyRowEditor(client: client" in panel)
+    rule("the editor over Bar and Keys, in Settings' own pager: its swipe back, and nothing under it goes back meanwhile",
+         "if page == .bar {" in panel and "covered: !deep.isEmpty || keyRowShown)" in panel and "if keyRowShown {\n            withAnimation(pageMotion) { keyRowShown = false }\n            return" in panel)
     rule("no Mac says yet what it does for a key: the draft that joins the two changes this", "static let macDoes: Set<String> = []" in store)
     rule("nothing here is sent: the layouts are the device's own", all(w not in store for w in ("client", "Wire", "send(")))
+    rule("a tap on a key ends the hint for good, by a finger or VoiceOver", "chosen = id\n        tapped = true" in editor and editor.count("choose(entry.id)") == 2)
+    rule("the hint runs with the editor alone, and VoiceOver hears it", ".task(id: tapped) { await showHint() }" in editor and "Announcement(KeyRowCopy.hint)" in editor)
+    rule("Reset does not bring the hint back", editor.count(" tapped = true") == 1 and "tappedKey" not in store)
     rule("the project builds every file", all(project.count(f"{f}.swift") == 6 for f in FILES))
     return out
 
@@ -33,5 +38,5 @@ if __name__ == "__main__":
     root = sys.argv[1]
     bad = failures(lambda p: open(os.path.join(root, p)).read())
     for b in bad: print("FAIL (source):", b)
-    print(f"key-row-layout: the source's 13 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
+    print(f"key-row-layout: the source's 17 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
     sys.exit(1 if bad else 0)

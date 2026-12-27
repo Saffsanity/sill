@@ -16,9 +16,10 @@ import Foundation
 enum SettingsMenus {
     // MARK: - The menus
 
-    /// The eleven menus, in their order on the first screen.
+    /// The twelve menus, in their order on the first screen. Bar and Keys (Noah, 2026-12-27: "this and any other specifically
+    /// menu related items should now reside in a new menu"): all that is only about Sill's bar and its row of keys.
     enum Page: String, CaseIterable, Equatable, Hashable {
-        case picture, sound, touch, keyboard, controllers, pencil, files, recording, connection, look, about
+        case picture, sound, touch, bar, keyboard, controllers, pencil, files, recording, connection, look, about
 
         /// The menu's name, and its page's title.
         var title: String {
@@ -26,6 +27,7 @@ enum SettingsMenus {
             case .picture: return "Picture and Display"
             case .sound: return "Sound, Camera and Microphone"
             case .touch: return "Touch and Trackpad"
+            case .bar: return "Bar and Keys"
             case .keyboard: return "Keyboard and Dictation"
             case .controllers: return "Game Controllers"
             case .pencil: return "Apple Pencil"
@@ -95,7 +97,7 @@ enum SettingsMenus {
         case startOnVirtual, bringWindows, smoothing
         /// Even Motion (docs/frame-pacing-plan.md; Noah, 2026-12-22): this device's switch, under Picture Smoothing.
         case evenMotion
-        case largerPicture, startInFullScreen, shake, pictureInPicture
+        case largerPicture, pictureInPicture
         /// Stats for Nerds (docs/stats-plan.md): this device's switch, last on the page.
         case statsForNerds
         // Sound, Camera and Microphone (Noah, 2026-12-22: "I want Sound, Camera and Microphone grouped please, leaving the
@@ -103,13 +105,22 @@ enum SettingsMenus {
         /// Send Audio, with Mute under it; Share Camera, with Front | Back and Mirror Camera under it; Share Microphone.
         case sendAudio, camera, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch
+        // Bar and Keys.
+        /// Key Row, which opens its editor (KeyRowEditor); then the row's switches: Arrow Keys, Function Keys and Standard Function
+        /// Keys, Sound Key, Hold to Lock Modifiers.
+        case keyRow, rowKeys
+        /// Hide Aa When It Can’t Be Used (AaButton; Noah, 2026-12-23), every device's.
+        case hideAa
+        /// Hold to Show Window Controls, and Hide Thumbnails While Typing (an iPhone's): the bar's thumbnails.
+        case thumbnailHold, hideThumbnails
+        /// The bar put away from the start, and a shake to bring it back.
+        case startInFullScreen, shake
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
-        /// The Keys group: Arrow Keys, Function Keys, Sound Key, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated
-        /// Line Breaks and its record, Send ⌘ Shortcuts.
-        case hideThumbnails, clipboard, keys
+        /// Keyboard When Apps Opens (AppsKeyboard), Dictated Line Breaks and its record, Send ⌘ Shortcuts, a hardware keyboard's keys.
+        case clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController
         // Apple Pencil: Pencil Pressure and Tilt and the three under it.
@@ -131,9 +142,8 @@ enum SettingsMenus {
         /// This device's name.
         case name, keepInBackground, unlock
         // Look.
-        /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Hide Aa When It Can’t
-        /// Be Used (AaButton; Noah, 2026-12-23), every device's.
-        case appIcon, cameraCorner, hingeDown, hideAa
+        /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's.
+        case appIcon, cameraCorner, hingeDown
         // About and Help: Take the Tour and What's New, then Sponsors and Contributors.
         case tour, thanks
         // Connection Test's own pages (`Deep`).
@@ -174,17 +184,19 @@ enum SettingsMenus {
         case .picture:
             // Stats for Nerds last, after Picture in Picture (the brief of 2026-12-21).
             return [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows,
-                    .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
+                    .smoothing, .evenMotion, .largerPicture, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
-        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
-        case .keyboard: return [.textFields, .hideThumbnails, .clipboard, .keys]
+        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch]
+        // The keys, the bar's buttons and thumbnails, then the bar put away.
+        case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails, .startInFullScreen, .shake]
+        case .keyboard: return [.textFields, .clipboard, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
         case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .unlock]
-        case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa]
+        case .look: return [.appIcon, .cameraCorner, .hingeDown]
         case .about: return [.tour, .thanks]
         }
     }
@@ -260,7 +272,7 @@ enum SettingsMenus {
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
         case .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
-             .pinch, .textFields, .keys, .gameController, .recording,
+             .pinch, .textFields, .keyRow, .rowKeys, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:
             return true
         case .evenMotion: return h.fastScreen
@@ -347,7 +359,6 @@ enum SettingsMenus {
             add("smoothing")
             add("Even Motion", h.fastScreen)
             add("Larger Picture", h.largerPicture)
-            add("full screen", h.fullScreen)
             add("Picture in Picture", h.pictureInPicture)
             add("Stats for Nerds")
         case .sound:
@@ -366,14 +377,19 @@ enum SettingsMenus {
             add("scrolling")
             add("gestures")
             add("pinch")
-        case .keyboard:
-            add("text fields")
-            add("the clipboard", h.clipboard)
+        case .bar:
+            add("your keys")
             add("arrow keys", h.arrowKeys)
             add("function keys")
             add("the Sound key")
-            add("the Apps list")
             add("modifier keys")
+            add("the Aa button")
+            add("thumbnails")
+            add("full screen", h.fullScreen)
+        case .keyboard:
+            add("text fields")
+            add("the clipboard", h.clipboard)
+            add("the Apps list")
             add("dictated line breaks")
             add("⌘ shortcuts", h.macKeyCommands)
         case .controllers:
@@ -405,7 +421,6 @@ enum SettingsMenus {
             add("App Icon", h.appIcon)
             add("Around the Camera", h.duo)
             add("turning sideways", h.duo)
-            add("the Aa button")
         case .about:
             add("the tour")
             add("What’s New")
@@ -433,7 +448,7 @@ enum SettingsMenus {
         case "follow": return .followPointer
         case "touch": return .touchMode
         case "speed": return .trackpadSpeed
-        case "commands": return .keys
+        case "commands", "dictation": return .keys
         case "hold": return .thumbnailHold
         case "textfields": return .textFields
         case "typing": return .hideThumbnails
@@ -447,7 +462,9 @@ enum SettingsMenus {
         case "fill": return .virtualDisplay         // Fill the Picture, under Virtual Display (issue #518)
         case "start": return .startOnVirtual
         case "bring": return .bringWindows
-        case "keys": return .keys
+        case "keys": return .rowKeys
+        case "keyrow": return .keyRow
+        case "shake": return .shake
         case "camera": return .camera
         case "cameracorner": return .cameraCorner
         case "hinge": return .hingeDown
@@ -478,7 +495,7 @@ enum SettingsMenus {
 
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
-                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys",
+                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys", "keyrow", "shake", "dictation",
                              "camera", "cameracorner", "hinge", "aa", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
                              "stats"]

@@ -11,7 +11,7 @@
 //   R5 Sill's Own is the row as it was: the same keys in the same order as PhoneKeyRow's, with every switch either way;
 //   R6 what is saved: nothing until something changes, each screen its own, Undo, Reset, one switch, what a later Sill saved;
 //   R7 Switch App's hold; a combination's key and words; moves by one place past a key that is not here;
-//   R8 where a key let go in the editor goes; R9 the editor's words.
+//   R8 where a key let go in the editor goes; R9 the editor's words; R10 its hint.
 import Foundation
 
 // A mutant that never ends or never stops taking memory is stopped here: 120 s, 2 GB.
@@ -375,6 +375,28 @@ eq(C.added("Undo", page: 2, does: "Takes back the last thing you did."), "Undo i
 eq([C.join(2), C.page(3), C.edited("Code"), C.removed("esc")], ["Join with Page 2", "Page 3", "Your own version of Code. Tap it to start over.", "esc is back in More Keys."], "R9")
 check("R9 the laptop's sentence on the inner screen alone", C.duoNote(inner: true).contains("laptop") && !C.duoNote(inner: false).contains("laptop"))
 eq(L.Width.allCases.map(C.width), ["Regular", "Wide", "Extra Wide"], "R9")
+
+// MARK: R10 the hint
+
+typealias H = KeyRowHint
+eq([H.way(tapped: false, reduceMotion: false), H.way(tapped: false, reduceMotion: true), H.way(tapped: true, reduceMotion: false), H.way(tapped: true, reduceMotion: true)],
+   [.moves, .words, .none, .none], "R10 until a key was tapped once; with Reduce Motion in words")
+eq(H.once.map(\.step), [.rest, .lifted, .options(.regular), .options(.wide), .options(.extraWide), .options(.regular), .lifted], "R10 it lifts, shows what it can be, and settles")
+eq(H.steps.last?.step, .rest, "R10 it ends with the key where it was")
+let whole = H.steps.reduce(0) { $0 + $1.seconds }
+check("R10 it is over within twelve seconds, twice shown: \(whole)", whole > 6 && whole < 12 && H.steps.count == 2 * H.once.count + 1)
+eq([H.Step.options(.wide).width, H.Step.lifted.width], [.wide, .regular], "R10 as wide as the option lit")
+eq([H.Step.options(.wide).shows, H.Step.lifted.shows, H.Step.rest.shows], [true, false, false], "R10 its options only then")
+for d in mockup.devices {
+    for preset in KeyRowPreset.all {
+        let here = everything(d.keyboard), l = preset.layout(across: across(d), here: here), f = fit(l, d, hidden: here.hides)
+        let id = H.key(f)
+        check("R10 a key of page 1, never the arrows", f.pages[0].lines.flatMap { $0 }.contains { $0.entry.id == id && $0.entry.key != Entry.arrows })
+    }
+}
+eq(H.key(L().fit(width: 374)), nil, "R10 an empty row has none")
+eq(H.tappedKey, "Sill.keyRowTapped", "R10 kept apart from the rows, so Reset leaves it")
+check("R10 its words", C.hint.hasPrefix("Tap a key") && C.back == "Bar and Keys")
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

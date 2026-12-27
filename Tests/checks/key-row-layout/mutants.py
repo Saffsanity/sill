@@ -61,6 +61,10 @@ M = [
     ("Undo without an end", S, "if past.count > Self.mostPast { past.removeFirst() }", ""),
     ("Arrow Keys turns the inner screen's", S, "for slot in slots { changed[slot]", "for slot in Slot.allCases { changed[slot]"),
     ("one F key is all of them", S, "keys.allSatisfy", "keys.contains"),
+    ("the hint after a tap", L, "tapped ? .none : reduceMotion", "reduceMotion"),
+    ("the hint moves with Reduce Motion", L, "reduceMotion ? .words : .moves", "reduceMotion ? .moves : .moves"),
+    ("the hint plays on", L, "static let times = 2", "static let times = 20"),
+    ("the hint on the arrows", L, ".filter { $0.entry.count == 1 }", ".filter { $0.entry.count >= 1 }"),
     ("half a key said as none", C, '(whole > 0 ? "\\(whole)" : "") + "½"', '"\\(whole)"'),
     ("several said as one", C, "names.count > 1 ? \"\\(list(names)) aren’t", "names.count > 9 ? \"\\(list(names)) aren’t"),
 ]
@@ -70,6 +74,7 @@ R = [
     ("Sill's Own kept as a layout", E, "guard preset.id != KeyRowPreset.own else { return change(to: nil) }\n", ""),
     ("Sound Key turns Sill's own row alone", H, "Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey))", "Toggle(isOn: $soundKey)"),
     ("the row draws what this Mac cannot do", O, "hidden: here.hides)", "hidden: { _ in false })"),
+    ("a tap that leaves the hint", E, "        tapped = true\n", ""),
     ("a file left out of the project", "iOSClient/Sill.xcodeproj/project.pbxproj", "/* KeyRowOwn.swift in Sources */,", "/* gone */,"),
 ]
 ok, caught = module.mutate("key-row-layout", M, sys.argv[1]), 0

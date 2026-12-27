@@ -1,15 +1,15 @@
 import Foundation
 
-/// Every sentence of the key row's editor (Settings › Keyboard and Dictation › Key Row, KeyRowEditor) and of a row of one's own
+/// Every sentence of the key row's editor (Settings › Bar and Keys › Key Row, KeyRowEditor) and of a row of one's own
 /// for VoiceOver; the keys' and the presets' are theirs (KeyRowKeys). From the mockup Noah tried on 2026-12-27, in its words, but
 /// where a mockup and an app are not the same. Pure (Foundation): Tests/checks/key-row-layout.
 enum KeyRowCopy {
     static let title = "Key Row"
-    /// Under it in Settings › Keyboard and Dictation › Keys.
+    /// Under it in Settings › Bar and Keys.
     static let rowNote = "Pick your keys, put them in order, make them wider and pin the ones you always want."
     /// The way back, at the editor's top.
-    static let back = "Keyboard"
-    static let backHint = "Goes back to Keyboard and Dictation."
+    static let back = "Bar and Keys"
+    static let backHint = "Goes back to Bar and Keys."
 
     /// The screen a layout is for: "this iPhone", "the inner screen".
     enum Screen: Equatable {
@@ -37,6 +37,9 @@ enum KeyRowCopy {
     static func edited(_ preset: String) -> String { "Your own version of \(preset). Tap it to start over." }
     static let yourKeys = "Your Keys"
     static let yourKeysNote = "Hold a key and drag it to move it or pin it. Tap one to make it wider."
+
+    /// What the hint shows, in words: for VoiceOver, and in its place with Reduce Motion.
+    static let hint = "Tap a key to see what you can do with it. You can make it wider, pin it, move it or take it out."
 
     static let pinned = "Pinned"
     /// "2½ of 3": counted in Regular keys.
@@ -92,6 +95,8 @@ enum KeyRowCopy {
     static func onlyRoom(_ size: Double) -> String { size > 0 ? "Pinned only has room for \(half(size)) more" : "Pinned is full" }
     static let tooWide = "Too wide for a page here"
     static let setUp = "Set Up…", pin = "Pin", unpin = "Unpin", moveLeft = "Move Left", moveRight = "Move Right"
+    /// Move Left and Move Right in one word, in the hint.
+    static let move = "Move"
     static let newPageHere = "Start a New Page Here", remove = "Remove"
     /// Why a key cannot be pinned: more than there is room for ever, or for now.
     static func noPin(size: Double, arrows: Bool, limit: Int, _ screen: Screen) -> String {

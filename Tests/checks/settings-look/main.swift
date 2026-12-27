@@ -363,8 +363,8 @@ for page in everyMenu {
           lines.first == SettingsMenus.summary(page, here, device: "iPhone") && lines.first == Look.current.lines(items).first && lines.count == items.count
           && lines.last == items.first.map { SettingsMenus.capitalized($0) })
 }
-check("b's four cards", Look.b.cards(everyMenu) == [[.picture, .sound], [.touch, .keyboard, .controllers, .pencil], [.files, .recording], [.connection, .look, .about]])
-check("b on an iPhone: the same without the Pencil", Look.b.cards(phoneMenus)[1] == [.touch, .keyboard, .controllers])
+check("b's four cards", Look.b.cards(everyMenu) == [[.picture, .sound], [.touch, .bar, .keyboard, .controllers, .pencil], [.files, .recording], [.connection, .look, .about]])
+check("b on an iPhone: the same without the Pencil", Look.b.cards(phoneMenus)[1] == [.touch, .bar, .keyboard, .controllers])
 check("every menu in one subject", Look.subjects.flatMap { $0 } == everyMenu)
 
 let applies = "Applies to every device streaming from Mac mini. The stream restarts for a moment."
@@ -398,13 +398,13 @@ check("the first screen is always there, the page over it", pagerBody.contains("
       && pagerBody.contains("if let page, let over {\n                over\n") && !pagerBody.contains("first\n                .id(") && !panel.contains(".id(page)"))
 check("nothing inside either is animated by the slide, but a pager in it, which stills its own", pagerBody.contains(".still()") && pagerBody.contains(".still(!nests)")
       && pager.contains("        #endif\n        return transaction { if on { $0.animation = nil } }\n")
-      && panel.contains("nests: page == .connection, covered: !deep.isEmpty)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
+      && panel.contains("nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
 check("a swipe back is the page's on top", pagerBody.contains("SettingsBackSwipe(active: open && !covered, moved:"))
 check("and the slide itself is outside that", pagerBody.range(of: ".still()\n                .overlay {") != nil
       && pagerBody.contains(".still(!nests)\n                    .background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
       && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
-      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection, covered: !deep.isEmpty)\n                .ignoresSafeArea(edges: .horizontal)"))
+      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown)\n                .ignoresSafeArea(edges: .horizontal)"))
 // The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
 // when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
 check("a page and the first screen under it move as they are drawn, not as they are laid out",

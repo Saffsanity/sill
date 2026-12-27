@@ -8,4 +8,8 @@ row-av-left           -SillLayout device -SillActive desktop -SillSound on -Sill
 # Two lines, the pinned keys at the end of the second, on either side.
 small-code            -SillLayout 375x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -SillSound on -SillKeyRowPreset code
 small-code-left       -SillLayout 375x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -SillSound on -SillKeyRowPreset code,left
-editor                -SillLayout device -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor code --wait=5
+editor                -SillLayout device -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code --wait=5
+# Bar and Keys, the page of its own in Settings, and the menus with it among them.
+page                  -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+editor-rtl            -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code -AppleLanguages (ar) -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --wait=5
+editor-large          -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,menu -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL --wait=5

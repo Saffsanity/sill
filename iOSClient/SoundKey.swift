@@ -15,7 +15,7 @@ import Foundation
 ///
 /// Pure: checked by Tests/checks/sound-key. ShareKeys reads and taps it, KeyRow draws it.
 enum SoundKey {
-    /// Sound Key, this device's switch (Settings › Keyboard and Dictation › Keys): the key itself, on unless turned off. It turns
+    /// Sound Key, this device's switch (Settings › Bar and Keys › Keys): the key itself, on unless turned off. It turns
     /// no sound on or off. Never sent.
     static let switchKey = "Sill.soundKey"
     static let defaultOn = true

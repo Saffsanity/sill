@@ -5,7 +5,7 @@ import CoreGraphics
 ///
 /// - Both off, the default: the six caps that name a key, esc, tab, ctrl, opt, cmd and shift, equal across the row
 ///   (`PhonePortraitLayout.caps`), as in the phone layout Noah approved on 2026-09-27.
-/// - Arrow Keys on (Settings › Keyboard and Dictation › Keys): the four arrows after shift, ← ↓ ↑ →; Function Keys on: F1 to
+/// - Arrow Keys on (Settings › Bar and Keys › Keys): the four arrows after shift, ← ↓ ↑ →; Function Keys on: F1 to
 ///   F12 with a Mac keyboard's icons (FunctionKeys.swift) after those. One row then, which slides sideways as the window
 ///   thumbnails above it do (`Strip`) and moves by WHOLE SCREENFULS (Noah, 2026-12-25: "the first section should be the
 ///   zeroeth element in the list to whatever end is that can fit on the screen and then the next snap should be N +1 to 2N").
@@ -48,7 +48,7 @@ import CoreGraphics
 /// screen moves. Pure (CoreGraphics only): checked with swiftc, against PhonePortraitLayout's row at every width, in
 /// Tests/checks/phone-key-row.
 enum PhoneKeyRow {
-    /// Arrow Keys, this device's switch (Settings › Keyboard and Dictation › Keys): off unless turned on, read by the
+    /// Arrow Keys, this device's switch (Settings › Bar and Keys › Keys): off unless turned on, read by the
     /// key row and the Settings panel. The device's own preference, never sent.
     static let arrowKeysKey = "Sill.arrowKeys"
     static let arrowKeysDefault = false
@@ -413,7 +413,7 @@ enum PhoneKeyRow {
         return min(1, abs(rests[stop(scrolled: scrolled, rests: rests)] - scrolled) / fadeWidth)
     }
 
-    /// The words: Settings › Keyboard and Dictation › Keys, and VoiceOver's actions on the row's caps.
+    /// The words: Settings › Bar and Keys › Keys, and VoiceOver's actions on the row's caps.
     enum Copy {
         /// The group's heading in Settings: the key row's switches.
         static let group = "Keys"

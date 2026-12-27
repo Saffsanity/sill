@@ -98,6 +98,6 @@ enum SettingsLook: String, CaseIterable, Sendable {
         guard self == .b else { return menus.isEmpty ? [] : [menus] }
         return Self.subjects.map { subject in menus.filter(subject.contains) }.filter { !$0.isEmpty }
     }
-    static let subjects: [[SettingsMenus.Page]] = [[.picture, .sound], [.touch, .keyboard, .controllers, .pencil],
+    static let subjects: [[SettingsMenus.Page]] = [[.picture, .sound], [.touch, .bar, .keyboard, .controllers, .pencil],
                                                    [.files, .recording], [.connection, .look, .about]]
 }

@@ -709,7 +709,7 @@ Settings, as wide as the row; the window thumbnails; esc, tab, ctrl, opt, cmd
 and shift; and the trackpad in the rest. The Keyboard button stays above the
 software keyboard, so it always takes it down. There is no Spotlight key there:
 Spotlight is cmd, then space on the keyboard. Nor, unless Arrow Keys or Function
-Keys is on (Settings › Keyboard and Dictation › Keys, both off unless turned on;
+Keys is on (Settings › Bar and Keys › Keys, both off unless turned on;
 issues #287 and #297, `PhoneKeyRow`), are there arrow keys or F1 to F12: with
 them on, ← ↓ ↑ →, then F1 to F12, follow shift and the row slides sideways, as
 the thumbnails do. It always comes to rest with whole caps: as many as fit at
@@ -908,7 +908,7 @@ has the design.
 On the device, the Settings panel's Mute switch (right under Send Audio, off by default, for every
 Mac with sound, Send Audio on or off) mutes it on that device alone, remembered across launches
 (`Sill.soundMuted`), and so does a tap on Sound in the key row, whose menu, on press and hold, has Send Audio
-too (`SoundKey`; Sound Key in Settings › Keyboard and Dictation › Keys takes the key away). It plays mixed with the device's own
+too (`SoundKey`; Sound Key in Settings › Bar and Keys › Keys takes the key away). It plays mixed with the device's own
 audio, on silent too, as a video app does, and never in the background but
 in Picture in Picture.
 Headphones taken out mute it and say so. The device keeps it a little behind

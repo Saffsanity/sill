@@ -6,5 +6,12 @@ row-calls             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardw
 row-code-1            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset code
 row-code-2            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset code -SillKeyScroll 2
 row-slides            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset slides
-editor-own            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor own --wait=5
-editor-code-menu      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor code,menu --wait=5
+editor-own            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own --wait=5
+editor-code-menu      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,menu --wait=5
+# Bar and Keys, the page of its own in Settings, and the menus with it among them.
+page                  -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+# The hint, a step at a time (KeyRowHint.once), and in words with Reduce Motion or VoiceOver.
+hint-1                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 1 --wait=5
+hint-2                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 2 --wait=5
+hint-3                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 3 --wait=5
+hint-4                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 4 --wait=5
