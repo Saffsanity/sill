@@ -416,12 +416,13 @@ package enum VirtualDesktopSize {
         return evenRate(max(24, limit), upTo: choice)
     }
 
-    /// The rate the Virtual Desktop is MADE at: the most its devices' screens, the person's choice and the limit allow, though the device may ask
-    /// for less now (Low Power Mode at a limit of 90): the look at the make's end lowers it in place, and as that is over it goes up in place too,
+    /// The rate the Virtual Desktop is MADE at: as `rate`, but at a limit that does not divide the screens' the most it allows, though the device may ask
+    /// for less now (Low Power Mode at 90): the look at the make's end lowers it in place, and as that is over it goes up in place too,
     /// never over the rate it was made at (`rateStep`). `keeps`: a change in place did not work out here, so it is made at the one wanted now.
     static func makeRate(choice: Int, screens: [Int?], asked: Int?, shown: Int?, limit: Int, keeps: Bool) -> Int {
         let now = rate(choice: choice, screens: screens, asked: asked, shown: shown, limit: limit)
-        return keeps ? now : max(now, rate(choice: choice, screens: screens, asked: limit, limit: limit))
+        let most = fastest(screens), under = evenRate(max(24, limit), upTo: most)
+        return keeps || under == most || (choice != 0 && customRates.contains(choice)) ? now : under
     }
 
     /// "Same as main display": the main display's mode as the person set it (`points`, its "looks like" size; `scale`, its

@@ -356,8 +356,9 @@ func make(_ screens: [Int?], asked: Int?, shown: Int? = nil, choice: Int = 0, li
 check(make([120], asked: 60, limit: 90) == 90 && make([120], asked: 60, limit: 90, keeps: true) == 60 && make([120], asked: 120, limit: 90) == 90,
       "made in Low Power Mode with the limit at 90: at 90, lowered in place next; at 60 where its apps would stay at 90")
 check(make([120], asked: 60, limit: 120) == 120 && make([60], asked: 60, limit: 120) == 60 && make([60], asked: 60, limit: 90) == 60 && make([], asked: nil, limit: 90) == 90
-      && make([120], asked: 120, choice: 30, limit: 90) == 30 && make([60, 120], asked: 120, shown: 60, limit: 90) == 90 && make([100], asked: 60, limit: 120) == 100,
-      "…any other: its screen's, or the one chosen")
+      && make([120], asked: 120, choice: 30, limit: 90) == 30 && make([60, 120], asked: 120, shown: 60, limit: 90) == 90
+      && make([nil], asked: 100, limit: 120) == 100 && make([100], asked: 60, limit: 120) == 60 && make([120], asked: 60, choice: 7, limit: 90) == 90 && make([100], asked: 60, limit: 10) == 96,
+      "…any other as before: its screen's, what a device that does not say its screen asks, or the one chosen")
 check(VDS.fastest([60, 120]) == 120 && VDS.fastest([120, 60]) == 120 && VDS.fastest([60, 60]) == 60 && VDS.fastest([60, nil]) == 120
       && VDS.fastest([75, 60]) == 75, "several devices: the fastest screen's, one that does not say as 120")
 check(VDS.fastest([240]) == 120 && VDS.fastest([10]) == 24 && VDS.fastest([]) == 120 && VDS.fastest([nil]) == 120, "…held to 24 to 120")
