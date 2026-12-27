@@ -43,14 +43,12 @@ final class SillMicrophoneFeed: MicrophoneOutput {
     private(set) var ioBuffer = 0.010
     private(set) var outputLatency = 0.0
 
+    /// On the main thread at launch: nothing is asked of the Mac's sound service here (its answer has no time limit, and one
+    /// that is stuck or starting again held Sill up before anything was served, until 2026-12-25). `watch` reads it first.
     init(queue: DispatchQueue, app: URL?) {
         self.queue = queue
         self.app = app
-        let r = SillMicrophoneDevice.read(app: app)
-        state = r.state
-        ready = MicrophoneSetup.ready(r.state)
-        appUses = r.appUses
-        feed = r.feed
+        state = SillMicrophoneDevice.stateByFiles(app: app)
     }
 
     deinit {
@@ -63,7 +61,7 @@ final class SillMicrophoneFeed: MicrophoneOutput {
         let w = SillMicrophoneDevice.Watcher(queue: queue) { [weak self] in self?.reread() }
         watcher = w
         w.start()
-        onState?(state)
+        reread()        // the first reading: ready, an app that records and the state each said as they differ
     }
 
     /// The state, the feed and the apps again; each change said.

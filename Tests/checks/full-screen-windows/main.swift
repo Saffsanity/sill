@@ -140,6 +140,52 @@ check("without them, one that begins under its toolbar", look([safari], chromeAw
 let small2 = [win(396, rect(0, 60, 1512, 922)), win(8173, rect(0, 0, 1512, 90), title: "")]
 check("and under one too short for a tile", look([safari], small2, nil, [book]).away == [396])
 
+// MARK: A full-screen Space that slides away (#456 again, by Sill's own log of 2026-12-24 01:55:06, build 3232)
+//
+// Chrome in full screen on the Virtual Desktop (979 × 612 at -979,-436, left of a 2560 × 1440 monitor): window 7067 at
+// (-979,-314,979×490), its toolbar's window 8021 at (-979,-436,979×158). A swipe from a device to the next Space at
+// 01:55:05.457; the look it set off had the Desktop's Space as the one that shows and Chrome's two windows still on the
+// screen, 1,834 points to the right ("Selecting window 8021 Google Chrome —  frame (855.0, -436.0, 979.0, 158.0) onScreen
+// true"): the toolbar's window was a tile, tapped 0.7 s after the swipe.
+let lenovo = rect(0, 0, 2560, 1440), dell = rect(-1920, 176, 1920, 1080), virtual = rect(-979, -436, 979, 612)
+let ufo = win(7067, rect(-979, -314, 979, 490), title: "UFO Test"), bar = win(8021, rect(-979, -436, 979, 158), title: "")
+func slid(_ w: P, _ dx: CGFloat) -> P { var w = w; w.frame.origin.x += dx; return w }
+let claude = win(93, rect(-979, -406, 1003, 582), title: "Sill", pid: 9), finder = win(126, rect(300, 200, 900, 600), title: "Downloads", pid: 10)
+let swiped = MacSpaces(screens: [.init(key: "V", shown: 3, spaces: [desk(3, [93]), full(9, [7067, 8021])]), .init(key: "L", shown: 1, spaces: [desk(1, [126])])])
+let three = [lenovo, dell, virtual]
+for dx in [1834, 0, 40, 979, -700, 3000] as [CGFloat] {
+    let on = [slid(bar, dx), slid(ufo, dx), claude, finder]
+    let first = look(on, swiped, three), whole = look(on, on, swiped, three)
+    check("sliding \(dx) points off: its toolbar's window is no tile at the look that has the screen's windows alone: \(first.strips)", first.strips == [8021])
+    check("nor at the look that has them all, where its window is one in full screen still, with all the Space had: \(whole)",
+          whole == .init(fullScreen: [7067: virtual.offsetBy(dx: dx, dy: 0)], strips: [8021]))
+    check("from the back the same", look(Array(on.reversed()), Array(on.reversed()), swiped, three) == whole)
+}
+check("the slide over, no screen has them: listed as before, in its place",
+      look([claude, finder], [claude, finder, ufo, bar], swiped, three) == .init(fullScreen: [7067: virtual], strips: [8021], away: [7067]))
+check("another app's window on the screen is nothing of that Space's",
+      look([slid(bar, 1834), slid(ufo, 1834), claude, finder], swiped, three).fullScreen.keys.sorted() == [7067])
+check("an app whose toolbar is too short for a tile: its window is in full screen while it slides too",
+      look([slid(low, 300), slid(thin, 300)], [slid(low, 300), slid(thin, 300)], one(1, [desk(1), full(9, [396, 5])]), [book])
+      == .init(fullScreen: [396: book.offsetBy(dx: 300, dy: 0)], strips: [5]))
+check("two Spaces that slide at once, on two displays: each its own",
+      look([slid(bar, 500), slid(ufo, 500), slid(notched, -200)], MacSpaces(screens: [
+          .init(key: "V", shown: 3, spaces: [desk(3), full(9, [7067, 8021])]), .init(key: "B", shown: 1, spaces: [desk(1), full(8, [1])])]), [book, virtual])
+      == .init(fullScreen: [7067: virtual.offsetBy(dx: 500, dy: 0), 1: notched.frame.offsetBy(dx: -200, dy: 0)], strips: [8021]))
+// `sliding` itself: the ones no screen shows; with none of them so, the ones it still has.
+let members: Set<UInt32> = [7067, 8021]
+check("its windows off the screen, as before", CatalogWindows.sliding(members, onScreen: [claude], away: [ufo, bar, finder]) == [ufo, bar])
+check("all of them on the screen still: those", CatalogWindows.sliding(members, onScreen: [claude, bar, ufo], away: [finder]) == [bar, ufo])
+check("some off it and some on it is no slide: the ones off it alone (a window kept on every Space is open in each)",
+      CatalogWindows.sliding(members, onScreen: [bar], away: [ufo]) == [ufo] && CatalogWindows.sliding([7067, 8021, 93], onScreen: [claude], away: [ufo, bar]) == [ufo, bar])
+check("none of them anywhere: none", CatalogWindows.sliding(members, onScreen: [claude], away: [finder]).isEmpty && CatalogWindows.sliding([], onScreen: [bar], away: [ufo]).isEmpty)
+// One that fills the display as a window in full screen would, so that only the rule keeps it out.
+let pinned = win(94, rect(-979, -406, 979, 582), title: "Pinned", pid: 9)
+check("a window kept on every Space, on the screen while its app's full screen is away, is in no full screen for it",
+      look([pinned, finder], [pinned, finder, ufo, bar], MacSpaces(screens: [.init(key: "V", shown: 3, spaces: [desk(3, [94]), full(9, [7067, 8021, 94])]),
+                                                                           .init(key: "L", shown: 1, spaces: [desk(1, [126])])]), three)
+      == .init(fullScreen: [7067: virtual], strips: [8021], away: [7067]))
+
 check("every window is asked for only while something is away", !CatalogWindows.asksForAll(onScreen: [1], spaces: one(1, [desk(1, [1])]), covered: [], streaming: nil))
 check("a full-screen Space that does not show", CatalogWindows.asksForAll(onScreen: [1, 4], spaces: away, covered: [], streaming: nil))
 check("a covered desktop with windows, none without", CatalogWindows.asksForAll(onScreen: [2, 3, 4], spaces: over, covered: [1], streaming: nil)
@@ -288,6 +334,96 @@ check("the log's lines", F.asItIsLine(app: "Notes", picture: .screen(book)) == "
       && F.cameLine(app: "Notes", by: .accessibility, ms: 90).hasSuffix("90 ms (Accessibility brought it).")
       && F.stayedLine(app: "Notes") == "Spaces: Notes's window is in a Space no screen shows, and it did not come in 2.5 s.")
 
+// MARK: An app in full screen that brings another one forward (Noah, 2026-12-25: the device follows, within a few seconds of
+// its own tap, key or button, and only to one in full screen on the same display)
+
+do {
+    typealias H = F.Handover
+    // Steam's Big Picture (7) and the game (9), by the log of 2026-12-25.
+    let steam: UInt32 = 11200, game: UInt32 = 11235
+    func watched(_ on: Bool, window: UInt32 = 11200, display: UInt32? = 5, pictured: Bool = true) -> H.Watched {
+        H.Watched(window: window, pid: 7, display: display, onScreen: on, pictured: pictured)
+    }
+    func other(_ window: UInt32 = 11235, pid: Int32 = 9, display: UInt32? = 5, titled: Bool = true, size: CGFloat = 979 * 612) -> H.Other {
+        H.Other(window: window, pid: pid, display: display, titled: titled, size: size)
+    }
+    /// Steam on the screen at 100, and what the look at `now` says.
+    func judged(_ w: H.Watched?, _ others: [H.Other], front: Int32? = nil, on: Bool = true, input: Double? = 100.5, now: Double = 102) -> H.Verdict? {
+        var h = H()
+        check("on the screen: nothing", h.look(watched(true), others: [], front: 7, on: on, input: input, now: 100) == nil)
+        return h.look(w, others: others, front: front, on: on, input: input, now: now)
+    }
+    check("Resume: the game, 1.5 s after the button", judged(watched(false), [other()]) == .follows(game, after: 1.5))
+    check("4 s after the input: still followed", H.within == 4 && judged(watched(false), [other()], input: 98) == .follows(game, after: 4))
+    check("later than that: not", judged(watched(false), [other()], input: 97.5) == .stays(game, .noInput(4.5)))
+    check("no input of a device at all: not", judged(watched(false), [other()], input: nil) == .stays(game, .noInput(nil)))
+    check("the switch off: not", judged(watched(false), [other()], on: false) == .stays(game, .off))
+    check("the first app's window closed, or out of full screen: its own rules", judged(nil, [other()]) == nil && judged(watched(false, display: nil), [other()]) == nil)
+    check("in full screen on another display: not", judged(watched(false), [other(display: 6)]) == nil && judged(watched(false), [other(display: nil)]) == nil)
+    check("another window of the same app: not", judged(watched(false), [other(pid: 7)]) == nil)
+    check("the first app shows still, beside another: not", judged(watched(true), [other()]) == nil)
+    check("a desktop shows there, not an app: not", judged(watched(false), []) == nil)
+    check("two side by side: the one in front, else the larger, else the older",
+          judged(watched(false), [other(1, pid: 8, size: 10), other(2, pid: 9, size: 20)], front: 8) == .follows(1, after: 1.5)
+          && judged(watched(false), [other(1, pid: 8, size: 10), other(2, pid: 9, size: 20)]) == .follows(2, after: 1.5)
+          && judged(watched(false), [other(2, pid: 8), other(1, pid: 9)]) == .follows(1, after: 1.5))
+    // Once for each time the Mac leaves it.
+    var h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    check("a swipe at the Mac: said once", h.look(watched(false), others: [other()], front: nil, on: true, input: nil, now: 1) == .stays(game, .noInput(nil)))
+    check("no second line, whatever a device presses later", h.look(watched(false), others: [other()], front: nil, on: true, input: 2.9, now: 3) == nil
+          && h.look(watched(false), others: [other(3, pid: 4)], front: nil, on: true, input: 4.9, now: 5) == nil)
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: 4.9, now: 6)
+    check("back on the screen, then judged anew", h.look(watched(false), others: [other()], front: nil, on: true, input: 7, now: 8) == .follows(game, after: 1))
+    // A game that starts: its window on a desktop first, then in full screen.
+    h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    check("a desktop on the way", h.look(watched(false), others: [], front: nil, on: true, input: 0.5, now: 2) == nil
+          && h.look(watched(false, pictured: false), others: [other()], front: nil, on: true, input: 0.5, now: 3) == .follows(game, after: 2.5))
+    h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    check("a desktop for long: left for good, so what comes there later is no app's doing", h.look(watched(false), others: [], front: nil, on: true, input: 9, now: 10) == nil
+          && h.look(watched(false), others: [other()], front: nil, on: true, input: 11, now: 12) == nil)
+    // Picked, and away again before the first look.
+    h = H()
+    check("its picture had it on the screen: judged at the first look", h.look(watched(false), others: [other()], front: nil, on: true, input: 1, now: 2) == .follows(game, after: 1))
+    h = H()
+    check("it never came to a screen: nothing left it", h.look(watched(false, pictured: false), others: [other()], front: nil, on: true, input: 1, now: 2) == nil)
+    h = H()
+    _ = h.look(watched(true, window: 1), others: [], front: nil, on: true, input: 1, now: 1)
+    check("another window was on the screen, not this one", h.look(watched(false, window: steam, pictured: false), others: [other()], front: nil, on: true, input: 1, now: 2) == nil)
+    // macOS's own untitled window as one goes into full screen.
+    h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    check("untitled: a second look first", h.look(watched(false), others: [other(8, titled: false)], front: nil, on: true, input: 0.5, now: 1) == .waits)
+    check("the app's own in its place: that one", h.look(watched(false), others: [other()], front: nil, on: true, input: 0.5, now: 1.8) == .follows(game, after: 1.3))
+    h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    _ = h.look(watched(false), others: [other(titled: false)], front: nil, on: true, input: 0.5, now: 4)
+    check("untitled still: followed, timed from when it came", h.look(watched(false), others: [other(titled: false)], front: nil, on: true, input: 0.5, now: 6) == .follows(game, after: 3.5))
+    // The watched app back on the screen: what was seen before it is forgotten.
+    h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    _ = h.look(watched(false), others: [other(titled: false)], front: nil, on: true, input: 0.5, now: 1)
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: 0.5, now: 2)
+    check("an untitled one after the app was back: a second look again", h.look(watched(false), others: [other(titled: false)], front: nil, on: true, input: 2.5, now: 3) == .waits)
+    h = H()
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 0)
+    _ = h.look(watched(false), others: [other()], front: nil, on: true, input: nil, now: 1)
+    _ = h.look(watched(true), others: [], front: nil, on: true, input: nil, now: 2)
+    _ = h.look(watched(false, window: 1), others: [], front: nil, on: true, input: nil, now: 3)
+    check("judged, back, another picked for a moment, picked again and left at once: judged anew",
+          h.look(watched(false), others: [other()], front: nil, on: true, input: 4, now: 5) == .follows(game, after: 1))
+    // The words.
+    check("the line of one followed", H.followsLine(app: "Slay the Spire 2", from: "Steam Helper", device: "Noah’s iPhone Duo", after: 1.46)
+          == "Full screen: Slay the Spire 2 came forward in full screen over Steam Helper, 1.5 s after Noah’s iPhone Duo's input; it streams now.")
+    let stays = "Full screen: Slay the Spire 2 came forward in full screen over Steam Helper, which streams on: "
+    check("the lines of one not followed", H.staysLine(app: "Slay the Spire 2", from: "Steam Helper", why: .off) == stays + "Follow apps in full screen is off."
+          && H.staysLine(app: "Slay the Spire 2", from: "Steam Helper", why: .noInput(nil)) == stays + "no device sent a tap, a key or a button."
+          && H.staysLine(app: "Slay the Spire 2", from: "Steam Helper", why: .noInput(37.04)) == stays + "a device's last tap, key or button was 37.0 s before, not within 4 s.")
+    check("the switch's sentence is one", H.macNote.filter { $0 == "." }.count == 1 && H.macNote.hasSuffix("."))
+}
+
 // MARK: Random sessions on a stand-in Mac, with a copy of the catalog's and the coordinator's steps around the real functions
 
 struct Random: RandomNumberGenerator {
@@ -299,9 +435,13 @@ struct StandIn {
     struct Screen { var frame: CGRect; var camera: CGFloat; var spaces: [(id: UInt64, full: Bool)]; var shown: UInt64; var last: UInt64 }
     var screens: [Screen], wins: [Win] = [], nextID: UInt32 = 100, nextSpace: UInt64 = 50
     var knowsSpaces = true
+    /// A swipe's slide: the Space that showed on `screen` before it, whose windows the screen still has at the next look,
+    /// `dx` points from their places (the log's 1,834; never under 40, so that no place is taken for the same).
+    var slide: (screen: Int, space: UInt64, dx: CGFloat)? = nil
 
     func shows(_ w: Win) -> Bool { !w.minimized && screens[w.screen].shown == w.space }
-    var onScreen: [P] { wins.filter(shows).map(\.p) }
+    func slides(_ w: Win) -> Bool { slide.map { !w.minimized && w.screen == $0.screen && w.space == $0.space && !shows(w) } ?? false }
+    var onScreen: [P] { wins.filter(shows).map(\.p) + wins.filter(slides).map { var p = $0.p; p.frame.origin.x += slide!.dx; return p } }
     /// The window server's answer, as the reader gets it.
     var raw: [[String: Any]] {
         screens.enumerated().map { i, s in
@@ -363,6 +503,10 @@ struct StandIn {
     }
     mutating func close(_ id: UInt32) { leave(id); wins.removeAll { $0.p.id == id } }
     mutating func show(_ i: Int, _ space: UInt64) {
+        // By the numbers at hand, not the generator: the sessions' steps stay the ones they were before the slides.
+        if screens[i].shown != space {
+            slide = (i, screens[i].shown, CGFloat(40 + Int((space &* 131 &+ UInt64(nextID) &* 17) % 1900)) * (nextID % 2 == 0 ? 1 : -1))
+        }
         screens[i].shown = space
         if screens[i].spaces.contains(where: { $0.id == space && !$0.full }) { screens[i].last = space }
     }
@@ -372,13 +516,13 @@ struct StandIn {
         for w in wins where w.isStripOf == nil && !w.minimized {
             let s = screens[w.screen], covered = s.spaces.contains { $0.id == s.shown && $0.full } && w.space == s.last
             if w.space >= 50 { full.insert(w.p.id) }
-            if shows(w) || w.space >= 50 || covered || w.p.id == streaming { listed.insert(w.p.id) }
+            if shows(w) || slides(w) || w.space >= 50 || covered || w.p.id == streaming { listed.insert(w.p.id) }
         }
         return (listed, full)
     }
 }
 
-var looks = 0, restarts = 0, brought = 0
+var looks = 0, restarts = 0, brought = 0, slidAway = 0, slidToolbars = 0
 for seed in 0..<3000 {
     var g = Random(state: UInt64(seed) &* 2654435761 &+ 7)
     let count = Int.random(in: 1...3, using: &g)
@@ -415,8 +559,11 @@ for seed in 0..<3000 {
             }
         }
         if let id = active, mac.wins.first(where: { $0.p.id == id }).map({ $0.minimized }) ?? true { active = nil; running = nil }
-        // The catalog's look.
+        // The catalog's look: the one a swipe sets off has the windows of the Space that goes too (the slide).
         looks += 1
+        let sliding = mac.wins.filter(mac.slides)
+        if sliding.contains(where: { $0.space >= 50 }) { slidAway += 1 }
+        if sliding.contains(where: { $0.isStripOf != nil && $0.p.listable }) { slidToolbars += 1 }
         let on = mac.onScreen
         var spaces = mac.spaces()!
         spaces.minimized = Set(mac.wins.filter(\.minimized).map(\.p.id))
@@ -426,7 +573,7 @@ for seed in 0..<3000 {
         let l = look(on, asks ? mac.wins.map(\.p) : [], spaces, mac.screens.map(\.frame), covered: covered, streaming: active)
         let listed = Set(on.filter { $0.listable && !l.strips.contains($0.id) }.map(\.id)).union(l.away)
         let want = mac.expected(active)
-        check("seed \(seed): the list \(listed.sorted()) is \(want.listed.sorted())", listed == want.listed)
+        check("seed \(seed): the list \(listed.sorted()) is \(want.listed.sorted())\(sliding.isEmpty ? "" : " (a Space slides away)")", listed == want.listed)
         check("seed \(seed): in full screen \(l.fullScreen.keys.sorted()) are \(want.full.sorted())", Set(l.fullScreen.keys) == want.full)
         for (id, area) in l.fullScreen {
             let s = mac.screens[mac.wins.first { $0.p.id == id }!.screen]
@@ -458,9 +605,12 @@ for seed in 0..<3000 {
                 }
             }
         }
+        mac.slide = nil     // over by the next look
     }
 }
 check("the sessions had something in them: \(looks) looks, \(restarts) restarts, \(brought) Spaces brought", looks == 120_000 && restarts > 1000 && brought > 1000)
+check("and slides: \(slidAway) looks with a full-screen Space sliding away, \(slidToolbars) of them with a toolbar's window a tile would be made of",
+      slidAway > 300 && slidToolbars > 100)
 
 // MARK: The host goes by it, in one place
 
@@ -475,6 +625,14 @@ if let from = host.range(of: "            if way == .asItIs {\n"), let to = host
     check("as it is: nothing takes it out of full screen, moves it or sizes it", !branch.contains("leaveFullScreen") && !branch.contains("fitToViewport") && !branch.contains("resize(")
           && !branch.contains(".move(") && !branch.contains("stage.prepare") && !branch.contains(".perform(") && branch.contains("activateAndRaise(window: w)"))
 } else { check("the branch is there", false) }
+check("an app brought forward is followed before the first one's picture is made again", host.contains("        if followsBroughtApp() { return }\n        if followsFullScreen() {\n"))
+if let from = host.range(of: "    private func follow(broughtApp id: CGWindowID"), let to = host.range(of: "    private func lastDeviceInput()") {
+    let body = String(host[from.upperBound..<to.lowerBound])
+    check("followed without raising anything: the Mac's own apps did it", body.contains("await select(.window(id), why: .broughtForward(by: first, device: device))") && !body.contains("bringForward")
+          && !body.contains("activateAndRaise") && body.contains("active == was"))
+} else { check("the follow is there", false) }
+check("not while Sill itself takes the Mac from Space to Space", host.contains("guard !switching, !shuttingDown, !goingBack, !pressingElsewhere, lockAllowed.windows else { return false }"))
+check("a tap, a click, a key and text are a device's input, a move and a scroll not", host.contains("case .buttonDown, .buttonUp, .keyDown, .text: pressedAt[device] = "))
 check("a viewport sizes nothing there", host.contains("if asItIs != nil { return }\n"))
 check("the menu bar is in the picture while macOS shows it", host.contains("if #available(macOS 14.2, *) { filter.includeMenuBar = true }"))
 check("the lights reach a window by its ID, listed or not", host.contains("if found == nil { found = await catalog.resolveWindow(id: cmd.id) }"))
@@ -491,5 +649,5 @@ check("a pick brings it out before anything that streams is touched", host.range
       host[a.upperBound...].prefix(200).contains("await handlePick(source, why: why, caller: caller)") } == true)
 check("the stage makes no display for a window in the Mac's full screen", stage.contains("if placement?.windowID != p.windowID, WindowSizer.isFullScreen(p.element) { throw Failure.inFullScreen }\n\n        // (3)"))
 
-print("\(passes) passed, \(fails) failed; \(looks) looks, \(restarts) pictures made again, \(brought) Spaces brought")
+print("\(passes) passed, \(fails) failed; \(looks) looks, \(restarts) pictures made again, \(brought) Spaces brought, \(slidAway) slides away from a full screen")
 exit(fails == 0 ? 0 : 1)
