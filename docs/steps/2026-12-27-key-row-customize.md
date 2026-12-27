@@ -35,3 +35,8 @@ Laptop Keyboard this row is hidden, held keys let go (`stopOwn`). The three Sett
 Keys and its rows are to be added there. #760 changes Hide Aa's default, not its place. #711's languages have none of these words.
 **With key-row-mac-keys (#763)**: its `MacKeyLink.offers` is what `KeyRowStore.macDoes` waits for. The third draft gives each `Need.mac` name its key there,
 and a set-up for Shortcut and Open.
+**Learned**: `KeyRow.key` drawing `ownKey`, which draws `key`, compiles file by file and fails with the rest of the app ("opaque return type … in terms of
+itself"): type-check the files that hold each other's views together. A scroll view of one's own over Settings needs `SystemEdgeEffect`, or iOS 26's
+edge effect blurs what is under the header.
+
+What was run, what was not, and Noah's steps are in the pull request's description (#762).
