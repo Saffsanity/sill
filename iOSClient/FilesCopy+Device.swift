@@ -241,18 +241,39 @@ enum DeviceFilesCopy {
         }
     }
 
-    /// How long the end of a transfer from the Mac stays on the chip: longer than one to it, for Show and Save to
-    /// Photos.
+    /// How long the end of a transfer from the Mac stays on the chip: longer than one to it, for Show, Open and
+    /// Save to Photos.
     static let incomingResultLifetime = 12.0
 
     static let accept = "Accept"
     static let decline = "Decline"
+    /// The first kept file, over the stream (Quick Look, which carries the system's Share).
     static let show = "Show"
+    /// The folder the files went to, in Files' own browser (FilesOverStream).
+    static let open = "Open"
+    /// Open for VoiceOver, which reads it after Show.
+    static let openSpoken = "Open the folder"
     static let cancelReceivingSpoken = "Cancel receiving"
     static let cancelPickSpoken = "Stop asking for files"
 
     /// Save to Photos, for the kept files that are photos or videos: "Save to Photos", "Save 3 to Photos".
     static func saveToPhotos(count: Int) -> String { count == 1 ? "Save to Photos" : "Save \(count) to Photos" }
+
+    /// The notice's buttons once files from the Mac are kept: Show and Open while any of them is still where it was
+    /// saved (Save Photos and Videos to Photos takes them out again, and a person may from Open), else neither, since
+    /// Show would show nothing and Open a folder without them; and Save to Photos until it was used.
+    struct ReceivedButtons: Equatable {
+        /// The file Show opens first: the first one still there.
+        var show: String?
+        var open = false
+        /// How many Save to Photos takes; 0: no such button.
+        var photos = 0
+    }
+
+    static func receivedButtons(_ i: IncomingFiles, photosAnswered: Bool) -> ReceivedButtons {
+        guard i.folder != nil, let first = i.here.first else { return ReceivedButtons() }
+        return ReceivedButtons(show: first, open: true, photos: photosAnswered ? 0 : i.photos.count)
+    }
 
     /// What became of Save to Photos, on the chip.
     enum PhotosResult: Equatable {
@@ -324,11 +345,26 @@ struct IncomingFiles: Equatable {
     var since: Double
     /// The files answer this device's own Get Files.
     let asked: Bool
-    /// Where kept files go: Documents › From ‹Mac› (SillDocuments), for Show and Save to Photos.
+    /// Where kept files go: Documents › From ‹Mac› (SillDocuments), for Show, Open and Save to Photos.
     var folder: URL?
     /// `picking`: the Mac said its Open panel is in the picture this device shows (`FileTransfer.inPicture`); else it is on
     /// the Mac's own screen, or an older Mac said nothing.
     var inPicture = false
+    /// Kept files that are no longer where they were saved, as `look` last found.
+    var gone: Set<String> = []
+
+    /// The kept files still where they were saved, in order.
+    var here: [String] {
+        if case .done(let kept) = phase { return kept.filter { !gone.contains($0) } }
+        return []
+    }
+
+    /// Looks which kept files are still in their folder. Asked once they are kept, after Save to Photos and after Show or
+    /// Open closes, never as the chip draws.
+    mutating func look(exists: (URL) -> Bool) {
+        guard let folder, case .done(let kept) = phase else { return }
+        gone = Set(kept.filter { !exists(folder.appendingPathComponent($0)) })
+    }
 
     var isOver: Bool {
         switch phase {
@@ -343,11 +379,8 @@ struct IncomingFiles: Equatable {
         return total == 0 ? 0 : min(1, Double(written) / Double(total))
     }
 
-    /// The kept files that are photos or videos (Save to Photos).
-    var photos: [String] {
-        if case .done(let kept) = phase { return kept.filter(DeviceFilesCopy.isPhotoOrVideo) }
-        return []
-    }
+    /// The kept files that are photos or videos (Save to Photos), still where they were saved.
+    var photos: [String] { here.filter(DeviceFilesCopy.isPhotoOrVideo) }
 
     /// Whether the session's own moves wait for it: while it runs (asked about, or coming).
     static func holdsMoves(_ i: IncomingFiles?) -> Bool { i.map { !$0.isOver } ?? false }

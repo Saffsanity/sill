@@ -1,0 +1,3 @@
+# The notice's Show, Open and Save to Photos on an iPad mini, and what Open opens.
+ipad-three       -SillLayout device -SillFiles received3
+ipad-open-folder -SillLayout device -SillFiles receivedopen --wait=8

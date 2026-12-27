@@ -902,6 +902,7 @@ struct StreamScreen: View {
             drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
+        .background(FilesOverStream(client: client))
         .modifier(SettingsCovers(client: client, open: settingsOpen))
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .modifier(AaFollows(client: client, held: $aaHeld))
@@ -1489,6 +1490,7 @@ struct StreamScreen: View {
         if tour != nil { takers.insert(.tour) }
         if drawerOpen { takers.insert(.drawer) }
         if menusOpen { takers.insert(.menus) }
+        if client.filesUp { takers.insert(.files) }
         return takers
     }
 

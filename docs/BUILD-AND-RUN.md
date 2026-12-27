@@ -783,7 +783,8 @@ chip over the stream and the line under the Settings panel's Files rows, or a fi
 Sill asking to be sent; `-SillFiles incoming|picking|receiving|received|received3|photosSaved|
 receiveStopped`: a transfer from the Mac, the mock Mac then giving files, so Get Files and the
 receiving switches show; `pickingpicture`, `pickcancelled` and `picktime`: Get Files with the panel in the picture,
-cancelled, and after its 3 minutes; `-SillSettingsScroll files` starts the panel at the Files rows),
+cancelled, and after its 3 minutes; `receivedmoved`: the file gone to Photos by the switch, so neither Show nor Open;
+`receivedopen`: what Open opens, over the stream, on three files it makes in the simulator's own From ‹Mac› (`Scripts/harness-photos/files-open-*.cases`); `-SillSettingsScroll files` starts the panel at the Files rows),
 `-SillSyncHost on|off|old` (the Sill Folder's rows, `-Sill.syncFolder 1` with this device's switch on, `-SillSettingsScroll
 sync` the panel at them) and `-SillSyncNotice added|folder|updated|renamed|moved|deleted|deletedfile|many|mixed|both|noroom|
 toomany|own|moving` (DEBUG: that notice on the chip, docs/files-sync-plan.md §12; it stays),

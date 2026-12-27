@@ -1,5 +1,4 @@
 import SwiftUI
-import QuickLook
 import StreamProtocol
 
 /// The chip over the stream for files and photos (docs/files-plan.md §10), in the clipboard chip's corner, which
@@ -7,13 +6,11 @@ import StreamProtocol
 /// its percentage and Cancel; its end for a moment ("Saved in Downloads › Sill on ‹Mac›.", or why it stopped);
 /// and a file shared into Sill, "Send ‹name› to ‹Mac›?" with Send and Cancel. From the Mac: its question ("‹Mac›
 /// wants to send you…", Accept, Decline), this device's Get Files waiting for the Mac's panel, the percentage and
-/// Cancel, and the end with Show (Quick Look, which carries the system's Share) and Save to Photos. Which transfer
+/// Cancel, and the end with Show, Open (both FilesOverStream's) and Save to Photos. Which transfer
 /// shows when both directions have one is DeviceFilesCopy.chip's. While no transfer has it, what the Sill Folder's sync
 /// did (SyncNotices, docs/files-sync-plan.md §12). Placed and hidden by StreamScreen; takes no touch outside itself.
 struct FileChip: View {
     @ObservedObject var client: StreamClient
-    /// The kept file Quick Look shows (Show).
-    @State private var preview: URL?
 
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
 
@@ -62,13 +59,6 @@ struct FileChip: View {
         .animation(.easeOut(duration: 0.2), value: client.fileIn?.isOver)
         .animation(.easeOut(duration: 0.2), value: client.filesShared)
         .animation(.easeOut(duration: 0.2), value: client.syncNotice?.id)
-        .quickLookPreview($preview, in: keptURLs)
-    }
-
-    /// The last transfer from the Mac's kept files, for Quick Look.
-    private var keptURLs: [URL] {
-        guard let i = client.fileIn, let folder = i.folder, case .done(let kept) = i.phase else { return [] }
-        return kept.map { folder.appendingPathComponent($0) }
     }
 
     /// A transfer from the Mac, in its phase.
@@ -179,43 +169,90 @@ struct FileChip: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// Files from the Mac are kept: on one row where the words fit beside the buttons, else (an iPhone, the iPhone Duo's
+    /// cover) the words above them, whole.
     private func incomingDone(_ i: IncomingFiles) -> some View {
-        let photos = i.photos
-        return HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Palette.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(DeviceFilesCopy.incomingTitle(i, mac: mac, device: StreamClient.deviceWord))
-                    .font(.footnote)
-                    .foregroundStyle(Palette.text)
+        let buttons = DeviceFilesCopy.receivedButtons(i, photosAnswered: client.photosResult != nil)
+        let icon = Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(Palette.accent)
+            .accessibilityHidden(true)
+        let words = VStack(alignment: .leading, spacing: 3) {
+            Text(DeviceFilesCopy.incomingTitle(i, mac: mac, device: StreamClient.deviceWord))
+                .font(.footnote)
+                .foregroundStyle(Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+            if let r = client.photosResult {
+                Text(DeviceFilesCopy.photosLine(r))
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                if let r = client.photosResult {
-                    Text(DeviceFilesCopy.photosLine(r))
-                        .font(.caption)
-                        .foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                icon
+                words.layoutPriority(-1)
+                HStack(spacing: 8) { receivedFolder(buttons); receivedPhotos(buttons) }
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, buttons.open ? 6 : 14)
+            .padding(.vertical, buttons.open ? 6 : 9)
+            .chipBackground()
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    icon
+                    words
+                    Spacer(minLength: 0)
+                }
+                if buttons.open {
+                    // Beside each other; Save to Photos under them where a large text leaves no room for three.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { receivedFolder(buttons); receivedPhotos(buttons) }
+                        VStack(alignment: .trailing, spacing: 8) {
+                            HStack(spacing: 8) { receivedFolder(buttons) }
+                            receivedPhotos(buttons)
+                        }
+                    }
                 }
             }
-            .layoutPriority(-1)
-            Button(DeviceFilesCopy.show) { preview = keptURLs.first }
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .padding(.vertical, 10)
+            .chipBackground(corner: 20)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Show, the first file over the stream, and Open, the folder they are all in.
+    @ViewBuilder private func receivedFolder(_ buttons: DeviceFilesCopy.ReceivedButtons) -> some View {
+        if buttons.show != nil {
+            Button(action: { client.showReceived() }) { Text(DeviceFilesCopy.show).lineLimit(1).fixedSize() }
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .tint(Palette.accent)
-            if !photos.isEmpty, client.photosResult == nil {
-                Button(DeviceFilesCopy.saveToPhotos(count: photos.count)) { client.saveToPhotos() }
-                    .font(.footnote.weight(.semibold))
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(Palette.accent)
-            }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .padding(.vertical, 6)
-        .chipBackground()
-        .accessibilityElement(children: .contain)
+        if buttons.open {
+            Button(action: { client.openReceived() }) { Text(DeviceFilesCopy.open).lineLimit(1).fixedSize() }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(Palette.accent)
+                .accessibilityLabel(DeviceFilesCopy.openSpoken)
+                .accessibilityInputLabels([DeviceFilesCopy.open])
+        }
+    }
+
+    @ViewBuilder private func receivedPhotos(_ buttons: DeviceFilesCopy.ReceivedButtons) -> some View {
+        if buttons.photos > 0 {
+            Button(action: { client.saveToPhotos() }) {
+                Text(DeviceFilesCopy.saveToPhotos(count: buttons.photos)).lineLimit(1).fixedSize()
+            }
+            .font(.footnote.weight(.semibold))
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(Palette.accent)
+        }
     }
 
     private func incomingStopped(_ i: IncomingFiles) -> some View {

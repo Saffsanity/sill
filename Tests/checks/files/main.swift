@@ -885,6 +885,28 @@ eq(DC.photosLine(.denied), "Sill can’t add to Photos. Allow it in Settings ›
 eq(DC.photosLine(.failed("a.heic")), "Photos couldn’t take “a.heic”.", "refused by Photos")
 eq(inc(.done(["a.heic", "b.pdf", "c.mov"]), names: ["a.heic", "b.pdf", "c.mov"]).photos, ["a.heic", "c.mov"], "Save to Photos takes the photos and videos")
 eq(inc(.receiving, names: ["a.heic"]).photos, [], "nothing to save before it is kept")
+// The notice's buttons: Show and Open while a kept file is still where it was saved, Save to Photos until it was used.
+eq(DC.show, "Show", "Show"); eq(DC.open, "Open", "Open"); eq(DC.openSpoken, "Open the folder", "Open, as VoiceOver reads it")
+typealias Buttons = DeviceFilesCopy.ReceivedButtons
+var threeKept = inc(.done(["a.heic", "b.pdf", "c.mov"]), names: ["a.heic", "b.pdf", "c.mov"])
+eq(DC.receivedButtons(threeKept, photosAnswered: false), Buttons(), "no folder: no button")
+threeKept.folder = URL(fileURLWithPath: "/tmp/From Mac mini", isDirectory: true)
+eq(DC.receivedButtons(threeKept, photosAnswered: false), Buttons(show: "a.heic", open: true, photos: 2), "three kept: all three buttons, the first file shown")
+eq(DC.receivedButtons(threeKept, photosAnswered: true), Buttons(show: "a.heic", open: true, photos: 0), "Photos answered: Show and Open stay")
+var looked: [String] = []
+threeKept.look { looked.append($0.path); return $0.lastPathComponent == "b.pdf" }
+eq(looked, ["/tmp/From Mac mini/a.heic", "/tmp/From Mac mini/b.pdf", "/tmp/From Mac mini/c.mov"], "looked for in their folder")
+eq(threeKept.here, ["b.pdf"], "the photo and the video went to Photos")
+eq(DC.receivedButtons(threeKept, photosAnswered: false), Buttons(show: "b.pdf", open: true, photos: 0), "Show opens the one still there; none left for Photos")
+threeKept.look { _ in false }
+eq(DC.receivedButtons(threeKept, photosAnswered: false), Buttons(), "none left: neither Show nor Open, which would show a folder without them")
+threeKept.look { _ in true }
+eq(threeKept.here.count, 3, "back again: looked at anew")
+var notYet = inc(.receiving, names: ["a.heic"])
+notYet.folder = threeKept.folder
+notYet.look { _ in false }
+check(notYet.gone.isEmpty && notYet.here.isEmpty, "nothing looked for before the files are kept")
+eq(DC.receivedButtons(notYet, photosAnswered: false), Buttons(), "nor a button")
 eq(inc(.receiving, total: 0).fraction, 0, "no bytes: 0 while it runs"); eq(inc(.done([]), total: 0).fraction, 1, "and 1 once done")
 eq(inc(.receiving, total: 10, written: 30).fraction, 1, "never past 1")
 check(!IncomingFiles.holdsMoves(nil) && IncomingFiles.holdsMoves(inc(.asking)) && IncomingFiles.holdsMoves(inc(.receiving))

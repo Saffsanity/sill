@@ -1,0 +1,4 @@
+# The notice's Show, Open and Save to Photos on an iPhone, and what Open opens (files-open-duo.cases has the Duo's).
+iphone-three         -SillLayout 402x874 -SillFiles received3
+iphone-three-largest -SillLayout 402x874 -SillFiles received3 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
+iphone-open-folder   -SillLayout 402x874 -SillFiles receivedopen --wait=8
