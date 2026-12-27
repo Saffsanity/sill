@@ -82,6 +82,9 @@ rule(not re.search(r"ripple[A-Z]|haloDots|dotSpacing|ray[A-Z]|batteryOut|ringWid
 # The pictures show the device in the hand, and nothing is cut off at the bottom.
 rule("pad: pad, padSideways: padSideways(size))" in screen and all(f"{s}" in screen for s in ["return .welcome(device)", "muted, on: device)", "ownDesktop, on: device)", "return .find(device)", "let scene = scene(l.device)"]),
      "each picture with a device draws this one, as it is held", "SetupScreen.scene")
+rule("for part in face.body {" in picture and "for p in face.glass.map(mine)" in picture and "                cut(all, to: mine(duo.glassPath), shows)\n            }\n            crease(face)" in picture
+     and "ForEach(Array(duo.parts.enumerated())" in camera and "if let duo = shown.device.face.duo { self.duo(duo, shown) }" in camera and ".clipShape(Drawn(path: Path(duo.glassPath)))" in camera,
+     "every iPhone Duo in the pictures is the one shared body, its screen cut to its own corners", "SetupPicture.device, SetupCameraPicture.phone")
 column = screen[screen.find("    private func column(_ l: SetupLayout)"):screen.find("    /// The words as large as the page")]
 rule(-1 < column.find("ScrollView(.vertical)") < column.find("            foot(l)\n") and column.count("foot(l)") == 1, "the words scroll, the buttons stay under them", "SetupScreen.column")
 
