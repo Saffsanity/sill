@@ -107,6 +107,7 @@ for shift in stride(from: C.Trial.shifts.lowerBound, through: C.Trial.shifts.upp
 }
 for t in trials {
     let p = place(t)
+    check(p.strip.minY == 479 + t.shift && p.strip.height == t.height && p.keysTop == p.strip.maxY + 5, "\(t): where it says, as tall, the keys under it: \(p)")
     check(p.touch.minY == pane.maxY && !p.touch.intersects(pane), "\(t): the picture ends where it begins")
     check(near(p.touch.maxY, board(p).minY) && !p.touch.intersects(board(p)), "\(t): the keys' own room begins where it ends")
     check(!p.touch.intersects(pad(p)) && pad(p).height >= 150, "\(t): the trackpad is under it, \(pad(p).height) points of it")
