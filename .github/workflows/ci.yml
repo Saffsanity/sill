@@ -208,8 +208,9 @@ jobs:
           CHECK: ${{ matrix.check }}
         run: Tests/checks/run-all.sh --mutants "$CHECK"
 
-  # Run by hand on a draft's branch: its commit no longer waits to be asked for (draft.yml's commit status,
-  # the same words). Never on main, which has no such status.
+  # Run by hand on a draft's branch, or by draft.yml for the label: GitHub leaves such a run out of the pull
+  # request's own list, so the commit status draft.yml began (the same words) says that it goes, and then how
+  # it ended. Never on main, which has no such status. These two jobs fetch and run nothing of the branch's.
   asked:
     name: Say that the check was asked for
     if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
@@ -218,11 +219,36 @@ jobs:
     permissions:
       statuses: write
     steps:
-      - name: The commit status, no longer waiting
+      - name: The commit status, waiting for the result
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          gh api --silent "repos/$REPO/statuses/$SHA" -f state=success -f context="Check asked for" \
-            -f description="Asked for. The result is that of Build and check, not this line"
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state=pending -f context="Check asked for" \
+            -f description="Asked for: waiting for a Mac, or running. The result will be here"
+
+  answered:
+    name: Say how the check ended
+    needs: [asked, build]
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: The commit status, with the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULT: ${{ needs.build.result }}
+        run: |
+          case "$RESULT" in
+            success) state=success; words="Passed: Build and check on this commit" ;;
+            failure) state=failure; words="FAILED: Build and check on this commit" ;;
+            *) state=pending; words="NOT CHECKED: the check was stopped before its end. Ask again" ;;
+          esac
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state="$state" -f context="Check asked for" \
+            -f description="$words" -f target_url="$RUN"

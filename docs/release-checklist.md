@@ -1337,9 +1337,11 @@ releases are checked as before. To ask for a draft's check, any one of:
 - [ ] **By hand, the way for an agent:** `gh workflow run ci.yml --repo Saffsanity/sill --ref <branch>`, or
       Actions › CI › Run workflow with the branch chosen. It checks the branch as it is, not merged with
       main, and works while the pull request has a conflict. Merge main into the branch first: a branch
-      without this change is checked, but its "Check asked for" goes on waiting.
+      without this change is checked, but its "Check asked for" goes on waiting or, with only #748's,
+      says "Asked for" in green before there is a result.
 - [ ] **The label `run-checks`** on the pull request. The first time, type the name in the Labels menu and
-      create it there. Not for a draft from a fork: mark that one ready.
+      create it there. It does nothing on a draft from a fork (mark that one ready), and nothing while the
+      pull request has a conflict (ask by hand).
 
 Ask once the work is finished, and not just before marking it ready, which checks it again. Each ask is for
 the newest commit: after another push, ask again (the label: take it off, put it back). GitHub's "Re-run" of
@@ -1349,11 +1351,23 @@ a skipped run does not ask.
 counts a skipped job as a success ("[A job that is skipped will report its status as
 "Success"](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)"),
 so `.github/workflows/draft.yml` puts a commit status beside it, "Check asked for", which waits: "NOT
-CHECKED: a draft…". The commit then counts as pending, never as passed, until the check is asked for; from
-then on "Build and check" has the result. `gh pr checks` calls it pending too, so `--watch` on a draft
-nobody asked for never ends. A draft that changes documents alone shows nothing, as before. A draft stacked
-on a branch without this change is still checked at every push until main is merged into that branch, and
-its status waits all the same.
+CHECKED: a draft…". The commit then counts as pending, never as passed. `gh pr checks` calls it pending too,
+so `--watch` on a draft nobody asked for never ends. **Asked for by the label or by hand, this line is where
+the result shows:** "Asked for…" while the check waits or runs, then "Passed…" or "FAILED…". GitHub leaves
+a run started that way out of the pull request's own list, whose "Build and check" goes on saying "Skipped"
+(seen on 2026-12-27, #756). Marked ready, "Build and check" in the list has the result. A draft that changes documents alone shows nothing, as before.
+
+**A draft from a fork gets no such line.** GitHub gives its runs a token that only reads. Its page shows the
+skipped jobs alone, which GitHub counts as passed: there, look for whether "Build and check" ran or says
+"Skipped". Nor does a draft that conflicts with its base get the line: GitHub starts nothing for it, so
+its newest commit shows no check at all.
+
+(Until 2026-12-27 `draft.yml` used `pull_request_target`, which would reach forks and conflicts too. GitHub
+has blocked it in public repositories since 2026-12-02 unless a policy under Settings › Actions › Policies
+allows it, so it never ran: docs/steps/2026-12-27-draft-check-repair.md.)
+
+A draft stacked on a branch without this change is still checked at every push, without the line, until main
+is merged into either branch.
 
 **A merge does not wait for the check**, before this change or after: main's ruleset (read on 2026-12-26)
 asks for a pull request, with no approval and no required check. A draft cannot be merged; one just marked
