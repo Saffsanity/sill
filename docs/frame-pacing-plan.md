@@ -224,9 +224,14 @@ chose: "So instead of 90 let's shoot for 80 for native 80 fps promotion". In the
 
 | | never shown | a refresh too long | longest | arriving to shown |
 |---|---|---|---|---|
-EIGHTY
+| 80 on 60 | 19.94 | 0.00 | 16.7 ms | 41.6 ms |
+| 80 on 80, without | 5.35 | 5.06 | 37.5 ms | 19.2 ms |
+| 80 on 80 | 0.00 | 0.01 | 25.0 ms | 30.3 ms |
+| 80 on 120, without | 0.36 | 0.35 | 33.3 ms | 17.2 ms |
+| 80 on 120 | 0.02 | 0.03 | 25.0 ms | 28.2 ms |
+
 On an iPhone at 80 every frame is seen once and stands 12.5 ms. An iPad Pro's screen has no 80 (Apple's table), so its row has none; nor has one of a
-60 Hz screen, which has 30 and 60 (`SettingsChoices.even`). The Virtual Desktop refreshes at 80 with it and each of its frames is sent.
+60 Hz screen, which has 30 and 60. The Virtual Desktop refreshes at 80 with it and each of its frames is sent.
 
 **The touches.** UIKit hands them over once a refresh. Over 60 nothing changes: the ask is 120, at rest and under the hand, so the 114
 a second to the Mac stay and there is nothing to switch. At 60 they come 60 a second, as they did before. Only for a stream of 30 or less
@@ -234,6 +239,8 @@ does the hand's rate differ, and it changes at the gesture's start and a second 
 
 **What the change costs.** Up, nothing. Down from 60 to 30 the frame on the screen can be for a refresh there no longer is, so about every
 second time one frame stays one refresh of 60 longer (0.3 a second in the model with a gesture every 1.8 s), once, after the hand has gone. None is lost.
+Since 2026-12-27 a touch goes to 120 from any rate. In the same model that costs nothing at 60; at 80, whose refreshes are not all 120's too, 0.4 frames a second are never seen, less than one a
+gesture, and at 30 0.1.
 
 **Even Motion at each rate.** Its lead is time, not refreshes: the frame's time is set half a refresh of 120 before its refresh
 (`FramePace.slot`), so the lead stays 16.7 ms on the Duo at 120, 75, 60 and 30, where half a refresh of 60 would have made it 25. A
