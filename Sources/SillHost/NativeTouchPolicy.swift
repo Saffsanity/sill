@@ -7,22 +7,27 @@ import StreamProtocol
 /// something changes under them. Pure: it decides, NativeTouchHub does it on `sill.touch`, VirtualTouchscreen makes the
 /// device. Checked by Tests/checks/native-touch.
 ///
-/// UNPROVEN until Noah has run the test app (Tests/touchprobe, draft pull request #565): so it does nothing at all unless
-/// `key` is set in Sill's defaults, which nothing in Sill does.
+/// Its switch is Settings › Streaming's Native Touch (HostConfig.nativeTouch), on by default (Noah, 2026-12-26). Devices are
+/// offered it only by a Mac that can ever have it (`offered`); with any other their Touch Mode has two choices, as before it.
 ///
 /// The fallback: whenever it cannot be (`No`), the window list says so and devices send a finger as before, Direct Touch.
 /// Nothing is lost but the touches of that moment, which end as cancels, never as taps.
 struct NativeTouchPolicy {
-    /// The hidden switch, off: `defaults write me.saffer.sill.mac SillNativeTouch -bool YES`.
-    static let key = "SillNativeTouch"
     /// macOS from which it is offered.
     static let macOS = (major: 27, minor: 3)
+
+    static func takes(macOS v: (major: Int, minor: Int)) -> Bool { (v.major, v.minor) >= (macOS.major, macOS.minor) }
+
+    /// Whether the window list says anything of it (`WindowList.nativeTouch`), so that a device has the choice: the switch is
+    /// on, and neither this Mac's macOS nor this version of Sill rules it out for good. What passes (Accessibility not
+    /// allowed yet, a darkened screen, a turned display) is a 0 there, and the choice stays.
+    static func offered(on: Bool, macOS v: (major: Int, minor: Int), entitled: Bool) -> Bool { on && takes(macOS: v) && entitled }
 
     // MARK: Whether it can be
 
     /// Why not, for the log and the window list. In the order they are looked at.
     enum No: String, Equatable, CaseIterable {
-        case off, oldMacOS, notApproved, noAccessibility, otherUser, darkened, nothingShown, noDisplay, turned, refused
+        case off, oldMacOS, notApproved, noAccessibility, lockUnread, otherUser, darkened, nothingShown, noDisplay, turned, refused
 
         /// The log's words, after "Native Touch: ".
         var words: String {
@@ -31,6 +36,7 @@ struct NativeTouchPolicy {
             case .oldMacOS: return "this Mac needs macOS \(NativeTouchPolicy.macOS.major).\(NativeTouchPolicy.macOS.minor) or later. Devices use Direct Touch."
             case .notApproved: return "this version of Sill does not carry Apple’s approval for it. Devices use Direct Touch."
             case .noAccessibility: return "Sill needs Accessibility for it. Devices use Direct Touch."
+            case .lockUnread: return "not until Sill has read whether this Mac is locked, a moment after it opens."
             case .otherUser: return "not while another user is on this Mac’s screen."
             case .darkened: return "not while this Mac’s screen is darkened. Devices use Direct Touch."
             case .nothingShown: return "nothing is shown to a device."
@@ -49,12 +55,15 @@ struct NativeTouchPolicy {
         var entitled = false
         var accessibility = false
         var lock: LockPolicy.Reading = .unlocked
+        /// Whether `lock` has been read at all (LockGate.established). Until it is, as Sill opens, `lock` says off console
+        /// though nobody else is there: every launch's log named another user (Noah's Mac, 2026-12-26).
+        var lockRead = true
         /// Darken this Mac's screen is up: it lights the screen again at the first input that is not a device's, and a
         /// touchscreen's touches cannot say they are.
         var dark = false
 
         static func == (a: Mac, b: Mac) -> Bool {
-            a.on == b.on && a.macOS == b.macOS && a.entitled == b.entitled && a.accessibility == b.accessibility && a.lock == b.lock && a.dark == b.dark
+            a.on == b.on && a.macOS == b.macOS && a.entitled == b.entitled && a.accessibility == b.accessibility && a.lock == b.lock && a.lockRead == b.lockRead && a.dark == b.dark
         }
     }
 
@@ -90,11 +99,12 @@ struct NativeTouchPolicy {
     /// Why there is no touchscreen now, or nil where one can be.
     static func why(_ mac: Mac, shown: Bool, target: Target?, refused: Set<String>) -> No? {
         if !mac.on { return .off }
-        if (mac.macOS.major, mac.macOS.minor) < (macOS.major, macOS.minor) { return .oldMacOS }
+        if !takes(macOS: mac.macOS) { return .oldMacOS }
         if !mac.entitled { return .notApproved }
         if !mac.accessibility { return .noAccessibility }
         // At this Mac's lock screen it stays (Noah, 2026-12-25, after his lock screen trial: "I want to be able to use the touch
         // functionality on the lock screen. Don't remove it."): a paired device's fingers land there as its clicks and keys do.
+        if !mac.lockRead { return .lockUnread }
         if mac.lock == .offConsole { return .otherUser }
         if mac.dark { return .darkened }
         if !shown { return .nothingShown }
@@ -128,9 +138,13 @@ struct NativeTouchPolicy {
     }
 }
 
-/// What Sill.app's Settings read of it.
+/// What Sill.app's settings read of it.
 package enum NativeTouchSettings {
-    package static var on: Bool { UserDefaults.standard.bool(forKey: NativeTouchPolicy.key) }
+    /// The hidden switch of the test builds before Settings › Streaming had one, a key nothing reads any more.
+    package static let formerKey = "SillNativeTouch"
+    /// What Sill.app saves for its switch at launch, before it forgets `formerKey`: what the hidden switch said, once, and
+    /// nil to save nothing (it was never set, or the switch in Settings has been used, which wins).
+    package static func toSave(former: Bool?, saved: Bool?) -> Bool? { saved == nil ? former : nil }
     /// A hidden choice while it is being settled on Noah's Mac, read each time so it can be changed while Sill runs:
     /// `defaults write me.saffer.sill.mac SillNativeTouchPointer -string off|warp|move`. Anything else, and nothing: off.
     static let pointerKey = "SillNativeTouchPointer"
@@ -139,7 +153,7 @@ package enum NativeTouchSettings {
     }
     package static var macOSTakesIt: Bool {
         let v = ProcessInfo.processInfo.operatingSystemVersion
-        return (v.majorVersion, v.minorVersion) >= (NativeTouchPolicy.macOS.major, NativeTouchPolicy.macOS.minor)
+        return NativeTouchPolicy.takes(macOS: (v.majorVersion, v.minorVersion))
     }
 }
 
@@ -150,6 +164,8 @@ package enum NativeTouchSettings {
 ///   another display is another touchscreen.
 /// - One device's fingers at a time: the first to touch has it until its last finger is gone, and another device's
 ///   fingers, or one's own that were down when the touches were taken back, count for nothing until they have all left.
+/// - A finger that lands while the touchscreen is still being made (the picture's display changed, which a landing may be the
+///   first to notice) waits for it, `patience` at most, then goes to it as it came.
 /// - Whatever ends the touchscreen under a finger takes the touches back first (a cancel, then the lift), so nothing is
 ///   clicked and nothing stays held: another display, another user, Darken, the switch, the device gone, its silence. A lock and
 ///   an unlock take the touches back too, and the touchscreen stays: fingers land on the lock screen.
@@ -184,6 +200,11 @@ struct NativeTouchState {
     private var outside: Set<Int> = []
     private var barred: Set<Session> = []
     private var heardAt = 0.0
+    /// The fingers of one device that landed while the touchscreen was being made, message by message. Its first is the
+    /// landing; of moves only the newest is kept.
+    private(set) var waiting: (session: Session, since: Double, frames: [(fingers: [TouchFrame.Finger], rect: CGRect)])?
+    /// How long they wait, in seconds: macOS takes 0.02 to 0.1 s, and a tap much later than the finger is not wanted.
+    static let patience = 0.5
 
     var why: NativeTouchPolicy.No? { NativeTouchPolicy.why(mac, shown: shown, target: target, refused: refused) }
     var isReady: Bool { if case .ready = screen { return true }; return false }
@@ -192,8 +213,9 @@ struct NativeTouchState {
 
     mutating func update(_ new: NativeTouchPolicy.Mac) -> [Effect] {
         guard new != mac else { return [] }
-        // Turned off and on again asks macOS afresh.
-        if mac.on, !new.on { refused = [] }
+        // Turned off and on again asks macOS afresh, and each device says again what it wants: with the switch off it hears
+        // nothing of native touch, and cannot say that it chose another Touch Mode meanwhile.
+        if mac.on, !new.on { refused = []; asking = [] }
         // The lock screen came up or went under a finger: it was aimed at what was there before.
         let locked = mac.lock != new.lock
         mac = new
@@ -215,13 +237,13 @@ struct NativeTouchState {
 
     /// The device's Touch Mode is Native Touch, or no longer.
     mutating func asks(_ on: Bool, _ session: Session) -> [Effect] {
-        let back = !on && owner == session ? takeBack() : []
+        let back = !on && holds(session) ? takeBack() : []
         if on { if asking.insert(session).inserted { barred.remove(session) } } else { asking.remove(session) }
         return back + settle()
     }
 
     mutating func gone(_ session: Session) -> [Effect] {
-        let back = owner == session ? takeBack() : []
+        let back = holds(session) ? takeBack() : []
         asking.remove(session)
         barred.remove(session)
         return back + settle()
@@ -230,15 +252,18 @@ struct NativeTouchState {
     /// The sessions there are: any other is gone.
     mutating func keep(_ sessions: Set<Session>) -> [Effect] {
         var out: [Effect] = []
-        let left = asking.union(barred).union(owner.map { [$0] } ?? []).subtracting(sessions)
+        let left = asking.union(barred).union(owner.map { [$0] } ?? []).union(waiting.map { [$0.session] } ?? []).subtracting(sessions)
         for s in left { out += gone(s) }
         return out
     }
 
     /// macOS took the touchscreen made for `asked`, or did not.
-    mutating func made(_ asked: NativeTouchPolicy.Target, taken: Bool) -> [Effect] {
+    mutating func made(_ asked: NativeTouchPolicy.Target, taken: Bool, at now: Double) -> [Effect] {
         guard screen == .making(asked.key) else { return [] }
-        if taken { screen = .ready(asked.key); return [.line("Native Touch: this Mac has a touchscreen for display \(target?.displayID ?? 0).")] + settle() }
+        if taken {
+            screen = .ready(asked.key)
+            return [.line("Native Touch: this Mac has a touchscreen for display \(target?.displayID ?? 0).")] + settle() + played(at: now)
+        }
         refused.insert(asked.uuid)
         return settle()
     }
@@ -268,12 +293,13 @@ struct NativeTouchState {
 
     /// A device's fingers now, over the streamed `rect`.
     mutating func took(_ fingers: [TouchFrame.Finger], from session: Session, in rect: CGRect, at now: Double) -> [Effect] {
-        let left = fingers.allSatisfy { $0.end != nil }
+        let left = Self.left(fingers)
         if barred.contains(session) {
             if left { barred.remove(session) }
             return []
         }
         guard isReady, let target else {
+            if waits(fingers, from: session, in: rect, at: now) { return [] }
             // Nothing takes them: those that are down stay out of it until they have left.
             if !left { barred.insert(session) }
             return []
@@ -316,9 +342,48 @@ struct NativeTouchState {
         return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : [])
     }
 
+    private static func left(_ fingers: [TouchFrame.Finger]) -> Bool { fingers.allSatisfy { $0.end != nil } }
+
+    /// Keeps `fingers` for the touchscreen being made. False where they are not to wait: none is being made, they are a
+    /// second device's, no finger landed yet, or the landing is too long ago.
+    private mutating func waits(_ fingers: [TouchFrame.Finger], from session: Session, in rect: CGRect, at now: Double) -> Bool {
+        guard case .making = screen else { return false }
+        guard var w = waiting else {
+            guard !Self.left(fingers) else { return false }
+            waiting = (session, now, [(fingers, rect)])
+            return true
+        }
+        guard w.session == session else { return false }
+        guard now - w.since <= Self.patience else { waiting = nil; return false }
+        // A move after a move replaces it; a landing, the first or a finger more, and a lift stay.
+        let two = w.frames.suffix(2).map(\.fingers)
+        if two.count == 2, (two + [fingers]).allSatisfy({ $0.allSatisfy { $0.end == nil } && $0.map(\.id) == fingers.map(\.id) }) {
+            w.frames.removeLast()
+        }
+        w.frames.append((fingers, rect))
+        waiting = w
+        return true
+    }
+
+    /// The touchscreen is there: what waited for it, in the order it came, unless it waited too long.
+    private mutating func played(at now: Double) -> [Effect] {
+        guard let w = waiting else { return [] }
+        guard now - w.since <= Self.patience else { forgetWaiting(); return [] }
+        waiting = nil
+        var out: [Effect] = []
+        for f in w.frames { out += took(f.fingers, from: w.session, in: f.rect, at: now) }
+        return out
+    }
+
+    /// What waited goes nowhere; a finger of it still on the glass counts for nothing until it has left.
+    private mutating func forgetWaiting() {
+        if let w = waiting, let last = w.frames.last, !Self.left(last.fingers) { barred.insert(w.session) }
+        waiting = nil
+    }
+
     /// `session`'s fingers count for nothing until they have all left (a touch that only woke the display).
     mutating func bar(_ session: Session) -> [Effect] {
-        let back = owner == session ? takeBack() : []
+        let back = holds(session) ? takeBack() : []
         barred.insert(session)
         return back
     }
@@ -341,6 +406,7 @@ struct NativeTouchState {
     /// have left the glass.
     private mutating func takeBack() -> [Effect] {
         if let owner { barred.insert(owner) }
+        forgetWaiting()
         owner = nil
         outside = []
         guard !down.isEmpty else { return [] }
@@ -349,6 +415,8 @@ struct NativeTouchState {
         return [.report(held), .report(held.map(lifted))]
     }
 
+    /// Whether the fingers down, or those that wait, are `session`'s.
+    private func holds(_ session: Session) -> Bool { owner == session || waiting?.session == session }
     private func lifted(_ r: Report) -> Report { var r = r; r.state = .lifted; return r }
     private func wasCancelled(_ id: Int, _ list: [Report]) -> Bool { list.contains { $0.id == id && $0.state == .cancelled } }
 }

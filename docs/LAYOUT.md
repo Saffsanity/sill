@@ -285,7 +285,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   away pair awayBitrate and awayCaptureScale, prioritizeSpeed, virtualDisplay,
   directWireless, remoteAccess, remotePort, internetAccess, requirePairing,
   sendAudio, shareClipboard, shareClipboardImages; `standard` is the CLI's values, `app` Sill.app's
-  defaults, the same with the virtual display and Send Audio on (2026-10-27); `effective(away:)`), `HostClipboard` (the clipboard's host side: who
+  defaults, the same with the virtual display and Send Audio on (2026-10-27) and Native Touch (2026-12-26); `effective(away:)`), `HostClipboard` (the clipboard's host side: who
   subscribed, the look at the pasteboard's change count four times a second
   while one has and macOS allows every read, a device's text or image written
   `.currentHostOnly` with this launch's marker and passed to the others, one
@@ -1106,8 +1106,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   gate), `gc-listen.swift` and `sdl-listen.c` (what macOS's framework and what Steam's library read of the controllers,
   as they are pressed) and `see.html` (a page that lights each button, trigger and stick a browser on this Mac reads: every one seen
   without a game).
-  Native touch (kind 57, `Sources/StreamProtocol/NativeTouch.swift`; docs/steps/2026-12-25-native-touch.md), nothing unless
-  the hidden default `SillNativeTouch` is set, and unproven until Noah's trials with Tests/touchprobe (pull request #565):
+  Native touch (kind 57, `Sources/StreamProtocol/NativeTouch.swift`; docs/steps/2026-12-25-native-touch.md), `HostConfig.nativeTouch`,
+  on in Sill.app, off in the CLI, which can make none; offered to devices only on macOS 27.3 or later:
   `NativeTouchPolicy` (pure: whether the Mac can have a touchscreen for the display shown, else why not and Direct Touch;
   where a finger lands; `NativeTouchState`, what becomes of the fingers when something changes under them) and
   `TouchscreenReports` (pure: its descriptor and reports, byte for byte the test app's), both `Tests/checks/native-touch`;
@@ -1228,8 +1228,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   prompts; `unknown` where it is not found), `ControllerPermission` (Game Controllers' row in Settings ›
   Permissions, Apple's HID Virtual Device approval in this build's signature or not, and Settings › Streaming's
   Use iPhone and iPad controllers with its line; pure, `Tests/checks/permission-rows`; `ControllersRow` and
-  `ControllersSection` in SettingsPanes.swift), `NativeTouchPermission` (Native Touch's row there, only while its hidden
-  switch is on; pure, the same check; `NativeTouchRow`), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
+  `ControllersSection` in SettingsPanes.swift), `NativeTouchPermission` (Native Touch's row there, from
+  macOS 27.3, and Settings › Streaming's Native Touch with its line; pure, the same check; `NativeTouchRow` and
+  `NativeTouchSection`), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
   Streaming's switch and setup after Send audio; `MicrophoneRow`, its row in Settings › Permissions;
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
@@ -2573,7 +2574,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Alternate), open documents in place, share Documents in the Files app
   (UIFileSharingEnabled) and ask for add-only Photos access. Native Touch: `NativeTouchStroke` (pure: a stroke's fingers as
   kind 57 says them, and when they go; `Tests/checks/native-touch`), Touch Mode's third choice (`TouchMode.native`,
-  PointerPresence.swift), only with a Mac that says it has it. Game controllers (docs/game-controller-plan.md §6):
+  PointerPresence.swift), listed after Direct Touch and before Trackpad, only with a Mac that says it has it; Direct Touch, the first, until one is chosen. Game controllers (docs/game-controller-plan.md §6):
   `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
   while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; all controllers as
   one, `Combiner`, `union` and `list` (Combine Controllers); Settings' Connected Controllers, `rows`; the
