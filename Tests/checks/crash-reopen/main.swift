@@ -286,6 +286,14 @@ if !onlyWiring {
     check(stays.first == 1 && stays.last! >= 0.49 && stays.last! < 1.9, "one that is still there gets its signal once more: \(stays)")
     check(deaf.first == 0 && deaf.last! >= 1.9, "one that does not end is still there: \(deaf)")
     check(CrashReopen.wait(for: 1_999_999, signal: SIGTERM), "one that is not its parent is gone")
+    // Its number may be another process's by then: that one is neither waited for nor sent anything.
+    let other = Process()
+    other.executableURL = URL(fileURLWithPath: "/bin/sleep")
+    other.arguments = ["20"]
+    try! other.run()
+    let from = CrashReopen.uptime(), gone = CrashReopen.wait(for: other.processIdentifier, signal: SIGTERM, again: 3, within: 4), took = CrashReopen.uptime() - from
+    check(gone && took < 1.5 && other.isRunning, "nor is another process with its number waited for: \(gone), \(took) s, left alone \(other.isRunning)")
+    other.terminate()
 }
 
 // The short run after a crash, whole, with a folder and a command of its own.
