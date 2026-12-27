@@ -249,10 +249,10 @@ check("the way back", words(held()) == ["Connected to MacBook Pro", "Tap to go b
 check("Sill gone without a word, its time is over all the same", words(held(until: 30), true) == words(held(.ended)))
 check("its ring: only while it counts", held(until: 30).ring(stale: false) == t0...t0.addingTimeInterval(30) && held().ring(stale: false) == nil && held(until: 30).ring(stale: true) == nil
       && held(.ended, until: 30).ring(stale: false) == nil && held(since: 40, until: 30).ring(stale: false) == nil && face(.hears).ring(stale: false) == nil)
-check("no Stop and no clock on it", !held().stops(stale: false) && held().clock(stale: false) == nil && held().symbol(stale: false) == "macbook")
+check("no Stop and no clock on it", !held().stops(stale: false) && held().clock(stale: false) == nil && held().symbol(stale: false) == "macbook.gen2")
 check("Stop only where there is something to stop", LiveFace.stop == "Stop Microphone" && face(.hears).stops(stale: false) && !face(.hears).stops(stale: true) && !face(.paused).stops(stale: false))
 check("the clock, from its beginning to iOS's limit, while it is true", face(.hears).clock(stale: false) == t0...t0.addingTimeInterval(28_800) && face(.hears).clock(stale: true) == nil && face(.paused).clock(stale: false) == nil)
-check("the signs", face(.hears).symbol(stale: false) == "mic.fill" && face(.paused).symbol(stale: false) == "mic.slash.fill" && face(.hears).symbol(stale: true) == "macbook")
+check("the signs", face(.hears).symbol(stale: false) == "mic.fill" && face(.paused).symbol(stale: false) == "mic.slash.fill" && face(.hears).symbol(stale: true) == "macbook.gen2")
 for what in LiveFace.What.allCases {
     let f = held(what, until: 30), back = (try? JSONEncoder().encode(f)).flatMap { try? JSONDecoder().decode(LiveFace.self, from: $0) }
     check("\(what): the extension reads what the app wrote, well under iOS's 4 KB", back == f && (try! JSONEncoder().encode(f)).count < 400)

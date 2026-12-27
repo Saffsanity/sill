@@ -144,6 +144,9 @@ package final class RemoteAccess {
     /// A device paired by itself over the USB cable (its paired name and fingerprint): the app's
     /// notice. The core prints the line.
     package var onCablePaired: ((_ name: String, _ fingerprint: String) -> Void)?
+    /// A person paired a device with the code or the QR code this Mac showed; never a pairing over the cable, which needs nobody at
+    /// this Mac. QuantumDesk: the one moment a post-quantum key that cannot be used gives way to a new one.
+    var onPairedWithCode: ((_ name: String) -> Void)?
     /// The sessions a change cuts off (Remove, Require pairing turned on, Remote Access or internet
     /// access turned off), named as `closeSessions` names them: the coordinator marks them revoked at
     /// once, on the main actor as the change is decided (security scan finding 10, the review of
@@ -520,6 +523,49 @@ package final class RemoteAccess {
                                       wasPaired: route.pairedName != nil, origin: route.origin, t)
     }
 
+    // MARK: The post-quantum identity (docs/post-quantum-plan.md, step 3; QuantumDesk)
+
+    /// This Mac's name as its devices know it.
+    var shownMacName: String { macName }
+
+    /// The Mac's ML-DSA-65 key, read or made now by QuantumKeyPolicy's rule for a connection. The desk asks once and keeps it.
+    func quantumKey() -> QuantumKeys.Loaded {
+        guard let own = identity?.fingerprint, let store = quantumStore() else { return .unusable(identityProblem ?? "no identity") }
+        return QuantumKeys.load(own: own, in: store)
+    }
+
+    /// A new one in the place of one that cannot be used, by its rule for a pairing (`onPairedWithCode`).
+    func renewQuantumKey() -> QuantumKeys.Renewed {
+        guard let own = identity?.fingerprint, let store = quantumStore() else { return .nothing }
+        return QuantumKeys.renew(own: own, in: store)
+    }
+
+    private func quantumStore() -> QuantumKeys.Store? {
+        guard let store else { return nil }
+        return QuantumKeys.Store(enclave: store.staysOnThisMac, read: store.loadQuantumKey, write: { record, _ in try store.saveQuantumKey(record) },
+                                 note: store.loadQuantumNote, setNote: store.saveQuantumNote)
+    }
+
+    /// The pin of the paired device of `fingerprint` (its P-256 key), and whether there is such a device now.
+    func quantumPin(of fingerprint: Data) -> (paired: Bool, pin: Data?) {
+        guard let d = paired.first(where: { $0.fingerprintData == fingerprint }) else { return (false, nil) }
+        return (true, QuantumIdentity.pin(d.quantumPin))
+    }
+
+    /// Pins `key` for the paired device of `fingerprint`: its first good proof (QuantumIdentity.Verdict.enroll). False when the
+    /// list could not be saved: nothing is pinned then, and its next session proves again.
+    func pinQuantum(_ key: Data, for fingerprint: Data) -> Bool {
+        guard let i = paired.firstIndex(where: { $0.fingerprintData == fingerprint }), QuantumIdentity.pin(paired[i].quantumPin) == nil else { return false }
+        var next = paired
+        next[i].quantumPin = Base64URL.encode(key)
+        do { try store?.savePaired(next) } catch {
+            print("Identity: \(DeviceNames.shown(next[i]))\u{2019}s post-quantum key could not be kept (\(error)).")
+            return false
+        }
+        paired = next
+        return true
+    }
+
     /// Renames a paired device (the Mac's own name for it, DeviceNames.renaming): kept with its model, it wins
     /// over the name the device gives itself until Use “‹own›”. An empty name is refused, as before.
     package func rename(fingerprint: String, to name: String) {
@@ -701,6 +747,7 @@ package final class RemoteAccess {
             pairingState = .paired(device.displayName)
             requestAnswered(by: attempt.deviceFingerprint)
             windowClosed(.used, reopen: true)
+            onPairedWithCode?(device.displayName)
             return PairResult(ok: true, proof: Base64URL.encode(proofM), macID: identity.macID, name: macName,
                               recognitionKey: Base64URL.encode(identity.recognitionKey))
         case .reject(let left):
@@ -810,11 +857,11 @@ package final class RemoteAccess {
             requestAnswered(by: a.deviceFingerprint)
         }
         if let i = paired.firstIndex(where: { $0.fingerprint == fingerprint }) {
-            if paired[i].cableDevice == nil, let deviceID {
-                var next = paired
-                next[i].cableDevice = deviceID
-                if (try? store?.savePaired(next)) != nil { paired = next }
-            }
+            var next = paired
+            if next[i].cableDevice == nil, let deviceID { next[i].cableDevice = deviceID }
+            // Paired again: its post-quantum key is taken afresh, as from any pairing (one refused for a key it lost asks here).
+            next[i].quantumPin = nil
+            if next != paired, (try? store?.savePaired(next)) != nil { paired = next }
             pairedNow()
             return ok
         }

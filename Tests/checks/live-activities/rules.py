@@ -63,9 +63,9 @@ rule(re.search(r"func perform\(\) async throws -> some IntentResult \{\s+LiveAct
      and shared["SillActivity.swift"].count("static var ") == 1
      and body(keeper, "    private func stopMicrophone()").split("\n")[1:] == ["        MicrophoneSwitch.shared.set(false)", "        look()"]
      and "LiveActivityDoor.stopMicrophone = { [weak self] in self?.stopMicrophone() }" in keeper, "and it does nothing else: it can run without an unlock")
-rows = body(panel, "    @ViewBuilder private var liveActivityRows")
-rule("Toggle(isOn: $liveActivities)" in rows and "ForEach(kinds, id: \\.self)" in rows and "if liveActivities {" in rows and "TickRow(" in rows, "one switch, and under it a tick for each kind while it is on")
-rule("if !liveKeeper.allowed {" in rows and "openSettingsURLString" in rows and "LiveActivities.Copy.blocked(device: device)" in rows, "iOS's own switch off: a line and a way there")
+rows, switch = body(panel, "    @ViewBuilder private var liveActivityRows"), body(panel, "    @ViewBuilder private var liveActivitiesControl")
+rule("one(.liveActivities)" in rows and "Toggle(isOn: $liveActivities)" in switch and "client.liveActivitiesChosen()" in switch and "ForEach(kinds, id: \\.self)" in rows and "if liveActivities {" in rows and "TickRow(" in rows, "one switch, and under it a tick for each kind while it is on")
+rule("if !liveKeeper.allowed {" in rows and "openSettingsURLString" in rows and "liveActivitiesNote" in rows and "LiveActivities.Copy.blocked(device: device)" in body(panel, "    private var liveActivitiesNote"), "iOS's own switch off: a line and a way there")
 rule("@AppStorage(LiveActivities.key) private var liveActivities = LiveActivities.defaultOn" in panel, "the switch's default is the rule's")
 print(f"rules: {sum(rules)} passed, {len(rules) - sum(rules)} failed")
 sys.exit(0 if all(rules) else 1)

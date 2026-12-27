@@ -730,6 +730,19 @@ check(json(HostSettingsChange(token: 5, virtualDesktop: true)) == #"{"token":5,"
       "kind 17 with the Virtual Desktop: \(json(HostSettingsChange(token: 5, virtualDesktop: true)))")
 check(Wire.decode(OldChange.self, from: Wire.encode(HostSettingsChange(token: 5, virtualDesktop: true))) == OldChange(token: 5),
       "an older host reads it as an empty change: a device sends it only to a host that reported the switch")
+// The first-time setup's answer (SetupCarry, 2026-12-26): kind 16's `unchosen` and kind 17's `firstSetup`, optional both ways: a Mac from
+// before says nothing and is sent nothing, an older device skips the key, and a mark alone is an empty change.
+struct StateWithoutUnchosen: Decodable, Equatable { var persistent: Bool; var softwareEncoder: Bool; var sessionPaired: Bool? }
+var nobody = HostSettingsState(settings: withVD, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false, sessionPaired: true)
+check(!json(nobody).contains("unchosen"), "a host that says none: no key")
+nobody.unchosen = ["virtualDesktop"]
+check(json(nobody).contains(#""unchosen":["virtualDesktop"]"#) && Wire.decode(HostSettingsState.self, from: Wire.encode(nobody)) == nobody, "what nobody chose, and it round-trips")
+check(Wire.decode(StateWithoutUnchosen.self, from: Wire.encode(nobody)) == StateWithoutUnchosen(persistent: true, softwareEncoder: false, sessionPaired: true), "an older device skips it")
+nobody.unchosen = []
+check(json(nobody).contains(#""unchosen":[]"#), "all chosen is said too, which is not an older Mac's silence")
+check(!json(HostSettingsChange(token: 5, virtualDesktop: true)).contains("firstSetup"), "a control's change carries no mark")
+check(json(SetupCarry.change(own: false, token: 5)) == #"{"firstSetup":true,"token":5,"virtualDesktop":false}"#, "the setup's answer: \(json(SetupCarry.change(own: false, token: 5)))")
+check(SetupCarry.change(own: false, token: 5).applied(to: withVD).virtualDesktop == false && { var c = HostSettingsChange(token: 5); c.firstSetup = true; return c.isEmpty && c.applied(to: withVD) == withVD }(), "the mark changes nothing by itself")
 // Open Apps on the Virtual Desktop (2026-11-29): kind 16's ninth field and kind 17's, optional both ways as the Virtual
 // Desktop's own switch: a host without it leaves it out (the device shows no row, never sends it, and its Apps list picks as
 // before), an older device skips it, and an older host reads the change as an empty one.
@@ -1092,6 +1105,25 @@ check(decodedOld != nil && decodedOld?.appDates == nil && Wire.decode(ReaderBefo
       "an older host's list has none, an older reader skips it")
 check(json(AppDatesAsk(of: "used")) == #"{"of":"used"}"# && json(AppDates(of: "updated", dates: ["a": 5], system: ["b"])) == #"{"dates":{"a":5},"of":"updated","system":["b"]}"#
       && json(AppDates(of: "used", dates: [:])) == #"{"dates":{},"of":"used"}"#, "the ask's and the answer's keys")
+// The post-quantum identity (kind 66, QuantumIdentity.swift): said in the hello and the list, sent only to a side that says 1.
+check(StreamMessageKind.identityProof.rawValue == 66 && QuantumIdentity.generation == 1, "the identity's proof: kind 66, generation 1")
+check(!QuantumIdentity.takes(nil) && !QuantumIdentity.takes(0) && QuantumIdentity.takes(1) && QuantumIdentity.takes(2), "none from before, 0 from a system without ML-DSA, 1 and later take it")
+var proves = Hello(appVersion: "0.8.0")
+check(!json(proves).contains("pqIdentity"), "a hello without it says nothing")
+proves.pqIdentity = 0
+check(json(proves).contains(#""pqIdentity":0"#), "an older system says 0")
+proves.pqIdentity = QuantumIdentity.generation
+check(json(proves).contains(#""pqIdentity":1"#) && Wire.decode(Hello.self, from: Wire.encode(proves))?.pqIdentity == 1, "the hello's pqIdentity: 1, round-tripped")
+check(Wire.decode(Hello.self, from: Data(#"{"appVersion":"1.0"}"#.utf8))?.pqIdentity == nil, "an older device's hello has none")
+var provingList = WindowList(macName: "Mac mini", windows: [], active: .none)
+check(!json(provingList).contains("pqIdentity"), "a list without it says nothing")
+provingList.pqIdentity = 1
+check(json(provingList).contains(#""pqIdentity":1"#) && Wire.decode(WindowList.self, from: Wire.encode(provingList))?.pqIdentity == 1
+      && Wire.decode(ReaderBefore.self, from: Wire.encode(provingList))?.macName == "Mac mini", "the list's: round-tripped, and an older reader skips it")
+check(json(IdentityProof(v: 1, alg: "ML-DSA-65", key: "K", sig: "S")) == #"{"alg":"ML-DSA-65","key":"K","sig":"S","v":1}"#, "the proof's keys")
+check(QuantumIdentity.exporterLabel == "EXPORTER-sill-pq-identity-v1" && QuantumIdentity.exporterBytes == 32
+      && QuantumIdentity.message(role: .mac, exporter: Data(repeating: 1, count: 32), own: Data(repeating: 2, count: 32), peer: Data(repeating: 3, count: 32))?.count == 118,
+      "what is signed never changes: the label, the lengths")
 // What a device takes of the stream (kind 65, DeviceTakes): whole each time, `{}` everything.
 check(DeviceTakes.generation == 1 && StreamMessageKind.deviceTakes.rawValue == 65, "device takes generation 1, kind 65")
 check(json(DeviceTakes()) == "{}" && json(DeviceTakes(sound: false)) == #"{"sound":false}"# && json(DeviceTakes(picture: false)) == #"{"picture":false}"#
