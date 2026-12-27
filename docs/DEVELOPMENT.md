@@ -906,7 +906,8 @@ has the design.
 On the device, the Settings panel's Mute switch (right under Send Audio, off by default, for every
 Mac with sound, Send Audio on or off; no bar has a Sound button since
 2026-10-27) mutes it on that device alone, remembered across launches
-(`Sill.soundMuted`); the Mac keeps sending. It plays mixed with the device's own
+(`Sill.soundMuted`); the Mac sends it no sound then, and stops capturing
+the sound once no connected device has heard it for 5 s. It plays mixed with the device's own
 audio, on silent too, as a video app does, and never in the background but
 in Picture in Picture.
 Headphones taken out mute it and say so. The device keeps it a little behind

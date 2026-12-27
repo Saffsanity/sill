@@ -957,7 +957,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (`AudioKey`, `AudioSourceRule` with the retry's wait, `AudioNoAnswer` (no sound
   asked for after a start with no answer, #706), `PCMLayout`,
   `AudioBufferTally`: the host's rules around SillAudio's `AudioPacketizer` and
-  `AudioEncoder`; pure, `Tests/checks/audio-packetizer`). StreamServer sends
+  `AudioEncoder`; pure, `Tests/checks/audio-packetizer`), and `AudioIdle` (no
+  capture once no connected device has heard the sound for 5 s; pure,
+  `Tests/checks/audio-idle`). StreamServer sends
   kind 43 to the devices that play it on a send path of its own
   (`broadcastAudio`: never `inflight`; its bytes in every client's `pendingBytes`
   and `takenThisSecond`, so each device's LinkJudge sees them; `paceRemote`
