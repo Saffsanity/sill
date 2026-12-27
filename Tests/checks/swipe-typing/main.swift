@@ -297,8 +297,9 @@ check(T.asks(switchOn: true, laptopKeyboard: true) && !T.asks(switchOn: false, l
 let over = T.Place(width: 669, sides: 14, pictureFoot: 456, keys: 482)
 check(over.row == CGRect(x: 14, y: 422, width: 641, height: 30), "over the lower edge of the picture, as wide as the keys: \(over.row)")
 check(over.touch == CGRect(x: 0, y: 415, width: 669, height: 67), "and down to the keys all of it is theirs: \(over.touch)")
-let strip = CGRect(x: 14, y: 479, width: 641, height: 30), room = CGRect(x: 0, y: 456, width: 669, height: 55)
-check(T.Place(strip: strip, touch: room).row == strip && T.Place(strip: strip, touch: room).touch == room, "in the strip's own place with a strip")
+let strip = CGRect(x: 14, y: 460, width: 641, height: 49), room = CGRect(x: 0, y: 456, width: 669, height: 55.5)
+let inStrip = T.Place(strip: strip, touch: room, low: 8)
+check(inStrip.row == strip && inStrip.touch == room && inStrip.low == 8 && over.low == 0, "in the strip's own place with a strip")
 func center(_ usage: UInt16) -> CGPoint { let f = board.frames[key(usage).id]; return CGPoint(x: f.midX, y: f.midY) }
 check(centers[0] == center(0x04) && centers[25] == center(0x1D) && abs(centers[22].x - centers[16].x - pitch) < 0.01, "a to z where the caps are")
 check(abs(pitch - 646 / 14.5) < 0.01 && centers[0].y - centers[16].y == 46 && centers[25].y - centers[0].y == 46, "a key's pitch \(pitch)")
@@ -678,7 +679,7 @@ check(link.contains("switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus,")
 check(view.contains("SwipeToType.asks(switchOn: swipeOn, laptopKeyboard: now.takesPlace), initial: true)") && stream.contains("swipeAsks: { client.swipeAsksTextFocus = $0; client.updateTextFocusAsk() }"),
       "while the Duo is folded like a laptop")
 check(link.components(separatedBy: "caretMoved()").count == 4 && portrait.contains("overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() }"), "a click, Spotlight and leaving the field end the word")
-check(view.contains("swipe.gone()\n        keys.releaseAll()") && glue.contains("over(.keysGone)"), "and so does the keyboard going")
+check(view.contains("swipe.gone()\n        keys.releaseAll()") && glue.contains("over(.keysGone)\n        show(SwipeShelf())"), "and so does the keyboard going")
 check(panel.contains("if laptopKeyboard { SwipeToTypeRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }") && panel.contains("        #if DEBUG\n        if on { Footnote(text: SwipeToType.Copy.recorded) }\n        #endif"),
       "its row under Laptop Keyboard, and a test build says that it records")
 check(glue.contains("actions = [\"path\": NSNull()") && portrait.contains(".frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)") && portrait.contains("return LaptopKeyboardView(typing: typing"),

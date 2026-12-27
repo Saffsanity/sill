@@ -204,8 +204,6 @@ struct PortraitStreamScreen: View {
     /// stands over the trackpad in the laptop pose, but while the person put it away (until the next fold).
     @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn
     @State private var laptopKeyboardAway = false
-    /// Swipe to Type (SwipeToType.switchKey): off unless turned on, never sent. Its three words show over the keys for a moment.
-    @AppStorage(SwipeToType.switchKey) private var swipeToTypeOn = SwipeToType.defaultOn
     /// Its fingers, and the trackpad under it (held, not watched: a key redraws the keyboard alone).
     @State private var typing = LaptopTyping()
     @ObservedObject private var hardwareKeyboards = HardwareKeyboardMonitor.shared
@@ -299,12 +297,10 @@ struct PortraitStreamScreen: View {
             }
 
             // Swipe to Type's three words over the lower edge of the picture, just above the keys, while there are any.
-            if swipeWords {
-                SwipeWordsOver(desk: typing.swipe,
-                               place: SwipeToType.Place(width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset,
-                                                        keys: split.controls),
-                               size: size, choose: { typing.choose($0) }) { EmptyView() }
-            }
+            SwipeWordsOver(desk: typing.swipe,
+                           place: SwipeToType.Place(width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset,
+                                                    keys: split.controls),
+                           size: size, choose: { typing.choose($0) }) { EmptyView() }
 
             // Over the picture (above the input overlay, so a tap on it never reaches the Mac), right
             // after it for VoiceOver.
@@ -509,9 +505,6 @@ struct PortraitStreamScreen: View {
                                  systemKeyboard: keyboardShown, hardwareKeyboard: hardwareKeyboards.attached, controller: touchPadOn,
                                  tour: tour, away: laptopKeyboardAway)
     }
-
-    /// Whether Swipe to Type's words may show: over the keys, with the switch on, on a Mac that says where its cursor stands.
-    private var swipeWords: Bool { !preview && laptopKeyboard.shows && swipeToTypeOn && TextFocus.hostSays(client.hostTextFocus) }
 
     private func laptopKeys(width: CGFloat) -> some View {
         let macTakes = SpecialKey.macTakes(client.hostSpecialKeys)

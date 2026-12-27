@@ -31,17 +31,21 @@ enum SwipeToType {
         /// As they are drawn, and all that hears a finger: none of it reaches the picture.
         let row: CGRect
         let touch: CGRect
+        /// How much lower than the row's middle the words are.
+        let low: CGFloat
 
-        /// In the place of the strip of controls in the crease, whose icons are away meanwhile.
-        init(strip: CGRect, touch: CGRect) {
+        /// In the place of the strip of controls in the crease, whose icons are away meanwhile; `low`: as they are, off the bend.
+        init(strip: CGRect, touch: CGRect, low: CGFloat) {
             row = strip
             self.touch = touch
+            self.low = low
         }
         /// With no strip: over the lower edge of the picture, just above the keys. `pictureFoot`: the pane's edge; `keys`: where
         /// the keys begin to hear fingers, the fold's lower edge.
         init(width: CGFloat, sides: CGFloat, pictureFoot: CGFloat, keys: CGFloat) {
             row = CGRect(x: sides, y: pictureFoot - Self.lift - Self.height, width: max(0, width - 2 * sides), height: Self.height)
             touch = CGRect(x: 0, y: row.minY - Self.miss, width: width, height: max(row.maxY, keys) - row.minY + Self.miss)
+            low = 0
         }
     }
 

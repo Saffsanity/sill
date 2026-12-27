@@ -104,6 +104,7 @@ final class SwipeDesk: ObservableObject {
     /// The keyboard goes.
     func gone() {
         over(.keysGone)
+        show(SwipeShelf())
         if let line = diary.gone() { say(line) }
     }
     private func over(_ why: SwipeWhy) {
@@ -369,6 +370,7 @@ private struct SwipeChoicesRow: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .foregroundStyle(Palette.muted)
+                    .offset(y: place.low)
                     .frame(maxWidth: .infinity)
                     .frame(height: place.row.height)
                     .background(Palette.control, in: RoundedRectangle(cornerRadius: LaptopKeyboard.radius, style: .continuous))
@@ -385,6 +387,7 @@ private struct SwipeChoicesRow: View {
                         .minimumScaleFactor(0.6)
                         .foregroundStyle(chosen ? Palette.accent : Palette.text)
                         .padding(.horizontal, 8)
+                        .offset(y: place.low)
                         .frame(maxWidth: .infinity)
                         .frame(height: place.row.height)
                         .background(chosen ? Palette.controlOpen : Palette.control,

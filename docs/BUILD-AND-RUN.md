@@ -711,6 +711,7 @@ on for one run, in the normal app too: Sill's own keyboard over the trackpad on 
 `-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403; `-SillLaptopKeys fn,g`
 (DEBUG) with fn and caps tapped and any other key by what stands on it under a finger, nothing sent;
 `-Sill.swipeToType 1` its Swipe to Type on, `-SillSwipe hello,hollow,hero` (DEBUG) a word swiped and its choices for a photo,
+`-SillSwipe waiting` a swipe before there are words, `swipe:` lines (DEBUG) what the Mac's log is told, among them whether a finger reaches the keys;
 `-SillSwipeHunt 1` (DEBUG) iOS's words asked for anew and printed; a person's swipes, which a Debug build keeps in
 `Library/Application Support/SwipeRecordings.jsonl` of its container, are measured with `Tests/checks/swipe-typing/run.sh
 --recording FILE LIST` and copied off a device only on its owner's word; a Debug
