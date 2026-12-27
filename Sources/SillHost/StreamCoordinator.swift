@@ -4621,7 +4621,17 @@ package final class StreamCoordinator {
             if !(await startOnVirtualDesktop(id)) { await handlePick(.desktop, why: why) }
             return
         }
-        let previous = catalog.desktopDisplayUUID, from = active
+        let previous = catalog.desktopDisplayUUID, from = active, mine = picks
+        // Its display went a moment ago and may not be made again yet (VirtualDesktopLife's spacing, 3 s at most): what shows
+        // stays until it may, never the main display in between. A tap meanwhile wins.
+        let ready = CFAbsoluteTimeGetCurrent() + desktopLife.startWait(at: CFAbsoluteTimeGetCurrent())
+        while !displays.exists(.desktop), CFAbsoluteTimeGetCurrent() < ready, !shuttingDown { try? await Task.sleep(for: .milliseconds(50)) }
+        while changing(), CFAbsoluteTimeGetCurrent() < ready + DesktopDisplays.askWaits, !shuttingDown { try? await Task.sleep(for: .milliseconds(20)) }
+        guard connections[id] != nil, !shuttingDown, !lockReading.locked, !changing(), picks == mine, active == from,
+              catalog.desktopDisplayUUID == previous else {
+            print("Desktop: the \(VirtualDesktopWords.name) not shown, as \(who) asks: something else was asked for meanwhile.")
+            return
+        }
         catalog.chooseDesktopDisplay(DesktopDisplays.virtualDesktopChoice)
         defer { darken.stepped() }          // as after a step (nextDesktopDisplay)
         await handlePick(.desktop, why: why)
