@@ -53,5 +53,5 @@ measured. Nothing gets sent anywhere." or "This is a test build, so it keeps the
 **Known.** A capital at a sentence's start needs shift. A field that completes what is typed (an address bar) can keep a wrong first letter. A finger that lands beside a or q on caps or tab does what
 those do. While the Mac's input method is Japanese, Chinese or Korean a swipe types Latin letters: the device is not told.
 
-**Verified.** `swipe-typing` (12,044), `laptop-keys`, `laptop-keyboard`, `text-field-keyboard`, `text-focus`, `settings-menus`; ten app files type-checked, Debug and Release. **Not verified**: any real finger, the app
+**Verified.** `swipe-typing` (12,044) and the 21 other checks that read the changed files (`laptop-keys`, `laptop-keyboard`, `text-field-keyboard`, `text-focus`, `settings-menus`, `protocol`, …); nine app files type-checked, Debug and Release. **Not verified**: any real finger, the app
 built whole, photos, iOS's own list (its words and how long the asking takes there: the photo case `words` prints them), the mutants (62 of `swipe-typing`, three of `laptop-keys`, two of `text-focus`). See the pull request for what has run since.
