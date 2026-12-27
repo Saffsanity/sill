@@ -351,9 +351,12 @@ extension StreamClient {
         print("home: connected to \(hostName) over TLS, \(s.macID != nil ? "a saved Mac" : "an open door")")
         #endif
         markConnected(endpoint: s.endpoint, name: hostName)
-        if let id = s.macID, let next = SavedMacs.seenOverTLS([id], in: savedMacs) {
-            savedMacs = next
-            persistSavedMacs()
+        if let id = s.macID {
+            let seen = SavedMacs.seenOverTLS([id], in: savedMacs) ?? savedMacs
+            if let next = SavedMacs.used(id, at: Date(), in: seen) {
+                savedMacs = next
+                persistSavedMacs()
+            }
         }
         #if DEBUG
         // `-SillOverlayCode <digits>`: Pair This iPad… as the overlay runs it, once, on this session
