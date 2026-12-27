@@ -294,19 +294,26 @@ this Mac and Apple's pages:
   asks for it, or reports it (searched every framework for "game mode"; GameController, UIKit, SwiftUI, GameKit,
   ActivityKit, BackgroundTasks have none). The only symbols are private (CoreFoundation's
   `__kCFURLApplicationPrefersGameModeDisabledKey`, CoreSpotlight's internal `registerForGameModeChange`): never used.
-- **Only the bundle:** `LSSupportsGameMode` (iOS 26 and later) or the older `GCSupportsGameMode` (iOS 18) in Info.plist
-  makes an app eligible; "the OS decides if it is ok to enable Game Mode at runtime" (Apple's answer, developer forums
-  thread 782343); an Apple engineer: "OS decides w.r.t. LSApplicationCategoryType", and the key set to false keeps it
-  off (thread 764575). Apple's support page: "When your game enters full screen, Game Mode automatically turns on",
-  and the person turns it off per app in Control Center (Game Overlay › Controls › Game Mode), where it "remains off for
-  that game until you turn it on again". It "doubles the Bluetooth sampling rate" for wireless controllers.
-- **What starts it:** Apple's pages name a game entering full screen and nothing else; a controller connecting is not
-  named as a trigger, and no page says a controller can keep it on or off.
-- **So his words cannot be built as said.** Eligibility is all or nothing, for the app's every session, and iOS, not
-  Sill, turns it on, and only for an app it takes for a game (a developer reports Game Mode came on for a development
-  build and not for the same app installed from the App Store, thread 808612). Two choices for Noah: (a) `LSSupportsGameMode` true (and
-  `GCSupportsGameMode` true for iOS 18 to 25): eligible always, whatever controller is connected, with the person's own
-  Control Center switch; it may not come on at all from the App Store while Sill's category is not Games, and whether
-  App Review accepts the key in an app that is not a game is not known; (b) leave it out, as now: Game Mode stays off. Not added until he picks.
+- **Only the bundle:** `LSSupportsGameMode` (iOS 18.6 and later) or the older `GCSupportsGameMode` (iOS 18.0, deprecated
+  at 18.6) in Info.plist makes an app eligible; "the OS decides if it is ok to enable Game Mode at runtime" (an answer on
+  Apple's developer forum, thread 782343); "OS decides w.r.t. LSApplicationCategoryType", and the key set to false keeps
+  it off (thread 764575).
+- **What starts it:** Apple's support page (105118, dated 2026-09-14): "When your game enters full screen, Game Mode
+  automatically turns on", and quitting turns it off. Nothing says a controller can start or stop it. A windowed app on
+  iPadOS is not described.
+- **What it changes:** the app comes first for the CPU and GPU, background tasks get less, and the Bluetooth sampling rate
+  doubles for controllers and AirPods. On the Mac, a streaming client's developer proposed turning the key off because
+  a Bluetooth mouse stuttered in Game Mode: not looked at on iOS.
+- **The person's switch:** Control Center › Game Overlay › Controls › Game Mode, while the app is in full screen; off "remains
+  off for that game until you turn it on again".
+- **App Review (found 2026-12-26):** the same forum answer says "An app that enables Game Mode but isn't a game will be
+  rejected by App Review". Sill is listed under Utilities. The guidelines do not name Game Mode, and no report of an
+  actual refusal was found. The author of a streaming client listed under Utilities writes that Game Mode comes on only
+  when run from Xcode or TestFlight, not from the App Store (thread 805745); thread 808612 reports the same of another app.
+- **So his words cannot be built as said:** eligibility is for the app's every session, with or without a controller.
+- **A trial (branch `game-mode-key`, 2026-12-26):** both keys true in `iOSClient/Info.plist` and `Info-Debug.plist`, for a
+  test build alone, to see on his own iPhone Duo and iPad when iOS turns it on. Every TestFlight and App Store build is made
+  from main, so the keys do not go there while Sill is not listed as a game. What was read, and where:
+  docs/steps/2026-12-26-game-mode-key.md.
 
 

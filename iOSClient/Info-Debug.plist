@@ -18,6 +18,13 @@
 	</array>
 	<key>GCSupportsControllerUserInteraction</key>
 	<true/>
+	<!-- FOR A TEST BUILD ONLY, never one for App Review: makes Sill eligible for iOS's Game Mode, which iOS alone
+	     turns on (docs/game-controller-plan.md section 12). Apple's forum: "An app that enables Game Mode but isn't
+	     a game will be rejected by App Review". The second key is iOS 18.0 to 18.5's name for the first. -->
+	<key>LSSupportsGameMode</key>
+	<true/>
+	<key>GCSupportsGameMode</key>
+	<true/>
 	<!-- Export compliance: Sill uses no encryption but Apple's own, so uploads, TestFlight builds
 	     included, skip the encryption questions. Look again before adding cipher code or a crypto
 	     library of Sill's own (docs/app-store-metadata.md section 6). -->
