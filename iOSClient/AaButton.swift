@@ -60,10 +60,10 @@ enum AaButton {
     }
 
     enum Copy {
-        static let title = "Hide Aa When It Can’t Be Used"
+        static let title = String(localized: "Hide Aa When It Can’t Be Used")
         /// Under the switch.
-        static let footnote = "Aa changes a window’s text size, so it can’t do anything on the Desktop. With this on, it’s hidden there and comes back with your next window. With it off, it just dims."
+        static let footnote = String(localized: "Aa changes a window’s text size, so it can’t do anything on the Desktop. With this on, it’s hidden there and comes back with your next window. With it off, it just dims.")
         /// In Look's summary.
-        static let summary = "the Aa button"
+        static let summary = String(localized: "the Aa button")
     }
 }

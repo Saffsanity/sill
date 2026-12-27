@@ -8,6 +8,9 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/DuoPosture.swift")
 orig = open(SRC).read()
 MUTANTS = {
+    # The sideways bar's colour to the screen's ends.
+    "BE1 on the Duo too": ("var barReachesEnds: Bool { self == .inferred }", "var barReachesEnds: Bool { true }"),
+    "BE2 on the Duo's unfolded screens and cover alone": ("var barReachesEnds: Bool { self == .inferred }", "var barReachesEnds: Bool { self == .known(nil) }"),
     # Spotlight on its side (issue #549, 2026-12-20).
     "SP1 Spotlight while a window streams": ("        guard desktop else { return .none }\n        let row", "        let row"),
     "SP2 the row without its padding": ("let row = width - 2 * padding", "let row = width"),
