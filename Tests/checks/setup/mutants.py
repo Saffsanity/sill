@@ -35,7 +35,7 @@ RULES = [
     ("the setup's battery its own ring", "SetupCameraPicture.swift", "            CameraCornerPicture(style: style, place: shown.place, battery: battery, moves: moves)\n", "            Circle().stroke(Color(hex: 0x30D158, opacity: 1), lineWidth: 4)\n"),
     ("the tiles an illustration", S, "CameraCornerPreview(style: style, battery: SetupHarness.battery)", "Circle().stroke(.white)"),
     ("the pictures' Duo another than the camera page's", "SetupPicture.swift", "for part in face.body {", "for part in [DuoBody.Part]() {"),
-    ("the camera page's Duo its own", "SetupCameraPicture.swift", "ForEach(Array((duo?.parts ?? []).enumerated())", "ForEach(Array([DuoBody.Part]().enumerated())"),
+    ("the camera page's Duo its own", "SetupCameraPicture.swift", "ForEach(Array(duo.parts.enumerated())", "ForEach(Array([DuoBody.Part]().enumerated())"),
     ("the picture past the Duo's round corners", "SetupPicture.swift", "cut(all, to: mine(duo.glassPath), shows)\n            }", "shows()\n            }"),
     ("an iPhone in every hand", S, "case .find: return .find(device)", "case .find: return .find(.island)"),
     ("an iPad always upright", S, "pad: pad, padSideways: padSideways(size))", "pad: pad)"),
