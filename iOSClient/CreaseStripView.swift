@@ -133,6 +133,8 @@ struct CreaseStripView: View {
             let desktop = client.desktopButton
             Button { client.tapDesktop() } label: {
                 CreaseSymbol(name: desktop.symbol, lit: client.active == .desktop)
+                    // Clear of the stops' dots under it.
+                    .offset(y: desktop.dots > 0 || desktop.counter != nil ? -2 : 0)
             }
             .buttonStyle(CreaseButton(lit: client.active == .desktop, room: room))
             .accessibilityLabel(desktop.accessibilityLabel)
