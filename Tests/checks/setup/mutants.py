@@ -178,7 +178,7 @@ CODE = [
     ("the island's band over the picture", D, "pictureTop: edge == .top ? face.picture.minY : nil", "pictureTop: edge == .top ? 200 : nil"),
     ("the island's strip under the bar", D, "safe: 62, foot: 21,", "safe: 40, foot: 21,"),
     ("one way alone", D, "let sideways = shown(.coverSide,", "let sideways = shown(.cover,"),
-    ("the camera behind the phone in front", D, "shown(.cover, CGPoint(x: 143, y: 6))", "shown(.cover, CGPoint(x: 60, y: 60))"),
+    ("the camera behind the phone in front", D, "shown(.cover, CGPoint(x: 143, y: 6))", "shown(.cover, CGPoint(x: 60, y: 100))"),
     ("the closer view no larger", D, "closerScale: 1, from: .zero", "closerScale: 0.4, from: .zero"),
     ("the mark beside its place", D, "y: sideways.at.y + from.y * sideways.scale,", "y: sideways.at.y + from.y * sideways.scale - 20,"),
 ]
