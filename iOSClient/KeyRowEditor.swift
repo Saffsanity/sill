@@ -223,6 +223,10 @@ struct KeyRowEditor: View {
         .modifier(SystemEdgeEffect(hidden: .all))
         .modifier(ScrollEdgeFade())
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        #if DEBUG
+        // `-SillKeyRowEditor …,more`: at its end, More Keys on a small screen.
+        .defaultScrollAnchor((UserDefaults.standard.string(forKey: "SillKeyRowEditor") ?? "").hasSuffix(",more") ? .bottom : nil)
+        #endif
     }
 
     /// Words and controls keep to Settings' column; the card of keys takes the page.
@@ -751,7 +755,7 @@ struct KeyRowEditor: View {
     }
 
     #if DEBUG
-    /// `-SillKeyRowEditor <preset>[,left][,menu][,setup|shortcut|open|place][,yours|windows|mac][,full][,front|inner]`: the editor as a photo wants it, nothing saved.
+    /// `-SillKeyRowEditor <preset>[,left][,menu][,setup|shortcut|open|place][,yours|windows|mac][,full][,more][,front|inner]`: the editor as a photo wants it, nothing saved.
     private func harness() {
         let words = (UserDefaults.standard.string(forKey: "SillKeyRowEditor") ?? "").split(separator: ",").map(String.init)
         if words.contains("front") { picked = .phone }
