@@ -253,6 +253,21 @@ final class SetupArt {
         return layer
     }
 
+    /// What `draw` adds is cut to `outline`, on the picture's grid.
+    @discardableResult private func cut(_ r: CGRect, to outline: CGPath, _ draw: () -> Void) -> CALayer {
+        let layer = group(r.minX, r.minY, r.width, r.height, draw), mask = CAShapeLayer()
+        mask.path = outline
+        mask.bounds = layer.bounds
+        mask.position = layer.position
+        layer.mask = mask
+        return layer
+    }
+    /// `path` of what is drawn now, on the picture's grid.
+    private func mine(_ path: CGPath) -> CGPath {
+        var t = CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: origin.x, ty: origin.y)
+        return path.copy(using: &t) ?? path
+    }
+
     /// What `draw` adds is in points of its own, `s` of the grid's, from (x, y) on.
     private func scaled(_ x: CGFloat, _ y: CGFloat, _ s: CGFloat, _ draw: () -> Void) {
         let (k0, origin0) = (k, origin)
@@ -449,46 +464,21 @@ final class SetupArt {
         typealias Face = SetupDevice.Face
         let face = s.device.face, w = face.screen.width, h = face.screen.height, b = face.border, thin = 1 / s.scale
         let edge = Self.white.withAlphaComponent(0.55), shell = Self.hex(0x1F232C), glass = Self.hex(0x07080B)
-        let outerCorner = face.corner + (face.corner > 10 ? b * 0.9 : 34)
-        func quad(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ fill: UIColor, stroke: UIColor? = nil, width line: CGFloat = 0) {
-            let p = CGMutablePath()
-            p.addLines(between: [Face.bend(x, y), Face.bend(x + width, y), Face.bend(x + width, y + height), Face.bend(x, y + height)].map { at($0.x, $0.y) })
-            p.closeSubpath()
-            path(p, p.boundingBox, fill: fill, stroke: stroke, width: line)
-        }
-        /// A standing half's outline: its two upper corners round, its foot on the fold.
-        func half(_ out: CGFloat, _ corner: CGFloat, _ fill: UIColor, stroke: UIColor? = nil) {
-            let r = box(-out, -out, w + 2 * out, Face.fold + out), p = CGMutablePath(), c = corner * k
-            p.move(to: CGPoint(x: r.minX, y: r.maxY))
-            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.minY), radius: c)
-            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.maxY), radius: c)
-            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
-            p.closeSubpath()
-            path(p, r, fill: fill, stroke: stroke, width: 1.3 * thin)
-        }
         func cell(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat, _ corner: CGFloat, _ fill: UIColor) {
-            if face.bent, y > Face.fold { quad(x + 5, y + 5, width - 10, height - 10, fill, stroke: fill, width: 10) } else { rect(x, y, width, height, r: corner, fill) }
+            guard face.bent, y > Face.fold else { rect(x, y, width, height, r: corner, fill); return }
+            // On a laptop's lower half.
+            let p = CGPath(roundedRect: CGRect(x: x, y: y, width: width, height: height), cornerWidth: corner, cornerHeight: corner, transform: nil).bent(face.seen)
+            path(mine(p), mine(p).boundingBox, fill: fill)
         }
-        scaled(s.origin.x, s.origin.y, s.scale) {
-            if face.bent {
-                quad(-b, Face.fold, w + 2 * b, Face.fold + b * 1.6, Self.hex(0x1B1E26), stroke: edge, width: 1.3 * thin)
-                quad(0, Face.fold, w, 468, glass)
-                half(b, outerCorner, shell, stroke: edge)
-                half(0, face.corner, glass)
-            } else {
-                rect(-b - face.sideChin, -b - face.chin, w + 2 * (b + face.sideChin), h + 2 * (b + face.chin), r: outerCorner, shell, stroke: edge, width: 1.3 * thin)
-                rect(0, 0, w, h, r: face.corner, glass)
-            }
+        /// Sill on its screen, and its camera.
+        func shows() {
             if !empty {
                 let p = face.picture, fit = min(p.width / size.width, p.height / size.height)
-                // On its side the picture reaches the screen's own corners.
-                group(0, 0, w, face.bent ? Face.fold : h, clip: face.corner) {
-                    rect(p.minX, p.minY, p.width, p.height, r: 12, Self.black)
-                    let its = group(p.minX, p.minY, p.width, p.height, clip: 12) {
-                        scaled(p.midX - size.width * fit / 2, p.midY - size.height * fit / 2, fit, picture)
-                    }
-                    if comes { move(its, "opacity", [(0, 0), (0.34, 0), (0.52, 1), (1, 1)], 4) }
+                rect(p.minX, p.minY, p.width, p.height, r: 12, Self.black)
+                let its = group(p.minX, p.minY, p.width, p.height, clip: 12) {
+                    scaled(p.midX - size.width * fit / 2, p.midY - size.height * fit / 2, fit, picture)
                 }
+                if comes { move(its, "opacity", [(0, 0), (0.34, 0), (0.52, 1), (1, 1)], 4) }
                 for (r, row) in face.rows.enumerated() {
                     for (c, one) in row.cells.enumerated() {
                         cell(one.x, row.y, one.width, row.height, 13, lit && face.desktop == (r, c) ? tint : Self.hex(0x2B2F38))
@@ -497,11 +487,60 @@ final class SetupArt {
                 if let pad = face.trackpad { cell(pad.minX, pad.minY, pad.width, pad.height, 24, Self.hex(0x15181E)) }
             }
             hardware(face, thin: thin, shell: shell, edge: edge)
-            if face.bent { line([(-b, Face.fold), (w + b, Face.fold)], Self.white.withAlphaComponent(0.5), width: 1.4 * thin) }
+        }
+        scaled(s.origin.x, s.origin.y, s.scale) {
+            let all = CGRect(x: 0, y: 0, width: w, height: h)
+            guard let duo = face.duo else {
+                rect(-b - face.sideChin, -b - face.chin, w + 2 * (b + face.sideChin), h + 2 * (b + face.chin), r: face.corner + (face.corner > 10 ? b * 0.9 : 34), shell, stroke: edge, width: 1.3 * thin)
+                rect(0, 0, w, h, r: face.corner, glass)
+                // On its side the picture reaches the screen's own corners.
+                group(0, 0, w, h, clip: face.corner, shows)
+                return
+            }
+            for part in face.body {
+                let p = mine(part.path)
+                path(p, p.boundingBox, fill: Self.hex(part.colour), stroke: part.edged ? edge : nil, width: 1.3 * thin)
+            }
+            for p in face.glass.map(mine) { path(p, p.boundingBox, fill: glass) }
+            // No light between the two halves.
+            if face.leaves { rect(Face.fold - 2, 0, 4, h, glass) } else if face.bent { rect(0, Face.fold - 2, w, 4, glass) }
+            if face.leaves {
+                // In a layer of their own, which is flat: what comes after is in front of both.
+                group(0, 0, w, h) { for left in [true, false] { leaf(left, h) { cut(all, to: mine(duo.glassPath), shows) } } }
+            } else if face.bent {
+                let its = CGMutablePath()
+                face.glass.forEach { its.addPath(mine($0)) }
+                cut(all.insetBy(dx: -w * Face.spread, dy: 0), to: its, shows)
+            } else {
+                cut(all, to: mine(duo.glassPath), shows)
+            }
+            crease(face)
         }
     }
 
-    /// The camera, the notch, the Home button or the fold, in the device's own points.
+    /// Half of an open Duo's screen, turned to you round the fold: what `draw` draws of the whole, cut there (Face.leaf, in one layer).
+    private func leaf(_ left: Bool, _ h: CGFloat, _ draw: () -> Void) {
+        typealias Face = SetupDevice.Face
+        let layer = group(left ? 0 : Face.fold, 0, Face.fold, h, clip: 0, draw)
+        layer.anchorPoint = CGPoint(x: left ? 1 : 0, y: 0.5)
+        layer.position = at(Face.fold, h / 2)
+        var from = CATransform3DIdentity
+        from.m34 = -1 / (Face.leafFrom * k)
+        layer.transform = CATransform3DConcat(CATransform3DMakeRotation(left ? Face.leafTurn : -Face.leafTurn, 0, 1, 0), from)
+    }
+
+    /// An open Duo's fold: a soft shade on the screen, a line where it is half open.
+    private func crease(_ face: SetupDevice.Face) {
+        guard face.duo?.spine == nil else { return }
+        let (w, h) = (face.screen.width, face.screen.height), clear = Self.black.withAlphaComponent(0), dark = Self.black.withAlphaComponent(face.bent || face.leaves ? 0.6 : 0.4)
+        if w > h {
+            gradient(w / 2 - 14, 0, 28, h, [(0, clear), (0.5, dark), (1, clear)], to: CGPoint(x: 1, y: 0))
+        } else {
+            gradient(0, h / 2 - 14, w, 28, [(0, clear), (0.5, dark), (1, clear)], to: CGPoint(x: 0, y: 1))
+        }
+    }
+
+    /// The camera, the notch or the Home button, in the device's own points.
     private func hardware(_ face: SetupDevice.Face, thin: CGFloat, shell: UIColor, edge: UIColor) {
         let (w, h) = (face.screen.width, face.screen.height), rim = Self.white.withAlphaComponent(0.42), side = face.sideways
         func pill(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ height: CGFloat) { rect(x, y, width, height, r: min(width, height) / 2, Self.black, stroke: rim, width: 0.8 * thin) }
@@ -525,11 +564,9 @@ final class SetupArt {
             pill(391, 21, 54, 143)
             circle(418, 48, 13, Self.hex(0x1D2430))
         case .lens:
-            circle(47.8, 47.8, 21, Self.black, stroke: rim, width: 0.8 * thin)
-            circle(47.8, 47.8, 11, Self.hex(0x1D2430))
-        case .fold:
-            let clear = Self.black.withAlphaComponent(0)
-            gradient(w / 2 - 12.5, 0, 25, h, [(0, clear), (0.5, Self.black.withAlphaComponent(0.5)), (1, clear)], to: CGPoint(x: 1, y: 0))
+            guard let lens = face.duo?.lens else { break }
+            circle(lens.midX, lens.midY, 21, Self.black, stroke: rim, width: 0.8 * thin)
+            circle(lens.midX, lens.midY, 11, Self.hex(0x1D2430))
         }
     }
 
@@ -599,7 +636,13 @@ final class SetupArt {
         let a = turn * .pi / 180, p = its.picture, dx = p.midX - its.bounds.midX, dy = p.midY - its.bounds.midY
         let x = its.bounds.midX + dx * cos(a) - dy * sin(a) - 136, y = its.bounds.midY + dx * sin(a) + dy * cos(a) - 83
         let size = min(p.width * 0.84 / 160, p.height * 0.8 / 90)
-        let window = group(54, 38, 164, 96) { self.window(56, 38, 160, 90) { lines(72, 70, 0.8) } }
+        let window = group(54, 38, 164, 96) {
+            self.window(56, 38, 160, 90) { lines(72, 70, 0.8) }
+            // Landed on an open Duo's fold, it has the fold too.
+            guard kind == .open || kind == .book else { return }
+            let clear = Self.black.withAlphaComponent(0), fold = gradient(133, 38, 6, 90, [(0, clear), (0.5, Self.black.withAlphaComponent(0.35)), (1, clear)], to: CGPoint(x: 1, y: 0))
+            move(fold, "opacity", [(0, 0), (0.62, 0), (0.78, 1), (1, 1)], 5, .land)
+        }
         move(window, "transform", [(0, pose()), (0.18, pose()), (0.30, pose(0, -8, 1.05)), (0.62, pose(x, y, size * 1.05, turn: turn)),
                                    (0.70, pose(x, y, size * 0.96, turn: turn)), (0.78, pose(x, y, size, turn: turn)), (1, pose(x, y, size, turn: turn))], 5, .land)
         move(window, "opacity", [(0, 0), (0.06, 1), (1, 1)], 5, .land)
@@ -701,7 +744,7 @@ final class SetupArt {
 
     /// The Mac plays, and the device plays along or shows a muted speaker.
     private func sound(_ on: Bool, _ kind: SetupDevice) {
-        let (its, at, m) = kind.besideMac, p = its.picture, sheet = CGSize(width: 50 * p.width / p.height, height: 50), w = sheet.width
+        let (its, at, m) = kind.besideMac, p = kind.face.picture, sheet = CGSize(width: 50 * p.width / p.height, height: 50), w = sheet.width
         shade()
         scaled(at.x, at.y, m) {
             mac {
