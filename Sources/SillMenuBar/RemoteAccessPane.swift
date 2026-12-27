@@ -18,7 +18,8 @@ struct LiveRemoteAccessPane: View {
                          actions: RemoteAccessPane.Actions(
                              setPort: { settings.config.remotePort = $0 },
                              setAddressName: { settings.remoteAddressName = $0 },
-                             showDevices: { model.showSettings?(.devices) }))
+                             showDevices: { model.showSettings?(.devices) }),
+                         shown: model.visibleSettingsTab == .remoteAccess)
     }
 }
 
@@ -42,12 +43,14 @@ struct RemoteAccessPane: View {
     /// The address name setting, as saved.
     let addressName: String
     let actions: Actions
+    /// The pane is on screen: false once Settings shows another tab or closes, with its fields still as they were.
+    var shown = true
 
     @State private var editingPort = false
     @State private var portText = ""
     @State private var portSaved = false
-    @State private var nameText: String?
-    @State private var nameProblem: String?
+    @State private var name = AddressNameEdit()
+    @FocusState private var nameFocused: Bool
 
     private var available: Bool { status.identityProblem == nil }
     private var on: Bool { remoteAccess && available }
@@ -77,6 +80,7 @@ struct RemoteAccessPane: View {
                 }
             }
         }
+        .onChange(of: shown) { _, now in if !now { saveAddressName() } }
     }
 
     // MARK: Addresses
@@ -144,6 +148,7 @@ struct RemoteAccessPane: View {
                 HStack(spacing: 8) {
                     TextField("Port", text: $portText)
                         .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
                         .frame(width: 72)
                         .multilineTextAlignment(.trailing)
                         .monospacedDigit()
@@ -282,32 +287,30 @@ struct RemoteAccessPane: View {
         }
     }
 
+    /// The field in a box of its own: a form draws one without, and beside its label an empty one read as text nobody can
+    /// change (issue #511). Saved whenever it is left (AddressNameEdit).
     @ViewBuilder private var addressNameRow: some View {
         LabeledContent {
-            TextField("Address name", text: Binding(get: { nameText ?? addressName }, set: { nameText = $0; nameProblem = nil }),
+            TextField("Address name", text: Binding(get: { name.shown(saved: addressName) }, set: { name.type($0, saved: addressName) }),
                       prompt: Text("home.example.net"))
                 .labelsHidden()
+                .textFieldStyle(.roundedBorder)
                 .frame(width: 220)
+                .focused($nameFocused)
                 .onSubmit { saveAddressName() }
+                .onExitCommand { name.cancel(); nameFocused = false }
+                .onChange(of: nameFocused) { _, now in if !now { saveAddressName() } }
+                .onDisappear { saveAddressName() }
         } label: {
             Text("Address name (optional)")
             Text("If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port.")
         }
-        if let nameProblem { Warning(nameProblem) }
+        if let problem = name.problem { Warning(problem) }
     }
 
+    /// The field was left: what was typed is saved, or said to be no address.
     private func saveAddressName() {
-        let text = (nameText ?? addressName).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { nameProblem = nil; actions.setAddressName(""); return }
-        switch AddressParser.parse(text) {
-        case .success:
-            nameProblem = nil
-            actions.setAddressName(text)
-        case .failure(.zone):
-            nameProblem = "Remove the part after %: it only works on this network."
-        case .failure:
-            nameProblem = "That doesn’t look like an address. Try home.example.net, or home.example.net:17455."
-        }
+        if let new = name.leave(saved: addressName) { actions.setAddressName(new) }
     }
 
     // MARK: Helpers

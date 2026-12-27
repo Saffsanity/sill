@@ -122,19 +122,41 @@ final class WindowSessionObserverView: UIView {
         DeviceIdleTimer.shared.session(client, window: window)     // auto-lock across windows (PR #230)
         PictureInPictureHub.shared.session(client, window: window) // which window offers Picture in Picture (#291)
         MicrophoneHub.shared.session(client, window: window)       // which window sends the microphone
+        client.shown(in: window)                                   // the scene its session lives and ends with (#359)
     }
 }
 
 #if DEBUG
 /// `-SillSecondWindow 1`: a second Sill window (scene) opens 2 s after launch, as the system's New
-/// Window does, so a run can show what the iPad's bar does with two (ContentView's contract). Once
-/// per process.
+/// Window does, so a run can show what the iPad's bar does with two (ContentView's contract), and what a session does
+/// in the window behind (WindowSessionPolicy, #359); with `-SillWindowFrontAt <s>[,<s>…]`, at each of these seconds after
+/// the launch the window out of sight comes to the front, as a person switching windows brings it. Once per process.
 enum SecondWindow {
     private static var opened = false
+
+    /// The windows brought to the front on cue (`-SillWindowFrontAt`): the first that is out of sight, each time.
+    private static func bringToFrontOnCue() {
+        let times = (UserDefaults.standard.string(forKey: "SillWindowFrontAt") ?? "")
+            .split(whereSeparator: { $0 == "," || $0 == " " }).compactMap { Double($0) }.filter { $0 > 0 }
+        for at in times {
+            DispatchQueue.main.asyncAfter(deadline: .now() + at) {
+                let scenes = UIApplication.shared.connectedScenes
+                guard let hidden = scenes.first(where: { $0.activationState == .background }) else {
+                    print("window: harness: none of \(scenes.count) is out of sight at \(at) s")
+                    return
+                }
+                print("window: harness: the window out of sight comes to the front")
+                UIApplication.shared.requestSceneSessionActivation(hidden.session, userActivity: nil, options: nil) { error in
+                    print("window: harness: it does not: \(error.localizedDescription)")
+                }
+            }
+        }
+    }
 
     static func openFromLaunchArgument() {
         guard !opened, UserDefaults.standard.bool(forKey: "SillSecondWindow") else { return }
         opened = true
+        bringToFrontOnCue()
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             print("menubar: harness: opening a second window")
             UIApplication.shared.requestSceneSessionActivation(nil, userActivity: nil, options: nil) { error in

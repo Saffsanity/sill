@@ -111,6 +111,7 @@ MUTANTS = [
     ("F6 the text fields' key on another row", M, 'case "textfields": return .textFields', 'case "textfields": return .keys'),
     ("F5 the stats key dropped", M, 'case "stats": return .statsForNerds\n', ''),
     ("E9 function keys left out of the summary", M, '            add("function keys")\n', ''),
+    ("E9b the Sound key left out of the summary", M, '            add("the Sound key")\n', ''),
     ("F3 the page argument ignored", M, "if let page, let p = Page(rawValue: page) { return p }", ""),
     ("F4 the scroll's page ignored", M, "return scroll.flatMap(anchor).flatMap { self.page(of: $0) }", "return nil"),
     # The panel.

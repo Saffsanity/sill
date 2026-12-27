@@ -716,7 +716,9 @@ the thumbnails do. It always comes to rest with whole caps: as many as fit at
 44 pt or wider, never fewer than six (six at 375 pt, seven at 402, eight at 440
 and on the iPhone Duo's cover); one slide brings the arrows in beside shift, the
 next puts F1 at the left edge, the next the group after, and dots under the row
-say which. Held, an arrow repeats on the Mac as an iPad's does. A function cap
+say which. For a Mac with sound, Sound comes right after shift, between Mic and Camera
+(`SoundKey`; on unless Sound Key is turned off in the same place), and the caps stand a little closer
+where it takes that to keep one more in view. Held, an arrow repeats on the Mac as an iPad's does. A function cap
 has a Mac keyboard's icon over its F number: a tap does what the icon shows, a
 touch held for half a second is the F key itself (`FunctionKey`; Standard Function
 Keys turns the two around, and a Mac before 0.7.1 gets the F keys alone).
@@ -821,6 +823,12 @@ the package reference. Nothing else. A new source file needs its four
   the `SillHost` command-line tool does not carry over. Screen Recording takes
   effect after a relaunch (macOS offers Quit & Reopen; the pane has Relaunch
   Sill); Accessibility works at once.
+- System Settings › Privacy & Security keeps Accessibility under another name on
+  macOS 27: Device Control and Data Access on 27.0 to 27.2, System & App
+  Protection Override from 27.3, where an app is added with + and Override
+  System Protections. The Accessibility list there is only for assistive apps.
+  Sill's words follow the Mac's version (`AccessibilityPlace`); the link and the
+  `tccutil` service are the same.
 - Keep one copy, in /Applications, and launch it from Finder, `open` or the
   login item. Running `Sill.app/Contents/MacOS/Sill` from Terminal makes
   Terminal the responsible process, with Terminal's permissions.
@@ -898,9 +906,9 @@ delete me.saffer.sill.mac sendAudio` puts it back to off. docs/audio-plan.md
 has the design.
 
 On the device, the Settings panel's Mute switch (right under Send Audio, off by default, for every
-Mac with sound, Send Audio on or off; no bar has a Sound button since
-2026-10-27) mutes it on that device alone, remembered across launches
-(`Sill.soundMuted`); the Mac keeps sending. It plays mixed with the device's own
+Mac with sound, Send Audio on or off) mutes it on that device alone, remembered across launches
+(`Sill.soundMuted`), and so does a tap on Sound in the key row, whose menu, on press and hold, has Send Audio
+too (`SoundKey`; Sound Key in Settings › Keyboard and Dictation › Keys takes the key away). It plays mixed with the device's own
 audio, on silent too, as a video app does, and never in the background but
 in Picture in Picture.
 Headphones taken out mute it and say so. The device keeps it a little behind
@@ -1261,7 +1269,9 @@ Mac's trackpad does with Natural Scrolling on. Reverse Scrolling, in the
 Settings panel's This iPad group (This iPhone on a phone; issue #143), turns
 both around, the coast after a flick too: a drag down then moves the content
 up. It is off unless turned on (`Sill.reverseScroll`), the device's own, never
-sent to the Mac, so it works with every Sill for Mac. A trackpad or mouse
+sent to the Mac, so it works with every Sill for Mac (a scroll it turned around
+says so, `reversed`, so that a swipe across a message in Mail still goes the way
+the fingers go, #334). A trackpad or mouse
 connected to the iPad (below) is left alone: its scroll events come already
 turned the way iPadOS's own Natural Scrolling setting says (with the
 trackpad's and the mouse's settings, under Settings › General), and turning
@@ -2486,7 +2496,13 @@ If it doesn't connect:
   for a Mac that should stay reachable, prevent automatic sleeping in System
   Settings › Energy (or Battery).
 - "Tailscale looks off on this iPad or on ‹Mac›": turn it on for both; the device
-  can't tell which end is off (#309).
+  can't tell which end is off (#309). The line under it says which way Sill's
+  connection went: "over cellular, not through your VPN" is this end's (iOS sent it
+  around the VPN), "through your VPN" the Mac's. Copy beside it takes
+  every address tried, for a bug report, with no name or address in it (#525).
+- "This iPad has no address for ‹Mac› away from home": the Mac was paired at
+  home while its Remote Access was off, and tells a device its addresses only
+  while that is on. Turn it on, then connect once at home.
 - Tailscale's Shields Up on the Mac blocks every incoming connection, and a
   tailnet ACL must let the device reach the Mac on port 7455.
 - Testing a port forward from inside your home network can fail on routers
@@ -3303,10 +3319,18 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
 - Connections that never finish their TLS handshake (issue #314,
   docs/stalled-handshake-plan.md): "Home door: 5 connections in the last minute
   never finished their TLS handshake (4 timed out, 1 closed by the other end
-  after waiting), so no key was checked and none counts as a refusal. A firewall
-  or a content filter on this Mac may be holding them." ("Remote access: …" at
-  the remote door), at most once a minute, and `door.stalled` in the `[1s]`
-  lines. Something accepted the connection and held it before Sill saw a TLS
+  after waiting), so no key was checked and none counts as a refusal. They came
+  from 192.168.1.30 on en0. A firewall or a content filter on this Mac may be
+  holding them." ("Remote access: …" at the remote door), at most once a minute,
+  and `door.stalled` in the `[1s]` lines. Three in a row from devices on this
+  Mac's own networks, with none through since, also put "Devices Can’t Finish
+  Connecting" in Sill.app's menu (a click opens System Settings › Network), until
+  one gets in or ten minutes pass without another, and at the home door the
+  listener is replaced once on its own port: "Home door: 3 connections in a row
+  never finished their TLS handshake, from …. Replacing the listener once, on its
+  own port.", then "…: a device got in again, 14 s after the listener was
+  replaced, so that may have helped." or "…: 3 more connections never finished
+  after the listener was replaced, so that didn’t help." Something accepted the connection and held it before Sill saw a TLS
   hello: a macOS 27.3 beta's firewall did, with Sill allowed in its rules, every
   connection over the Mac's LAN address stalling 4 s and then reset, and
   `openssl s_client -connect <the Mac's LAN address>:<port> -brief` from the Mac

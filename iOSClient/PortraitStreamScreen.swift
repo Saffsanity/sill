@@ -161,7 +161,7 @@ struct PortraitStreamScreen: View {
     var cover: PhonePortraitLayout.Column? = nil
     var coverScreen: CGFloat = 0
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178).
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// The picture's pinch zoom (StreamScreen's; StreamZoom): not watched here, only by the picture's
     /// own view, so a pinch redraws nothing else.
     let zoom: StreamZoomModel
@@ -759,7 +759,8 @@ struct PortraitStreamScreen: View {
                          macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          macSwitching: { client.macSwitching },
                          readZoom: { [zoom] in zoom.zoom },
-                         writeZoom: { [zoom] in zoom.set($0) })
+                         writeZoom: { [zoom] in zoom.set($0) },
+                         native: client.nativeTouchLink)
             // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
             // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
             // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this
@@ -780,10 +781,9 @@ struct PortraitStreamScreen: View {
                              // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
                              fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
             }
-            // While the touch controller is on the picture takes no touch, upright too (TouchPadLayout.Placement).
-            if !TouchPadLayout.Placement.pictureTakesTouches(controllerOn: touchPadOn) {
-                PictureTouchSink()
-            }
+            // The touch controller, upright in the trackpad's place, leaves the picture its touches; in Full Screen, where
+            // the picture runs under it, it takes none (TouchPadRoom.pictureTakesTouches).
+            PictureTouchGate()
         }
         // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
         .background(hidden ? Color.black : Palette.panel)
@@ -1103,7 +1103,7 @@ private enum Key {
     case spotlight
     /// F1 to F12, with the icon an Apple keyboard has on it (FunctionKeys.swift).
     case function(FunctionKey)
-    /// Mic, Camera or Flip: this device's Share Microphone, its Share Camera, and which camera that is (ShareKeys).
+    /// Mic, Sound, Camera or Flip: this device's Share Microphone, the Mac's sound here, its Share Camera, and which camera that is (ShareKeys).
     case toggle(PhoneKeyRow.Toggle)
 
     #if DEBUG
@@ -1128,7 +1128,7 @@ private enum Key {
 /// (`PhoneKeyStrip`). The halves' row with Function Keys on has F1 to F12 as a second page (`KeyPages`),
 /// Keyboard last on it too. Mic and Camera (ShareKeys), each while the Mac takes it from this device: right after shift everywhere, before the arrows; the
 /// halves' one line then slides as the phone's does, its Keyboard cap standing still at the end (`PhoneKeyRow.Pinned`). Flip
-/// beside Camera, grey while that is off.
+/// beside Camera, grey while that is off. Sound between Mic and Camera, for every Mac with sound, unless Sound Key is off (SoundKey).
 /// The Keyboard button is in row 1, and Spotlight is cmd then space on the keyboard (a latched ⌘ turns
 /// a typed space into ⌘Space). Escape, tab and the arrows are down on the
 /// Mac while a finger holds them, so the Mac repeats them (HeldCap, #162), but for the phone's at the
@@ -1147,7 +1147,7 @@ struct KeyRow: View {
     /// Spotlight's panel is its own Mac window, so it only shows up in the stream while the whole
     /// desktop is the source. Anywhere else the key would be a cap that does something invisible.
     let showSpotlight: Bool
-    /// Mic, Camera and Flip: which are in the row, which are on, and what a tap does (none in the mockups' rows).
+    /// Mic, Sound, Camera and Flip: which are in the row, which are on, and what a tap does (none in the mockups' rows).
     var share = ShareKeys()
     /// Out of sight and touch under another row (the halves' key row while the laptop pose's key row
     /// stands alone above the software keyboard, #215): a cap held as that happens comes up at once, as
@@ -1183,6 +1183,11 @@ struct KeyRow: View {
     @State private var functionTimers: [FunctionKey: Task<Void, Never>] = [:]
     @State private var functionsHeld: Set<FunctionKey> = []
 
+    /// Sound Key (Settings › Keyboard and Dictation › Keys; SoundKey.switchKey): on unless turned off.
+    @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn
+    /// The toggles in the row: what the Mac takes or has, Sound with its switch on.
+    private var toggles: [PhoneKeyRow.Toggle] { soundKey ? share.shown : share.shown.filter { $0 != .sound } }
+
     private static let all: [Key] = [
         .press("esc", HIDKey.escape, "Escape"),
         .press("tab", HIDKey.tab, "Tab"),
@@ -1199,7 +1204,7 @@ struct KeyRow: View {
     /// The groups of a phone's row (PhoneKeyRow.groups), never Keyboard or Spotlight, which a phone has elsewhere; or of the
     /// halves' own caps, Mic and Camera not among them.
     private var groups: [PhoneKeyRow.Group] {
-        keys == .phone ? PhoneKeyRow.groups(toggles: share.shown, arrowKeys: arrowKeys, functionKeys: functionKeys)
+        keys == .phone ? PhoneKeyRow.groups(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys)
             : PhoneKeyRow.own(spotlight: showSpotlight)
     }
 
@@ -1234,11 +1239,11 @@ struct KeyRow: View {
 
     var body: some View {
         Group {
-            if keys == .phone && PhoneKeyRow.scrolls(toggles: share.shown, arrowKeys: arrowKeys, functionKeys: functionKeys) {
+            if keys == .phone && PhoneKeyRow.scrolls(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys) {
                 strip(groups)
-            } else if keys == .full, !share.shown.isEmpty, !metrics.splitKeys {
+            } else if keys == .full, !toggles.isEmpty, !metrics.splitKeys {
                 // The halves' one line with Mic or Camera: a phone's row, sliding, and Keyboard beside it, which stands still.
-                pinned(PhoneKeyRow.halves(toggles: share.shown, spotlight: showSpotlight, functionKeys: functionKeys))
+                pinned(PhoneKeyRow.halves(toggles: toggles, spotlight: showSpotlight, functionKeys: functionKeys))
             } else if functionKeys {
                 // The halves: the row as it is without, and F1 to F12 as a second page of it.
                 KeyPages(gap: metrics.keyGap, height: metrics.keyBlockHeight, under: metrics.underKeys ?? metrics.rowGap) { turn in
@@ -1253,8 +1258,8 @@ struct KeyRow: View {
         // A switch of the row's turned on or off with a cap held (another finger in Settings): the row it was in has
         // gone, and no release comes from it, so it comes up here.
         .onChange(of: [arrowKeys, functionKeys, standardFunctionKeys, macTakesSpecialKeys]) { _, _ in heldCap.releaseAll().forEach(send); stopFunctions() }
-        // The same as Mic or Camera comes or goes (the Mac's switch), which may lay the row out afresh; a modifier's hold too.
-        .onChange(of: share.shown) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
+        // The same as Mic, Sound or Camera comes or goes (the Mac's switch, Sound Key), which may lay the row out afresh; a modifier's hold too.
+        .onChange(of: toggles) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
         .frame(height: metrics.keyBlockHeight)
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
         // comes up here, and a modifier's hold under way locks nothing; and hidden under the key row
@@ -1268,12 +1273,23 @@ struct KeyRow: View {
 
     /// The caps of `groups` in one line that slides where they do not all fit (PhoneKeyRow.Strip).
     private func strip(_ groups: [PhoneKeyRow.Group]) -> some View {
-        GeometryReader { geo in slides(PhoneKeyRow.Strip(rowWidth: geo.size.width, gap: metrics.keyGap, groups: groups)) }
+        GeometryReader { geo in
+            let gap = PhoneKeyRow.gap(rowWidth: geo.size.width, gap: metrics.keyGap, groups: groups)
+            slides(PhoneKeyRow.Strip(rowWidth: geo.size.width, gap: gap, groups: groups))
+        }
             .frame(height: metrics.capHeight)
     }
 
-    private func slides(_ strip: PhoneKeyRow.Strip, dotsShift: CGFloat = 0) -> some View {
-        PhoneKeyStrip(strip: strip, height: metrics.capHeight, under: metrics.underKeys ?? metrics.rowGap, dotsShift: dotsShift) { key(Self.key($0)) }
+    /// `strip`; where every cap is in view it stands still, no scroll view around it, so a cap's press begins as the finger lands,
+    /// as in the row without a toggle (PhoneKeyRow.Strip.still).
+    @ViewBuilder private func slides(_ strip: PhoneKeyRow.Strip, dotsShift: CGFloat = 0) -> some View {
+        if strip.still {
+            HStack(spacing: strip.gap) {
+                ForEach(strip.caps, id: \.self) { key(Self.key($0)).frame(width: strip.capWidth, height: metrics.capHeight) }
+            }
+        } else {
+            PhoneKeyStrip(strip: strip, height: metrics.capHeight, under: metrics.underKeys ?? metrics.rowGap, dotsShift: dotsShift) { key(Self.key($0)) }
+        }
     }
 
     /// The halves' line that slides, and Keyboard after it, always there (PhoneKeyRow.Pinned).
@@ -1292,9 +1308,9 @@ struct KeyRow: View {
     /// The row's own caps; in the split row (an iPad window narrower than 600 pt) Mic and Camera right after shift, in its
     /// first line, which slides by itself where they do not fit beside the six (Slide Over).
     @ViewBuilder private func ownRows(action: (name: String, perform: () -> Void)? = nil) -> some View {
-        if metrics.splitKeys, !share.shown.isEmpty, let second = rows.dropFirst().first {
+        if metrics.splitKeys, !toggles.isEmpty, let second = rows.dropFirst().first {
             VStack(spacing: metrics.keyRowGap) {
-                strip([.modifiers, .toggles(share.shown)])
+                strip([.modifiers, .toggles(toggles)])
                 capRows([second], action: action)
             }
         } else {
@@ -1363,6 +1379,7 @@ struct KeyRow: View {
                     .foregroundStyle(Palette.text)
             }
         case .function(let function): functionCap(function)
+        case .toggle(.sound): soundCap(share.sound ?? .off)
         case .toggle(let toggle): toggleCap(toggle)
         }
     }
@@ -1374,26 +1391,67 @@ struct KeyRow: View {
     private func toggleCap(_ toggle: PhoneKeyRow.Toggle) -> some View {
         let on = share.on.contains(toggle), live = share.live(toggle)
         return cap(open: on, label: share.label(toggle), largeContent: PhoneKeyRow.Copy.word(toggle), action: { share.tap(toggle) }) {
-            ZStack {
-                Image(systemName: ShareKeys.symbol(toggle, on: on))
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(on ? Palette.accent : Palette.text)
-                    .offset(y: -6.5)
-                Text(PhoneKeyRow.Copy.word(toggle))
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(on ? Palette.accent : Palette.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(PhoneKeyRow.wordShrink)
-                    .padding(.horizontal, PhoneKeyRow.wordAir)     // never from edge to edge of a narrow cap
-                    .offset(y: 12)
-            }
-            .opacity(live ? 1 : TextScaleControl.unavailableOpacity)     // as Aa while nothing streams that it could size
+            toggleFace(ShareKeys.symbol(toggle, on: on), PhoneKeyRow.Copy.word(toggle), tint: on ? Palette.accent : nil)
+                .opacity(live ? 1 : TextScaleControl.unavailableOpacity)     // as Aa while nothing streams that it could size
         }
         .disabled(!live)     // VoiceOver: "dimmed"
         .accessibilityHint(live ? "" : PhoneKeyRow.Copy.flipWaits)
         .accessibilityAddTraits(toggle == .flip ? [] : .isToggle)
         .accessibilityValue(share.value(toggle))
         .accessibilityInputLabels([share.label(toggle), PhoneKeyRow.Copy.word(toggle)])
+    }
+
+    /// A toggle's symbol over its word: `tint` both, or the row's own text and grey.
+    private func toggleFace(_ symbol: String, _ word: String, tint: Color?) -> some View {
+        ZStack {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(tint ?? Palette.text)
+                .offset(y: -6.5)
+            Text(word)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(tint ?? Palette.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(PhoneKeyRow.wordShrink)
+                .padding(.horizontal, PhoneKeyRow.wordAir)     // never from edge to edge of a narrow cap
+                .offset(y: 12)
+        }
+    }
+
+    /// Sound (SoundKey): a tap mutes this device, or brings the sound back; press and hold opens iOS's own menu with this device's
+    /// Mute and Send Audio, the Mac's for every connected device. The menu and the tap are one control's, so the finger that
+    /// opened the menu taps nothing as it lifts, and a slide of the row opens none. No large look on a long press at the
+    /// accessibility text sizes, as the row's other caps have: the menu is what a hold shows, in the person's own text size.
+    private func soundCap(_ state: SoundKey.State) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), look = SoundKey.look(state)
+        return Menu {
+            Toggle(isOn: Binding(get: { share.muted }, set: { share.mute($0) })) {
+                Label(SoundKey.Copy.mute(device: ShareKeys.device), systemImage: SoundKey.muteSymbol)
+            }
+            Toggle(isOn: Binding(get: { share.sendsSound }, set: { share.sendSound($0) })) {
+                Text(SoundKey.Copy.send)
+                Text(SoundKey.Copy.sendUnder)
+                Image(systemName: SoundKey.sendSymbol)
+            }
+        } label: {
+            toggleFace(SoundKey.symbol(state), SoundKey.Copy.word(state),
+                       tint: look == .lit ? Palette.accent : look == .warning ? .orange : nil)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(shape.fill(look == .lit ? Palette.controlOpen : Palette.control))
+                .contentShape(shape)
+        } primaryAction: {
+            share.tap(.sound)
+        }
+        .menuOrder(.fixed)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel(share.label(.sound))
+        .accessibilityValue(share.value(.sound))
+        .accessibilityAddTraits(state == .failed ? [] : .isToggle)
+        .accessibilityInputLabels([share.label(.sound), PhoneKeyRow.Copy.word(.sound), SoundKey.Copy.word(state)])
+        .accessibilityActions {
+            Button(SoundKey.Copy.sendAction(on: share.sendsSound)) { share.sendSound(!share.sendsSound) }
+        }
     }
 
     // MARK: F1 to F12
