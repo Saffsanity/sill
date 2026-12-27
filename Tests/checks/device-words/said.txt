@@ -19,3 +19,5 @@ iOSClient/LastClose.swift	iOS's count of the last day: ◦	a line for support, c
 iOSClient/LastClose.swift	Sill closed by itself here last time (◦◦). iOS: ◦	a line of the Mac's log
 iOSClient/NativeTouchStroke.swift	CANCELLED by iOS	a line of the console
 iOSClient/CameraCorner.swift	Sill draws around the Dynamic Island. With the iPhone sideways, swipe left or right above or below it to change it.	shown on an iPhone with a Dynamic Island only
+iOSClient/SetupDevice.swift	iPhone	how iOS names the model this runs on, never shown
+iOSClient/SetupDevice.swift	iPad	how iOS names the model this runs on, never shown

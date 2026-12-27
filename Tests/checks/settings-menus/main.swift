@@ -134,6 +134,7 @@ check("in the order its name says them", M.rows(.sound) == [.sendAudio, .camera,
 // MARK: - What shows here
 
 var all = M.Here()
+all.setup = true
 all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWireless = true; all.awayFromHome = true; all.macHasSound = true
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
@@ -288,7 +289,8 @@ var islandPhone = bare; islandPhone.aroundCamera = true
 check("an iPhone with a Dynamic Island: Around the Camera, not the hinge's row", M.shows(.cameraCorner, islandPhone) && !M.shows(.hingeDown, islandPhone)
       && !M.shows(.cameraCorner, phone) && !M.shows(.cameraCorner, pad) && M.summary(.look, islandPhone, device: "iPhone") == "Around the Camera, the Aa button")
 check("Hinge Down When Sideways on the Duo alone", M.shows(.hingeDown, duo) && !M.shows(.hingeDown, phone) && !M.shows(.hingeDown, pad))
-check("About and Help", M.summary(.about, all, device: "iPad") == "The tour, What’s New, Sponsors and Contributors")
+check("About and Help, the setup in it but on a Mac that runs the iPad app", M.summary(.about, all, device: "iPad") == "The tour, What’s New, setup, Sponsors and Contributors"
+      && M.summary(.about, { var h = all; h.setup = false; return h }(), device: "iPad") == "The tour, What’s New, Sponsors and Contributors" && !M.Here().setup)
 for p in Page.allCases {
     check("\(p.rawValue): its summary is its words as a line", M.summary(p, all, device: "iPad") == M.line(M.summaryItems(p, all, device: "iPad"))
           && M.summaryItems(p, all, device: "iPad").count > 0)
@@ -318,7 +320,7 @@ for key in M.anchorKeys {
 let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
                                "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "fill": .virtualDisplay, "commands": .keys,
                                "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "camera": .camera, "typing": .hideThumbnails,
-                               "stats": .statsForNerds, "textfields": .textFields, "hinge": .hingeDown, "aa": .hideAa, "evenmotion": .evenMotion]
+                               "stats": .statsForNerds, "textfields": .textFields, "hinge": .hingeDown, "aa": .hideAa, "setup": .tour, "evenmotion": .evenMotion]
 for (key, row) in landings { check("\(key) lands on \(row.rawValue)", M.anchor(key) == row) }
 check("Full Screen's key: the first screen", M.startPage(page: nil, scroll: "fullscreen") == nil)
 check("-SillSettingsPage names a page, and wins", M.startPage(page: "look", scroll: "touch") == .look

@@ -620,11 +620,18 @@ private struct TourCard: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(copy.title)
-                .font(.headline)
-                .foregroundStyle(Palette.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.opacity)
+            // The badge right after the title on its line, or under it where the two do not fit.
+            Group {
+                if copy.badge == nil {
+                    title
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { title }.fixedSize()
+                        VStack(alignment: .leading, spacing: 4) { title }
+                    }
+                }
+            }
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(TourPolicy.spokenTitle(copy, index: run.index, count: run.count))
                 .accessibilityHint(copy.hint)
                 .accessibilityAddTraits(.isHeader)
@@ -644,6 +651,15 @@ private struct TourCard: View {
             .padding(.top, 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var title: some View {
+        Text(copy.title)
+            .font(.headline)
+            .foregroundStyle(Palette.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.opacity)
+        if let badge = copy.badge { ExperimentalBadge(text: badge) }
     }
 
     /// A symbol, then the words; at accessibility sizes the symbol above them. Read by VoiceOver as

@@ -103,8 +103,8 @@ rule("FastClock(runs: model.moves > 0)" in pane and "            glass.moves += 
 places = found(r"\bUIView\.(?:animate|transition|perform)\b|\bUIViewPropertyAnimator\b|\bUIDynamicAnimator\b|animated:\s*true")
 rule(not places, "nothing is animated by UIKit's hand", f"{said(places)}: animate it with SwiftUI, or tell Moves.moved() as it moves")
 only(r"\bCA(?:Basic|Keyframe|Spring)Animation\(|\bCATransition\(|\bCAAnimationGroup\(|\bCAEmitterLayer\(|\bCAReplicatorLayer\(",
-     {"CameraCornerView.swift": 11, "MicrophoneMeterView.swift": 2, "TouchPadPane.swift": 1},
-     "Core Animation's animations are the camera's styles', the microphone's level's and the trackpad's light", "give it preferredFrameRateRange = ScreenPace.range(), then count it here")
+     {"CameraCornerView.swift": 11, "MicrophoneMeterView.swift": 2, "TouchPadPane.swift": 1, "SetupPicture.swift": 2},
+     "Core Animation's animations are the camera's styles', the microphone's level's, the trackpad's light and the first-time setup's", "give it preferredFrameRateRange = ScreenPace.range(), then count it here")
 corner, meter = files.get("CameraCornerView.swift", ""), files.get("MicrophoneMeterView.swift", "")
 rule(len(re.findall(r"\.add\(", corner)) == 2 and "animation.preferredFrameRateRange = Self.range(pace)\n        layer.add(animation, forKey: key)" in corner
      and "next.preferredFrameRateRange = Self.range(now)" in corner, "each of the styles' animations runs at the pace, and changes with it",
@@ -113,6 +113,10 @@ rule("animation.beginTime = epoch" in corner and "ScreenPace.changed" in corner,
 rule(meter.count("preferredFrameRateRange = ScreenPace.range()") == 2, "the microphone's level goes along with the screen", "MicrophoneMeterView.swift")
 rule("        move.preferredFrameRateRange = ScreenPace.full\n        part.add(move, forKey: key)\n" in pane and len(re.findall(r"\.add\(", pane)) == 1,
      "the trackpad's light at the screen's full rate", "TouchPadPane.swift: animate with run(_:on:from:to:_:_:) alone")
+setup = files.get("SetupPicture.swift", "")
+rule(len(re.findall(r"\.add\(", setup)) == 2 and setup.count("animation.preferredFrameRateRange = ScreenPace.full\n        layer.add(animation, forKey: key)") == 2
+     and "animation.repeatCount = Float(max(1, times))" in setup and "infinity" not in setup and "isRemovedOnCompletion" not in setup,
+     "the setup's pictures and lights move at the screen's full rate, and come to an end", "SetupPicture.swift: move(_:_:_:_:) and ease(_:_:from:to:_:) alone")
 implicit = {}
 for name, text in files.items():
     begun, still = len(re.findall(r"CATransaction\.begin\(\)", text)), len(re.findall(r"CATransaction\.setDisableActions\((?:true|seconds <= 0)\)", text))

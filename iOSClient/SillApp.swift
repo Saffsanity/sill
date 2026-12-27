@@ -8,6 +8,8 @@ struct SillApp: App {
     private let showedDots = CameraCornerStart.sawDots
 
     init() {
+        // Whether this is a new person's device, for the first-time setup: before anything of Sill's is stored (SetupPolicy).
+        _ = SetupMemory.shared
         // How the last run ended, read before this run's own few words take its place (LastClose, issue #526).
         LastCloseKeeper.shared.start()
         // Share Camera starts off at every launch: the camera runs only after the person turned it on since Sill
