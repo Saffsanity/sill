@@ -291,6 +291,14 @@ enum SavedMacs {
         (mac.rememberedAddresses ?? []).filter { now - $0.listedAt <= rememberFor }.map(\.address)
     }
 
+    /// Whether this device has any address of `mac`'s to dial from away: its own list, a typed one, or one still
+    /// remembered. None for a Mac paired at home whose Remote Access has been off since: it sends its addresses only
+    /// while that is on (`refreshed`). The automatic reconnect then waits for its row and dials nothing, and a tap says
+    /// what is missing (RemoteDialPolicy.Failure.noAddress).
+    static func hasAddress(_ mac: SavedMac, now: Double) -> Bool {
+        !mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty
+    }
+
     /// `address` taken out of `macID`'s typed addresses (Remove, on the Add an Address card): the
     /// list without it, by destination (host folded, at `address.port ?? the record's port`), like
     /// `addingTyped` compares them. A record that no longer has one goes as it was; so does a list

@@ -5,3 +5,5 @@
 **A Mac with no screen** (2026-12-25): what is said of Sill's display for it that was made before Color was HDR, and that an HDR one is sent as Color says at once.
 
 **Compiles:** `Sources/StreamProtocol/HostSettings.swift`, `Sources/StreamProtocol/HDR.swift`, `Sources/StreamProtocol/HDRDevices.swift`, `Sources/SillHost/HDRPolicy.swift`, `iOSClient/HDRTestPlan.swift`, `iOSClient/HDRPicture.swift` (`module.txt`)
+
+The words of the control (`ColorSegments`) can never be selected, so a click on them switches (2026-12-26).

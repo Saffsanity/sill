@@ -308,6 +308,8 @@ check(server.contains("                if hdr, !client.takesHDR {\n             
 let segments = source("Sources/SillMenuBar/ColorSegments.swift")
 check(segments.contains(".accessibilityRepresentation {\n                Picker(HDRWords.row, selection: $choice)") && segments.contains("Text(HDRWords.name($0)).tag($0)"),
       "VoiceOver meets the system's own control, with the same words whatever the colours")
+check(segments.contains("            .textSelection(.disabled)\n            .accessibilityRepresentation {") && !segments.contains(".textSelection(.enabled)"),
+      "its words can't be selected: a row of the Mac's Settings makes them so, and then a click on SDR or HDR selects the word and changes nothing")
 check(source("iOSClient/HostSettingsPanel.swift").contains("ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) }, choices: choices)")
       && source("iOSClient/HostSettingsPanel.swift").contains("let choice = HDRChoice.read(word).onRow, choices = HDRChoice.offered(by: state.hdr?.choices)")
       && source("Sources/SillMenuBar/SettingsPanes.swift").contains("LabeledContent(HDRWords.row) { ColorSegments(choice: hdr, choices: HDRChoice.offered) }"), "the same control in both apps")

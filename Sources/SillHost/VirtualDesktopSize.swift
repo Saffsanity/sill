@@ -945,10 +945,13 @@ package enum VirtualDesktopSize {
     /// came up at: a display macOS keeps at another rate is not asked again and again): nothing for none or the same; later
     /// while locked or `busy` (a make, a removal, a follow or a switch under way, or a size follow due while it shows, which
     /// goes first); else in place for a lower rate and made again for a higher one, whether a device shows it or not (a
-    /// display no device shows keeps its windows, and is the one shown again within its wait).
-    static func rateStep(wanted: Int?, asked: Int, locked: Bool, busy: Bool) -> RateStep {
+    /// display no device shows keeps its windows, and is the one shown again within its wait). `waits`: no device shows it and
+    /// it stays all the same (Noah, 2026-12-24): a higher rate then waits until one does, since a removal would move its
+    /// windows to the Mac's screen, and nothing would make it again.
+    static func rateStep(wanted: Int?, asked: Int, locked: Bool, busy: Bool, waits: Bool = false) -> RateStep {
         guard let wanted, wanted != asked else { return .nothing }
         if locked || busy { return .later }
+        if wanted > asked, waits { return .later }
         return wanted < asked ? .inPlace : .remake
     }
 
