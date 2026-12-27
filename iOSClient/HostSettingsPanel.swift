@@ -928,7 +928,7 @@ struct HostSettingsPanel: View {
             // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
             if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
                 Callout(text: HDRWords.noticeTitle(rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
-                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
+                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, about: about, rates: SettingsChoices.frameRates(offered: state.frameRates), captureScale: state.settings.captureScale,
                                                                                                       paired: state.takesVirtualDesktop),
                                                 leading: true) { client.changeSettings($0.change) })
             }

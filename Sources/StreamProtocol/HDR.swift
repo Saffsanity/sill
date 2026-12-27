@@ -59,18 +59,23 @@ extension HDRState {
 /// What a person can do when HDR can't hold the rate (Noah, 2026-12-22: "offer the levers you described"): each changes the
 /// setting of the same name, for every device.
 public enum HDRLever: CaseIterable, Sendable {
+    /// Frame Rate to 90, in place of 60 where the Mac holds about that many (2026-12-27).
+    case ninety
     /// Frame Rate to 60.
     case sixty
     /// Resolution to Standard: a quarter of the pixels.
     case standard
     case off
 
-    /// Those that would change something at `rate` frames a second and `captureScale` (2 Retina, 1 Standard). `paired`: the Mac
+    /// Those that would change something at `rate` frames a second and `captureScale` (2 Retina, 1 Standard). `about`: how many the Mac says it
+    /// encodes (HDRState.keepsUpAt), and `rates`, the Frame Rates it takes (SettingsChoices.frameRates). `paired`: the Mac
     /// takes HDR's own choice from this session (HostSettingsState.takesVirtualDesktop).
-    public static func offered(rate: Int, captureScale: Double, paired: Bool) -> [HDRLever] {
-        allCases.filter {
+    public static func offered(rate: Int, about: Int, rates: [Int], captureScale: Double, paired: Bool) -> [HDRLever] {
+        let holds90 = rate > 90 && about >= 90 && rates.contains(90)
+        return allCases.filter {
             switch $0 {
-            case .sixty: return rate > 60
+            case .ninety: return holds90
+            case .sixty: return rate > 60 && !holds90
             case .standard: return captureScale >= 1.5
             case .off: return paired
             }
@@ -79,6 +84,7 @@ public enum HDRLever: CaseIterable, Sendable {
 
     public var change: HostSettingsChange {
         switch self {
+        case .ninety: return HostSettingsChange(maxFPS: 90)
         case .sixty: return HostSettingsChange(maxFPS: 60)
         case .standard: return HostSettingsChange(captureScale: 1)
         case .off:
@@ -138,6 +144,7 @@ public enum HDRWords {
     }
     public static func lever(_ l: HDRLever, rate: Int) -> String {
         switch l {
+        case .ninety: return "HDR at 90 fps"
         case .sixty: return "HDR at 60 fps"
         case .standard: return "HDR at \(rate) fps, Standard Resolution"
         case .off: return "SDR at \(rate) fps"
