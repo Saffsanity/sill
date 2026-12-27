@@ -290,9 +290,12 @@ extension BarMetrics {
     }
 
     /// This bar in a row `width` wide less its padding, with `buttons` buttons (DuoPosture.barRoom): itself where it holds them
-    /// and a whole thumbnail, else its buttons and gaps as they fit, and whether it has thumbnails at all.
-    func holding(buttons: Int, width: CGFloat) -> (bar: BarMetrics, thumbnails: Bool) {
-        let room = DuoPosture.barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+    /// and a whole thumbnail, else its buttons and gaps as they fit, and whether it has thumbnails at all. `aaLeft`: Aa is not in
+    /// the bar and nothing has its place, so the others stay as they stand beside it (`barRoom(withoutAa:)`).
+    func holding(buttons: Int, width: CGFloat, aaLeft: Bool = false) -> (bar: BarMetrics, thumbnails: Bool) {
+        let room = aaLeft
+            ? DuoPosture.barRoom(withoutAa: buttons, width: width, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+            : DuoPosture.barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
         guard room.buttonWidth != buttonWidth || room.gap != gap else { return (self, room.strip != nil) }
         let bar = BarMetrics(height: height, padding: padding, gap: room.gap,
                              buttonWidth: room.buttonWidth, buttonHeight: buttonHeight, buttonSpacing: buttonSpacing,

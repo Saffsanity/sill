@@ -7,8 +7,8 @@ OUT = os.path.join(ROOT, ".build", "checks", "settings-menus")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"model": "iOSClient/SettingsMenus.swift", "panel": "iOSClient/HostSettingsPanel.swift",
          "project": "iOSClient/Sill.xcodeproj/project.pbxproj", "pager": "iOSClient/SettingsPager.swift",
-         "recording": "iOSClient/RecordingPolicy.swift"}
-M, P, X, G, R = "model", "panel", "project", "pager", "recording"
+         "recording": "iOSClient/RecordingPolicy.swift", "stream": "iOSClient/StreamScreen.swift"}
+M, P, X, G, R, S = "model", "panel", "project", "pager", "recording", "stream"
 MUTANTS = [
     # Which page, and the first screen.
     ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .camera, .microphone]", "case .sound: return [.sendAudio, .camera, .microphone, .pinch]"),
@@ -64,6 +64,9 @@ MUTANTS = [
     ("C12 Hide Aa first on Look", M, "[.appIcon, .cameraCorner, .hingeDown, .hideAa]", "[.hideAa, .appIcon, .cameraCorner, .hingeDown]"),
     ("F8 the aa key dropped", M, '        case "aa": return .hideAa\n', ""),
     ("G13 Hide Aa without its words", P, "        Footnote(text: AaButton.Copy.footnote)\n", ""),
+    ("G18 the bar's own default", S, "private var hidesAa = AaButton.defaultOn", "private var hidesAa = false"),
+    ("G19 Settings' own default", P, "private var hidesAa = AaButton.defaultOn", "private var hidesAa = false"),
+    ("G20 the bar deaf to the switch", S, "AaButton.inBar(hides: hidesAa,", "AaButton.inBar(hides: AaButton.defaultOn,"),
     ("D12 turning sideways not in Look's summary", M, '            add("turning sideways", h.duo)\n', ""),
     ("D13 the row's key lands on Around the Camera", M, 'case "hinge": return .hingeDown', 'case "hinge": return .cameraCorner'),
     ("D3 Files' menu without its rows", M, "case .syncFolder: return h.syncFolder", "case .syncFolder: return true"),
@@ -162,7 +165,7 @@ for name, which, *changes in MUTANTS:
     c = subprocess.run(["swiftc", "-O", model, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R], paths[S]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

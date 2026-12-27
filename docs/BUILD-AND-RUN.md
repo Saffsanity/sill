@@ -498,7 +498,7 @@ and Core Animation's, so a photo at a wait shows one frame of it),
 after Keyboard or as the Menus pull-down's first item whatever the room, while the
 Desktop streams; DuoPosture.spotlightPlace without it), `-SillWindowMenu N`
 (the Nth thumbnail's lights open; 1 the first), `-SillWindowFullScreen N` (the Nth mock window is in the Mac's
-own full screen: its green light says Exit Full Screen, and Aa is dimmed while it streams),
+own full screen: its green light says Exit Full Screen, and Aa is hidden while it streams),
 `-SillWindowMinimized N` (the Nth is minimized to the Mac's Dock: its last picture dimmed under the Dock's mark, Bring
 Back on its yellow light; with `-SillWindowNoPicture 1` its app's icon, as when the Mac has no picture of it),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
@@ -903,7 +903,7 @@ sort's menu opened), `-SillAppsEdit 1` (Edit Favorites on), `-SillAppDatesOld 1`
 `-Sill.showFavorites 0` and `-Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail");}'`; `-SillDrawerOpenAt <s>`: the Apps list opened s seconds in as its button opens it, in the mock too,
 with the keyboard by Keyboard When Apps Opens, `-Sill.appsKeyboard 1`;
 the Aa ruler only while a window streams: over a synthetic host's Desktop
-Aa is dimmed and the console says the ruler stays closed;
+Aa is hidden (or dimmed) and the console says the ruler stays closed;
 `-SillScaleScript '<s> <scale|off>[; …]'` sets Aa's value at those seconds as
 the ruler's release does, whatever streams, so a synthetic host's `[1s]` lines
 show `win.fitOff` for a scale then Off;
@@ -937,7 +937,7 @@ Sill's bare keyboard is what brings them (what it corrects goes to the Mac).
 `-Sill.hideThumbnailsWhileTyping 1` turns Hide
 Thumbnails While Typing on for one run (the normal app too), `-SillSettingsScroll
 typing` scrolls the Settings panel to it (`camera`: to Around the Camera, on the Duo).
-Hide Aa When It Can’t Be Used (AaButton, 2026-12-23): `-Sill.hideAaUnusable 1` turns it on for one run (the normal app too),
+Hide Aa When It Can’t Be Used (AaButton, on by default since 2026-12-27): `-Sill.hideAaUnusable 0` turns it off for one run (the normal app too),
 and in the mock `-SillActiveAt '<s> <desktop|none|window ID>[; …]'` changes what streams at those seconds, so the button goes
 and comes (`-SillSlowMotion F` slows it for a photo): `Scripts/harness-photos/aa-hide-duo.cases`.
 The closed Duo's way up (CoverTurning, 2026-12-22): `-Sill.coverHingeDownOnly NO` turns Hinge Down When Sideways off for

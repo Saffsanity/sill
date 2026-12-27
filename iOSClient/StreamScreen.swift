@@ -226,7 +226,7 @@ struct StreamScreen: View {
     @State private var textScale: Double? = nil
     /// The Aa slider is unfolded (finger down): the bars fade their other buttons meanwhile.
     @State private var scaleOpen = false
-    /// Hide Aa When It Can’t Be Used (AaButton; Settings, Look): off unless turned on, this device's own.
+    /// Hide Aa When It Can’t Be Used (AaButton; Settings, Look): on unless turned off, this device's own.
     @AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn
     /// Aa worked until a moment ago (AaFollows): it stays while nothing streams for less than AaButton.hold.
     @State private var aaHeld = false
@@ -2626,7 +2626,7 @@ struct StreamScreen: View {
         // button: Send Audio and Mute are the Settings panel's switches (Noah, 2026-10-27).
         let buttons = DuoPosture.barButtons + (client.menus.hasMenus ? 1 : 0) + (spotlight == .bar ? 1 : 0) - (aa ? 0 : 1)
         let (bar, thumbnails) = parting != nil || stripWidth != nil ? (cleared, true)
-            : cleared.holding(buttons: buttons, width: width - 2 * cleared.padding)
+            : cleared.holding(buttons: buttons, width: width - 2 * cleared.padding, aaLeft: !aa && spotlight != .bar)
         // The Duo's cover sideways (Noah, 2026-12-20, "Do 1"): the area under the bar, its picture, letterbox, gestures
         // and drawer, on into the camera's column to the screen's edge, with the other edge's margin; what iOS keeps of
         // the column above the picture's panel (the box's last points under the bar) left out of its black and the
