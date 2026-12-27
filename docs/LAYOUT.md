@@ -2367,7 +2367,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Take the Tour with What's New under it, its last line this app's version, `VersionLine`), placed by
   `SettingsPane.Layout`: in one column both in one scroll view with Disconnect
   under them (right under the rows where they all fit, else pinned at the
-  foot), and around the iPhone Duo's fold each in a scroll view of its own
+  foot), and in the iPhone Duo's book pose each in a scroll view of its own
   with Disconnect under the Mac's; each scroll view across its page, the
   whole screen in one column, out to the screen's edges through the safe area
   beside it (which the pager takes once, `ignoresSafeArea`; every width inside
@@ -2404,10 +2404,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   open; pure, `Tests/checks/settings-menus`; pbxproj A5ED/F5ED), `SettingsPane` (where the pane's two parts
   go: two pages side by side on a screen wider than tall and at least 800 by 560 pt
   (`sideBySide`; Noah, 2026-12-25), around the book pose's fold or each half the screen, `turn` and `stands` how they
-  move on; the laptop pose's two pages; else one column (Noah, 2026-11-23), each part's scroll view across its
+  move on; else one column (Noah, 2026-11-23), the Duo's laptop pose among them (Noah, 2026-12-25), each part's scroll view across its
   page out to the screen's edges (`macScroll`, `deviceScroll`, `page(_:)`: the
   whole screen in one column, the side strips of the safe area included), nothing
-  on the fold, right to left mirrored, the room under Disconnect, the home
+  on the book pose's fold, right to left mirrored, the room under Disconnect, the home
   indicator's (`footBottom`), iOS's own scroll edge effect off every edge of
   each scroll view (`systemEdgeEffectHidden`, `Edges`); and `Close`, what each way of closing it
   brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `AwayCopy` (every

@@ -21,13 +21,8 @@ enum SettingsPane {
     static let twoFrom = CGSize(width: 800, height: 560)
     /// No column wider than this, so a row's words and its control stay near each other on an iPad.
     static let maxColumn: CGFloat = 600
-    /// The laptop pose's pages: each at least this tall (the lower one above the home indicator), or the
-    /// fold is not kept to (no device has such a fold: the Duo's pages are 455.5 and 421.5 pt).
-    static let minPage: CGFloat = 200
     /// Under Disconnect pinned at the screen's foot, where the screen has no home indicator (`Layout.footBottom`).
     static let footGap: CGFloat = 16
-    /// Under Disconnect at the foot of the laptop pose's upper page, over the fold.
-    static let foldGap: CGFloat = 12
     /// Between a menu's page's way back and the page's name under it, at the ordinary text size (it grows with the text):
     /// the pane's margin, which the header keeps from the screen's top and the rows from the header, and clear of the way
     /// back's tap area, 11 pt past its words (Noah, 2026-12-22: "in sub menus the titles are close to the return to main
@@ -54,8 +49,9 @@ enum SettingsPane {
 
     /// Where the pane's parts go on a stream screen of `size` (the screen less its top and side safe areas,
     /// down to its bottom edge: the layouts' own space, in which the fold is given). Two pages side by side on a large
-    /// screen on its side (`sideBySide`, Noah, 2026-12-25), around the iPhone Duo's fold in the book pose; a page each
-    /// side of the fold in its laptop pose; else one column (Noah, 2026-11-23: "Settings should
+    /// screen on its side (`sideBySide`, Noah, 2026-12-25), around the iPhone Duo's fold in the book pose; else one
+    /// column, the laptop pose among them, its rows running across the fold as they scroll (Noah, 2026-12-25: "just one
+    /// list that scrolls the entire screen") (Noah, 2026-11-23: "Settings should
     /// not be 2 columns, please make it 1 column"). Each part's
     /// scroll view spans its page, the whole screen in one column, out to the screen's edges, and its column lies
     /// inside it, so a drag anywhere on the pane scrolls the rows (Noah, 2026-11-23: "on iPad in landscape, you
@@ -68,8 +64,6 @@ enum SettingsPane {
             /// device's on the trailing one at the start, then whatever SettingsMenus.leaves puts there. In the book pose
             /// the pages stand either side of the fold's band; elsewhere each is half the screen.
             case twoColumns = "two columns"
-            /// The laptop pose: the Mac's part on the page above the fold, this device's below it.
-            case twoPages = "two pages"
         }
 
         let size: CGSize
@@ -77,21 +71,19 @@ enum SettingsPane {
         /// The Mac's part in the leading-edge space: x from the screen's leading edge (its left in English, its
         /// right in Arabic or Hebrew), y from its top. In one column the column both parts share.
         let mac: CGRect
-        /// This device's part in that space: the trailing page's column, the lower page, or `mac` in one column.
+        /// This device's part in that space: the trailing page's column, or `mac` in one column.
         let device: CGRect
         /// The Mac's part's scroll view in that space, its column `mac` inside it: the whole screen in one
-        /// column, the leading of two pages from the screen's edge to the fold's band or the middle, the laptop pose's page
-        /// above the fold, the screen's width. At the screen's sides it reaches into the safe area beside the
+        /// column, the leading of two pages from the screen's edge to the fold's band or the middle. At the screen's sides it reaches into the safe area beside the
         /// stream screen (`leadingInset`, `trailingInset`: an iPhone on its side, by its sensor housing; the
         /// Duo's cover, by its camera), so x may be less than 0 and the right edge past the width. x and width
         /// are the scroll view's own; y and height its part's, whose top the pinned header takes and whose foot
         /// Disconnect does, where the part has them.
         let macScroll: CGRect
-        /// This device's part's: the book pose's trailing page from the fold's band to the screen's edge, the
-        /// laptop pose's page below the fold, the screen's width, into the safe area beside it as `macScroll`;
-        /// in one column `macScroll`, the scroll view both parts share.
+        /// This device's part's: the book pose's trailing page from the fold's band to the screen's edge, into the
+        /// safe area beside it as `macScroll`; in one column `macScroll`, the scroll view both parts share.
         let deviceScroll: CGRect
-        /// The fold's band in that space, when the parts keep off it; nil otherwise.
+        /// The fold's band in that space, when the parts keep off it (the book pose); nil otherwise.
         let band: CGRect?
         /// What the content keeps clear of at the screen's bottom edge (the home indicator).
         let bottom: CGFloat
@@ -112,18 +104,6 @@ enum SettingsPane {
             self.rightToLeft = rightToLeft
             let column = min(SettingsPane.maxColumn, max(0, W - 2 * m))
             let centred = (W - column) / 2
-            // The laptop pose: a page above the fold for the Mac's part, a page below it for this device's, each
-            // scroll view the page's width, out to the screen's edges.
-            if let across = fold.horizontalBand, across.minY >= SettingsPane.minPage,
-               H - across.maxY - max(0, bottomInset) >= SettingsPane.minPage {
-                arrangement = .twoPages
-                mac = CGRect(x: centred, y: 0, width: column, height: across.minY)
-                device = CGRect(x: centred, y: across.maxY, width: column, height: max(0, H - across.maxY))
-                macScroll = CGRect(x: -L, y: 0, width: W + L + T, height: across.minY)
-                deviceScroll = CGRect(x: -L, y: across.maxY, width: W + L + T, height: max(0, H - across.maxY))
-                band = Self.leading(across, width: W, rightToLeft: rightToLeft)
-                return
-            }
             // The book pose: a column on each page, centred there, each scroll view its page from the screen's edge
             // up to the band; the band between them holds nothing at rest. Without a fold, or with one off the middle (no
             // device has one: a page would change its width as it goes from one side to the other) or whose pages could
@@ -145,7 +125,8 @@ enum SettingsPane {
             }
             // Everywhere else one column, both parts in it (Noah, 2026-11-23: "Settings should not be 2 columns, please
             // make it 1 column"; since 2026-12-25 on screens upright or smaller than `twoFrom`), in one
-            // scroll view across the whole screen, edge to edge.
+            // scroll view across the whole screen, edge to edge. The laptop pose's fold, across the
+            // screen, is none to keep to: a row on it scrolls off it (Noah, 2026-12-25: "just one list that scrolls the entire screen").
             arrangement = .oneColumn
             mac = CGRect(x: centred, y: 0, width: column, height: H)
             device = mac
@@ -189,8 +170,8 @@ enum SettingsPane {
         /// A rect of the leading-edge space in the screen's own, left to right (the checks' view of it).
         func onScreen(_ r: CGRect) -> CGRect { Self.leading(r, width: size.width, rightToLeft: rightToLeft) }
 
-        /// The header's span, x and width in the leading-edge space: the Mac's column (one column, the laptop
-        /// pose's upper page), and in the book pose from the leading page's column across the fold to the
+        /// The header's span, x and width in the leading-edge space: the Mac's column in one column,
+        /// and in the book pose from the leading page's column across the fold to the
         /// trailing page's column's far edge, where Done goes. Pinned over the scroll view, it keeps to the column,
         /// as the rows and Disconnect do, however wide the scroll view.
         var header: (x: CGFloat, width: CGFloat) {
@@ -201,15 +182,12 @@ enum SettingsPane {
         static let headerInset: CGFloat = 4
 
         /// The room under Disconnect, which ends the Mac's part (HostSettingsPanel's `withDisconnect`): at the
-        /// screen's foot the home indicator's (`bottom`), 16 pt at least; on the laptop pose's upper page 12 pt
-        /// over the fold. So Disconnect is never in the home indicator's room, nor on the fold.
-        var footBottom: CGFloat {
-            arrangement == .twoPages ? SettingsPane.foldGap : max(bottom, SettingsPane.footGap)
-        }
+        /// screen's foot the home indicator's (`bottom`), 16 pt at least, so Disconnect is never in it.
+        var footBottom: CGFloat { max(bottom, SettingsPane.footGap) }
 
         /// How wide the Mac's name and lines may be in the header: in the book pose the leading page's column
-        /// less the header's insets, so they never reach the fold; nil in one column and on the laptop pose's
-        /// page, where they share the row with Done.
+        /// less the header's insets, so they never reach the fold; nil in one column, where
+        /// they share the row with Done.
         var headerWords: CGFloat? {
             arrangement == .twoColumns ? max(0, mac.width - 2 * Self.headerInset) : nil
         }
@@ -244,9 +222,6 @@ enum SettingsPane {
                 let widths = mac.width == device.width ? "\(n(mac.width)) pt wide" : "\(n(mac.width)) and \(n(device.width)) pt wide"
                 return "two columns \(widths), the Mac's at \(n(mac.minX)), this device's at \(n(device.minX)), their scroll views "
                     + "\(across(macScroll)) and \(across(deviceScroll))\(fold) \(screen)"
-            case .twoPages:
-                return "two pages \(n(mac.width)) pt wide at \(n(mac.minX)), the Mac's to \(n(mac.maxY)), this device's from "
-                    + "\(n(device.minY)), their scroll views \(across(macScroll)) \(screen)"
             }
         }
     }
