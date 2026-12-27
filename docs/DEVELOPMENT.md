@@ -821,6 +821,12 @@ the package reference. Nothing else. A new source file needs its four
   the `SillHost` command-line tool does not carry over. Screen Recording takes
   effect after a relaunch (macOS offers Quit & Reopen; the pane has Relaunch
   Sill); Accessibility works at once.
+- System Settings › Privacy & Security keeps Accessibility under another name on
+  macOS 27: Device Control and Data Access on 27.0 to 27.2, System & App
+  Protection Override from 27.3, where an app is added with + and Override
+  System Protections. The Accessibility list there is only for assistive apps.
+  Sill's words follow the Mac's version (`AccessibilityPlace`); the link and the
+  `tccutil` service are the same.
 - Keep one copy, in /Applications, and launch it from Finder, `open` or the
   login item. Running `Sill.app/Contents/MacOS/Sill` from Terminal makes
   Terminal the responsible process, with Terminal's permissions.
@@ -2586,7 +2592,8 @@ checks that each check fails when its file is changed in one place (well over
 an hour). Each check says what it checks in its own folder's `README.md`, and
 `Tests/checks/list.sh` prints them all: no list of them is kept by hand, here or
 anywhere (`Tests/checks/README.md` says how to add one). CI
-(`.github/workflows/ci.yml`) runs them on every pull request and push to
+(`.github/workflows/ci.yml`) runs them on every push to a pull request that is not a draft, on a
+draft only when asked (docs/release-checklist.md, "A draft is checked only when asked"), and on
 `main`, with `swift build -c release` and the iOS app's build for the simulator;
 its mutants run, by hand, reads the checks with mutants from the folders.
 

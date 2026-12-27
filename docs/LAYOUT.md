@@ -728,7 +728,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   walk up the frames and the lines are `MainWatchPolicy`'s; pure,
   `Tests/checks/main-watch`, which also runs both for real). Since 2026-12-22 a Sill.app
   stuck for 60 s then opens itself again: when, how often (3 in an hour), when not (a question
-  on the screen, an update still watched) and its lines are `ReopenPolicy`'s (pure, the same
+  on the screen, whose time never counts, an update still watched) and its lines are `ReopenPolicy`'s (pure, the same
   check); `Reopener` does it for this watch and for `PrivacyWatchdog`'s, on their queues, with
   the count in ~/Library/Application Support/Sill/reopenings; `LeftBehind` (Reopener.swift) keeps
   what only the main actor knows and an end must put right (a device's held keys and buttons, the
@@ -882,7 +882,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   in time for its device; `SubmenuRecord`, the submenus a version has read at
   their places; `PressDecision`, only a leaf whose title now is the one shown;
   `TopLevel`; the refusals' words and log lines; pure; both checked by
-  `Tests/checks/menus`), `MenuReader` (every Accessibility call for menus, on
+  `Tests/checks/menus`, with `AccessibilityPlace`, where System Settings keeps
+  Accessibility on each macOS), `MenuReader` (every Accessibility call for menus, on
   its own queue `sill.menus`: the top level, one menu's items under the title
   shown, walks checked against the version's record, a press; a 1 s timeout
   per element, 1.5 s a menu, and no item begun that would end past the
@@ -1057,6 +1058,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   prints each report instead). `HostConfig.deviceControllers`, off. `Scripts/pad-check/`: `live.py` (the loopback
   gate) and `see.html` (a page that lights each button, trigger and stick a browser on this Mac reads: every one seen
   without a game).
+  Native touch (kind 57, `Sources/StreamProtocol/NativeTouch.swift`; docs/steps/2026-12-25-native-touch.md), nothing unless
+  the hidden default `SillNativeTouch` is set, and unproven until Noah's trials with Tests/touchprobe (pull request #565):
+  `NativeTouchPolicy` (pure: whether the Mac can have a touchscreen for the display shown, else why not and Direct Touch;
+  where a finger lands; `NativeTouchState`, what becomes of the fingers when something changes under them) and
+  `TouchscreenReports` (pure: its descriptor and reports, byte for byte the test app's), both `Tests/checks/native-touch`;
+  `VirtualTouchscreen` (one IOHIDUserDevice, made only by Sill.app with the controllers' entitlement; a synthetic host never
+  makes one: SILL_TEST_NATIVE_TOUCH=log prints each report) and `NativeTouchHub` (its queue, `sill.touch`).
+  `Scripts/touch-check/live.py` is the loopback gate.
   The Apple Pencil as a pen (docs/pencil-pressure-plan.md §4): `PenTablet`
   (kind 45's messages as what the Mac posts: the pen entering range before its
   first point and leaving at a device's leave, 1 s after an up with no hover
@@ -1167,7 +1176,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   prompts; `unknown` where it is not found), `ControllerPermission` (Game Controllers' row in Settings ›
   Permissions, Apple's HID Virtual Device approval in this build's signature or not, and Settings › Streaming's
   Use iPhone and iPad controllers with its line; pure, `Tests/checks/permission-rows`; `ControllersRow` and
-  `ControllersSection` in SettingsPanes.swift), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
+  `ControllersSection` in SettingsPanes.swift), `NativeTouchPermission` (Native Touch's row there, only while its hidden
+  switch is on; pure, the same check; `NativeTouchRow`), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
   Streaming's switch and setup after Send audio; `MicrophoneRow`, its row in Settings › Permissions;
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
@@ -2453,7 +2463,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from ‹Mac›…, Ask Before Receiving Files and Save Photos and Videos to
   Photos; both Info.plists declare one document type (`public.item`,
   Alternate), open documents in place, share Documents in the Files app
-  (UIFileSharingEnabled) and ask for add-only Photos access. Game controllers (docs/game-controller-plan.md §6):
+  (UIFileSharingEnabled) and ask for add-only Photos access. Native Touch: `NativeTouchStroke` (pure: a stroke's fingers as
+  kind 57 says them, and when they go; `Tests/checks/native-touch`), Touch Mode's third choice (`TouchMode.native`,
+  PointerPresence.swift), only with a Mac that says it has it. Game controllers (docs/game-controller-plan.md §6):
   `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
   while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; the
   paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
@@ -2462,12 +2474,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and the touch controller's states, sent through
   `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
   `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
-  fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the picture and the
-  trackpad take no touches while it is on), which control a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
+  fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the
+  trackpad takes no touches while it is on), View and Menu out of the middle for the trackpad (`cleared`), which control or the trackpad a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
   `TouchPadRoom` (pure: where the touch controller stands on every screen, the same in and out of Full Screen, what it
-  keeps clear of there, from edge to edge on the Duo's cover but for the camera, and where the line that says why no game has it goes; `Tests/checks/gamepad`) and
-  `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it is on,
-  `TouchPadView` its UIKit view; the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
+  keeps clear of there, from edge to edge on the Duo's cover but for the camera, whether the picture takes touches beside it (`pictureTakesTouches`: upright yes, on its side and in Full Screen no), and where the line that says why no game has it goes; `Tests/checks/gamepad`),
+  `TouchPadTrackpad` (pure: the outline of the trackpad in the controller's middle, one trapezoid above the sticks and away from
+  every control, and when its pane of glass is drawn, from the fingers and the clock (`Pane`); the switch `Sill.touchControllerTrackpad`, on; `Scripts/trackpad-mockup/build.sh` draws it on every device;
+  `Tests/checks/gamepad`) and
+  `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it lies over it (`PictureTouchGate`),
+  `TouchPadView` its UIKit view, with a `TrackpadSurface` for its trackpad and `TouchPadPane`, that trackpad's pane (the system's Liquid Glass
+  in the pad's shape from iOS 26 on, drawn before, and the light that spreads through it and follows the finger); the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force
@@ -2657,14 +2673,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
 - `.github/workflows/` — GitHub Actions on the `xcode-27` runner (macOS 27
   with Xcode 27, a public preview; the only image with Xcode 27). `ci.yml`:
   pull requests and pushes to main that touch more than documents or the site
-  (`design/` counts: `dmg-layout` reads its SVG), and by hand; `swift build -c release`,
+  (`design/` counts: `dmg-layout` reads its SVG), and by hand; a newer push to a pull request
+  cancels its older commit's run, waiting or going, and nothing cancels a run of main
+  (`repo-rules` holds both); `swift build -c release`,
   `Tests/checks/run-all.sh`, the iOS app for the generic simulator (Debug,
   arm64, `CODE_SIGNING_ALLOWED=NO`; with Xcode 27.1, its beta while the image
   has no 27.1 release), and the CLI's paths that exit before the
   host starts (`--internet` alone, exit 2; `--print-reachability`); by hand
   with "mutants", each check's mutants in a job of its own (up to 120 minutes), the checks read
   from the folders by `Tests/checks/mutant-checks.py`, which stops the run on a list that is empty
-  or leaves one out. `release.yml`: a
+  or leaves one out. A draft pull request is checked only when asked (marked ready, by hand, or the
+  label `run-checks`): `draft.yml`, seconds of a Linux machine, puts a waiting commit status on its commits
+  until then and starts `ci.yml` for the label (`ci.yml` then puts its result in that status), but not for a fork's (GitHub lets those only read); its token
+  may write, so it fetches nothing of the pull request's (`repo-rules` holds all of it). `release.yml`: a
   pushed tag `v*`, or by hand with one; verify only (the tag, the checks,
   `make-app.sh` signed ad hoc, zipped, and `make-dmg.sh`'s image of it, ad hoc
   too, as two artifacts) unless the repository

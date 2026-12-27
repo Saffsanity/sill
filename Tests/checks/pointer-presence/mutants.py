@@ -65,10 +65,11 @@ MUTANTS = [
     ("the pad's cursor unclamped", "cursor = Self.clamped(CGPoint(x: Double(cursor.x) + dx, y: Double(cursor.y) + dy))",
      "cursor = CGPoint(x: Double(cursor.x) + dx, y: Double(cursor.y) + dy)"),
     # TouchMode (issue #178)
-    ("TouchMode defaults to trackpad", "raw.flatMap(TouchMode.init(rawValue:)) ?? .direct", "raw.flatMap(TouchMode.init(rawValue:)) ?? .trackpad"),
-    ("TouchMode read without its case", "raw.flatMap(TouchMode.init(rawValue:)) ?? .direct", "raw.flatMap { TouchMode(rawValue: $0.lowercased()) } ?? .direct"),
-    ("TouchMode.showsPointer ignores trackpad mode in landscape", "isPortrait || mode == .trackpad", "isPortrait"),
-    ("TouchMode.showsPointer ignores portrait in direct mode", "isPortrait || mode == .trackpad", "mode == .trackpad"),
+    ("TouchMode defaults to trackpad", "TouchMode(rawValue: raw) ?? .direct", "TouchMode(rawValue: raw) ?? .trackpad"),
+    ("TouchMode read without its case", "TouchMode(rawValue: raw) ?? .direct", "TouchMode(rawValue: raw.lowercased()) ?? .direct"),
+    ("TouchMode.showsPointer ignores trackpad mode in landscape", "isPortrait || mode == .trackpad || controllerTrackpad", "isPortrait || controllerTrackpad"),
+    ("TouchMode.showsPointer ignores the touch controller's trackpad", "isPortrait || mode == .trackpad || controllerTrackpad", "isPortrait || mode == .trackpad"),
+    ("TouchMode.showsPointer ignores portrait in direct mode", "isPortrait || mode == .trackpad || controllerTrackpad", "mode == .trackpad || controllerTrackpad"),
     # Who takes what lands on the picture in Trackpad mode (the review's decision 4)
     ("the Pencil kept by the trackpad over the picture", "arrival == .finger ? .trackpad : .picture", "arrival == .finger || arrival == .pencil ? .trackpad : .picture"),
     ("a connected trackpad's click kept by the trackpad", "arrival == .finger ? .trackpad : .picture", "arrival == .finger || arrival == .pointerClick ? .trackpad : .picture"),
@@ -88,6 +89,8 @@ MUTANTS = [
     ("Touch Mode offered on a Mac alone", "static func offered(isiOSAppOnMac: Bool) -> Bool { !isiOSAppOnMac }",
      "static func offered(isiOSAppOnMac: Bool) -> Bool { isiOSAppOnMac }"),
     # Where Touch Mode meets Hold, Then Drag and Follow the Pointer (2026-11-30): Direct Touch's rows
+    ("Native Touch says nothing under Hold, Then Drag", 'case .native: "In Native Touch, \\(mac) decides what a touch does."', "case .native: nil"),
+    ("Native Touch's sentence with every Mac", "(native ? \"Native Touch:", "(true ? \"Native Touch:"),
     ("Direct Touch's rows act in Trackpad mode too", "static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }",
      "static func directTouchRowsAct(_ mode: TouchMode) -> Bool { true }"),
     ("Direct Touch's rows act in Trackpad mode alone", "static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }",
