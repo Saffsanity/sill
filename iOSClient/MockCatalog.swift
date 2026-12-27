@@ -667,6 +667,20 @@ enum MockCatalog {
         }
     }
 
+    /// `-SillMockKeyExchange hybrid|olddevice|oldmac|classical`: the mock connection's key exchange (KeyExchange), for the panel
+    /// header's line and Stats for Nerds' row; none without it, as for a connection whose hellos were not read.
+    static func keyExchange() -> KeyExchange? {
+        switch UserDefaults.standard.string(forKey: "SillMockKeyExchange") {
+        case "hybrid": return .sample(offered: true, chosen: true)
+        case "olddevice", "classical": return .sample(offered: false, chosen: false)
+        case "oldmac": return .sample(offered: true, chosen: false)
+        default: return nil
+        }
+    }
+
+    /// When the mock Mac was paired, for the card about its connection.
+    static var pairedAt: Date { Date(timeIntervalSinceNow: -22 * 86_400) }
+
     /// The Mac's kind 18 in the remote cases: Tailscale's name and addresses, and Wi‑Fi.
     static func macInfo(remoteAccess: Bool = true, internet: Bool = false) -> MacInfo {
         var addresses = [MacAddress(host: "mac-mini.tail1234.ts.net", kind: MacAddress.vpn, via: "Tailscale"),
@@ -686,6 +700,7 @@ enum MockCatalog {
     /// Lays a case's state into the client as if the Mac had sent it on this connection.
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
         client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
+        client.keyExchange = keyExchange()
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.

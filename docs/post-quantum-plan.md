@@ -262,6 +262,18 @@ ClientHello through a router). Then any Mac or device still on 14/15 or 17/18, i
 
 ### Step 2: show it
 
+**Built (2026-12-25, branch `pqc-show`), as written here.** `KeyExchange` (Sources/StreamProtocol) is made only from the
+two hellos that passed, on each side by itself, so nothing is asked of the other side and nothing is on the wire: the
+optional `pqTLS` below was not needed. The Mac's line is under a connected device in Settings › Devices, the device's in
+the header of its Settings panel, under how it is connected, and Stats for Nerds has a row with the group's name. What a
+classical connection "needs" is read from the hellos too: a device whose hello offered no hybrid needs iOS 26, a Mac that
+was offered one and did not take it needs macOS 26, and a side that is new enough is never told that it is not ("Encrypted,
+not quantum-safe" alone). README's words wait for a real iPhone or iPad to show it (iOS's own TLS is still not measured).
+**Its look (Noah, 2026-12-25, on a mockup of two):** the line plain, in the grey of the lines around it, with Apple's shield
+with a checkmark in front, or a plain lock when not quantum-safe; a tap opens a card with a picture of the lattice, what it
+means and what was used (ConnectionDetails, ConnectionCard); the same mark, seven points, before Stats for Nerds' row. The
+connect screen says nothing, and nothing moves. An iPad's line says "iPadOS 26".
+
 **What.** The group becomes a fact of each connection (`KeyExchange.quantumSafe: Bool?`; nil = unknown).
 - Sill for Mac, Settings › Devices, a connected device's details: **"Quantum-safe connection"** or
   **"Encrypted, not quantum-safe: needs iOS 26 or later on ‹device›"** (or "macOS 26 or later on this

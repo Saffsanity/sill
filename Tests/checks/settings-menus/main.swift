@@ -377,9 +377,11 @@ check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
       panel.contains("back: goBack) { doneButton }") && panel.contains("if let top = deep.last {\n            if top == .test { client.connectionTester.stop() }") && pager.components(separatedBy: "Button(action: back)").count == 2
       && pager.contains(".keyboardShortcut(\"[\", modifiers: .command)")
       && pager.contains(".background(SettingsBackSwipe(active: open && !covered, moved:") && panel.contains("motion: pageMotion, back: goBack, held:")
-      && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { escape() } }")
-      && panel.contains("if addingFavorites { closeAdding() } else if seeking, !sought.isEmpty { sought = \"\" } else { close() }")
+      && panel.contains(".accessibilityAction(.escape) { if page != nil, !showsConnection { goBack() } else { escape() } }")
+      && panel.contains("if showsConnection { closeConnection() } else if addingFavorites { closeAdding() } else if seeking, !sought.isEmpty { sought = \"\" } else { close() }")
       && panel.contains("Button(action: { addingFavorites ? closeAdding() : close() }) {\n            Text(\"Done\")"))
+check("the connection's card closes before anything under it: VoiceOver's escape, Esc", panel.contains(".background(EscapeKey(action: escape))")
+      && panel.contains("private func escape() {\n        if showsConnection { closeConnection() } else"))
 
 // MARK: - The swipe back
 
