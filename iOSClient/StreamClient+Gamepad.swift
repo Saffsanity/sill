@@ -119,7 +119,7 @@ final class GamepadLink {
             if was, !newSends, let m = coalescer.leave(now: now), let data = Self.message(m.encoded()) {
                 coalescer.reset()
                 combiner.leave()
-                _ = send(data) {}
+                if !send(data, {}) { coalescer.leaveRefused(); retryList() }
             }
             if !was, newSends { coalescer.begin() }
             sendList()
@@ -287,13 +287,20 @@ final class GamepadLink {
         if send(data, {}) { list.sent(owed) } else { retryList() }
     }
 
-    /// The connection refused the list (a move's fence stands for a round trip of the old connection): tried again shortly,
-    /// states going or not, until it goes or the Mac takes none.
+    /// The neutral states of the leave again, where the connection refused them, while still nothing else goes.
+    private func sendLeave() {
+        guard !sends, macTakes, let m = coalescer.leaveAgain(), let data = Self.message(m.encoded()) else { return }
+        if !send(data, {}) { coalescer.leaveRefused(); retryList() }
+    }
+
+    /// The connection refused the list, or the leave (a move's fence stands for a round trip of the old connection): tried again
+    /// shortly, states going or not, until it goes or the Mac takes none.
     private func retryList() {
         guard !listRetryScheduled else { return }
         listRetryScheduled = true
         queue.asyncAfter(deadline: .now() + GamepadPolicy.listRetry) { [weak self] in
             self?.listRetryScheduled = false
+            self?.sendLeave()
             self?.sendList()
         }
     }
