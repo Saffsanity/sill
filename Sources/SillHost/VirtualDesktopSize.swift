@@ -429,7 +429,7 @@ package enum VirtualDesktopSize {
         if keeps { return now }
         if choice != 0, customRates.contains(choice) { return evenRate(max(24, limit), upTo: choice) }
         let most = fastest(screens), under = evenRate(max(24, limit), upTo: most)
-        return under == most ? now : under
+        return under == most || limit < 60 ? now : under
     }
 
     /// "Same as main display": the main display's mode as the person set it (`points`, its "looks like" size; `scale`, its
