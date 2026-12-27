@@ -672,13 +672,11 @@ come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone
 (below; off unless turned on), then the rows about touch: Touch Mode (below;
 Direct Touch unless Trackpad is chosen), Hold, Then Drag (on unless turned off),
 Reverse Scrolling (below; off unless turned on), Follow the Pointer (below, Pinch
-zoom; off unless turned on), Hold to Show Window Controls (below, Holding a
-window's thumbnail; 0.5 s unless changed) and Three-Finger Gestures (below,
+zoom; off unless turned on), and Three-Finger Gestures (below,
 Trackpad gestures; on unless turned off), on an iPad Pencil Pressure and Tilt (below, Apple Pencil;
-off unless turned on) with the three switches under it; then a Keys group: Arrow Keys on an
-iPhone (below; off unless turned on), Hold to Lock Modifiers (below; off unless
-turned on) and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
-unless turned off). None of them is ever sent to the Mac, and last come Take
+off unless turned on) with the three switches under it; and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
+unless turned off). Bar and Keys has what is only about the bar: Key Row, Arrow Keys on an iPhone, Function Keys, Sound Key, Hold
+to Lock Modifiers, Hide Aa, Hold to Show Window Controls, Hide Thumbnails While Typing, Start in Full Screen and Shake to Show Controls. None of them is ever sent to the Mac, and last come Take
 the Tour and What's New.
 
 On the iPhone Duo (docs/iphone-duo-plan.md) the layout follows the hinge,
@@ -726,6 +724,13 @@ VoiceOver's actions on every cap, such as Show the arrow keys, take the row to
 each other group. The row's height is the same, so nothing else moves. The trackpad counts a stroke down it as far as the same stroke across a 16:10
 picture, however tall it is. On its side, and on an iPad (a narrow window
 included), everything is as it was.
+
+A person can also make the row their own (Settings › Bar and Keys › Key Row; `KeyRowLayout`, `KeyRowKeys`, `KeyRowEditor`; Noah,
+2026-12-27): start from one of eleven presets, drag keys into order, make each Regular, Wide or Extra Wide, pin some so they are on
+every page, on the right or the left, and add new ones: shortcuts such as Undo and Show Desktop, symbols, a Key Combo, a Snippet.
+Every key is 45 by 45 points on every device. The iPhone Duo keeps a row for each of its two screens. Until something is changed the
+row is the one above, and Reset Key Row brings it back. A key goes to the Mac as the shortcut or the text it is, so any Mac with
+Sill takes it; the ones only Sill for Mac could do are not offered until it says that it does them.
 
 The key row stays above the software keyboard too, whatever its height
 (`PhoneKeyboardLift`, from the keyboard's real top as UIKit reports it): a

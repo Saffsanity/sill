@@ -54,6 +54,10 @@ extension KeyRow {
             case .switchApp:
                 cap(open: switching.held, label: one.spoken, largeContent: one.name, lit: switching.held,
                     held: capsHold ? { switchTouch(down: $0) } : nil, action: switchActivated) { KeyRowFace(key: one, own: entry.own, lit: switching.held) }
+            case .savePicture:
+                cap(open: saveWord != nil, label: one.spoken, largeContent: one.name, action: savePictureNow) {
+                    KeyRowFace(key: one, own: saveWord.map { KeyRowLayout.Own(name: $0) }, lit: saveWord != nil)
+                }
             default:
                 cap(open: false, label: entry.own == nil ? one.spoken : one.title(entry.own), largeContent: one.title(entry.own),
                     action: { pressOwn(one, entry.own) }) { KeyRowFace(key: one, own: entry.own) }
@@ -78,6 +82,24 @@ extension KeyRow {
             events.forEach(send)
         }
         spendLatch()
+    }
+
+    /// Save to Photos: its word says how it went, for a moment.
+    private func savePictureNow() {
+        guard saveWord == nil, let savePicture else { return }
+        saveWord = KeyRowCopy.saving
+        savePicture { end in
+            let (word, spoken): (String, String)
+            switch end {
+            case .saved: (word, spoken) = (KeyRowCopy.saved, KeyRowCopy.savedSpoken)
+            case .refused: (word, spoken) = (KeyRowCopy.noAccess, KeyRowCopy.noAccessSpoken)
+            case .failed: (word, spoken) = (KeyRowCopy.notSaved, KeyRowCopy.notSavedSpoken)
+            }
+            saveWord = word
+            UINotificationFeedbackGenerator().notificationOccurred(end == .saved ? .success : .error)
+            AccessibilityNotification.Announcement(spoken).post()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { saveWord = nil }
+        }
     }
 
     private func after(_ seconds: Double, _ step: @escaping () -> Void) {

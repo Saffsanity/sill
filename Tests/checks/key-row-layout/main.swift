@@ -182,7 +182,7 @@ let combos: [String: (UInt16, KeyModifiers)] = [
     "tabl": (0x2B, [ctrl, shift]), "tabr": (0x2B, ctrl), "find": (0x09, cmd)]
 let held: [String: UInt16] = ["fdel": 0x4C, "home": 0x4A, "end": 0x4D, "pgup": 0x4B, "pgdn": 0x4E, "prev": 0x50, "next": 0x4F, "space": 0x2C, "ret": 0x28, "del": 0x2A]
 let waits: [String: String] = ["scut": "shortcut", "open": "open", "left": "leftHalf", "right": "rightHalf", "fill": "fill", "disp": "nextDisplay", "stage": "stageManager",
-    "outp": "soundOutput", "mmic": "muteMicrophone", "ocr": "copyText", "snap": "savePicture", "awake": "stayAwake", "sleep": "sleep", "dark": "darkMode", "note": "quickNote",
+    "outp": "soundOutput", "mmic": "muteMicrophone", "ocr": "copyText", "awake": "stayAwake", "sleep": "sleep", "dark": "darkMode", "note": "quickNote",
     "noti": "notificationCenter", "cc": "controlCenter", "pick": "pickColor", "eject": "ejectDisks"]
 /// What is down on the Mac after `events`: nothing, for every press.
 func left(_ events: [InputEvent]) -> Set<UInt16> {
@@ -217,6 +217,7 @@ eq(press("combo"), [], "R4 a combination not set up presses nothing")
 eq(press("combo", own: .init(name: "", modifiers: ctrl.union(cmd).rawValue, usage: 0x0E)), KeyChord.press(0x0E, with: [ctrl, cmd]), "R4 a combination")
 eq(KeyRowKeys.byID["hist"]!.act, .chords(0x2C, cmd, then: 0x21, cmd), "R4 Clipboard History, in two steps")
 eq([KeyRowKeys.byID["hidden"]!.act, KeyRowKeys.byID["drop"]!.act], [.finder(0x37, [shift, cmd]), .finder(0x15, [shift, cmd])], "R4 Finder's two")
+eq([KeyRowKeys.byID["snap"]!.act == .savePicture, KeyRowKeys.byID["snap"]!.need == .nothing], [true, true], "R4 Save to Photos is this device's alone")
 eq(KeyRowKeys.finder, "com.apple.finder", "R4 Finder")
 for i in 1...12 { eq(KeyRowKeys.byID["f\(i)"]!.act, .today(.function(i - 1)), "R4 F\(i) is the cap it has been") }
 eq(["esc", "tab", "ctrl", "opt", "cmd", "shift"].map { KeyRowKeys.byID[$0]!.act }, (0..<6).map { .today(.named($0)) }, "R4 the six are the caps they have been")

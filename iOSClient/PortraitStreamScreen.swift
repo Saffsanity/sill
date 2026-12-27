@@ -390,7 +390,7 @@ struct PortraitStreamScreen: View {
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt),
-               launch: { client.launch(bundleID: $0) })
+               launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) })
     }
 
     /// The Keyboard toggle (Noah, 2026-11-10): the bar's look, lit, the key row's Keyboard symbol; a tap puts
@@ -815,7 +815,7 @@ struct PortraitStreamScreen: View {
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden,
-               launch: { client.launch(bundleID: $0) })
+               launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) })
             .tourTarget(.keys)
     }
 
@@ -1202,6 +1202,9 @@ struct KeyRow: View {
     @State var secondStep: Task<Void, Never>?
     /// Brings an app of the Mac forward (StreamClient.launch): Hidden Files' and AirDrop's, Finder; nil in the mockups' rows.
     var launch: ((String) -> Void)? = nil
+    /// Saves the picture to Photos (StreamClient.savePicture), and the word its key has meanwhile; nil in the mockups' rows.
+    var savePicture: ((@escaping (StreamClient.SavedPicture) -> Void) -> Void)? = nil
+    @State var saveWord: String?
 
     /// Sound Key (Settings › Bar and Keys › Keys; SoundKey.switchKey): on unless turned off.
     @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn

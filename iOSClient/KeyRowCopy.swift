@@ -119,5 +119,9 @@ enum KeyRowCopy {
 
     // On the row.
     static let spotlightWaits = "Spotlight shows while you’re on the Desktop."
+    /// The word on Save to Photos for a moment after a tap, and VoiceOver's.
+    static let saving = "Saving", saved = "Saved", notSaved = "Not Saved", noAccess = "No Access"
+    static let savedSpoken = "Saved to Photos.", notSavedSpoken = "The picture wasn’t saved. Try again."
+    static let noAccessSpoken = "Sill can’t add to Photos. Turn it on in the Settings app, under Sill."
     static let nextPage = "Show the next page", previousPage = "Show the page before"
 }

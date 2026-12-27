@@ -631,11 +631,12 @@ pairing|remotedial|remotefail|camera|externalpair` (`-SillRemoteFailure
 vpnoff|timeout|timeoutip|nocellular|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|
 remoteoff` picks remotefail's words; under vpnoff, timeout, timeoutip, nocellular, refused and notsill the line that
 says which way the dial went, with Copy, #525), the settings cases `remote|remoteinternet|
-remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`, `-SillSettingsDeep test|figures` (with `-SillSettingsPage connection`: the Connection Test's page or All Figures over it) and `-SillConnectionTest start|running|good|weak|cable|away|streaming|older` (that page in the state named, every figure made up, nothing measured or sent)
+remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|bar|keyboard|controllers|pencil|files|recording|connection|look|about`, `-SillSettingsDeep test|figures` (with `-SillSettingsPage connection`: the Connection Test's page or All Figures over it) and `-SillConnectionTest start|running|good|weak|cable|away|streaming|older` (that page in the state named, every figure made up, nothing measured or sent)
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
 opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` among
 them, `cameracorner`, `hinge`, `aa`, `getfiles`, `sync`,
-`unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus, `awayrate` High Frame Rate Away's
+`unlock`, `background`, `direct`, `away`, `smoothing` and `tour` new with the menus, `keyrow`, `shake` and `dictation` with Bar and Keys
+(`keys` is its Keys group since), `awayrate` High Frame Rate Away's
 since 2026-12-22, whose row shows with `-SillScreenFPS 120`; `fullscreen` stays on the first
 screen; Settings itself always opens on its first screen), `-SillSettingsLook current|a|b|c` (since 2026-12-22, one of
 the four looks of Settings' first screen for this run: SettingsLook; the look Sill has is `SettingsLook.standard`),
@@ -1005,7 +1006,7 @@ simulator photographs it (`phone` the other way round; the normal app too).
 any device's Function Keys (in the normal app too; #287, #297, PhoneKeyRow): the phone's key
 row upright adds ← ↓ ↑ →, then F1 to F12, after shift (and Mic, Sound, Camera and Flip where they show) and moves sideways by whole pages of
 caps, the four arrows always on one; the halves' row gets F1 to F12 and Keyboard as a second page (with Mic, Sound or Camera in it, after Spotlight). `-SillKeyScroll toggles|arrows|functions|end|<page, from 1>`
-starts it on that page (`Scripts/harness-photos/key-row-pages-duo.cases` and the three `key-row-arrows-*.cases` have every page), `-Sill.standardFunctionKeys 1` makes the F keys the tap,
+starts it on that page, and `-SillKeyRowPreset <preset>[,left][,wide]` shows a row of one's own (KeyRowLayout; `own|arrows|calls|av|write|code|sheet|web|slides|watch|power`, the pinned keys on the left, two Wide ones pinned), never saved; `-SillKeyRowEditor <preset>[,left][,menu][,setup][,full][,front|inner]` with `-SillSettings 1 -SillSettingsPage bar` opens its editor so, `-Sill.keyRowTapped 1` without its hint, `-SillKeyRowHint <step, from 0>` with the hint standing at that step (`Scripts/harness-photos/key-row-pages-duo.cases` and the three `key-row-arrows-*.cases` have every page), `-Sill.standardFunctionKeys 1` makes the F keys the tap,
 `-SillSpecialKeys 0` is a Mac from before the icons (F keys alone), and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys
 group (`-SillIdiom pad` has no Arrow Keys there).

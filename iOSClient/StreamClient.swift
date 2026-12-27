@@ -4657,6 +4657,43 @@ final class StreamClient: ObservableObject {
         finishDisconnect()
     }
 
+    /// How a tap on Save to Photos ended (a key of a row of one's own, KeyRowKey.Act.savePicture).
+    enum SavedPicture: Equatable { case saved, refused, failed }
+
+    /// The picture as it is now, whole, into Photos: a keyframe asked for (kind 44, as the picture's own recovery asks), decoded here
+    /// and added with the add-only access the files use. Nothing new is said to the Mac; one from before kind 44 sends none, and the
+    /// key says that it failed. `done` on the main thread, once. Main thread.
+    func savePicture(_ done: @escaping (SavedPicture) -> Void) {
+        guard active != .none else { done(.failed); return }
+        let asked = CACurrentMediaTime()
+        sendKeyframeRequest()
+        queue.async { [weak self] in self?.savePicture(after: asked, until: asked + 3, done) }
+    }
+
+    /// The first keyframe that came after `asked`, looked for ten times a second until `until`. On `queue`.
+    private func savePicture(after asked: Double, until: Double, _ done: @escaping (SavedPicture) -> Void) {
+        guard let kept = lastKeyframe, kept.arrival > asked else {
+            guard CACurrentMediaTime() < until else { DispatchQueue.main.async { done(.failed) }; return }
+            queue.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.savePicture(after: asked, until: until, done) }
+            return
+        }
+        KeyframePicture.make(frame: kept.frame, parameterSets: kept.parameterSets, bound: 6, whole: true) { result in
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("Sill \(UUID().uuidString).png")
+            guard case .success(let picture) = result, let png = UIImage(cgImage: picture).pngData(), (try? png.write(to: file)) != nil else {
+                DispatchQueue.main.async { done(.failed) }
+                return
+            }
+            PhotoSaver.save([file]) { end in
+                try? FileManager.default.removeItem(at: file)
+                switch end {
+                case .saved: done(.saved)
+                case .denied: done(.refused)
+                case .failed: done(.failed)
+                }
+            }
+        }
+    }
+
     /// The tile's picture of `macID`: the keyframe kept (`lastKeyframe`), decoded off the main thread
     /// within ConnectionList.decodeBound (KeyframePicture), and kept when it lands while tiles are still
     /// on and the Mac still saved (ConnectionList.keepsDecodedPicture): `savePreview` puts it on the tile
