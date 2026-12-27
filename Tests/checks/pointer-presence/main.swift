@@ -540,6 +540,8 @@ check(TouchMode.showsPointer(isPortrait: true, mode: .direct) == true
       && TouchMode.showsPointer(isPortrait: false, mode: .trackpad) == true
       && TouchMode.showsPointer(isPortrait: true, mode: .trackpad) == true,
       "TouchMode.showsPointer: the trackpad's arrow in the laptop layouts, and in every layout in Trackpad mode")
+check(TouchMode.showsPointer(isPortrait: false, mode: .direct, controllerTrackpad: true) && !TouchMode.showsPointer(isPortrait: false, mode: .direct, controllerTrackpad: false),
+      "TouchMode.showsPointer: in every layout with the touch controller's trackpad")
 // What the sprite then shows: the picture's trackpad's own pointer in every layout, as the on-screen one's in
 // portrait (StreamScreen hands `showsPointer` to `PointerPresence.portrait`); Direct Touch sideways hides it.
 for (portrait, mode, shows) in [(false, TouchMode.trackpad, true), (true, .trackpad, true), (true, .direct, true), (false, .direct, false)] {
