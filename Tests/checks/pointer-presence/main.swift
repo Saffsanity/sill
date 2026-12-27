@@ -599,6 +599,17 @@ check(TouchMode.stored("native", mac: nil).badge == "Recommended", "Native Touch
 check(TouchMode.whenTouchesStop == "If your touches ever stop working, just switch Touch Mode to Trackpad, click once in your Mac’s menu bar (tap Desktop to see it), and then switch back.",
       "what to do when touches stop")
 check(TouchMode.whenTouchesStop.contains("Touch Mode to " + TouchMode.trackpad.title), "it names the choice as its segment does")
+// What a tap on the badge opens (Noah, 2026-12-27: "a tap on experimental or recommended should explain why").
+let whyDirect = TouchMode.direct.why(mac: "Studio"), whyNative = TouchMode.native.why(mac: "Studio")
+check(TouchMode.allCases.allSatisfy { ($0.why(mac: "Studio") != nil) == ($0.badge != nil) }, "whatever has a badge says why, and nothing else does")
+check(whyDirect?.title == "Why Recommended?" && whyNative?.title == "Why Experimental?", "each asks its own badge's word")
+check(whyDirect?.lines == ["It’s the easiest one to start with: just tap what you want to click. Your Mac sees an ordinary mouse click, so it works in every app."],
+      "why Direct Touch is recommended")
+check(whyNative?.lines.count == 3 && whyNative?.lines[1] == "It’s still pretty new, and some apps don’t act on touches. For those, just choose Direct Touch.", "why Native Touch is experimental")
+check(whyNative.map { TouchMode.footnote(mac: "Studio", device: "iPhone", native: true).contains($0.lines[0] + " Trackpad: ") } == true && whyNative?.lines[2] == TouchMode.whenTouchesStop,
+      "the rest is the notes' own sentences under the card, for the same Mac")
+check(TouchMode.stillNew.contains("choose " + TouchMode.direct.title), "it names Direct Touch as its segment does")
+check(TouchMode.whyHint == "Says why." && TouchMode.whyClose == "Close", "VoiceOver's words for the badge and the X")
 check(TouchMode.allCases.allSatisfy { TouchMode.directTouchRowsAct($0) == (TouchMode.taker(.finger) == .picture || $0 == .direct) },
       "they act exactly where a finger on the picture is the picture's own")
 check(TouchMode.directTouchRowsAct(TouchMode.stored(nil)) && TouchMode.directTouchRowsAct(TouchMode.stored("Trackpad"))

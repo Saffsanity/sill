@@ -683,7 +683,7 @@ normal app too: the whole picture is the Mac's trackpad in every layout, the on-
 trackpad's surface laid over it, which hands the Pencil and iPadOS's pointer on to
 the picture; this device's own arrow shows; the tour's picture card is "The Picture
 Is a Trackpad"; Settings dims Hold, Then Drag and Follow the Pointer, Direct Touch's
-rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178),
+rows; anything else is Direct Touch; `-SillSettingsScroll touch` the pane at its row, #178; `-SillBadgeWhy 1` with the card its badge opens),
 `-Sill.trackpadSpeed 1.3` (the device's Trackpad Speed for one run, 0.5 to 1.8 in tenths, in the normal
 app too: how far the pointer moves for a stroke on the trackpad and on the picture in Trackpad mode; the five steps' words
 of before 2026-12-22 read as their places, anything else as 1.0, the movement before the setting; `-SillSettingsScroll

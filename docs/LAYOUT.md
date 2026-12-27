@@ -2207,7 +2207,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HDRPicture` (HDR: the curve a stream's format says, an ordinary picture of an HDR frame for a tile, and what light a frame holds),
   `HDRCompare` (DEBUG, `-SillHDRCompare`: the device's own drawing beside the stream, or beside itself; the picture is
   `Scripts/hdr-check/ComparePicture.swift`, its frames in `HDRTestFrames`),
-  `HDRNoticeCard` (the notice when the Mac's encoder can't hold the rate in HDR, its buttons, and `HDRScreen`, whether this
+  `HDRNoticeCard` (the notice when the Mac's encoder can't hold the rate in HDR, its buttons, the shape of a small card with an X, `noticeCard`, and `HDRScreen`, whether this
   device shows HDR, by `HDRDevices`, and how bright its screen goes, for Stats for Nerds),
   `HDRTest` (DEBUG, `-SillHDRTest` and `-SillHDRLog`: whether the screen goes over white for Sill, with no Mac in it), its steps, picture and
   verdict in `HDRTestPlan` (pure, `Tests/checks/hdr`), the pictures it is held against, with nothing of Sill's in them, in `HDRTestReferences`
@@ -2338,7 +2338,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   whole screen in one column, the side strips of the safe area included), nothing
   on the fold, right to left mirrored, the room under Disconnect, the home
   indicator's (`footBottom`), iOS's own scroll edge effect off every edge of
-  each scroll view (`systemEdgeEffectHidden`, `Edges`); and `Close`, what each way of closing it
+  each scroll view (`systemEdgeEffectHidden`, `Edges`), where the card a tapped badge opens goes (`note`); and `Close`, what each way of closing it
   brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `AwayCopy` (every
   string of away from home and the link on the device, which callout shows (60 fps first where High Frame Rate
   Away made the stream fast),
@@ -2393,7 +2393,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   in Trackpad mode, `showsPointer`; who takes what lands on the picture there,
   `taker`: a finger the pad, the Pencil, a connected trackpad's clicks, hover and
   scrolls and a pinch the picture; offered on an iPhone and an iPad, never on a Mac,
-  `offered`; the row's badge by the mode chosen, `badge`, drawn by HostSettingsPanel.swift's `TouchModeBadge`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
+  `offered`; the row's badge by the mode chosen, `badge`, drawn by HostSettingsPanel.swift's `TouchModeBadge`, and what a tap on it says, `why`, in its `BadgeCard`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
   mode, `directTouchRowsAct`; Settings' words); `TrackpadSpeed` (Trackpad Speed, #86:
   how far the pointer moves for a stroke on the pad, `Sill.trackpadSpeed`, never sent; since
   2026-12-22 a slider from 0.5× to 1.8× in tenths, 1.0×, the default, in its middle and the pad's 1.25 frames a stroke,

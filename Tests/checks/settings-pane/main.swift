@@ -179,6 +179,41 @@ for c in cases {
     }
 }
 
+// The card a tapped badge opens (`note`; Noah, 2026-12-27: "a tap on experimental or recommended should explain why").
+func card(_ l: Layout, _ badge: CGRect, tall: CGFloat) -> CGRect { l.note(by: badge) { _ in tall } }
+let phoneL = Layout(size: size(402, 793), bottomInset: 34, fold: .inferred)
+check("the badge's card: 8 under the badge, 340 wide, its words beginning where the badge does while the column has the room",
+      card(Layout(size: size(744, 1109), bottomInset: 20, fold: .inferred), rect(180, 100, 100, 20), tall: 150) == rect(168, 128, 340, 150))
+check("the badge's card: on an iPhone against the column's end", card(phoneL, rect(129, 100, 100, 20), tall: 150) == rect(46, 128, 340, 150))
+check("the badge's card: from the column's start for a badge at it (under its title in the largest text)",
+      card(phoneL, rect(20, 100, 100, 20), tall: 150) == rect(16, 128, 340, 150))
+check("the badge's card: no wider than a narrow column", card(Layout(size: size(320, 1000), bottomInset: 20, fold: .inferred), rect(129, 100, 100, 20), tall: 150) == rect(16, 128, 288, 150))
+check("the badge's card: over the badge where the home indicator leaves no room under it", card(phoneL, rect(129, 600, 100, 20), tall: 150) == rect(46, 442, 340, 150))
+check("the badge's card: under it as long as it ends at the home indicator", card(phoneL, rect(129, 581, 100, 20), tall: 150).maxY == 759)
+let lowL = Layout(size: size(594, 466), bottomInset: 34, fold: .known(nil))
+check("the badge's card: as low as the page lets it where neither side has the room", card(lowL, rect(129, 200, 100, 20), tall: 300) == rect(117, 132, 340, 300))
+check("the badge's card: taller than the page, as tall as the page, and told so", card(lowL, rect(129, 200, 100, 20), tall: 900) == rect(117, 8, 340, 424)
+        && lowL.note(by: rect(129, 200, 100, 20)) { $0.width } == rect(117, 92, 340, 340) && lowL.note(by: rect(129, 200, 100, 20)) { $0.height }.height == 424)
+var astray: [String] = []
+for c in cases {
+    for rtl in [false, true] {
+        let l = Layout(size: c.size, bottomInset: c.bottom, leadingInset: c.lead, trailingInset: c.trail, fold: c.fold, rightToLeft: rtl)
+        for (column, scroll) in [(l.mac, l.macScroll), (l.device, l.deviceScroll)] {
+            for down in stride(from: CGFloat(0.05), through: 0.95, by: 0.05) {
+                for along in [CGFloat(0), 0.4, 1] {
+                    for tall in [CGFloat(90), 210, 2000] {
+                        let badge = rect(column.minX + along * (column.width - 100), column.minY + down * (column.height - 20), 100, 20)
+                        let at = card(l, badge, tall: tall), page = l.page(scroll)
+                        if at.minX < column.minX - 0.001 || at.maxX > column.maxX + 0.001 || at.minY < page.minY + 8 - 0.001 || at.maxY > page.maxY - 8 + 0.001
+                            || at.maxY > c.size.height - c.bottom + 0.001 { astray.append("\(c.name): \(str(badge)) \(tall) at \(str(at))") }
+                    }
+                }
+            }
+        }
+    }
+}
+check("the badge's card: in its badge's column and on its page, off the fold and the home indicator, on every screen" + (astray.first.map { ": \($0)" } ?? ""), astray.isEmpty)
+
 // The book pose: nothing on the band, the header's words on the leading page and Done on the trailing one.
 let bookL = Layout(size: size(951, 669), bottomInset: 34, fold: .known(bookFold))
 check("the book pose: the band 455.5–495.5 kept, between the columns",

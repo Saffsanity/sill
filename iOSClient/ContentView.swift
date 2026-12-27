@@ -344,6 +344,7 @@ struct ContentView: View {
 ///   but `legacy`, whose group then says to update Sill on the Mac.
 /// * `-SillMockNativeTouch 2` — the mock Mac has native touch (`WindowList.nativeTouch`), so Touch Mode has its third choice;
 ///   with `-Sill.touchMode native` it is the one chosen; without, Direct Touch.
+/// * `-SillBadgeWhy 1` — the card a tap on Touch Mode's badge opens is open as its row comes (TouchModeBadge).
 /// * `-Sill.touchMode trackpad` — not a harness argument either: this device's Touch Mode (the Settings
 ///   panel's This iPad group, issue #178, TouchMode) at Trackpad for one run, in the normal app too: the
 ///   whole picture is the Mac's trackpad in every layout (the on-screen trackpad's surface laid over it,
