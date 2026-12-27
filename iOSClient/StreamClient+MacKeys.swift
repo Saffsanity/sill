@@ -1,11 +1,22 @@
 import Foundation
 import StreamProtocol
+import UIKit
 
 /// The keys the Mac does itself (kind 67): MacKeyLink joined to this client's session.
 extension StreamClient {
     /// Once, as the client is made.
     func linkMacKeys() {
         macKeys.send = { [weak self] ask in self?.send(.macKey, payload: Wire.encode(ask)) }
+    }
+
+    /// Says `notice` over the picture for a moment, and to VoiceOver; the last one is the one that shows. Main thread.
+    func tell(_ notice: KeyRowMac.Notice) {
+        keyNotice = notice
+        UIAccessibility.post(notification: .announcement, argument: notice.text)
+        keyNoticeExpiry?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.keyNotice = nil }
+        keyNoticeExpiry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + notice.seconds, execute: work)
     }
 
     #if DEBUG

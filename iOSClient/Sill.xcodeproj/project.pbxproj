@@ -35,6 +35,7 @@
 		A100000100000000A1227060 /* KeyRowEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227060 /* KeyRowEditor.swift */; };
 		A100000100000000A1227050 /* KeyRowOwn.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227050 /* KeyRowOwn.swift */; };
 		A100000100000000A1227070 /* KeyRowCopyText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227070 /* KeyRowCopyText.swift */; };
+		A100000100000000A1227080 /* KeyRowMac.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227080 /* KeyRowMac.swift */; };
 		A100000100000000A1227040 /* KeyRowCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227040 /* KeyRowCopy.swift */; };
 		A100000100000000A1227030 /* KeyRowStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227030 /* KeyRowStore.swift */; };
 		A100000100000000A1227020 /* KeyRowKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = A100000100000000F1227020 /* KeyRowKeys.swift */; };
@@ -235,6 +236,7 @@
 		A100000100000000F1227060 /* KeyRowEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowEditor.swift; sourceTree = "<group>"; };
 		A100000100000000F1227050 /* KeyRowOwn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowOwn.swift; sourceTree = "<group>"; };
 		A100000100000000F1227070 /* KeyRowCopyText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowCopyText.swift; sourceTree = "<group>"; };
+		A100000100000000F1227080 /* KeyRowMac.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowMac.swift; sourceTree = "<group>"; };
 		A100000100000000F1227040 /* KeyRowCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowCopy.swift; sourceTree = "<group>"; };
 		A100000100000000F1227030 /* KeyRowStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowStore.swift; sourceTree = "<group>"; };
 		A100000100000000F1227020 /* KeyRowKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyRowKeys.swift; sourceTree = "<group>"; };
@@ -444,6 +446,7 @@
 				A100000100000000F1227060 /* KeyRowEditor.swift */,
 				A100000100000000F1227050 /* KeyRowOwn.swift */,
 				A100000100000000F1227070 /* KeyRowCopyText.swift */,
+				A100000100000000F1227080 /* KeyRowMac.swift */,
 				A100000100000000F1227040 /* KeyRowCopy.swift */,
 				A100000100000000F1227030 /* KeyRowStore.swift */,
 				A100000100000000F1227020 /* KeyRowKeys.swift */,
@@ -746,6 +749,7 @@
 				A100000100000000A1227060 /* KeyRowEditor.swift in Sources */,
 				A100000100000000A1227050 /* KeyRowOwn.swift in Sources */,
 				A100000100000000A1227070 /* KeyRowCopyText.swift in Sources */,
+				A100000100000000A1227080 /* KeyRowMac.swift in Sources */,
 				A100000100000000A1227040 /* KeyRowCopy.swift in Sources */,
 				A100000100000000A1227030 /* KeyRowStore.swift in Sources */,
 				A100000100000000A1227020 /* KeyRowKeys.swift in Sources */,

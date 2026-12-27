@@ -1188,6 +1188,12 @@ final class StreamClient: ObservableObject {
     /// Whether this session's Mac takes a press of the function row as its icons say (`WindowList.specialKeys`: 1, SpecialKey);
     /// nil from a Mac before it and while it is locked, which gets the plain F1 to F12. Cleared with the session.
     @Published var hostSpecialKeys: Int?
+    /// Whether this session's Mac takes a combination by its key's character (`WindowList.combinations`: 1, KeyCombination);
+    /// nil from one before it, and from a locked one. Read as one is sent. Cleared with the session.
+    var hostCombinations: Int?
+    /// What a key the Mac did itself has to say (KeyRowMac.Notice), over the picture for a moment. Main thread.
+    @Published var keyNotice: KeyRowMac.Notice?
+    var keyNoticeExpiry: DispatchWorkItem?
     /// Whether this session's Mac repeats a key held down (`WindowList.keyRepeat`, KeyRepeat on the host):
     /// 1 from a Mac with key repeat, 2 from one that also has the ISO keyboards' two extra keys (ISOKeys),
     /// nil from one before key repeat. The stream's input view sends a hardware keyboard's characters as
@@ -4876,6 +4882,7 @@ final class StreamClient: ObservableObject {
         hostPinch = nil
         hostInputSource = nil
         hostSpecialKeys = nil
+        hostCombinations = nil
         hostCapsLockSwitches = false
         hostPencil = nil
         hostGamepads = nil
@@ -4963,6 +4970,7 @@ final class StreamClient: ObservableObject {
         hdrNotice = HDRNotice()
         soundAcrossMove = nil
         soundOffNotice = false
+        keyNotice = nil
         settingsProblem = nil
         sessionClock.ended()
         settingsExpiry?.cancel()
@@ -5309,6 +5317,13 @@ final class StreamClient: ObservableObject {
         case .inputSource: guard InputSource.macTakes(hostInputSource) else { return }
         // Nor a key of the function row as its icon says (`specialKeys`, SpecialKey).
         case .specialKey: guard SpecialKey.macTakes(hostSpecialKeys) else { return }
+        // A combination by its character goes to a Mac that takes one (`combinations`, KeyCombination); any other gets the key
+        // a US keyboard has it on, pressed as it always was.
+        case .combination(let character, let modifiers):
+            guard KeyCombination.macTakes(hostCombinations) else {
+                KeyChord.usPress(character, with: KeyModifiers(rawValue: modifiers)).forEach { sendInput($0, byPerson: byPerson) }
+                return
+            }
         default: break
         }
         // Every input passes here, a hover and a flick's coast included: the tour's rule counts it
@@ -5701,6 +5716,7 @@ final class StreamClient: ObservableObject {
         case .key(let usage, let down, _): pointerNote(.other, "key \(usage) \(down ? "down" : "up")")
         case .inputSource: pointerNote(.other, "a keyboard switch")
         case .specialKey(let name, _): pointerNote(.other, "the \(name) key")
+        case .combination: pointerNote(.other, "a combination")
         case .magnify(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a pinch's \(phase)")
         case .rotate(let phase, let x, let y, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a turn's \(phase)")
         }
@@ -5948,6 +5964,7 @@ final class StreamClient: ObservableObject {
                 if self.hostPinch != list.pinch { self.hostPinch = list.pinch }
                 self.hostInputSource = list.inputSource
                 if self.hostSpecialKeys != list.specialKeys { self.hostSpecialKeys = list.specialKeys }
+                self.hostCombinations = list.combinations
                 if self.hostCapsLockSwitches != (list.capsLockSwitches == true) { self.hostCapsLockSwitches = list.capsLockSwitches == true }
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks

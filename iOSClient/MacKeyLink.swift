@@ -4,7 +4,7 @@ import StreamProtocol
 
 /// This device's side of the keys that its Mac does itself (kind 67, StreamProtocol's MacKeys.swift): which of them the
 /// connected Mac does now, how its toggles stand, and each ask with its answer. It draws nothing. The key row shows a key
-/// only while `offers` says so, presses it with `press`, and reads the person's shortcuts with `look`.
+/// only while `offered` has it, presses it with `press`, and its editor reads the person's shortcuts with `look`.
 ///
 /// An object of its own, so that a change here redraws the keys and not the screen around them. Main thread only.
 ///
@@ -19,6 +19,9 @@ final class MacKeyLink: ObservableObject {
     @Published private(set) var offered: [String]?
     /// Each toggle as the Mac last said it; none for one not asked about in this session.
     @Published private(set) var on: [MacKey: Bool] = [:]
+
+    /// No Mac's, for the rows that are only drawn.
+    static let none = MacKeyLink()
 
     /// Sends an ask to the Mac: StreamClient's.
     var send: ((MacKeyAsk) -> Void)?

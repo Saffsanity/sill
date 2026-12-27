@@ -1342,8 +1342,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         setOwnPointer(nil, .none)
         if typedInSwitch(text) { return }
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers), text.count == 1,
-           let character = text.first, let usage = HIDKey.usage(for: character) {
-            sendLatched(usage)
+           let character = text.first, HIDKey.usage(for: character) != nil, let events = RowTyping.events(for: text, row: latchedModifiers) {
+            sendLatched(events)
             return
         }
         // The key row's shift latched, then a return or tab from the text system (the software
@@ -1360,8 +1360,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Whatever else the row's modifiers make a key of (RowTyping): with its shift a digit, a mark or a
         // space, and with its ⌘, ⌃ or ⌥ a mark that is typed with Shift itself (⌘+, ⌘?). Nothing dictated: that is
         // words, and so is the space iOS types before them (what dictation took back is still waiting).
-        if !composition.isComposing, !dictated, softNewlinesGate.takenBackAt == nil, let chord = RowTyping.chord(for: text, row: latchedModifiers) {
-            sendLatched(chord.usage, with: chord.modifiers)
+        if !composition.isComposing, !dictated, softNewlinesGate.takenBackAt == nil, let events = RowTyping.events(for: text, row: latchedModifiers) {
+            sendLatched(events)
             return
         }
         refreshGate()
@@ -1461,11 +1461,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         consumeLatch()
     }
 
-    /// One key, down and up, carrying the latched modifier bits (or `modifiers`, which have them), then the
-    /// latch is spent.
-    private func sendLatched(_ usage: UInt16, with modifiers: KeyModifiers? = nil) {
+    /// One key, down and up, carrying the latched modifier bits, then the latch is spent.
+    private func sendLatched(_ usage: UInt16) { sendLatched(KeyChord.press(usage, with: latchedModifiers)) }
+
+    /// What a character becomes with the row's modifiers (RowTyping.events), which have the latch in it, spent then.
+    private func sendLatched(_ events: [InputEvent]) {
         forgetTyped()
-        KeyChord.press(usage, with: modifiers ?? latchedModifiers).forEach(send)
+        events.forEach(send)
         consumeLatch()
     }
 

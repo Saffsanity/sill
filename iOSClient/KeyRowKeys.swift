@@ -6,8 +6,9 @@ import StreamProtocol
 /// presets, all the new keys, everything that you think is feasible").
 ///
 /// Every key here goes to the Mac as what Sill has always sent (`InputEvent.key` and `.text`, `launchApp`), so a Mac with any
-/// Sill takes it. A key only Sill for Mac can do has `Need.mac` with the name of what it asks: until a Mac says it does that
-/// (`Here.macDoes`), the key is not offered in More Keys and no preset puts it in a row.
+/// Sill takes it; a combination goes by its character, for a Mac that says it takes that (KeyChord.combination). A key only
+/// Sill for Mac can do has `Need.mac` with the name of what it asks (MacKey's): while no Mac says it does that
+/// (`Here.macDoes`), the key is not offered in More Keys, and in a row it keeps its place and is not drawn.
 ///
 /// Pure: Foundation, StreamProtocol, KeyChords, RowTyping, FunctionKeys and PhoneKeyRow (Tests/checks/key-row-layout).
 struct KeyRowKey: Equatable, Identifiable {
@@ -44,7 +45,7 @@ struct KeyRowKey: Equatable, Identifiable {
         case savePicture
         /// The same picture held still, and the words in a box drawn on it copied here (KeyRowCopyText).
         case copyText
-        /// Sill for Mac's to do.
+        /// Sill for Mac's to do (KeyRowMac, kind 67).
         case mac
     }
 
@@ -97,6 +98,7 @@ struct KeyRowKey: Equatable, Identifiable {
         switch act {
         case .combo: return own?.usage == nil
         case .snippet: return own?.text?.isEmpty ?? true
+        case .mac: return self.own && own?.with == nil && own?.app == nil
         default: return false
         }
     }
@@ -171,7 +173,7 @@ enum KeyRowKeys {
     ]
     private static let mac = [
         key("outp", .mac, "Sound Output", .symbol("hifispeaker", word: "Output"), .mac, "Switches between your speakers, headphones and displays. Macs don’t have a key for this.", need: .mac("soundOutput")),
-        key("mmic", .mac, "Mute Mac Mic", .symbol("mic.badge.xmark", word: "Mac Mic"), .mac, "Mutes your Mac’s microphone in every app at once.", need: .mac("muteMicrophone")),
+        key("mmic", .mac, "Mute Mac Mic", .symbol("mic.badge.xmark", word: "Mac Mic"), .mac, "Mutes your Mac’s microphone in every app at once.", need: .mac("muteMic")),
         key("ocr", .mac, "Copy Text", .symbol("text.viewfinder", word: "Text"), .copyText, "Draw a box, and the words in it are copied. Even from a photo or a video."),
         key("snap", .mac, "Save to Photos", .symbol("photo.badge.arrow.down", word: "Save"), .savePicture, "Saves the picture you’re looking at to Photos on this device."),
         key("shot", .mac, "Screenshot", .symbol("camera.viewfinder", word: "Shot"), chord("4", [.shift, .command]), "A picture of the part you pick, saved on your Mac."),
@@ -260,12 +262,12 @@ enum KeyRowKeys {
     /// presses in its own way (today's keys, the arrows, a held key, Switch App, two steps).
     static func press(_ key: KeyRowKey, own: KeyRowLayout.Own? = nil, latched: KeyModifiers, locked: KeyModifiers = [], today: String = "") -> [InputEvent]? {
         switch key.act {
-        case .chord(let usage, let modifiers): return KeyChord.press(usage, with: modifiers.union(latched))
+        case .chord(let usage, let modifiers): return KeyChord.combination(usage, with: modifiers.union(latched))
         case .text(let text): return typing(text, latched: latched, locked: locked)
         case .date: return [.text(today)]
         case .combo:
             guard let usage = own?.usage else { return [] }
-            return KeyChord.press(usage, with: KeyModifiers(rawValue: own?.modifiers ?? 0).union(latched))
+            return KeyChord.combination(usage, with: KeyModifiers(rawValue: own?.modifiers ?? 0).union(latched))
         case .snippet: return own?.text.map { $0.isEmpty ? [] : [.text($0)] } ?? []
         case .today, .arrows, .key, .chords, .finder, .switchApp, .savePicture, .copyText, .mac: return nil
         }
@@ -273,7 +275,7 @@ enum KeyRowKeys {
 
     /// One character, as the same one typed on the device's keyboard goes with what is latched (RowTyping).
     static func typing(_ text: String, latched: KeyModifiers, locked: KeyModifiers) -> [InputEvent] {
-        if let chord = RowTyping.chord(for: text, row: latched) { return KeyChord.press(chord.usage, with: chord.modifiers) }
+        if let events = RowTyping.events(for: text, row: latched) { return events }
         var capitals = RowTyping.capitals(latched: latched, locked: locked)
         return [.text(capitals.taken(by: text, language: nil))]
     }
@@ -340,8 +342,9 @@ struct AppSwitchHold {
     mutating func activated(at time: Double) -> [InputEvent] {
         if held { return ended(at: time) }
         if let sent = sentAt, time - sent < HeldCap.actionWindow { sentAt = nil; return [] }
-        return KeyChord.press(HIDKey.tab, with: .command)
+        return Self.tap
     }
+    static let tap = KeyChord.press(HIDKey.tab, with: .command)
 }
 
 // MARK: - Presets
@@ -389,9 +392,9 @@ struct KeyRowPreset: Equatable, Identifiable {
         var arrowKeys = false, functionKeys = false, soundKey = true
     }
 
-    /// This preset on a row `across` keys wide. Keys only Sill for Mac can do are left out where this Mac does not; Mic, Sound,
-    /// Camera and Flip keep their places while it does not take them. Spotlight is a halves' key, as today, and Keyboard is
-    /// pinned there, in the corner.
+    /// This preset on a row `across` keys wide. A key this Mac cannot do now, one only Sill for Mac does as much as Mic or
+    /// Camera, keeps its place in it and is not drawn: a preset picked while the Mac is locked is whole once it is not.
+    /// Spotlight is a halves' key, as today, and Keyboard is pinned there, in the corner.
     func layout(across n: Int, here: KeyRowKey.Here, switches: Switches = Switches()) -> KeyRowLayout {
         var keys = list.filter { here.halves || $0 != "spot" }
         if id == Self.own {
@@ -399,12 +402,8 @@ struct KeyRowPreset: Equatable, Identifiable {
             if !switches.soundKey { keys.removeAll { $0 == "snd" } }
             if switches.functionKeys { keys += KeyRowKeys.functionKeys }
         }
-        func can(_ key: String) -> Bool {
-            guard let need = KeyRowKeys.byID[key]?.need, case .mac = need else { return true }
-            return here.has(need)
-        }
-        var pinned = pins.filter(can).map { KeyRowLayout.Entry(id: 0, key: $0, width: pinWidth) }
+        var pinned = pins.map { KeyRowLayout.Entry(id: 0, key: $0, width: pinWidth) }
         if here.halves { pinned.append(.init(id: 0, key: KeyRowLayout.Entry.keyboard)) }
-        return KeyRowLayout.start(id, list: keys.filter(can).map { .init(id: 0, key: $0) }, pins: pinned, across: n, hidden: here.hides)
+        return KeyRowLayout.start(id, list: keys.map { .init(id: 0, key: $0) }, pins: pinned, across: n, hidden: here.hides)
     }
 }

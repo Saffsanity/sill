@@ -12,6 +12,19 @@ import StreamProtocol
 ///
 /// None of this exists in a Release build.
 enum MockCatalog {
+    /// The made-up Mac's answer to a key it does itself (kind 67).
+    private static func answer(_ ask: MacKeyAsk, shortcuts: String?) -> MacKeyAnswer {
+        let names = shortcuts == "none" ? [] : ["Add to Reading List", "Clean Up Downloads", "Dim the Lights", "Focus Timer", "Lights Off", "Morning Coffee", "New Meeting Note",
+                                               "Resize Photos", "Start Podcast Setup", "Text Mom I’m on My Way", "Turn Off Everything"]
+        if ask.look == true, ask.key == "shortcut" {
+            return shortcuts == "fail" ? MacKeyAnswer(key: ask.key, n: ask.n, why: .failed, say: "Your Mac couldn’t list your shortcuts.")
+                : MacKeyAnswer(key: ask.key, n: ask.n, items: names.enumerated().map { .init(id: "\($0.offset)", name: $0.element) })
+        }
+        let say = ["soundOutput": "Studio Display", "pickColor": "#3366FF", "ejectDisks": "You can unplug “Photos” now."][ask.key]
+        let toggles = MacKey(rawValue: ask.key)?.isToggle == true
+        return MacKeyAnswer(key: ask.key, n: ask.n, done: ask.look == true ? nil : true, on: toggles ? ask.on ?? true : nil, say: say)
+    }
+
 
     // MARK: - The catalog
 
@@ -99,8 +112,18 @@ enum MockCatalog {
             client.appDates = [AppDates.used: dates(AppDates.used, \.used), AppDates.updated: dates(AppDates.updated, \.updated)]
         }
         client.hostAppDates = UserDefaults.standard.bool(forKey: "SillAppDatesOld") ? nil : AppDates.generation
-        // The keys a Mac does itself (kind 67), all of them; `-SillMacKeysOld 1`: a Mac from before them. Nobody answers one.
-        client.macKeys.listed(UserDefaults.standard.bool(forKey: "SillMacKeysOld") ? nil : MacKey.allCases.map(\.rawValue))
+        // The keys a Mac does itself (kind 67), all of them; `-SillMacKeysOld 1`: a Mac from before them; `-SillMacShortcuts off`: its
+        // shortcuts' switch off, `none`: a Mac with no shortcut, `fail`: one that could not list them. A made-up Mac answers each.
+        let shortcuts = UserDefaults.standard.string(forKey: "SillMacShortcuts")
+        client.macKeys.listed(UserDefaults.standard.bool(forKey: "SillMacKeysOld") ? nil : MacKey.allCases.map(\.rawValue).filter { shortcuts != "off" || $0 != "shortcut" })
+        client.macKeys.send = { [weak client] ask in
+            DispatchQueue.main.async { client?.macKeys.received(Self.answer(ask, shortcuts: shortcuts)) }
+        }
+        // `-SillKeyNotice <key>|<reason's words>`: what a key the Mac did, or could not, says over the picture, until the app ends.
+        if let words = UserDefaults.standard.string(forKey: "SillKeyNotice") {
+            client.keyNotice = MacKey(rawValue: words).flatMap { KeyRowMac.notice($0, Self.answer(MacKeyAsk(key: $0.rawValue, n: 0), shortcuts: nil)) }
+                ?? KeyRowMac.Notice(symbol: "exclamationmark.circle", text: words, bad: true)
+        }
         client.videoSize = CGSize(width: 2800, height: 1800)
         // `-SillVideoSize 848x844`: the mock's frame at another shape, so the harness draws a phone's
         // Larger Picture pane as a window the Mac fitted to its room would make it (or a taller one).

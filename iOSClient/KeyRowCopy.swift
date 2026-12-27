@@ -110,6 +110,23 @@ enum KeyRowCopy {
     static let opensChoices = "Opens its choices."
     static func addsIt(_ name: String, _ does: String) -> String { "Add \(name). \(does)" }
 
+    /// Under More Keys, and under the row where it has one: the Mac's switch is off (MacKeyWords.shortcutsToggle).
+    static let shortcutsOff = "Shortcut isn’t here because devices can’t run your Mac’s shortcuts right now. Turn on Devices Can Run Your Shortcuts in Sill’s settings on your Mac, under Devices."
+
+    // Setting up Shortcut and Open.
+    static let pickShortcut = "Pick a Shortcut", findShortcut = "Search"
+    static let noShortcuts = "You haven’t made any shortcuts on your Mac yet. Make one in the Shortcuts app there, then come back."
+    static let noneFound = "No shortcut has that in its name."
+    static let readingShortcuts = "Getting your shortcuts…"
+    /// When the Mac's own words did not come.
+    static let noList = "Your Mac didn’t send its shortcuts."
+    static let tryAgain = "Try Again"
+    static let moreShortcuts = "Your Mac has more than 500 shortcuts, so this isn’t all of them."
+    static let opens = "What It Opens", anApp = "App", aPlace = "Folder or Website", findApp = "Search"
+    static let placeExample = "~/Documents or getsill.app"
+    static let placeNote = "A folder on your Mac, like ~/Documents, or a web address."
+    static let notAPlace = "That’s not a folder or a web address yet."
+
     // Setting up Key Combo and Snippet.
     static let holdDown = "Hold These Down", thisKey = "And This Key", otherKeys = "Other Keys"
     static let whatItTypes = "What It Types", snippetExample = "Thank you so much!"
@@ -123,6 +140,11 @@ enum KeyRowCopy {
 
     // On the row.
     static let waitsForSetUp = "Set it up in Settings, under Bar and Keys."
+    /// VoiceOver's way to press Sleep, which a finger holds for a second.
+    static let sleepNow = "Put Your Mac to Sleep"
+    /// What VoiceOver hears of a key the Mac did, where nothing else is said.
+    static let macDid = "Done."
+    static let on = "On", off = "Off"
     static let spotlightWaits = "Spotlight shows while you’re on the Desktop."
     /// The word on Save to Photos for a moment after a tap, and VoiceOver's.
     static let saving = "Saving", saved = "Saved", notSaved = "Not Saved", noAccess = "No Access"

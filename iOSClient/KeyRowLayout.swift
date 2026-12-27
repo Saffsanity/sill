@@ -23,7 +23,7 @@ struct KeyRowLayout: Codable, Equatable {
     enum Width: Double, Codable, CaseIterable { case regular = 1, wide = 1.5, extraWide = 2 }
     enum Side: String, Codable { case left, right }
 
-    /// What a person set for a key of their own: a combination, or something it types.
+    /// What a person set for a key of their own: a combination, something it types, or what the Mac runs or opens.
     struct Own: Codable, Equatable {
         /// The word on the key.
         var name: String
@@ -32,6 +32,12 @@ struct KeyRowLayout: Codable, Equatable {
         var usage: UInt16?
         /// What a snippet types.
         var text: String?
+        /// What the Mac is given for a key it does itself: a shortcut's identifier, a folder or a web address (MacKeyAsk.with).
+        var with: String?
+        /// The app Open opens, by its bundle identifier, in place of `with`.
+        var app: String?
+        /// The shortcut's or the app's whole name, for the editor: the key has room for nine letters.
+        var what: String?
     }
 
     struct Entry: Codable, Equatable {

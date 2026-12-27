@@ -1,3 +1,4 @@
+import StreamProtocol
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -10,6 +11,8 @@ import UniformTypeIdentifiers
 /// Across the iPhone Duo's fold the two halves of it keep off the crease: the row on one side, More Keys on the other.
 struct KeyRowEditor: View {
     @ObservedObject var client: StreamClient
+    /// What this Mac does itself now: its keys come and go here as in the row.
+    @ObservedObject var mac: MacKeyLink
     /// The stream screen's fold, as Settings has it (SettingsPane).
     let fold: FoldInfo
     let bottomInset: CGFloat
@@ -76,7 +79,7 @@ struct KeyRowEditor: View {
         return KeyRowLayout.rowWidth(screen: min(bounds.width, bounds.height))
     }
     private func here(_ slot: KeyRowLayout.Slot) -> KeyRowKey.Here {
-        KeyRowKey.Here(toggles: Set(ShareKeys(client) { _ in }.shown), halves: slot == .halves, macDoes: KeyRowStore.macDoes)
+        KeyRowKey.Here(toggles: Set(ShareKeys(client) { _ in }.shown), halves: slot == .halves, macDoes: KeyRowMac.does(mac.offered))
     }
     private func made(_ preset: KeyRowPreset, _ slot: KeyRowLayout.Slot) -> KeyRowLayout {
         preset.layout(across: KeyRowLayout.across(rowWidth(slot)), here: here(slot),
@@ -105,7 +108,7 @@ struct KeyRowEditor: View {
         .overlay(alignment: .bottom) { toastView }
         .accessibilityElement(children: .contain)
         .sheet(item: $settingUp) { one in
-            KeyRowSetUp(key: one.key, own: one.own) { own in
+            KeyRowSetUp(key: one.key, own: one.own, mac: mac, apps: client.apps) { own in
                 guard let new = one.new else { return store.set(layout.settingUp(one.id, own), for: slot) }
                 put(one.key, own, new.to, new.at, layout)
             }
@@ -279,7 +282,9 @@ struct KeyRowEditor: View {
         column {
             // Of a row of one's own alone: in Sill's Own they have always come and gone by themselves.
             let gone = store.layouts[slot] == nil ? [] : layout.all.filter(here.hides).compactMap { KeyRowKeys.byID[$0.key] }
-            if !gone.isEmpty { note(KeyRowCopy.hidden(gone.map(\.name))).padding(.top, 10) }
+            let off = KeyRowMac.shortcutsAreOff(mac.offered), others = off ? gone.filter { KeyRowMac.key($0) != .shortcut } : gone
+            if !others.isEmpty { note(KeyRowCopy.hidden(others.map(\.name))).padding(.top, 10) }
+            if others.count < gone.count { note(KeyRowCopy.shortcutsOff).padding(.top, 10) }
             let blank = layout.all.filter { entry in KeyRowKeys.byID[entry.key].map { !here.hides(entry) && $0.waitsForSetUp(entry.own) } ?? false }
             if !blank.isEmpty { note(KeyRowCopy.setUpFirst(blank.map { title($0) })).padding(.top, 10) }
             HStack(spacing: 10) {
@@ -627,6 +632,7 @@ struct KeyRowEditor: View {
         }
         column(.infinity) {
             if offered.isEmpty { note(KeyRowCopy.allUsed).padding(.top, 14) }
+            if group == .yours, KeyRowMac.shortcutsAreOff(mac.offered) { note(KeyRowCopy.shortcutsOff).padding(.top, 14) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 104 : 74), spacing: 6, alignment: .top)], spacing: 12) {
                 ForEach(offered) { key in moreKey(key, layout, here) }
             }
@@ -745,7 +751,7 @@ struct KeyRowEditor: View {
     }
 
     #if DEBUG
-    /// `-SillKeyRowEditor <preset>[,left][,menu][,setup][,full][,front|inner]`: the editor as a photo wants it, nothing saved.
+    /// `-SillKeyRowEditor <preset>[,left][,menu][,setup|shortcut|open][,yours|windows|mac][,full][,front|inner]`: the editor as a photo wants it, nothing saved.
     private func harness() {
         let words = (UserDefaults.standard.string(forKey: "SillKeyRowEditor") ?? "").split(separator: ",").map(String.init)
         if words.contains("front") { picked = .phone }
@@ -756,7 +762,12 @@ struct KeyRowEditor: View {
             }
             if words.contains("full") { full = true }
             if words.contains("menu") { chosen = layout.list.dropFirst().first?.id }
-            if words.contains("setup"), let key = KeyRowKeys.byID["combo"] { settingUp = SetUp(id: 0, key: key, own: nil) }
+            if let id = ["setup": "combo", "shortcut": "scut", "open": "open"].first(where: { words.contains($0.key) })?.value, let key = KeyRowKeys.byID[id] {
+                settingUp = SetUp(id: 0, key: key, own: nil)
+            }
+            if words.contains("yours") { group = .yours }
+            if words.contains("windows") { group = .windows }
+            if words.contains("mac") { group = .mac }
         }
     }
     #endif
@@ -915,9 +926,11 @@ private struct KeyChoices: View {
     }
 }
 
-/// Key Combo's keys, or what a Snippet types, and the word on the key.
+/// Key Combo's keys, what a Snippet types, which shortcut the Mac runs or what it opens, and the word on the key.
 private struct KeyRowSetUp: View {
     let key: KeyRowKey
+    @ObservedObject var mac: MacKeyLink
+    let apps: [AppInfo]
     let save: (KeyRowLayout.Own) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var modifiers: KeyModifiers
@@ -925,18 +938,60 @@ private struct KeyRowSetUp: View {
     @State private var typed: String
     @State private var text: String
     @State private var name: String
+    /// A shortcut's identifier or an app's, with its whole name.
+    @State private var picked: Picked?
+    /// Open: a folder or a website, not an app.
+    @State private var place: Bool
+    @State private var typedPlace: String
+    @State private var search = ""
+    /// The Mac's shortcuts; nil while they come.
+    @State private var list: MacKeyAnswer?
+    @State private var failed: String?
+    struct Picked: Equatable { let id: String; let name: String }
 
-    init(key: KeyRowKey, own: KeyRowLayout.Own?, save: @escaping (KeyRowLayout.Own) -> Void) {
+    init(key: KeyRowKey, own: KeyRowLayout.Own?, mac: MacKeyLink, apps: [AppInfo], save: @escaping (KeyRowLayout.Own) -> Void) {
         self.key = key
+        self.mac = mac
+        self.apps = apps
         self.save = save
         _modifiers = State(initialValue: own?.modifiers.map { KeyModifiers(rawValue: $0) } ?? .command)
         _usage = State(initialValue: own?.usage)
         _typed = State(initialValue: own?.usage.map(KeyRowKeys.label) ?? "")
         _text = State(initialValue: own?.text ?? "")
         _name = State(initialValue: own?.name ?? "")
+        let id = Self.runs(key) ? own?.with : own?.app
+        _picked = State(initialValue: id.map { Picked(id: $0, name: own?.what ?? own?.name ?? "") })
+        _place = State(initialValue: own?.with != nil)
+        _typedPlace = State(initialValue: own?.app == nil && !Self.runs(key) ? own?.with ?? "" : "")
     }
 
-    private var ready: Bool { key.act == .combo ? usage != nil : !text.isEmpty }
+    private static func runs(_ key: KeyRowKey) -> Bool { KeyRowMac.key(key) == .shortcut }
+    private var runs: Bool { Self.runs(key) }
+    private var opens: Bool { KeyRowMac.key(key) == .open }
+
+    private var ready: Bool {
+        if runs || (opens && !place) { return picked != nil }
+        if opens { return KeyRowMac.place(typedPlace) != nil }
+        return key.act == .combo ? usage != nil : !text.isEmpty
+    }
+
+    /// The word on the key when no name is typed.
+    private var unnamed: String {
+        if runs || (opens && !place) { return KeyRowMac.name(picked?.name ?? "") }
+        if opens { return KeyRowMac.place(typedPlace)?.name ?? "" }
+        return key.nameLeftEmpty(modifiers: modifiers, usage: usage, text: text)
+    }
+
+    private var made: KeyRowLayout.Own {
+        let named = name.trimmingCharacters(in: .whitespaces)
+        var own = KeyRowLayout.Own(name: named.isEmpty ? unnamed : named)
+        if runs { own.with = picked?.id; own.what = picked?.name }
+        else if opens, place { own.with = KeyRowMac.place(typedPlace)?.with }
+        else if opens { own.app = picked?.id; own.what = picked?.name }
+        else if key.act == .combo { own.modifiers = modifiers.rawValue; own.usage = usage }
+        else { own.text = text }
+        return own
+    }
 
     var body: some View {
         NavigationStack {
@@ -957,27 +1012,44 @@ private struct KeyRowSetUp: View {
                             ForEach(KeyRowKeys.named, id: \.usage) { one in Button(one.name) { usage = one.usage; typed = one.name } }
                         }
                     } header: { Text(KeyRowCopy.thisKey) } footer: { if let usage { Text(KeyRowKeys.words(modifiers, usage)).font(.body) } }
+                } else if runs {
+                    nameSection     // above the list, which can be long
+                    shortcuts
+                } else if opens {
+                    Section(KeyRowCopy.opens) {
+                        Picker(KeyRowCopy.opens, selection: $place) {
+                            Text(KeyRowCopy.anApp).tag(false)
+                            Text(KeyRowCopy.aPlace).tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                    }
+                    if place {
+                        Section {
+                            TextField(KeyRowCopy.placeExample, text: $typedPlace)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                        } footer: { Text(typedPlace.isEmpty || ready ? KeyRowCopy.placeNote : KeyRowCopy.notAPlace) }
+                    }
+                    nameSection
+                    if !place { appList }
                 } else {
                     Section(KeyRowCopy.whatItTypes) {
                         TextField(KeyRowCopy.snippetExample, text: $text)
                             .onChange(of: text) { _, now in if now.count > KeyRowKeys.mostText { text = String(now.prefix(KeyRowKeys.mostText)) } }
                     }
                 }
-                Section(KeyRowCopy.nameOnKey) {
-                    TextField(ready ? key.nameLeftEmpty(modifiers: modifiers, usage: usage, text: text) : key.word(nil) ?? key.name, text: $name)
-                        .onChange(of: name) { _, now in if now.count > KeyRowKeys.mostName { name = String(now.prefix(KeyRowKeys.mostName)) } }
-                }
+                if !runs, !opens { nameSection }
             }
+            .onAppear { if runs, list == nil { read() } }
             .navigationTitle(key.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(KeyRowCopy.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(KeyRowCopy.done) {
-                        let named = name.trimmingCharacters(in: .whitespaces)
-                        var own = KeyRowLayout.Own(name: named.isEmpty ? key.nameLeftEmpty(modifiers: modifiers, usage: usage, text: text) : named)
-                        if key.act == .combo { own.modifiers = modifiers.rawValue; own.usage = usage } else { own.text = text }
-                        save(own)
+                        save(made)
                         dismiss()
                     }
                     .disabled(!ready)
@@ -985,6 +1057,62 @@ private struct KeyRowSetUp: View {
             }
         }
         .preferredColorScheme(.dark)
+    }
+
+    private var nameSection: some View {
+        Section(KeyRowCopy.nameOnKey) {
+            TextField(ready ? unnamed : key.word(nil) ?? key.name, text: $name)
+                .onChange(of: name) { _, now in if now.count > KeyRowKeys.mostName { name = String(now.prefix(KeyRowKeys.mostName)) } }
+        }
+    }
+
+    // MARK: Shortcut, and an app for Open
+
+    /// The Mac's shortcuts by name, as it sends them now.
+    @ViewBuilder private var shortcuts: some View {
+        Section(KeyRowCopy.pickShortcut) {
+            if let items = list?.items {
+                if items.isEmpty { Text(KeyRowCopy.noShortcuts).foregroundStyle(.secondary) }
+                else { choices(items.map { Picked(id: $0.id, name: $0.name) }, find: KeyRowCopy.findShortcut) }
+                if list?.more == true { Text(KeyRowCopy.moreShortcuts).font(.footnote).foregroundStyle(.secondary) }
+            } else if let failed {
+                Text(failed).foregroundStyle(.secondary)
+                Button(KeyRowCopy.tryAgain, action: read)
+            } else {
+                HStack(spacing: 10) { ProgressView(); Text(KeyRowCopy.readingShortcuts).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    private var appList: some View {
+        Section(KeyRowCopy.anApp) { choices(apps.map { Picked(id: $0.bundleID, name: $0.name) }, find: KeyRowCopy.findApp) }
+    }
+
+    /// Names to pick one from, with a field that finds one where there are more than a screen of them.
+    @ViewBuilder private func choices(_ all: [Picked], find: String) -> some View {
+        let words = search.trimmingCharacters(in: .whitespaces), found = words.isEmpty ? all : all.filter { $0.name.localizedStandardContains(words) }
+        if all.count > 8 {
+            TextField(find, text: $search).autocorrectionDisabled().textInputAutocapitalization(.never)
+        }
+        if found.isEmpty, runs { Text(KeyRowCopy.noneFound).foregroundStyle(.secondary) }
+        ForEach(found, id: \.id) { one in
+            Button { picked = one } label: {
+                HStack {
+                    Text(one.name).foregroundStyle(Color.primary)
+                    Spacer(minLength: 8)
+                    if picked?.id == one.id { Image(systemName: "checkmark").foregroundStyle(Palette.accent).fontWeight(.semibold) }
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityAddTraits(picked?.id == one.id ? .isSelected : [])
+        }
+    }
+
+    private func read() {
+        failed = nil
+        mac.look(.shortcut) { answer in
+            if answer?.items != nil { list = answer } else { failed = answer?.say ?? KeyRowCopy.noList }
+        }
     }
 
     /// The last character typed is the key; one no key types alone brings its Shift, and one no key types is taken away.

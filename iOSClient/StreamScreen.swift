@@ -621,8 +621,10 @@ struct StreamScreen: View {
                 }
                 // Send Audio turned off for every device, not from here (SoundKey.tellsOff): said over the picture for a moment, below
                 // the link's line, the recording's light and the chips' corner; the Unlock button has this place at a locked Mac.
-                if client.soundOffNotice, linkLineAllowed, !unlockOffered, let panel = tourTargets[.stream] {
-                    SoundOffLine(top: streamLine == nil ? 52 : streamLineLines > 2 ? 96 : 76)
+                // A key of the row that the Mac did itself, or could not (KeyRowMac.Notice), has the same place, before it.
+                if client.keyNotice != nil || client.soundOffNotice, linkLineAllowed, !unlockOffered, let panel = tourTargets[.stream] {
+                    NoticeLine(symbol: client.keyNotice?.symbol ?? SoundKey.symbol(.off), text: client.keyNotice?.text ?? SoundKey.Copy.offForAll,
+                               top: streamLine == nil ? 52 : streamLineLines > 2 ? 96 : 76)
                         .frame(width: panel.width, height: panel.height)
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity.lettingGo)
@@ -2969,9 +2971,11 @@ struct LinkLineView: View {
 }
 #endif
 
-/// "Sound is off for every device" over the picture (SoundKey), its symbol before it, `top` from the picture's top and in its
+/// "Sound is off for every device" (SoundKey) or what a key the Mac did has to say (KeyRowMac) over the picture, its symbol before it, `top` from the picture's top and in its
 /// middle; on the Duo half folded like a book, on the leading page, as the link's line. It takes no touch.
-private struct SoundOffLine: View {
+private struct NoticeLine: View {
+    let symbol: String
+    let text: String
     let top: CGFloat
     @Environment(\.duoEnvironment) private var duoEnvironment
 
@@ -2979,17 +2983,19 @@ private struct SoundOffLine: View {
         GeometryReader { geo in
             let page = DuoPosture.leadingPage(DuoPosture.read(geo, duoEnvironment).info(in: geo.size))
             HStack(spacing: 10) {
-                Image(systemName: SoundKey.symbol(.off)).font(.system(size: 16, weight: .medium)).accessibilityHidden(true)
-                Text(SoundKey.Copy.offForAll).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                Image(systemName: symbol).font(.system(size: 16, weight: .medium)).accessibilityHidden(true)
+                Text(text).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(Palette.text)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(Capsule(style: .continuous).fill(Palette.bar))
-            .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            // As round as a capsule at one line and at two, and no rounder at the four a Mac's longest sentence takes.
+            .background(RoundedRectangle(cornerRadius: 28, style: .continuous).fill(Palette.bar))
+            .overlay(RoundedRectangle(cornerRadius: 28, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
             .accessibilityElement(children: .combine)
+            .frame(maxWidth: 520)
             .padding(.horizontal, 16)
             .padding(.top, top)
             .frame(width: page ?? geo.size.width)
