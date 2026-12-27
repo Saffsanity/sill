@@ -159,7 +159,9 @@ public enum StreamMessageKind: UInt8 {
     //   62        Connection Test (`connectionTest`, a case above since branch connection-test)
     //   63        the apps' dates (`appDates`, a case below)
     //   65        what a device takes of the stream now (`deviceTakes`, a case below)
-    //   66–249    free
+    //   66        pull request #666 (post-quantum's `identityProof`)
+    //   67        the keys the Mac does itself (`macKey`, a case below)
+    //   68–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
     // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
@@ -220,6 +222,12 @@ public enum StreamMessageKind: UInt8 {
                              // finger on the picture as a finger (`touches`), for the touchscreen the Mac makes. `on` only to a
                              // host whose window list says `nativeTouch`, a stroke of `touches` only while it says 2. A person at
                              // the device, as kind 8 is; moves no pointer
+    // The keys of a device's key row that the Mac does itself (MacKeys.swift; docs/steps/2026-12-27-key-row-mac-keys.md), 67:
+    // the lowest number free after pull request #666's 66. Older readers map it to `.unknown` and skip it.
+    case macKey = 67         // both ways: device → host JSON MacKeyAsk — one named key pressed, or looked at (`look`), only
+                             // one that the Mac's window list names (`macKeys`); host → that device JSON MacKeyAnswer, one for
+                             // each ask, and a toggle it asked about that changed since. Only from a paired device; refused
+                             // while the Mac is locked. A press is a person at the device, a look is not (DisplayWake)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 
