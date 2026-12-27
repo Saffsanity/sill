@@ -8,7 +8,7 @@ is a pretty good start"), for 0.8. It asks for the app's own preferences; it pai
 ## Decided (Noah, 2026-12-26)
 
 - New people start in Direct Touch ("Direct touch should be selected by default"), with a Recommended badge and his sentence;
-  Native Touch has an Experimental badge.
+  Native Touch has an Experimental badge. Recommended is green, Experimental amber, in one form, as beside Touch Mode in Settings (2026-12-27).
 - The Desktop page is the fifth of eight: "Which desktop for this iPhone?", "A Virtual Desktop" first and selected ("should be the default
   option and on the top selected"), then "Just Your Mac’s Screens". The Virtual Desktop then "should show first": Sill does that today with a
   device's own Start on the Virtual Desktop, which is off by default, so Continue turns it on for this device; nobody else's changes.

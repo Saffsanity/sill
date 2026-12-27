@@ -22,6 +22,7 @@ RULES = [
     ("iOS asks after the page has gone", S, "            SetupMemory.shared.startSearch()\n            Task", "            Task"),
     ("the camera's page on every iPhone", S, "var offersAroundCamera: Bool { hinge != .unknown }", "var offersAroundCamera: Bool { true }"),
     ("Settings asks another question", H, "    @ViewBuilder private var cameraCorner: some View {\n        if duoEnvironment.hinge != .unknown {", "    @ViewBuilder private var cameraCorner: some View {\n        if duoEnvironment.hinge == .closed {"),
+    ("Recommended filled blue again", S, "Capsule().fill(recommended ? Color(hex: 0x50DC82, opacity: 0.15)", "Capsule().fill(recommended ? Palette.accent"),
     ("the icon's page where iOS cannot change it", S, "icon: AppIconPicker.offered", "icon: true"),
     ("Touch Mode in another place", S, "forKey: TouchMode.defaultsKey)\n        case .keyboard", "forKey: \"Sill.touch\")\n        case .keyboard"),
     ("the Mac not told of the keyboard's switch", S, "            client.updateTextFocusAsk()     // run again", "            // run again"),

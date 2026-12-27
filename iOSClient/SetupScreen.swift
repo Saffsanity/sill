@@ -516,21 +516,20 @@ struct SetupScreen: View {
         .frame(width: 24, height: 24)
     }
 
+    /// Both in one form, as beside Touch Mode in Settings: Recommended green, Experimental amber (Noah, 2026-12-27).
     private func badgeFace(_ badge: SetupCopy.Badge) -> some View {
         let recommended = badge == .recommended
-        let amber = Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)
+        let ink = recommended ? Color(hex: look.light ? 0x1A6638 : 0x84DDA3) : Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)
         return Text(badge.rawValue)
             .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(recommended ? SetupLook.onTint : amber)
+            .foregroundStyle(ink)
             .padding(.horizontal, 8)
             .frame(minHeight: 20)
             .background {
-                if recommended { Capsule().fill(Palette.accent) } else {
-                    Capsule().fill(Color(hex: 0xFFB450, opacity: 0.15))
-                    Capsule().strokeBorder(amber.opacity(0.62), lineWidth: 1)
-                }
+                Capsule().fill(recommended ? Color(hex: 0x50DC82, opacity: 0.15) : Color(hex: 0xFFB450, opacity: 0.15))
+                Capsule().strokeBorder(ink.opacity(0.62), lineWidth: 1)
             }
     }
 
