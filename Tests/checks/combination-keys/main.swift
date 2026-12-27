@@ -115,6 +115,9 @@ eq(pressed(by("4", [shift, cmd]), "Turkish-QWERTY-PC"), "⇧⌘21", "and the scr
 eq(said(K.press("é", modifiers: cmd.rawValue, layout: layouts["French"]!)), "⌘19", "a character of the layout's own, from a later device")
 eq(said(K.press("ж", modifiers: cmd.rawValue, layout: layouts["US"]!)), "none", "one no key has")
 eq(said(K.press("z", modifiers: cmd.rawValue | 1 << 16 | 1 << 40, layout: layouts["US"]!)), "⌘6", "Caps Lock and what no Mac knows are left out")
+eq(K.press("z", modifiers: cmd.rawValue | 1 << 16 | 1 << 40, layout: layouts["US"]!), .key(usage: 0x1D, modifiers: cmd.rawValue), "not a bit of them")
+eq(pressed(by("w", ctrl), "DVORAK-QWERTYCMD"), "⌃43", "⌃W on Dvorak – QWERTY ⌘ is Dvorak's: only ⌘ moves the keys")
+eq(said(K.press("a", modifiers: ctrl.rawValue, layout: K.Layout(command: ["a": 5]))), "⌃5", "⌃ on a layout that has its Latin letters only with ⌘")
 eq(said(K.press("z", modifiers: cmd.rawValue, layout: K.Layout())), "⌘6", "a layout that cannot be read: the US place")
 
 // MARK: macOS's own two, by the shortcut set on this Mac
@@ -123,6 +126,7 @@ let asShipped = [27: HotKey(enabled: true, keyCode: 50, modifiers: 0x10_0000), 7
 eq(pressed(by("`", cmd), "French", hotKeys: asShipped), "macOS ⌘50", "the next window, by its place")
 eq(pressed(by("d", [ctrl, cmd]), "Dvorak", hotKeys: asShipped), "macOS ⌃⌘2", "Look Up, by its place")
 eq(pressed(by("`", cmd), "US", hotKeys: [27: HotKey(enabled: true, keyCode: 122, modifiers: 0x80_0000 | 0x4_0000 | 0x100)]), "macOS ⌃fn122", "one the person set otherwise")
+eq(K.press("`", modifiers: cmd.rawValue, layout: layouts["US"]!, hotKeys: [27: HotKey(enabled: true, keyCode: 122, modifiers: 0x4_0000 | 0x100)]), .macOS(keyCode: 122, flags: 0x4_0000), "without the bits the window server keeps for itself")
 eq(pressed(by("`", cmd), "US", hotKeys: [27: HotKey(enabled: false, keyCode: 122, modifiers: 0)]), "⌘50", "one that is off is a combination like any other")
 eq(pressed(by("`", cmd), "US", hotKeys: [27: HotKey(enabled: true, keyCode: 65535, modifiers: 0)]), "⌘50", "and so is one with no key")
 eq(pressed(by("d", cmd), "Dvorak", hotKeys: asShipped), "⌘4", "⌘D is no Look Up")

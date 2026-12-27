@@ -60,7 +60,7 @@ package enum CombinationKeys {
         if let found = find(character, command: modifiers & KeyStrokes.command != 0, in: layout), let usage = usages[found.virtualKey] {
             let digit = character.isASCII && character.isNumber
             let all = modifiers | (found.shift && !digit ? KeyStrokes.shift : 0) | (found.option ? KeyStrokes.option : 0)
-            if digit || all & ~KeyStrokes.control != KeyStrokes.shift | KeyStrokes.command || !screenshots.contains(found.virtualKey) {
+            if all & ~KeyStrokes.control != KeyStrokes.shift | KeyStrokes.command || !screenshots.contains(found.virtualKey) {
                 return .key(usage: usage, modifiers: all)
             }
         }
