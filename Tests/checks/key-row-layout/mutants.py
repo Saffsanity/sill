@@ -67,7 +67,7 @@ M = [
     ("the hint plays on", L, "static let times = 2", "static let times = 20"),
     ("the hint on the arrows", L, ".filter { $0.entry.count == 1 }", ".filter { $0.entry.count >= 1 }"),
     ("half a key said as none", C, '(whole > 0 ? "\\(whole)" : "") + "½"', '"\\(whole)"'),
-    ("several said as one", C, "names.count > 1 ? \"\\(list(names)) aren’t", "names.count > 9 ? \"\\(list(names)) aren’t"),
+    ("several said as one", C, "static func hidden(_ names: [String]) -> String {\n        names.count > 1", "static func hidden(_ names: [String]) -> String {\n        names.count > 9"),
 ]
 P, O, E, H = "iOSClient/PortraitStreamScreen.swift", "iOSClient/KeyRowOwn.swift", "iOSClient/KeyRowEditor.swift", "iOSClient/HostSettingsPanel.swift"
 R = [

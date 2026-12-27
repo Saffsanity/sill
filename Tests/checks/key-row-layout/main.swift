@@ -348,6 +348,10 @@ eq(row.step(.list, 2, by: -1, hidden: noMic.hides), 0, "R7 and Move Left")
 eq([row.step(.list, 0, by: -1), row.step(.list, 2, by: 1)], [nil, nil], "R7 not past an end")
 eq([row.step(.pins, 0, by: 1), row.step(.pins, 1, by: -1)], [2, 0], "R7 the pinned ones on the right")
 eq([row.pinning(on: .left).step(.pins, 0, by: 1), row.pinning(on: .left).step(.pins, 0, by: -1)], [nil, 2], "R7 on the left they run the other way")
+let paged = L(list: [Entry(id: 1, key: "esc"), Entry(id: 2, key: Entry.pageBreak), Entry(id: 3, key: "tab")])
+check("R7 the end of a page is never pinned", paged.moving(.list, 1, to: .pins, at: 0, limit: 6) == nil && paged.adding(Entry(id: 0, key: Entry.pageBreak), to: .pins, at: 0, limit: 6) == nil)
+eq(paged.with(["esc", "snd"], on: true).list.map(\.key), ["esc", Entry.pageBreak, "tab", "snd"], "R7 a switch puts in what the row lacks, and nothing twice")
+eq(paged.with(["esc"], on: true), paged, "R7 and nothing at all where it has them")
 // A pinned key that is not here takes no room of the limit, and is not lost when it comes back.
 let three = L(pins: ["mic", "undo", "redo"].enumerated().map { Entry(id: $0.offset + 1, key: $0.element) })
 check("R7 a hidden pin takes no room", three.adding(Entry(id: 0, key: "copy"), to: .pins, at: 0, limit: 3, hidden: noMic.hides) != nil
