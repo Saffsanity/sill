@@ -28,13 +28,13 @@ struct DuoBody: Equatable {
     var seams: [CGRect] = []
 
     /// How wide the frame's metal is.
-    static let metal: CGFloat = 6
+    static let metal: CGFloat = 5
 
     /// Closed: the cover, 466 by 678 upright, a quarter turn to the left for each side the hinge goes on.
     static func closed(hinge: Side) -> DuoBody {
         let screen = CGSize(width: 466, height: 678), shell = CGRect(x: -14, y: -14, width: 492, height: 706)
         let body = DuoBody(screen: screen, glass: Corners(topLeft: 8, topRight: 59, bottomRight: 59, bottomLeft: 8),
-                           front: Corners(topLeft: 15, topRight: 67, bottomRight: 67, bottomLeft: 15),
+                           front: Corners(topLeft: 15, topRight: 68, bottomRight: 68, bottomLeft: 15),
                            shell: Corners(topLeft: 2, topRight: 73, bottomRight: 73, bottomLeft: 2),
                            frontRect: shell.insetBy(dx: metal, dy: metal), shellRect: shell,
                            spine: CGRect(x: -25, y: -9, width: 11, height: 696),
@@ -47,7 +47,7 @@ struct DuoBody: Equatable {
     static func open(sideways: Bool) -> DuoBody {
         func all(_ r: CGFloat) -> Corners { Corners(topLeft: r, topRight: r, bottomRight: r, bottomLeft: r) }
         let screen = CGSize(width: 669, height: 951), shell = CGRect(origin: .zero, size: screen).insetBy(dx: -16, dy: -16)
-        let body = DuoBody(screen: screen, glass: all(55), front: all(63), shell: all(69), frontRect: shell.insetBy(dx: metal, dy: metal), shellRect: shell,
+        let body = DuoBody(screen: screen, glass: all(55), front: all(64), shell: all(69), frontRect: shell.insetBy(dx: metal, dy: metal), shellRect: shell,
                            spine: nil, buttons: [CGRect(x: -19, y: 97, width: 6, height: 63), CGRect(x: -19, y: 171, width: 6, height: 63), CGRect(x: 179, y: -19, width: 107, height: 6)],
                            seams: [CGRect(x: -16, y: 474, width: 16, height: 3), CGRect(x: 669, y: 474, width: 16, height: 3)])
         return sideways ? body.turnedLeft.turnedLeft.turnedLeft : body
@@ -77,7 +77,7 @@ struct DuoBody: Equatable {
             case .spine: return 0x3A3E48
             case .button: return 0x5A5F6B
             case .shell: return 0x2A2E37
-            case .front: return 0x07080B
+            case .front: return 0x000000
             case .seam: return 0x7A7F8B
             }
         }
