@@ -96,6 +96,8 @@ struct KeyRowEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+                .frame(maxWidth: flat ? pageWidth + lead + trail : .infinity)
+                .frame(maxWidth: .infinity)
             GeometryReader { geo in parts(geo.size, headerHeight: geo.frame(in: .named(Self.space)).minY) }
         }
         .coordinateSpace(name: Self.space)
@@ -117,6 +119,10 @@ struct KeyRowEditor: View {
     }
 
     private static let space = "keyRowEditor"
+    /// Nothing folded across it: one page, no wider than the card of keys or Settings' column, in the middle of a wider screen
+    /// (an iPad on its side), and everything on it from one leading edge.
+    private var flat: Bool { fold.horizontalBand == nil && fold.verticalBand == nil }
+    private var pageWidth: CGFloat { max(rowWidth(slot) + 28, SettingsPane.maxColumn + 2 * SettingsPane.margin) }
 
     private func showHint() async {
         hint = .rest
@@ -192,9 +198,14 @@ struct KeyRowEditor: View {
                 scroll(size.width - first - band.width) { morePart }
             }
         } else {
+            let page = min(size.width, pageWidth + lead + trail)
             scroll(size.width) {
-                rowPart(size.width)
-                morePart
+                VStack(alignment: .leading, spacing: 0) {
+                    rowPart(page)
+                    morePart
+                }
+                .frame(width: page)
+                .frame(maxWidth: .infinity)
             }
         }
     }
@@ -210,13 +221,13 @@ struct KeyRowEditor: View {
     }
 
     /// Words and controls keep to Settings' column; the card of keys takes the page.
-    private func column<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    private func column<Content: View>(_ most: CGFloat = SettingsPane.maxColumn, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) { content() }
-            .frame(maxWidth: SettingsPane.maxColumn, alignment: .leading)
+            .frame(maxWidth: most, alignment: .leading)
             .padding(.horizontal, SettingsPane.margin)
             .padding(.leading, lead)
             .padding(.trailing, trail)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func heading(_ text: String) -> some View {
@@ -264,7 +275,8 @@ struct KeyRowEditor: View {
         card(layout, rowWidth: rowWidth, width: width, here: here)
             .zIndex(1)      // the hint's options hang over what is under the card
         column {
-            let gone = layout.all.filter(here.hides).compactMap { KeyRowKeys.byID[$0.key] }
+            // Of a row of one's own alone: in Sill's Own they have always come and gone by themselves.
+            let gone = store.layouts[slot] == nil ? [] : layout.all.filter(here.hides).compactMap { KeyRowKeys.byID[$0.key] }
             if !gone.isEmpty { note(KeyRowCopy.hidden(gone.map(\.name))).padding(.top, 10) }
             let blank = layout.all.filter { entry in KeyRowKeys.byID[entry.key].map { !here.hides(entry) && $0.waitsForSetUp(entry.own) } ?? false }
             if !blank.isEmpty { note(KeyRowCopy.setUpFirst(blank.map { title($0) })).padding(.top, 10) }
@@ -611,7 +623,7 @@ struct KeyRowEditor: View {
             .padding(.horizontal, SettingsPane.margin)
             .padding(.leading, lead)
         }
-        column {
+        column(.infinity) {
             if offered.isEmpty { note(KeyRowCopy.allUsed).padding(.top, 14) }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: typeSize.isAccessibilitySize ? 104 : 74), spacing: 6, alignment: .top)], spacing: 12) {
                 ForEach(offered) { key in moreKey(key, layout, here) }

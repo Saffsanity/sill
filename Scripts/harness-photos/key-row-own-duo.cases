@@ -34,3 +34,4 @@ page-laptop           -SillLayout 669x951 -SillHinge half --pose=laptop -SillSet
 page-keyboard         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage keyboard -SillSound on --wait=5
 menus-inner           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSound on --wait=5
 hint-inner            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on -SillKeyRowEditor own -SillKeyRowHint 3 --wait=5
+editor-front-of-inner -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,front --wait=5

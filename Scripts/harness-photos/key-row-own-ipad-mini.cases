@@ -13,3 +13,4 @@ editor                -SillLayout device -SillSettings 1 -SillSettingsScroll key
 page                  -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
 editor-rtl            -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code -AppleLanguages (ar) -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --wait=5
 editor-large          -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,menu -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL --wait=5
+editor-side           -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code --wait=5
