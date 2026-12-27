@@ -27,6 +27,7 @@ MUTANTS = [
     ("the other list never fills", W, "(first + second.filter { app in !first.contains { $0.id == app.id } })", "(first)"),
     ("no end to the apps", W, ".prefix(count))", ".prefix(max(count, 9)))"),
     ("an app's name not kept", W, 'return "app:\\(id):\\(name)"', 'return "app:\\(id):"'),
+    ("a widget set to Sill still opens it", W, "QuickOpen.isSill(parts[1]) ? .desktop : .app(", "false ? .desktop : .app("),
     ("a colon ends a name", W, 'split(separator: ":", maxSplits: 2', 'split(separator: ":", maxSplits: 3'),
     ("any app ID", W, ', QuickOpen.isAppID(parts[1]) else', " else"),
     ("a word that is not an app's", W, 'parts[0] == "app", ', ""),

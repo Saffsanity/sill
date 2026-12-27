@@ -145,7 +145,11 @@ extension StreamClient {
 
     /// The Mac answered a ping sent at `sent` (uptime), four times a second: a quick launch on a session from before it goes on.
     func quickOpenHeard(sent: Double) {
-        guard let pending = quickOpening, !pending.answers else { return }
+        guard let pending = quickOpening else { return }
+        guard !pending.answers else {
+            if QuickOpenPolicy.waitsForStep(pending) { quickOpenList() }
+            return
+        }
         quickOpening = QuickOpenPolicy.heard(pending, sent: sent)
         if quickOpening?.answers == true { quickOpenList() }
     }
@@ -163,7 +167,8 @@ extension StreamClient {
         let list = QuickOpenPolicy.List(
             showing: showing,
             windows: quickWindows,
-            stops: hostDesktopDisplays, stop: hostDesktopDisplay, virtual: hostDesktopVirtual, returns: hostDesktopReturns, locked: macLocked)
+            stops: hostDesktopDisplays, stop: hostDesktopDisplay, virtual: hostDesktopVirtual, returns: hostDesktopReturns, locked: macLocked,
+            byName: (hostDesktopByName ?? 0) >= DesktopDisplays.byNameGeneration)
         let last = quickMemory()?[pending.macID]?.recent.first
         let (action, next) = QuickOpenPolicy.decide(pending, list: list, last: last, now: ProcessInfo.processInfo.systemUptime)
         quickOpening = next
@@ -180,12 +185,14 @@ extension StreamClient {
         case .pick(let id): pick(window: id)
         case .open(let app): if bringsToDesktop { bringToDesktop(app: app) } else { launch(bundleID: app) }
         case .step: tapDesktop()
+        case .stepAgain: stepDesktopAgain()
+        case .virtualDesktop: showVirtualDesktop()
         }
         return true
     }
 
     /// Whether the connection about to be made asks its Mac to start on the Virtual Desktop (Hello.desktopStart), whatever
-    /// this device's own switch says.
+    /// this device's own switch says and whatever stop the Mac showed last.
     var quickOpenStartsOnVirtual: Bool { quickOpening?.dialled == true && quickOpening?.target == .virtualDesktop }
 
     // MARK: - What it remembers, and the shelf

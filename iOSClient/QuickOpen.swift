@@ -44,7 +44,7 @@ enum QuickOpen {
         parts.scheme = "sill"
         parts.host = host
         var items = [URLQueryItem(name: "mac", value: request.macID)]
-        switch request.target {
+        switch opening(request.target) {
         case .desktop: items.append(URLQueryItem(name: "show", value: "desktop"))
         case .virtualDesktop: items.append(URLQueryItem(name: "show", value: "virtual"))
         case .lastWindow: items.append(URLQueryItem(name: "show", value: "last"))
@@ -80,7 +80,7 @@ enum QuickOpen {
         case "last": target = .lastWindow
         case "app":
             guard let id = values.removeValue(forKey: "app"), isAppID(id) else { return nil }
-            target = .app(id)
+            target = opening(.app(id))
         default: return nil
         }
         return values.isEmpty ? Request(macID: mac, target: target) : nil
@@ -110,6 +110,18 @@ enum QuickOpen {
     static func isAppID(_ text: String) -> Bool {
         (1...155).contains(text.utf8.count)
             && text.utf8.allSatisfy(Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.".utf8).contains)
+    }
+
+    /// Sill for Mac's own bundle ID (StreamProtocol's SillItself, which the extension does not have). It is no app to open from a
+    /// device: Sill is what sends the picture, and its windows are left out of it. On 2026-12-27 a tap on it in a widget had Sill
+    /// for Mac move a window of its own and crash.
+    static let sillItself = "me.saffer.sill.mac"
+    static func isSill(_ app: String) -> Bool { app.lowercased() == sillItself }
+
+    /// What is asked for in place of `target`: Sill itself, which a widget from before may still hold, is its Mac's Desktop.
+    static func opening(_ target: Target) -> Target {
+        if case .app(let id) = target, isSill(id) { return .desktop }
+        return target
     }
 
     // MARK: - The shelf
@@ -153,10 +165,10 @@ enum QuickOpen {
         return Shelf(pass: pass, macs: out, last: last.flatMap { id in out.contains { $0.id == id } ? id : nil })
     }
 
-    /// One of a Mac's lists of apps: each once, at most `appCap`.
+    /// One of a Mac's lists of apps: each once, at most `appCap`, never Sill itself.
     private static func held(_ apps: [App]) -> [App] {
         var ids = Set<String>(), out: [App] = []
-        for app in apps where out.count < appCap && isAppID(app.id) && ids.insert(app.id).inserted {
+        for app in apps where out.count < appCap && isAppID(app.id) && !isSill(app.id) && ids.insert(app.id).inserted {
             out.append(App(id: app.id, name: line(app.name) ?? app.id, icon: app.icon.flatMap { isIcon($0) ? $0 : nil }))
         }
         return out

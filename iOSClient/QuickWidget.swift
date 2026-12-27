@@ -40,7 +40,8 @@ enum QuickWidget {
             default:
                 let parts = id.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
                 guard parts.count == 3, parts[0] == "app", QuickOpen.isAppID(parts[1]) else { return nil }
-                self = .app(id: parts[1], name: QuickOpen.line(parts[2]) ?? parts[1])
+                // One set to Sill itself, which was offered until 2026-12-27: the Mac's Desktop.
+                self = QuickOpen.isSill(parts[1]) ? .desktop : .app(id: parts[1], name: QuickOpen.line(parts[2]) ?? parts[1])
             }
         }
 
