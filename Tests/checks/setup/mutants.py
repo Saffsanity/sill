@@ -50,6 +50,9 @@ RULES = [
     ("a style drawn anew for the setup", "CameraCornerView.swift", "                percentText(percent)\n", ""),
     ("the setup's battery its own ring", "SetupCameraPicture.swift", "            CameraCornerPicture(style: style, place: shown.place, battery: battery, moves: moves)\n", "            Circle().stroke(Color(hex: 0x30D158, opacity: 1), lineWidth: 4)\n"),
     ("the tiles an illustration", S, "CameraCornerPreview(style: style, battery: SetupHarness.battery)", "Circle().stroke(.white)"),
+    ("the pictures' Duo another than the camera page's", "SetupPicture.swift", "for part in face.body {", "for part in [DuoBody.Part]() {"),
+    ("the camera page's Duo its own", "SetupCameraPicture.swift", "ForEach(Array(duo.parts.enumerated())", "ForEach(Array([DuoBody.Part]().enumerated())"),
+    ("the picture past the Duo's round corners", "SetupPicture.swift", "cut(all, to: mine(duo.glassPath), shows)\n            }", "shows()\n            }"),
     ("an iPhone in every hand", S, "case .find: return .find(device)", "case .find: return .find(.island)"),
     ("an iPad always upright", S, "pad: pad, padSideways: padSideways(size))", "pad: pad)"),
     ("the buttons scroll with the words", S, "            foot(l)\n        }\n    }\n\n    /// The words as large", "        }\n    }\n\n    /// The words as large"),
@@ -68,7 +71,7 @@ RULES = [
     ("what it is told of the home bar unused", S, "bottom: max(e.bottom, bottomInset), trailing", "bottom: e.bottom, trailing"),
     ("it ends on the stream", W, "        showSetup(false)\n        openSettings(at: .tour)", "        showSetup(false)"),
 ]
-P, C, L, D = "iOSClient/SetupPolicy.swift", "iOSClient/SetupCopy.swift", "iOSClient/SetupLayout.swift", "iOSClient/SetupDevice.swift"
+P, C, L, D, B = "iOSClient/SetupPolicy.swift", "iOSClient/SetupCopy.swift", "iOSClient/SetupLayout.swift", "iOSClient/SetupDevice.swift", "iOSClient/DuoBody.swift"
 CODE = [
     # Who sees it.
     ("everybody is new", P, "keys.contains { $0.hasPrefix(prefix) } ?", "false ?"),
@@ -208,13 +211,27 @@ CODE = [
     ("the device over the Mac", D, "wide > 1.2 ? 176 :", "wide > 1.2 ? 230 :"),
     ("off Welcome's edge", D, "x: 352 - (s.width", "x: 380 - (s.width"),
     ("every desktop as wide as a Mac's", D, "return a > 1.4 ? CGSize(width: 112, height: 112 / a) :", "return a > 1.4 ? CGSize(width: 112, height: 63) :"),
-    ("the laptop's trackpad where a flat one is", D, "device.face.bent ? Face.bend(pad.midX, pad.midY) : CGPoint", "false ? Face.bend(pad.midX, pad.midY) : CGPoint"),
+    ("the laptop's trackpad where a flat one is", D, "let at = device.face.seen(CGPoint(x: pad.midX, y: pad.midY))", "let at = CGPoint(x: pad.midX, y: pad.midY)"),
+    # The iPhone Duo's own shape.
+    ("the closed Duo's corners all round", B, "shell: Corners(topLeft: 2, topRight: 73, bottomRight: 73, bottomLeft: 2)", "shell: Corners(topLeft: 73, topRight: 73, bottomRight: 73, bottomLeft: 73)"),
+    ("its screen's corners all round", B, "glass: Corners(topLeft: 8, topRight: 59, bottomRight: 59, bottomLeft: 8)", "glass: Corners(topLeft: 59, topRight: 59, bottomRight: 59, bottomLeft: 59)"),
+    ("round where the hinge is", B, "shell: Corners(topLeft: 2, topRight: 73, bottomRight: 73, bottomLeft: 2)", "shell: Corners(topLeft: 73, topRight: 2, bottomRight: 2, bottomLeft: 73)"),
+    ("no spine", B, "spine: CGRect(x: -25, y: -9, width: 11, height: 696)", "spine: nil"),
+    ("the corners not turned with it", B, "shell: turn(shell),", "shell: shell,"),
+    ("the camera not turned with it", B, "lens: lens.map { turn($0) }", "lens: lens"),
+    ("the open Duo's corners square", B, "shell: all(69)", "shell: all(4)"),
+    ("on its side the hinge at the top", D, "height: 466), duo: .closed(hinge: .bottom)", "height: 466), duo: .closed(hinge: .top)"),
+    ("its other side drawn as the first", D, "safe.trailing > safe.leading ? .coverSideHingeUp : .coverSide", "false ? .coverSideHingeUp : .coverSide"),
+    ("the book drawn flat", D, "case .book: return .book", "case .book: return .open"),
+    ("the book's halves turned away", D, "1 / (1 - abs(x - fold) * sin(leafTurn) / leafFrom)", "1 / (1 + abs(x - fold) * sin(leafTurn) / leafFrom)"),
+    ("an iPad with the Duo's body", D, "CGSize(width: 744, height: 1133), corner: 30", "CGSize(width: 744, height: 1133), duo: .open(sideways: false), corner: 30"),
+    ("an iPhone with rounder corners", D, "CGSize(width: 402, height: 874), corner: 62", "CGSize(width: 402, height: 874), corner: 73"),
     # Around the camera.
     ("a large iPad's picture cut at its sides", L, "{ 60 + pictureOver }", "{ 60 }"),
     ("upright the style ends at iOS's pill", D, "freeTo: device == .cover ? face.picture.maxY : nil", "freeTo: nil"),
     ("on its side past the bar", D, "bottom: device == .coverSide ? face.picture.minY : nil", "bottom: nil"),
     ("one way alone", D, "let sideways = shown(.coverSide,", "let sideways = shown(.cover,"),
-    ("the camera behind the phone in front", D, "shown(.cover, CGPoint(x: 143, y: 6))", "shown(.cover, CGPoint(x: 60, y: 60))"),
+    ("the camera behind the phone in front", D, "shown(.cover, CGPoint(x: 149, y: 7))", "shown(.cover, CGPoint(x: 60, y: 100))"),
     ("the closer view no larger", D, "closerScale: 1, from: .zero", "closerScale: 0.4, from: .zero"),
     ("the mark beside its place", D, "y: sideways.at.y + from.y * sideways.scale,", "y: sideways.at.y + from.y * sideways.scale - 20,"),
 ]

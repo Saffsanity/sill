@@ -7,8 +7,9 @@ import CoreGraphics
 enum SetupDevice: Hashable, CaseIterable {
     /// An iPhone upright and on its side: with a Dynamic Island, with a notch, with a Home button.
     case island, notch, home, islandSide, notchSide, homeSide
-    /// The iPhone Duo closed, upright and on its side; open like a book or flat, upright, and as a laptop.
-    case cover, coverSide, open, openUpright, laptop
+    /// The iPhone Duo closed, upright, on its side with the hinge down, and on its other side; open flat, half open like a book, open
+    /// upright, and as a laptop.
+    case cover, coverSide, coverSideHingeUp, open, book, openUpright, laptop
     case pad, padSide
 
     /// The device a screen of `size` with `safe` kept by iOS is. `pose`: the Duo's (`.unknown`: no Duo). `padSideways`: which way
@@ -16,8 +17,10 @@ enum SetupDevice: Hashable, CaseIterable {
     static func of(size: CGSize, safe: SetupLayout.Safe, pose: DuoPosture.Pose, pad isPad: Bool, padSideways: Bool) -> SetupDevice {
         switch pose {
         case .closedUpright: return .cover
-        case .closedSide: return .coverSide
-        case .book, .flatLandscape: return .open
+        // The hinge is on the camera's far side: the column iOS keeps at the right, the camera is at the bottom right and the hinge on top.
+        case .closedSide: return safe.trailing > safe.leading ? .coverSideHingeUp : .coverSide
+        case .flatLandscape: return .open
+        case .book: return .book
         case .flatPortrait: return .openUpright
         case .laptop: return .laptop
         case .unknown: break
@@ -35,7 +38,7 @@ enum SetupDevice: Hashable, CaseIterable {
     // MARK: What it looks like
 
     /// The hardware in or beside its screen.
-    enum Cut { case none, island, notch, home, lensAndPill, lens, fold }
+    enum Cut { case none, island, notch, home, lensAndPill, lens }
 
     /// A row of Sill's buttons: `y` and `height`, and each button's x and width.
     struct Row: Equatable { var y: CGFloat, height: CGFloat, cells: [Span] }
@@ -44,8 +47,10 @@ enum SetupDevice: Hashable, CaseIterable {
     /// Its screen in its own points, and what shows on it.
     struct Face: Equatable {
         var screen: CGSize
+        /// The iPhone Duo's own body, whose corners are not alike; nil: an iPhone's or an iPad's, by the next two.
+        var duo: DuoBody? = nil
         /// The screen's corner, and the frame round it.
-        var corner: CGFloat
+        var corner: CGFloat = 0
         var border: CGFloat = 11
         /// What a Home button adds at two ends: above and below, or at the sides.
         var chin: CGFloat = 0
@@ -60,9 +65,11 @@ enum SetupDevice: Hashable, CaseIterable {
         var trackpad: CGRect? = nil
         /// Folded as a laptop: the upper half stands, the lower one lies towards you (`bend`).
         var bent = false
+        /// Half open like a book: each half turned to you round the fold (`leaf`).
+        var leaves = false
 
         static func == (a: Face, b: Face) -> Bool {
-            a.screen == b.screen && a.picture == b.picture && a.rows == b.rows && a.trackpad == b.trackpad && a.cut == b.cut && a.desktop == b.desktop
+            a.screen == b.screen && a.duo == b.duo && a.bent == b.bent && a.leaves == b.leaves && a.picture == b.picture && a.rows == b.rows && a.trackpad == b.trackpad && a.cut == b.cut && a.desktop == b.desktop
         }
 
         /// The fold's height on a bent one, how deep the lower half shows, and how much wider it is at the front.
@@ -73,11 +80,41 @@ enum SetupDevice: Hashable, CaseIterable {
             return CGPoint(x: 334.5 + (x - 334.5) * (1 + spread * t), y: fold + depth * t)
         }
 
-        /// All of it, frame and chins counted in.
-        var outer: CGSize {
-            CGSize(width: (bent ? screen.width * (1 + Self.spread) : screen.width) + 2 * (border + sideChin),
-                   height: (bent ? Self.fold + Self.depth : screen.height) + 2 * (border + chin))
+        /// How far each half of a book is turned to you, and from how far away it is seen.
+        static let leafTurn: CGFloat = 32 * .pi / 180, leafFrom: CGFloat = 2520
+        /// Where a point of a half is seen: narrower, and larger the further it is from the fold.
+        static func leaf(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            let near = 1 / (1 - abs(x - fold) * sin(leafTurn) / leafFrom)
+            return CGPoint(x: fold + (x - fold) * cos(leafTurn) * near, y: 334.5 + (y - 334.5) * near)
         }
+        /// Where a point of the screen or the frame is seen, folded as it is.
+        func seen(_ p: CGPoint) -> CGPoint {
+            leaves ? Self.leaf(p.x, p.y) : bent && p.y > Self.fold ? Self.bend(p.x, p.y) : p
+        }
+
+        /// The Duo's body as it is seen, from the back, each part cut at the fold of a half open one: a part of each half.
+        var body: [DuoBody.Part] {
+            guard let duo else { return [] }
+            return duo.parts.flatMap { part in halves(part.path).map { DuoBody.Part(kind: part.kind, path: $0) } }
+        }
+        /// Its screen as it is seen, a path for each half.
+        var glass: [CGPath] { duo.map { halves($0.glassPath) } ?? [] }
+        private func halves(_ path: CGPath) -> [CGPath] {
+            guard bent || leaves else { return [path] }
+            let far: CGFloat = 2000, sides = bent ? [CGRect(x: -far, y: -far, width: 2 * far, height: far + Self.fold), CGRect(x: -far, y: Self.fold, width: 2 * far, height: far)]
+                                                  : [CGRect(x: -far, y: -far, width: far + Self.fold, height: 2 * far), CGRect(x: Self.fold, y: -far, width: far, height: 2 * far)]
+            return sides.map { path.intersection(CGPath(rect: $0, transform: nil)) }.filter { !$0.isEmpty }.map { $0.bent(seen) }
+        }
+
+        /// All of it as it is seen, frame, spine and chins counted in, in the screen's own points.
+        var whole: CGRect {
+            guard let duo else { return CGRect(origin: .zero, size: screen).insetBy(dx: -border - sideChin, dy: -border - chin) }
+            let r = duo.whole
+            guard bent || leaves else { return r }
+            let corners = [r.minX, r.maxX].flatMap { x in [r.minY, r.maxY].map { seen(CGPoint(x: x, y: $0)) } }, xs = corners.map(\.x), ys = corners.map(\.y)
+            return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+        }
+        var outer: CGSize { whole.size }
     }
 
     private static func even(_ n: Int, _ a: CGFloat, _ b: CGFloat, _ gap: CGFloat) -> [Span] {
@@ -110,19 +147,23 @@ enum SetupDevice: Hashable, CaseIterable {
                         picture: CGRect(x: 40, y: 92, width: 587, height: 275),
                         rows: [Row(y: 12, height: 62, cells: Self.bar(20, 58, windows: [90, 180], 82, [330, 398, 466, 534, 602]))], desktop: (0, 6))
         case .cover:
-            return Face(screen: CGSize(width: 466, height: 678), corner: 52, cut: .lensAndPill, picture: CGRect(x: 8, y: 8, width: 365, height: 228),
+            return Face(screen: CGSize(width: 466, height: 678), duo: .closed(hinge: .left), cut: .lensAndPill, picture: CGRect(x: 8, y: 8, width: 365, height: 228),
                         rows: [Row(y: 260, height: 50, cells: Self.even(5, 14, 456, 8)),
                                Row(y: 332, height: 50, cells: Self.spans([(14, 82), (106, 82), (198, 82), (290, 70), (371, 81)])),
                                Row(y: 399, height: 44, cells: Self.even(8, 14, 456, 8))],
                         desktop: (0, 3), trackpad: CGRect(x: 14, y: 454, width: 438, height: 208))
         case .coverSide:
-            return Face(screen: CGSize(width: 678, height: 466), corner: 52, cut: .lens, sideways: true, picture: CGRect(x: 1, y: 78, width: 676, height: 387),
+            return Face(screen: CGSize(width: 678, height: 466), duo: .closed(hinge: .bottom), cut: .lens, sideways: true, picture: CGRect(x: 1, y: 78, width: 676, height: 387),
                         rows: [Row(y: 10, height: 58, cells: Self.bar(98, 64, windows: [182], 92, [296, 372, 448, 524, 600]))], desktop: (0, 5))
-        case .open:
-            return Face(screen: CGSize(width: 951, height: 669), corner: 46, cut: .fold, picture: CGRect(x: 9, y: 94, width: 933, height: 566),
-                        rows: [Row(y: 10, height: 66, cells: Self.bar(22, 66, windows: [109, 226, 343], 104, [551, 629, 707, 785, 863]))], desktop: (0, 7))
+        case .coverSideHingeUp:
+            // The camera beside the picture, which stops at its column, as the controls do.
+            return Face(screen: CGSize(width: 678, height: 466), duo: .closed(hinge: .top), cut: .lens, sideways: true, picture: CGRect(x: 8, y: 78, width: 578, height: 380),
+                        rows: [Row(y: 10, height: 58, cells: Self.bar(14, 64, windows: [98], 92, [212, 288, 364, 440, 516]))], desktop: (0, 5))
+        case .open, .book:
+            return Face(screen: CGSize(width: 951, height: 669), duo: .open(sideways: true), picture: CGRect(x: 9, y: 94, width: 933, height: 566),
+                        rows: [Row(y: 10, height: 66, cells: Self.bar(22, 66, windows: [109, 226, 343], 104, [551, 629, 707, 785, 863]))], desktop: (0, 7), leaves: self == .book)
         case .openUpright, .laptop:
-            return Face(screen: CGSize(width: 669, height: 951), corner: 46, picture: CGRect(x: 9, y: 9, width: 651, height: 437),
+            return Face(screen: CGSize(width: 669, height: 951), duo: .open(sideways: false), picture: CGRect(x: 9, y: 9, width: 651, height: 437),
                         rows: [Row(y: 519, height: 57, cells: Self.bar(14, 63, windows: [98, 202, 306], 92, [410, 487, 564].map { $0 + 28 })),
                                Row(y: 597, height: 47, cells: Self.even(11, 14, 655, 9))],
                         desktop: (0, 5), trackpad: CGRect(x: 14, y: 655, width: 641, height: 273), bent: self == .laptop)
@@ -162,24 +203,28 @@ enum SetupDevice: Hashable, CaseIterable {
             self.device = device
             scale = k
             bounds = CGRect(x: x - outer.width * k / 2, y: y - outer.height * k / 2, width: outer.width * k, height: outer.height * k)
-            origin = CGPoint(x: x - face.screen.width * k / 2, y: bounds.minY + (face.border + face.chin) * k)
+            origin = CGPoint(x: bounds.minX - face.whole.minX * k, y: bounds.minY - face.whole.minY * k)
         }
 
         /// A place on its screen, in the picture.
         func place(_ r: CGRect) -> CGRect {
             CGRect(x: origin.x + r.minX * scale, y: origin.y + r.minY * scale, width: r.width * scale, height: r.height * scale)
         }
-        var picture: CGRect { place(device.face.picture) }
+        /// The Mac's picture on it as it is seen, on a book's two halves.
+        var picture: CGRect {
+            let face = device.face, r = face.picture, a = face.seen(r.origin), b = face.seen(CGPoint(x: r.maxX, y: r.maxY))
+            return place(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y))
+        }
         /// The middle of its trackpad; nil without one.
         var trackpad: CGPoint? {
             guard let pad = device.face.trackpad else { return nil }
-            let at = device.face.bent ? Face.bend(pad.midX, pad.midY) : CGPoint(x: pad.midX, y: pad.midY)
+            let at = device.face.seen(CGPoint(x: pad.midX, y: pad.midY))
             return CGPoint(x: origin.x + at.x * scale, y: origin.y + at.y * scale)
         }
         /// The middle of its screen (the upper half's, folded as a laptop).
         var middle: CGPoint {
             let face = device.face
-            return CGPoint(x: bounds.midX, y: origin.y + (face.bent ? Face.fold / 2 : face.screen.height / 2) * scale)
+            return CGPoint(x: origin.x + face.screen.width / 2 * scale, y: origin.y + (face.bent ? Face.fold / 2 : face.screen.height / 2) * scale)
         }
     }
 
@@ -226,6 +271,11 @@ struct SetupCamera: Equatable {
         var scale: CGFloat
         var place: CameraCorner.Placement
         var size: CGSize { device.face.screen }
+        /// All of it on the grid, frame and spine counted in.
+        var whole: CGRect {
+            let r = device.face.whole
+            return CGRect(x: at.x + r.minX * scale, y: at.y + r.minY * scale, width: r.width * scale, height: r.height * scale)
+        }
     }
 
     static let grid = CGSize(width: 360, height: 354)
@@ -248,16 +298,16 @@ struct SetupCamera: Equatable {
             let face = device.face
             return CameraCorner.placement(closed: true, occlusions: DuoPosture.standInOcclusions(face.screen, boxBottom: nil), screen: face.screen,
                                           bottom: device == .coverSide ? face.picture.minY : nil, freeTo: device == .cover ? face.picture.maxY : nil)
-                .map { Shown(device: device, at: at, scale: 0.455, place: $0) }
+                .map { Shown(device: device, at: at, scale: 0.44, place: $0) }
         }
-        guard let upright = shown(.cover, CGPoint(x: 143, y: 6)), let sideways = shown(.coverSide, CGPoint(x: 4, y: 138)) else { return nil }
+        guard let upright = shown(.cover, CGPoint(x: 149, y: 7)), let sideways = shown(.coverSide, CGPoint(x: 7, y: 137.5)) else { return nil }
         return SetupCamera(upright: upright, sideways: sideways, closer: CGRect(x: 2, y: 6, width: 128, height: 116), closerScale: 1, from: .zero)
     }()
 
     /// The picture for `device`: the Duo's closed cover in any pose of it. Nil: this page is not shown there.
     static func of(_ device: SetupDevice) -> SetupCamera? {
         switch device {
-        case .cover, .coverSide, .open, .openUpright, .laptop: return duo
+        case .cover, .coverSide, .coverSideHingeUp, .open, .book, .openUpright, .laptop: return duo
         case .island, .notch, .home, .islandSide, .notchSide, .homeSide, .pad, .padSide: return nil
         }
     }

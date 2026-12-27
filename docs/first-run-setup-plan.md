@@ -97,6 +97,13 @@ of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, s
 - **The device in the pictures is the one in the hand** (`SetupDevice`): an iPhone with its island, notch or Home button, the Duo in its pose,
   an iPad; upright or on its side. A turn or a fold while a page shows draws it anew. An island is told from a notch by what iOS keeps
   at that edge (59 points and more against 50 and less), never by a list of models.
+- **The Duo is drawn as itself** (`DuoBody`; Noah, 2026-12-27: "The duo has one edge that's squared and one edge that's rounded … as similar
+  to the duo as possible, including the front screen."): one body for every picture, from measures and never from a picture of it. Closed, in
+  points of the cover (466 by 678): its screen's corners 8 at the hinge and 59 where it opens, a frame 14 wide (12 at the opening side), the
+  frame's corners 2 and 73, the hinge's spine 11 wide along the square side, the camera where iOS reports it. Open (669 by 951): the screen's
+  corners 55, a frame 16 wide with corners of 69, the hinge's line at its two edges. The numbers are the iPhone Duo's of Xcode 27.1's
+  Simulator. On its side the hinge is at the bottom, as Hinge Down When Sideways has it; held the other way, at the top. Half open like a
+  book both halves turn to you; as a laptop the lower half lies towards you.
 - **The camera's page shows both ways** (`SetupCamera`): the device upright and, before it, on its side, on screens of their real size
   scaled as a whole, the style where `CameraCorner.placement` puts it. On its side it is small, so its place is shown closer as well.
   The tiles are Settings' own (`CameraCornerPreview`). Nothing of a style is drawn by the setup itself (`Tests/checks/setup/rules.py`).
