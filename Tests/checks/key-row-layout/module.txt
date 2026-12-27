@@ -1,0 +1,10 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift.
+Sources/StreamProtocol/*.swift
+iOSClient/KeyRowLayout.swift
+iOSClient/KeyRowKeys.swift
+iOSClient/KeyChords.swift
+iOSClient/RowTyping.swift
+iOSClient/FunctionKeys.swift
+iOSClient/PhoneKeyRow.swift
+iOSClient/TextComposition.swift
+iOSClient/KeyRowStore.swift
