@@ -215,6 +215,11 @@ eq(press("snip"), [], "R4 a snippet not set up types nothing")
 eq(press("snip", own: .init(name: "Thanks", text: "Thank you so much!")), [.text("Thank you so much!")], "R4 a snippet")
 eq(press("combo"), [], "R4 a combination not set up presses nothing")
 eq(press("combo", own: .init(name: "", modifiers: ctrl.union(cmd).rawValue, usage: 0x0E)), KeyChord.press(0x0E, with: [ctrl, cmd]), "R4 a combination")
+let combo = KeyRowKeys.byID["combo"]!, snippet = KeyRowKeys.byID["snip"]!
+eq([combo.waitsForSetUp(nil), combo.waitsForSetUp(.init(name: "", usage: 4)), snippet.waitsForSetUp(.init(name: "a", text: "")), snippet.waitsForSetUp(.init(name: "", text: "a")), KeyRowKeys.byID["undo"]!.waitsForSetUp(nil)],
+   [true, false, true, false, false], "R4 a key not set up yet waits")
+eq([combo.nameLeftEmpty(modifiers: [cmd, shift], usage: 0x0E, text: ""), snippet.nameLeftEmpty(modifiers: [], usage: nil, text: "Congratulations to all"), snippet.nameLeftEmpty(modifiers: [], usage: nil, text: " ")],
+   ["⇧⌘K", "Congratul", ""], "R4 a name left empty")
 eq(KeyRowKeys.byID["hist"]!.act, .chords(0x2C, cmd, then: 0x21, cmd), "R4 Clipboard History, in two steps")
 eq([KeyRowKeys.byID["hidden"]!.act, KeyRowKeys.byID["drop"]!.act], [.finder(0x37, [shift, cmd]), .finder(0x15, [shift, cmd])], "R4 Finder's two")
 eq([KeyRowKeys.byID["snap"]!.act == .savePicture, KeyRowKeys.byID["snap"]!.need == .nothing], [true, true], "R4 Save to Photos is this device's alone")
@@ -375,6 +380,7 @@ eq([C.spoken("cmd", .wide, pinned: true), C.spoken("esc", .regular, pinned: fals
 eq(C.added("Undo", page: 2, does: "Takes back the last thing you did."), "Undo is on page 2. Takes back the last thing you did.", "R9")
 eq([C.join(2), C.page(3), C.edited("Code"), C.removed("esc")], ["Join with Page 2", "Page 3", "Your own version of Code. Tap it to start over.", "esc is back in More Keys."], "R9")
 check("R9 the laptop's sentence on the inner screen alone", C.duoNote(inner: true).contains("laptop") && !C.duoNote(inner: false).contains("laptop"))
+eq([C.setUpFirst(["Key Combo"]), C.setUpFirst(["Key Combo", "Snippet"])], ["Key Combo isn’t set up yet. Tap it, then Set Up.", "Key Combo and Snippet aren’t set up yet. Tap one, then Set Up."], "R9")
 eq(L.Width.allCases.map(C.width), ["Regular", "Wide", "Extra Wide"], "R9")
 
 // MARK: R10 the hint

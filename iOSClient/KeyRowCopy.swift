@@ -115,9 +115,14 @@ enum KeyRowCopy {
     static let whatItTypes = "What It Types", snippetExample = "Thank you so much!"
     static let nameOnKey = "Name on the Key"
     static let done = "Done", cancel = "Cancel"
-    static let mostName = 9, mostText = 500
+
+    /// Under the card, of keys a preset brought that say nothing yet.
+    static func setUpFirst(_ names: [String]) -> String {
+        names.count > 1 ? "\(list(names)) aren’t set up yet. Tap one, then Set Up." : "\(list(names)) isn’t set up yet. Tap it, then Set Up."
+    }
 
     // On the row.
+    static let waitsForSetUp = "Set it up in Settings, under Bar and Keys."
     static let spotlightWaits = "Spotlight shows while you’re on the Desktop."
     /// The word on Save to Photos for a moment after a tap, and VoiceOver's.
     static let saving = "Saving", saved = "Saved", notSaved = "Not Saved", noAccess = "No Access"

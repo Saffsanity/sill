@@ -61,6 +61,9 @@ extension KeyRow {
             default:
                 cap(open: false, label: entry.own == nil ? one.spoken : one.title(entry.own), largeContent: one.title(entry.own),
                     action: { pressOwn(one, entry.own) }) { KeyRowFace(key: one, own: entry.own) }
+                    .opacity(one.waitsForSetUp(entry.own) ? TextScaleControl.unavailableOpacity : 1)
+                    .disabled(one.waitsForSetUp(entry.own))
+                    .accessibilityHint(one.waitsForSetUp(entry.own) ? KeyRowCopy.waitsForSetUp : "")
             }
         }
     }

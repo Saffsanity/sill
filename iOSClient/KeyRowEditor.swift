@@ -45,7 +45,8 @@ struct KeyRowEditor: View {
     @AppStorage(KeyRowHint.tappedKey) private var tapped = false
     @State private var hint = KeyRowHint.Step.rest
 
-    struct SetUp: Identifiable { let id: Int; let key: KeyRowKey; let own: KeyRowLayout.Own? }
+    /// `new`: where a key goes that is not in the row yet, once it is set up; taken back, nothing is added.
+    struct SetUp: Identifiable { let id: Int; let key: KeyRowKey; let own: KeyRowLayout.Own?; var new: (to: KeyRowLayout.Source, at: Int)? }
     struct Caret: Equatable { let zone: Int; let at: CGRect }
 
     /// What is held, and where the keys of each zone are: the drop's to read, drawn from nowhere.
@@ -102,7 +103,10 @@ struct KeyRowEditor: View {
         .overlay(alignment: .bottom) { toastView }
         .accessibilityElement(children: .contain)
         .sheet(item: $settingUp) { one in
-            KeyRowSetUp(key: one.key, own: one.own) { own in store.set(layout.settingUp(one.id, own), for: slot) }
+            KeyRowSetUp(key: one.key, own: one.own) { own in
+                guard let new = one.new else { return store.set(layout.settingUp(one.id, own), for: slot) }
+                put(one.key, own, new.to, new.at, layout)
+            }
         }
         .onAppear { titleFocus = true }
         // Started again at each opening, over as the editor closes or a key is tapped.
@@ -262,6 +266,8 @@ struct KeyRowEditor: View {
         column {
             let gone = layout.all.filter(here.hides).compactMap { KeyRowKeys.byID[$0.key] }
             if !gone.isEmpty { note(KeyRowCopy.hidden(gone.map(\.name))).padding(.top, 10) }
+            let blank = layout.all.filter { entry in KeyRowKeys.byID[entry.key].map { !here.hides(entry) && $0.waitsForSetUp(entry.own) } ?? false }
+            if !blank.isEmpty { note(KeyRowCopy.setUpFirst(blank.map { title($0) })).padding(.top, 10) }
             HStack(spacing: 10) {
                 chip(KeyRowCopy.undo, on: false) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.22)) { store.undo() } }
                     .disabled(store.past.isEmpty)
@@ -565,10 +571,18 @@ struct KeyRowEditor: View {
             if from.source == to, at == from.index || at == from.index + 1 { return }
             change(layout.moving(from.source, from.index, to: to, at: at, limit: limit, hidden: hidden))
         } else if let id = drag.new, let key = KeyRowKeys.byID[id] {
-            let new = layout.adding(.init(id: 0, key: id), to: to, at: at, limit: limit, hidden: hidden)
-            change(new)
-            if key.own, let entry = new?.entries(to)[min(at, (new?.entries(to).count ?? 1) - 1)] { setUp(entry) }
+            if key.own { settingUp = SetUp(id: 0, key: key, own: nil, new: (to, at)) } else { put(key, nil, to, at, layout) }
         }
+    }
+
+    /// A key from More Keys into the row.
+    private func put(_ key: KeyRowKey, _ own: KeyRowLayout.Own?, _ to: KeyRowLayout.Source, _ at: Int, _ layout: KeyRowLayout) {
+        let hidden = here(slot).hides
+        guard let new = layout.adding(.init(id: 0, key: key.id, own: own), to: to, at: at, limit: limit, hidden: hidden) else { return refuse() }
+        let entry = new.entries(to)[min(max(0, at), new.entries(to).count - 1)]
+        change(new)
+        guard to == .list, let page = new.fit(width: rowWidth(slot), hidden: hidden).page(of: entry.id) else { return }
+        say(KeyRowCopy.added(key.title(own), page: page + 1, does: key.does))
     }
 
     private func refuse() {
@@ -618,7 +632,7 @@ struct KeyRowEditor: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private func moreKey(_ key: KeyRowKey, _ layout: KeyRowLayout, _ here: KeyRowKey.Here) -> some View {
-        Button { add(key, layout, here) } label: {
+        Button { add(key, layout) } label: {
             VStack(spacing: 5) {
                 EditorKeyFace(entry: .init(id: 0, key: key.id), width: .regular, gap: 0, small: true)
                     .overlay(alignment: .topLeading) {
@@ -643,15 +657,11 @@ struct KeyRowEditor: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(KeyRowCopy.addsIt(key.spoken, key.does))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { add(key, layout, here) }
+        .accessibilityAction { add(key, layout) }
     }
 
-    private func add(_ key: KeyRowKey, _ layout: KeyRowLayout, _ here: KeyRowKey.Here) {
-        guard let new = layout.adding(.init(id: 0, key: key.id), to: .list, at: layout.list.count, limit: limit), let entry = new.list.last else { return }
-        change(new)
-        let page = new.fit(width: rowWidth(slot), hidden: here.hides).page(of: entry.id) ?? 0
-        say(KeyRowCopy.added(key.name, page: page + 1, does: key.does))
-        if key.own { setUp(entry) }
+    private func add(_ key: KeyRowKey, _ layout: KeyRowLayout) {
+        if key.own { settingUp = SetUp(id: 0, key: key, own: nil, new: (.list, layout.list.count)) } else { put(key, nil, .list, layout.list.count, layout) }
     }
 
     // MARK: Small parts
@@ -936,12 +946,12 @@ private struct KeyRowSetUp: View {
                 } else {
                     Section(KeyRowCopy.whatItTypes) {
                         TextField(KeyRowCopy.snippetExample, text: $text)
-                            .onChange(of: text) { _, now in if now.count > KeyRowCopy.mostText { text = String(now.prefix(KeyRowCopy.mostText)) } }
+                            .onChange(of: text) { _, now in if now.count > KeyRowKeys.mostText { text = String(now.prefix(KeyRowKeys.mostText)) } }
                     }
                 }
                 Section(KeyRowCopy.nameOnKey) {
-                    TextField(key.word(nil) ?? key.name, text: $name)
-                        .onChange(of: name) { _, now in if now.count > KeyRowCopy.mostName { name = String(now.prefix(KeyRowCopy.mostName)) } }
+                    TextField(ready ? key.nameLeftEmpty(modifiers: modifiers, usage: usage, text: text) : key.word(nil) ?? key.name, text: $name)
+                        .onChange(of: name) { _, now in if now.count > KeyRowKeys.mostName { name = String(now.prefix(KeyRowKeys.mostName)) } }
                 }
             }
             .navigationTitle(key.name)
@@ -950,7 +960,8 @@ private struct KeyRowSetUp: View {
                 ToolbarItem(placement: .cancellationAction) { Button(KeyRowCopy.cancel) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(KeyRowCopy.done) {
-                        var own = KeyRowLayout.Own(name: name.trimmingCharacters(in: .whitespaces))
+                        let named = name.trimmingCharacters(in: .whitespaces)
+                        var own = KeyRowLayout.Own(name: named.isEmpty ? key.nameLeftEmpty(modifiers: modifiers, usage: usage, text: text) : named)
                         if key.act == .combo { own.modifiers = modifiers.rawValue; own.usage = usage } else { own.text = text }
                         save(own)
                         dismiss()

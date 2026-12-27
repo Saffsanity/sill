@@ -50,6 +50,7 @@ M = [
     ("Function Keys forgotten", K, "if switches.functionKeys { keys += KeyRowKeys.functionKeys }", ""),
     ("Arrow Keys always on", K, "if !here.halves && !switches.arrowKeys", "if here.halves && !switches.arrowKeys"),
     ("Switch App leaves cmd down", K, "return KeyChord.modifiersUp(.command)", "return []"),
+    ("a key not set up looks ready", K, "case .combo: return own?.usage == nil", "case .combo: return false"),
     ("a hold and a tap", K, "if held { return ended(at: time) }", ""),
     ("? without Shift", K, ".map { ($0, .shift) }", ".map { ($0, []) }"),
     ("the modifiers out of order", K, '[(KeyModifiers.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘")]', '[(KeyModifiers.command, "⌘"), (.option, "⌥"), (.shift, "⇧"), (.control, "⌃")]'),

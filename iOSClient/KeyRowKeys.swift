@@ -90,6 +90,19 @@ struct KeyRowKey: Equatable, Identifiable {
     var own: Bool { act == .combo || act == .snippet || Self.setUpOnMac.contains(id) }
     private static let setUpOnMac: Set<String> = ["scut", "open"]
 
+    /// A key a person sets up and has not yet, as a preset brings it: grey on the row, where a tap would do nothing.
+    func waitsForSetUp(_ own: KeyRowLayout.Own?) -> Bool {
+        switch act {
+        case .combo: return own?.usage == nil
+        case .snippet: return own?.text?.isEmpty ?? true
+        default: return false
+        }
+    }
+    /// The word on a key whose name a person left empty: the combination itself, or how the text begins.
+    func nameLeftEmpty(modifiers: KeyModifiers, usage: UInt16?, text: String) -> String {
+        if act == .combo, let usage { return KeyRowKeys.words(modifiers, usage) }
+        return text.split(whereSeparator: \.isWhitespace).first.map { String($0.prefix(KeyRowKeys.mostName)) } ?? ""
+    }
     /// The word on a key a person set up, else its own.
     func word(_ own: KeyRowLayout.Own?) -> String? {
         if let name = own?.name, !name.isEmpty { return name }
@@ -266,6 +279,8 @@ enum KeyRowKeys {
     /// How long Spotlight has to open before the clipboard's combination, and Finder to come forward before its own.
     static let secondStep = 0.4, finderStep = 0.8
     static let finder = "com.apple.finder"
+    /// The longest name on a key, and the longest snippet.
+    static let mostName = 9, mostText = 500
 
     // MARK: A combination a person sets up
 
