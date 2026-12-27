@@ -46,6 +46,10 @@ MUTANTS = [
     ("a rate of 0 divides", "let frame = 1 / Double(max(1, rate))", "let frame = 1 / Double(rate)"),
     ("a display that reports 0 Hz taken at its word", "guard let hz, hz > 0, hz < 1000 else { return nil }", "guard let hz, hz >= 0, hz < 1000 else { return nil }"),
     ("nonsense taken for a refresh rate", "guard let hz, hz > 0, hz < 1000 else { return nil }", "guard let hz, hz > 0 else { return nil }"),
+    ("an uneven capture runs on as the display changes", "        return (every(rate: rate, displayHz: to, sills: true) ?? 1) > 1\n", "        return false\n"),
+    ("one already at its rate started again", "        return (every(rate: rate, displayHz: to, sills: true) ?? 1) > 1\n", "        return every(rate: rate, displayHz: to, sills: true) != nil\n"),
+    ("an even one started again", "guard let from = usable(from), every(rate: rate, displayHz: from, sills: true) == nil else { return false }", "guard usable(from) != nil else { return false }"),
+    ("one whose display was not known started again", "guard let from = usable(from), every(rate: rate, displayHz: from, sills: true) == nil else { return false }", "guard every(rate: rate, displayHz: from, sills: true) == nil else { return false }"),
     ("the line in tenths of a tenth", "* 10_000).rounded() / 10", "* 1_000).rounded() / 10"),
     ("the line without its display", '" of a \\(Int(hz.rounded())) Hz display"', '""'),
 ]

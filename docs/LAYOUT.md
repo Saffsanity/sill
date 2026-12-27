@@ -661,7 +661,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   another mode after a change of Sill's display; pure, `Tests/checks/display-facts`), `HeadlessDesktopPolicy` (VirtualDisplay.swift,
   PR #200 finished: Sill's own display for a Mac with no working screen, `Watch`; TEST ONLY
   SILL_TEST_HEADLESS; `HeadlessDisplayKind`, a display's kind by role; `VirtualDesktopSize`, its
-  size, the device's, and its rate, the fastest connected device's screen's own whatever a device asks and the Frame Rate limit says (`fastest`, `rate`, `evenRate`, 2026-12-23; `ViewportScreen.hz`) (rule A, 2026-11-24: the space its picture has, its panel; an iPhone's pixel for
+  size, the device's, and its rate, the fastest connected device's screen's own whatever a device asks and the Frame Rate limit says (`fastest`, `rate`, `evenRate`, 2026-12-23; `ViewportScreen.hz`), or with a limit that does not divide it (90) the stream's own, by the device it is shown for (Noah, 2026-12-27), made at the most those can ask (`makeRate`; `headlessRate`, a Mac with no screen's) (rule A, 2026-11-24: the space its picture has, its panel; an iPhone's pixel for
   pixel since 2026-11-25, `phone`, `device(space:screen:refused:)`: the space counted in its pixels, made as a 2x
   desktop of that many, grown evenly to the least macOS keeps at 2x where a layout is smaller, 540 points a side and
   800 on the longer, `phoneShort`, `phoneLong`, as Noah's probes P3 and P4 measured it on 2026-11-26; the size that
@@ -671,12 +671,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   This device: every iPhone's and iPad's space both ways), `InPlace` (a
   follow's steps: applySettings: with the size alone, the switch for a turn, each read back with a
   bounded wait, a fall back to the size it had at 2x, else its removal), following the rate (Noah, 2026-12-20:
-  `rateWanted`, the rate it should have; `ScreensLeft`, a faster device's screen counts as long as the display waits after it left; `rateStep`, a lower rate in place, a higher one by making it again, since apps on it
+  `rateWanted`, the rate it should have; `ScreensLeft`, a faster device's screen counts as long as the display waits after it left; `rateStep`, a rate up to the one it was made at in place, a higher one by making it again, since apps on it
   keep drawing at the old one, shown or not, later while locked or busy; `RateInPlace`, applySettings: with its size alone at the new rate, read
-  back, else removed and made again at it; `rateLine`) and, TEST ONLY, `TestDisplay`
+  back, and what the apps open on it are told asked of a display link of Sill's own (`appsRate`, `evenOn`; AppsRateListener.swift, 2026-12-27), else removed
+  and made again at it; `rateLine`) and, TEST ONLY, `TestDisplay`
   (the display as the probes P2b, P2c, P3 and P4 measured one: kept at 2x from 540 by 800 points, `keeps`, `madeAt`,
   `oneXFirst`; its rate, `applyRate`, `readHz`) and SILL_TEST_VD_STEPS' knobs (`short-1x`: the line at 744 points, a
-  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO; `made-30`: a Mac with no screen's comes up at 30 Hz; `main`, `main-kept`,
+  Mac where macOS draws it elsewhere; `rate-refused`: a rate's change answered NO; `apps-keep`: its apps stay at the rate it was made at; `made-30`: a Mac with no screen's comes up at 30 Hz; `main`, `main-kept`,
   `main-follow`: it is the main display, MainDisplay); `DisplayMakeGuard`, #380's
   guard, TEST ONLY SILL_TEST_MAKE_GUARD;
   `Tests/checks/virtual-display-api` and `virtual-desktop`; `Scripts/headless-check/live.py`),
@@ -1587,10 +1588,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   alone, a Mac that can't. `Scripts/hdr-screen.swift` is for a person at a Mac with an HDR screen: what macOS says of it and
   where a capture of it puts white.
   `Scripts/desktop-check/rate.py OUT` (TEST ONLY; the Virtual Desktop's own rate, Noah, 2026-12-20 and 2026-12-22) runs it
-  on five test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
+  on eight test hosts (under a minute each): made at 120 Hz for a device that does not say its screen and never touched by a
   device's rate or the Frame Rate limit; at 60 for one that says 60, made again as a 120 Hz one joins, 60 again once it left;
   the Desktop alone restarted; an external screen's 100 Hz, 75 in place, back to 120 by making it again;
-  the Frame Rate at 90 for a 120 Hz screen, 90 in place and 120 again for 60; and a said
+  the Frame Rate at 90 for a 120 Hz screen, 90 in place and 120 again for 60; made at 90: Low Power Mode and a 60 Hz iPad beside the iPhone, 60 and 90 in
+  place, and made again where its apps would not follow (`apps-keep`); and a said
   display that refuses a rate (`rate-refused`) removed and made again at it; it imports live.py's host and client.
   `Scripts/desktop-check/even.py OUT` (TEST ONLY; EvenCap, 2026-12-23) runs it on one test host whose pattern moves on every
   refresh of a 120 Hz stop (SILL_TEST_PATTERN_HZ): the limit at 120, 60, 30 and 60, the frames taken in each second and the

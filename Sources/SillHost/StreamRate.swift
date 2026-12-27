@@ -78,6 +78,14 @@ enum StreamRate {
         return abs(steps - whole) <= 0.005 * whole ? Int(whole) : nil
     }
 
+    /// Whether a capture of Sill's own display, started while it refreshed at `from`, has to start again now that it is at `to`: the stream's rate
+    /// did not divide the old one (60 on 90 Hz), so it was asked for its rate alone, and on the new one it can take every second refresh (120), evenly,
+    /// which only `EvenCap` does. Where the new one is the stream's own rate (90 on 120 Hz, now 90) every refresh is due as it is, and it runs on.
+    static func startsAgain(rate: Int, from: Double?, to: Double?) -> Bool {
+        guard let from = usable(from), every(rate: rate, displayHz: from, sills: true) == nil else { return false }
+        return (every(rate: rate, displayHz: to, sills: true) ?? 1) > 1
+    }
+
     /// The capture line's words: "asked every 4.2 ms of a 120 Hz display", with the refreshes taken where they are not all:
     /// ", one refresh in 2 taken (every 16.7 ms)", or on a faster display that it is asked for the stream's rate alone; or with
     /// no display known "asked every 6.8 ms".

@@ -178,6 +178,14 @@ do {
     let got = delivered(interval: R.captureInterval(rate: 90, displayHz: 120, sills: true), displayHz: 90, late: R.late)
     check(got > 90 * 0.998 && got < 90 * 1.002 && R.every(rate: 90, displayHz: 90, sills: true) == 1, "asked for 90 on 120 Hz, the display at 90 since: \(String(format: "%.1f", got))")
 }
+check([(90, 120.0, 90.0), (60, 90, 60), (60, 120, 60), (60, 120, 90), (120, 90, 120), (60, 60, 120)].allSatisfy { !R.startsAgain(rate: $0.0, from: $0.1, to: $0.2) }
+      && !R.startsAgain(rate: 60, from: nil, to: 120) && !R.startsAgain(rate: 60, from: 90, to: nil), "a stream already at its rate runs on as the display comes to it, or was even before")
+check(R.startsAgain(rate: 60, from: 90, to: 120) && R.startsAgain(rate: 30, from: 100, to: 90), "one that was uneven starts again where the display's refreshes can be counted now: 60, from 90 Hz to 120")
+do {
+    // Low Power Mode at 90: the stream starts at 60 while the display is at 90 still, which is at 60 a moment later: every refresh, with no second start.
+    let got = delivered(interval: R.captureInterval(rate: 60, displayHz: 90, sills: true), displayHz: 60, late: R.late)
+    check(got > 60 * 0.998 && got < 60 * 1.002, "asked for 60 on 90 Hz, the display at 60 since: \(String(format: "%.1f", got))")
+}
 all("never over the rate asked by more than a twentieth or so (a rate just under the display's takes every refresh) where it does not divide the display's, nor over what the display shows, for any rate and display") {
     for rate in stride(from: 24, through: 120, by: 6) { for hz in [30.0, 50, 59.94, 60, 75, 100, 120, 144] {
         for known in [true, false] {

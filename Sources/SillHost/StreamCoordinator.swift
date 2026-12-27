@@ -386,6 +386,8 @@ package final class StreamCoordinator {
         /// with (VirtualDesktopSize.rateStep), never the rate it came up at, so a display macOS keeps at another is not asked
         /// again and again.
         var askedHz: Int
+        /// The rate it came up at when it was made: apps on it may keep it for good (VirtualDesktopSize.rateStep).
+        let madeHz: Int
         /// The most it can take in place (VirtualDesktopSize.backing; the display's own, VirtualDisplay.backing).
         var backing: VirtualDesktopSize.Backing
         /// The device it is for (plan §5's matched device: the one it was made for, or that stepped onto it since; once
@@ -396,6 +398,9 @@ package final class StreamCoordinator {
         /// Whether it showed the last look: a device that shows it again has its space looked at again (`.shown`).
         var shown = true
     }
+    /// This run, a change of the Virtual Desktop's rate in place did not work out: macOS refused it, or an app open on it stayed at the rate the
+    /// display was made at (VirtualDesktopSize.rateStep's `keeps`). Never tried again where it matters, so nothing goes round and round.
+    private var ratesStay = false
     /// A follow in place under way (`followVirtualDesktopInPlace`): the Desktop's display follower waits for its end, which
     /// restarts the Desktop once, at the size it ends at (probe P2c: a turn is two reconfigurations, 1x then 2x).
     private var virtualDesktopResizing = false
@@ -2319,12 +2324,12 @@ package final class StreamCoordinator {
                 guard await headlessDisplaySettled() else { return }
             }
             // The device's size (Noah, 2026-11-18): the device that asked for the Desktop, else the one whose viewport
-            // came last, else #200's 1920×1080; at the rate of the fastest screen connected (VirtualDesktopSize.rate). Decided here, once: never
+            // came last, else #200's 1920×1080; at the rate of the fastest screen connected (VirtualDesktopSize.headlessRate). Decided here, once: never
             // resized while it is the Mac's only display (phase 2b follows a device's turn, in place and unlocked).
             let matched = VirtualDesktopSize.matched(asker: desktopAsker, newest: newestViewport, sent: Set(viewports.keys))
             let vp = matched.flatMap { viewports[$0] }
             let asked = VirtualDesktopSize.device(space: vp.map(Self.space)) ?? VirtualDesktopSize.fallback
-            let hz = VirtualDesktopSize.rate(screens: deviceScreens, asked: devicesAsk, limit: maxFPS)
+            let hz = VirtualDesktopSize.headlessRate(screens: deviceScreens, asked: devicesAsk, limit: maxFPS)
             let device = vp == nil ? nil : matched.map { deviceName(id: $0) }
             // The guard's marker from just before the private calls until Sill has lived with the display, or it failed (#380;
             // SillDisplays: `make`'s throw, `waitUntilUp`, a test host's `say`).
@@ -2438,15 +2443,15 @@ package final class StreamCoordinator {
     /// Drives one change of the rate in place (`followVirtualDesktopRateInPlace`, `raiseHeadlessRate`): applySettings: with
     /// the size it has alone, read back every 20 ms, to its end; nil when the display went meanwhile. `selects`: half a
     /// second in and still at the old rate, macOS is asked for the new mode by name too (public CoreGraphics), as #561 does
-    /// for a display that cannot be made again. `display` nil: a test host's said one. The main actor.
-    private func driveRate(_ machine: inout VirtualDesktopSize.RateInPlace, on display: VirtualDisplay?, selects: Bool) async -> VirtualDesktopSize.RateInPlace.Action? {
-        func read() -> (size: VirtualDesktopSize.Size?, hz: Int?) {
+    /// for a display that cannot be made again. `display` nil: a test host's said one. `apps`: what an app open on it is told. The main actor.
+    private func driveRate(_ machine: inout VirtualDesktopSize.RateInPlace, on display: VirtualDisplay?, selects: Bool, apps: AppsRateListener? = nil) async -> VirtualDesktopSize.RateInPlace.Action? {
+        func read() -> (size: VirtualDesktopSize.Size?, hz: Int?, apps: Double?) {
             if let d = display {
                 let r = d.reading
-                return (r.map { VirtualDesktopSize.Size(widthPt: $0.widthPt, heightPt: $0.heightPt, scale: $0.scale) }, r?.hz)
+                return (r.map { VirtualDesktopSize.Size(widthPt: $0.widthPt, heightPt: $0.heightPt, scale: $0.scale) }, r?.hz, apps?.hz)
             }
             let now = CFAbsoluteTimeGetCurrent()
-            return (testVirtualDisplay?.read(at: now), testVirtualDisplay?.readHz(at: now))
+            return (testVirtualDisplay?.read(at: now), testVirtualDisplay?.readHz(at: now), testVirtualDisplay?.appsHz(at: now))
         }
         var action = machine.first
         var select = selects ? CFAbsoluteTimeGetCurrent() + 0.5 : .infinity
@@ -2460,7 +2465,7 @@ package final class StreamCoordinator {
                     answered = testVirtualDisplay?.applyRate(s, hz: rate, at: CFAbsoluteTimeGetCurrent()) ?? false
                 }
                 let r = read()
-                action = machine.applied(answered, reading: r.size, hz: r.hz, at: CFAbsoluteTimeGetCurrent())
+                action = machine.applied(answered, reading: r.size, hz: r.hz, apps: r.apps, at: CFAbsoluteTimeGetCurrent())
             case .wait:
                 try? await Task.sleep(for: .milliseconds(20))
                 if let d = display, CFAbsoluteTimeGetCurrent() >= select {
@@ -2468,7 +2473,7 @@ package final class StreamCoordinator {
                     select = .infinity
                 }
                 let r = read()
-                action = machine.saw(r.size, hz: r.hz, at: CFAbsoluteTimeGetCurrent())
+                action = machine.saw(r.size, hz: r.hz, apps: r.apps, at: CFAbsoluteTimeGetCurrent())
             case .done, .remake:
                 return action
             }
@@ -7219,9 +7224,10 @@ package final class StreamCoordinator {
     /// virtualDesktopHz; Sill.app's Settings › Displays, the CLI's --virtual-desktop=…): This device's (the space its picture
     /// has, at Retina, VirtualDesktopSize.device, for viewport `vp`; #200's 1920×1080 with none), the main display's mode
     /// (VirtualDesktopSize.main), or a fixed size; the rate the chosen one, else the fastest
-    /// connected device's screen's (VirtualDesktopSize.rate).
+    /// connected device's screen's (VirtualDesktopSize.makeRate).
     private func virtualDesktopWanted(target t: HostConfig, viewport vp: Viewport?) -> (size: VirtualDesktopSize.Size, hz: Int) {
-        let hz = VirtualDesktopSize.rate(choice: t.virtualDesktopHz, screens: deviceScreens, asked: devicesAsk, limit: t.maxFPS)
+        let hz = VirtualDesktopSize.makeRate(choice: t.virtualDesktopHz, screens: deviceScreens, asked: devicesAsk, shown: vp.map { $0.fps ?? 60 },
+                                             limit: t.maxFPS, keeps: ratesStay)
         switch VirtualDesktopSize.choice(t.virtualDesktopSize) ?? .device {
         case .device:
             return (vp.flatMap(deviceSize) ?? VirtualDesktopSize.fallback, hz)
@@ -7247,7 +7253,7 @@ package final class StreamCoordinator {
     /// What the Virtual Desktop now is, for following its device, kind 16, Sill.app's card and the Desktop's rate.
     private func virtualDesktopMade(_ size: VirtualDesktopSize.Size, hz: Int, asked: Int, backing: VirtualDesktopSize.Backing,
                                     device: ObjectIdentifier?, name: String?, at now: Double) {
-        virtualDesktopNow = VirtualDesktopNow(size: size, hz: hz, askedHz: asked, backing: backing, device: device, deviceName: name)
+        virtualDesktopNow = VirtualDesktopNow(size: size, hz: hz, askedHz: asked, madeHz: hz, backing: backing, device: device, deviceName: name)
         desktopFollow = VirtualDesktopSize.Follow(made: size, at: now)
         headlessHz = Double(hz)
         status.update {
@@ -7348,7 +7354,7 @@ package final class StreamCoordinator {
                 // The headless display was made at its own size alone (2a): its backing is its own pixels, so a size the
                 // device asks for later is taken at the next make.
                 let own = headlessDisplay?.backing ?? (wide: size.widthPt * size.scale, high: size.heightPt * size.scale)
-                virtualDesktopNow = VirtualDesktopNow(size: size, hz: s.hz, askedHz: s.hz, backing: VirtualDesktopSize.Backing(wide: own.wide, high: own.high),
+                virtualDesktopNow = VirtualDesktopNow(size: size, hz: s.hz, askedHz: s.hz, madeHz: s.hz, backing: VirtualDesktopSize.Backing(wide: own.wide, high: own.high),
                                                       device: nil, deviceName: s.device)
                 desktopFollow = VirtualDesktopSize.Follow(made: size, at: CFAbsoluteTimeGetCurrent())
             }
@@ -7707,8 +7713,8 @@ package final class StreamCoordinator {
         case .later:
             return
         case .inPlace:
-            // The rate it was last asked for, or a lower one it should have now, taken with the size; a higher one never in
-            // place (VirtualDesktopSize.rateWithSize): the look at this follow's end makes it again.
+            // The rate it was last asked for, or a lower one it should have now, taken with the size; any other by itself
+            // (VirtualDesktopSize.rateWithSize): the look at this follow's end takes it.
             let hz = VirtualDesktopSize.rateWithSize(wanted: virtualDesktopRateWanted, asked: vd.askedHz)
             virtualDesktopChanging = true               // a look meanwhile is left to its end, which looks again
             virtualDesktopResizing = true               // and the Desktop's display follower too
@@ -7800,7 +7806,17 @@ package final class StreamCoordinator {
         guard let vd = virtualDesktopNow else { return nil }
         let left = screensLeft.counting(at: CFAbsoluteTimeGetCurrent(), hold: desktopLife.graceSeconds)
         return VirtualDesktopSize.rateWanted(choice: config.virtualDesktopHz, screens: deviceScreens, left: left, asked: devicesAsk,
-                                             limit: config.maxFPS, has: vd.askedHz)
+                                             shown: virtualDesktopShownAsks, limit: config.maxFPS, has: vd.askedHz, made: vd.madeHz)
+    }
+
+    /// The rate the next one is made at (`virtualDesktopWanted`), for the line of one that goes for its rate.
+    private var virtualDesktopNextHz: Int { virtualDesktopWanted(target: config, viewport: virtualDesktopNow?.device.flatMap { viewports[$0] }).hz }
+
+    /// What the device the Virtual Desktop is shown for asks (VirtualDesktopSize.rate's `shown`): the one whose space it follows, or with a size the person
+    /// chose, which follows none, the one that asked for the Desktop last; nil with neither.
+    private var virtualDesktopShownAsks: Int? {
+        let follows = VirtualDesktopSize.choice(config.virtualDesktopSize) == .device
+        return (follows ? virtualDesktopNow?.device : desktopAsker).flatMap { viewports[$0] }.map { $0.fps ?? 60 }
     }
 
     /// Each connected device's screen's own fastest rate (`screenHz`), as its last viewport says it: what the Virtual Desktop and
@@ -7814,9 +7830,10 @@ package final class StreamCoordinator {
     /// Noah, 2026-12-20: a change of the rate the Virtual Desktop should have reaches the display that exists, shown or not
     /// (VirtualDesktopSize.rateStep). Since 2026-12-23 a limit or a rate a device asks changes it only where it does not
     /// divide the screen's (a limit of 90 on 120 Hz, and back); any other holds the stream alone (EvenCap), so this is mostly a device with a faster screen that comes, that one gone for its wait (ScreensLeft), or the person's
-    /// choice of a Refresh Rate. A lower rate in place (RateInPlace): the same display, its windows where they are, the Desktop's capture
-    /// restarted once only if its rate changes with it. A higher one by making it again (`remakeVirtualDesktop`): apps on it
-    /// would go on drawing at the old rate. Nothing while locked, nor while a make, a removal,
+    /// choice of a Refresh Rate; and with a limit of 90 the stream's own rate, 60 in Low Power Mode and away from home. A rate up to the one it was made at
+    /// in place (RateInPlace): the same display, its windows where they are, the Desktop's capture restarted only if its rate changes with it or it was
+    /// uneven before. A higher one by making it again (`remakeVirtualDesktop`): apps on it would go on drawing at the old rate; and so one that apps
+    /// were seen not to follow (`ratesStay`). Nothing while locked, nor while a make, a removal,
     /// a follow or a switch is under way: each end looks again (`lookAtVirtualDesktop`, whose keep calls this).
     private func followVirtualDesktopRate() {
         guard !shuttingDown, let vd = virtualDesktopNow, desktopLife.role == .virtualDesktop, displays.exists(.desktop),
@@ -7825,7 +7842,7 @@ package final class StreamCoordinator {
         // display, one restart); its end looks again.
         let sizeDue = virtualDesktopShown && followDue(now: CFAbsoluteTimeGetCurrent()) != nil
         let busy = virtualDesktopChanging || switching || releasingHeadless || sizeDue
-        switch VirtualDesktopSize.rateStep(wanted: wanted, asked: vd.askedHz, locked: lockReading.locked, busy: busy) {
+        switch VirtualDesktopSize.rateStep(wanted: wanted, asked: vd.askedHz, made: vd.madeHz, keeps: ratesStay, locked: lockReading.locked, busy: busy) {
         case .nothing, .later:
             return
         case .inPlace:
@@ -7834,43 +7851,50 @@ package final class StreamCoordinator {
             Task { @MainActor in await self.followVirtualDesktopRateInPlace(size: vd.size, hz: (to: wanted, from: vd.askedHz)) }
         case .remake:
             virtualDesktopChanging = true
-            Task { @MainActor in await self.remakeVirtualDesktop(hz: (to: wanted, from: vd.askedHz)) }
+            Task { @MainActor in await self.remakeVirtualDesktop(hz: wanted, made: vd.madeHz) }
         }
     }
 
-    /// A higher rate: the display goes, its windows first to the main display, and the Desktop that still shows its stop makes
+    /// A rate over the one it was made at, or one its apps would not follow: the display goes, its windows first to the main display, and the Desktop that still shows its stop makes
     /// it again at the rate, its windows back in their places (or the next make does), as after a rate it refused.
-    private func remakeVirtualDesktop(hz: (to: Int, from: Int)) async {
+    private func remakeVirtualDesktop(hz: Int, made: Int) async {
         defer {
             virtualDesktopChanging = false
             Task { @MainActor in self.lookAtVirtualDesktop() }
         }
         guard !shuttingDown, displays.exists(.desktop), desktopLife.role == .virtualDesktop else { return }
-        virtualDesktopNow?.askedHz = hz.to
+        virtualDesktopNow?.askedHz = hz
+        let next = virtualDesktopNextHz
         _ = await takeVirtualDesktopAway(movesWindows: true) { moved, said in
-            VirtualDesktopSize.higherRateLine(from: hz.from, to: hz.to)
+            VirtualDesktopSize.remadeRateLine(made: made, to: hz, next: next)
                 + (moved.moved > 0 ? " Moved \(moved.moved) of \(moved.of) windows to \(moved.to) first." : "")
                 + (said ? " (TEST ONLY: none was made.)" : "")
         }
     }
 
     /// The rate in place (VirtualDesktopSize.RateInPlace): applySettings: with the size it has alone at `hz.to`, read back
-    /// every 20 ms; done, the Desktop restarted at the new rate if it streams it and its rate changes; refused, late or
-    /// elsewhere, the display goes, its windows first to the main display, and the Desktop that still shows its stop makes
+    /// every 20 ms, and what an app open on it is told asked of a display link of Sill's own there (`AppsRateListener`, running since before the
+    /// change); done, the Desktop restarted at the new rate if it streams it and its rate changes; refused, late,
+    /// elsewhere or its apps not told, the display goes, its windows first to the main display, and the Desktop that still shows its stop makes
     /// it again at the rate (or the next make does). A test host drives its said display (`testVirtualDisplay`). The main
     /// actor, as every call to the private object (`followVirtualDesktopInPlace`).
     private func followVirtualDesktopRateInPlace(size: VirtualDesktopSize.Size, hz: (to: Int, from: Int)) async {
         let display = headlessDisplay
-        var machine = VirtualDesktopSize.RateInPlace(size: size, from: hz.from, to: hz.to, at: CFAbsoluteTimeGetCurrent())
-        let outcome = await driveRate(&machine, on: display, selects: false)
+        let apps = display.flatMap { AppsRateListener(display: $0.displayID) }
+        defer { apps?.end() }
+        // It ticks at the old rate first, as an open app's does (0.1 s; the picture goes on meanwhile).
+        if let apps { for _ in 0..<15 where apps.hz == nil { try? await Task.sleep(for: .milliseconds(20)) } }
+        var machine = VirtualDesktopSize.RateInPlace(size: size, from: hz.from, to: hz.to, asksApps: true, at: CFAbsoluteTimeGetCurrent())
+        let outcome = await driveRate(&machine, on: display, selects: false, apps: apps)
         virtualDesktopResizing = false
         defer {
             virtualDesktopChanging = false
             Task { @MainActor in self.lookAtVirtualDesktop() }
         }
         // Gone meanwhile (macOS removed it, switched off, Quit): its own line said so.
-        guard let outcome, !shuttingDown, displays.exists(.desktop), desktopLife.role == .virtualDesktop, headlessDisplay === display,
-              let line = VirtualDesktopSize.rateLine(machine, outcome: outcome) else { return }
+        guard let outcome, !shuttingDown, displays.exists(.desktop), desktopLife.role == .virtualDesktop, headlessDisplay === display else { return }
+        if case .remake = outcome { ratesStay = true }
+        guard let line = VirtualDesktopSize.rateLine(machine, outcome: outcome, next: virtualDesktopNextHz) else { return }
         switch outcome {
         case .done:
             virtualDesktopNow?.hz = hz.to
@@ -7895,17 +7919,22 @@ package final class StreamCoordinator {
     /// After the rate in place: the Desktop's capture once more if it streams the Virtual Desktop and the rate it is held to
     /// changed with the display's (`streamRate`: a 30 Hz display's Desktop streamed at 30 now runs at the devices' rate,
     /// up to `hz`); else it runs on as it is, its size the same. A Mac's catalog is looked at first, for the stop's new rate.
+    ///
+    /// And once more where the stream's rate is the same but its capture, started while the display was on its way, cannot take the new one's refreshes
+    /// evenly (`StreamRate.startsAgain`: the limit from 90 to 60 on a display made at 120). A switch under way is waited for.
     private func restartDesktopAtVirtualDesktopRate(_ hz: Int) async {
+        for _ in 0..<100 where switching { try? await Task.sleep(for: .milliseconds(50)) }
         guard active == .desktop, !placeholderStreams, !shuttingDown, !switching else { return }
         if !testVirtualDesktop { await catalog.refreshWindows() }
         guard active == .desktop, !placeholderStreams, !shuttingDown, !switching, desktopOnSills(desktopStreamDisplay) else { return }
         let rate = streamRate(for: .desktop)
-        guard rate != fps else {
+        let uneven = StreamRate.startsAgain(rate: rate, from: streamDisplayHz, to: desktopHz(onDisplay: desktopStreamDisplay))
+        guard rate != fps || uneven else {
             // A stream that went down first (the Frame Rate limit) read the display at its old rate as it started.
             streamDisplayHz = desktopHz(onDisplay: desktopStreamDisplay)
             return
         }
-        print("Desktop: the Virtual Desktop is at \(hz) Hz now; restarting at \(rate) fps (was \(fps)).")
+        print("Desktop: the Virtual Desktop is at \(hz) Hz now; restarting at \(rate) fps (was \(fps)" + (rate == fps ? ", unevenly" : "") + ").")
         await select(.desktop)
     }
 

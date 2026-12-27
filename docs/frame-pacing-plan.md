@@ -228,7 +228,8 @@ takes two, the hitch he sees. On 60 fifteen a second are never seen. So 120. For
 
 So the screen is asked for 120, as for any rate over 60, and Even Motion gives three frames every four refreshes: 8.3, 8.3 and 16.7 ms
 in turn, in that steady rhythm and with every frame seen. That is as even as such a screen can show 90, and not as even as 60 (each frame two
-refreshes) or a 120 that is held. The third frame's second refresh is its share, not a repeat (`Evenness.share`): Stats for Nerds
+refreshes) or a 120 that is held. The Virtual Desktop itself refreshes at 90 then, and each of its frames is sent (Noah, 2026-12-27, offered it at 120 with
+three of every four sent: "3 of every 4 frames is inconsistent"). The third frame's second refresh is its share, not a repeat (`Evenness.share`): Stats for Nerds
 would else have counted 30 repeated a second for a perfect picture. The screen draws no less power than at 120; the Mac's encoder
 has a quarter less to do.
 

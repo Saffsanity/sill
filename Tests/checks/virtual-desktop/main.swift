@@ -325,7 +325,39 @@ for limit in [30, 60, 120] {
 check(VDS.rate(screens: [120], asked: 120, limit: 90) == 90 && VDS.rate(screens: [nil], asked: 120, limit: 90) == 90 && VDS.rate(screens: [60, 120], asked: 120, limit: 90) == 90,
       "a limit of 90, a 120 Hz screen: 90 Hz")
 check(VDS.rate(screens: [60], asked: 60, limit: 90) == 60, "…a 60 Hz screen: 60, which it asks")
-check(VDS.rate(screens: [120], asked: 60, limit: 90) == 120, "…a 120 Hz screen in Low Power Mode or away, asking 60: 120, every second refresh taken")
+// Noah, 2026-12-27: "I would prefer that we lower the virtual desktop to 90 Hertz and send all the frames that will send out".
+check(VDS.rate(screens: [120], asked: 60, limit: 90) == 60, "…a 120 Hz screen in Low Power Mode or away, asking 60: 60, never over the limit, every frame sent")
+check(VDS.rate(screens: [120], asked: 30, limit: 90) == 90 && VDS.rate(screens: [], asked: nil, limit: 90) == 90 && VDS.rate(screens: [100], asked: 100, limit: 90) == 90,
+      "…asking 30, which divides 90, or no device yet: 90; an external display of 100 Hz: 90")
+// Two devices, one stream: even for the one the Virtual Desktop is shown for (`shown`, what it asks), at a limit that does not divide the fastest screen's.
+check(VDS.rate(screens: [60, 120], asked: 120, shown: 60, limit: 90) == 60, "90, shown for the 60 Hz device beside a 120 Hz one: 60, even on both")
+check(VDS.rate(screens: [60, 120], asked: 120, shown: 120, limit: 90) == 90, "…shown for the 120 Hz one: 90, uneven on the 60 Hz one beside it")
+check(VDS.rate(screens: [60, 120], asked: 120, shown: 60, limit: 120) == 120 && VDS.rate(screens: [60, 120], asked: 120, shown: 60, limit: 60) == 120
+      && VDS.rate(screens: [100], asked: 100, shown: 60, limit: 120) == 100, "…at a limit that divides the screens', or none that holds them: as before, whoever it is shown for")
+do {
+    // For every two devices at 90: what is sent (the fastest asked, held to the limit and to the display) is every frame the display draws, but
+    // for one of 30, which is every third (beside one of 60, 60 for both), and even on the screen of the one shown wherever the display can be.
+    var wrong = 0
+    for mine in [30, 60, 120] { for other in [30, 60, 120] {
+        let hz = VDS.rate(screens: [120, other == 120 ? 120 : 60], asked: max(mine, other), shown: mine, limit: 90)
+        if hz != (mine == 60 || (mine == 30 && other == 60) ? 60 : 90) || hz > 90 || min(max(mine, other), 90, hz) != (max(mine, other) == 30 ? 30 : hz) { wrong += 1 }
+    } }
+    check(wrong == 0, "two devices at 90, each way round: the shown one's rate, all of the display's frames sent (\(wrong) not)")
+}
+check(VDS.headlessRate(screens: [120], asked: 60, limit: 90) == 120 && VDS.headlessRate(screens: [120], asked: 120, limit: 90) == 90
+      && VDS.headlessRate(screens: [100], asked: 60, limit: 120) == 60 && VDS.headlessRate(screens: [60], asked: 60, limit: 30) == 60
+      && VDS.headlessRate(screens: [120], asked: 0, limit: 0) == 120 && VDS.headlessRate(screens: [100], asked: 0, limit: 100) == 96
+      && VDS.headlessRate(screens: [100], asked: 100, limit: 0) == 96,
+      "a Mac with no screen's: as before, not held to a slower device that came first, for it is only ever raised")
+// Made at the most they may ask, so that every later change is under it and can be taken in place; where apps keep a display's rate, at the one wanted now.
+func make(_ screens: [Int?], asked: Int?, shown: Int? = nil, choice: Int = 0, limit: Int, keeps: Bool = false) -> Int {
+    VDS.makeRate(choice: choice, screens: screens, asked: asked, shown: shown ?? asked, limit: limit, keeps: keeps)
+}
+check(make([120], asked: 60, limit: 90) == 90 && make([120], asked: 60, limit: 90, keeps: true) == 60 && make([120], asked: 120, limit: 90) == 90,
+      "made in Low Power Mode with the limit at 90: at 90, lowered in place next; at 60 where its apps would stay at 90")
+check(make([120], asked: 60, limit: 120) == 120 && make([60], asked: 60, limit: 120) == 60 && make([60], asked: 60, limit: 90) == 60 && make([], asked: nil, limit: 90) == 90
+      && make([120], asked: 120, choice: 30, limit: 90) == 30 && make([60, 120], asked: 120, shown: 60, limit: 90) == 90 && make([100], asked: 60, limit: 120) == 100,
+      "…any other: its screen's, or the one chosen")
 check(VDS.fastest([60, 120]) == 120 && VDS.fastest([120, 60]) == 120 && VDS.fastest([60, 60]) == 60 && VDS.fastest([60, nil]) == 120
       && VDS.fastest([75, 60]) == 75, "several devices: the fastest screen's, one that does not say as 120")
 check(VDS.fastest([240]) == 120 && VDS.fastest([10]) == 24 && VDS.fastest([]) == 120 && VDS.fastest([nil]) == 120, "…held to 24 to 120")
@@ -353,7 +385,7 @@ do {
     check(wrong == 0 && VDS.evenRate(0, upTo: 120) == 120, "every rate under every ceiling: a whole number of the stream's, the highest (\(wrong) not)")
 }
 
-check(!VDS.raisesHeadlessRate(Double(VDS.rate(screens: [], asked: nil, limit: 30)), wantedFPS: 120), "a headless display made before any device, with a limit of 30, is at 120 already")
+check(!VDS.raisesHeadlessRate(Double(VDS.headlessRate(screens: [], asked: nil, limit: 30)), wantedFPS: 120), "a headless display made before any device, with a limit of 30, is at 120 already")
 check(VDS.raisesHeadlessRate(60, wantedFPS: 120), "a headless display made for a 60 Hz device, or brought up at 60, qualifies when a stream wants 120")
 check(!VDS.raisesHeadlessRate(60, wantedFPS: 60) && !VDS.raisesHeadlessRate(120, wantedFPS: 120) && !VDS.raisesHeadlessRate(120, wantedFPS: 60)
       && !VDS.raisesHeadlessRate(nil, wantedFPS: 120) && !VDS.raisesHeadlessRate(0, wantedFPS: 120),
@@ -1014,7 +1046,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused, Stuck,l
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused"], on: true).line
       == "Test Virtual Desktop: its said display's steps: switch-refused (SILL_TEST_VD_STEPS), not as the probes measured them.", "its line")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused,sideways"], on: true).knobs == VDS.TestKnobs()
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused and made-30 (24 to 120), separated") == true,
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused, apps-keep and made-30 (24 to 120), separated") == true,
       "an unknown word: ignored whole, said")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).knobs == VDS.TestKnobs()
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).line?.contains("ignored: it needs a test host's Virtual Desktop") == true,
@@ -1070,15 +1102,38 @@ check(gone.counting(at: 30, hold: 30) == [120, nil], "left: a longer wait chosen
 gone.left(60, at: 16, hold: 5)
 check(gone.left.count == 2 && gone.left.last == VDS.ScreensLeft.Left(hz: 60, at: 16), "left: one past the hold forgotten as another leaves")
 
-// The step: nothing for the rate last asked, later while locked or busy, else in place for a lower one and made again for a
+// The step: nothing for the rate last asked, later while locked or busy, else in place up to the rate it was made at and made again for a
 // higher one (its apps would draw at the old rate), shown or not.
 check(VDS.rateStep(wanted: 30, asked: 30, locked: false, busy: false) == .nothing, "rate step: the same: nothing")
 check(VDS.rateStep(wanted: 120, asked: 30, locked: false, busy: false) == .remake && VDS.rateStep(wanted: 61, asked: 60, locked: false, busy: false) == .remake,
       "rate step: 30 to 120 made again, never raised in place")
-check(VDS.rateWithSize(wanted: 60, asked: 120) == 60 && VDS.rateWithSize(wanted: 120, asked: 60) == 60 && VDS.rateWithSize(wanted: nil, asked: 90) == 90,
-      "a size followed in place takes a lower rate with it, never a higher one")
-check(VDS.higherRateLine(from: 60, to: 120)
-      == "Virtual Desktop: 120 Hz from now on (it is at 60 Hz, which its apps would keep drawing at); removed it: the next one is made at 120 Hz.", "the higher rate's line")
+func step(_ to: Int, at asked: Int, made: Int, keeps: Bool = false) -> VDS.RateStep { VDS.rateStep(wanted: to, asked: asked, made: made, keeps: keeps, locked: false, busy: false) }
+check(step(60, at: 90, made: 90) == .inPlace && step(90, at: 60, made: 90) == .inPlace, "rate step: made at 90, Low Power Mode on (60) and off (90): both in place")
+check(step(90, at: 120, made: 120) == .inPlace && step(120, at: 90, made: 120) == .inPlace && step(120, at: 60, made: 120) == .inPlace, "rate step: made at 120: to 90 and back, in place")
+check(step(120, at: 90, made: 90) == .remake && step(120, at: 60, made: 90) == .remake && step(91, at: 60, made: 90) == .remake, "rate step: over the rate it was made at: made again")
+check(step(100, at: 60, made: 30) == .remake && step(30, at: 60, made: 30) == .inPlace, "rate step: one macOS had raised: only down")
+// Where its apps were seen to stay at the rate a display was made at.
+check(step(60, at: 90, made: 90, keeps: true) == .remake && step(90, at: 120, made: 120, keeps: true) == .remake, "rate step: apps keep the made rate: 90 on 60, 120 on 90 are uneven: made again at once")
+check(step(60, at: 120, made: 120, keeps: true) == .inPlace && step(120, at: 60, made: 120, keeps: true) == .inPlace && step(30, at: 90, made: 90, keeps: true) == .inPlace,
+      "…120 on 60, back at 120, 90 on 30 are even: in place all the same")
+check(VDS.rateWithSize(wanted: 60, asked: 120) == 60 && VDS.rateWithSize(wanted: 120, asked: 60) == 60 && VDS.rateWithSize(wanted: nil, asked: 90) == 90
+      && VDS.rateWithSize(wanted: 90, asked: 120) == 120 && VDS.rateWithSize(wanted: 60, asked: 90) == 90 && VDS.rateWithSize(wanted: 0, asked: 90) == 0,
+      "a size followed in place takes a lower rate with it where the old one is even on it, any other after it")
+check(VDS.remadeRateLine(made: 60, to: 120)
+      == "Virtual Desktop: 120 Hz from now on (it was made at 60 Hz, which its apps would keep drawing at); removed it: the next one is made at 120 Hz.", "the line of one made again")
+check(VDS.remadeRateLine(made: 90, to: 60, next: 120).hasSuffix("removed it: the next one is made at 120 Hz.")
+      && VDS.rateLine(VDS.RateInPlace(size: mini, from: 90, to: 60, at: 0), outcome: .remake(.refused, ms: 2), next: 120)?.hasSuffix("removed it: the next one is made at 120 Hz.") == true,
+      "…and the rate the next one is made at, where that is another")
+// What a display link says: the middle gap of its last ticks.
+let steady = (0..<20).map { 5 + Double($0) / 90 }
+check(abs((VDS.appsRate(steady, now: 5.22) ?? 0) - 90) < 0.01, "a link at 90")
+check(abs((VDS.appsRate((0..<12).filter { $0 != 8 && $0 != 9 }.map { Double($0) / 120 }, now: 0.1) ?? 0) - 120) < 0.01, "…two ticks missed while the main thread was busy change nothing")
+check(VDS.appsRate(Array(steady.prefix(6)), now: 5.06) == nil && VDS.appsRate([], now: 0) == nil && VDS.appsRate(steady, now: 5.5) == nil && VDS.appsRate(steady, now: 5.45) != nil
+      && VDS.appsRate([Double](repeating: 1, count: 9), now: 1) == nil, "…too few, none, none since a quarter of a second, no time between them: not known")
+let turned = (0..<9).map { Double($0) / 60 } + (1...6).map { 8.0 / 60 + Double($0) / 90 }
+check(abs((VDS.appsRate(turned, now: 0.21) ?? 0) - 90) < 0.01, "…the last ticks alone count once it turned")
+check(VDS.evenOn(90, hz: 90) && VDS.evenOn(119.88, hz: 60) && VDS.evenOn(88, hz: 90) && VDS.evenOn(120, hz: 30) && !VDS.evenOn(120, hz: 90) && !VDS.evenOn(60, hz: 90)
+      && !VDS.evenOn(90, hz: 60) && !VDS.evenOn(30, hz: 120) && !VDS.evenOn(60, hz: 120) && !VDS.evenOn(100, hz: 90) && !VDS.evenOn(0, hz: 0), "even on a display: its rate or a multiple, and never fewer")
 check(VDS.rateStep(wanted: 30, asked: 120, locked: false, busy: false) == .inPlace, "rate step: 120 to 30 in place")
 check(VDS.rateStep(wanted: 60, asked: 30, locked: true, busy: false) == .later, "rate step: locked: later")
 check(VDS.rateStep(wanted: 60, asked: 30, locked: false, busy: true) == .later, "rate step: busy: later")
@@ -1086,8 +1141,8 @@ check(VDS.rateStep(wanted: 60, asked: 60, locked: true, busy: true) == .nothing,
 check(VDS.rateStep(wanted: nil, asked: 60, locked: false, busy: false) == .nothing, "rate step: none known: nothing")
 // The rate it should have: the chosen one, else the fastest connected screen's, whatever the limit; none with no device and no
 // choice (the last device gone changes nothing), a chosen one with no device all the same.
-func want(_ screens: [Int?], left: [Int?] = [], choice: Int = 0, asked: Int? = 60, limit: Int = 120, has: Int = 120) -> Int? {
-    VDS.rateWanted(choice: choice, screens: screens, left: left, asked: asked, limit: limit, has: has)
+func want(_ screens: [Int?], left: [Int?] = [], choice: Int = 0, asked: Int? = 60, shown: Int? = nil, limit: Int = 120, has: Int = 120, made: Int? = nil) -> Int? {
+    VDS.rateWanted(choice: choice, screens: screens, left: left, asked: asked, shown: shown, limit: limit, has: has, made: made)
 }
 check(want([120], limit: 60) == 120 && want([nil]) == 120 && want([60]) == 60 && want([60, 120]) == 120 && want([100], asked: 100) == 100
       && want([120], choice: 30) == 30, "rate wanted: the fastest screen's whatever the limit, a chosen one")
@@ -1106,13 +1161,24 @@ check(want([120], left: [60], has: 60) == 120, "a faster screen come: its rate a
 let duoLife = [(120, 30), (120, 60), (120, 120), (60, 120), (60, 30), (120, 120)].map { VDS.rate(choice: 0, screens: [120], asked: $0.0, limit: $0.1) }
 check(duoLife.allSatisfy { VDS.rateStep(wanted: $0, asked: duoLife[0], locked: false, busy: false) == .nothing } && duoLife[0] == 120,
       "Noah's evening: made at 120 with the limit at 30, and never touched by a limit or Low Power Mode (\(duoLife))")
-// The limit at 90 on it: 90 in place, the stream one frame a refresh; back to 120, or down to 60 (every second of 120): made again.
+// The limit at 90 on it: 90 in place, the stream one frame a refresh, and back in place, for it was made at 120.
 check(want([120], asked: 120, limit: 90) == 90 && VDS.rateStep(wanted: want([120], asked: 120, limit: 90), asked: 120, locked: false, busy: false) == .inPlace,
       "the limit from 120 to 90: the Virtual Desktop to 90 in place")
 for back in [120, 60, 30] {
-    check(want([120], asked: 120, limit: back, has: 90) == 120 && VDS.rateStep(wanted: want([120], asked: 120, limit: back, has: 90), asked: 90, locked: false, busy: false) == .remake,
-          "…from 90 to \(back): made again at 120")
+    let to = want([120], asked: 120, limit: back, has: 90, made: 120)
+    check(to == 120 && VDS.rateStep(wanted: to, asked: 90, made: 120, locked: false, busy: false) == .inPlace, "…from 90 to \(back): 120 again, in place")
 }
+// Made at 90: Low Power Mode on and off, away and home, and any slower limit in place or not at all; 120 alone makes it again.
+check(want([120], asked: 60, shown: 60, limit: 90, has: 90, made: 90) == 60 && want([120], asked: 120, shown: 120, limit: 90, has: 60, made: 90) == 90, "made at 90: Low Power Mode: 60, and 90 after it")
+check(want([120], asked: 120, limit: 60, has: 90, made: 90) == 60 && want([120], asked: 120, limit: 30, has: 90, made: 90) == 90 && want([120], asked: 60, limit: 120, has: 60, made: 90) == 60,
+      "…the limit at 60: 60; at 30, every third of 90: 90; at 120 in Low Power Mode: 60 still")
+check(want([120], asked: 120, limit: 120, has: 90, made: 90) == 120 && step(120, at: 90, made: 90) == .remake, "…at 120: made again")
+check(want([60, 120], asked: 60, limit: 120, has: 60, made: 60) == 120 && want([120], choice: 120, asked: 120, limit: 60, has: 90, made: 90) == 120,
+      "made at 60 for an iPad mini, a 120 Hz iPhone in Low Power Mode beside it: 120 as before; so a rate the person chose")
+check(want([60], left: [120], asked: 60, limit: 60, has: 90, made: 90) == 60 && want([60], left: [120], asked: 60, limit: 90, has: 90, made: 90) == 60,
+      "…a faster screen that left holds it no higher than the stream now needs: back up it goes in place")
+check(want([60, 120], asked: 120, shown: 60, limit: 90, has: 90, made: 90) == 60 && want([60, 120], asked: 120, shown: 120, limit: 90, has: 60, made: 90) == 90,
+      "the 60 Hz iPad steps onto it beside the iPhone, and the iPhone again: 60, 90")
 check(want([120], choice: 90, asked: 120) == 90 && want([120], choice: 90, asked: 120, limit: 90) == 90 && want([120], choice: 120, asked: 120, limit: 90) == 90
       && want([120], choice: 90, asked: 120, limit: 30) == 90, "a Refresh Rate of 90, or of 120 with the limit at 90: 90")
 // An iPad mini on the Virtual Desktop, a limit changed, the Duo beside it, gone, back within the wait, gone for good.
@@ -1124,23 +1190,26 @@ check(want([120, 60], choice: 60) == 60 && want([120, 60], choice: 60, limit: 30
 
 // RateInPlace against the said display: applySettings: with its size alone at the new rate lands 0.32 s later.
 typealias RIP = VDS.RateInPlace
-struct RateDrive { var end: RIP.Action = .wait; var applies: [(VDS.Size, Int)] = []; var display: VDS.TestDisplay; var t = 0.0 }
-func driveRate(from: Int, to: Int, at sz: VDS.Size = mini, made: VDS.Size? = nil, knobs: VDS.TestKnobs = VDS.TestKnobs(),
-               poll: Double = 0.02) -> RateDrive {
-    var r = RateDrive(display: VDS.TestDisplay(made: made ?? sz, backing: bk(4096, 4096), hz: from, knobs: knobs))
-    var m = RIP(size: sz, from: from, to: to, at: 0)
+struct RateDrive { var end: RIP.Action = .wait; var line: String?; var applies: [(VDS.Size, Int)] = []; var display: VDS.TestDisplay; var t = 0.0 }
+func driveRate(from: Int, to: Int, at sz: VDS.Size = mini, made: VDS.Size? = nil, madeHz: Int? = nil, knobs: VDS.TestKnobs = VDS.TestKnobs(),
+               poll: Double = 0.02, apps: ((Double) -> Double?)? = nil) -> RateDrive {
+    var r = RateDrive(display: VDS.TestDisplay(made: made ?? sz, backing: bk(4096, 4096), hz: madeHz ?? from, knobs: knobs))
+    if madeHz != nil { _ = r.display.applyRate(sz, hz: from, at: -1); _ = r.display.readHz(at: 0) }
+    var m = RIP(size: sz, from: from, to: to, asksApps: madeHz != nil, at: 0)
+    func told() -> Double? { apps.map { $0(r.t) } ?? r.display.appsHz(at: r.t) }
     var a = m.first
     for _ in 0..<5000 {
         switch a {
         case .apply(let s, let hz):
             r.applies.append((s, hz))
             let ok = r.display.applyRate(s, hz: hz, at: r.t)
-            a = m.applied(ok, reading: r.display.read(at: r.t), hz: r.display.readHz(at: r.t), at: r.t)
+            a = m.applied(ok, reading: r.display.read(at: r.t), hz: r.display.readHz(at: r.t), apps: told(), at: r.t)
         case .wait:
             r.t += poll
-            a = m.saw(r.display.read(at: r.t), hz: r.display.readHz(at: r.t), at: r.t)
+            a = m.saw(r.display.read(at: r.t), hz: r.display.readHz(at: r.t), apps: told(), at: r.t)
         case .done, .remake:
             r.end = a
+            r.line = VDS.rateLine(m, outcome: a)
             return r
         }
     }
@@ -1185,6 +1254,32 @@ check(h4.applied(true, reading: mini, hz: 120, at: 0) == .done(ms: 0), "rate by 
 var h5 = RIP(size: mini, from: 30, to: 120, at: 0)
 check(h5.applied(false, reading: mini, hz: 30, at: 0.01) == .remake(.refused, ms: 10), "rate by hand: NO: refused")
 check(h5.applied(true, reading: mini, hz: 120, at: 0.5) == .wait, "rate by hand: nothing after a refusal")
+// What the apps open on it are told, asked of the Virtual Desktop alone (`asksApps`).
+let staying = VDS.TestKnobs(appsKeep: true)
+let lpOn = driveRate(from: 90, to: 60, madeHz: 90), lpOff = driveRate(from: 60, to: 90, madeHz: 90)
+check(rateMs(lpOn) <= 400 && rateMs(lpOff) >= 300 && rateMs(lpOff) <= 400 && lpOff.display.hz == 90
+      && lpOff.line?.hasPrefix("Virtual Desktop: 90 Hz now (was 60 Hz), in place in ") == true && lpOff.line?.hasSuffix(" pt @2×; the apps on it are told 90 Hz.") == true,
+      "Low Power Mode on and off at 90, its apps told: in place both ways (\(lpOn.end), \(lpOff.line ?? "none"))")
+if case .remake(.appsKeep(90), let ms) = driveRate(from: 90, to: 60, madeHz: 90, knobs: staying).end { check(ms >= 900 && ms <= 1000, "its apps stay at 90 on 60 Hz: made again after 0.6 s of it (\(ms) ms)") }
+else { check(false, "apps at 90 on 60 Hz: made again") }
+if case .remake(.appsKeep(120), _) = driveRate(from: 120, to: 90, madeHz: 120, knobs: staying).end {} else { check(false, "apps at 120 on 90 Hz: made again") }
+let keptEven = driveRate(from: 120, to: 60, madeHz: 120, knobs: staying)
+check(rateMs(keptEven) <= 400 && rateMs(keptEven) > 0 && keptEven.line?.hasSuffix("; the apps on it are told 120 Hz.") == true, "apps at 120 on 60 Hz draw evenly: done at once, and said")
+check(rateMs(driveRate(from: 60, to: 90, madeHz: 90, knobs: staying)) <= 400 && rateMs(driveRate(from: 60, to: 90, madeHz: 90, knobs: staying)) > 0, "apps that kept 90 all along: back at 90, done")
+let slowTold = driveRate(from: 60, to: 90, madeHz: 90) { $0 < 0.7 ? 60 : 90 }
+check(rateMs(slowTold) >= 690 && rateMs(slowTold) <= 760, "told a little late: waited for (\(slowTold.end))")
+let unreadDown = driveRate(from: 120, to: 90, madeHz: 120) { _ in nil }, unreadUp = driveRate(from: 60, to: 90, madeHz: 90) { _ in nil }
+check(rateMs(unreadDown) >= 900 && rateMs(unreadDown) <= 1000 && unreadDown.line?.hasSuffix(" pt @2×; what the apps on it are told could not be read.") == true, "nothing read, a lower rate: it stands, as before (\(unreadDown.end))")
+if case .remake(.appsKeep(nil), _) = unreadUp.end {} else { check(false, "nothing read, a higher rate: made again (\(unreadUp.end))") }
+check(unreadUp.line?.hasPrefix("Virtual Desktop: did not take 90 Hz in place (what the apps open on it draw at could not be read, after ") == true
+      && VDS.InPlace.failureWords(.appsKeep(120)) == "the apps open on it would go on drawing at 120 Hz", "the words of both (\(unreadUp.line ?? "none"))")
+var h6 = RIP(size: mini, from: 60, to: 120, at: 0)
+check(h6.applied(true, reading: mini, hz: 120, apps: 60, at: 0) == .done(ms: 0) && VDS.rateLine(h6, outcome: .done(ms: 0))?.hasSuffix(" pt @2×.") == true,
+      "a Mac with no screen's display: not asked, for there is no other to go to")
+var tdKept = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: 90, knobs: staying), tdTold = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: 90)
+_ = tdKept.applyRate(mini, hz: 60, at: 0); _ = tdTold.applyRate(mini, hz: 60, at: 0)
+check(tdKept.appsHz(at: 1) == 90 && tdKept.readHz(at: 1) == 60 && tdTold.appsHz(at: 0.1) == 90 && tdTold.appsHz(at: 1) == 60, "the said display's apps: the rate it was made at under apps-keep, else the one it has")
+check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "apps-keep"], on: true).knobs == staying, "apps-keep read")
 // Its lines.
 check(VDS.rateLine(RIP(size: size(1402, 850), from: 30, to: 120, at: 0), outcome: .done(ms: 318))
       == "Virtual Desktop: 120 Hz now (was 30 Hz), in place in 318 ms: 1402×850 pt @2×.", "the rate's line, in place")
@@ -1219,11 +1314,13 @@ struct RateMix: RandomNumberGenerator {           // seeded, so a failure is the
     }
 }
 var rateRng = RateMix(state: 20261220)
+var rateUp = 0, rateNotTold = 0, rateLooks = 0
 var rateLives = 0, rateWrong = 0, rateInPlace = 0, rateRemade = 0, rateLater = 0, rateRaised = 0
 var rateFirst: [String] = []
 for _ in 0..<2000 {
     let rates = [30, 60, 90, 120]
-    let knobs = VDS.TestKnobs(late: Int.random(in: 0..<8, using: &rateRng) == 0, rateRefused: Int.random(in: 0..<8, using: &rateRng) == 0)
+    let knobs = VDS.TestKnobs(late: Int.random(in: 0..<8, using: &rateRng) == 0, rateRefused: Int.random(in: 0..<8, using: &rateRng) == 0, appsKeep: Int.random(in: 0..<3, using: &rateRng) == 0)
+    var keeps = false, made = 0, shownFor = 1        // what was seen of its apps, the rate it was made at, the device it is shown for
     var limit = rates.randomElement(using: &rateRng)!, choice = [0, 0, 30, 60, 90, 120].randomElement(using: &rateRng)!
     var sent: Set<Int> = [1, 2]
     // Each device's screen (nil: an older device, which only asks), and whether Low Power Mode has it ask 60.
@@ -1235,13 +1332,19 @@ for _ in 0..<2000 {
     var t = 0.0, asked = 0
     func connected() -> [Int?] { sent.sorted().map { screens[$0]! } }
     func asks() -> Int? { sent.map { low[$0]! ? 60 : screens[$0]! ?? 120 }.max() }
+    func shown() -> Int? { sent.contains(shownFor) ? (low[shownFor]! ? 60 : screens[shownFor]! ?? 120) : nil }
     func wanted() -> Int {
-        VDS.rateWanted(choice: choice, screens: connected(), left: left.counting(at: t, hold: 5), asked: asks(), limit: limit, has: asked) ?? asked
+        VDS.rateWanted(choice: choice, screens: connected(), left: left.counting(at: t, hold: 5), asked: asks(), shown: shown(), limit: limit, has: asked, made: made) ?? asked
     }
-    asked = VDS.rate(choice: choice, screens: connected(), asked: asks(), limit: limit)
-    var display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: asked, knobs: knobs)
+    func remade(_ hz: Int) -> VDS.TestDisplay {
+        asked = hz; made = hz
+        return VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: hz, knobs: knobs)
+    }
+    func next() -> Int { VDS.makeRate(choice: choice, screens: connected(), asked: asks(), shown: shown(), limit: limit, keeps: keeps) }
+    var display = remade(next())
     for _ in 0..<Int.random(in: 3...12, using: &rateRng) {
-        switch Int.random(in: 0..<6, using: &rateRng) {
+        switch Int.random(in: 0..<7, using: &rateRng) {
+        case 6: shownFor = 3 - shownFor
         case 0: limit = rates.randomElement(using: &rateRng)!
         case 1: choice = [0, 30, 60, 90, 120].randomElement(using: &rateRng)!
         case 2:
@@ -1250,7 +1353,7 @@ for _ in 0..<2000 {
         case 3:
             if sent.contains(1) {
                 sent.remove(1); left.left(screens[1]!, at: t, hold: 5)
-                if limit != 90, wanted() < asked, screens[1]! ?? 120 >= asked, choice == 0, [60, 120].contains(asked), [60, nil].contains(screens[2]!) {
+                if limit != 90, made % 30 == 0, made != 90, wanted() < asked, screens[1]! ?? 120 >= asked, choice == 0, [60, 120].contains(asked), [60, nil].contains(screens[2]!) {
                     rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("lowered the moment a faster screen left") }
                 }
             } else { sent.insert(1) }
@@ -1260,20 +1363,20 @@ for _ in 0..<2000 {
         t += Double.random(in: 0.05...3, using: &rateRng)
         let busy = Int.random(in: 0..<6, using: &rateRng) == 0
         let to = wanted()
-        switch VDS.rateStep(wanted: to, asked: asked, locked: locked, busy: busy) {
+        switch VDS.rateStep(wanted: to, asked: asked, made: made, keeps: keeps, locked: locked, busy: busy) {
         case .nothing: continue
         case .later: rateLater += 1; continue
         case .remake:
-            if to <= asked { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("made again for \(to) at \(asked)") } }
+            if to <= made, !(keeps && made % to != 0) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("made again for \(to), made at \(made)") } }
             rateRaised += 1
-            asked = to
-            display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: asked, knobs: knobs)
+            display = remade(next())
             continue
         case .inPlace:
-            if to >= asked { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("raised in place from \(asked) to \(to)") } }
+            if to > made { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("raised in place to \(to), made at \(made)") } }
+            if to > asked { rateUp += 1 }
         }
         // The change in place, as the coordinator drives it.
-        var m = RIP(size: mini, from: asked, to: to, at: t)
+        var m = RIP(size: mini, from: asked, to: to, asksApps: true, at: t)
         var a = m.first, applies = 0, steps = 0
         loop: while steps < 1000 {
             steps += 1
@@ -1281,10 +1384,10 @@ for _ in 0..<2000 {
             case .apply(let s, let hz):
                 applies += 1
                 if s != mini { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("asked at another size: \(s)") } }
-                a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), at: t)
+                a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), apps: display.appsHz(at: t), at: t)
             case .wait:
                 t += 0.02
-                a = m.saw(display.read(at: t), hz: display.readHz(at: t), at: t)
+                a = m.saw(display.read(at: t), hz: display.readHz(at: t), apps: display.appsHz(at: t), at: t)
             case .done, .remake: break loop
             }
         }
@@ -1293,51 +1396,59 @@ for _ in 0..<2000 {
         case .done:
             rateInPlace += 1
             if knobs.rateRefused || knobs.late { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("done on a display that takes no rate") } }
-        case .remake:
+        case .remake(let why, _):
             rateRemade += 1
-            if !(knobs.rateRefused || knobs.late) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("remade on a display that takes it: \(a)") } }
-            display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: to, knobs: knobs)   // made again at it
+            keeps = true
+            if case .appsKeep(.some) = why { rateNotTold += 1 }
+            if !(knobs.rateRefused || knobs.late || (knobs.appsKeep && made % to != 0)) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("remade on a display that takes it: \(a)") } }
+            display = remade(next())        // made again at it
         default:
             rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("never ended: \(a)") }
         }
-        asked = to
+        if case .done = a { asked = to }
+        if !VDS.evenOn(display.appsHz(at: t + 1), hz: asked) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("its apps at \(display.appsHz(at: t + 1)) on \(asked) Hz") } }
         if display.readHz(at: t + 1) != asked { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("at \(display.hz), asked \(asked)") } }
     }
     // The last look, unlocked, nothing under way and whoever left gone for its wait: at the rate it should have.
     t += 6
-    do {
-        let last = VDS.rateStep(wanted: wanted(), asked: asked, locked: false, busy: false)
+    var looks = 0
+    while wanted() != asked, looks < 4 {
+        looks += 1
+        let to = wanted()
+        let last = VDS.rateStep(wanted: to, asked: asked, made: made, keeps: keeps, locked: false, busy: false)
         if last == .remake {
-            asked = wanted()
-            display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: asked, knobs: knobs)
+            display = remade(next())
         } else if last == .inPlace {
-            var m = RIP(size: mini, from: asked, to: wanted(), at: t)
+            var m = RIP(size: mini, from: asked, to: to, asksApps: true, at: t)
             var a = m.first
             for _ in 0..<1000 {                 // bounded: a machine that never ends fails, never hangs the check
-                if case .apply(let s, let hz) = a { a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), at: t); continue }
-                if case .wait = a { t += 0.02; a = m.saw(display.read(at: t), hz: display.readHz(at: t), at: t); continue }
+                if case .apply(let s, let hz) = a { a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), apps: display.appsHz(at: t), at: t); continue }
+                if case .wait = a { t += 0.02; a = m.saw(display.read(at: t), hz: display.readHz(at: t), apps: display.appsHz(at: t), at: t); continue }
                 break
             }
             switch a {
-            case .remake: display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: wanted(), knobs: knobs)
-            case .done: break
+            case .remake: keeps = true; display = remade(next())
+            case .done: asked = to
             default: rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("the last change never ended: \(a)") }
             }
-            asked = wanted()
         }
+        if display.readHz(at: t + 1) == asked, !VDS.evenOn(display.appsHz(at: t + 1), hz: asked) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("ended with its apps uneven") } }
     }
     rateLives += 1
-    // Said again without the rule's own code: the fastest screen connected, an older device's 120, 60 or 120 for every limit
-    // but 90, which a stream of 90 (a device that asks 120) has as its display's rate.
+    rateLooks = max(rateLooks, looks)
+    // Said again without the rule's own code: the fastest screen connected, an older device's 120, 60 or 120 for every limit but 90, where a 120 Hz
+    // screen's display is at what the device it is shown for asks, 90 at most. One made at 90 stays under it while the stream does.
     let plain = connected().map { $0 ?? 120 }
-    if choice == 0, !plain.isEmpty, plain.allSatisfy({ [60, 120].contains($0) }), wanted() != (limit == 90 && asks() == 120 ? 90 : plain.max()!) {
+    if choice == 0, !plain.isEmpty, made != 90, plain.allSatisfy({ [60, 120].contains($0) }), made == 60 || made == 120,
+       wanted() != (limit == 90 && plain.max()! == 120 ? min(90, shown() ?? asks()!) : plain.max()!) {
         rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("\(wanted()) for screens \(plain)") }
     }
     if display.readHz(at: t + 1) != wanted() { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("ended at \(display.hz), wanted \(wanted())") } }
 }
 check(rateWrong == 0, "2,000 random rate lives: \(rateWrong) wrong; first: \(rateFirst)")
-check(rateLives == 2000 && rateInPlace > 500 && rateRemade > 150 && rateLater > 500 && rateRaised > 500,
-      "the random rate lives exercised each way: \(rateInPlace) in place, \(rateRemade) refused and remade, \(rateRaised) made again for a higher rate, \(rateLater) later")
+check(rateLooks <= 2, "…never round and round: at most two changes to the rate it should have (\(rateLooks))")
+check(rateLives == 2000 && rateInPlace > 500 && rateUp > 100 && rateNotTold > 50 && rateRemade > 150 && rateLater > 500 && rateRaised > 500,
+      "the random rate lives exercised each way: \(rateInPlace) in place (\(rateUp) higher), \(rateRemade) refused and remade (\(rateNotTold) for its apps), \(rateRaised) made again at once, \(rateLater) later")
 
 // MARK: The person's choice of its size and rate (Noah, 2026-11-18: "allow the user to select resolution")
 
