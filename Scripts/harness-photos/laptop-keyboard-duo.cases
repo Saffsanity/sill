@@ -10,6 +10,11 @@ fn-older          -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptop
 french            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillKeyLegends french
 # iOS's keyboard over it, as its key's hold brings it: the key row alone, as without the mode.
 system            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillKeyboardToggle 1.5 --wait=6
+# A tap in a text field on the Mac with Keyboard for Text Fields on (Noah, 2026-12-27): Laptop Keyboard stays, as in `keyboard`;
+# open flat iOS's comes. The Apps list opens without it, the switch on.
+field             -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.textFieldKeyboard 1 -SillTextField tap@2 --wait=6
+field-flat        -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.textFieldKeyboard 1 -SillTextField tap@2 --wait=6
+apps              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.appsKeyboard 1 -SillDrawerOpenAt 2 --wait=6
 # Where it is not: the switch off, open flat, Full Screen, a hardware keyboard, the touch controller.
 off               -SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0
 hardware          -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 1
@@ -17,3 +22,4 @@ controller        -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptop
 flat              -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
 # Its switch.
 settings          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 --wait=5
+settings-fields   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage keyboard -Sill.textFieldKeyboard 1 -Sill.laptopKeyboard 1 --wait=5

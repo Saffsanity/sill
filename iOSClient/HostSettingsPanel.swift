@@ -2094,7 +2094,13 @@ struct HostSettingsPanel: View {
             .onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }
         }
         if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
-        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac), top: offered ? 6 : 0)
+        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(LaptopKeyboard.Copy.textFields), top: offered ? 6 : 0)
+    }
+
+    /// What a switch that brings iOS's keyboard up says more on an iPhone Duo while Laptop Keyboard is on, which is the
+    /// keyboard of the laptop pose (LaptopKeyboard.Situation.takesPlace). The switch itself stays as it is set.
+    private func laptopKeyboardLine(_ line: String) -> String {
+        laptopKeyboard && duoEnvironment.hinge != .unknown ? " " + line : ""
     }
 
     /// Hide Thumbnails While Typing (PhoneKeyboardLift): the thumbnails' row of an iPhone held upright while the keyboard
@@ -2377,7 +2383,7 @@ struct HostSettingsPanel: View {
             .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
             .rowFrame()
         }
-        Footnote(text: AppsKeyboard.Copy.footnote)
+        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(LaptopKeyboard.Copy.apps))
         Rows {
             Toggle(isOn: $holdToLock) {
                 Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)

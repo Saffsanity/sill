@@ -324,3 +324,22 @@ private struct LaptopKeySurface: UIViewRepresentable {
         }
     }
 }
+
+/// Tells the stream screen's keyboards when Laptop Keyboard is the keyboard here (LaptopKeyboard.Situation.takesPlace), and
+/// has a keyboard of iOS's that is up then go. On the whole stream screen, not its upright half, which a turn makes anew.
+struct LaptopKeyboardPlace: ViewModifier {
+    let overlay: InputOverlayProxy
+    let folded: Bool
+    let controlsHidden: Bool
+    let controller: Bool
+    @AppStorage(LaptopKeyboard.switchKey) private var switchOn = LaptopKeyboard.defaultOn
+    @ObservedObject private var hardware = HardwareKeyboardMonitor.shared
+
+    func body(content: Content) -> some View {
+        let now = LaptopKeyboard.Situation(switchOn: switchOn, folded: folded, controlsHidden: controlsHidden,
+                                           hardwareKeyboard: hardware.attached, controller: controller)
+        content
+            .onChange(of: now.takesPlace, initial: true) { _, takes in overlay.textFields.ownKeyboard = takes }
+            .onChange(of: now.clears, initial: true) { _, clears in if clears { overlay.makeWay() } }
+    }
+}

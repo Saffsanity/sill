@@ -26,13 +26,15 @@ final class TextFieldKeyboardLink: ObservableObject {
     private(set) var rule = TextFieldKeyboard()
     /// Full Screen has the controls hidden, and the keyboard with them (StreamScreen).
     var fullScreen = false
+    /// Laptop Keyboard is the keyboard here (LaptopKeyboardPlace).
+    var ownKeyboard = false
     private var due: DispatchWorkItem?
 
     init(_ proxy: InputOverlayProxy) { self.proxy = proxy }
 
     private var situation: TextFieldKeyboard.Situation {
         .init(switchOn: StreamClient.textFieldKeyboardOn, hardwareKeyboard: proxy.policy.attached,
-              open: !proxy.policy.takers.isEmpty, fullScreen: fullScreen)
+              open: !proxy.policy.takers.isEmpty, fullScreen: fullScreen, ownKeyboard: ownKeyboard)
     }
 
     private static var now: Double { ProcessInfo.processInfo.systemUptime }

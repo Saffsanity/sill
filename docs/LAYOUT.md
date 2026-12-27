@@ -2192,12 +2192,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and HDR, HDR in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
   compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
   `LaptopKeyboard` (Sill's own keyboard over the trackpad in the iPhone
-  Duo's laptop pose, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`;
+  Duo's laptop pose, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`, and while the
+  keyboard of the place is its (`takesPlace`) nothing but the person's hold brings iOS's up;
   the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, which one a finger is for; what stands on the caps, `Face`, by the
   Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F), `LaptopKeys` (its fingers, and
   what goes to the Mac: each key down and up with its finger, the modifiers held or latched, fn, caps, the holds;
   pure, `Tests/checks/laptop-keys`; A403B/F403E), `LaptopKeyboardView` (`LaptopTyping`, which runs them and sends, the
-  caps, and one touch surface over them; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which
+  caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which
   fingers there click, which only move the pointer, which do nothing; pure, `Tests/checks/typing-palms`; A403D/F403C;
   TrackpadView.swift's `TypingHands` links the two),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,

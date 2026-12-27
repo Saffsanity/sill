@@ -12,8 +12,10 @@ import StreamProtocol
 ///   the controls showing (`Situation.shows`). It stands in the window bar's and the key row's place. Its Keyboard key puts it
 ///   away, and the bar and the key row are back; their Keyboard cap brings it back. Every fold into the pose starts with it.
 /// - **iOS's keyboard stays one hold away.** A finger held on the Keyboard key brings it up (emoji, dictation, other
-///   languages), over the key row as without the mode; put away, Sill's is back. Nothing else in the mode asks iOS for a
-///   keyboard.
+///   languages), over the key row as without the mode; put away, Sill's is back. **Nothing else brings it there**
+///   (`Situation.takesPlace`; Noah, 2026-12-27: it came up over this one as he tapped a text field on the Mac): not Keyboard
+///   for Text Fields nor Keyboard When Apps Opens, not what Settings, Menus, the tour or Full Screen put aside, and one that
+///   is up as the Duo is folded goes (`clears`). Neither switch changes: out of the pose, or with this one off, they act again.
 /// - **Its keys are keys** (LaptopKeys): each goes to the Mac as the key it is, down from the touch to the release, so the
 ///   Mac's own layout, input source, shortcuts and key repeat do the rest, as with a keyboard plugged into it.
 /// - **What stands on the caps** is a US keyboard, and while the Mac says its layout is another (`KeyLegends`, its window list's), that one.
@@ -43,8 +45,13 @@ enum LaptopKeyboard {
         /// The person put it away since the last fold.
         var away = false
 
+        /// Whether the keyboard of this place is Sill's, shown or put away: iOS's comes up at the person's own asking alone.
+        /// In Full Screen and the tour too, so that nothing of iOS's comes back over it as they end.
+        var takesPlace: Bool { switchOn && folded && !hardwareKeyboard && !controller }
+        /// Whether a keyboard of iOS's that is up as this begins goes. Not in Full Screen, where Sill's does not show.
+        var clears: Bool { takesPlace && !controlsHidden }
         /// Whether the mode has this screen, with no keyboard of iOS's over it.
-        private var offered: Bool { switchOn && folded && !controlsHidden && !systemKeyboard && !hardwareKeyboard && !controller && !tour }
+        private var offered: Bool { clears && !systemKeyboard && !tour }
         /// Whether Sill's keyboard shows.
         var shows: Bool { offered && !away }
         /// Whether the key row's Keyboard cap brings Sill's keyboard back, in place of iOS's; with iOS's up it puts that away.
@@ -261,6 +268,9 @@ enum LaptopKeyboard {
         /// Settings › Keyboard and Dictation › Keys.
         static let title = "Laptop Keyboard"
         static let footnote = "With your iPhone folded like a laptop, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPhone’s own: emoji, dictation and other languages."
+        /// Under Keyboard for Text Fields and Keyboard When Apps Opens while Laptop Keyboard is on, after their own lines.
+        static let textFields = "When your iPhone is folded like a laptop, Laptop Keyboard takes its place."
+        static let apps = "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap."
 
         /// VoiceOver's name of a key: what it does now. `tap`: what a tap on a function cap presses (FunctionKey.presses).
         static func label(_ key: Key, _ look: Look, tap: FunctionKey.Press) -> String {

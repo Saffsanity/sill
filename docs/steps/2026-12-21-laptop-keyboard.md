@@ -34,6 +34,26 @@ on the board.
 Checks: `laptop-keyboard`, `laptop-keys`, `typing-palms`, and `protocol`, `lock-policy`, `settings-menus`, `key-strokes` extended; the gate
 `Scripts/laptop-keyboard-check/live.py`. Photos: `Scripts/harness-photos/laptop-keyboard-duo.cases`.
 
+**iOS's keyboard keeps away (2026-12-27).** Noah, after his first try on his Duo: "when invoke the keyboard on a text field is enabled, it brings the
+system keyboard over the laptop keyboard. That is not how it should be. Instead, that setting should not be enabled when this setting is enabled."
+The cause: Keyboard for Text Fields' rule has had a place for a keyboard of Sill's own since #500 (`TextFieldKeyboard.Situation.ownKeyboard`)
+and obeys it, but nothing ever set it. Now `LaptopKeyboardPlace`, on the whole stream screen, says when Laptop Keyboard is the keyboard there: the
+switch on, the Duo folded like a laptop, no hardware keyboard, no touch controller (`Situation.takesPlace`), shown or put away. Then:
+- A tap in a text field on the Mac and Spotlight's button bring up nothing. What is typed on Laptop Keyboard goes to the field.
+- Keyboard When Apps Opens opens the list without the keyboard, which would cover all of it; a tap on the search box brings it.
+- A keyboard of iOS's that is up as the Duo is folded, or as the switch is turned on, goes (before, it stayed over Laptop Keyboard), whoever
+  brought it up. Settings, Menus, the tour, Full Screen's end, and iOS after an alert or Picture in Picture bring none back that was up before the fold.
+- By hand it is as it was: the hold on the keyboard key brings iOS's (its dictation is there too; Sill starts none by itself), and it stays until
+  it is put away. The key row's Keyboard cap brings Laptop Keyboard back. The window bar of this pose has no Keyboard button. fn F5 is the Mac's dictation.
+- No stored value changes: unfolded, or with Laptop Keyboard off, the next tap in a field brings the keyboard as set. Nothing comes up at the unfolding itself.
+- A hardware keyboard: neither shows, as before, and its small bar, asked for, no longer turns into iOS's keyboard as it goes.
+Under the two switches, on a Duo with Laptop Keyboard on, one sentence more says so. The words, the closer to Noah's first: "When your iPhone is
+folded like a laptop, Laptop Keyboard takes its place." or "Fold your iPhone like a laptop and you get Laptop Keyboard instead."; for the Apps list, "With Laptop
+Keyboard on and your iPhone folded like a laptop, it always waits for that tap." or "If you're using Laptop Keyboard, just tap the search box when you want it."
+The keyboard trap (#718) only writes down what is asked for, and asks for nothing. Each window of Sill has its own rule and its own place.
+`laptop-keyboard` has the fault as he saw it, then the mend, the cousins and 20,000 random sessions; `text-field-keyboard` (the wiring: 7 of its
+lines fail on the code before) and `hardware-keyboard` extended.
+
 **Its red check, and main merged in (2026-12-26).** CI was red from 2026-12-22 on one check of about 135, `lid-lock`: "the 2 s poll catches a lid
 the notification missed". The code was right. The check read the first 400 letters of `catalogPolled()` and this branch adds two lines at its
 top, so the lid's line, unchanged, lay past them. Main had met the same from #592 and read 800; with main merged in that was too few again.

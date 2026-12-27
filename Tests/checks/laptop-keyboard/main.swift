@@ -36,7 +36,197 @@ for bits in 0..<256 {
     let has = on && folded && !hidden && !system && !hardware && !controller && !tour
     check(s.shows == (has && !away), "\(s): shows \(s.shows)")
     check(s.bringsBack == (has && away), "\(s): the Keyboard cap brings it back \(s.bringsBack)")
+    let place = on && folded && !hardware && !controller
+    check(s.takesPlace == place && s.clears == (place && !hidden), "\(s): the place is its own \(s.takesPlace), iOS's goes \(s.clears)")
 }
+
+// MARK: iOS's keyboard keeps away (Noah, 2026-12-27: "it brings the system keyboard over the laptop keyboard")
+
+/// The stream screen around the three rules: InputOverlayProxy with the standing hold, TextFieldKeyboardLink and
+/// LaptopKeyboardPlace, each step done and told back at once.
+struct Stage {
+    var policy = HardwareKeyboardPolicy(attached: false, standing: true)
+    var rule = TextFieldKeyboard()
+    var laptop = K.Situation(switchOn: true)
+    /// Keyboard for Text Fields, as it is stored: nothing here changes it.
+    let fieldSwitch: Bool
+    /// The link says that Sill's own keyboard is in the place (false: as it was until 2026-12-27).
+    let told: Bool
+    var fullScreen = false, open = false, now = 0.0
+    var cause = TextFieldKeyboard.Cause.person
+    private var took = false, cleared = false
+
+    init(fieldSwitch: Bool = true, told: Bool = true) {
+        self.fieldSwitch = fieldSwitch; self.told = told
+        change(.person) { $0.joined() }
+    }
+    var iOSKeyboard: Bool { policy.isOwn }
+    var sills: Bool { var s = laptop; s.controlsHidden = fullScreen; s.systemKeyboard = iOSKeyboard; return s.shows }
+    var field: TextFieldKeyboard.Situation {
+        .init(switchOn: fieldSwitch, hardwareKeyboard: policy.attached, open: open, fullScreen: fullScreen, ownKeyboard: took)
+    }
+    mutating func change(_ by: TextFieldKeyboard.Cause, _ step: (inout HardwareKeyboardPolicy) -> [HardwareKeyboardPolicy.Action]) {
+        let outer = cause
+        cause = by
+        for action in step(&policy) {
+            switch action {
+            case .take(let automatic): change(by) { $0.became(automatic: automatic) }
+            case .letGo: change(by) { $0.resigned(); return [] }
+            case .makeOwn, .makeAutomatic, .makeOwnWhenPlaced: break
+            }
+        }
+        rule.keyboard(up: policy.isOwn, by: by)
+        cause = outer
+    }
+    /// The screen is drawn again: LaptopKeyboardPlace's two words.
+    mutating func drawn() {
+        guard told else { return }
+        laptop.controlsHidden = fullScreen; laptop.hardwareKeyboard = policy.attached
+        took = laptop.takesPlace
+        if laptop.clears, !cleared { change(.rule) { $0.madeWay() } }
+        cleared = laptop.clears
+    }
+    mutating func act(_ step: TextFieldKeyboard.Step?) {
+        guard let step else { return }
+        change(.rule) { step == .raise ? $0.shown(true) : $0.isOwn ? $0.toggled() : [] }
+    }
+    mutating func fold(_ folded: Bool) { laptop.folded = folded; drawn() }
+    mutating func turnSwitch(_ on: Bool) { laptop.switchOn = on; drawn() }
+    mutating func controller(_ on: Bool) { laptop.controller = on; drawn() }
+    mutating func hardware(_ on: Bool) { change(.person) { $0.keyboard(attached: on) }; drawn() }
+    mutating func tapField() { now += 0.2; rule.click(); act(rule.heard(inField: true, tap: true, at: now, field)) }
+    mutating func leaveField() { now += 0.2; act(rule.heard(inField: false, tap: false, at: now, field)); now += 1; act(rule.due(at: now, field)) }
+    mutating func spotlight() { act(rule.spotlight(field)) }
+    /// The key row's Keyboard cap where iOS's keyboard is its, and Laptop Keyboard's key held.
+    mutating func hand() { change(.person) { $0.toggled() } }
+    mutating func putBack() { if rule.comesBack, !took { change(.aside) { $0.shown(true) } } }
+    /// Settings, or the tour, opened and closed, `meanwhile` in between.
+    mutating func settings(_ meanwhile: (inout Stage) -> Void = { _ in }) {
+        let was = iOSKeyboard
+        change(.aside) { $0.shown(false) }; open = true; change(.person) { $0.takers([.settings]) }
+        meanwhile(&self)
+        open = false; change(.person) { $0.takers([]) }
+        if was { putBack() }
+    }
+    mutating func hidden(_ meanwhile: (inout Stage) -> Void = { _ in }) {
+        let was = iOSKeyboard
+        change(.aside) { $0.isOwn ? $0.toggled() : [] }; fullScreen = true; drawn()
+        meanwhile(&self)
+        fullScreen = false
+        if was { putBack() }
+        drawn()
+    }
+    /// Something of iOS's took the keyboard and gave it back (an alert, another app, the way back from Picture in Picture).
+    mutating func alert(_ meanwhile: (inout Stage) -> Void = { _ in }) {
+        change(.person) { $0.resigned(); return [] }
+        meanwhile(&self)
+        change(.person) { $0.became(automatic: nil) }
+    }
+}
+
+do {
+    var before = Stage(told: false)
+    before.fold(true)
+    check(before.sills, "folded, before the mend: Laptop Keyboard shows")
+    before.tapField()
+    check(before.iOSKeyboard && !before.sills, "the fault as Noah saw it: a tap in a text field, and iOS's keyboard is over it")
+
+    var s = Stage()
+    s.fold(true); s.tapField()
+    check(s.sills && !s.iOSKeyboard, "mended: a tap in a text field leaves Laptop Keyboard where it is")
+    s.spotlight()
+    check(s.sills && !s.iOSKeyboard, "so does Spotlight opened from here")
+    s.laptop.away = true; s.tapField()
+    check(!s.iOSKeyboard, "put away until the next fold, still none by itself")
+    s.laptop.away = false
+    s.hand()
+    check(s.iOSKeyboard && !s.sills, "its key held: iOS's comes")
+    s.tapField(); s.leaveField()
+    check(s.iOSKeyboard, "and stays, the person's own")
+    s.alert()
+    check(s.iOSKeyboard, "through an alert too")
+    s.hand()
+    check(!s.iOSKeyboard && s.sills, "put away: Laptop Keyboard is back")
+    s.fold(false)
+    check(!s.iOSKeyboard && s.field.switchOn, "unfolded: nothing comes by itself, the switch as it is stored")
+    s.tapField()
+    check(s.iOSKeyboard, "and the next tap in a field brings the keyboard, as set")
+    s.leaveField()
+    check(!s.iOSKeyboard, "which goes as the cursor leaves")
+}
+do {
+    var s = Stage()
+    s.tapField()
+    check(s.iOSKeyboard, "open flat, a field's keyboard up")
+    s.fold(true)
+    check(s.sills && !s.iOSKeyboard, "folded with it up: it goes, Laptop Keyboard shows")
+    var own = Stage()
+    own.hand(); own.fold(true)
+    check(own.sills, "the person's own from before the fold too")
+    var off = Stage()
+    off.turnSwitch(false); off.fold(true); off.tapField()
+    check(off.iOSKeyboard, "Laptop Keyboard off: the laptop pose as ever")
+    off.turnSwitch(true)
+    check(off.sills, "turned on in the pose: iOS's goes")
+    off.turnSwitch(false); off.tapField()
+    check(off.iOSKeyboard, "turned off in the pose: the by-itself switch acts again")
+    var never = Stage(fieldSwitch: false)
+    never.fold(true); never.tapField(); never.fold(false); never.tapField()
+    check(!never.iOSKeyboard && !never.field.switchOn, "a by-itself switch that is off stays off")
+}
+do {
+    var s = Stage()
+    s.tapField(); s.settings { $0.fold(true) }
+    check(s.sills, "folded while Settings was open over iOS's keyboard: it does not come back")
+    var h = Stage()
+    h.hand(); h.hidden { $0.fold(true) }
+    check(h.sills, "nor folded in Full Screen")
+    var a = Stage()
+    a.hand(); a.alert { $0.fold(true) }
+    check(a.sills, "nor given back by iOS after a fold (an alert, Picture in Picture)")
+    var f = Stage()
+    f.hidden { $0.hand(); $0.fold(true) }
+    check(f.sills, "one brought up by hand in Full Screen goes as the controls come back")
+    var u = Stage()
+    u.hidden { $0.hand(); $0.fold(true); check($0.iOSKeyboard, "but not before: Laptop Keyboard does not show there") }
+    var k = Stage()
+    k.fold(true); k.hardware(true); k.tapField()
+    check(!k.iOSKeyboard && !k.laptop.takesPlace, "a hardware keyboard: neither comes up")
+    k.hand(); k.hardware(false)
+    check(k.sills, "its bar, asked for, does not turn into iOS's keyboard as it goes")
+    var c = Stage()
+    c.fold(true); c.controller(true); c.tapField()
+    check(c.iOSKeyboard, "the touch controller in the place, where Laptop Keyboard steps aside: the switch acts as set")
+    c.controller(false)
+    check(c.sills, "and Laptop Keyboard is back as it goes")
+}
+do {
+    // Any order of it all: over Laptop Keyboard's place, iOS's keyboard is up only at the person's asking since it began.
+    var g = Rng(s: 597), broken = 0, folds = 0, asked = 0
+    for _ in 0..<20_000 {
+        var s = Stage(), hands = false
+        for _ in 0..<14 {
+            let had = s.laptop.clears
+            switch g.next() % 11 {
+            case 0, 1: s.fold(!s.laptop.folded)
+            case 2, 3: s.tapField()
+            case 4: s.leaveField()
+            case 5: s.spotlight()
+            case 6: s.hand(); hands = s.iOSKeyboard
+            case 7: let turn = g.next() % 2 == 0; s.settings { if turn { $0.fold(!$0.laptop.folded) } }
+            case 8: let turn = g.next() % 2 == 0; s.hidden { if turn { $0.fold(!$0.laptop.folded) } }
+            case 9: let turn = g.next() % 2 == 0; s.alert { if turn { $0.fold(!$0.laptop.folded) } }
+            default: if g.next() % 2 == 0 { s.turnSwitch(!s.laptop.switchOn) } else { s.controller(!s.laptop.controller) }
+            }
+            if s.laptop.clears != had { hands = false }
+            if s.laptop.clears { folds += 1; if s.iOSKeyboard { asked += 1; if !hands { broken += 1 } } }
+        }
+    }
+    check(broken == 0 && folds > 20_000 && asked > 500, "20,000 random sessions: \(broken) of \(folds) moments with iOS's keyboard over the place unasked (\(asked) asked for)")
+}
+
+check(K.Copy.textFields == "When your iPhone is folded like a laptop, Laptop Keyboard takes its place."
+      && K.Copy.apps == "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap.", "what the two other switches say more")
 
 // MARK: The board, by the mockup
 

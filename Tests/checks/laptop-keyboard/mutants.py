@@ -5,20 +5,29 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 F = "iOSClient/LaptopKeyboard.swift"
 L = "Sources/StreamProtocol/KeyLegends.swift"
-OFFERED = "switchOn && folded && !controlsHidden && !systemKeyboard && !hardwareKeyboard && !controller && !tour }"
+H = "iOSClient/HardwareKeyboardPolicy.swift"
+T = "iOSClient/TextFieldKeyboard.swift"
+PLACE = "{ switchOn && folded && !hardwareKeyboard && !controller }"
+OFFERED = "{ clears && !systemKeyboard && !tour }"
 M = [
     ("on unless turned off", F, "static let defaultOn = false", "static let defaultOn = true"),
     ("the switch under another key", F, 'static let switchKey = "Sill.laptopKeyboard"', 'static let switchKey = "Sill.laptopMode"'),
     # When it shows
-    ("without the switch", F, OFFERED, OFFERED.replace("switchOn && ", "")),
-    ("open flat", F, OFFERED, OFFERED.replace("folded && ", "")),
-    ("in Full Screen", F, OFFERED, OFFERED.replace("!controlsHidden && ", "")),
+    ("without the switch", F, PLACE, PLACE.replace("switchOn && ", "")),
+    ("open flat", F, PLACE, PLACE.replace("folded && ", "")),
+    ("in Full Screen", F, "{ takesPlace && !controlsHidden }", "{ takesPlace }"),
     ("under iOS's keyboard", F, OFFERED, OFFERED.replace("!systemKeyboard && ", "")),
-    ("with a hardware keyboard", F, OFFERED, OFFERED.replace("!hardwareKeyboard && ", "")),
-    ("over the touch controller", F, OFFERED, OFFERED.replace("!controller && ", "")),
+    ("with a hardware keyboard", F, PLACE, PLACE.replace("!hardwareKeyboard && ", "")),
+    ("over the touch controller", F, PLACE, PLACE.replace(" && !controller", "")),
     ("over what the tour points at", F, OFFERED, OFFERED.replace(" && !tour", "")),
     ("put away and there", F, "var shows: Bool { offered && !away }", "var shows: Bool { offered }"),
     ("the Keyboard cap always Sill's", F, "var bringsBack: Bool { offered && away }", "var bringsBack: Bool { offered }"),
+    # iOS's keyboard keeps away
+    ("a text field's keyboard over it", T, " && !ownKeyboard }", " }"),
+    ("iOS's keyboard stays through a fold", H, "        hold = .automatic\n        return [wantsAutomatic ? .makeAutomatic : .letGo]", "        return []"),
+    ("iOS gives it back after a fold", H, "        ownWanted = false\n        lastHeld = .automatic\n", "        ownWanted = false\n"),
+    ("the text fields' line gone", F, "Laptop Keyboard takes its place.", "Laptop Keyboard is used."),
+    ("the Apps list's line gone", F, "it always waits for that tap.", "it waits."),
     # The board
     ("a narrower delete", F, "add(.key(0x2A), 1.5)", "add(.key(0x2A), 1.25)"),
     ("caps and return the same as tab", F, "add(.capsLock, 1.75)", "add(.capsLock, 1.5)"),

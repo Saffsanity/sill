@@ -744,6 +744,10 @@ struct StreamScreen: View {
             }
             #endif
             .modifier(FullScreenSystem(hidden: hidden))
+            // Laptop Keyboard is the keyboard of the laptop pose: nothing brings iOS's over it by itself. The hinge as read,
+            // so that Full Screen's end, which puts a keyboard back, knows it already.
+            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && read.info(in: geo.size).horizontalBand != nil,
+                                          controlsHidden: hidden, controller: TouchPadDebug.shows(client.touchPadShown)))
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
@@ -893,13 +897,13 @@ struct StreamScreen: View {
             // where it takes one (Keyboard When Apps Opens); else it goes. A defer, so it has the last word.
             defer {
                 if open, overlay.textFields.rule.ours {
-                    let searches = AppDrawer.searchesOnOpen(personsKeyboardUp: false, hardwareKeyboard: overlay.policy.attached, client: client)
+                    let searches = AppDrawer.searchesOnOpen(personsKeyboardUp: false, overlay: overlay, client: client)
                     drawerSearchPending = searches
                     if !searches { overlay.byItself(up: false) }
                 }
             }
             client.noteAction()
-            drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
+            drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, overlay: overlay, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
         .modifier(SettingsCovers(client: client, open: settingsOpen))
@@ -3941,15 +3945,17 @@ struct AppDrawer: View {
     /// the switch on, or a hardware keyboard, which draws none. Not while the person's own keyboard is up, which they
     /// raised to type to the Mac and the drawer leaves up (a tap on the box still takes it); a hardware keyboard's hold is
     /// no one's, so its keys type to search and go back to the Mac as the drawer closes (HardwareKeyboardPolicy's takers).
+    /// Nor where Laptop Keyboard is the keyboard, which iOS's would cover.
     /// Not for a locked Mac's drawer, which has no search field (it would take the keyboard later, as the Mac unlocks).
     /// Never for the DEBUG harness's `-SillDrawer`, whose photos show the drawer as it was (`-SillDrawerSearch` shows it
     /// with a keyboard, `-SillDrawerOpenAt` as the Apps button opens it).
-    static func searchesOnOpen(personsKeyboardUp: Bool, hardwareKeyboard: Bool, client: StreamClient) -> Bool {
+    static func searchesOnOpen(personsKeyboardUp: Bool, overlay: InputOverlayProxy, client: StreamClient) -> Bool {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "SillDrawer") { return false }
         #endif
         return AppsKeyboard.opensReady(switchOn: AppsKeyboard.on(stored: UserDefaults.standard.object(forKey: AppsKeyboard.key)),
-                                       up: personsKeyboardUp, attached: hardwareKeyboard, searches: client.lockWhy == nil || client.lockView)
+                                       up: personsKeyboardUp, attached: overlay.policy.attached, searches: client.lockWhy == nil || client.lockView,
+                                       ownKeyboard: overlay.textFields.ownKeyboard)
     }
 
     var body: some View {

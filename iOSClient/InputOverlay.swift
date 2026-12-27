@@ -2461,8 +2461,11 @@ final class InputOverlayProxy {
     /// after (a hardware keyboard's hold comes back by itself, `takers`).
     func setKeyboard(shown: Bool) {
         if shown, !textFields.rule.comesBack { return }     // it was a text field's, and the cursor left it meanwhile
+        if shown, textFields.ownKeyboard { return }         // folded meanwhile: Laptop Keyboard is the keyboard now
         change(shown ? "the person's keyboard back" : "taken down", by: .aside) { $0.shown(shown) }
     }
+    /// Laptop Keyboard has the lower half from now on: a keyboard of iOS's that is up goes (LaptopKeyboardPlace).
+    func makeWay() { change("Laptop Keyboard's place", by: .rule) { $0.madeWay() } }
     /// A hardware keyboard attached or the last one went (HardwareKeyboardMonitor).
     func update(attached: Bool) {
         change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) }

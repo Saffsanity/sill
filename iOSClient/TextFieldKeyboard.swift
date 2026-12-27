@@ -10,7 +10,7 @@ import Foundation
 ///   none. Opening Spotlight from this device counts as well: there is nothing else to do in it but type.
 /// - **Never** with a hardware keyboard, with anything open over the stream (Settings, the Apps list, Menus, the tour, a
 ///   pairing), in Full Screen, whose controls hide the keyboard and bring it back themselves (StreamScreen.hideChrome),
-///   or while a keyboard of Sill's own stands in its place (`ownKeyboard`: none yet, issue #403).
+///   or while a keyboard of Sill's own stands in its place (`ownKeyboard`: Laptop Keyboard, issue #403).
 /// - **Away, only the one it brought up,** `wait` after the Mac said that the cursor left. A keyboard the person brought up
 ///   with the Keyboard button is theirs and stays.
 /// - **It never fights the person.** Put away by hand, the keyboard stays away until their next click in a field; the Mac's
@@ -39,6 +39,7 @@ struct TextFieldKeyboard: Equatable {
         /// Something open over the stream takes the keyboard or must keep keys from the Mac (HardwareKeyboardPolicy.Taker).
         var open = false
         var fullScreen = false
+        /// Laptop Keyboard is the keyboard here (LaptopKeyboard.Situation.takesPlace): what is typed on it goes to the field.
         var ownKeyboard = false
 
         /// Whether the keyboard may come up by itself.
