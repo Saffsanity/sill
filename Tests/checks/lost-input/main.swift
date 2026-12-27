@@ -77,7 +77,7 @@ func asked() -> NativeTouchState {
     _ = s.asks(true, a); _ = s.asks(true, b)
     return s
 }
-func ready() -> NativeTouchState { var s = asked(); _ = s.made(display, taken: true); return s }
+func ready() -> NativeTouchState { var s = asked(); _ = s.made(display, taken: true, at: 1); return s }
 let down = [F(id: 1, x: 0.5, y: 0.5)], moved = [F(id: 1, x: 0.6, y: 0.5)], up = [F(id: 1, x: 0.6, y: 0.5, end: F.up)]
 
 var s = ready()
@@ -85,8 +85,9 @@ _ = s.took(down, from: a, in: whole, at: 1); _ = s.took(moved, from: a, in: whol
 check(names(&s) == [], "a tap that goes loses nothing")
 s = asked()
 _ = s.took(down, from: a, in: whole, at: 1)
-check(names(&s) == ["touch.notReady a"], "no touchscreen yet")
-_ = s.made(display, taken: true)
+check(names(&s) == [], "no touchscreen yet: it waits")
+_ = s.made(display, taken: true, at: 3)
+check(names(&s) == ["touch.notReady a"], "it waited too long")
 _ = s.took(moved, from: a, in: whole, at: 1.1); _ = s.took(up, from: a, in: whole, at: 1.2)
 check(names(&s) == ["touch.barred a", "touch.barred a"], "and it counts for nothing until it has left, the lift included")
 check(s.takeLost().isEmpty, "told once")

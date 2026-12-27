@@ -711,7 +711,7 @@ enum MockCatalog {
         // …and the function row as its icons say (`WindowList.specialKeys` 1, #297); `-SillSpecialKeys 0`: a Mac before it.
         client.hostSpecialKeys = c == .legacy || defaults.string(forKey: "SillSpecialKeys") == "0" ? nil : SpecialKey.generation
         // …and has native touch (`WindowList.nativeTouch`) only with `-SillMockNativeTouch N` (0 not now, 1 it can, 2 ready):
-        // no Mac has it turned on yet.
+        // without it, a Mac before native touch, with an older macOS or with its switch off.
         client.hostNativeTouch = c == .legacy || defaults.object(forKey: "SillMockNativeTouch") == nil ? nil : defaults.integer(forKey: "SillMockNativeTouch")
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1

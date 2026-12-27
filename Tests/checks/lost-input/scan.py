@@ -49,7 +49,8 @@ COUNTER = re.compile(r'"((?:in|win|disp|lock|unlock|touch|pad)\.[A-Za-z][\w.>]*)
 # Files whose every counter is the input's, whatever function it stands in, and the counters no literal on the way names.
 WHOLE = [S + "InputInjector.swift", S + "NativeTouchHub.swift", S + "VirtualTouchscreen.swift", S + "VirtualPads.swift", S + "PadHub.swift"]
 NAMED = {"disp.heldPress": (S + "DisplayWake.swift", 'heldKey = "disp.heldPress"'), "pad.refused.…": (S + "PadHub.swift", '"pad.refused.\\(why.rawValue)"'),
-         "ptr.mac": (S + "PointerWatch.swift", 'bump("ptr.mac")'), "menu.refused": (S + "MenuMirror.swift", 'bump("menu.refused")')}
+         "ptr.mac": (S + "PointerWatch.swift", 'bump("ptr.mac")'), "menu.refused": (S + "MenuMirror.swift", 'bump("menu.refused")'),
+         "in.ownKeys": (S + "DeviceKeys.swift", 'counter = "in.ownKeys"')}
 EXIT = re.compile(r"\b(return|continue|break)\b")
 LABEL = re.compile(r"(?m)^[ \t]*(?:case\b[^\n]*?:|default:)")
 failed = passed = 0
