@@ -33,12 +33,33 @@ experimental badge that says Recommended." He saw a mock-up of the three states 
   the choices stay under the finger. Title, badge and choices need about 530 points in the card at the ordinary text size; with less
   the choices go under the title, as `AdaptiveRow` did before when they did not fit.
 - The line said and opened nothing but the name and the badge. What Native Touch does and the way out are the two footnotes under the
-  card, and they stay, in every mode; so the badge needs no tap.
-- VoiceOver: the title is heard with its badge ("Touch Mode, Recommended"), then the choices. Without a badge it is hidden as in every
-  such row, whose choices carry the title.
+  card, and they stay, in every mode. Since the same day a tap on the badge says why, too (below).
+- VoiceOver: the badge is heard with the title ("Touch Mode, Recommended"), then the choices. Without a badge neither is heard, as in
+  every such row, whose choices carry the title.
 - Left alone: Sill for Mac's two rows, where the badge is of Native Touch itself; the setup and the tour (#724), whose cards are of one
-  mode each. The setup's own Recommended is a filled blue capsule.
+  mode each. The setup's own Recommended was a filled blue capsule; it is this green one since 75184535c on #724's branch.
 - "Recommended" is the setup's word too, so its drafts in the eight languages are written (#724's words).
+
+## A tap on the badge says why (Noah, later on 2026-12-27)
+
+Noah, asked whether a tap on Experimental should open the explanation: "Yes a tap on experimental or recommended should explain why".
+
+- **What opens:** a small card under the badge with an X, the rest of Settings dimmed. It closes by the X, a tap anywhere else, Esc and
+  VoiceOver's escape, and a tap beside it does nothing else. It fades in and out in 0.15 s and draws nothing at rest.
+- **Its words** (`TouchMode.why`). "Why Recommended?": "It’s the easiest one to start with: just tap what you want to click. Your Mac sees
+  an ordinary mouse click, so it works in every app." "Why Experimental?": the notes' own two pieces, from the same source (`nativeNote`,
+  `whenTouchesStop`), and between them "It’s still pretty new, and some apps don’t act on touches. For those, just choose Direct Touch."
+- **The shape** is the HDR notice's card, now a piece of its own (`noticeCard`). The Touch Controller's reason, whose pop-up with an X Noah
+  asked for on 2026-12-26, is a mockup that takes the same shape and is not built; it can use this piece.
+- **Not a system popover:** Settings has no system presentation (HostSettingsPanel's header says why). The badge hands its place up to the
+  pane (`BadgeWhy`, a preference), which draws the card over all its rows; so it works wherever the row is, Favorites and the search's
+  results included. `SettingsPane.Layout.note` says where: under the badge, over it where there is no room, in the badge's own column, never
+  on the Duo's fold or the home indicator, and scrolling inside where larger text makes it taller than the page.
+- **Found on the way:** an anchor counts from the left also right to left, where the card stood at the wrong side; and the tour's check had
+  failed since the badge came (it reads Touch Mode's row as text), mended here.
+- **The badge's outline** looked notched at both ends in the first off-screen drawings. That was the drawing: AppKit's `cacheDisplay` draws a
+  capsule's inner stroke with a flat piece at each end. SwiftUI's own renderer and the simulator's photo of the same badge show it whole.
+- `-SillBadgeWhy 1` opens the card for a photo.
 
 ## With the other drafts
 
@@ -60,6 +81,9 @@ checks still finds its line (by text alone). Drawn off screen the same way, each
 to 640 points) and five text sizes, and right to left at the ordinary size: the card's height is the same for all three choices in all 25, one
 line at 640 points and two at 560 and less at the ordinary size. At 264 points the three choices are wider than the card (before this too;
 no layout here is known to be that narrow).
+
+The tap: `settings-pane` 498 cases, `pointer-presence` 478, `settings-menus` 443 and the ten checks that read the changed files pass; drawn off
+screen for both badges on an iPhone's width and a low wide screen, ordinary and larger text, both ways round. Its photos are queued.
 
 Queued for a quiet Mac: the checks `pointer-presence` and `settings-menus` after this change, the mutants (nineteen new, nine of them for this badge), the Mac's
 release build, photos of each choice on the Duo (closed, open), an iPhone and an iPad mini. The first badge's photos were taken (Duo, iPhone). Not tried on a real
