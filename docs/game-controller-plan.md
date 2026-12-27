@@ -302,7 +302,7 @@ this Mac and Apple's pages:
   automatically turns on", and quitting turns it off. Nothing says a controller can start or stop it. A windowed app on
   iPadOS is not described.
 - **What it changes:** the app comes first for the CPU and GPU, background tasks get less, and the Bluetooth sampling rate
-  doubles for controllers and AirPods. On the Mac, a streaming client's developer proposed turning the key off because
+  doubles for controllers and AirPods. On the Mac, a streaming client turned the key off (2026-12-08) because
   a Bluetooth mouse stuttered in Game Mode: not looked at on iOS.
 - **The person's switch:** Control Center › Game Overlay › Controls › Game Mode, while the app is in full screen; off "remains
   off for that game until you turn it on again".
