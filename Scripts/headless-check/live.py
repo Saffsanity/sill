@@ -65,11 +65,14 @@ Phase 2a (virtual-desktop-2a, 2026-11-18; Noah: "should default to resolution an
   closes, macOS says the screens slept and locks 0.2 s later: Sill's display is made at once (said, on a test host),
   well inside macOS's two seconds before its Clamshell Sleep, with no wait and no "none made until they wake".
 - lidalone: the same closing with no device connected: nothing made, nothing held.
+- hdr (Noah, 2026-12-25: "Why can't a Mac with no screen attached get HDR on the display"): Color on HDR, a device whose screen shows HDR: the
+  display is said to be an HDR one and the Desktop is sent in 10 bits from its first stream; Color to SDR: today's picture, the display left alone.
+- hdrlate: Color on SDR as the display is made, HDR chosen after: the display stays, the picture SDR, and the log says so once.
 Each host lives under 40 s and is killed at the end.
 
     Scripts/headless-check/live.py OUT [switch|view|screenless|flicker|waiting|sleep|goneasleep|dropoff|after|nodevice|
                                         lidclose|tapwake|ownlid|ownlidawake|size|screen60|nosize|software120|raise|raiseno|guard|guardok|guardkill|hang|offconsole|kept|
-                                        switchoff|lidlock|lidmonitor|lidfreeze|lidalone|all]
+                                        switchoff|lidlock|lidmonitor|lidfreeze|lidalone|hdr|hdrlate|all]
 
 Needs .build/release/SillHost (swift build -c release), or another build's in HEADLESS_CHECK_HOST. Exits 1 when a verdict
 fails."""
@@ -485,7 +488,9 @@ def run_size(out):
             and re.search(TEST_LINE + r" for iPad mini, its screen\.$", created[1]) is not None,
             f"made at the asking iPad mini's size, grown to 800, at 120 Hz whatever it asks: {created[1]!r}")
     rates = streaming_fps(h, created[0] or 99)
-    verdict(rates == [30, 60, 30], f"the Desktop at the iPad's 30, at 60 while the iPhone is there: {rates}")
+    # The iPhone here picks the Desktop as it joins, before it says its size: a start more at the rate there is.
+    changes = [r for i, r in enumerate(rates) if i == 0 or r != rates[i - 1]]
+    verdict(changes == [30, 60, 30], f"the Desktop at the iPad's 30, at 60 while the iPhone is there: {rates}")
     verdict(not h.all(RAISED), "the display's rate never changed")
     verdict(len(h.all(CREATED)) == 1, f"one display for both: {h.all(CREATED)}")
 
@@ -716,6 +721,31 @@ def run_switchoff(out):
     verdict(len(h.all(STREAMING, 1.0)) >= 2, f"the Desktop streams as before, at each ask: {h.all(STREAMING, 1.0)}")
 
 
+def run_hdr(out):
+    print("== hdr: a screenless Mac, Color on HDR, a device whose screen shows it; SDR chosen later", flush=True)
+    d, l = files(out, "hdr", STANDIN, "0")
+    h = Host(out, "hdr", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_HDR": "off@10"}, args=["--hdr=hdr"])
+    c = client(h, out, "hdr-c1", 13, ["desktop", "--device=iPhone Duo", "--hdr"], start=1.0)
+    c.join(); h.at(16.0); h.stop()
+    verdict(len(h.all(CREATED)) == 1 and len(h.all(r"^HDR: that display is said to be an HDR one")) == 1, f"one display, an HDR one: {h.all(CREATED)}")
+    first, off = h.first(STREAMING), h.first(STREAMING, 10.0)
+    verdict(first[1] is not None and "HDR (PQ, 10-bit)" in first[1], f"10-bit from the first stream: {first}")
+    verdict(off[1] is not None and "HDR" not in off[1], f"SDR chosen: today's picture: {off}")
+    verdict(not h.all(r"^HDR: Sill's display for this Mac"), "nothing waits")
+
+
+def run_hdrlate(out):
+    print("== hdrlate: a screenless Mac, Color on SDR as its display is made; HDR chosen later", flush=True)
+    d, l = files(out, "hdrlate", STANDIN, "0")
+    h = Host(out, "hdrlate", {"SILL_TEST_HEADLESS": d, "SILL_TEST_LOCKED_FILE": l, "SILL_TEST_HDR": "pq@8"})
+    c = client(h, out, "hdrlate-c1", 12, ["desktop", "--device=iPhone Duo", "--hdr"], start=1.0)
+    c.join(); h.at(15.0); h.stop()
+    verdict(len(h.all(CREATED)) == 1 and not h.all(REMOVED), f"one display, left where it is: {h.all(CREATED)}")
+    verdict(not h.all(STREAMING + r".*HDR"), "the picture stays SDR")
+    said = h.all(r"^HDR: Sill's display for this Mac, which has no screen, was made without HDR")
+    verdict(len(said) == 1 and said[0] >= 8, f"said once: {said}")
+
+
 def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
@@ -730,7 +760,7 @@ def main():
                       ("guardkill", run_guardkill), ("hang", run_hang),
                       ("offconsole", run_offconsole), ("kept", run_kept), ("switchoff", run_switchoff),
                       ("lidlock", run_lidlock), ("lidmonitor", run_lidmonitor), ("lidfreeze", run_lidfreeze),
-                      ("lidalone", run_lidalone)):
+                      ("lidalone", run_lidalone), ("hdr", run_hdr), ("hdrlate", run_hdrlate)):
         if name in which or "all" in which: run(out)
     bad = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(bad)} of {len(verdicts)} verdicts passed")

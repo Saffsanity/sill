@@ -18,6 +18,7 @@
 //   K7 VoiceOver's actions: each other group, its first cap in view where they take the row, and the words;
 //   K8 the halves' two pages: whole at both rests, one slide between them;
 //   K9 the words of Settings;
+//   K13 Keyboard in the row's last place on every page the halves' row has, at every width, and the air beside a cap's word;
 //   K11 Mic and Camera (Noah, 2026-12-23), each while the Mac takes it: right after shift on a phone, the numbers of each
 //      width; in the same order in the halves' one line, before the arrows, Keyboard still at its end; right after shift in the split row; no
 //      cap ever cut; VoiceOver's actions and words;
@@ -318,7 +319,8 @@ for group in combos.flatMap({ $0 }) + shared.flatMap({ $0 }) + [.tools(spotlight
     if group.caps != size(group) || group.list.count != size(group) || Set(group.list).count != group.list.count { violated("a group's caps", "\(group.list)") }
 }
 settle("K11 every group's caps, each once")
-eq(R.Group.tools(spotlight: true).list, [.keyboard, .spotlight], "K11 Keyboard, then Spotlight, in the halves' own row, as before")
+eq(R.Group.tools(spotlight: true).list, [.spotlight, .keyboard], "K11 Spotlight, then Keyboard, in the halves' own row (Keyboard first until 2026-12-24)")
+eq(R.Group.tools(spotlight: false).list, [.keyboard], "K11 and Keyboard alone while a window streams")
 eq(R.Group.toggles(three).list, [.toggle(.microphone), .toggle(.camera), .toggle(.flip)], "K11 a cap is the toggle it is, wherever it stands")
 eq([R.Group.modifiers, .arrows, .functions].map { $0.list.first! }, [.named(0), .arrow(0), .function(0)], "K11 and the key it is")
 func pinned(_ row: CGFloat, _ toggles: [R.Toggle], spotlight: Bool, _ f: Bool, gap g: CGFloat = gap) -> Strip {
@@ -401,6 +403,73 @@ for row: CGFloat in [472, 641, 716, 996] {
     eq(pages.rests, [0, row + gap], "K8 a row of \(row) pt: its own caps, then F1 to F12 a whole page on")
     eq(R.rest(from: 0, to: row * 0.4, rests: pages.rests), row + gap, "K8 a slide to F1 to F12")
     eq(R.rest(from: row + gap, to: row * 0.5, rests: pages.rests), 0, "K8 and back")
+}
+
+// MARK: K13 Keyboard, last on every page
+
+typealias Line = PhoneKeyRow.FunctionLine
+/// Every place Keyboard has in a row `row` wide, as (its leading edge, its width), from the rules' own numbers: the row's own page
+/// (or its first view with a toggle), F1 to F12's, and with the Desktop streaming or a window. `split`: an iPad window under 600 pt.
+func keyboards(_ row: CGFloat, split: Bool, toggles: [R.Toggle], gap g: CGFloat = gap) -> [(spotlight: Bool, own: CGRect, functions: CGRect)] {
+    [false, true].map { spotlight in
+        if !split, !toggles.isEmpty {
+            let s = pinned(row, toggles, spotlight: spotlight, true, gap: g)      // stands still beside every rest
+            let at = CGRect(x: s.rowWidth + s.gap, y: 0, width: s.capWidth, height: 44)
+            return (spotlight, at, at)
+        }
+        let caps = R.own(spotlight: spotlight).flatMap(\.list)
+        let line = split ? Array(caps.dropFirst(6)) : caps
+        let n = CGFloat(line.count), cap = (row - (n - 1) * g) / n
+        guard let i = line.firstIndex(of: .keyboard) else { return (spotlight, .null, .null) }
+        let f = Line(rowWidth: row, gap: g, own: line.count, count: split ? 6 : 12), before = CGFloat(split ? 6 : 12) * (f.cap + f.gap)
+        return (spotlight, CGRect(x: CGFloat(i) * (cap + g), y: 0, width: cap, height: 44), CGRect(x: before, y: 0, width: f.keyboard, height: 44))
+    }
+}
+// The photo cases' windows: a Slide Over, iPad mini's half and an iPad's compact one, iPad Pro's half, the Duo's inner display
+// upright, iPad mini and iPad Pro whole; each row 28 pt narrower.
+for (window, what) in [(CGFloat(375), "the narrowest iPad window"), (500, "a compact one"), (561, "iPad mini's half"), (600, "iPad Pro's half"),
+                       (669, "the Duo's inner display"), (744, "iPad mini"), (834, "iPad Pro")] {
+    for toggles in [[], three] as [[R.Toggle]] {
+        for k in keyboards(window - 28, split: window < 600, toggles: toggles) {
+            let with = "\(what), \(toggles.isEmpty ? "no toggle" : "Mic and Camera"), Spotlight \(k.spotlight)"
+            near(k.own.maxX, window - 28, "K13 \(with): Keyboard at the row's end", within: 1e-6)
+            near(k.functions.maxX, window - 28, "K13 \(with): and on F1 to F12's page", within: 1e-6)
+            check("K13 \(with): under the same finger on both (\(k.own.midX), \(k.functions.midX))", k.functions.minX < k.own.midX && k.functions.width >= 39)
+        }
+    }
+}
+let inner12 = Line(rowWidth: 641, gap: gap, own: 12, count: 12), inner11 = Line(rowWidth: 641, gap: gap, own: 11, count: 12)
+near(inner12.keyboard, (641.0 - 88) / 12, "K13 the Duo's inner display: Keyboard on F1 to F12's page as wide as on the row's own")
+near(inner12.cap, 44, "K13 and the F keys a touch target's least")
+near(inner11.keyboard, (641.0 - 80) / 11, "K13 while a window streams, eleven caps: as wide as there too")
+near(inner11.cap, 44, "K13 and the F keys the same")
+let mini = Line(rowWidth: 533, gap: gap, own: 5, count: 6)
+eq([mini.gap, mini.keyboard], [8, (533 - 32) / 5], "K13 iPad mini's half window: Keyboard as wide as beside the arrows, 8 pt apart")
+near(mini.cap, (533 - 48 - 100.2) / 6, "K13 F7 to F12 share the rest")
+let over = Line(rowWidth: 347, gap: gap, own: 5, count: 6)
+eq([over.gap, over.cap, over.keyboard], [5, 44, 53], "K13 the narrowest window: 5 pt apart, F7 to F12 44 pt, Keyboard the rest")
+for w in stride(from: 292.0, through: 1_400, by: 0.5) { for g in [CGFloat(4), 8] { for (own, count) in [(5, 6), (6, 6), (11, 12), (12, 12)] {
+    if count == 12, w < 572 { continue }
+    let f = Line(rowWidth: CGFloat(w), gap: g, own: own, count: count), at = "\(own) own, \(count) F keys, \(g) apart, a row of \(w): \(f)"
+    let there = (CGFloat(w) - CGFloat(own - 1) * g) / CGFloat(own), equal = (CGFloat(w) - CGFloat(count) * f.gap) / CGFloat(count + 1)
+    if abs(CGFloat(count) * (f.cap + f.gap) + f.keyboard - CGFloat(w)) > 1e-6 { violated("the line not filled", at) }
+    if f.gap > g || f.gap < min(g, 5) { violated("the gap", at) }
+    if f.keyboard > there + 1e-6 { violated("Keyboard wider than on the row's own page", at) }
+    if f.keyboard < there - 1e-6, f.cap > 44.001 { violated("Keyboard gave way for nothing", at) }
+    if f.keyboard < min(there, equal) - 1e-6 { violated("Keyboard narrower than an equal share", at) }
+    if f.cap < 43.999, f.gap > min(g, 5) + 1e-6 { violated("narrow F keys with room between them", at) }
+    if f.gap < g - 1e-6, f.cap > 44.001 { violated("closer than they need", at) }
+    if w >= 347, f.cap < 39 { violated("an F key too narrow", at) }
+} } }
+settle("K13 every width: the line filled, Keyboard as wide as it was wherever the F keys keep 44 pt")
+eq(Line(rowWidth: 0, gap: 8, own: 0, count: 12).cap, 0, "K13 a row of no width: caps of no width")
+// Camera, 10.5 pt medium, is 38.3 pt wide (measured in the iPad Pro's half window, where it filled its 39.4 pt cap).
+eq([R.wordAir, R.wordShrink], [3, 0.8], "K13 3 pt of air beside a word, which shrinks to 0.8 at the most")
+for window: CGFloat in [600, 669, 744, 834] {
+    for spotlight in [false, true] {
+        let cap = pinned(window - 28, three, spotlight: spotlight, true).capWidth
+        check("K13 Camera whole in a cap of \(cap) with its air", 38.3 * R.wordShrink <= cap - 2 * R.wordAir)
+    }
 }
 
 // MARK: K9 the words

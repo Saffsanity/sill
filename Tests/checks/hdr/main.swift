@@ -315,6 +315,8 @@ check(server.contains("                if hdr, !client.takesHDR {\n             
 let segments = source("Sources/SillMenuBar/ColorSegments.swift")
 check(segments.contains(".accessibilityRepresentation {\n                Picker(HDRWords.row, selection: $choice)") && segments.contains("Text(HDRWords.name($0)).tag($0)"),
       "VoiceOver meets the system's own control, with the same words whatever the colours")
+check(segments.contains("            .textSelection(.disabled)\n            .accessibilityRepresentation {") && !segments.contains(".textSelection(.enabled)"),
+      "its words can't be selected: a row of the Mac's Settings makes them so, and then a click on SDR or HDR selects the word and changes nothing")
 check(source("iOSClient/HostSettingsPanel.swift").contains("ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) }, choices: choices)")
       && source("iOSClient/HostSettingsPanel.swift").contains("let choice = HDRChoice.read(word).onRow, choices = HDRChoice.offered(by: state.hdr?.choices)")
       && source("Sources/SillMenuBar/SettingsPanes.swift").contains("LabeledContent(HDRWords.row) { ColorSegments(choice: hdr, choices: HDRChoice.offered) }"), "the same control in both apps")
@@ -334,6 +336,24 @@ check(source("Sources/SillHost/WindowCapture.swift").contains("let config = HDRP
 check(client.contains("if HDRScreen.shows { hello.hdr = HDRWire.generation }"), "a device says it only for a screen that shows it")
 check(source("iOSClient/HDRNoticeCard.swift").contains("var now = HDRDevices.shows(model: model, room: Double(UIScreen.main.potentialEDRHeadroom))"), "by its model and its own screen, never a display plugged into it")
 check(view.contains("if let ownRenderer, !hdr.isOn {"), "Picture Smoothing's 8-bit renderer is given no HDR frame")
+
+// MARK: A Mac with no screen (Noah, 2026-12-25)
+
+for choice in HDRChoice.offered {
+    for made in [nil, false, true] as [Bool?] {
+        for device in [P.Takes.yes, .no, .waiting] {
+            for canMake in [true, false] {
+                var s = P.Seen(choice: choice, macCan: true, canMake: canMake, displayHDR: made, devices: [device])
+                s.shown = made.map { .sills(hdr: $0) } ?? .none
+                let waits = choice.isOn && made == false && device == .yes && canMake
+                check((P.noScreenLine(s) != nil) == waits, "a Mac with no screen, Color \(choice.rawValue), its display \(String(describing: made)), \(device), can \(canMake): waits \(waits)")
+                if made == true { check(P.runs(s) == (choice.isOn && device == .yes ? choice : .off), "…its HDR display sent in what Color says, at once") }
+            }
+        }
+    }
+}
+check(P.noScreenLine(P.Seen(choice: .pq, macCan: true, displayHDR: false, devices: [.yes]))
+      == "HDR: Sill's display for this Mac, which has no screen, was made without HDR, and it is the only one: the picture stays SDR until it is made again (its switch in Settings › Virtual Display off and on, or Sill opened again).", "its line")
 
 // MARK: The HDR test on the device (-SillHDRTest)
 
