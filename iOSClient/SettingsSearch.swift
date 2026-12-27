@@ -217,6 +217,7 @@ struct SettingsSearch {
         .rotate: "turn gesture two fingers",
         .textFields: "typing type automatic", .hideThumbnails: "keyboard windows", .clipboard: "copy paste pasteboard",
         .pasteRightAway: "copy clipboard", .paste: "copy clipboard", .clipboardImages: "copy paste clipboard photos pictures",
+        .laptopKeyboard: "duo fold hinge typing trackpad mac keys fn",
         .arrowKeys: "cursor keyboard", .functionKeys: "f1 f12 fn keyboard", .standardFunctionKeys: "f1 f12 fn keyboard",
         .appsKeyboard: "search apps typing", .holdToLock: "sticky keys command option control shift keyboard",
         .dictatedLineBreaks: "voice return enter newline chat", .macKeyCommands: "command keyboard",

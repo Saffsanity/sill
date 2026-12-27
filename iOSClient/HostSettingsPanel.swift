@@ -154,6 +154,8 @@ struct HostSettingsPanel: View {
     /// Dictated Line Breaks (#437, PR #440; SoftNewlines.switchKey): off unless turned on, read by the input view
     /// at each edit, never sent; line breaks in dictated text go to the Mac as ⇧Return.
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
+    /// Laptop Keyboard (#403; LaptopKeyboard.switchKey): off unless turned on, read by the stream screen, never sent.
+    @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboard = LaptopKeyboard.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
@@ -1627,6 +1629,7 @@ struct HostSettingsPanel: View {
         case .pasteRightAway: return AnyView(pasteRightAwayControl)
         case .clipboardImages: return AnyView(clipboardImagesControl)
         case .paste: return AnyView(pasteControl)
+        case .laptopKeyboard: return AnyView(laptopKeyboardControl)
         case .arrowKeys: return AnyView(arrowKeysControl)
         case .functionKeys: return AnyView(functionKeysControl)
         case .standardFunctionKeys: return AnyView(standardFunctionKeysControl)
@@ -2255,6 +2258,13 @@ struct HostSettingsPanel: View {
         .onChange(of: combineControllersOn) { _, _ in client.gamepadsChanged() }
     }
 
+    @ViewBuilder private var laptopKeyboardControl: some View {
+        Toggle(isOn: $laptopKeyboard) {
+            RowName(LaptopKeyboard.Copy.title).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+    }
+
     @ViewBuilder private var arrowKeysControl: some View {
         Toggle(isOn: $arrowKeys) {
             RowName(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
@@ -2613,6 +2623,7 @@ struct HostSettingsPanel: View {
         case .pasteRightAway: return ClipboardPolicy.Copy.rightAwayTitle(mac: mac)
         case .clipboardImages: return ClipboardPolicy.Copy.imagesTitle
         case .paste: return ClipboardPolicy.Copy.rowTitle(mac: mac)
+        case .laptopKeyboard: return LaptopKeyboard.Copy.title
         case .arrowKeys: return PhoneKeyRow.Copy.title
         case .functionKeys: return FunctionKey.Copy.title
         case .standardFunctionKeys: return FunctionKey.Copy.standardTitle
@@ -2724,6 +2735,7 @@ struct HostSettingsPanel: View {
         case .clipboard: return on(clipboardOn)
         case .pasteRightAway: return on(pasteRightAway)
         case .clipboardImages: return on(clipboardImages)
+        case .laptopKeyboard: return on(laptopKeyboard)
         case .arrowKeys: return on(arrowKeys)
         case .functionKeys: return on(functionKeys)
         case .standardFunctionKeys: return on(standardFunctionKeys)
@@ -2807,6 +2819,7 @@ struct HostSettingsPanel: View {
         case .clipboard, .pasteRightAway, .clipboardImages, .paste:
             let titles = [SettingsMenus.Setting.clipboard, .pasteRightAway, .clipboardImages, .paste].map { title($0, mac: mac) }
             return SettingsSearch.about(title(setting, mac: mac), in: clipboardFootnote, titles: titles)
+        case .laptopKeyboard: return [LaptopKeyboard.Copy.footnote]
         case .arrowKeys: return [PhoneKeyRow.Copy.footnote]
         case .functionKeys: return [functionKeysNote]
         case .appsKeyboard: return [AppsKeyboard.Copy.footnote]
@@ -3492,7 +3505,13 @@ struct HostSettingsPanel: View {
             one(.textFields)
         }
         if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
-        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac), top: offered ? 6 : 0)
+        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(LaptopKeyboard.Copy.textFields), top: offered ? 6 : 0)
+    }
+
+    /// What a switch that brings iOS's keyboard up says more on an iPhone Duo while Laptop Keyboard is on, which is the
+    /// keyboard of the laptop pose (LaptopKeyboard.Situation.takesPlace). The switch itself stays as it is set.
+    private func laptopKeyboardLine(_ line: String) -> String {
+        laptopKeyboard && duoEnvironment.hinge != .unknown ? sentenceGap + line : ""
     }
 
     /// Hide Thumbnails While Typing (PhoneKeyboardLift): the thumbnails' row of an iPhone held upright while the keyboard
@@ -3686,7 +3705,8 @@ struct HostSettingsPanel: View {
                              combined: combineControllersOn)
     }
 
-    /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
+    /// Keys, this device's key row: on an iPhone Duo, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
+    /// on, with what it does under it; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
@@ -3703,6 +3723,13 @@ struct HostSettingsPanel: View {
             .padding(.top, 6)
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
+        // Laptop Keyboard (issue #403, LaptopKeyboard): an iPhone Duo's alone, the only one that folds.
+        if duoEnvironment.hinge != .unknown {
+            Rows {
+                one(.laptopKeyboard)
+            }
+            Footnote(text: LaptopKeyboard.Copy.footnote)
+        }
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
                 one(.arrowKeys)
@@ -3714,7 +3741,7 @@ struct HostSettingsPanel: View {
         Rows {
             one(.appsKeyboard)
         }
-        Footnote(text: AppsKeyboard.Copy.footnote)
+        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(LaptopKeyboard.Copy.apps))
         Rows {
             one(.holdToLock)
         }
