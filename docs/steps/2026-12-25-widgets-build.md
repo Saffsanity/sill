@@ -66,7 +66,7 @@ Verified and not verified: the pull request says.
   just starting again, and Sill waited for a list that never came.
   - By its name now, in one ask, to a Mac that says `desktopByName`; its connection's hello says `desktopStart` 2, so it starts there whatever stop was shown last,
     with no other display first. Where it shows, nothing is asked.
-  - To an older Mac, still by steps: one not shown goes out again after 2 s (4 onto the Virtual Desktop, whose display may be in the making), twice at most, and is
+  - To an older Mac, still by steps: one not shown goes out again after 3 s (4 onto the Virtual Desktop, whose display may be in the making), twice at most, and is
     looked at with the Mac's answers to the pings, for no list comes.
   - Every door goes through the same rule: a widget, the Control Center button, Sill's icon (#707, once it merges this).
 - **Sill itself is no app to open** (Noah: "remove the ability to launch Sill in the widget"): his tap on it crashed Sill for Mac (`sill-never-itself`). It is on no shelf,

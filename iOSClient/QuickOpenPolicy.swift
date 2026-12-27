@@ -105,7 +105,7 @@ enum QuickOpenPolicy {
     /// A step not shown by now goes out again, `stepTries` times at most. A Mac from before `byName` drops one, without a word,
     /// that comes while its picture changes, and just after its first start the Desktop starts once more at the display's own
     /// rate: on 2026-12-27 a step from a 75 Hz display was lost each time, one from a 60 Hz display never.
-    static let stepAgain = 2.0, stepTries = 2
+    static let stepAgain = 3.0, stepTries = 2
     /// One onto the Virtual Desktop is given longer: the Mac may be making its display.
     static let virtualAgain = 4.0
 
