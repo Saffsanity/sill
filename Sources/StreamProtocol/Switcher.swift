@@ -248,6 +248,10 @@ public struct WindowList: Codable {
     /// every host before it: a device shows its Start on the Virtual Desktop dimmed, and its Desktop button counts from the
     /// main display. Set after the initializer, as `keyRepeat`.
     public var desktopStart: Int?
+    /// Whether this host takes the Virtual Desktop by name in kind 47 (`DesktopDisplays.ask`): 1
+    /// (`DesktopDisplays.byNameGeneration`), in every list, a locked Mac's too. Nil from every host before it, which would
+    /// step to the next stop: a device sends it the empty kind 47 alone. Set after the initializer, as `keyRepeat`.
+    public var desktopByName: Int?
     /// The Sill Folder (docs/files-sync-plan.md §5): 1, this host syncs it with a device that lists its own
     /// (SyncPolicy.generation: Sync the Sill Folder with Devices on); 0, the switch is off. Left out by every host
     /// before, by a host without an identity, and while the Mac is locked or another user is on its screen
