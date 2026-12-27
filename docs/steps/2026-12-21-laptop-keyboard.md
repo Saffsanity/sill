@@ -62,3 +62,17 @@ What main's checks then found of this branch, mended too: `app-dates`, `apps-lis
 lacked `KeyLegends.swift`; and the keyboard, fading out, still took touches (main's rule since, `full-rate`: what leaves ends in `.lettingGo`).
 Run here: the host's release build, all 199 checks (195 at first, the four above after their mends), the mutants of `lid-lock` (52) and
 `settings-menus` (95), every one caught; `PortraitStreamScreen.swift` type-checked, Debug and Release. Not run: photos of the merged screens.
+
+**Main merged in again (2026-12-27).** The Touch Controller's trackpad (#671) came to main and met this branch in `TrackpadView.swift` alone: main's
+`surface()` and `hand(to:_:)` hand on this branch's `hands` too, and `FingerCounter.forget()` lets go of the finger followed (`lead`) with the
+others. The controller's own trackpad has no `hands`: Laptop Keyboard does not show while the controller does. One mutant of `key-strokes` had
+matched nothing since this branch changed `KeyChord.modifiersUp`; it names today's line again.
+Still owed, to whichever of this and #740 comes second to main: #740 brings the check `device-words`, which is in neither yet, and it fails on
+four sentences of `LaptopKeyboard.swift` until its `said.txt` holds these lines (tabs between the three parts):
+
+```
+iOSClient/LaptopKeyboard.swift	With your iPhone folded like a laptop, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPhone’s own: emoji, dictation and other languages.	the iPhone Duo's switch only
+iOSClient/LaptopKeyboard.swift	Show the iPhone’s keyboard	a key of the iPhone Duo's only
+iOSClient/LaptopKeyboard.swift	When your iPhone is folded like a laptop, Laptop Keyboard takes its place.	the iPhone Duo's switches only
+iOSClient/LaptopKeyboard.swift	With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap.	the iPhone Duo's switches only
+```
