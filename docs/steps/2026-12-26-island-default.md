@@ -1,5 +1,5 @@
 **Around a Dynamic Island nothing until somebody chooses, with a Mac that has no battery (2026-12-26, branch `island-default`, stacked on
-`camera-island`, PR #719's; a draft that waits for Noah's yes).** Three reviews of #719 found the same: the start there is Mac Battery, and with
+`camera-island`, PR #719's; draft #749, waits for Noah's yes).** Three reviews of #719 found the same: the start there is Mac Battery, and with
 a Mac mini, an iMac or a Mac Studio that cannot show, so Dots does, which moves for as long as a Mac streams, in a band that is unlit
 today. Noah's rule (2026-12-23): the full work only while something needs it. So None there until its cost on a real iPhone is known.
 
