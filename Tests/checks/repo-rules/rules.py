@@ -106,18 +106,36 @@ rule("    types: [opened, synchronize, reopened, ready_for_review]\n" in ci
      "its pull_request types, or the `if` of its build job")
 ignored = re.findall(r"^    paths-ignore: (.*)$", ci + draft, re.M)
 rule(len(ignored) == 3 and len(set(ignored)) == 1, "ci.yml and draft.yml leave out the same files", str(ignored))
-waits, asked, by_hand = job(draft, "not-checked"), job(draft, "asked"), job(ci, "asked")
+waits, asked = job(draft, "not-checked"), job(draft, "asked")
+by_hand, answered = job(ci, "asked"), job(ci, "answered")
 ours = "github.event.pull_request.head.repo.full_name == github.repository"
 status = lambda text, state: f'-f state={state} -f context="Check asked for"' in text
+said = lambda state, words: ('gh api --silent "repos/$REPO/statuses/$SHA" -f state=%s -f context="Check asked for" \\ '
+                             '-f description="%s') % (state, words)
 rule("types: [opened, synchronize, reopened, labeled, ready_for_review]" in draft
      and f"if: >- {ours} && github.event.pull_request.draft && contains(fromJSON('[\"opened\", \"synchronize\", \"reopened\"]'), github.event.action) runs-on:" in waits
+     and '(.description | startswith("NOT CHECKED") | not))] | length' in waits
      and status(waits, "pending") and "NOT CHECKED" in waits and not status(waits, "success"),
      "a push to a draft leaves a status that waits, never a green tick alone", "draft.yml's not-checked job")
 rule(f"if: >- {ours} && (github.event.action == 'ready_for_review' || (github.event.action == 'labeled' && "
      "github.event.label.name == 'run-checks' && github.event.pull_request.draft)) runs-on:" in asked and "actions/workflows/ci.yml/dispatches" in asked
-     and status(asked, "success") and status(by_hand, "success")
-     and "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'" in by_hand,
-     "asking (ready, the label run-checks, by hand) ends that wait", "the asked jobs of draft.yml and ci.yml")
+     and "if: github.event.action == 'labeled' run: | " + said("pending", "Asked for: ") in asked
+     and "if: github.event.action == 'ready_for_review' run: | " + said("success", "Asked for. ") in asked
+     and asked.count("state=") == 2,
+     "asking (ready, or the label run-checks, which starts ci.yml) ends that wait", "the asked job of draft.yml")
+by_hand_only = "if: %sgithub.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' runs-on:"
+rule(by_hand_only % "" in by_hand and said("pending", "Asked for: ") in by_hand and by_hand.count("state=") == 1
+     and "needs: [asked, build] " + by_hand_only % "always() && " in answered
+     and "RESULT: ${{ needs.build.result }}" in answered and 'case "$RESULT" in success) state=success; ' in answered
+     and "failure) state=failure; " in answered and "*) state=pending; " in answered
+     and answered.count("state=success") == 1 and '-f state="$state" -f context="Check asked for"' in answered,
+     "a check asked for by hand or by the label shows as passed only when it has passed",
+     "ci.yml's jobs asked and answered (GitHub leaves such a run out of the pull request's own list)")
+writes = [name for name in re.findall(r"^  ([\w-]+):\n    name:", ci, re.M) if ": write" in job(ci, name)]
+rule(writes == ["asked", "answered"] and ci.count(": write") == 2
+     and not re.search(r"\buses:|secrets\.|\bgit |contents:", by_hand + answered)
+     and not any("${{" in text.split("run: |", 1)[-1] for text in (by_hand, answered)),
+     "ci.yml's token may write only in its two jobs that fetch and run nothing of the branch's", str(writes))
 runs = re.findall(r"^( +)run: \|\n((?:\1  .*\n|\n)+)", draft, re.M)
 code = re.sub(r"^ *#.*\n", "", draft, flags=re.M)
 rule(code.count("run: ") == len(runs) > 0 and not any("${{" in body for _, body in runs)

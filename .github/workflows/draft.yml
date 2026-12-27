@@ -1,6 +1,9 @@
 # A draft pull request is checked only when somebody asks (ci.yml skips its build there). GitHub counts a
 # skipped job as a success, so this says on the commit itself that nothing was checked: the commit status
-# "Check asked for" waits (pending, a yellow dot, never a green tick) until the check is asked for.
+# "Check asked for" waits (pending, a yellow dot, never a green tick) until the check is asked for. A check
+# asked for by the label or by hand is missing from the pull request's own list (GitHub lists there only what
+# the pull request started: seen on #756), so the status then waits on until that check ends and has its
+# result, from ci.yml's jobs `asked` and `answered`.
 #
 # To ask: mark the pull request ready for review, put the label run-checks on it, or
 # `gh workflow run ci.yml --ref <branch>` (Actions › CI › Run workflow). Each ask is for the newest commit
@@ -57,7 +60,7 @@ jobs:
       - name: The commit status, waiting
         run: |
           asked="$(gh api "repos/$REPO/commits/$SHA/status?per_page=100" \
-            --jq '[.statuses[] | select(.context == "Check asked for" and .state == "success")] | length')"
+            --jq '[.statuses[] | select(.context == "Check asked for" and (.description | startswith("NOT CHECKED") | not))] | length')"
           if [ "$asked" != 0 ]; then echo "This commit's check was asked for already."; exit 0; fi
           gh api --silent "repos/$REPO/statuses/$SHA" -f state=pending -f context="Check asked for" \
             -f description="NOT CHECKED: a draft. To ask: mark it ready, or add the label run-checks"
@@ -84,7 +87,15 @@ jobs:
         run: |
           gh api --silent "repos/$REPO/actions/workflows/ci.yml/dispatches" -f ref="refs/heads/$BRANCH"
 
-      - name: The commit status, no longer waiting
+      - name: The commit status, waiting for the result (the label only)
+        if: github.event.action == 'labeled'
+        run: |
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state=pending -f context="Check asked for" \
+            -f description="Asked for: waiting for a Mac, or running. The result will be here"
+
+      # Marked ready, "Build and check" is in the pull request's own list and shows its own result.
+      - name: The commit status, no longer waiting (marked ready only)
+        if: github.event.action == 'ready_for_review'
         run: |
           gh api --silent "repos/$REPO/statuses/$SHA" -f state=success -f context="Check asked for" \
             -f description="Asked for. The result is that of Build and check, not this line"
