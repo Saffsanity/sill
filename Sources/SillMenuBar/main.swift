@@ -14,6 +14,9 @@ signal(SIGPIPE, SIG_IGN)
 // configured, so its code reaches only the terminal that asked, never Sill.log.
 TerminalPairingLink.runIfAsked()
 
+// The one short run a crash starts, which opens Sill again (CrashReopen): it ends here too, before the app and its log.
+AfterCrash.runIfAsked()
+
 // Before anything prints: the host's lines go to the Log window's ring and the log file too.
 HostLog.shared.configure(keepLines: 5_000, fileURL: DebugHooks.logFileURL)
 
@@ -30,6 +33,9 @@ _ = CGMainDisplayID()
 if CommandLine.arguments.contains("--virtual-display-selftest") {
     VirtualDisplaySelfTest.run()
 }
+
+// From here on a crash opens Sill again, once.
+AfterCrash.arm()
 
 let app = NSApplication.shared
 // The bundle says LSUIElement; the bare .build/release/SillMenuBar has no Info.plist to say it.
