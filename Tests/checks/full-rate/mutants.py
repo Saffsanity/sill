@@ -55,6 +55,9 @@ RULES = [
     ("the bars keeping them into Full Screen", "StreamScreen.swift", ".move(edge: .leading).combined(with: .opacity)).lettingGo", ".move(edge: .leading).combined(with: .opacity))"),
     ("a chip that fades keeping them", "UnlockChip.swift", ".combined(with: .scale(scale: 0.96)).lettingGo)", ".combined(with: .scale(scale: 0.96)))"),
     ("letting go of nothing", "SettingsPager.swift", "TakesTouches(on: false), identity", "TakesTouches(on: true), identity"),
+    ("the key row's set-up sheet animated", "KeyRowEditor.swift", "private struct KeyRowSetUp: View {\n", "private struct KeyRowSetUp: View {\n    func lit() { withAnimation(.snappy(duration: 0.2)) {} }\n"),
+    ("the key row editor's hint taking touches as it goes", "KeyRowEditor.swift", "                    .allowsHitTesting(false)\n                    .accessibilityHidden(true)\n                    .transition(.opacity)", "                    .accessibilityHidden(true)\n                    .transition(.opacity)"),
+    ("one more sheet in the key row", "KeyRowOwn.swift", ".sheet(isPresented: $copyingText)", ".sheet(isPresented: $copyingText) { EmptyView() }.sheet(isPresented: $copyingText)"),
     ("the style at rest beside a moving picture", "FrameClock.swift", "link?.isPaused = false; say()", "link?.isPaused = false"),
 ]
 P, A, C = "iOSClient/FullRatePolicy.swift", "iOSClient/FullRateAnimation.swift", "iOSClient/CameraCorner.swift"

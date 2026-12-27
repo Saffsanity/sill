@@ -39,4 +39,10 @@ and a set-up for Shortcut and Open.
 itself"): type-check the files that hold each other's views together. A scroll view of one's own over Settings needs `SystemEdgeEffect`, or iOS 26's
 edge effect blurs what is under the header.
 
+**GitHub's full run failed one check, full-rate (2026-12-27)**: its text rules count every sheet, popover and transition in iOSClient/, and the editor
+added three of each without counting them. None needed code: a key's choices (a popover), setting a key up (a sheet) and Copy Text (a sheet of the
+row's) animate nothing of Sill's, and the hint and the editor's line of words take no touch at any time, so there is none to let go of. Tests/checks/
+full-rate/rules.py counts them now and holds each to that with a rule of its own (42 of 42), and mutants.py has three more that those rules catch
+(49 of 49, the text ones). The check is one this branch's own list of checks by name had left out: a new sheet, popover or `.transition` means full-rate.
+
 What was run, what was not, and Noah's steps are in the pull request's description (#762).
