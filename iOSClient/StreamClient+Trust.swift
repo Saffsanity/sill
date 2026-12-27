@@ -47,7 +47,10 @@ extension StreamClient {
         if let c = connection {
             sessionLink.prove(c, now != nil)
             // A connection that has just become the session's: what its own handshake agreed on.
-            if always { keyExchange = TLSGroupObserver.keyExchange(of: c, dialed: true) }
+            if always {
+                keyExchange = TLSGroupObserver.keyExchange(of: c, dialed: true)
+                quantumStanding = .none     // proved on each connection anew (StreamClient+QuantumIdentity)
+            }
         }
         guard connection != nil else { return }
         #if DEBUG
@@ -78,6 +81,7 @@ extension StreamClient {
     func sessionKeyForgotten() {
         sessionKey = nil
         keyExchange = nil
+        quantumStanding = .none
         settingsAsSent = nil
         macTrustSaid = nil
         SharedSwitches.sessionEnded(self)

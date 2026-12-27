@@ -35,6 +35,8 @@ HARNESSES = {
     "ethernet": ("Scripts/ethernet-check/live.py", ["python3", "-c", CALL, "Scripts/ethernet-check/live.py", "tool", "OUT"], 1),
     "trackpad-mockup": ("Scripts/trackpad-mockup/build.sh", ["Scripts/trackpad-mockup/build.sh", "OUT/page.html"], 1),
     "tls-check": ("Scripts/tls-check/build.sh", ["Scripts/tls-check/build.sh"], 1),
+    "identity-check": ("Scripts/identity-check/build.sh", ["Scripts/identity-check/build.sh"], 1),
+    "identity-old": ("Scripts/identity-check/old.sh", ["Scripts/identity-check/old.sh", ".", "OUT/old"], 1),
     "sign-nightly": ("Scripts/sign-nightly.sh", ["Scripts/sign-nightly.sh", "--new-key", "--key-file", "OUT/none"], 1, "stop"),
     "sign-update": ("Scripts/sign-update.sh", ["Scripts/sign-update.sh", "--install-signer", "--yes"], 1, "stop"),
     "touchrig": ("Tests/touchrig/run.sh", ["Tests/touchrig/run.sh", "lists"], 1, "stop"),

@@ -73,6 +73,9 @@ enum MacTrust {
         // (StreamClient.updateClipboardSubscription), since its copies are heard from no other (`into`).
         case .clipboard:
             return .any
+        // The proof of this device's post-quantum identity, which names it (SessionLink.sendProof).
+        case .identityProof:
+            return .proven
         // This device's own: the password it keeps for its Mac, its camera and microphone, its files and folder.
         case .unlockTyping, .camera, .microphone, .fileTransfer, .fileChunk:
             return .proven
@@ -89,6 +92,10 @@ enum MacTrust {
         // The picture, its sound, its pointer and what the switcher and the menus show: shown, played, never kept.
         case .parameterSets, .frame, .audio, .windowList, .thumbnail, .appIcon, .appList, .appDates, .cursorShape, .cursorKind,
              .macPointer, .macMenu, .macStats, .textFocus, .connectionTest, .pong, .tick:
+            return .any
+        // The proof of its post-quantum identity: it can come before the main thread has said which Mac this is, so it is
+        // judged there, after that (StreamClient+QuantumIdentity: nothing is pinned or ended but for a paired Mac).
+        case .identityProof:
             return .any
         // Its settings (read through `heard`), who it says it is (believed only when the connection's own key signed
         // it), its goodbye, and its answers about this device's controllers and dictated line breaks.

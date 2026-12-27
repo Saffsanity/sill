@@ -68,6 +68,11 @@ struct SavedMac: Codable, Hashable, Identifiable {
     /// What kind of Mac it is, in MacKind's words, from its verified kind 18: the shape drawn for it (MacIcon). Nil until
     /// it has said so, and from a Mac with an older Sill, which never does. Optional, so a record from before it decodes.
     var kind: String?
+    /// The pin of the Mac's post-quantum key (docs/post-quantum-plan.md, step 3; QuantumIdentity): base64url of the SHA-256 of
+    /// its ML-DSA-65 public key, from its first good proof on a session of this record's P-256 key. From then on a wrong proof
+    /// ends the session. A new pairing's record has none, so a Mac whose key was made again pairs again. Optional, so a record
+    /// from before it decodes; an older build drops it.
+    var quantumPin: String?
 
     var id: String { macID }
     var fingerprintData: Data? { Base64URL.decode(fingerprint).flatMap { $0.count == 32 ? $0 : nil } }
@@ -369,6 +374,14 @@ enum SavedMacs {
             next.revoked = true
             return next
         }
+    }
+
+    /// `key` (its fingerprint) pinned as the post-quantum key of `id`: only where there is none yet. Nil when nothing changes.
+    static func pinningQuantum(_ key: Data, on id: String, in list: [SavedMac]) -> [SavedMac]? {
+        guard key.count == 32, let i = list.firstIndex(where: { $0.macID == id }), QuantumIdentity.pin(list[i].quantumPin) == nil else { return nil }
+        var next = list
+        next[i].quantumPin = Base64URL.encode(key)
+        return next
     }
 
     /// `newKey` set on `id` (SavedMac.newKey). Nil when `id` is not saved or is marked already.
