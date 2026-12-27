@@ -29,7 +29,7 @@ let layouts = [(false, "landscape"), (true, "portrait")]
 // The Mac (or another device) moved it last: the Mac's pointer while it is over the stream, in every
 // layout, whatever drew this device's own pointer before.
 for (portrait, layout) in layouts {
-    for origin in [P.Origin.trackpad, .pencil, .none] {
+    for origin in [P.Origin.trackpad, .pencil, .penHover, .none] {
         check(presence(.elsewhere, mac: macAt, inside: true, own: ownAt, origin: origin, portrait: portrait).sprite(now: 0) == macAt,
               "the Mac has it, over the stream: its pointer (\(layout), own from \(origin))")
         check(presence(.elsewhere, mac: macAt, inside: false, own: ownAt, origin: origin, portrait: portrait).sprite(now: 0) == nil,
@@ -58,9 +58,29 @@ for (portrait, layout) in layouts {
     check(p.sprite(now: 0) == ownAt, "the Pencil with Q2's flip: shown (\(layout))")
 }
 check(P.pencilShowsPointerByDefault == false && P().pencilShowsPointer == false, "Q2's default: no Pencil arrow")
+// This device, the Pencil hovering as a pen (kind 29): shown in every layout, Q2's flip or not, while
+// the Mac's cursor is an app's own (kind 50), so a drawing app's brush outline is under it; hidden
+// over a standard cursor, and when no kind 50 said (an older Mac); the tip landing makes it
+// `.pencil` again, hidden.
+check(P().cursorIsAppOwn == false, "no kind 50 yet: a standard cursor, as far as the Pencil goes")
+for (portrait, layout) in layouts {
+    for flip in [false, true] {
+        var p = presence(.here, own: ownAt, origin: .penHover, portrait: portrait)
+        p.pencilShowsPointer = flip
+        check(p.sprite(now: 0) == nil, "a pen's hover over a standard cursor: hidden (\(layout), flip \(flip))")
+        p.cursorIsAppOwn = true
+        check(p.sprite(now: 0) == ownAt, "a pen's hover over an app's own cursor: shown (\(layout), flip \(flip))")
+        p.setOwn(ownAt, from: .pencil)
+        check(p.sprite(now: 0) == (flip ? ownAt : nil), "its tip landing: hidden again unless flipped (\(layout), flip \(flip))")
+    }
+    var moved = presence(.elsewhere, mac: macAt, inside: true, own: ownAt, origin: .penHover, portrait: portrait)
+    check(moved.sprite(now: 0) == macAt, "a pen's hover, then the Mac moved it: the Mac's (\(layout))")
+    moved.cursorIsAppOwn = true
+    check(moved.sprite(now: 0) == macAt, "the Mac's over an app's own cursor too (\(layout))")
+}
 // Nothing streams: nothing shows, in any row.
 for (portrait, layout) in layouts {
-    for (control, origin) in [(P.Control.elsewhere, P.Origin.none), (.here, .trackpad), (.here, .pencil), (.here, .none)] {
+    for (control, origin) in [(P.Control.elsewhere, P.Origin.none), (.here, .trackpad), (.here, .pencil), (.here, .penHover), (.here, .none)] {
         var p = presence(control, mac: macAt, inside: true, own: ownAt, origin: origin, portrait: portrait, streaming: false)
         p.pencilShowsPointer = true
         check(p.sprite(now: 0) == nil, "nothing streams: hidden (\(control), \(origin), \(layout))")
@@ -159,7 +179,7 @@ do {
     let unknown = presence(.elsewhere, mac: nil, inside: true, own: ownAt, origin: .trackpad, portrait: true).ownForKeyRow()
     check(unknown != nil && unknown?.own == nil, "the Mac's, inside but no position: none either")
     // This device has it already: its own stays as it is (shown or not).
-    for origin in [P.Origin.trackpad, .pencil, .none] {
+    for origin in [P.Origin.trackpad, .pencil, .penHover, .none] {
         check(presence(.here, own: ownAt, origin: origin, portrait: true).ownForKeyRow() == nil,
               "the key row while this device has the pointer (\(origin)): unchanged")
     }
@@ -177,6 +197,9 @@ do {
     check(!pencil.recentresOnNewFrame(now: 0), "the Pencil's, hidden by default: not")
     pencil.pencilShowsPointer = true
     check(pencil.recentresOnNewFrame(now: 0), "…shown with Q2's flip: re-centred")
+    var hovering = presence(.here, own: ownAt, origin: .penHover, portrait: true)
+    hovering.cursorIsAppOwn = true
+    check(hovering.sprite(now: 0) != nil && !hovering.recentresOnNewFrame(now: 0), "a hovering Pencil's, shown: not (its next hover says where it is)")
     check(!presence(.here, own: ownAt, origin: .trackpad, portrait: true, streaming: false).recentresOnNewFrame(now: 0),
           "nothing streams: not")
     var lingered = presence(.here, own: ownAt, origin: .trackpad, portrait: true)
@@ -502,6 +525,200 @@ do {
     pad3.catchUp(anchor: feed3.anchor, reseeds: feed3.reseeds)
     check(pad3.cursor == pt(0.50, 0.40), "rest: another device driving on, the finger's move goes on from its latest position")
 }
+
+// MARK: TouchMode (issue #178: Direct Touch, or the whole picture as the Mac's trackpad)
+
+check(TouchMode.defaultsKey == "Sill.touchMode", "TouchMode defaults key")
+check(TouchMode.allCases == [.native, .direct, .trackpad], "TouchMode cases, Native Touch first (its rules: Tests/checks/native-touch)")
+check(TouchMode.direct.rawValue == "direct" && TouchMode.trackpad.rawValue == "trackpad", "what Sill.touchMode holds (`-Sill.touchMode trackpad`)")
+check(TouchMode.native.title == "Native Touch" && TouchMode.direct.title == "Direct Touch" && TouchMode.trackpad.title == "Trackpad", "TouchMode titles")
+check(TouchMode.stored(nil) == .direct && TouchMode.stored("unknown") == .direct && TouchMode.stored("") == .direct
+      && TouchMode.stored("Trackpad") == .direct && TouchMode.stored("direct") == .direct && TouchMode.stored("trackpad") == .trackpad,
+      "TouchMode.stored: Trackpad only for \"trackpad\"; nothing, or anything else, is Direct Touch")
+check(TouchMode.showsPointer(isPortrait: true, mode: .direct) == true
+      && TouchMode.showsPointer(isPortrait: false, mode: .direct) == false
+      && TouchMode.showsPointer(isPortrait: false, mode: .trackpad) == true
+      && TouchMode.showsPointer(isPortrait: true, mode: .trackpad) == true,
+      "TouchMode.showsPointer: the trackpad's arrow in the laptop layouts, and in every layout in Trackpad mode")
+check(TouchMode.showsPointer(isPortrait: false, mode: .direct, controllerTrackpad: true) && !TouchMode.showsPointer(isPortrait: false, mode: .direct, controllerTrackpad: false),
+      "TouchMode.showsPointer: in every layout with the touch controller's trackpad")
+// What the sprite then shows: the picture's trackpad's own pointer in every layout, as the on-screen one's in
+// portrait (StreamScreen hands `showsPointer` to `PointerPresence.portrait`); Direct Touch sideways hides it.
+for (portrait, mode, shows) in [(false, TouchMode.trackpad, true), (true, .trackpad, true), (true, .direct, true), (false, .direct, false)] {
+    let p = presence(.here, own: ownAt, origin: .trackpad, portrait: TouchMode.showsPointer(isPortrait: portrait, mode: mode))
+    check((p.sprite(now: 0) == ownAt) == shows, "the trackpad's pointer with \(mode) \(portrait ? "upright" : "sideways"): \(shows ? "shown" : "hidden")")
+    // The Pencil and a finger elsewhere hide it, as in Direct Touch.
+    check(presence(.here, own: ownAt, origin: .pencil, portrait: TouchMode.showsPointer(isPortrait: portrait, mode: mode)).sprite(now: 0) == nil,
+          "the Pencil's pointer with \(mode): hidden (Q2)")
+}
+
+// Who takes what lands on the picture in Trackpad mode (the review's decision 4): a finger is the trackpad's;
+// the Apple Pencil and a connected trackpad's or mouse's click, hover and scroll, and a trackpad's pinch or
+// rotation, are the picture's own, as in Direct Touch.
+check(TouchMode.Arrival.allCases == [.finger, .pencil, .pointerClick, .hover, .scroll, .transform], "every arrival")
+check(TouchMode.taker(.finger) == .trackpad, "a finger: the trackpad's")
+for arrival in [TouchMode.Arrival.pencil, .pointerClick, .hover, .scroll, .transform] {
+    check(TouchMode.taker(arrival) == .picture, "\(arrival): the picture's, where it points")
+}
+check(TouchMode.Arrival.allCases.filter { TouchMode.taker($0) == .trackpad } == [.finger], "only a finger is the trackpad's")
+
+// The Settings panel's words under Touch Mode (the review's, 2026-11-18), for an iPad and an iPhone.
+let touchWords = "Direct Touch: tap what you want to click. Trackpad: the whole picture works as Mac mini’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
+let noPinch = " In Trackpad mode, a pinch doesn’t zoom the picture."
+let pencilAndTrackpad = " The Apple Pencil and a connected trackpad still click where they point."
+check(TouchMode.footnote(mac: "Mac mini", device: "iPad") == touchWords + noPinch + pencilAndTrackpad, "the footnote on an iPad: \(TouchMode.footnote(mac: "Mac mini", device: "iPad"))")
+check(TouchMode.footnote(mac: "Mac mini", device: "iPhone") == touchWords + noPinch, "the footnote on an iPhone: no Pencil, no connected trackpad")
+check(TouchMode.footnote(mac: "the Mac", device: "iPhone").contains("works as the Mac’s trackpad."), "the panel's “the Mac” fallback")
+check(TouchMode.footnote(mac: "Studio", device: "iPad").contains("as Studio’s trackpad") && !TouchMode.footnote(mac: "Studio", device: "iPad").contains("Mac mini"),
+      "the Mac's own name")
+
+// Where Touch Mode meets #404's Mac (2026-11-30): a Mac running the iPad app has no touch screen, and its mouse's and
+// trackpad's clicks are iPadOS's pointer, which the pad over the picture hands on (`taker`), so Settings offers Touch
+// Mode on an iPhone and an iPad alone.
+check(TouchMode.offered(isiOSAppOnMac: false) && !TouchMode.offered(isiOSAppOnMac: true), "Touch Mode offered on an iPhone and an iPad, never on a Mac")
+check(TouchMode.taker(.pointerClick) == .picture && TouchMode.taker(.scroll) == .picture,
+      "on a Mac every click and scroll is the pointer's, which Trackpad mode would hand on to the picture anyway")
+
+// Where Touch Mode meets Hold, Then Drag (TouchHold, #292) and Follow the Pointer (#327), settled 2026-11-30: both
+// are Direct Touch's. In Trackpad mode a finger is the pad's (above), with a trackpad's own touch and hold, then
+// drag, so the picture's hold never runs; and no pinch reaches the picture (a pinch is a finger's: the pad's), so
+// the picture stays whole and the pointer has nothing to follow or slow down for. Settings dims both switches
+// then, each keeping its value, its footnote saying why.
+check(TouchMode.directTouchRowsAct(.direct) && !TouchMode.directTouchRowsAct(.trackpad),
+      "Hold, Then Drag and Follow the Pointer act in Direct Touch alone")
+check(!TouchMode.directTouchRowsAct(.native), "nor in Native Touch, where the Mac decides what a touch does and a pinch is its")
+check(TouchMode.holdThenDragNote(.direct, mac: "Studio") == nil && TouchMode.holdThenDragNote(.trackpad, mac: "Studio") == TouchMode.holdThenDragInTrackpadMode
+      && TouchMode.holdThenDragNote(.native, mac: "Studio") == "In Native Touch, Studio decides what a touch does.", "Hold, Then Drag says why in each mode it does not act in")
+check(TouchMode.followPointerNote(.direct) == nil && TouchMode.followPointerNote(.trackpad) == TouchMode.followPointerInTrackpadMode
+      && TouchMode.followPointerNote(.native) == "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow.", "and Follow the Pointer")
+check(TouchMode.footnote(mac: "Studio", device: "iPhone", native: true)
+      == "Native Touch: apps on Studio feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. "
+      + TouchMode.footnote(mac: "Studio", device: "iPhone"), "with a Mac that has native touch, its sentence comes first; with any other the words are what they were")
+check(TouchMode.allCases.allSatisfy { TouchMode.directTouchRowsAct($0) == (TouchMode.taker(.finger) == .picture || $0 == .direct) },
+      "they act exactly where a finger on the picture is the picture's own")
+check(TouchMode.directTouchRowsAct(TouchMode.stored(nil)) && TouchMode.directTouchRowsAct(TouchMode.stored("Trackpad"))
+      && !TouchMode.directTouchRowsAct(TouchMode.stored("trackpad")),
+      "a device that never chose, or holds a stray value, has them acting: Direct Touch")
+check(TouchMode.holdThenDragInTrackpadMode == "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad.",
+      "Hold, Then Drag's line in Trackpad mode: \(TouchMode.holdThenDragInTrackpadMode)")
+check(TouchMode.followPointerInTrackpadMode == "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow.",
+      "Follow the Pointer's line in Trackpad mode: \(TouchMode.followPointerInTrackpadMode)")
+// The pinch's word is the same as in Touch Mode's own footnote, so the two never tell it two ways.
+check(TouchMode.footnote(mac: "Mac mini", device: "iPhone").contains("In Trackpad mode, a pinch doesn’t zoom the picture")
+      && TouchMode.followPointerInTrackpadMode.hasPrefix("In Trackpad mode, a pinch doesn’t zoom the picture"),
+      "Follow the Pointer's line says the pinch as Touch Mode's footnote does")
+
+// MARK: Trackpad Speed (issues #86 and #428; PR #172): how far the pointer moves for a stroke on the pad
+
+// A slider in tenths from 0.5× to 1.8× with 1.0× in its middle since 2026-12-22 (Noah), five steps before.
+let speeds = TrackpadSpeed.range.map { TrackpadSpeed(tenths: $0) }
+check(TrackpadSpeed.defaultsKey == "Sill.trackpadSpeed", "Trackpad Speed's key")
+check(TrackpadSpeed.range == 5...18 && speeds.count == 14 && TrackpadSpeed.standard.tenths == 10, "0.5× to 1.8× in tenths, 1.0× unless changed")
+check(TrackpadSpeed(tenths: 4).tenths == 5 && TrackpadSpeed(tenths: 99).tenths == 18 && TrackpadSpeed(tenths: -3).tenths == 5, "kept in the range")
+
+// Stored.
+check(TrackpadSpeed.stored(nil) == .standard && TrackpadSpeed.stored("") == .standard && TrackpadSpeed.stored("turbo") == .standard
+      && TrackpadSpeed.stored("Slow") == .standard && TrackpadSpeed.stored("nan") == .standard && TrackpadSpeed.stored("inf") == .standard,
+      "a device that never chose, or holds a stray value, moves at 1.0×")
+check(speeds.allSatisfy { TrackpadSpeed.stored($0.raw) == $0 }, "each speed read back as stored")
+check(speeds.map(\.raw) == ["0.5", "0.6", "0.7", "0.8", "0.9", "1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"], "what is stored")
+check(TrackpadSpeed.stored("1.34").tenths == 13 && TrackpadSpeed.stored("1.35").tenths == 14 && TrackpadSpeed.stored("1").tenths == 10
+      && TrackpadSpeed.stored("0.1").tenths == 5 && TrackpadSpeed.stored("1e300").tenths == 18 && TrackpadSpeed.stored("-2").tenths == 5,
+      "a number off the grid to its nearest tenth, one outside the range to its end")
+// The five steps' words, as the test builds before the slider stored them, each at its place.
+let words: [(String, Int, CGFloat)] = [("slowest", 5, 0.625), ("slow", 8, 0.9375), ("normal", 10, 1.25), ("fast", 14, 1.75), ("fastest", 18, 2.25)]
+for (word, tenths, was) in words {
+    let now = TrackpadSpeed.stored(word)
+    check(now.tenths == tenths, "a stored \(word) stands at \(now.label)")
+    check(abs(now.travel - was) < (word == "slow" ? 0.07 : 1e-12), "\(word) moves as it did (Slow, ¾×, to the nearest tenth)")
+}
+check(TrackpadSpeed.steps.count == words.count, "no other word")
+// What a test build with the five steps makes of a number: its rule for a word it does not know, Normal.
+let before = ["slowest", "slow", "normal", "fast", "fastest"]
+check(speeds.allSatisfy { !before.contains($0.raw) }, "a number is no step's word: that build moves at Normal")
+
+// The slider.
+check(speeds.first!.position == 0 && TrackpadSpeed.standard.position == 0.5 && speeds.last!.position == 1, "the ends at the ends, 1.0× in the middle")
+check(zip(speeds, speeds.dropFirst()).allSatisfy { $0.position < $1.position }, "faster is further along")
+check(speeds.allSatisfy { TrackpadSpeed(position: $0.position) == $0 }, "every speed at its place reads as itself")
+check(abs(speeds[1].position - 0.1) < 1e-12 && abs(speeds[6].position - 0.5625) < 1e-12, "each half even: 0.6× a tenth along, 1.1× a sixteenth past the middle")
+do {
+    var last = 0, monotonic = true, detent = true, near = true
+    for i in 0...10_000 {
+        let p = Double(i) / 10_000, s = TrackpadSpeed(position: p)
+        if s.tenths < last { monotonic = false }
+        last = s.tenths
+        if (0.4601...0.5399).contains(p) && s != .standard { detent = false }
+        if !(0.4599...0.5401).contains(p), let best = speeds.map({ abs($0.position - p) }).min(), abs(s.position - p) > best + 1e-9 { near = false }
+    }
+    check(monotonic, "sliding on never goes back")
+    check(detent, "1.0× for anything within 0.04 of the middle")
+    check(near, "elsewhere the nearest tenth")
+}
+check(TrackpadSpeed(position: 0.545).tenths == 11 && TrackpadSpeed(position: 0.455).tenths == 10 && TrackpadSpeed(position: 0.445).tenths == 9, "just past it, the tenths beside")
+check(TrackpadSpeed(position: -1).tenths == 5 && TrackpadSpeed(position: 7).tenths == 18 && TrackpadSpeed(position: .nan) == .standard, "a place off the slider")
+check(TrackpadSpeed.standard.stepped(up: true).tenths == 11 && TrackpadSpeed.standard.stepped(up: false).tenths == 9
+      && speeds.last!.stepped(up: true) == speeds.last! && speeds.first!.stepped(up: false) == speeds.first!, "VoiceOver's tenth, no further than the ends")
+for a in speeds { for b in speeds {
+    let expected = a.tenths != 10 && (b.tenths == 10 || (a.tenths < 10) != (b.tenths < 10))
+    check(TrackpadSpeed.felt(from: a, to: b) == expected, "felt from \(a.label) to \(b.label): \(expected)")
+} }
+check(speeds.map(\.label).first == "0.5×" && TrackpadSpeed.standard.label == "1.0×" && TrackpadSpeed(tenths: 13).spoken == "1.3 times"
+      && TrackpadSpeed.rowTitle == "Trackpad Speed" && TrackpadSpeed.reset == "Reset", "the row's words")
+
+// 1.0× is the pad's constant before the setting, TrackpadSurface.travel = 1.25, bit for bit.
+check(TrackpadSpeed.standard.travel == 1.25, "1.0×: 1.25 frames for a stroke across the pad, as before")
+check(speeds.allSatisfy { abs($0.travel - 1.25 * CGFloat($0.tenths) / 10) < 1e-12 }, "each its multiple of it")
+
+// The step: 1.0×'s is the formula TrackpadSurface.moveCursor had, bit for bit, over 5,000 random moves and pads.
+do {
+    var rng = SystemRandomNumberGenerator()
+    var same = true, linear = true, even = true, scaled = true
+    for _ in 0..<5_000 {
+        let dx = CGFloat.random(in: -40...40, using: &rng), dy = CGFloat.random(in: -40...40, using: &rng)
+        let w = CGFloat.random(in: 100...1400, using: &rng), h = CGFloat.random(in: 80...2400, using: &rng)
+        let n = TrackpadSpeed.standard.step(dx: dx, dy: dy, width: w, ySpan: h)
+        if n != CGPoint(x: dx / w * 1.25, y: dy / h * 1.25) { same = false }
+        for s in speeds {
+            let one = s.step(dx: dx, dy: dy, width: w, ySpan: h)
+            let two = s.step(dx: 2 * dx, dy: 2 * dy, width: w, ySpan: h)
+            // No acceleration: twice the finger's travel is twice the pointer's, whatever its speed.
+            if abs(two.x - 2 * one.x) > 1e-9 || abs(two.y - 2 * one.y) > 1e-9 { linear = false }
+            // Across and down alike: the speed scales both by its multiple.
+            let k = CGFloat(s.tenths) / 10
+            if abs(one.x - n.x * k) > 1e-9 || abs(one.y - n.y * k) > 1e-9 { scaled = false }
+            if s != .standard, (dx != 0 && one.x == n.x) || (dy != 0 && one.y == n.y) { even = false }
+        }
+    }
+    check(same, "1.0×'s step: the finger's travel ÷ the pad's width (and ÷ its span down) × 1.25, as before the setting")
+    check(linear, "every speed linear: no acceleration, as before")
+    check(scaled, "every speed scales a stroke across and down by its multiple")
+    check(even, "every speed but 1.0× moves the pointer a different distance from it")
+}
+check(speeds.first!.step(dx: 100, dy: 0, width: 400, ySpan: 300) == CGPoint(x: 0.15625, y: 0)
+      && speeds.last!.step(dx: 0, dy: -150, width: 400, ySpan: 300) == CGPoint(x: 0, y: -1.125),
+      "a quarter stroke across at 0.5× is 0.156 of the frame; half a span up at 1.8× 1.125 of it (the edge stops it)")
+// The span is the layout's: down a pad 300 pt wide, a portrait monitor's span (#538, PhonePortraitLayout.tallPictureSpan)
+// stretches the stroke down, and Trackpad Speed scales that the same as across.
+check(TrackpadSpeed(tenths: 8).step(dx: 300, dy: 300 * 3840 / 2160, width: 300, ySpan: 300 * 3840 / 2160) == CGPoint(x: 1, y: 1),
+      "a picture taller than wide: a stroke of the pad's width across and of its span down move the pointer alike")
+check(speeds.allSatisfy {
+          $0.step(dx: 10, dy: 10, width: 0, ySpan: 300) == .zero && $0.step(dx: 10, dy: 10, width: 300, ySpan: 0) == .zero
+              && $0.step(dx: 10, dy: 10, width: -1, ySpan: 300) == .zero
+      }, "a pad with no size moves nothing")
+
+// The words under the row.
+let speedWords = "How far the pointer moves when you drag on the trackpad"
+check(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false) == speedWords + ", and on the picture in Trackpad mode.",
+      "the footnote on an iPhone: \(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false))")
+check(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: false)
+        == speedWords + ", and on the picture in Trackpad mode. A trackpad connected to this iPad moves at the iPad’s own speed.",
+      "the footnote on an iPad: \(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: false))")
+check(TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: true) == speedWords + ".",
+      "the footnote on a Mac (which says iPad): no Trackpad mode, no connected trackpad of an iPad")
+check(TrackpadSpeed.footnote(device: "iPhone", isiOSAppOnMac: false).contains("in Trackpad mode") == TouchMode.offered(isiOSAppOnMac: false)
+      && TrackpadSpeed.footnote(device: "iPad", isiOSAppOnMac: true).contains("Trackpad mode") == TouchMode.offered(isiOSAppOnMac: true),
+      "the footnote names Trackpad mode exactly where Settings offers Touch Mode")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

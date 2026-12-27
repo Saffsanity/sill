@@ -4,35 +4,45 @@
 # fail on every one. Encoder-free: a mutant binary that links VideoToolbox is refused, not run.
 # usage: Tests/checks/encoder-mailbox/mutants.py [path to EncoderMailbox.swift]
 #        (or Tests/checks/encoder-mailbox/run.sh --mutants)
+#
+# Left out as equivalent: `returned` without its `insides.count < limit`. Never more than `limit` are inside (`admit` lets
+# one in only below it, and main.swift's `invariants` looks at that at every step), and `returned` has just taken one out,
+# so the count is below `limit` whenever that line is reached: no case can tell the two apart. The guard stays as a second one.
 import subprocess, sys, os
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.abspath(os.path.join(here, '..', '..', '..'))
 src_path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, 'Sources', 'SillHost', 'EncoderMailbox.swift')
 out = os.path.join(root, '.build', 'checks', 'encoder-mailbox')
 src = open(src_path).read()
+second_path = os.path.join(root, 'Sources', 'SillHost', 'EncoderSecondPlace.swift')
+second = open(second_path).read()
 mutants = [
     ("every frame let in (no mailbox: a second frame inside)",
-     "if inside == nil { return .goesIn(id: letIn(now: now)) }", "return .goesIn(id: letIn(now: now))"),
+     "if insides.count < limit { return .goesIn(id: letIn(now: now)) }", "return .goesIn(id: letIn(now: now))"),
     ("the waiting frame goes in without the place (a decrement on the pending path)",
      "return .next(frame, id: letIn(now: now))", "lastID += 1; return .next(frame, id: lastID)"),
     ("the place not freed (a frame back stays inside)",
-     "        inside = nil\n", ""),
+     "        insides.remove(at: i)\n", ""),
     ("no duplicate guard (a second notice frees again)",
-     "guard inside?.id == id else { return .duplicate }", ""),
+     "guard let i = insides.firstIndex(where: { $0.id == id }) else { return .duplicate }", "guard let i = insides.firstIndex(where: { $0.id == id }) else { return .freed }"),
     ("late output forwarded after the watchdog",
      "guard !dead else { return .late }", ""),
     ("the older waiting frame kept (the newer one dropped)",
      "        waiting = frame\n", "        if waiting == nil { waiting = frame }\n"),
+    ("a mailbox of one lets a second frame in",
+     "if insides.count < limit { return .goesIn(id: letIn(now: now)) }", "if insides.count < 2 { return .goesIn(id: letIn(now: now)) }"),
+    ("the waiting frame let in only once nothing is inside",
+     "guard insides.count < limit, let frame = waiting else { return .freed }", "guard insides.isEmpty, let frame = waiting else { return .freed }"),
     ("the waiting frame never taken on a return",
-     "guard let frame = waiting else { return .freed }", "guard let frame = waiting, false else { return .freed }"),
+     "guard insides.count < limit, let frame = waiting else { return .freed }", "guard insides.count < limit, let frame = waiting, false else { return .freed }"),
     ("a dead session drained at teardown",
      "guard dead else { return .drain }", "return .drain"),
     ("a frame that never went in reported stalled at teardown",
-     "return inside.handed ? .stalled(since: inside.since) : .idle", "return .stalled(since: inside.since)"),
+     "return insides.first { $0.handed }.map { .stalled(since: $0.since) } ?? .idle", "return insides.first.map { .stalled(since: $0.since) } ?? .idle"),
     ("a dead session with the frame inside torn down idle",
-     "return inside.handed ? .stalled(since: inside.since) : .idle", "return .idle"),
+     "return insides.first { $0.handed }.map { .stalled(since: $0.since) } ?? .idle", "return .idle"),
     ("a live session with a frame on encodeQueue not drained",
-     "guard dead else { return .drain }", "guard dead else { return inside.handed ? .drain : .idle }"),
+     "guard dead else { return .drain }", "guard dead else { return inside?.handed == true ? .drain : .idle }"),
     ("timestamps not made monotonic",
      "if lastPTS.isValid, CMTimeCompare(pts, lastPTS) <= 0 {", "if false {"),
     ("equal timestamps let through",
@@ -50,31 +60,52 @@ mutants = [
     ("giveUp keeps the waiting frame",
      "dead = true; waiting = nil", "dead = true"),
     ("giveUp true for a frame still on encodeQueue",
-     "return inside?.handed == true", "return inside != nil"),
+     "return insides.contains { $0.handed }", "return !insides.isEmpty"),
     ("giveUp false with the frame inside",
-     "return inside?.handed == true", "return false"),
+     "return insides.contains { $0.handed }", "return false"),
     ("clock not restarted at the hand-over",
-     "if inside?.id == id { inside = Inside(id: id, since: now, handed: true) }", "if inside?.id == id { inside?.handed = true }"),
+     "insides[i] = Inside(id: id, since: now, handed: true)", "insides[i].handed = true"),
     ("the hand-over never recorded",
-     "if inside?.id == id { inside = Inside(id: id, since: now, handed: true) }", "if inside?.id == id { inside?.since = now }"),
+     "insides[i] = Inside(id: id, since: now, handed: true)", "insides[i].since = now"),
     ("a frame let in counted as handed over at once",
-     "inside = Inside(id: lastID, since: now, handed: false)", "inside = Inside(id: lastID, since: now, handed: true)"),
+     "insides.append(Inside(id: lastID, since: now, handed: false))", "insides.append(Inside(id: lastID, since: now, handed: true))"),
     ("a frame waiting in the mailbox not counted as on its way",
-     "var frameOnItsWay: Bool { waiting != nil || inside?.handed == false }", "var frameOnItsWay: Bool { inside?.handed == false }"),
+     "var frameOnItsWay: Bool { waiting != nil || insides.contains { !$0.handed } }", "var frameOnItsWay: Bool { insides.contains { !$0.handed } }"),
     ("a frame on encodeQueue not counted as on its way",
-     "var frameOnItsWay: Bool { waiting != nil || inside?.handed == false }", "var frameOnItsWay: Bool { waiting != nil }"),
+     "var frameOnItsWay: Bool { waiting != nil || insides.contains { !$0.handed } }", "var frameOnItsWay: Bool { waiting != nil }"),
     ("a frame always taken to be on its way (a request never looked at again)",
-     "var frameOnItsWay: Bool { waiting != nil || inside?.handed == false }", "var frameOnItsWay: Bool { true }"),
+     "var frameOnItsWay: Bool { waiting != nil || insides.contains { !$0.handed } }", "var frameOnItsWay: Bool { true }"),
+    ("three frames inside",
+     "self.limit = min(2, max(1, limit))", "self.limit = max(1, limit)"),
+    ("a limit of none",
+     "self.limit = min(2, max(1, limit))", "self.limit = min(2, limit)"),
+    ("the clock of the frame behind not started again on a return",
+     "        for j in insides.indices where insides[j].handed { insides[j].since = now }\n", ""),
+    ("the clock of a frame not handed over started again on a return",
+     "for j in insides.indices where insides[j].handed { insides[j].since = now }", "for j in insides.indices { insides[j].since = now }"),
+    ("the newest frame inside taken for the oldest",
+     "var inside: Inside? { insides.first }", "var inside: Inside? { insides.last }"),
+    ("the second place for a session under 90 a second",
+     "(!software && fps >= fromFPS && stored != \"off\") ? 2 : 1", "(!software && stored != \"off\") ? 2 : 1"),
+    ("the second place for a software session",
+     "(!software && fps >= fromFPS && stored != \"off\") ? 2 : 1", "(fps >= fromFPS && stored != \"off\") ? 2 : 1"),
+    ("the second place not switched off",
+     "(!software && fps >= fromFPS && stored != \"off\") ? 2 : 1", "(!software && fps >= fromFPS) ? 2 : 1"),
+    ("the second place from 91 a second",
+     "(!software && fps >= fromFPS && stored != \"off\") ? 2 : 1", "(!software && fps > fromFPS && stored != \"off\") ? 2 : 1"),
 ]
 os.makedirs(out, exist_ok=True)
 caught = 0
 for i, (name, old, new) in enumerate(mutants, 1):
-    n = src.count(old)
+    target, other = (src, second) if src.count(old) >= 1 else (second, src)
+    names = ('EncoderMailbox.swift', 'EncoderSecondPlace.swift') if target is src else ('EncoderSecondPlace.swift', 'EncoderMailbox.swift')
+    n = target.count(old)
     if n != 1:
         print(f"M{i:02d} {name}: the text to change occurs {n} times; not applied"); continue
     d = os.path.join(out, f'm{i:02d}'); os.makedirs(d, exist_ok=True)
-    open(os.path.join(d, 'EncoderMailbox.swift'), 'w').write(src.replace(old, new))
-    c = subprocess.run(['swiftc', '-O', os.path.join(d, 'EncoderMailbox.swift'), os.path.join(here, 'main.swift'), '-o', os.path.join(d, 'check')],
+    open(os.path.join(d, names[0]), 'w').write(target.replace(old, new))
+    open(os.path.join(d, names[1]), 'w').write(other)
+    c = subprocess.run(['swiftc', '-O', os.path.join(d, 'EncoderMailbox.swift'), os.path.join(d, 'EncoderSecondPlace.swift'), os.path.join(here, 'main.swift'), '-o', os.path.join(d, 'check')],
                        capture_output=True, text=True)
     if c.returncode != 0:
         print(f"M{i:02d} {name}: does not compile: {c.stderr.strip().splitlines()[0] if c.stderr else ''}"); continue

@@ -12,6 +12,7 @@ LAUNCH = "            case .launchApp: return .launch\n"
 WOKE = "if look.wasAsleep, !asleepNow, look.wakesBefore == wakesSaid {"
 MINUTE = "if let last = lastLineAt, now >= last, now - last < DisplayWake.declaredLineInterval { return nil }"
 MUTANTS = {
+    "M0 a connection test taken for a person": (LAUNCH, LAUNCH + "            case .connectionTest: return .input\n"),
     # The interval
     "M1 the connect held off like the rest": (HELD, "if let last = lastDeclared, now >= last, now - last < Self.interval {"),
     "M2 the interval 10 s": ("static let interval: TimeInterval = 5", "static let interval: TimeInterval = 10"),
@@ -31,6 +32,7 @@ MUTANTS = {
     "M13 an app opened does not count": (LAUNCH, ""),
     "M14 a window's button does not count": ("            case .windowCommand: return .windowButton\n", ""),
     "M15 a menu item chosen does not count": ("            case .pressMenuItem: return .menuItem\n", ""),
+    "M82 a menu bar item asked for does not count": ("            case .menuBarExtraRequest: return .menuItem\n", ""),
     "M16 a gesture does not count": ("            case .gesture: return .gesture\n", ""),
     "M17 the viewport counts": (LAUNCH, "            case .viewport: return .input\n" + LAUNCH),
     "M18 a settings change counts": (LAUNCH, "            case .changeSettings: return .input\n" + LAUNCH),
@@ -39,13 +41,21 @@ MUTANTS = {
     "M21 show your pairing code counts": (LAUNCH, "            case .pairingWanted: return .input\n" + LAUNCH),
     "M61 the Mac's sound counts (only a host sends it)": (LAUNCH, "            case .audio: return .input\n" + LAUNCH),
     "M21b a keyframe request counts": (LAUNCH, "            case .keyframeRequest: return .input\n" + LAUNCH),
+    "M24 an Apple Pencil does not count": ("                return input == nil ? nil : .input\n", "                return nil\n"),
+    "M24e an Apple Pencil's leave counts (the device sends one by itself)": ("                return input == nil ? nil : .input\n", "                return .input\n"),
+    "M25 the cursor's kind counts (only a host sends it)": (LAUNCH, "            case .cursorKind: return .input\n" + LAUNCH),
+    "M25b the Apps list's ask for dates counts (kind 63)": (LAUNCH, "            case .appDates: return .input\n" + LAUNCH),
+    "M25c what a device takes now counts (kind 65)": (LAUNCH, "            case .deviceTakes: return .input\n" + LAUNCH),
     "M22 every other kind counts": ("            default: return nil", "            default: return .input"),
     "M23 input that does not decode counts": ("guard let input else { return nil }", "guard let input else { return .input }"),
     "M24 a gesture said as a menu item": ("            case .gesture: return .gesture\n", "            case .gesture: return .menuItem\n"),
     "M24b the Desktop's next display does not count (#173's rule)": ("            case .nextDisplay: return .nextDisplay\n", ""),
+    "M24e Unlock with Face ID does not count (kind 51)": ("            case .unlockTyping: return .input\n", ""),
     "M24c the Desktop's next display said as a gesture": ("            case .nextDisplay: return .nextDisplay\n", "            case .nextDisplay: return .gesture\n"),
     "M24d the next display's words those of a gesture": ('case .nextDisplay: return "stepped the Desktop to the next display"',
                                                        'case .nextDisplay: return "made a trackpad gesture"'),
+    "M24e files offered are no person's (docs/files-plan.md)": ("        case .files:\n            return .files\n", "        case .files:\n            return nil\n"),
+    "M24f files offered said as input": ("        case .files:\n            return .files\n", "        case .files:\n            return .input\n"),
     # The device's own move after a stream change
     "M25 no window: the re-centre counts": (WINDOW, WINDOW.replace("now - changed < Self.recentre", "now - changed < 0")),
     "M26 the window 1 s": ("static let recentre: TimeInterval = 2", "static let recentre: TimeInterval = 1"),
@@ -111,7 +121,24 @@ MUTANTS = {
                                                      "guard testHost || true else { return (nil, \"\\(displayAsleepVariable) ignored: only a --synthetic host takes it.\") }"),
     "M77 the TEST ONLY display's file echoed": ("return (value, \"Test display: the test pattern's display reads asleep while the file \\(displayAsleepVariable) names exists.\")",
                                                "return (value, \"Test display: the test pattern's display reads asleep while \\(value) exists.\")"),
+    # The waking Pencil (kind 45, pass(pen:))
+    "M79 a Pencil's down on a sleeping display goes on": ("switch hold(.pen, pressed: pressed,", "switch hold(.pen, pressed: false,"),
+    "M80 the Pencil's tip as the mouse's left button": ("switch hold(.pen, pressed: pressed,", "switch hold(.left, pressed: pressed,"),
+    "M81 a held-back down keeps its pressure": ("sample -> PenSample in var s = sample; s.p = nil; return s", "sample -> PenSample in sample"),
+    "M82 a held-back down dropped, no move to its spot": ("return PassedPen(input: PenInput(phase: PenInput.move, samples: spot), waking: true)",
+                                                           "return PassedPen(input: nil, waking: true)"),
+    "M83 a held-back down sent as a down": ("return PassedPen(input: PenInput(phase: PenInput.move, samples: spot), waking: true)",
+                                            "return PassedPen(input: PenInput(phase: PenInput.down, samples: spot), waking: true)"),
+    "M84 a held-back down not waking": ("return PassedPen(input: PenInput(phase: PenInput.move, samples: spot), waking: true)",
+                                        "return PassedPen(input: PenInput(phase: PenInput.move, samples: spot), waking: false)"),
+    "M85 a cancel not held back": ("        case PenInput.up, PenInput.cancel: pressed = false\n", "        case PenInput.up: pressed = false\n"),
+    "M86 the display read for a hover": ("        case PenInput.down: pressed = true\n", "        case PenInput.down, PenInput.hover: pressed = true\n"),
+    "M87 a held-back up sent on": ("        case .release: return PassedPen(input: nil, waking: false)\n", "        case .release: return PassedPen(input: input, waking: false)\n"),
     "M78 the TEST ONLY display's name": ('static let displayAsleepVariable = "SILL_TEST_DISPLAY_ASLEEP"', 'static let displayAsleepVariable = "SILL_TEST_DISPLAY_SLEEP"'),
+    # A capture macOS stopped, started again by the host (CaptureRestart): its own words, never a message's.
+    "M79 a capture started again said as a connect": ('case .captureRestart: return "lost its picture when the capture stopped"', 'case .captureRestart: return "connected"'),
+    "M80 a capture started again without its words": ('case .captureRestart: return "lost its picture when the capture stopped"', 'case .captureRestart: return "lost its picture"'),
+    "M81 an app opened taken for a capture started again": ("            case .launchApp: return .launch\n", "            case .launchApp: return .captureRestart\n"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

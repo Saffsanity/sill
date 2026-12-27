@@ -287,6 +287,16 @@ check(B.held(screened(1179, 2556, .nan)).map { $0.screen == nil && $0.width == 3
       && B.held(screened(40000, 2556, 3)).map { $0.screen == nil && $0.room != nil } == true,
       "…and none beyond them, the panel and the room still sent")
 check(B.held(vp(1376, 950, nil))?.screen == nil, "no screen, none")
+// Its own fastest rate (2026-12-23): taken from 24 to 1000, else none, and the rest of the screen taken all the same.
+func rated(_ hz: Int?) -> ViewportScreen { ViewportScreen(pixelWidth: 1179, pixelHeight: 2556, scale: 3, phone: true, hz: hz) }
+check([24, 60, 120, 1000].allSatisfy { B.screen(rated($0)) == rated($0) } && B.screen(rated(nil)) == pro15, "a screen's rate of 24 to 1000, or none: as it is")
+check([23, 0, -120, 1001, .max, .min].allSatisfy { B.screen(rated($0)) == pro15 }, "a rate no screen has: none, the screen taken")
+do {
+    var v = screened(1179, 2556, 3); v.screen?.hz = -1
+    check(B.refusal(v) == nil && B.held(v)?.screen == pro15, "…never a refusal, and a device sends none")
+    v.screen?.hz = 120
+    check(B.held(v)?.screen?.hz == 120, "…and one within bounds is sent")
+}
 var screenWrong = 0
 for _ in 0..<100_000 {
     let pick = [0, 1, 2, 1179, 2556, 32767, 32768, 32769, -5, 70000]

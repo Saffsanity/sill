@@ -1,7 +1,7 @@
 // CatalogWindows (Sources/SillHost/CatalogWindows.swift): which on-screen windows the catalog lists,
 // the tiles in a device's window strip (issue #114), and native tab switches (issue #366).
 //
-//   swiftc -O Sources/SillHost/CatalogWindows.swift Tests/checks/catalog-windows/main.swift \
+//   swiftc -O Sources/SillHost/CatalogWindows.swift Sources/SillHost/MacSpaces.swift Tests/checks/catalog-windows/main.swift \
 //       -o .build/checks/catalog-windows/check && .build/checks/catalog-windows/check
 import Foundation
 

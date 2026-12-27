@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import AVFoundation
 import CoreGraphics
 import Observation
 import SillHostCore
@@ -20,10 +21,19 @@ final class PermissionsModel {
     /// A Screen Recording request was made. A grant reaches ScreenCaptureKit only in a new
     /// process, so the pane offers Relaunch Sill (macOS itself offers Quit & Reopen).
     private(set) var relaunchSuggested = false
+    /// Removable Volumes, for the Apps list's external drives and a files folder on one: its row in Settings ›
+    /// Permissions (AGENT-RULES rule 16), read with the rest (RemovableVolumesAccess, which never prompts).
+    private(set) var removableVolumes = RemovableVolumesAccess.read()
     /// What macOS lets Sill do with the clipboard (ClipboardPolicy.MacAccess, macOS 15.4 and later):
     /// Settings › General's clipboard section says so while it does not allow every read. Read with
     /// the rest (MacClipboard.access), which never reads the clipboard itself; `.allowed` until then.
     private(set) var clipboardAccess = ClipboardPolicy.MacAccess.allowed
+    /// System Audio Recording, for Silence this Mac's speakers too (DarkenPolicy.Speakers, run 9 of PR #400): its row in
+    /// Settings › Permissions on macOS 14.2 and later, read with the rest (AudioCaptureAccess, which never prompts).
+    private(set) var systemAudio = AudioCaptureAccess.read()
+    /// Sill's own access to cameras, which feeding Sill Camera may need (CameraExtensionPolicy.cameraRow): its row in
+    /// Settings › Permissions (AGENT-RULES rule 16), read with the rest (AVCaptureDevice's status, which never prompts).
+    private(set) var camera = PermissionsModel.cameraAccess()
 
     var allGranted: Bool { screenRecording && accessibility }
 
@@ -37,11 +47,18 @@ final class PermissionsModel {
     }
 
     func refresh() {
+        MainWork.began("a look at Sill's permissions")
         let sr = CGPreflightScreenCaptureAccess(), ax = AXIsProcessTrusted()
         if sr != screenRecording { screenRecording = sr }
         if ax != accessibility { accessibility = ax }
+        let volumes = RemovableVolumesAccess.read()
+        if volumes != removableVolumes { removableVolumes = volumes }
         let clipboard = MacClipboard.access()
         if clipboard != clipboardAccess { clipboardAccess = clipboard }
+        let audio = AudioCaptureAccess.read()
+        if audio != systemAudio { systemAudio = audio }
+        let cam = Self.cameraAccess()
+        if cam != camera { camera = cam }
         if sr && ax && settings.permissionsOnboardingDismissed { settings.permissionsOnboardingDismissed = false }
     }
 
@@ -52,7 +69,7 @@ final class PermissionsModel {
             openPrivacyPane("Privacy_ScreenCapture")
         } else {
             settings.askedScreenRecording = true
-            _ = CGRequestScreenCaptureAccess()
+            _ = MainWork.run("asking macOS for Screen Recording", mayAsk: true) { CGRequestScreenCaptureAccess() }
         }
         relaunchSuggested = true
         refresh()
@@ -66,9 +83,16 @@ final class PermissionsModel {
         } else {
             settings.askedAccessibility = true
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
+            _ = MainWork.run("asking macOS for Accessibility", mayAsk: true) { AXIsProcessTrustedWithOptions(options) }
         }
         refresh()
+    }
+
+    /// Allow… for System Audio Recording, and Silence this Mac's speakers too turned on: macOS's own alert while it has
+    /// not asked; else (or where TCC's request is not found) Privacy & Security's System Audio Recording.
+    func requestSystemAudio() {
+        if systemAudio == .notAsked, AudioCaptureAccess.request({ [weak self] _ in Task { @MainActor in self?.refresh() } }) { return }
+        openPrivacyPane("Privacy_AudioCapture")
     }
 
     /// Allow in System Settings, for the clipboard (Settings › General): Privacy & Security › Paste
@@ -82,6 +106,15 @@ final class PermissionsModel {
                 self?.refresh()
                 self?.openPrivacyPane("Privacy_Pasteboard")
             }
+        }
+    }
+
+    /// Sill's camera access as macOS says it, never asking: restricted counts as refused (System Settings shows why).
+    nonisolated static func cameraAccess() -> CameraExtensionPolicy.CameraAccess {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized: return .allowed
+        case .denied, .restricted: return .denied
+        default: return .notAsked
         }
     }
 

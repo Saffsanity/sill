@@ -1,0 +1,7 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift. Of StreamProtocol
+# only what KeyStrokes needs, so that a mutant compiles in a few seconds.
+Sources/StreamProtocol/Input.swift
+Sources/SillHost/KeyStrokes.swift
+Sources/SillHost/GestureChords.swift
+Sources/SillHost/InputSourceSwitch.swift
+flags: -package-name sill

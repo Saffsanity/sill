@@ -67,7 +67,8 @@ jobs:
     environment: nightly
     # As in ci.yml: the image with Xcode 27 (macOS 27, a public preview in September 2026).
     runs-on: xcode-27
-    timeout-minutes: 40
+    # Above the upload step's limit (75 minutes) and the rest (Tests/checks/release-ios).
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -161,6 +162,8 @@ jobs:
         run: Scripts/release-ios.sh --unsigned --build-number "$BUILD_NUMBER" -v
 
       - name: Archive, sign through the API key, export and check (Scripts/release-ios.sh --sign-at-export)
+        # Above release-ios.sh's worst case: the archive, then the export (10 minutes at most, twice).
+        timeout-minutes: 40
         if: steps.mode.outputs.mode == 'export'
         env:
           SILL_TESTFLIGHT_KEY_ID: ${{ secrets.SILL_TESTFLIGHT_KEY_ID }}
@@ -170,7 +173,11 @@ jobs:
           Scripts/release-ios.sh --sign-at-export --build-number "$BUILD_NUMBER" -v --api-key "$SILL_TESTFLIGHT_KEY_FILE" \
             --api-key-id "$SILL_TESTFLIGHT_KEY_ID" --api-issuer "$SILL_TESTFLIGHT_ISSUER_ID"
 
+      # release-ios.sh stops the export past 10 minutes and the upload past 15 and tries each once more
+      # when it hung or Apple's service failed; an upload App Store Connect lists already is not sent
+      # again (it compiles Scripts/asc.swift to ask). This limit stays above its worst case.
       - name: Archive, sign, export, check and upload to App Store Connect (Scripts/release-ios.sh --sign-at-export --upload)
+        timeout-minutes: 75
         if: steps.mode.outputs.mode == 'upload'
         env:
           SILL_TESTFLIGHT_KEY_ID: ${{ secrets.SILL_TESTFLIGHT_KEY_ID }}

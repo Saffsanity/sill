@@ -1,0 +1,5 @@
+# `hardware-keys`
+
+**Checks:** what a device's hardware keyboard means to the Mac where iPadOS keeps a key for itself (`HardwareKeyMap`, issues #549 and #482), through the overlay's own path into the Mac's `KeyStrokes`: an Option key as ⌘ (⌥Space is ⌘Space stroke for stroke, ⌘ stays down for ⌥Tab, the other ⌥ stays Option, a choice changed while it is held), Caps Lock as the Hyper key (⌃⌥⇧⌘ held around any key, iPadOS's own Caps Lock never making capitals of what is typed next) and as the Mac's input source switch (a short press, a hold for capitals, the first letter after it), whose it is on each Mac and iPad, and that an older or locked Mac gets none of it; that nothing stays held on the Mac, whenever the keyboard is taken away; when the Mac's input source follows a change of the iPad's keyboard (`InputSourceFollow`); the choices' words; 4,000 random sessions
+
+**Compiles:** `iOSClient/HardwareKeyMap.swift` with `KeyChords.swift`, `TextComposition.swift`, `Sources/SillHost/KeyStrokes.swift` and `Sources/StreamProtocol/*.swift` as one module (`module.txt`, `-package-name sill`)

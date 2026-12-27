@@ -1,0 +1,4 @@
+# Compiled as one module by ../module.py, with main.swift.
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+iOSClient/AaButton.swift

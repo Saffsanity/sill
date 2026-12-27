@@ -15,18 +15,26 @@ MUTANTS = {
                               "if let scope = scope(ofEndpoint: endpoint), peerToPeer(scope) { return true }"),
     "M5 scope to dot": (".prefix { $0.isASCII && ($0.isLetter || $0.isNumber) }", '.prefix { $0 != "." }'),
     # the route's
-    "R1 no anri rule": ('if name.hasPrefix("anri") || type == .wiredEthernet { return .wired }', "if type == .wiredEthernet { return .wired }"),
+    "R1 no anri rule": ('        if name.hasPrefix("anri") { return .wired }\n', ""),
     "R2 first path interface wins": ("each.allSatisfy({ $0 == first })", "true"),
     "R3 scope typed by the first entry": ("interfaces.first { $0.name == scope }?.type", "interfaces.first?.type"),
-    "R4 peer-to-peer checked last": ('        if peerToPeer(name) { return .direct }\n        if name.hasPrefix("anri") || type == .wiredEthernet { return .wired }\n        if type == .wifi { return .wifi }\n',
-                                     '        if name.hasPrefix("anri") || type == .wiredEthernet { return .wired }\n        if type == .wifi { return .wifi }\n        if peerToPeer(name) { return .direct }\n'),
+    "R4 peer-to-peer checked last": ('        if peerToPeer(name) { return .direct }\n        if name.hasPrefix("anri") { return .wired }\n        if type == .wiredEthernet { return .ethernet }\n        if type == .wifi { return .wifi }\n',
+                                     '        if name.hasPrefix("anri") { return .wired }\n        if type == .wiredEthernet { return .ethernet }\n        if type == .wifi { return .wifi }\n        if peerToPeer(name) { return .direct }\n'),
     "R5 scope ignored": ("if let scope = scope(ofEndpoint: endpoint) {\n            return route(", "if let scope = scope(ofEndpoint: endpoint), scope.isEmpty {\n            return route("),
     "R6 unknown type as Wi-Fi": ("        if type == .wifi { return .wifi }\n        return nil\n", "        if type == .wifi { return .wifi }\n        return .wifi\n"),
     "R7 stand-in dropped for a scope": ("return route(name: scope, type: interfaces.first { $0.name == scope }?.type, peerToPeer: peerToPeer)",
                                         "return route(name: scope, type: interfaces.first { $0.name == scope }?.type)"),
     "R8 wordless interfaces ignored": ("let each = interfaces.map { route(name: $0.name, type: $0.type, peerToPeer: peerToPeer) }",
                                        "let each = interfaces.map { route(name: $0.name, type: $0.type, peerToPeer: peerToPeer) }.filter { $0 != nil }"),
-    "R9 anri needs the wired type": ('name.hasPrefix("anri") || type == .wiredEthernet', 'name.hasPrefix("anri") && type == .wiredEthernet'),
+    "R9 anri needs the wired type": ('if name.hasPrefix("anri") { return .wired }', 'if name.hasPrefix("anri"), type == .wiredEthernet { return .wired }'),
+    # this Mac's Ethernet beside its Wi-Fi (2026-12-22)
+    "E1 Ethernet called Wired": ("if type == .wiredEthernet { return .ethernet }", "if type == .wiredEthernet { return .wired }"),
+    "E2 the cable called Ethernet": ('if name.hasPrefix("anri") { return .wired }', 'if name.hasPrefix("anri") { return .ethernet }'),
+    "E3 the arrival ignored": ("if let arrival, !interfaces.contains(where: { $0.type == .loopback }), let own = interfaces.first(where: { $0.name == arrival }) {",
+                               "if let arrival, arrival.isEmpty, let own = interfaces.first(where: { $0.name == arrival }) {"),
+    "E4 a connection from this Mac itself gets a word": ("if let arrival, !interfaces.contains(where: { $0.type == .loopback }), let own", "if let arrival, let own"),
+    "E5 the arrival over the scope": ("if let scope = scope(ofEndpoint: endpoint) {\n            return route(", "if arrival == nil, let scope = scope(ofEndpoint: endpoint) {\n            return route("),
+    "E6 the first interface for the arrival's": ("let own = interfaces.first(where: { $0.name == arrival }) {", "!arrival.isEmpty, let own = interfaces.first {"),
 }
 caught = 0
 for name, (old, new) in MUTANTS.items():

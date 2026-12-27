@@ -33,6 +33,10 @@ check("16 pt margins, a book page's column of 300 at least, 600 at most, pages o
       SettingsPane.margin == 16 && SettingsPane.minColumn == 300 && SettingsPane.maxColumn == 600 && SettingsPane.minPage == 200)
 check("under Disconnect: 16 pt at a screen's foot with no home indicator, 12 over the laptop pose's fold",
       SettingsPane.footGap == 16 && SettingsPane.foldGap == 12)
+// A menu's page's name under its way back (Noah, 2026-12-22: "in sub menus the titles are close to the return to main
+// settings button"): the pane's margin, and past the 11 pt the way back's tap area reaches below its words.
+check("a page's name 16 pt under its way back, as the pane's margin, clear of its tap area",
+      SettingsPane.titleGap == 16 && SettingsPane.titleGap == SettingsPane.margin && SettingsPane.titleGap > 11)
 // iOS's own scroll edge effect off every edge of the pane's scroll views (2026-11-24: left on, it blurred all but
 // the last rows of the 13-inch iPad's sideways harness photos); the pane's own 12 pt fade is their only edge.
 typealias Edges = SettingsPane.Edges
@@ -132,6 +136,9 @@ for c in cases {
         let l = Layout(size: c.size, bottomInset: c.bottom, leadingInset: c.lead, trailingInset: c.trail, fold: c.fold, rightToLeft: rtl)
         let dir = rtl ? ", right to left" : ""
         check("\(c.name)\(dir): \(c.arrangement.rawValue) (\(l.description))", l.arrangement == c.arrangement)
+        // The first screen and a menu's page: the whole screen's width each, so a page slides in from the screen's edge.
+        check("\(c.name)\(dir): the pane's whole width, the insets beside the stream screen in it",
+              near(l.span.x, -c.lead) && near(l.span.width, c.size.width + c.lead + c.trail))
         // Left to right the leading space is the screen's; right to left, its mirror. The Duo's folds are centred,
         // so the same columns either way round on the screen, the Mac's on the leading side.
         let mac = l.onScreen(l.mac), device = l.onScreen(l.device)
@@ -405,7 +412,10 @@ check("the overlay, the tour, full screen and a bar's control take over: no keyb
 check("the tour and full screen wait for the pane's motion; nothing else does",
       Close.allCases.filter(\.waitsForClose) == [.tour, .fullScreen])
 check("six ways", Close.allCases.count == 6)
-check("the motion: 0.35 s up, 0.25 s down", SettingsPane.openSeconds == 0.35 && SettingsPane.closeSeconds == 0.25)
+check("the motion: 0.45 s up, 0.25 s down", SettingsPane.openSeconds == 0.45 && SettingsPane.closeSeconds == 0.25)
+check("it comes from below the screen, the ground it has under the status bar too",
+      SettingsPane.travel(height: 793, topInset: 59) == 852 && SettingsPane.travel(height: 669, topInset: 0) == 669
+      && SettingsPane.travel(height: -1, topInset: -1) == 0)
 
 print(fails == 0 ? "settings-pane: all \(passes) checks pass" : "settings-pane: \(fails) of \(fails + passes) checks FAILED")
 exit(fails == 0 ? 0 : 1)

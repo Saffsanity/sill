@@ -1,0 +1,33 @@
+# The Sill Folder's notices (docs/files-sync-plan.md §12) on the agents' Duo (iOS 27.1): the four mockups of 2026-12-22 (one
+# file added, a folder deleted, many at once, both versions kept) on the inner screen and the cover, both ways up; then the
+# others, the line while a big file comes, Get Files with the Mac's Open panel in the picture, and Settings' rows.
+#   Scripts/harness-photos.sh Scripts/harness-photos/sync-notices-duo.cases
+inner-side-added      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice added
+inner-side-deleted    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice deleted
+inner-side-many       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice many
+inner-side-both       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice both
+inner-up-added        -SillLayout 669x951 -SillHinge flat -SillSyncNotice added
+inner-up-both         -SillLayout 669x951 -SillHinge flat -SillSyncNotice both
+cover-up-added        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSyncNotice added
+cover-up-deleted      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSyncNotice deleted
+cover-up-many         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSyncNotice many
+cover-up-both         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSyncNotice both
+cover-side-added      -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSyncNotice added
+cover-side-both       -SillLayout 678x466 -SillHinge closed --pose=closed-side -SillSyncNotice both
+inner-side-folder     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice folder
+inner-side-renamed    -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice renamed
+inner-side-moved      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice moved
+inner-side-mixed      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice mixed
+inner-side-own        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice own
+inner-side-noroom     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice noroom
+cover-up-toomany      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSyncNotice toomany
+inner-side-moving     -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSyncNotice moving
+cover-up-moving       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSyncNotice moving
+inner-side-pick       -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFiles pickingpicture
+cover-up-pick         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFiles pickingpicture
+cover-up-picktime     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillFiles picktime
+inner-side-pickcancel -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillFiles pickcancelled
+settings-inner        -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSettings 1 -SillSettingsScroll sync -SillSyncHost on -Sill.syncFolder 1 --wait=5
+settings-inner-own    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll sync -SillSyncHost on -Sill.syncFolder 1 -Sill.syncOwnNotices 1 --wait=5
+settings-cover        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll sync -SillSyncHost on -Sill.syncFolder 1 --wait=5
+settings-cover-off    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll sync -SillSyncHost on -Sill.syncFolder 1 -Sill.syncNotices 0 --wait=5

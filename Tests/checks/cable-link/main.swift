@@ -78,7 +78,7 @@ check("a malformed source is not", C.device(source: [], scope: "en14", ownAddres
 check("stand-in: this Mac's own fe80 on en0 counts as the cable to an iPad (rule 2 skipped)",
       dev("fe80::47b:5945:e0aa:d0ac", "en0", standIn: "en0") == C.testAncestry)
 check("stand-in: the device is an \"iPad\" with serial TEST, plug-in 1",
-      C.testAncestry == A(ncm: true, vendor: 0x05AC, productName: "iPad", serial: "TEST", session: 1) && C.isPhoneOrPadCable(C.testAncestry))
+      C.testAncestry == A(ncm: true, vendor: 0x05AC, productName: "iPad", serial: "TEST", session: 1, mbps: 480) && C.isPhoneOrPadCable(C.testAncestry))
 check("stand-in: still IPv6 link-local only (127.0.0.1, 169.254 on en0, a global on en0 are not)",
       dev("127.0.0.1", nil, standIn: "en0") == nil && dev("169.254.9.9", "en0", standIn: "en0") == nil && dev("2601:600:1:2::34", "en0", standIn: "en0") == nil)
 check("stand-in: another interface keeps the real rule (the iPad on anri0 is the iPad; this Mac's own on en14 is not)",
@@ -91,6 +91,20 @@ check("SILL_TEST_CABLE_INTERFACE ignored by a host that is not a test host (the 
 check("SILL_TEST_CABLE_INTERFACE: an interface name only",
       ["", "0en", "en0;x", "en 0", "en0\n", "é1", "abcdefghijklmnop", "-en0"].allSatisfy { C.testInterface(testHost: true, environment: ["SILL_TEST_CABLE_INTERFACE": $0]) == nil }
       && C.testInterface(testHost: true, environment: [:]) == nil && C.testInterface(testHost: true, environment: ["SILL_TEST_CABLE_INTERFACE": "abcdefghijklmno"]) == "abcdefghijklmno")
+
+// MARK: The test cable's speed (SILL_TEST_CABLE_MBPS)
+
+func speed(_ value: String?, synthetic: Bool = true) -> (mbps: Int?, line: String?) {
+    C.testSpeed(synthetic: synthetic, environment: value.map { ["SILL_TEST_CABLE_MBPS": $0] } ?? [:])
+}
+check("no SILL_TEST_CABLE_MBPS: silent", speed(nil) == (nil, nil) && speed("") == (nil, nil))
+check("SILL_TEST_CABLE_MBPS=480 on a --synthetic host",
+      speed("480") == (480, "Test cable: every device counts as on a USB cable at 480 Mb/s (SILL_TEST_CABLE_MBPS).")
+      && speed("1").mbps == 1 && speed("100000").mbps == 100_000)
+check("SILL_TEST_CABLE_MBPS ignored by any other host",
+      speed("480", synthetic: false) == (nil, "SILL_TEST_CABLE_MBPS ignored: only a --synthetic host takes it."))
+check("SILL_TEST_CABLE_MBPS: a speed only", ["0", "-480", "fast", "100001", "4.8"].allSatisfy { (v: String) in
+    speed(v) == (nil, "SILL_TEST_CABLE_MBPS=\(v) ignored: it takes a cable's speed in Mb/s, 1 to 100000.") })
 
 // MARK: deviceID
 

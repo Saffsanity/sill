@@ -1,0 +1,7 @@
+# Compiled as one module by ../module.py with main.swift.
+Sources/SillHost/MacSpaces.swift
+Sources/SillHost/CatalogWindows.swift
+Sources/SillHost/FullScreenPick.swift
+Sources/SillHost/WindowRestore.swift
+Sources/SillHost/CaptureScale.swift
+Sources/SillHost/AnswerWithin.swift

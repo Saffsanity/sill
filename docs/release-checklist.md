@@ -66,10 +66,13 @@ identity would re-sign your everyday Sill.app, and macOS would ask for Screen Re
 Accessibility again.
 
 ```
-SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh --dry-run
+SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh --dry-run
 ```
 
-To type them once, put the two lines `export SILL_SIGN_IDENTITY=…` and
+`SILL_CAMERA_EXTENSION=1` puts Sill Camera inside: a real run refuses to go without it (§5, "What a
+release must have"), a dry run only warns.
+
+To type them once, put the lines `export SILL_CAMERA_EXTENSION=1`, `export SILL_SIGN_IDENTITY=…` and
 `export SILL_NOTARY_PROFILE=sill-notary` in a file of their own, such as `~/.sill-release`, and
 run `(. ~/.sill-release && Scripts/release.sh --dry-run)`. The parentheses keep them out of your
 shell.
@@ -129,7 +132,7 @@ serves the root or `/docs`, never `/site`. So:
       after the release whose builds the change describes (part 2, the last item):
 - Words on main for a release not out yet are marked: each block sits between `<!-- Name: …`
   and `<!-- /Name -->` (the Remote Access markers are another matter: they stay, for a build
-  without it). Two are open now, `Hold drag` and `Tour 0.7` (below); before them none was open since 0.6.2: 0.6.0 (2026-11-02) shipped the words of the Clipboard,
+  without it). Open since 0.7.0: `Full screen on the Mac` (support.html, #422). 0.6.0 (2026-11-02) shipped the words of the Clipboard,
   Keyframe, Display wake, Other languages, Sound, Tiles, Reverse Scrolling, Pairing window,
   Virtual Display, Aa Off, Thumbnail hold, Firewall, Tour 0.6, Locked Mac and Pinch zoom markers,
   and its words commit (7871d5c) took their marker lines out of `site/` and kept the words; 0.6.1
@@ -138,8 +141,14 @@ serves the root or `/docs`, never `/site`. So:
   `Desktop displays` (PR #355, with README's bullet), `Update Now` and `Nightly Update Now` (PR #354, the
   first release whose Sill carries both keys; README's two blocks shown, and the sentences that said Sill
   never offers a nightly gone from download.html and README.md) in its own, and added support.html's
-  "Hiding Sill’s controls" and "Watching your Mac while you use another app" unmarked, with the release.
-  A republish before a release whose words
+  "Hiding Sill’s controls" and "Watching your Mac while you use another app" unmarked, with the release;
+  0.7.0 shipped `Hold drag` (PR #414), `Tour 0.7` (with the two 0.6 paragraphs above it deleted),
+  `Clipboard images` (#300) and `Pencil` (#175, privacy.html's stroke and Pencil items) in its release pull
+  request, and added unmarked support.html's sections on the Virtual Desktop, a Mac with no screen, files
+  and photos to the Mac, recording, Apple Pencil, keeping the Mac private and the icon, with the keys' and
+  the pinch's paragraphs, privacy.html's lines for what those send and keep and its two new Mac
+  permissions, index.html's paragraph and contribute.html's credits; and "settings panel" became "Settings"
+  everywhere (the whole-screen page, #393). A republish before a release whose words
   are marked (for words that hold for the builds already out, such as support.html's on a Mac
   asleep or restarted, or on a black picture) deletes each such block in the sill-site copy after
   the rsync below, one line a marker,
@@ -148,14 +157,6 @@ serves the root or `/docs`, never `/site`. So:
   `grep -n` of a phrase from each block that nothing of it is left. Add the marker's line and its
   grep here when a pull request marks words; the release that ships them deletes its markers in
   `site/`, keeps the words, and takes its lines out of here.
-- Open: `Hold drag` (Hold, Then Drag on the picture, on by default from the release that ships it: PR #414,
-  on #292), support.html's "Dragging with your finger on the picture". README's sentence about it sits inside
-  a paragraph and carries no marker lines (README is not republished). After the perl,
-  `grep -n "Dragging with your finger" ../sill-site/*.html` finds nothing.
-- Open: `Tour 0.7` (the tour's basics and What's New, tour version 3: branch tour-070), support.html's two
-  paragraphs under "The tour of Sill’s controls"; the release that ships it also deletes the two paragraphs above
-  the block (0.6's "…the settings panel…" and "…with what’s new marked New…"). After the perl,
-  `grep -n "What’s New shows once instead" ../sill-site/*.html` finds nothing.
 - Held back from the support page in 0.6.1, until a test shows it true: #228's tap sentence. The
   page says "To wake it again, move the pointer, scroll, or press the Command key on a keyboard
   attached to your iPhone or iPad; Shift alone doesn’t reach your Mac." With the sentence it would
@@ -229,9 +230,10 @@ Field by field, with the values and in the order App Store Connect asks: TestFli
 
 Recommended before the first public build (docs/keychain-plan.md): it moves Sill's remote‑access
 identity (the Mac's key, the trust list, Require pairing) from the legacy login keychain to the
-data‑protection keychain, which no other process can pre‑create or read. Without it, a release
-still builds and runs — it keeps the identity in the login keychain, and `make-app.sh --release`
-and `release.sh` say so in the log. Landing it before the first public build means new installs
+data‑protection keychain, which no other process can pre‑create or read. Since 2026-12-24
+`release.sh` makes no release and no nightly without it ("What a release must have", below); a
+build by `make-app.sh --release` alone, or a dry run, still works without it, keeps the identity in
+the login keychain and says so in the log. Landing it before the first public build means new installs
 write straight to the strong keychain and only your own dev Macs need the reset below.
 
 - [x] **Made 2026-09-27** on developer.apple.com (Certificates, Identifiers & Profiles): the App ID
@@ -242,12 +244,40 @@ write straight to the strong keychain and only your own dev Macs need the reset 
       `com.apple.developer.team-identifier` 9B2KKVM937 and `keychain-access-groups`
       `9B2KKVM937.*`, which covers the group `9B2KKVM937.me.saffer.sill.mac`. It expires
       **2044‑09‑22** (Apple issues them for 18 years).
-- Where it lives: `Packaging/embedded.provisionprofile` (git‑ignored; the copy make-app.sh embeds),
-      backed up as `~/Library/Developer/Xcode/UserData/Provisioning Profiles/18e9509f-5498-4533-ba59-293461a61a0d.provisionprofile`
-      and as the download, `~/Downloads/Sill_Developer_ID.provisionprofile`; all three byte for
-      byte the same (SHA‑256 `4f9f99b0…d996ed65`). It holds no secret (Apple's signature, the
-      public certificate, the entitlements), and the developer site downloads it again at any time.
-      `SILL_PROVISION_PROFILE` points make-app.sh at another copy.
+- [x] **Made again 2026-11-24, for Sill Camera** (docs/camera-plan.md §15): the App ID gained the
+      System Extension capability on the developer site, and the profile, made again under the
+      same name for the same certificate, grants `com.apple.developer.system-extension.install` as
+      well as the three above. Without it a Sill.app may not ask macOS to install Sill Camera, and
+      `SILL_CAMERA_EXTENSION=1 make-app.sh --release` says "this build cannot install it (no System
+      Extension capability in its signature)". UUID `1060f5c5-e71e-4a19-a64a-615998aade9e`; it
+      expires **2044‑11‑19** (SHA‑256 `27e71540…717083e7`). The profile of 2026‑09‑27 (SHA‑256
+      `4f9f99b0…d996ed65`) is the one in every build before it.
+- [x] **Made again 2026-12-23, for game controllers: the one in use.** Apple gave the App ID the HID
+      Virtual Device capability on 2026-12-23, and the profile "Sill Developer ID 2026-12-23", for
+      the same certificate, grants `com.apple.developer.hid.virtual.device` and
+      `com.apple.developer.system-extension.install` as well as the three of 2026-09-27. UUID
+      `9a3c6549-4185-40e9-8f5f-744e001ea100`, SHA‑256 `fe90b9b4…251ae1f6`; it expires
+      **2044‑12‑18**. (One of 2026-12-20, SHA‑256 `a164ce26…06b6ab39`, has the system extension and
+      not the controllers: a release and a nightly refuse it.)
+- **What a release must have** (Noah, 2026-12-24). `release.sh`, for a release and a nightly alike,
+      stops before anything goes to Apple unless Sill Camera is inside the built app and every slice
+      carries `com.apple.developer.system-extension.install`, `com.apple.security.device.camera`
+      (make-app.sh adds it beside the first; no profile grants it) and
+      `com.apple.developer.hid.virtual.device`. It names the part that is missing and the cure:
+      `SILL_CAMERA_EXTENSION=1`, or this profile. What it can tell before it builds (the variable, a
+      missing profile, one that grants too little) it refuses then. A dry run only warns, and
+      `make-app.sh --release` by itself asks for none of it: those are the ways to a test build
+      without them. `Tests/checks/release-parts` holds the rules.
+- Where it lives: `Packaging/embedded.provisionprofile` (git‑ignored; the copy make-app.sh embeds: put
+      the newest there before a release from this Mac, or name it in `SILL_PROVISION_PROFILE`), and
+      every profile made so far in `~/Downloads/sill-handoff/profiles`. It holds no secret (Apple's
+      signature, the public certificate, the entitlements), and the developer site downloads it again
+      at any time. GitHub has it as the secret `SILL_PROVISION_PROFILE` of the environments `release`
+      and `nightly`, never a repository secret; both hold the profile of 2026-12-23 since
+      2026-12-24 08:11 UTC. After making the profile again, replace it in both, or a release and a
+      nightly embed the old one:
+      `base64 -i <the profile> | gh secret set SILL_PROVISION_PROFILE --env release`, and the same with
+      `--env nightly` (Releasing from GitHub Actions › Secrets and variables).
 - Check: `security cms -D -i Packaging/embedded.provisionprofile` prints its plist; a Mac profile
       names the app `Entitlements › com.apple.application-identifier` (`application-identifier` is
       the iOS key, and an app signed with it is killed at launch: docs/keychain-plan.md §9b).
@@ -282,14 +312,13 @@ write straight to the strong keychain and only your own dev Macs need the reset 
       2026‑09‑27).
 - Profile validity: Gatekeeper checks the profile at **every launch**, so an expired one stops the
       app launching. `make-app.sh` refuses an expired profile and warns within 30 days. A
-      **missing** profile is the safe fallback — the release builds on the login keychain with a log
-      line — but an **expired** one is an error, not a fallback, because it would already be
+      **missing** profile is a fallback only for `make-app.sh --release` by itself (the login keychain,
+      with a log line); an **expired** one is an error there too, because it would already be
       embedded.
-- Releases from GitHub Actions: the runner has no `Packaging/embedded.provisionprofile` (it is
-      git‑ignored), so a release the release workflow makes ships on the login keychain, and its log
-      says so. To harden those too, the workflow needs the profile (a secret written to that path
-      before `release.sh`, or the file committed, which holds no secret): not done yet
-      (docs/keychain-plan.md §10).
+- Releases from GitHub Actions embed it too: release.yml's publish job and nightly.yml's Mac job write
+      the secret `SILL_PROVISION_PROFILE` of their environment to `Packaging/embedded.provisionprofile`
+      before `release.sh`, and delete it at the end. Their logs name the profile and its end
+      ("The profile: Sill Developer ID 2026-12-23, until 2044-12-18T…").
 - No auto‑migration (the security review, docs/keychain-plan.md §9a): an entitled build never reads
       the login keychain, so a dev Mac that used remote access on the legacy store gets a **fresh**
       key and Mac ID on its first hardened launch (any device paired to it re‑pairs). Remote access
@@ -480,7 +509,12 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       never a Sill for Mac 0.4.1). A release that changes only one app is Noah's call: both at
       the new number, or the other left at its last (nothing in the code compares the two).
       main carries the next release's number, both apps together, from soon after the last
-      release on: 0.6.3 since App Review approved 0.6.2 (branch `version-0-6-3`: the approval closed
+      release on, or the release's own number once its release starts: 0.7.1 since 2026-12-09 (branch
+      `version-0-7-1`: 0.7.0 is released for the Mac and went to App Review that day, and a train that
+      App Review has approved takes no more uploads, so the nightlies move on), 0.7.0 from 2026-12-08 (branch
+      `version-0-7-0`: the feature release after 0.6.2, whose 0.6.3 train was never released; 0.6.3's
+      TestFlight builds, the public beta's 0.6.3 (1731) among them, stay under 0.6.3 until they expire), and
+      0.6.3 from App Review's approval of 0.6.2 until then (branch `version-0-6-3`: the approval closed
       0.6.2's train; no nightly's upload was refused, since the scheduled nightly of 2026-11-17 built
       nothing, main being still the last nightly's commit), ahead of 0.6.2 on GitHub (2026-11-16) and on
       the App Store (2026-11-17); 0.6.2 from App Review's approval of 0.6.1 (2026-11-12, branch `version-0-6-2`: the
@@ -491,8 +525,17 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       #244), the pre-release number its TestFlight builds and nightlies carried. App Store Connect takes no new build of a version it has
       released (its train is closed), so every build of main for TestFlight needs the next
       number; and Sill.app's update check compares only release tags with the version it runs,
-      so a build of main saying 0.6.3 is offered nothing until a release newer than 0.6.3 exists.
+      so a build of main saying 0.7.0 is offered nothing until a release newer than 0.7.0 exists.
       The release's tag then names a commit of main that already says its number.
+- [ ] The thanks list, in the release's pull request, before either app is built (both apps carry it
+      built in, never fetched, issue #154): refresh `Sources/SillMenuBar/Thanks.swift` and
+      `site/contribute.html`'s Sponsors and Contributors together. Its `asOf` and the page's "As of"
+      the month; the sponsors the public ones on github.com/sponsors/Saffsanity as a visitor sees them,
+      by the name and account shown there, in the page's order (by name); the private ones only as
+      their count (`privateSponsors`, the page's "N more who sponsor privately" in words); the
+      contributors, merged pull requests by others, each with what it brought and its number.
+      `Tests/checks/run-all.sh thanks` fails while the file and the page differ, naming the first
+      difference.
 - [ ] A Mac release and a device build that need each other (a change to the home door or the wire
       that older builds on the other side can't follow): the release notes say which versions go
       together, the device build is uploaded first (App Store Connect takes 5 to 30 minutes to
@@ -534,7 +577,7 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       then). Open it, drag Sill to Applications in its window, open it, allow the permissions and
       stream to a device. For 1.0 this is the reviewer's path: film it for the review video
       (metadata §8).
-- [ ] Publish: `Scripts/release.sh --publish` (with the same two variables), or a pushed tag with
+- [ ] Publish: `Scripts/release.sh --publish` (with the same variables), or a pushed tag with
       the release workflow ("Releasing from GitHub Actions" below), creates the GitHub Release
       `v<version>` in Saffsanity/sill with the assets `Sill.dmg`, `Sill.dmg.sha256`, `Sill.zip` and
       `Sill.zip.sha256`; before it builds, `--publish` checks that origin has the tag and that it
@@ -552,7 +595,8 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       `true` that run publishes the release once Noah approves it (Releasing from GitHub Actions ›
       What a tag does), so don't also run `--publish` here (whichever comes
       second stops at "already exists"); without it the run only verifies (macOS minutes either
-      way). Neither the variable nor any secret is set on 2026-09-27, so a pushed tag only verifies.
+      way). The variable is `true` and both environments have their secrets since 2026-10-30, so a
+      pushed tag waits for that approval and then publishes.
 - [ ] Release notes: `--publish` gives the release a one-line body (the version, the build and
       both SHA-256). Replace it with the release's notes, keeping that line as their last, with
       `gh release edit v<version> --repo Saffsanity/sill --notes-file <notes>` (as for v0.3.0 and
@@ -642,13 +686,12 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
 - [ ] If what Sill does or keeps changed, update `site/` too, with the privacy policy's date, and
       republish it (part 1 §3) right after the release is published: the pages describe the builds
       people can download, so words for a newer build wait for it, and words for the old one go
-      with it. The published pages are the newest release's `site/` (0.6.0's since
-      2026-11-02, with its markers' words in and the privacy page dated November 2, 2026);
+      with it. The published pages are the newest release's `site/` (0.6.2's since
+      2026-11-16, the privacy page dated November 16, 2026; 0.7.0's from its release, the privacy page
+      dated the day the site goes out);
       words marked for a release not out yet stay out of them (part 1 §3).
-- [ ] `site/contribute.html` with it: refresh its "As of" month, its sponsors (the public ones on
-      github.com/sponsors/Saffsanity as a visitor sees them, by the name shown there; the private
-      ones only as "N more who sponsor privately") and its contributors (merged pull requests by
-      others, each with what it brought).
+- [ ] `site/contribute.html` with it: its Sponsors and Contributors were refreshed in the release's pull
+      request with the apps' list (the thanks item above), so they go out as the apps have them.
 
 ### The pairing release: Sill for Mac 0.4.0 with Sill for iPhone and iPad 0.5 (2)
 
@@ -880,6 +923,23 @@ Scripts/release-ios.sh --privacy-report   # what the archive's privacy manifest 
   warns when the binary uses a required-reason API the manifest doesn't declare, which App Store
   Connect refuses (ITMS-91053). A failure names what usually fixes it: an account to add, the app
   record to create, `--bump`.
+- The two calls that talk to Apple, the export (Apple signs it) and the upload, each have a time
+  limit and one more try (since 2026-12-08, after the night of 2026-12-09 UTC: an export silent for
+  76 minutes until cancelled by hand, then an upload refused with "Account credentials have
+  expired" by a key that had just signed; the same build uploaded from this Mac two minutes later).
+  Past 10 minutes for the export and 15 for the upload (they take about 1 and 2 to 4) the call is
+  stopped with everything xcodebuild started, and the script says which call and how long. A call
+  that hung, or whose log shows Apple's service failing (a lost connection, a server error,
+  "credentials have expired"), is tried once more after 30 s, the first try's log kept as
+  `.build/ios/<call>-first-try.log`; a signing, role, app record, build number or validation error
+  never is. An upload is never sent twice as a failure: before its second try the script asks App
+  Store Connect through the API key whether it lists the build (`Scripts/asc.swift build-state`;
+  `--asc PATH` gives one compiled, else it compiles its own), and a listed build counts as
+  uploaded; a second try refused as a build App Store Connect has counts as the first one's
+  arrival too. Without an API key it can't ask, and only that refusal rule keeps it safe. In
+  GitHub Actions the retry is a warning, the failure an error and a first try found arrived a
+  notice, so the script's words head the run's summary. Worst case about 55 minutes past the
+  archive; the workflows' step limits stay above it (`Tests/checks/release-ios`).
 - Build numbers: App Store Connect takes each number once per version, and the export keeps the
   project's (`manageAppVersionAndBuildNumber` NO in `Packaging/ExportOptions-appstore.plist`), so
   every build there names one commit. `--bump` and `--upload` refuse a working tree with changes
@@ -1045,7 +1105,8 @@ What a nightly is:
 
 - Sill for Mac: main's head built as a release is, by `Scripts/release.sh --nightly`:
   `make-app.sh --release` (Developer ID, the hardened runtime, the Developer ID provisioning profile
-  embedded), universal (`SILL_UNIVERSAL=1`: Apple silicon and Intel, #62 and #88), as the first
+  embedded), with Sill Camera inside (`SILL_CAMERA_EXTENSION=1`, since 2026-12-24; Noah, asked whether
+  nightlies carry it too: "One yes."), universal (`SILL_UNIVERSAL=1`: Apple silicon and Intel, #62 and #88), as the first
   nightly was (by hand, 2026-10-29) and as every release is since 0.6.0 (Noah, 2026-11-02: "D1 -
   Universal"; release.yml's publish job sets it too; 0.5.1 and earlier were Apple silicon only); notarized and stapled, checked as Gatekeeper will check it, in a zip and a disk image
   named `Sill-nightly-<yyyymmdd>-<sha7>.dmg` and `.zip`, each with its `.sha256`, on the pre-release
@@ -1064,7 +1125,9 @@ What a nightly is:
 - Sill for iPhone and iPad: the same commit; `Scripts/asc.swift groups` lists the app's TestFlight
   groups through the App Store Connect key (reads only, in a verify-only run too), then
   `release-ios.sh --sign-at-export --upload --build-number <commit count>` through the key (cloud
-  signing, as TestFlight from GitHub Actions above), then `Scripts/asc.swift distribute`: it waits for App Store Connect to process
+  signing, as TestFlight from GitHub Actions above; the export and the upload each stopped past 10
+  and 15 minutes and tried once more, §4 of TestFlight; the step's limit 75 minutes and the job's
+  200, above the script's worst case and distribute's 110), then `Scripts/asc.swift distribute`: it waits for App Store Connect to process
   the build (a look a minute, 90 minutes at most), gives it What to Test, and gives it to TestFlight's
   groups (below). A night run again by hand finds its build in App Store Connect and only gives it its
   groups again.
@@ -1077,8 +1140,8 @@ What a nightly is:
   words afterwards: `asc.swift whats-new` (it always replaces) or TestFlight › the build › Test
   Details. `asc.swift distribute` by hand keeps a build's words too unless given
   `--replace-whats-new` (docs/nightly-whats-new-plan.md).
-- Versions: what main says (0.6.3 since App Review approved 0.6.2, part 2's first item; 0.6.2 from App Review's approval of 0.6.1 until then; 0.6.1 from App Review's approval of 0.6.0 until then; 0.6.0 from 2026-10-31, its release builds 0.6.0 (1276), and 0.5.5 the pre-release number from 2026-10-29), with the commit count as
-  the build number on both apps, as in "Sill 0.6.3 (1614)". The store release's own build is uploaded with the same number
+- Versions: what main says (0.7.1 since 2026-12-09, 0.7.0 being released; 0.7.0 from 2026-12-08, the 0.7 release's number, until then; 0.6.3 from App Review's approval of 0.6.2 until then, part 2's first item; 0.6.2 from App Review's approval of 0.6.1 until then; 0.6.1 from App Review's approval of 0.6.0 until then; 0.6.0 from 2026-10-31, its release builds 0.6.0 (1276), and 0.5.5 the pre-release number from 2026-10-29), with the commit count as
+  the build number on both apps, as in "Sill 0.7.1 (2310)". The store release's own build is uploaded with the same number
   (`Scripts/release-ios.sh --build-number "$(git rev-list --count HEAD)" --upload`), never `--bump`: App Store Connect wants a
   version's build numbers to rise, and the nightlies have already used the commit counts under that version. Never committed: make-app.sh has always
   stamped the count into the Mac's bundle, and `--build-number` gives it to xcodebuild for the run.
@@ -1117,7 +1180,7 @@ For a nightly tester:
   §5): the same Mac ID, key and paired devices. A device paired with the release stays paired with a
   nightly, and back. The settings (`me.saffer.sill.mac`) and the Screen Recording and Accessibility
   permissions (granted to the bundle ID and the designated requirement, which names the team) carry
-  over too. That is why a nightly refuses to build without the profile.
+  over too. That is why a nightly refuses to build without the profile, as a release does.
 - Use nightly builds (docs/one-click-update-plan.md §16, with Update Now): a switch in Sill for Mac's
   Settings › General, off by default, shown only in a build with Update Now and the nightly key's public
   half (`UpdateManifest.nightlyKeys`: Noah's nightly key since 2026-11-15, key ID 3e6d90f4, PR #376; the
@@ -1149,7 +1212,7 @@ For a nightly tester:
 - The update check never offers a nightly: it reads only
   `https://api.github.com/repos/Saffsanity/sill/releases/latest`, which never lists a pre-release
   (`UpdatePolicy.feed`), refuses an answer that says `prerelease` anyway (`UpdatePolicy.release`), and
-  "nightly" is no version. A nightly Sill.app says main's version with its build number (0.5.5 until 2026-10-31, 0.6.0 until App Review approved 0.6.0, 0.6.1 until it approved 0.6.1, 0.6.2 until it approved 0.6.2, 0.6.3 since), so the update check offered a nightly that said 0.5.5 the 0.6.0 release once that was published, like everyone else's. A nightly from before 0.6.2 is never offered the release of the version it says: its check offers only a higher version and build numbers don't count (`UpdatePolicy`: `version > running`), so the nightlies saying 0.6.1 were not offered the 0.6.1 release, and whoever runs one swaps it for the download by hand (settings, permissions and pairings carry over). A nightly with Update Now (from 2026-11-15 on, the candidate of 0.6.2 first) is offered the release of its own version when that release was built from its commit or a later one (the plan's §16.3: tag the candidate's commit or a later one). Say which holds wherever a nightly is offered to someone (found 2026-11-11, while writing to reporters).
+  "nightly" is no version. A nightly Sill.app says main's version with its build number (0.5.5 until 2026-10-31, 0.6.0 until App Review approved 0.6.0, 0.6.1 until it approved 0.6.1, 0.6.2 until it approved 0.6.2, 0.6.3 until 2026-12-08, 0.7.0 until 2026-12-09, 0.7.1 since), so the update check offered a nightly that said 0.5.5 the 0.6.0 release once that was published, like everyone else's. A nightly from before 0.6.2 is never offered the release of the version it says: its check offers only a higher version and build numbers don't count (`UpdatePolicy`: `version > running`), so the nightlies saying 0.6.1 were not offered the 0.6.1 release, and whoever runs one swaps it for the download by hand (settings, permissions and pairings carry over). A nightly with Update Now (from 2026-11-15 on, the candidate of 0.6.2 first) is offered the release of its own version when that release was built from its commit or a later one (the plan's §16.3: tag the candidate's commit or a later one). Say which holds wherever a nightly is offered to someone (found 2026-11-11, while writing to reporters).
 - Going back: on the Mac, quit Sill, download the release from https://getsill.app/download and
   replace Sill in Applications; nothing to set up again. On a device, TestFlight › Sill › Previous
   Builds installs an earlier build, and the App Store installs the release over a TestFlight build
@@ -1243,7 +1306,9 @@ The first run, for Noah:
    App Review; the first build of a version is reviewed in full.
 
 What it costs: nothing, in a public repository. A night is three jobs on `xcode-27`: about 2 minutes
-to decide, 25 to 45 for Sill for Mac (the checks, the build, two notarizations), and 10 for Sill for
+to decide, for Sill for Mac the pure checks (25 minutes on 2026-12-23, 85 with 0.7.1's tree the day
+after) and 7 minutes more (the build, two notarizations; measured before Sill Camera was inside; the
+job's limit is 180), and 10 for Sill for
 iPhone and iPad plus App Store Connect's processing, which the job waits out (usually 10 to 40
 minutes). Apple charges nothing for notarization or TestFlight.
 
@@ -1251,7 +1316,9 @@ minutes). Apple charges nothing for notarization or TestFlight.
 
 Two workflows run on GitHub's own Macs. `.github/workflows/ci.yml` checks every pull request and
 every push to `main` (not a change to documents, the site or the design files alone): it builds
-the Mac side with `swift build -c release`, runs the pure checks (`Tests/checks/run-all.sh`),
+the Mac side with `swift build -c release`, makes the app bundle with Sill Camera inside for both
+architectures and checks it (`Scripts/camera-check/package.sh --universal`: signed for nobody, nothing
+installed or kept), runs the pure checks (`Tests/checks/run-all.sh`),
 builds the iOS app for the simulator without signing, and runs the CLI where it needs no capture or
 encoder. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions
 › Release › Run workflow) with such a tag. Both use no secret until you turn signing on, and then
@@ -1259,6 +1326,52 @@ only release.yml's publish job, in the environment `release` (Secrets and variab
 `.github/workflows/testflight.yml`, runs only by hand: TestFlight from GitHub Actions, above. A
 fourth, `.github/workflows/nightly.yml`, builds both apps from main every night it moved: Nightlies,
 above.
+
+### A draft is checked only when asked
+
+Since 2026-12-26 a push to a pull request that is a **draft** starts no check: ninety drafts pushed to all
+day had put GitHub's Macs twelve hours behind. A pull request that is not a draft, `main`, the nightly and
+releases are checked as before. To ask for a draft's check, any one of:
+
+- [ ] **Mark it ready for review**, when it is done. (An agent never does: that is Noah's.)
+- [ ] **By hand, the way for an agent:** `gh workflow run ci.yml --repo Saffsanity/sill --ref <branch>`, or
+      Actions › CI › Run workflow with the branch chosen. It checks the branch as it is, not merged with
+      main, and works while the pull request has a conflict. Merge main into the branch first: a branch
+      without this change is checked, but its "Check asked for" goes on waiting or, with only #748's,
+      says "Asked for" in green before there is a result.
+- [ ] **The label `run-checks`** on the pull request. The first time, type the name in the Labels menu and
+      create it there. It does nothing on a draft from a fork (mark that one ready), and nothing while the
+      pull request has a conflict (ask by hand).
+
+Ask once the work is finished, and not just before marking it ready, which checks it again. Each ask is for
+the newest commit: after another push, ask again (the label: take it off, put it back). GitHub's "Re-run" of
+a skipped run does not ask.
+
+**What GitHub shows.** A run is still listed for each push, its jobs skipped: that takes no Mac. GitHub
+counts a skipped job as a success ("[A job that is skipped will report its status as
+"Success"](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)"),
+so `.github/workflows/draft.yml` puts a commit status beside it, "Check asked for", which waits: "NOT
+CHECKED: a draft…". The commit then counts as pending, never as passed. `gh pr checks` calls it pending too,
+so `--watch` on a draft nobody asked for never ends. **Asked for by the label or by hand, this line is where
+the result shows:** "Asked for…" while the check waits or runs, then "Passed…" or "FAILED…". GitHub leaves
+a run started that way out of the pull request's own list, whose "Build and check" goes on saying "Skipped"
+(seen on 2026-12-27, #756). Marked ready, "Build and check" in the list has the result. A draft that changes documents alone shows nothing, as before.
+
+**A draft from a fork gets no such line.** GitHub gives its runs a token that only reads. Its page shows the
+skipped jobs alone, which GitHub counts as passed: there, look for whether "Build and check" ran or says
+"Skipped". Nor does a draft that conflicts with its base get the line: GitHub starts nothing for it, so
+its newest commit shows no check at all.
+
+(Until 2026-12-27 `draft.yml` used `pull_request_target`, which would reach forks and conflicts too. GitHub
+has blocked it in public repositories since 2026-12-02 unless a policy under Settings › Actions › Policies
+allows it, so it never ran: docs/steps/2026-12-27-draft-check-repair.md.)
+
+A draft stacked on a branch without this change is still checked at every push, without the line, until main
+is merged into either branch.
+
+**A merge does not wait for the check**, before this change or after: main's ruleset (read on 2026-12-26)
+asks for a pull request, with no approval and no required check. A draft cannot be merged; one just marked
+ready can be, before its check has ended. Look for "Build and check" itself.
 
 ### Why the download link did not work before 2026-09-26
 
@@ -1279,7 +1392,8 @@ above.
       --check-tag` stops the run when the tag and the version differ, or the tag names another
       commit.
 - Without the variable `SILL_SIGN_IN_CI`: verify only. The run checks the tag, runs the pure
-  checks, builds Sill.app with `Scripts/make-app.sh` (signed ad hoc, as the runner has no identity),
+  checks, builds Sill.app with `Scripts/make-app.sh` (Sill Camera inside, as a release has it; signed
+  ad hoc, as the runner has no identity),
   fails if the icon is missing, makes the disk image from it with `Scripts/make-dmg.sh` (ad hoc
   too), and keeps `Sill-<version>-adhoc.zip` and `Sill-<version>-adhoc.dmg` as the run's two
   artifacts for 14 days. They are for trying out only (the image, to look at its window): not
@@ -1306,7 +1420,8 @@ above.
   in it (`notarytool store-credentials`, which validates the key with Apple first), the Developer ID
   provisioning profile (`SILL_PROVISION_PROFILE`) into `Packaging/embedded.provisionprofile`, so the
   release keeps its identity in the data-protection keychain as a release from this Mac does, and
-  `Scripts/release.sh --publish` runs with `SILL_RELEASE_TAG` set: it builds, notarizes, staples,
+  `Scripts/release.sh --publish` runs with `SILL_RELEASE_TAG` and `SILL_CAMERA_EXTENSION=1` set: it
+  builds, stops there if a part is missing (part 1 §5), notarizes, staples,
   checks a copy unpacked from the zip the way Gatekeeper will, makes, notarizes, staples and checks
   the disk image, and creates the GitHub Release with `Sill.dmg`, `Sill.zip` and their `.sha256`
   files. Apple's answers and logs for both submissions (the zip's and the image's) are the run's
@@ -1408,7 +1523,7 @@ step 4), in this order:
      gh secret set SILL_NOTARY_KEY_ID --env "$env"
      gh secret set SILL_NOTARY_ISSUER_ID --env "$env"
      base64 -i <backup folder>/AuthKey_ABC123DEFG.p8 | gh secret set SILL_NOTARY_KEY_P8 --env "$env"
-     base64 -i Packaging/embedded.provisionprofile | gh secret set SILL_PROVISION_PROFILE --env "$env"
+     base64 -i <the newest profile> | gh secret set SILL_PROVISION_PROFILE --env "$env"
    done
    gh secret set SILL_TESTFLIGHT_KEY_ID --env nightly
    gh secret set SILL_TESTFLIGHT_ISSUER_ID --env nightly
@@ -1459,7 +1574,7 @@ bypass is off since 2026-11-12 (`can_admins_bypass` false).
 | `SILL_NOTARY_KEY_ID` | secret of `release` and `nightly` | The App Store Connect API key's Key ID (part 1 §2, the API key). |
 | `SILL_NOTARY_ISSUER_ID` | secret of `release` and `nightly` | The Issuer ID shown above the keys in App Store Connect. |
 | `SILL_NOTARY_KEY_P8` | secret of `release` and `nightly` | The key file `AuthKey_<Key ID>.p8`, in base64. |
-| `SILL_PROVISION_PROFILE` | secret of `release` and `nightly` | The Developer ID provisioning profile (part 1 §5), in base64: the release and the nightlies embed it. |
+| `SILL_PROVISION_PROFILE` | secret of `release` and `nightly` | The Developer ID provisioning profile (part 1 §5), in base64: the release and the nightlies embed it. The one of 2026-12-23 since 2026-12-24. |
 | `SILL_RELEASE_REPO` | variable, optional | `owner/name` of another repository to publish in, such as `Saffsanity/sill-site`. Default: this one, with the run's own token. |
 | `SILL_RELEASE_TOKEN` | secret of `release`, optional | Only with `SILL_RELEASE_REPO`: a fine-grained personal access token for that one repository, with Contents read and write. |
 
@@ -1485,7 +1600,8 @@ three, never without `--env` (a repository secret would reach every run again).
 
 - The Developer ID certificate, before it expires or if its key may have leaked: make a new one
   (part 1 §1), export it with a new password, and set both `SILL_DEVELOPER_ID_P12` and
-  `SILL_DEVELOPER_ID_P12_PASSWORD` again, in both environments. Sill's designated requirement names
+  `SILL_DEVELOPER_ID_P12_PASSWORD` again, in both environments, and the profile made again with it
+  (part 1 §5). Sill's designated requirement names
   the team, not the certificate, so users keep their permissions. Revoke the old certificate at
   developer.apple.com only if the key leaked: revoking it can also stop copies already signed with it
   from opening.
@@ -1525,11 +1641,14 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
   "Included usage alerts" mail you at 90% and 100% of them.
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
-- One CI run takes about 10 minutes (under 15): about $0.60 once the included minutes are gone,
+- One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
+  136; 107 minutes on 2026-12-26, 83 of them the 197 pure checks, before those compiled in one pass): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
-  runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
+  runs on Free. Each push to a pull request (drafts too) is a run, which cancels the one its older
+  commit still has; each push to main is a run nothing cancels. A busy day of pushes can still
   use a week's share; making the repository public ends the question. A verify-only release
-  takes about the same (the disk image adds well under a minute). A signed release also waits for
+  takes about the same (the disk image adds well under a minute). (Since 2026-12-26 a push to a draft
+  is no such run: "A draft is checked only when asked", above.) A signed release also waits for
   Apple's notary service twice (the zip, then the disk image), usually 15 to 30 minutes in all.
   The mutants (CI started by hand with "mutants" ticked) run a job for each check with mutants,
   read from the folders (32 checks on 2026-09-27, 66 on 2026-11-12), each job allowed 120 minutes

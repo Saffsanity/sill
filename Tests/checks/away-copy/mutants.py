@@ -15,7 +15,7 @@ MUTANTS = {
     "AC5 stalled shown": [("        guard let link, link.isBehind else { return nil }", "        guard let link else { return nil }")],
     "AC6 the button drops the resolution": [("let change = HostSettingsChange(bitrate: bitrate, captureScale: link.suggestedCaptureScale)", "let change = HostSettingsChange(bitrate: bitrate)")],
     "AC7 the round-trip callout beside the Mac's own judgement": [("away == nil && remote && slowLink", "remote && slowLink")],
-    "AC8 the line offers Settings whenever there is a suggestion": [("        if c.button != nil { return", "        if link.suggestedBitrate != nil { return")],
+    "AC8 the line offers Settings whenever there is a suggestion": [("        if let button = c.button {\n", "        if link.suggestedBitrate != nil, let button = (c.button ?? Callout.Button(title: \"\", spoken: \"\", change: HostSettingsChange())) as Callout.Button? {\n")],
     "AC9 no linger": [("    static let linger = 2.0", "    static let linger = 0.0")],
     "AC10 announced on every update": [("guard visible, !announced, let t = text else { return nil }", "guard visible, let t = text else { return nil }")],
     "AC11 a flip back does not restart the linger": [("            text = report\n            clearedAt = nil\n", "            text = report\n")],
@@ -24,6 +24,13 @@ MUTANTS = {
     "AC14 the running footnote names the away quality as home": [("let home = whole(title(a.homeBitrate, a.homeCaptureScale))", "let home = whole(title(a.awayBitrate, a.awayCaptureScale))")],
     "AC16 the footnote's qualities that may wrap": [("let home = whole(title(a.homeBitrate, a.homeCaptureScale))", "let home = title(a.homeBitrate, a.homeCaptureScale)")],
     "AC15 titles that may wrap": [('text.replacingOccurrences(of: " ", with: "\\u{00A0}")', "text")],
+    # High Frame Rate Away (#561): 60 fps offered first where this device's own switch made the stream fast.
+    "AC18 a lower quality offered although the switch made it fast": [("        if let fps = rateFromSwitch {\n", "        if let fps = rateFromSwitch, link.suggestedBitrate == nil {\n")],
+    "AC19 60 fps offered while a device at home is connected": [("        if let a = away, a.thisConnectionAway, !a.awayRunning {\n            return Callout(", "        if let a = away, a.thisConnectionAway, !a.awayRunning, rateFromSwitch == nil {\n            return Callout(")],
+    "AC20 the button changes the Mac's Frame Rate": [('spoken: "Use 60 frames per second", change: nil)', 'spoken: "Use 60 frames per second", change: HostSettingsChange(maxFPS: 60))')],
+    "AC21 the stream's line names the quality": [("            let what = button.change == nil ? rateFromSwitch.map { \"\\($0) fps\" } : nil\n", "            let what: String? = nil\n")],
+    "AC22 the stream's line names the rate whatever the button does": [("button.change == nil ? rateFromSwitch.map { \"\\($0) fps\" } : nil", "Optional(\"120 fps\")")],
+    "AC23 always 120": [("can’t carry \\(whole(\"\\(fps) fps\"))", "can’t carry \\(whole(\"120 fps\"))")],
     # The review of 2026-09-27: the linger is for a line on screen only.
     "AC17 a line off screen lingers (Done after the callout's button brings the cleared line up)": [("if now >= since + Self.linger || !allowed {", "if now >= since + Self.linger {")],
 }

@@ -8,9 +8,27 @@ TEST ONLY SILL_TEST_PRIVACY_GRACE, this Mac's lock is SILL_TEST_LOCKED_FILE's (i
 SILL_TEST_LOCK_IGNORE_MAC), and test clients (Scripts/sillclient.py) come and go. Nothing here locks this Mac, switches
 its user, sleeps its display, posts input or a notification another app hears. Each host lives under 60 s.
 
-    Scripts/privacy-check/live.py OUT [off|wait|back|move|locked|offconsole|nodisplay|nosymbol|quit|crash|pairing|gate|nosleep|away|all]
+    Scripts/privacy-check/live.py OUT [off|wait|back|move|locked|offconsole|nodisplay|nosymbol|quit|crash|pairing|gate|nosleep|away|
+                                       choice|choicedrop|choicedefault|screenless|screenlessrestart|screenlessoff|screenlessguard|
+                                       screenlessunpaired|screenlesstaken|all]
 
-Prints one verdict per rule and exits 1 when one fails. Needs .build/release/SillHost."""
+The three choice cases (2026-12-08, Wait before locking: Noah, "Make it a choice of 5 or 30 like darkening has") run
+without SILL_TEST_PRIVACY_GRACE, with --lock-wait=5: a device that leaves locks 5 s later; one whose connection drops (a
+client silent 4 s before its end, as darken.py's drop) waits 30 s, said so, and one back within it is never locked; the
+default and a value it does not take say 30 s.
+
+The screenless cases (2026-12-21; Noah, 2026-12-08: a Mac whose only display is Sill's locks too) run on a Mac with no
+screen: SILL_TEST_HEADLESS, a list with macOS's stand-in alone, so Sill's display is said to be made and removed by its real
+rules, and never made. screenless: a paired client shows the Desktop and leaves; the lock 5 s later on Sill's display, which
+is kept, also as macOS's display sleep takes the screens; the client comes back to the locked Mac: the wake is asked for, no
+second display, the Desktop streams and its key is taken at the lock screen. screenlessrestart: Sill starts again on the
+locked Mac: its display is made for the client that comes back, and its key is taken. The others stay unlocked, each with
+its line: screenlessoff (its switch off, --no-headless-display), screenlessguard (the guard for #380 holds,
+SILL_TEST_MAKE_GUARD), screenlessunpaired (a client that never paired), screenlesstaken (Sill's display gone before the
+wait's end: a monitor for three seconds, then none).
+
+Pairing needs TLS 1.3 in the python that runs this (OpenSSL 1.1.1 or later: not macOS's own /usr/bin/python3, whose
+LibreSSL has none). Prints one verdict per rule and exits 1 when one fails. Needs .build/release/SillHost."""
 import os, re, signal, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -383,9 +401,233 @@ def run_away(out):
     verdict(len(h.all(WOULD_LOCK)) == 1 and len(h.all(NOT_AWAY)) == 1, "one lock, and one visit at home said")
 
 
+# MARK: Wait before locking (2026-12-08)
+
+LEFT5 = r"^Privacy: the last device left; this Mac locks in 5 s unless one connects again\.$"
+LOCKING5 = r"^Privacy: locking this Mac: the last device left 5 s ago\.$"
+DROPPED30 = r"^Privacy: the last device’s connection dropped; this Mac locks in 30 s unless one connects again\.$"
+BACK30 = r"^Privacy: a device connected again within 30 s; this Mac won’t be locked\.$"
+
+
+def choice_env(out, label):
+    lock = os.path.join(out, label + ".lock"); write(lock, "0")
+    return {"SILL_TEST_LOCKED_FILE": lock}, lock
+
+
+def run_choice(out):
+    """--lock-wait=5, no hook: a device that leaves on purpose; the lock 5 s after, said in 5 s."""
+    print("== choice: Wait before locking 5 s, a device leaves; the lock 5 s later", flush=True)
+    e, lock = choice_env(out, "choice")
+    h = Host(out, "choice", e, args=("--lock-after-session", "--lock-wait=5"))
+    start = h.first(r"^Privacy: Lock this Mac when the last device leaves is on: 5 s after the last device leaves \(30 s after a dropped connection\), Sill locks this Mac and puts its display to sleep\.")
+    verdict(start is not None, f"the start line says 5 s, and 30 s after a dropped connection ({start} s)")
+    verdict(h.first(r"SILL_TEST_PRIVACY_GRACE") is None, "no wait hook: the choice's own seconds")
+    c = client(h, out, "choice-c", 1.0, 3); c.join()
+    L = h.wait_for(LEFT5, timeout=5)
+    verdict(L is not None and 3.5 <= L <= 6.0, f"the departure, a leave: locks in 5 s ({L} s)")
+    K = h.wait_for(LOCKING5, timeout=8)
+    W = h.wait_for(WOULD_LOCK, timeout=2)
+    if W is not None: write(lock, "1")
+    verdict(L is not None and K is not None and 4.95 <= K - L <= 5.8, f"the lock {((K or 0) - (L or 0)):.2f} s after it (5 s and a tick)")
+    C = h.wait_for(LOCKED, after=W or 0, timeout=4)
+    verdict(C is not None, f"confirmed by the reading ({C} s)")
+    h.at(h.now() + 1); h.stop()
+    verdict(len(h.all(WOULD_LOCK)) == 1 and not h.all(DROPPED30), "one lock, no drop said")
+
+
+def run_choicedrop(out):
+    """--lock-wait=5, no hook: a connection that drops waits 30 s, said so; a device back 10 s later is never locked;
+    its own leave then locks 5 s after."""
+    print("== choicedrop: Wait before locking 5 s, a connection drops; 30 s, and back within it: no lock", flush=True)
+    e, lock = choice_env(out, "choicedrop")
+    h = Host(out, "choicedrop", e, args=("--lock-after-session", "--lock-wait=5"))
+    a = client(h, out, "choicedrop-a", 1.0, 6, args=("none", "--stop-ping@2", "--stop-read@2")); a.join()
+    D = h.wait_for(DROPPED30, timeout=6)
+    verdict(D is not None and not h.all(LEFT5), f"its end after 4 s of silence: a drop, locks in 30 s ({D} s)")
+    b = client(h, out, "choicedrop-b", (D or 8) + 10.0, 3)
+    B = h.wait_for(BACK30, after=D or 0, timeout=14)
+    verdict(B is not None and D is not None and 9.5 <= B - D <= 12, f"a device back {((B or 0) - (D or 0)):.2f} s after the drop: within 30 s, said so")
+    verdict(not h.all(ANY_LOCK, before=B or 1e9), "no lock at 5 s after the drop, nor before the device came back")
+    b.join()
+    L = h.wait_for(LEFT5, after=B or 0, timeout=6)
+    K = h.wait_for(LOCKING5, after=L or 0, timeout=8)
+    W = h.wait_for(WOULD_LOCK, after=L or 0, timeout=2)
+    if W is not None: write(lock, "1")
+    verdict(L is not None and K is not None and 4.95 <= K - L <= 5.8, f"its own leave then: the lock {((K or 0) - (L or 0)):.2f} s after it")
+    h.at(h.now() + 1.5); h.stop()
+    verdict(len(h.all(WOULD_LOCK)) == 1, "one lock in all")
+
+
+def run_choicedefault(out):
+    """No --lock-wait: 30 s as ever, no drop's clause; --lock-wait=7 is ignored with its line."""
+    print("== choicedefault: no choice, 30 s; --lock-wait=7 ignored", flush=True)
+    e, _ = choice_env(out, "choicedefault")
+    h = Host(out, "choicedefault", e, args=("--lock-after-session", "--lock-wait=7"))
+    h.at(1.5); h.stop()
+    verdict(h.first(r"^--lock-wait=7 ignored: --lock-wait=5 or --lock-wait=30 ") is not None, "--lock-wait=7: ignored, said")
+    verdict(h.first(r"^Privacy: Lock this Mac when the last device leaves is on: 30 s after the last device leaves, Sill locks this Mac and puts its display to sleep\.") is not None,
+            "the start line as before: 30 s, no drop's clause")
+    e2, _ = choice_env(out, "choicedefault-real")
+    r = Host(out, "choicedefault-real", e2, args=("--lock-wait=5",))
+    r.at(1.5); r.stop()
+    verdict(not r.all(r"^Privacy: Lock this Mac") and not r.all(r"^--lock-wait"), "--lock-wait=5 without the switch: nothing said of the lock")
+
+
+# MARK: A Mac with no screen (2026-12-21; docs/privacy-mode-plan.md, rule 10)
+
+ON_SILLS = r"^Privacy: this Mac has no screen; its lock screen shows on Sill’s display, which stays for the device that comes back\.$"
+CREATED = r"^Headless display: created "
+TAKEN = r"^Headless display: a display is online again; removed"
+STREAMING = r"^Streaming a synthetic test pattern"
+STANDIN = "standin\n"                       # macOS's stand-in alone: a Mac mini with no monitor
+NOT_LOCKING = r"^Privacy: not locking this Mac: it has no screen, and "
+
+
+def screenless_env(out, label, lock="0", **extra):
+    """A Mac with no screen: its displays a file (SILL_TEST_HEADLESS), its lock another."""
+    e, path = env(out, label, **extra)
+    write(path, lock)
+    displays = os.path.join(out, label + ".displays"); write(displays, STANDIN)
+    e["SILL_TEST_HEADLESS"] = displays
+    return e, path, displays
+
+
+def pairing_env(out, label):
+    """The pairing door's folders: the host's (kept from one run of it to the next) and the client's identity; and the
+    input's dry run in the log, over the test pattern (a scripted pointer gives it a place for input to land)."""
+    remote, ident = os.path.join(out, label + ".remote"), os.path.join(out, label + ".id")
+    for d in (remote, ident): os.makedirs(d, exist_ok=True); os.chmod(d, 0o700)
+    pointer = os.path.join(out, label + ".pointer"); write(pointer, "0.0 300 200\n60.0 310 210\n")
+    return {"SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_REQUIRE_PAIRING": "0", "SILL_TEST_INPUT_LOG": "1",
+            "SILL_TEST_POINTER_PATH": pointer}, ident
+
+
+def pair(h, out, label, ident):
+    """Pairs a client by the host's link; True once it is."""
+    h.wait_for(r"sill://pair", timeout=5)
+    link = next((m.group(1) for _, l in h.lines if (m := re.search(r"(sill://pair\S+)", l))), None)
+    if link is None: return False
+    r = subprocess.run([sys.executable, "-I", CLIENT, h.port, "1", "none", f"--pair-url={link}", f"--identity={ident}"],
+                       capture_output=True, text=True, timeout=30, env={**os.environ, **BASE_ENV})
+    open(os.path.join(out, label + "-pair.client.log"), "w").write(r.stdout + r.stderr + f"\nEXIT {r.returncode}\n")
+    return "PAIR ok" in r.stdout
+
+
+def run_screenless(out):
+    print("== screenless: a Mac with no monitor; a paired client leaves; the lock on Sill's display; and back in", flush=True)
+    e, lock, displays = screenless_env(out, "screenless")
+    door, ident = pairing_env(out, "screenless")
+    h = Host(out, "screenless", {**e, **door}, args=("--lock-after-session", "--pairing"))
+    verdict(pair(h, out, "screenless", ident), "a client paired")
+    # Its pairing session showed no Desktop: Sill's display isn't there at that wait's end.
+    N = h.wait_for(NOT_LOCKING + r"Sill’s display for it isn’t there now, so no device could type its password\.$", timeout=GRACE + 5)
+    verdict(N is not None and not h.all(ANY_LOCK), f"a session that never showed the Desktop: no display of Sill's yet, not locked, its line ({N} s)")
+    start = (N or h.now()) + 0.5
+    c = client(h, out, "screenless-c1", start, 5, args=("desktop", "--tls", f"--identity={ident}")); c.join()
+    made = h.first(CREATED, after=start)
+    verdict(made is not None, f"the client shows the Desktop: Sill's display is made (said, on a test host) ({made} s)")
+    write(displays, "")                     # macOS takes its stand-in away as Sill's display comes
+    L = h.wait_for(LEFT, after=start, timeout=5)
+    K = h.wait_for(LOCKING, after=L or 0, timeout=GRACE + 3)
+    S = h.wait_for(ON_SILLS, after=L or 0, timeout=1)
+    W = h.wait_for(WOULD_LOCK, after=L or 0, timeout=2)
+    if W is not None: write(lock, "1")      # macOS's lock, as SessionLock would read it (nothing is locked)
+    verdict(None not in (L, K, S, W) and GRACE - 0.05 <= K - L <= GRACE + 0.8,
+            f"it leaves: the lock {((K or 0) - (L or 0)):.2f} s later, and where the lock screen shows ({S} s), the dry run ({W} s)")
+    C = h.wait_for(LOCKED, after=W or 0, timeout=4)
+    Z = h.wait_for(WOULD_SLEEP, after=W or 0, timeout=2)
+    write(displays, "screens asleep\n")     # macOS's display sleep
+    verdict(C is not None and Z is not None, f"confirmed, then the display sleep ({C} s, {Z} s)")
+    h.at((Z or h.now()) + 5)
+    verdict(not h.all(TAKEN) and not h.all(r"^Headless display: .*removed"), "5 s with no device: Sill's display kept")
+    back = h.now() + 0.5
+    b = client(h, out, "screenless-c2", back, 6, args=("desktop", "--tls", f"--identity={ident}", "--key=4@3")); b.join()
+    woke = h.all(r"\[1s\].*disp\.wakeDry", after=back)
+    shown = h.first(STREAMING, after=back)
+    typed = h.first(r"^Test input: key \d+ down", after=back)
+    verdict(bool(woke), f"it comes back to the locked Mac: its connection asks for the wake ({woke[:1]})")
+    verdict(shown is not None and len(h.all(CREATED)) == 1, f"the Desktop streams the lock screen again, on the same display ({shown} s; made {len(h.all(CREATED))} time)")
+    verdict(typed is not None and not h.all(r"^Locked: dropped", after=back), f"and its key is taken at the lock screen ({typed} s)")
+    h.stop()
+    verdict(len(h.all(WOULD_LOCK)) == 1, "one lock in all")
+
+
+def run_screenlessrestart(out):
+    print("== screenlessrestart: Sill starts again on the locked Mac with no monitor; the client comes back", flush=True)
+    door, ident = pairing_env(out, "screenlessrestart")
+    e, _, _ = screenless_env(out, "screenlessrestart-before")
+    a = Host(out, "screenlessrestart-before", {**e, **door}, args=("--lock-after-session", "--pairing"))
+    verdict(pair(a, out, "screenlessrestart", ident), "a client paired with the run before")
+    a.stop()
+    e, _, _ = screenless_env(out, "screenlessrestart", lock="1")
+    h = Host(out, "screenlessrestart", {**e, **door}, args=("--lock-after-session", "--pairing"))
+    verdict(h.wait_for(r"^Locked: this Mac's screen is locked", timeout=3) is not None and not h.all(CREATED), "the next run finds the Mac locked, and makes nothing for nobody")
+    b = client(h, out, "screenlessrestart-c", 2.0, 8, args=("desktop", "--tls", f"--identity={ident}", "--key=4@5")); b.join()
+    made, shown = h.first(CREATED), h.first(STREAMING)
+    verdict(made is not None and made - 2.0 <= 4.0 and shown is not None, f"the client comes back: Sill's display made at the lock screen {((made or 0) - 2.0):.1f} s after, the Desktop on it ({shown} s)")
+    typed = h.first(r"^Test input: key \d+ down")
+    verdict(typed is not None and typed > (made or 99) and not h.all(r"^Locked: dropped"), f"and its key is taken there ({typed} s)")
+    h.stop()
+
+
+def run_screenless_unlocked(out, label, line, args=(), what="", **extra):
+    """A plain client shows the Desktop of a Mac with no screen and leaves: not locked, with `line`."""
+    e, _, _ = screenless_env(out, label, **extra)
+    h = Host(out, label, e, args=("--lock-after-session", *args))
+    c = client(h, out, label + "-c", 1.0, 5, args=("desktop",)); c.join()
+    L = h.wait_for(LEFT, timeout=4)
+    N = h.wait_for(NOT_LOCKING + line, after=L or 0, timeout=GRACE + 3)
+    h.at((N or h.now()) + 2); h.stop()
+    verdict(L is not None and N is not None and GRACE - 0.05 <= N - L <= GRACE + 0.8, f"{what}: its line {((N or 0) - (L or 0)):.2f} s after the departure")
+    verdict(not h.all(ANY_LOCK) and not h.all(WOULD_SLEEP), "no lock and no display sleep")
+    return h
+
+
+def run_screenlessoff(out):
+    print("== screenlessoff: Make a display when this Mac has no screen is off", flush=True)
+    h = run_screenless_unlocked(out, "screenlessoff", r"Sill’s display for it is turned off \(Settings › Displays\), so no device could type its password\.$",
+                                args=("--no-headless-display",), what="its switch off")
+    verdict(not h.all(CREATED), "and no display of Sill's was made")
+
+
+def run_screenlessguard(out):
+    print("== screenlessguard: the guard for #380 holds", flush=True)
+    g = os.path.join(out, "screenlessguard.dir"); os.makedirs(g, exist_ok=True)
+    write(os.path.join(g, "making-display"), "desktop 2026-12-21T12:00:00Z\n")
+    write(os.path.join(g, "display-make-stops"), "1\n")
+    h = run_screenless_unlocked(out, "screenlessguard", r"Sill makes no display until you choose Try Again \(Settings › Displays\), so no device could type its password\.$",
+                                what="two stops while making a display", SILL_TEST_MAKE_GUARD=g)
+    verdict(not h.all(CREATED), "and no display of Sill's was made")
+
+
+def run_screenlessunpaired(out):
+    print("== screenlessunpaired: a client that never paired", flush=True)
+    h = run_screenless_unlocked(out, "screenlessunpaired", r"no paired device used it; only a paired device can type its password\.$", what="no paired device")
+    verdict(len(h.all(CREATED)) == 1, "though Sill's display was there")
+
+
+def run_screenlesstaken(out):
+    print("== screenlesstaken: Sill's display gone before the wait's end", flush=True)
+    e, _, displays = screenless_env(out, "screenlesstaken")
+    door, ident = pairing_env(out, "screenlesstaken")
+    h = Host(out, "screenlesstaken", {**e, **door}, args=("--lock-after-session", "--pairing"))
+    verdict(pair(h, out, "screenlesstaken", ident), "a client paired")
+    c = client(h, out, "screenlesstaken-c", h.now() + 0.5, 5, args=("desktop", "--tls", f"--identity={ident}")); c.join()
+    made = h.first(CREATED)
+    write(displays, "real\n")               # a monitor: Sill's display goes two seconds after it works
+    R = h.wait_for(TAKEN, after=made or 0, timeout=4)
+    write(displays, STANDIN)                # and unplugged again before the wait's end
+    N = h.wait_for(NOT_LOCKING + r"Sill’s display for it isn’t there now, so no device could type its password\.$", after=R or 0, timeout=GRACE + 3)
+    h.at((N or h.now()) + 2); h.stop()
+    verdict(made is not None and R is not None and N is not None and N > R, f"made ({made} s), gone for a monitor ({R} s), none at the wait's end: its line ({N} s)")
+    verdict(not h.all(ANY_LOCK) and not h.all(WOULD_SLEEP), "no lock and no display sleep")
+
+
 CASES = {"off": run_off, "wait": run_wait, "back": run_back, "move": run_move, "locked": run_locked, "offconsole": run_offconsole,
          "nodisplay": run_nodisplay, "nosymbol": run_nosymbol, "quit": run_quit, "crash": run_crash, "pairing": run_pairing, "gate": run_gate,
-         "nosleep": run_nosleep, "away": run_away}
+         "nosleep": run_nosleep, "away": run_away, "choice": run_choice, "choicedrop": run_choicedrop, "choicedefault": run_choicedefault,
+         "screenless": run_screenless, "screenlessrestart": run_screenlessrestart, "screenlessoff": run_screenlessoff,
+         "screenlessguard": run_screenlessguard, "screenlessunpaired": run_screenlessunpaired, "screenlesstaken": run_screenlesstaken}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or not os.path.exists(HOST):

@@ -11,7 +11,8 @@ import QuartzCore
 // is), output handlers that overlapped and outputs out of timestamp order. Run it only through
 // verify-hardware.sh, which checks first that no device is connected to Sill.app.
 //
-// usage: harness WIDTH HEIGHT BITRATE PHASE...      PHASE = dense:S | sparse:S@INTERVAL | still:S
+// usage: harness [--fps=N] WIDTH HEIGHT BITRATE PHASE...   PHASE = dense:S | sparse:S@INTERVAL | still:S; dense at N
+//                                                   frames a second, for an encoder made for N (60 when left out)
 //        harness probe WIDTH HEIGHT [N]             EncoderProbe.throughput N times at that size
 //        harness keyframe WIDTH HEIGHT BITRATE [N]  N sessions: 12 frames at 60 fps, a keyframe
 //                                                   asked for 5, 20 or 40 ms after the last, then
@@ -22,7 +23,9 @@ import QuartzCore
 
 var harnessOutputPTS = CMTime.invalid
 setvbuf(stdout, nil, _IOLBF, 0)
-let args = Array(CommandLine.arguments.dropFirst())
+let fpsFlag = "--fps="
+let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix(fpsFlag) }
+let fps = CommandLine.arguments.first { $0.hasPrefix(fpsFlag) }.flatMap { Int($0.dropFirst(fpsFlag.count)) } ?? 60
 
 if args.first == "probe" {
     let w = Int(args[1])!, h = Int(args[2])!, n = args.count > 3 ? Int(args[3])! : 3
@@ -108,7 +111,7 @@ let phases: [Phase] = args.dropFirst(3).map { spec in
 }
 let total = phases.reduce(0) { $0 + $1.seconds }
 
-let enc = try! HEVCEncoder(width: width, height: height, fps: 60, bitrate: bitrate, prioritizeSpeed: false, software: false)
+let enc = try! HEVCEncoder(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: false, software: false)
 let lock = NSLock()
 var active = 0, overlaps = 0, outOfOrder = 0, lastOut = CMTime.invalid
 var secLatencies: [Double] = [], allLatencies: [(Double, Double)] = []   // (seconds since start, ms)
@@ -156,7 +159,7 @@ func emit() {
         let stride = CVPixelBufferGetBytesPerRowOfPlane(pb, 0)
         memset(y, 96, stride * h)
         let bar = max(8, w / 20)
-        let x0 = (frameIndex * max(1, w / 60)) % max(1, w - bar)
+        let x0 = (frameIndex * max(1, w / fps)) % max(1, w - bar)
         for row in 0..<h { memset(y.advanced(by: row * stride + x0), 235, bar) }
     }
     if let uv = CVPixelBufferGetBaseAddressOfPlane(pb, 1) {
@@ -168,7 +171,7 @@ func emit() {
 }
 
 let timer = DispatchSource.makeTimerSource(queue: feedQueue)
-timer.schedule(deadline: .now(), repeating: 1.0 / 60, leeway: .milliseconds(1))
+timer.schedule(deadline: .now(), repeating: 1.0 / Double(fps), leeway: .milliseconds(1))
 timer.setEventHandler {
     let t = CACurrentMediaTime() - start
     guard let (p, _) = phase(at: t) else { return }

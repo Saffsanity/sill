@@ -1,0 +1,8 @@
+# Settings › Keys' two rows for a hardware keyboard (issues #549 and #482; HardwareKeyMap): Use Option as ⌘ and Caps
+# Lock, with each choice's footnote, on the iPhone Duo open (one column), on its cover, and gone with no keyboard.
+#   Scripts/harness-photos.sh Scripts/harness-photos/hardware-keys-duo.cases
+rows-standard     -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 1 -SillSettings 1 -SillSettingsScroll keys --wait=5
+rows-right-hyper  -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 1 -SillSettings 1 -SillSettingsScroll keys -Sill.optionAsCommand right -Sill.capsLock hyper --wait=5
+rows-both-mac     -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 1 -SillSettings 1 -SillSettingsScroll keys -Sill.optionAsCommand both -Sill.capsLock mac --wait=5
+rows-cover        -SillLayout 466x678 -SillHinge closed -SillHardwareKeyboard 1 -SillSettings 1 -SillSettingsScroll keys -Sill.optionAsCommand left -Sill.capsLock device --wait=5
+rows-none         -SillLayout 951x669 -SillHinge flat -SillHardwareKeyboard 0 -SillSettings 1 -SillSettingsScroll keys --wait=5

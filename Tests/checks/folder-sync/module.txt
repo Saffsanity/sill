@@ -1,0 +1,5 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift: StreamProtocol
+# (SyncPlanner.swift, SyncDisk.swift and the wire) and the Mac's FileStore (finishSync).
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+Sources/SillHost/FileStore.swift

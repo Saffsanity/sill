@@ -1,0 +1,3 @@
+# Compiled as one module by ../module.py with main.swift.
+Sources/SillHost/DesktopReturn.swift
+Sources/SillHost/MacSpaces.swift

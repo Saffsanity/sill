@@ -37,6 +37,15 @@ MUTANTS = [
     ("C17 the retry line names no display", "        let next = display.map { \"Looked at the displays again: trying once more on display \\($0).\" } ?? \"Trying once more.\"\n",
      "        let next = \"Trying once more.\"\n"),
     ("C18 the retry line drops the error", "        return \"Could not start streaming \\(source): \\(error). \\(next)\"\n", "        return \"Could not start streaming \\(source). \\(next)\"\n"),
+    # The thumbnails
+    ("C26 a device that joined left without", "{ first || picture != last }", "{ picture != last }"),
+    ("C27 the same picture sent again", "{ first || picture != last }", "{ true }"),
+    ("C28 a still stream's window taken at every pass", "        return age >= stillThumbnailInterval\n", "        return true\n"),
+    ("C29 …or never again", "        return age >= stillThumbnailInterval\n", "        return false\n"),
+    ("C30 a moving one left alone", "guard let repaintedAt, repaintedAt < takenAt else", "guard let repaintedAt, repaintedAt > takenAt else"),
+    ("C31 no frame that tells read as still", "        guard let repaintedAt, repaintedAt < takenAt else { return true }\n", "        if let repaintedAt, repaintedAt >= takenAt { return true }\n"),
+    ("C32 a changed title waits", "        guard let age, !changed else { return true }\n", "        guard let age else { return true }\n"),
+    ("C33 the other windows by the stream's rule", "        guard streamed else { return age >= interval }\n", ""),
     # The age's words
     ("C19 tenths rounded to nearest", "        if s < 10 { return \"\\((s * 10).rounded(.down) / 10) s\" }\n", "        if s < 10 { return \"\\((s * 10).rounded() / 10) s\" }\n"),
     ("C20 whole seconds under 10 s", "        if s < 10 { return \"\\((s * 10).rounded(.down) / 10) s\" }\n", ""),

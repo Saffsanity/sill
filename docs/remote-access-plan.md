@@ -1379,6 +1379,22 @@ An `NSWindowController` hosting a SwiftUI `PairDeviceView`.
     list lacks, as a kind 18 would (`adding`, aged against the pairing's time); a record retired
     for another key (`superseding`, `replacingNewKey`) takes them with it, and so does Forget;
   - nothing is trusted for being remembered: the dial is pinned to the record's key (§7.5).
+- **Typed addresses added later** (2026-11-27, branch `typed-address-without-repairing`;
+  `SavedMacs.addingTyped`, pure; `StreamClient.addTypedAddress`, `AddressCard`). A saved Mac's menu
+  offers **Add an Address…**: one field, no code — the dial stays pinned to the record's key, so a
+  wrong address or another machine there only fails to connect (never a wrong-Mac verdict: the pin
+  decides). The address is appended to `typedAddresses` and dialed as a group of its own after the
+  Mac's own list, for as long as the record lives (Forget, a pairing with another key in its place,
+  drop it; a kind 18's refresh keeps it). One destination (host at `address.port ?? remotePort`)
+  once: one the record already dials — its own list, another typed one, or a remembered address
+  still within `rememberFor` — is refused, as is one `keepable` refuses (link-local, zone-scoped,
+  loopback in Release). At most `typedCap` (8) typed addresses per Mac, so a list that can only grow
+  never slows the dial. A typed address is spoken of as a remembered one is (§7.5): it is the
+  person's word, not the Mac's, so another key or a name that no longer resolves there counts for
+  nothing, and no other saved Mac's key is taken there. The card lists the typed addresses under
+  the field ("Addresses you typed", each with a remove button, `SavedMacs.removingTyped`), so a
+  typo costs a tap rather than a Forget; a list left empty goes, and the record reads exactly as one
+  that never had a typed address (Noah, 2026-11-29).
 - **An unpaired device** decodes kind 18 without verifying it, for display only (the Away from home
   group). Nothing is saved.
 - **Never saved:** link-local, zone-scoped and (in Release) loopback addresses. DEBUG builds keep
@@ -1468,21 +1484,26 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
   4. internet names, internet IPs;
   5. the other LAN addresses (a VPN into the home network).
 
-  The port is `address.port ?? remotePort`. That is the first group: the Mac's list and the typed
-  addresses. The remembered VPN addresses (§7.2) are a second group after it, in the same order
-  among themselves (the address that last worked first among them), never before the Mac's own
-  list, an address in both dialed once in the first (2026-11-11). What that order costs: a
-  remembered address starts a stagger (1 s) after each address of the Mac's list that neither
-  answers nor fails at once (Noah's case: the Wi‑Fi address, then the Tailscale name 1 s later); when
-  the Mac's list answers, none starts; when nothing answers (the Mac asleep), each adds about a
-  second before the dial gives up, never past `wholeDial`.
-- **At a remembered address** (`Candidate.remembered`), which the Mac no longer lists and may be
-  another machine's by now, only the Mac's own answers (our key refused after the pin, a goodbye, a
-  refusal by its door) and silence (no answer; this device's VPN off) count. Another key (-9808), a
-  TLS that is not Sill's, and a name that no longer resolves count for nothing, as another machine
-  at a LAN address: they say nothing about the Mac, and the wrong-Mac verdict would also stop the
-  automatic redials. No other saved Mac's key is taken there either (`successors`), so a stale
-  address never retires a record.
+  The port is `address.port ?? remotePort`. That is the first group: the Mac's own list. The
+  addresses typed on this device (`typedAddresses`, Add an Address…; `Candidate.typed`) are a second
+  group after it (2026-11-27), and the remembered VPN addresses (§7.2) a third, each in the same
+  order among themselves, never before the Mac's own list, an address in more than one dialed once
+  in the first (2026-11-11). **The address that last worked goes first, whatever group it is
+  from** (Noah, 2026-11-29: someone who reaches their Mac through a port forward typed at pairing
+  must not wait behind the Mac's own addresses every time), its group's rules still applying there
+  (§7.5's typed and remembered rule). What that order costs: a typed or remembered address starts a
+  stagger (1 s) after each address of the Mac's list that neither answers nor fails at once (Noah's
+  case: the Wi‑Fi address, then the Tailscale name 1 s later); when the Mac's list answers, none
+  starts; when nothing answers (the Mac asleep), each adds about a second before the dial gives up,
+  never past `wholeDial`.
+- **At a typed or remembered address** (`Candidate.typed`, `Candidate.remembered`), which the Mac
+  did not list and may be another machine's by now (a typed one is the person's word, not the
+  Mac's), only the Mac's own answers (our key refused after the pin, a goodbye, a refusal by its
+  door) and silence (no answer; this device's VPN off) count. Another key (-9808), a TLS that is
+  not Sill's, and a name that no longer resolves count for nothing, as another machine at a LAN
+  address: they say nothing about the Mac, and the wrong-Mac verdict would also stop the automatic
+  redials. No other saved Mac's key is taken there either (`successors`), so such an address never
+  retires a record.
 - **Timing:**
   - attempts start 1 s apart, or at once when the previous one fails;
   - each has TCP `connectionTimeout` 10 s;
@@ -1544,7 +1565,8 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
     an error is `connectionLost`.
 - **Frame rate:** `Viewport.fps` is at most 60 when the route is remote and the label is a VPN or the
   internet (`StreamClient+Viewport.wantedFPS(remote:)`). A LAN device at 120 beside it still keeps
-  the shared stream at 120.
+  the shared stream at 120. Since 2026-12-22 unless this device's High Frame Rate Away is on (#561, off by
+  default; `StreamFrameRate.wanted`), which asks for the screen's rate, up to 120, there too.
 - **The automatic Desktop wait** after a watched window closes becomes 2 s plus the worst recent RTT
   (StreamClient.swift:754).
 - **Pings** stay at 0.25 s. The settings pick timeout stays `max(4 s, 4 × RTT)` (:911).
@@ -1558,6 +1580,8 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
   - The person chose to point the camera, so there is no confirmation step.
 - **Add a Mac, typed:** Address plus Code.
   - The code's check digit is validated locally.
+- **Add an Address** (a saved Mac's menu, 2026-11-27): Address alone, no code — the record's key is
+  the pin. Added inline ("Added ‹address› to ‹Mac›."), folded back by its Done.
   - A pairing dial with no pin: any P-256 key, bound into `proof_D` with `method "code"`.
   - Save only after `proof_M` checks, then pin.
 - **An outside link** (`onOpenURL`: the system Camera, Messages, `xcrun simctl openurl`):
@@ -1601,6 +1625,22 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
 | Typed | "Type the address and code that Sill shows on your Mac." Fields: Address (placeholder "100.101.102.103 or mac.example.net"; `.URL` keyboard; no autocorrection or capitalization; Return moves on) and Code (placeholder "0000 0000 0000"; `.numberPad`; groups of 4 as typed; paste accepted). [Pair] |
 | Camera | "Sill can’t use the camera. Enter the code instead, or allow the camera in Settings." [Open Settings]. The simulator (`isSupported == false`) goes straight to the typed path |
 
+**Add an Address card** (a saved Mac's menu, 2026-11-27):
+
+| Where | Text |
+|---|---|
+| Title | "Add an Address" (a heading; VoiceOver focus moves to it) |
+| Intro | "Reach ‹Mac› without pairing again." · "An address your VPN or the internet reaches, like 100.101.102.103 or mac.example.net. No code needed: Sill still checks it’s ‹Mac›." |
+| Field | Address (the typed path's prompt, keyboard and Return; Return adds) |
+| Typed so far | "Addresses you typed", then each address ("host" or "host:port"; IPv6 in brackets), middle-truncated if long, with its remove button (spoken "Remove ‹address›") |
+| Buttons | [Add] · "Cancel", which reads "Done" once the line below shows |
+| Added | "Added ‹address as typed› to ‹Mac›. It’s tried after its own addresses." (a checkmark; the field is gone) |
+
+Its inline errors: the typed path's address and zone ones, then "That address only works on the
+network it came from. Try one your VPN or the internet reaches.", "‹Mac› already tries that
+address.", "‹Mac› already has 8 addresses you typed." and "‹Mac› was forgotten. Pair with it again
+to add an address."
+
 **Inline pairing errors** (orange, under the field they belong to):
 - "That doesn’t look like an address. Try 100.101.102.103 or mac.example.net."
 - "A code has 12 digits."
@@ -1629,6 +1669,13 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
 | not Sill | "Something answered at 203.0.113.9, but it isn’t Sill. Your home’s internet address may have changed." |
 | didn't answer | "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac." (the VPN named by any address the dial had, a remembered one too, §7.2; without one, "Mac mini didn’t answer. It may be asleep.") For a raw internet IP: "Mac mini didn’t answer at 203.0.113.9. If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac." |
 | Local Network | "To reach 192.168.1.20, allow Local Network for Sill in Settings." |
+| no address (2026-12-21: nothing was dialed; a Mac paired at home whose Remote Access has been off since gives the device none) | "This ‹iPad› has no address for Mac mini away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home." |
+
+Under the silent ones (refused, VPN off, name not found, not Sill, didn't answer, Local Network) a line says which way
+the connection went, with Copy for the whole dial's report (`DialReport`, issue #525, 2026-12-21): "Sill tried
+100.101.102.103 over cellular, not through your VPN.", "Sill tried 100.101.102.103 through your VPN.", "Sill tried 203.0.113.9
+over cellular.", "This ‹iPad› had no network.", "Cellular data is off for Sill in this ‹iPad›’s Settings." None under the
+Mac's own word: it answered, so the way was right.
 
 #### 7.9 The address parser (`Sources/StreamProtocol/AddressParser.swift`, pure; Foundation and `inet_pton`)
 
@@ -1729,7 +1776,7 @@ and types, `isExpensive`). Then, at every browser change and at every due time:
   - `addcodeerror`: "That code didn’t work…";
   - `pairing`: "Pairing with Mac mini…";
   - `remotedial`: "Connecting to Mac mini remotely…";
-  - `remotefail`, with `-SillRemoteFailure vpnoff|timeout|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff`;
+  - `remotefail`, with `-SillRemoteFailure vpnoff|timeout|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff`;
   - `camera`: the camera refused;
   - `externalpair`: the link confirmation.
 - **`-SillSettingsCase`** gains:

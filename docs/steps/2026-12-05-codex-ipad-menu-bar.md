@@ -14,11 +14,11 @@ stale ID answers "The menu bar changed. Reopen Menu Bar and try again." The wire
 `MenuBarExtras.swift` in StreamProtocol.
 
 Compatibility: additive only. The host sets `WindowList.menuBarExtras = true` (optional, absent from
-older hosts); the device shows Menu Bar and sends kind 48 (`menuBarExtraRequest`) only when its
-window list says so. The host sends kind 49 (`menuBarExtraReply`) only to the device that asked. No
+older hosts); the device shows Menu Bar and sends kind 52 (`menuBarExtraRequest`) only when its
+window list says so. The host sends kind 53 (`menuBarExtraReply`) only to the device that asked. No
 older peer receives either kind.
 
-Verified: `Tests/checks/run-all.sh repo-rules protocol` pass (protocol: kinds 48 and 49, request and
+Verified: `Tests/checks/run-all.sh repo-rules protocol` pass (protocol: kinds 52 and 53, request and
 reply round trips, the capability absent from older catalogs). Live, on the user's iPad mini with a
 side-by-side test build of the host: the list loads and an item's menu opens.
 
@@ -27,3 +27,10 @@ Untested: Open on Desktop and Back to Previous View on a device; status items Co
 
 For Noah: a new feature outside the current milestone, made on a fork; it needs your yes before it
 goes upstream.
+
+Kinds 52 and 53, and main merged (2026-12-28, main at e20a92cb): written with 48 and 49, which main holds for the
+microphone and files, so the request moved to 52 and the reply to 53, the numbers Noah gave on the pull request on
+2026-12-15. No public build carried the old numbers. With them moved: the held-numbers list in StreamMessage.swift; the
+`protocol`, `pointer-control`, `compatibility` and `gamepad-wire` checks; `display-wake` (52 is a person at the device, as
+a menu item chosen, kind 25, is; its mutant M82); `mac-trust` (52 goes to any Mac and 53 is heard from any, as kinds 25 and
+24 are); docs/COMPATIBILITY.md and docs/LAYOUT.md. Not run again on a device since the merge.

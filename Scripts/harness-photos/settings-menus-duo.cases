@@ -1,0 +1,49 @@
+# Settings' first screen and its menus (docs/settings-pane-plan.md, "Menus") on the agents' Duo (iOS 27.1): the first
+# screen and every page that shows on an iPhone (Apple Pencil is an iPad's), open flat upright and on the cover upright,
+# the book pose (the two parts around the fold), a long first screen, large type, right to left, and the thank-you page.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-menus-duo.cases
+# Open flat, upright: the inner display.
+flat-first        -SillLayout 669x951 -SillHinge flat -SillSettings 1
+flat-first-long   -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsCase linkbehind -SillPiPSupported 1 -SillClipboardNote sent
+flat-picture         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage picture
+flat-sound           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage sound
+flat-touch           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage touch
+flat-keyboard        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage keyboard
+flat-controllers     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage controllers
+flat-files           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage files
+flat-recording       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage recording
+flat-connection      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage connection
+flat-look            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage look
+flat-about           -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage about
+flat-row-mic      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll mic
+flat-row-thanks   -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll thanks
+flat-thanks       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillThanks 1
+flat-thanks-contributors -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillThanks 2
+flat-touch-ax3    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+# The book pose: the Mac's part on the leading page, this device's on the other.
+book-first        -SillLayout 951x669 -SillHinge half -SillSettings 1 --pose=book
+book-picture      -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage picture --pose=book
+book-touch        -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch --pose=book
+book-about        -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage about --pose=book
+book-touch-rtl    -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=book
+# The laptop pose: a page's two halves above and below the fold.
+laptop-touch      -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsPage touch --pose=laptop
+laptop-first      -SillLayout 669x951 -SillHinge half -SillSettings 1 --pose=laptop
+# Closed: the cover, upright.
+cover-first       -SillLayout 466x678 -SillHinge closed -SillSettings 1 --pose=closed-upright
+cover-picture        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage picture --pose=closed-upright
+cover-sound          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage sound --pose=closed-upright
+cover-touch          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage touch --pose=closed-upright
+cover-keyboard       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage keyboard --pose=closed-upright
+cover-controllers    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage controllers --pose=closed-upright
+cover-files          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage files --pose=closed-upright
+cover-recording      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage recording --pose=closed-upright
+cover-connection     -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage connection --pose=closed-upright
+cover-look           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage look --pose=closed-upright
+cover-about          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage about --pose=closed-upright
+cover-first-ax3   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright
+# Stats for Nerds (the test build's switch), the last row of Picture and Display, under This iPhone: open flat, the
+# cover and the book pose, the page scrolled to it.
+flat-row-stats    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll stats
+cover-row-stats   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll stats --pose=closed-upright
+book-row-stats    -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsScroll stats --pose=book

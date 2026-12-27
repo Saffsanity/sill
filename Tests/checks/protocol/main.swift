@@ -370,9 +370,24 @@ check("kind 28 is gesture (trackpad gestures), 29 unknown (#66's, skipped), 43 a
       header(28)?.kind == .gesture && header(29)?.kind == .unknown && header(43)?.kind == .audio && header(44)?.kind == .keyframeRequest)
 check("kind 32 is the clipboard; 29, 30, 31 and 33 unknown (skipped)",
       header(32)?.kind == .clipboard && [29, 30, 31, 33].allSatisfy { header(UInt8($0))?.kind == .unknown })
+check("kind 45 is pen (the Pencil), 46 the camera, 47 the Desktop's next display, 50 cursorKind, 51 unlockTyping",
+      header(45)?.kind == .pen && header(46)?.kind == .camera && header(47)?.kind == .nextDisplay
+      && header(50)?.kind == .cursorKind && header(51)?.kind == .unlockTyping)
 check("kinds 16 and 17 unchanged", header(16)?.kind == .hostSettings && header(17)?.kind == .changeSettings)
-check("kinds 48 and 49 carry menu bar extra requests and replies",
-      header(48)?.kind == .menuBarExtraRequest && header(49)?.kind == .menuBarExtraReply)
+check("kind 57 is native touch's (touches), 58 Stats for Nerds' (macStats); 59 unknown (skipped); the Mac's figures within a host's cap",
+      header(58)?.kind == .macStats && header(57)?.kind == .touches && header(59)?.kind == .unknown
+      && StreamMessage.maxHostPayload(for: .macStats) >= StatsWire.maxPayload
+      && StreamMessage.maxClientPayload(for: .macStats, clipboardImages: false) >= StatsWire.maxPayload)
+check("kind 62 is the Connection Test's; 61 unknown (skipped); its JSON and a piece of its padding within both caps",
+      header(62)?.kind == .connectionTest && header(61)?.kind == .unknown
+      && StreamMessage.maxHostPayload(for: .connectionTest) >= ConnectionTest.Limits.piece
+      && StreamMessage.maxClientPayload(for: .connectionTest, clipboardImages: false) >= ConnectionTest.Limits.piece
+      && ConnectionTestWire.maxJSON < ConnectionTest.Limits.piece)
+check("kind 63 is the apps' dates (appDates), 65 what a device takes (deviceTakes); 66 unknown (skipped)",
+      header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes && header(66)?.kind == .unknown)
+check("kinds 52 and 53 are the Mac's menu bar items', request and reply; 48 and 49 the microphone's and files'",
+      header(52)?.kind == .menuBarExtraRequest && header(53)?.kind == .menuBarExtraReply
+      && header(48)?.kind == .microphone && header(49)?.kind == .fileTransfer)
 let statusItem = UUID()
 let statusRequest = MenuBarExtraRequest(action: .openOnDesktop(statusItem))
 let decodedStatusRequest = Wire.decode(MenuBarExtraRequest.self, from: Wire.encode(statusRequest))
@@ -410,6 +425,22 @@ check("kind 22 decodes an unknown reason as a string", Wire.decode(Goodbye.self,
 func audioPackets(_ epoch: Int, _ seq: UInt32, _ start: Bool, _ packets: [Data]) -> Data {
     AudioMessage.packets(AudioPackets(epoch: epoch, seq: seq, segmentStart: start, packets: packets)).serialized()
 }
+// A header's time (2026-12-21): what a peer sends as one is one, or 0. A device and a Mac count with it in whole numbers.
+func stamped(_ ts: Double) -> Double? { StreamMessage.parseHeader(StreamMessage(kind: .frame, timestamp: ts, isKeyframe: false, payload: Data()).serialized())?.timestamp }
+check("a header's time comes back as it was sent", stamped(1_798_000_000.123456) == 1_798_000_000.123456 && stamped(0) == 0 && stamped(-5.5) == -5.5 && stamped(12.25) == 12.25)
+check("what is no time reads as 0", [Double.nan, .signalingNaN, .infinity, -.infinity, 1e300, -1e300, 1e11, .greatestFiniteMagnitude].allSatisfy { stamped($0) == 0 })
+// The Mac's cursor (kind 14): a shape some Mac could draw, or none.
+func cursor(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> (hotspot: CGPoint, size: CGSize, png: Data)? {
+    CursorShapeBlob.decode(CursorShapeBlob.encode(hotspot: CGPoint(x: x, y: y), size: CGSize(width: w, height: h), png: Data([1, 2, 3])))
+}
+check("a cursor's shape round-trips", cursor(4, 5.5, 28, 40).map { $0.hotspot == CGPoint(x: 4, y: 5.5) && $0.size == CGSize(width: 28, height: 40) && $0.png == Data([1, 2, 3]) } == true)
+check("a large one, its hotspot outside it, too", cursor(-30, 200, 2048, 128) != nil)
+for (what, c) in [("no width", cursor(0, 0, 0, 20)), ("a height below nothing", cursor(0, 0, 20, -1)), ("a width that is no number", cursor(0, 0, .nan, 20)),
+                  ("an endless height", cursor(0, 0, 20, .infinity)), ("a hotspot that is no number", cursor(.nan, 0, 20, 20)),
+                  ("an endless hotspot", cursor(0, -.infinity, 20, 20)), ("a size past any cursor's", cursor(0, 0, 2049, 20)), ("a hotspot as far away", cursor(0, 1e30, 20, 20))] {
+    check("a cursor with \(what) is none", c == nil)
+}
+
 // The plan's example: the first packet of a segment, epoch 3, 162 bytes of AAC-ELD.
 let eld = Data((0..<162).map { UInt8(truncatingIfNeeded: $0 &* 7 &+ 1) })
 let audioExample = audioPackets(3, 0, true, [eld])
@@ -602,6 +633,95 @@ do {
           ScrollDirection.Source.allCases.allSatisfy { s in [false, true].allSatisfy { abs(ScrollDirection.factor(s, reversed: $0)) == 1 } })
 }
 
+// MARK: - A two-finger pinch and turn (#261): InputEvent.magnify and .rotate, PinchPhase, WindowList.pinch
+
+for (phase, amount) in [(PinchPhase.began, 0.0), (.changed, 0.05), (.changed, -0.2), (.ended, 0.0)] {
+    let event = InputEvent.magnify(phase, x: 0.25, y: 0.75, amount: amount)
+    check("magnify \(phase.rawValue) \(amount) round-trips", Wire.decode(InputEvent.self, from: Wire.encode(event)) == event)
+}
+for (phase, degrees) in [(PinchPhase.began, 0.0), (.changed, 4.5), (.changed, -12.25), (.ended, 0.0)] {
+    let event = InputEvent.rotate(phase, x: 0.5, y: 0.125, degrees: degrees)
+    check("rotate \(phase.rawValue) \(degrees) round-trips", Wire.decode(InputEvent.self, from: Wire.encode(event)) == event)
+}
+check("magnify: kind 8 carries it as JSON a host decodes",
+      Wire.decode(InputEvent.self, from: Data(#"{"magnify":{"_0":"changed","x":0.5,"y":0.5,"amount":0.05}}"#.utf8))
+        == .magnify(.changed, x: 0.5, y: 0.5, amount: 0.05))
+check("rotate: kind 8 carries it as JSON a host decodes",
+      Wire.decode(InputEvent.self, from: Data(#"{"rotate":{"_0":"began","x":0.25,"y":1,"degrees":-3}}"#.utf8))
+        == .rotate(.began, x: 0.25, y: 1, degrees: -3))
+check("magnify and rotate: the JSON's keys are the floor's names (magnify, rotate, _0, x, y, amount, degrees)",
+      String(decoding: Wire.encode(InputEvent.magnify(.ended, x: 0, y: 0, amount: 0)), as: UTF8.self).hasPrefix(#"{"magnify":{"#)
+      && String(decoding: Wire.encode(InputEvent.rotate(.ended, x: 0, y: 0, degrees: 0)), as: UTF8.self).hasPrefix(#"{"rotate":{"#)
+      && ["\"_0\":\"ended\"", "\"x\":0", "\"y\":0", "\"degrees\":0"].allSatisfy { String(decoding: Wire.encode(InputEvent.rotate(.ended, x: 0, y: 0, degrees: 0)), as: UTF8.self).contains($0) }
+      && String(decoding: Wire.encode(InputEvent.magnify(.ended, x: 0, y: 0, amount: 0)), as: UTF8.self).contains("\"amount\":0"))
+check("a phase a device does not send is refused whole", Wire.decode(InputEvent.self, from: Data(#"{"rotate":{"_0":"cancelled","x":0.5,"y":0.5,"degrees":1}}"#.utf8)) == nil
+      && Wire.decode(InputEvent.self, from: Data(#"{"magnify":{"_0":"momentumBegan","x":0.5,"y":0.5,"amount":0}}"#.utf8)) == nil)
+check("PinchPhase: began, changed, ended, as NSEvent's gestures", [PinchPhase.began, .changed, .ended].map(\.rawValue) == ["began", "changed", "ended"])
+check("magnify and rotate: other events are untouched",
+      Wire.decode(InputEvent.self, from: Wire.encode(InputEvent.scroll(x: 0.1, y: 0.2, dx: 0.3, dy: 0.4)))
+        == .scroll(x: 0.1, y: 0.2, dx: 0.3, dy: 0.4))
+var pinchList = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("pinch: a window list without it says nil (a host before it), and has no key for it", pinchList.pinch == nil
+      && Wire.decode(WindowList.self, from: Wire.encode(pinchList))?.pinch == nil
+      && !String(decoding: Wire.encode(pinchList), as: UTF8.self).contains("pinch"))
+pinchList.pinch = Pinch.generation
+check("pinch: a window list carries the generation as \"pinch\"", Wire.decode(WindowList.self, from: Wire.encode(pinchList))?.pinch == 1
+      && String(decoding: Wire.encode(pinchList), as: UTF8.self).contains(#""pinch":1"#))
+check("pinch: generation 1 is both gestures", Pinch.generation == 1)
+
+// MARK: - The Mac's input source following a device's keyboard (#482): InputEvent.inputSource, InputSource, WindowList.inputSource and .capsLockSwitches
+for language in ["zh-Hans", "en-US", nil] as [String?] {
+    let event = InputEvent.inputSource(language: language)
+    check("inputSource \(language ?? "with no language") round-trips", Wire.decode(InputEvent.self, from: Wire.encode(event)) == event)
+}
+check("inputSource: the JSON's names are the floor's (inputSource, language), the language left out when there is none",
+      String(decoding: Wire.encode(InputEvent.inputSource(language: "zh-Hans")), as: UTF8.self) == #"{"inputSource":{"language":"zh-Hans"}}"#
+      && String(decoding: Wire.encode(InputEvent.inputSource(language: nil)), as: UTF8.self) == #"{"inputSource":{}}"#)
+check("inputSource: kind 8 carries it as JSON a host decodes",
+      Wire.decode(InputEvent.self, from: Data(#"{"inputSource":{"language":"ja-JP"}}"#.utf8)) == .inputSource(language: "ja-JP")
+      && Wire.decode(InputEvent.self, from: Data(#"{"inputSource":{}}"#.utf8)) == .inputSource(language: nil))
+enum InputEventBefore: Codable { case text(String), key(hidUsage: UInt16, down: Bool, modifiers: UInt64) }
+check("inputSource: a host before it cannot decode the case, which is why it is sent none",
+      Wire.decode(InputEventBefore.self, from: Wire.encode(InputEvent.inputSource(language: "ko"))) == nil)
+check("inputSource: a Mac takes it at 1 or more, never at nothing or 0",
+      InputSource.generation == 1 && InputSource.macTakes(1) && InputSource.macTakes(2) && !InputSource.macTakes(nil) && !InputSource.macTakes(0))
+check("inputSource: a tag is letters, digits and hyphens, 1 to 35 of them",
+      ["en", "zh-Hans", "sr-Latn-RS", "yue-Hant-HK", "es-419", String(repeating: "a", count: 35)].allSatisfy { InputSource.tag($0) == $0 }
+      && ["", "zh_Hans", "en US", "ja\n", "é", "zh-Hans\u{0}", String(repeating: "a", count: 36), "<b>"].allSatisfy { InputSource.tag($0) == nil })
+var sourceList = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("inputSource: a window list without them says nil (a host before them), and has no key for them",
+      sourceList.inputSource == nil && sourceList.capsLockSwitches == nil
+      && Wire.decode(WindowList.self, from: Wire.encode(sourceList)).map { $0.inputSource == nil && $0.capsLockSwitches == nil } == true
+      && !String(decoding: Wire.encode(sourceList), as: UTF8.self).contains("inputSource")
+      && !String(decoding: Wire.encode(sourceList), as: UTF8.self).contains("capsLock"))
+sourceList.inputSource = InputSource.generation
+sourceList.capsLockSwitches = true
+check("inputSource: a window list carries both, by these names",
+      Wire.decode(WindowList.self, from: Wire.encode(sourceList)).map { $0.inputSource == 1 && $0.capsLockSwitches == true } == true
+      && String(decoding: Wire.encode(sourceList), as: UTF8.self).contains(#""inputSource":1"#)
+      && String(decoding: Wire.encode(sourceList), as: UTF8.self).contains(#""capsLockSwitches":true"#))
+
+// MARK: - The function row as its icons say (issue #297): InputEvent.specialKey, SpecialKey, WindowList.specialKeys
+for key in SpecialKey.allCases {
+    let event = InputEvent.specialKey(name: key.rawValue, modifiers: 1 << 17)
+    check("specialKey \(key.rawValue) round-trips", Wire.decode(InputEvent.self, from: Wire.encode(event)) == event)
+}
+check("specialKey: the JSON's names are the floor's (specialKey, name, modifiers)",
+      Wire.decode(InputEvent.self, from: Data(#"{"specialKey":{"name":"volumeUp","modifiers":0}}"#.utf8)) == .specialKey(name: "volumeUp", modifiers: 0)
+      && String(decoding: Wire.encode(InputEvent.specialKey(name: "mute", modifiers: 0)), as: UTF8.self).contains(#""specialKey":{"#))
+check("specialKey: a name from a later device decodes, for the host to press nothing",
+      Wire.decode(InputEvent.self, from: Data(#"{"specialKey":{"name":"keyboardLight","modifiers":0}}"#.utf8)) == .specialKey(name: "keyboardLight", modifiers: 0))
+check("specialKey: a host before it cannot decode the case, which is why it is sent the plain F keys",
+      Wire.decode(InputEventBefore.self, from: Wire.encode(InputEvent.specialKey(name: "mute", modifiers: 0))) == nil)
+var specialList = WindowList(macName: "Mac", windows: [], active: .desktop)
+check("specialKeys: a window list without it says nil (a host before it), and has no key for it",
+      specialList.specialKeys == nil && Wire.decode(WindowList.self, from: Wire.encode(specialList)).map { $0.specialKeys == nil } == true
+      && !String(decoding: Wire.encode(specialList), as: UTF8.self).contains("specialKeys"))
+specialList.specialKeys = SpecialKey.generation
+check("specialKeys: a window list carries the generation, by this name",
+      Wire.decode(WindowList.self, from: Wire.encode(specialList))?.specialKeys == 1
+      && String(decoding: Wire.encode(specialList), as: UTF8.self).contains(#""specialKeys":1"#))
+
 // MARK: - Aa's detents (issue #179): Off is a detent of its own, and leaving it for a scale or back is a fit
 check("text scale: with Off offered the ruler is Off, 0.5, 0.75, 1, 1.25, 1.5", TextScale.detents(offered: true) == [0.25, 0.5, 0.75, 1.0, 1.25, 1.5])
 check("text scale: without Off (the virtual display) it is the five scales", TextScale.detents(offered: false) == [0.5, 0.75, 1.0, 1.25, 1.5])
@@ -671,6 +791,10 @@ check("text scale: Aa can be used while a window streams", TextScale.selectable(
 check("text scale: not while the Desktop streams", !TextScale.selectable(streaming: .desktop))
 check("text scale: not while nothing streams", !TextScale.selectable(streaming: .none))
 check("text scale: VoiceOver hears a dimmed Aa is for a window", TextScale.unavailableHint == "Available for a window.")
+check("text scale: not for a window in the Mac's full screen, which nothing sizes (issue #457)",
+      !TextScale.selectable(streaming: .window(102), fullScreen: true) && TextScale.selectable(streaming: .window(102), fullScreen: false)
+      && !TextScale.selectable(streaming: .desktop, fullScreen: true) && !TextScale.selectable(streaming: .none, fullScreen: false))
+check("text scale: and VoiceOver hears when it is", TextScale.fullScreenHint == "Available once the window is out of full screen.")
 
 print(fails == 0 ? "ALL PASS (\(passes) checks)" : "\(fails) FAILED of \(passes + fails)")
 exit(Int32(min(fails, 100)))

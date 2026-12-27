@@ -1,0 +1,19 @@
+# Settings opening and closing, and its menus' pages, on the agents' Duo (iOS 27.1), every motion slowed twenty times: five stills
+# of each from one launch (NAME.1.png to NAME.5.png; the opening is 7 s long then), and NAME.png once it is at rest. The rows
+# and the ground under them come as one (Noah, 2026-12-23: "The background loads in too slowly when accessing Settings").
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-open-duo.cases
+# (Grouped by pose. Only NAME.png is compared with a baseline's.)
+cover-open        -SillLayout device -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=closed-upright --log --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=9
+cover-close       -SillLayout device -SillSettings 1 -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=closed-upright --log --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=6
+cover-page        -SillLayout device -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '2 open keyboard' --pose=closed-upright --log --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=9
+cover-back        -SillLayout device -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '2 back' --pose=closed-upright --log --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=9
+cover-swipe       -SillLayout device -SillSettings 1 -SillSettingsPage keyboard -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.35; 3 lift' --pose=closed-upright --log --then=0.8:photo --then=2:photo --then=0.5:photo --then=0.5:photo --wait=9
+cover-page-rtl    -SillLayout device -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '2 open keyboard' -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=closed-upright --then=1.8:photo --then=0.5:photo --then=0.5:photo --wait=9
+side-open         -SillLayout device -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=closed-side --log --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=9
+flat-open         -SillLayout device -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=flat-portrait --log --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=9
+flat-close        -SillLayout device -SillSettings 1 -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=flat-portrait --log --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=6
+# An iPhone's status bar and home indicator: the ground under the status bar comes with the rest.
+phone-open        -SillLayout 393x852 -SillSafeArea 59,0,34,0 -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=flat-portrait --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=9
+flatside-open     -SillLayout device -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=flat-landscape --log --then=1.8:photo --then=0.3:photo --then=0.3:photo --then=0.3:photo --then=0.6:photo --wait=9
+laptop-open       -SillLayout device -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=laptop --log --then=1.8:photo --then=0.5:photo --then=0.8:photo --wait=9
+book-open         -SillLayout device -SillSlowMotion 20 -SillSettingsToggleAt 2 --pose=book --log --then=1.8:photo --then=0.5:photo --then=0.8:photo --wait=9

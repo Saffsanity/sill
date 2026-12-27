@@ -112,6 +112,13 @@ struct AddMacCard: View {
                 .font(.system(size: 13))
                 .foregroundStyle(Palette.text)
                 .fixedSize(horizontal: false, vertical: true)
+            // For a Mac nobody can see (#502, #515); gone while the code is typed, when the code is in view.
+            if typed && !editing {
+                Text(DiscoveryPolicy.HomeCopy.cantSeeScreen(mac: mac, device: device))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         } else if editing && (layout.compactPortrait || layout.short) {
             Text("Type the address and code from your Mac.")
                 .font(.system(size: 13))

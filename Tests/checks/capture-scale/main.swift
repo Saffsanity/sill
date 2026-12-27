@@ -356,9 +356,9 @@ check(pollLoops == 0 && restartsMissed == 0, "2,000 windows resized and polled 2
 
 typealias V = VirtualDisplaySize
 /// The display VirtualStage.ensureDisplay makes for an envelope (a copy of its arithmetic): the
-/// envelope held, its height capped so the menu bar still fits under the ceiling, then the menu bar on
-/// top (30 points on this Mac: Sill.log's "menu bar 30 pt").
-func display(_ env: CGSize, menuBar: CGFloat = 30) -> CGSize {
+/// envelope held, its height capped so the menu bar still fits under the ceiling, then the menu bar's
+/// room on top (`menuRoom`; until 2026-12 the bar itself, 30 points on this Mac: Sill.log's "menu bar 30 pt").
+func display(_ env: CGSize, menuBar: CGFloat = V.menuRoom(macOS: 27)) -> CGSize {
     var e = V.clamp(env)
     e.height = min(e.height, V.maxSide - menuBar)
     return CGSize(width: e.width, height: e.height + menuBar)
@@ -375,18 +375,18 @@ check(V.minSide == 800 && V.maxSide == 4096, "every side 800 to 4096 points")
 // Sill.log's five displays at 1x: an iPhone held upright, its picture 377 (or 381) points wide.
 check(text(oldDisplay(CGSize(width: 754, height: 754))) == "754×784" && text(oldDisplay(CGSize(width: 762, height: 762))) == "762×792",
       "before: an iPhone upright's envelope made a 754×784 (or 762×792) display, which macOS ran at 800×832 at 1x")
-check(text(envelope(377, 235)) == "800×800" && text(display(envelope(377, 235))) == "800×830",
-      "an iPhone 15 Pro upright (377×235): an 800×800 envelope, an 800×830 display")
-check(text(display(envelope(381, 238))) == "800×830", "a 381-point picture: 800×830")
-check(text(display(envelope(386, 241))) == "800×830" && text(display(envelope(374, 233))) == "800×830",
-      "the 18 Pro's 386 and the 17e's 374 points upright: 800×830")
-// Large enough already: the same display as before.
-check(text(envelope(424, 265)) == "848×848" && text(display(envelope(424, 265))) == "848×878",
-      "the Pro Max upright (424×265): 848×878, as before (Sill.log: up at 2x in 379 ms)")
-check(text(envelope(1117, 610)) == "2234×2234" && text(display(envelope(1117, 610))) == "2234×2264",
-      "the iPad's 1117×610 panel: 2234×2264, as before (Sill.log's most common, 2x)")
-check(text(envelope(728, 535)) == "1456×1456" && text(display(envelope(728, 535))) == "1456×1486",
-      "a 728×535 panel: 1456×1486, as before (2026-10-27, 2x beside a 1x main display)")
+check(text(envelope(377, 235)) == "800×800" && text(display(envelope(377, 235))) == "800×840",
+      "an iPhone 15 Pro upright (377×235): an 800×800 envelope, an 800×840 display")
+check(text(display(envelope(381, 238))) == "800×840", "a 381-point picture: 800×840")
+check(text(display(envelope(386, 241))) == "800×840" && text(display(envelope(374, 233))) == "800×840",
+      "the 18 Pro's 386 and the 17e's 374 points upright: 800×840")
+// Large enough already: the same envelope as before, 10 points more above it for the bar's room.
+check(text(envelope(424, 265)) == "848×848" && text(display(envelope(424, 265))) == "848×888",
+      "the Pro Max upright (424×265): 848×888 (Sill.log's 848×878 came up at 2x in 379 ms)")
+check(text(envelope(1117, 610)) == "2234×2234" && text(display(envelope(1117, 610))) == "2234×2274",
+      "the iPad's 1117×610 panel: 2234×2274 (Sill.log's most common, 2234×2264, 2x)")
+check(text(envelope(728, 535)) == "1456×1456" && text(display(envelope(728, 535))) == "1456×1496",
+      "a 728×535 panel: 1456×1496 (1456×1486 on 2026-10-27, 2x beside a 1x main display)")
 check(text(envelope(535, 728)) == text(envelope(728, 535)), "either orientation: the same envelope")
 check(text(envelope(377.3, 235)) == "800×800" && text(envelope(450.2, 300)) == "901×901", "a fraction of a point rounds the side up")
 // A window's own size when no viewport has come (the Mac's window as it is), held the same way.
@@ -403,6 +403,37 @@ check(text(V.clamp(CGSize(width: 754, height: 979))) == "800×979", "Sill.log's 
 check(text(V.clamp(CGSize(width: 9000, height: 5000))) == "4096×4096", "the ceiling: 4096 points a side")
 check(text(display(CGSize(width: 9000, height: 9000))) == "4096×4096", "at the ceiling the menu bar still fits under 4096")
 check(text(envelope(3000, 2000)) == "4096×4096", "a panel too big for the ceiling: 4096")
+// The menu bar's room (issues #333 and #380): one make a run where the bar is what macOS has been seen to draw, and one size
+// at every make. A copy of ensureDisplay's order: made with the room, the bar measured once it is up, made again only when it
+// needs more; `guess`: the room a run starts with, `grows`: whether it is kept past a smaller bar (0.7.0 took the bar itself).
+func run(guess: CGFloat, bar: CGFloat, grows: Bool, makes: Int = 3) -> [CGSize] {
+    var room = guess, measured = false, sizes: [CGSize] = []
+    let env = envelope(1376, 1032)                                   // #380's 13-inch iPad Pro
+    for _ in 0..<makes {                                             // a pick each, the display gone between them
+        while true {
+            let d = display(env, menuBar: room)
+            sizes.append(d)
+            guard !measured else { break }
+            measured = true
+            room = grows ? max(room, bar) : bar
+            if d.height - room >= env.height { break }
+        }
+    }
+    return sizes
+}
+for (macOS, bar) in [(14, 24), (15, 24), (26, 30), (26, 31), (27, 30), (27, 31)] as [(Int, CGFloat)] {
+    let sizes = run(guess: V.menuRoom(macOS: macOS), bar: bar, grows: true)
+    check(sizes.count == 3 && Set(sizes.map(text)).count == 1, "macOS \(macOS), a \(Int(bar))-point bar: three picks, three makes of one size (\(sizes.map(text)))")
+    check(sizes.allSatisfy { $0.height - bar >= 2752 }, "…each with room for the window under its bar")
+}
+let before = run(guess: 24, bar: 31, grows: false)
+check(before.count == 4 && before.map(text) == ["2752×2776", "2752×2783", "2752×2783", "2752×2783"],
+      "0.7.0 on macOS 27: the first made twice, #380's second make (\(before.map(text)))")
+let large = run(guess: V.menuRoom(macOS: 27), bar: 52, grows: true)
+check(large.count == 4 && text(large[3]) == "2752×2804", "a bar taller than any seen: made again, as before, and right from then on")
+check(run(guess: V.menuRoom(macOS: 27), bar: 0, grows: true).count == 3, "a menu bar that hides itself: one make each")
+check(V.menuRoom(macOS: 16) == V.menuRoom(macOS: 26), "macOS 26 as an app built before it reads it (16)")
+
 // Never smaller than before: the floor only ever adds.
 check(V.clamp(CGSize(width: 2234, height: 2234)) == CGSize(width: 2234, height: 2234), "a display over the floor is left as it is")
 
@@ -549,6 +580,31 @@ for _ in 0..<20_000 {
     if max(w, h) <= 4096 || longer > 4096 || longer < 4094 || !even || shorter < 2 || !shapeKept { heldWrong += 1 }
 }
 check(heldWrong == 0, "20,000 sizes: held only past 4096, then 4094…4096 on the longer side, even, at least 2, the shorter within 2 pixels of its shape's (\(heldWrong) not)")
+// The smallest size of the picture's shape that holds the size an app insists on (pull request #385; StageFill asks for it).
+func aspect(_ w: CGFloat, _ h: CGFloat, _ aw: CGFloat, _ ah: CGFloat) -> String {
+    VirtualDisplaySize.aspectSize(wanted: CGSize(width: w, height: h), accepted: CGSize(width: aw, height: ah)).map { "\(Int($0.width))×\(Int($0.height))" } ?? "nil"
+}
+check(aspect(404, 252, 480, 600) == "962×600", "a least height makes it wider: 962×600 (\(aspect(404, 252, 480, 600)))")
+check(aspect(404, 700, 480, 700) == "480×832", "a least width makes it taller: 480×832 (\(aspect(404, 700, 480, 700)))")
+check(aspect(404, 252, 404, 252) == "404×252", "a window that takes the size keeps it")
+check(aspect(404, 252, 300, 100) == "404×252", "never smaller than the picture")
+check(aspect(377, 340, 709, 340) == "709×640", "the side that decides comes out as it is, not a point over: 709×640 (\(aspect(377, 340, 709, 340)))")
+check(aspect(377, 235, 500, 375) == "602×375", "rounded up, so it holds the least on both sides: 602×375 (\(aspect(377, 235, 500, 375)))")
+check(aspect(0, 252, 480, 600) == "nil" && aspect(404, 0, 480, 600) == "nil" && aspect(-404, 252, 480, 600) == "nil"
+      && aspect(404, 252, 0, 600) == "nil" && aspect(404, 252, 480, -1) == "nil" && aspect(.nan, 252, 480, 600) == "nil"
+      && aspect(404, 252, .infinity, 600) == "nil", "a side that is none: nil")
+var aspectWrong = 0
+for _ in 0..<20_000 {
+    let want = CGSize(width: CGFloat(100 + next() % 1500), height: CGFloat(100 + next() % 1500))
+    let least = CGSize(width: CGFloat(50 + next() % 2000), height: CGFloat(50 + next() % 2000))
+    guard let z = VirtualDisplaySize.aspectSize(wanted: want, accepted: least) else { aspectWrong += 1; continue }
+    let scale = max(1, least.width / want.width, least.height / want.height)
+    // It holds the least and the picture, in the picture's shape, a point over it at most.
+    if z.width < max(least.width, want.width) - 0.002 || z.height < max(least.height, want.height) - 0.002
+        || z.width - want.width * scale >= 1 || z.height - want.height * scale >= 1
+        || z.width != z.width.rounded() || z.height != z.height.rounded() { aspectWrong += 1 }
+}
+check(aspectWrong == 0, "20,000 random pictures and least sizes: held, in shape, within a point (\(aspectWrong) not)")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

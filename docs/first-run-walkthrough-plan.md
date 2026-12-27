@@ -1733,7 +1733,7 @@ supersedes "The tour once more, for 0.6"'s cards, its "New:" marks and its run-a
 |---|---|---|
 | touch, "Tap, Hold, Drag and Pinch", subtitle "What you do here happens on ‹Mac›." | stream | **Tap** to click, **touch and hold** to right-click. / **Drag** to scroll, or **hold, then drag** to move a window or select text. (Hold, Then Drag off: **Drag** to scroll.) / **Pinch** to zoom in, up to 5×. / iPad: **Apple Pencil** works as a mouse. |
 | bar, "Windows and Desktop" | strip (Apps with Larger Picture), menus, desktop: one span | **Touch and hold** a window to close, minimize or move it. (VoiceOver: **Each window** has actions…; Larger Picture: **Apps** lists the apps on ‹Mac›: tap an open one again for its next window.) / **Menus** has the menu bar of the app you’re using. (while it shows) / **Desktop** shows ‹Mac›’s whole screen. (two stops or more: …‹Mac›’s screens: tap it again for the next one.; the last stop the Virtual Desktop: …‹Mac›’s screens, the Virtual Desktop last: tap it again for the next.; VoiceOver "choose it again") |
-| settings, "Settings", subtitle "‹Mac›’s settings, then this ‹device›’s." | settings | **Full Screen** hides Sill’s controls. Swipe in from the left edge to bring them back. (while Sill fills the screen; VoiceOver: The Show Controls action, or the escape gesture, brings them back.) / **Disconnect** is at the bottom of Settings. / **Take the Tour** and **What’s New** are there too. / sideways: **Hold your ‹device› upright** for a trackpad and keys. (the Duo open: **Turn your iPhone on its side**) |
+| settings, "Settings", subtitle "Everyday settings, then menus." (until 2026-12-21 "‹Mac›’s settings, then this ‹device›’s.") | settings | **Full Screen** hides Sill’s controls. Swipe in from the left edge to bring them back. (while Sill fills the screen; VoiceOver: The Show Controls action, or the escape gesture, brings them back.) / **Disconnect** is at the bottom of Settings. / **Take the Tour** and **What’s New** are in About and Help (until 2026-12-21 "are there too"). / sideways: **Hold your ‹device› upright** for a trackpad and keys. (the Duo open: **Turn your iPhone on its side**) |
 | laptop, "Keys and Trackpad", subtitle as a run's first "Upright, Sill adds keys and a trackpad." (the Duo: "On its side, …") | keys, trackpad | **cmd, opt, ctrl and shift** stay on for the next key or click: tap cmd, then C, to copy. (VoiceOver: …for the next key: cmd, then C, copies.) / **Tap with two fingers** on the trackpad to right-click. / **Touch and hold** the trackpad, **then drag**, to move a window or select text. / a phone: **Arrow Keys**, in Settings, adds ← ↓ ↑ → to this row. (on: …is on: swipe this row for ← ↓ ↑ →.) |
 | whatsNew, "What’s New in Sill 0.7" | settings | **Virtual Desktop**, in Settings, makes this ‹device› another screen for ‹Mac›. (on: …makes this ‹device› another screen for ‹Mac›. Tap **Desktop** to reach it.; a Mac without it: **Virtual Desktop**: update Sill on ‹Mac› to make this ‹device› another screen for it.) / sighted: **Hold, Then Drag**: hold the picture a moment, then drag a window or select text. (off: …, in Settings: …) / an iPhone: **Arrow Keys**, in Settings, adds ← ↓ ↑ → to the key row. / an iPhone: **Hide Thumbnails While Typing**, in Settings, puts the thumbnails away while you type. / **Sill on ‹Mac›** now works with no screen attached, and can lock it when the last device leaves. (a Mac without the Virtual Desktop's setting: **Update Sill on ‹Mac›** so it works with no screen attached, and can lock when the last device leaves.) |
 
@@ -1814,3 +1814,36 @@ On a device: the automatic What's New over a real 0.6 memory (a Release or TestF
 `-SillTourState saved` reads and writes the stored keys as Release does, `upgrade` only stands in for them), the basics
 on a fresh install and the keys card at a later upright turn, VoiceOver itself, a hardware keyboard's Return and Esc on
 What's New, Open Settings and the keyboard after it, the iPad mini and the iPhone 15 Pro.
+
+## The 0.7 pass: What's New's five and Trackpad mode's card (tour-pass, 2026-12-08)
+
+Noah, 2026-12-08: "Remove the 5 or 30 second row". What's New holds five rows at most since; where this section
+says six, read five, and the Virtual Desktop's wait has no row.
+
+Noah, 2026-11-19 and 2026-11-29: once 0.7's features are in, the tour covers every new setting. On 2026-12-08 main
+had the darkening (#400), apps on the Virtual Desktop (#452), the Virtual Desktop's 5 or 30 seconds (vd-keep), the
+app icons (#390) and set A (#458: Touch Mode's Trackpad, Hold to Lock Modifiers, Follow the Pointer, Send ⌘
+Shortcuts on a Mac); set B (#487: recording to Files, files and photos, clipboard images, Pencil pressure and tilt,
+the Pinch choice) was tested, not merged. This pass sits on #487 with main merged in. Tour version stays 3: no
+public build had version 3, and a test device that passed 0.7's What's New finds the new one in Settings › What's
+New.
+
+| Card | Rows |
+|---|---|
+| touch in Trackpad mode, "The Picture Is a Trackpad" (set A's card, 7a9417cb, in four rows; direct touch's subtitle and hint) | **Drag** to move the pointer, **tap** to click where it is. / **Tap with two fingers** to right-click, **drag with two fingers** to scroll. / **Touch and hold**, **then drag**, to move a window or select text. / iPad: **Apple Pencil** still clicks and drags where it touches. |
+| whatsNew, "What’s New in Sill 0.7" (five at most, in this order) | **Virtual Desktop** makes this ‹device› another screen for ‹Mac›. Tap **Desktop** to reach it; apps open there. (the Mac's Open Apps on the Virtual Desktop off or unknown: …to reach it.; VoiceOver: …: **Desktop** reaches it, and apps open there.; off and a Mac without it as before) / sighted, where offered: **Touch Mode**, in Settings: choose Trackpad to use the picture as ‹Mac›’s trackpad. (Trackpad: **Touch Mode** is Trackpad: the picture works as ‹Mac›’s trackpad.) / **Hold to Lock Modifiers**, in Settings: hold cmd, opt, ctrl or shift a second to keep it on. (on: …is on: hold…; VoiceOver: …, in Settings, lets Command, Option, Control or Shift lock until released.; on: …is on: Command, Option, Control or Shift can lock with their Lock until released action.) / where offered: **App Icon**, in Settings, changes Sill’s icon on this ‹device›. / where those leave room: **Start Recording**, in Settings, records the picture to Files › Sill Recordings. / then, where this session may send: **Send Files** and **Send Photos**, in Settings, send them to ‹Mac›. / a 0.7 Mac, last: **Darken** ‹Mac›’s screen while you use it: Sill on ‹Mac›, Settings › Devices. |
+
+`TourFeatures` gains `trackpadMode` (nil where Touch Mode is not offered: the iPad app on a Mac), `holdToLock`,
+`appIcon` (AppIconPicker.offered), `virtualDesktopApps` (the Mac's setting, nil without it) and `files`
+(FilePolicy.deviceOffers `.yes` or `.busy`); StreamScreen fills them. A Mac "of 0.7" is one whose settings carry the
+Virtual Desktop's switch: the Mac's own rows (its wait, darkening) show only for it. The names What's New gives that
+this check does not compile with (Touch Mode's row, ModifierLock's title and action, RecordingPolicy's button and
+folder, Sill for Mac's Settings tabs, darkening's switch, Send Files' and Send Photos' buttons) are held to their
+sources' text by the check.
+
+Left out of What's New, each where it is said instead: Hold, Then Drag (the picture's card), Arrow Keys (an iPhone's
+keys card), Hide Thumbnails While Typing, Sill for Mac with no screen and its lock when the last device leaves (their
+footnotes in Settings and in Sill for Mac); Follow the Pointer, Pinch and Rotate on ‹Mac› (the picture's card names a
+pinch on the Mac when it is chosen), Include Images, Pencil Pressure and Tilt with its three switches, Record Sound,
+Ask Before Receiving Files and Save Photos and Videos to Photos, Get Files from ‹Mac›, Send ⌘ Shortcuts to ‹Mac› (a
+Mac running the iPad app only): each has its own footnote in Settings, and six rows hold no more.

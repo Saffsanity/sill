@@ -10,7 +10,12 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        root.onAppear { statsReporter.attach(to: client) }
+        root.onAppear {
+                statsReporter.attach(to: client)
+                #if DEBUG
+                LatencyTest.shared?.attach(client)      // -SillLatency
+                #endif
+            }
             // This window's sound: a scene in the background is not heard, though another keeps the app
             // active (inactive is still on screen: Control Center over it, a headless simulator).
             .onChange(of: scenePhase, initial: true) { _, phase in client.sound.setSceneForeground(phase != .background) }
@@ -18,7 +23,13 @@ struct ContentView: View {
 
     @ViewBuilder private var root: some View {
         #if DEBUG
-        if let spec = LayoutHarness.Spec.fromLaunchArguments {
+        if let cases = FrameTest.asked {
+            FrameTestView(cases: cases)     // -SillFrameTest: what this device's screen shows of 120 fps, with no Mac
+        } else if HDRTest.asked {
+            HDRTestView(client: client)     // -SillHDRTest: whether this device's screen goes over white for Sill, with no Mac
+        } else if let right = HDRCompare.alone {
+            HDRCompareView(right: right)    // -SillHDRCompare 2: one picture in two halves that say another brightness, with no Mac
+        } else if let spec = LayoutHarness.Spec.fromLaunchArguments {
             // The harness gets the app's own client so `-SillLive 1` can put a real session inside
             // the fake screen; without that argument it never touches it.
             LayoutHarness(spec: spec, live: client)
@@ -92,24 +103,55 @@ struct ContentView: View {
 ///   screen upright with `-SillHinge half` or `flat`, which hides it; on the cover the camera's
 ///   84 pt strip, at the right upright and the left on its side); every other size has none, as
 ///   before. `-SillSafeArea T,L,B,R` sets it (`none` for none).
+///   `-SillLayout device`: no fake screen: the mock's stream screen (or connect screen) is the window's own, with
+///   the device's safe area, its hinge and fold as iOS reports them, and it turns with the device: what the app
+///   does as an iPhone Duo is folded and turned while it runs (Scripts/harness-photos.sh's `--then`), with no Mac.
+/// * `-SillMockVirtualDesktop 1` — the mock Mac streams its Virtual Desktop, which takes the size of the space the
+///   picture has here as a Mac's does (MockVirtualDesktop): 0.4 s after a viewport that only Full Screen or the
+///   controls changed, 1.4 s after a turn or a fold; no picture before the first.
 /// * `-SillHinge closed|half|flat` — stands in for the Duo's hinge (iOS 27.1's `onHingeChange`) and
 ///   its fold (the `.division` reserved region): `half` the fold in the way, 40 pt across the middle
 ///   of the fake screen's longer side (the book pose sideways, the laptop pose upright); `flat` the
 ///   same fold, open flat; `closed` none, as on the cover. Without it the harness knows no hinge,
-///   on the Duo's simulator too, and every layout is what the size alone gives, as before.
+///   on the Duo's simulator too, and every layout is what the size alone gives, as before. With
+///   `closed` at 466x678 it also stands in for what iOS reports in the cover's camera column (the
+///   camera, and the clock's box 170 pt tall: DuoPosture.standInOcclusions), which the stream screen's
+///   rows reach past; `-SillCoverBox N` makes the box N pt tall, `-SillCoverBox none` reads nothing.
+///   At 678x466 it stands in for the camera and its box on the cover's side too (CameraCorner's style around it).
+///   `-SillCameraCorner none|ripples|dots|sunRays|macBattery` chooses that style for the run, `-SillMockBattery
+///   57,charging|none|unknown` the mock Mac's battery (64% without it), `-SillCornerName 1` holds the style's name as a
+///   swipe shows it. `-SillPictureFill 1` draws the mock's picture (black otherwise) blue with a white rim, so a
+///   photo shows where a picture of `-SillVideoSize`'s shape goes; `-SillPictureFill desktop` draws a desktop there at
+///   its own size (HarnessDesktop: a menu bar, a window, a Dock), so a photo shows how large a Mac's things are.
 /// * `-SillDrawer 1` — start with the app drawer open. This, `-SillScaleOpen 1` and `-SillSettings 1`
 ///   also work in a live session (the normal app with `-SillConnect`, and `-SillLive 1`), where each
-///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen); the Aa
+///   opens 1.5 s after the stream screen shows, once the Desktop has started (StreamScreen);
+///   `-SillDrawerOpenAt <s>` opens it s seconds in as the Apps button does (the mock too), with the
+///   keyboard only by Keyboard When Apps Opens (`-Sill.appsKeyboard 1`) or with a hardware one; the Aa
 ///   ruler only while a window streams, so never over a synthetic host's Desktop.
 ///   `-SillDrawerSearch <text>`: the open drawer searches for that text with the keyboard up for its
 ///   field (in a live session the real keyboard), so a photo shows what the keyboard leaves in view.
+///   In the mock, for the Apps list's favorites and sorts (AppsList): `-SillAppsMore 1` a Mac's worth of apps with dates,
+///   `-SillAppsFewOpen 1` two apps open alone, `-SillAppsMenu 1` the sort's menu opened as a tap opens it, `-SillAppsEdit 1`
+///   Edit Favorites on, `-SillAppDatesOld 1` a Mac from before the dates.
+///   `-SillDrawerOpenAt <s>`: the drawer opened s seconds in as the Apps button opens it, its motion and all (the mock
+///   too), and `-SillSlowMotion F` every motion on the stream screen F times slower (SwiftUI's and Core Animation's,
+///   StreamScreen's `SlowMotion`), so a photo at a wait catches a frame of a motion (the harness takes one a launch).
+/// * `-SillSpotlightPlace bar|menus` — Spotlight on its side (issue #549) as a button after Keyboard, or as the Menus
+///   pull-down's first item, whatever the bar's room, while the Desktop streams (DuoPosture.spotlightPlace decides
+///   without it), so each place can be photographed in each pose.
 /// * `-SillScaleOpen 1` — start with the Aa slider unfolded (as while a finger holds it), where Aa
 ///   can be used: while a window streams (`-SillActive desktop` or `none`: Aa dimmed, no ruler;
 ///   TextScale.selectable); `-SillScale 1.5` sets the scale it opens at (none, or 0.25, Off's place: Off).
 ///   `-SillScaleScript '<s> <scale|off>[; …]'`, in a live session, sets Aa's value s seconds in as the
 ///   ruler's release does, whatever streams (a synthetic host streams only its Desktop): the console's
 ///   `viewport: …` lines, and the host's `win.fitOff` in its `[1s]` lines for a scale then Off (issue #179).
-/// * `-SillWindowMenu 1` — open the first thumbnail's traffic lights and keep them open.
+/// * `-SillWindowMenu 1` — open the first thumbnail's traffic lights and keep them open (`N`: the Nth's).
+/// * `-SillTextField '<event>@<s>[;…]'` — Keyboard for Text Fields with no Mac to say where a tap landed: at s seconds
+///   `tap` or `tap-low` (a tap in a text field in the middle, or at the foot, of the picture: the software keyboard
+///   comes up with `-Sill.textFieldKeyboard 1`, in the mock too, and on its side the picture moves up for the low one), `field` or `leave` (the Mac's cursor
+///   comes to a field, or leaves it, by itself), `spotlight` (its button) or `button` (the Keyboard button), so the
+///   harness can photograph the keyboard that came up, or did not (the switch off, as by default, or `-SillFullScreen 1`).
 /// * `-SillKeyboard 1` — start with the software keyboard shown: in the mock only the Keyboard
 ///   button lights (a real keyboard upsets the fake screen); under `-SillLive 1` and in the normal
 ///   app (with `-SillConnect`) the input view takes first responder half a second after the stream
@@ -134,6 +176,13 @@ struct ContentView: View {
 ///   '0.05,0.1'` sets when the input views are reloaded after every change instead of
 ///   DuoPosture.keyboardReadDelays (empty: never), `-SillKeyboardReloadCap N` another cap than 40 in ten
 ///   seconds: tests only (reloads under typing, the world with no reloads).
+/// * `-SillKeyboardGhostProbe 1` — from each show of the person's keyboard, every frame for 0.6 s, the keyboard's
+///   windows' layers drawn in the top 40% of the screen (keys-flash, 2026-12-21: the Duo's letters over the picture):
+///   `keyboard ghost: …` on the console and each show's summary in a label on the stream's window. In the normal app
+///   too. Without it a Debug build still says `keyboard: show N (path), X s after the last hide` at each show.
+/// * `-SillKeyboardTraits system` — the stream's input view asks for the keyboard a plain text field gets (corrections,
+///   predictions, capitals) instead of Sill's bare one, for one run (keys-flash: whether the bare keyboard is what brings
+///   the Duo's letters over the picture). What it corrects goes to the Mac. In the normal app too.
 /// * `-SillHardwareKeyboard 1|0` — a hardware keyboard is attached, or not, for this run, whatever
 ///   GameController says (HardwareKeyboardMonitor; docs/hardware-keyboard-plan.md). A simulator's
 ///   GameController always counts the simulator's own keyboard, so without it the stream's input view
@@ -161,6 +210,8 @@ struct ContentView: View {
 ///   only at a synthetic host, or put a relay that drops kind 8 (input) in front of the host.
 /// * `-SillActive none` — start with nothing streaming (also `desktop`, or a window ID like `104`).
 ///   The mock otherwise starts on Code's window, as the boards draw it.
+/// * `-SillActiveAt '<s> <desktop|none|window ID>[; …]'` — the mock streams something else at those seconds (the bar with
+///   `-Sill.hideAaUnusable 1`, Hide Aa When It Can’t Be Used, as Aa goes and comes: AaButton).
 /// * `-SillDesktopDisplays 3,2` — the mock's Mac has three stops, the Desktop on the second: the
 ///   Desktop button reads "Desktop 2", with three dots while the Desktop streams (`-SillActive desktop`)
 ///   and "2/7" from seven stops (DesktopDisplays, issue #91, docs/virtual-desktop-plan.md §1). `2` alone
@@ -207,7 +258,8 @@ struct ContentView: View {
 ///   unsatisfied, as iOS reports a pulled cable), `cut` (it loses it, and a session on the cable is
 ///   closed at once), `close` (the session's connection closed at once, the row as it is: the Mac
 ///   evicting the device), `-row` (it loses it, nothing more), `mute` (pongs stop counting),
-///   `-wifi`, `+wifi`. A `cable=` that never answers (`192.0.2.1:9`), refuses (`127.0.0.1:1`) or
+///   `-wifi`, `+wifi`. With `ethernet=HOST:PORT` too (the Mac's own Ethernet, where a dial of it goes),
+///   `+ethernet` and `-ethernet` make the row say one or none. A `cable=` that never answers (`192.0.2.1:9`), refuses (`127.0.0.1:1`) or
 ///   is another synthetic host fails each move to the cable (tried less often each time, and
 ///   another host's listing not again). `direct` counts the session as one over AWDL, so the row
 ///   is where the move from AWDL takes it. With the iPad on this Mac's cable, this Mac's own
@@ -228,10 +280,37 @@ struct ContentView: View {
 ///   short screen), `-SillSettingsScroll sound` at the Send Audio row, `-SillSettingsScroll mute` at
 ///   the Mute row under Send Audio, `-SillSettingsScroll reverse` at its Reverse Scrolling switch, and
 ///   `-SillSettingsScroll hold` at its Hold to Show Window Controls stepper.
+///   `-SillSettingsScroll camera` at Around the Camera (the iPhone Duo's).
+///   `-SillSettingsScroll clipboardgroup` at the clipboard group's first row (its switches, Include Images among them),
 ///   `-SillSettingsScroll clipboard` at the clipboard's Paste row (it and the group's footnote, which
 ///   a short screen's `gestures` leaves under the two switches above them).
+///   `-SillSettingsScroll follow` at its Follow the Pointer switch and its footnote (PR #327).
+///   `-SillSettingsScroll touch` at Touch Mode's row and its footnote (#178).
 ///   `-SillSettingsScroll pip` at the This iPad group's title over its first row, the Picture in Picture
 ///   switch and its footnote (#291).
+///   `-SillSettingsScroll pencil` at an iPad's Pencil Pressure and Tilt row and the rows under it
+///   (`-Sill.pencilPressure 1` turns it on for the run; the `legacy` case, a Mac that takes no pen).
+///   `-SillSettingsScroll appicon` at the App Icon group's title, its categories, its footnote and the version
+///   under it (docs/app-icons-plan.md).
+///   `-SillSettingsScroll camera` at Share Camera's rows and their footnote (docs/camera-plan.md).
+/// * `-SillAppIcon <choice>|<name>` — the App Icon group's stand-in for iOS's alternate icon name: a choice's raw
+///   value (`original`, `community`, `windowsill`, `retroBlue`, …, AppIconChoice's cases) or an unknown name
+///   (which shows Original marked), so a photo shows each mark; a tap moves the stand-in alone, never the real
+///   icon. `-SillAppIconFailed 1` shows the line for a change iOS refused. `-SillAppIconSet <choice>` makes a tap's
+///   real call a second after the group appears (iOS's alert in a photo; the icon iOS keeps shows at the next
+///   launch). The console says what happened ("app icon: …"). In the normal app too.
+/// * `-SillCameraCase <case>` — what the mock Mac says of this device's camera, for the Settings group's
+///   Share Camera rows (with `-Sill.shareCamera 1` for the switch on; it starts off at every launch):
+///   `off`, `update`, `notready`, `unpaired`, `idle`, `inuse`, `another`, and while FaceTime wants it the
+///   device's pauses `denied` (Open Settings), `multitasking`, `busy`, `thermal`, `nocamera`
+///   (MockCatalog.seedCamera), and the key row's Camera with it. Nothing captures in the harness. `-SillCameraSource pattern` (a live session only, never a
+///   photo) sends CameraPattern's moving pattern instead of the camera, on VideoToolbox's software encoder in
+///   the simulator.
+/// * `-SillMockDots microphone|front|back` — at the Duo's four sizes, what iOS draws on the real one while that runs (MockDots): the
+///   inner display's pill or small dot, the cover's disc. A drawing; what makes way follows `-SillMicCase inuse`,
+///   `-SillCameraCase inuse` and `-Sill.cameraPosition back`.
+/// * `-SillCameraTapAt <s>[,<s>…]` — the mock's Share Camera turned on or off at those seconds, as the key row's Camera does,
+///   its capture with it. The console's `picture:` lines say every place the picture's panel is laid out at.
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
 ///   orange, so a still photo shows where a drag scrolls the rows (the whole screen in one column, out to
 ///   its edges; each page around the fold); none where the rows fit without scrolling.
@@ -263,6 +342,13 @@ struct ContentView: View {
 ///   three-finger gestures (the Settings panel's last group, This iPad) off for one run, in the
 ///   normal app too. The mock Mac takes gestures (`WindowList.gestures` 1) in every settings case
 ///   but `legacy`, whose group then says to update Sill on the Mac.
+/// * `-SillMockNativeTouch 2` — the mock Mac has native touch (`WindowList.nativeTouch`), so Touch Mode has its third choice;
+///   with `-Sill.touchMode native` it is the one chosen. No real Mac has it turned on yet.
+/// * `-Sill.touchMode trackpad` — not a harness argument either: this device's Touch Mode (the Settings
+///   panel's This iPad group, issue #178, TouchMode) at Trackpad for one run, in the normal app too: the
+///   whole picture is the Mac's trackpad in every layout (the on-screen trackpad's surface laid over it,
+///   which hands the Pencil and iPadOS's pointer on to the picture), this device's own arrow shows, and
+///   the tour's picture card is "The Picture Is a Trackpad". Anything else is Direct Touch, as before.
 /// * `-Sill.thumbnailHold 0.3` — not a harness argument either: how long a window's thumbnail is held
 ///   before its lights show and it can be dragged (ThumbnailHold, issue #113; the Settings panel's This
 ///   iPad group, 0.2 to 3 s, 0.5 s unless changed) held at 0.3 s for one run, in the normal app too (the
@@ -276,12 +362,35 @@ struct ContentView: View {
 ///   says so; `-Sill.holdThenDrag 1` turns it on for one run where it was turned off.
 ///   `-SillSettingsScroll holddrag` starts the panel at its switch and footnote.
 /// * `-Sill.shareClipboard 0` — not a harness argument either: this device's Share Clipboard (the
-///   Settings panel's This iPad group) off for one run, in the normal app too. The mock Mac shares its
-///   clipboard (`WindowList.clipboard` 1) in every settings case but `legacy`, whose group then has no
-///   clipboard rows. `-SillClipboardChip 1` offers the clipboard's chip over the mock's stream (as
-///   after a copy on this device; it stays; `-SillMockMacName <name>` gives the mock Mac another name), and `-SillClipboardNote sent|long|notsent|pasted` shows a
+///   Settings panel's This iPad group) off for one run, in the normal app too; `-Sill.clipboardImages 1`
+///   its Include Images on for one run (off unless turned on), in the normal app too. The mock Mac shares
+///   its clipboard (`WindowList.clipboard` 2, text and images) in every settings case but `legacy`, whose
+///   group then has no clipboard rows; `-SillMockClipboard 1` makes it a Mac that shares text alone (one
+///   before images, or with its Include images off: no Include Images row). `-SillClipboardChip 1` offers the clipboard's chip over the mock's stream (as
+///   after a copy on this device; it stays; `-SillMockMacName <name>` gives the mock Mac another name), and `-SillClipboardNote sent|long|notsent|pasted|sending|unreadable` shows a
 ///   Paste's note in its place and under the group's Paste (`pasted`: "Pasted on ‹Mac›.", the note
 ///   after ⌘V; docs/clipboard-plan.md).
+/// * `-SillRecording count|starting|on|low` — the mock's recording of the stream (#284, docs/recording-plan.md;
+///   no recorder runs): the count's "3", "Starting…", the light ("0:42 · 126 MB"), the light low on space ("1:42 ·
+///   230 MB · 4 min left"), each over the picture and, with `-SillSettings 1`, as the row pinned at the top of
+///   Settings; `-SillRecordingNote saved|parts|left|ended|space|failed|gaveup|nospace` the note after one, kept (over
+///   the stream in the clipboard chip's corner, in Settings' top row, on the connect screen); `-SillSettingsScroll
+///   recording` the panel at the This iPad group's recording rows (Start Recording, Record Sound, the footnote; the
+///   mock Mac says `recordings` 1 in every settings case but `legacy`, whose footnote says it runs an older Sill;
+///   `soundoff` dims Record Sound). Live (`-SillLive 1` or the normal app with `-SillConnect`): `-SillRecordFor S`
+///   taps Start Recording 3 s after the stream screen shows and Stop S s after the light (the movie in the simulated
+///   device's Documents/Sill Recordings; the console's "recording: …" lines say what happened), and
+///   `-SillRecordingSpace <bytes>` is the free space the recording's space rule reads (in the normal app too).
+/// * `-SillFilesHost off|old|none|gives` — files and photos (docs/files-plan.md): the mock Mac takes files
+///   (`WindowList.files` 1) in every settings case but `legacy` and `cli`; this says its switch is off (0),
+///   it is an older Sill (no `files`, a version: "update Sill"), it says nothing (the rows hidden), or it
+///   also gives files (2). `-SillFiles preparing|offering|sending|finishing|saved|saved3|cancelled|refused|
+///   lost|folder|ask` shows a transfer to the Mac in that state on the chip over the stream and on the
+///   line under the Settings panel's Files rows (`ask`: a file shared into Sill, "Send ‹name› to ‹Mac›?");
+///   `-SillFiles incoming|picking|receiving|received|received3|photosSaved|receiveStopped` a transfer from
+///   the Mac (its question, Get Files waiting, the percentage, the end with Show and Save to Photos, Photos'
+///   answer, a full device), the mock Mac then giving files (Get Files and the receiving switches show);
+///   neither goes away by itself. `-SillSettingsScroll files` starts the panel at the Files rows.
 /// * `-SillMacLocked 1|2|unlocking|view` — the mock Mac's screen is locked (1) or it is switched to another
 ///   user (2) (docs/locked-mac-plan.md): its list has no windows, apps or clipboard and says `locked` (and
 ///   `offConsole` for 2), its placeholder streams as the Desktop, the cover over the stream says why
@@ -382,12 +491,16 @@ struct ContentView: View {
 ///   insertion) and `-SillSecondWindow 1` (a second window opens 2 s after launch: with two, the bar
 ///   gets none of the Mac's menus). The console's "menus: …" and "menubar: …" lines say what
 ///   happened.
+/// * `-SillWindowFrontAt <s>[,<s>…]` — with `-SillSecondWindow 1`, in the normal app: at each of these seconds the
+///   Sill window that is out of sight comes to the front, as a person switching windows brings it. The console's
+///   "window: …" lines say what each window's session does (WindowSessionPolicy, issue #359).
 /// * `-SillPointer <state>` — the pointer sprite in one of docs/pointer-visibility-plan.md's states,
 ///   over the mock's 2800×1800 frame, drawn as a dim rectangle so a photo shows where the frame is
 ///   (the mock never streams): `mac@0.40,0.30` (the Mac has the pointer, over the stream: its arrow
 ///   in every layout), `device@0.62,0.55` (this device's trackpad: its arrow in portrait only),
 ///   `hidden` (the Mac has it, off the stream: none) or `pencil@0.50,0.50` (this device's Pencil:
-///   none, unless `-SillPencilPointer 1`, Q2's flip, draws it in every layout). Ignored with
+///   none, unless `-SillPencilPointer 1`, Q2's flip, draws it in every layout), or `pen@0.50,0.50`
+///   (the Pencil hovering as a pen: its arrow in every layout). Ignored with
 ///   `-SillLive 1`, whose session shows the real thing.
 /// * `-SillZoom 'S@X,Y[; T S@X,Y …]'` — the picture's pinch zoom (StreamZoom, issue #65), in the mock
 ///   and live, and in the normal app: at T seconds (1 without one) one pinch step of factor S about that
@@ -400,11 +513,22 @@ struct ContentView: View {
 /// * `-SillMockHardware 1` — an iPhone 15 Pro's Dynamic Island (where the fake safe area puts the sensor
 ///   housing), rounded corners and home indicator drawn over the fake screen (MockHardware), for photos of
 ///   where full screen's hidden picture goes.
+/// * `-SillTouchPad 1` — the touch controller shown whatever its switch says, and the picture and the trackpad
+///   without their touches as with it on (TouchPadLayer; docs/game-controller-plan.md §10), and `-SillTouchPadDemo 1` with the left stick pushed up and
+///   right and A and RT held, so a photo shows the controls lit (`2` the D-pad and R3, `3` a finger on its trackpad, `4` one just landed there;
+///   `-SillTouchPadPane drawn` the trackpad's pane as before iOS 26). `-Sill.touchControllerTrackpad 0`:
+///   without its trackpad. `-SillTouchPadNote STATE` stands in for the Mac's word on
+///   why no game has the controller (PadStatus.State: `off`, `notReady`, `unpaired`, `full`, `locked`, `offConsole`; or
+///   `update`), on the controller and under its switch. `-SillTouchPadSide row|stacked|lowest`: how low it goes on its
+///   side (TouchPadLayout.Side), `row` without it.
+/// * `-SillPadDemo 1` — with `-Sill.gameController 1`: a controller of GameController's own making (hidden), handed to
+///   Sill as a real one is, with A, RB, the right trigger and the left stick held (PadStandIn).
 /// * `-SillFullScreen 1` — full screen (docs/full-screen-plan.md): Sill's controls hidden from the start, the
 ///   picture in the screen's room, in the mock and live, and in the normal app. With it,
 ///   `-SillFullScreenReveal P` catches the swipe in from the left edge P of the way (0…1), so the preview of the
 ///   controls coming in can be photographed. `-SillFullScreenHint 1` shows the hint every time the controls
-///   hide (`hold`: and keeps it up, for a photo; with `-SillFullScreen 1` from the start).
+///   hide (`hold`: and keeps it up, for a photo; with `-SillFullScreen 1` from the start; `refused`: the card of a
+///   Settings › Full Screen that hid nothing instead, kept up over the shown controls).
 ///   `-SillFullScreenRoom screen|housing|safe` sets where the hidden picture goes (FullScreenPolicy.Room;
 ///   `housing`, clear of the sensor housing and down under the home indicator, is the default).
 ///   `-SillFullScreenToggle <s>[,<s>…]` hides or shows the controls at those seconds after the stream screen
@@ -423,7 +547,8 @@ struct ContentView: View {
 ///   X,Y` (a frame fraction) or `drag DX,DY` on the stream, `key USAGE` (a hardware key), `type TEXT`
 ///   (the on-screen keyboard's typing) or `row USAGE` (a key of the portrait key row), `esc [MODS]`,
 ///   `scroll DX,DY`, `wheel DX,DY`, `keyboard
-///   attach|detach` or `orient landscape|portrait` (InputScript has them all). The console says
+///   attach|detach`, `orient landscape|portrait`, or `pen hover|down|move|up,X,Y[,P[,ALT,AZ]]` and
+///   `pen away` (an Apple Pencil over the stream; InputScript has them all). The console says
 ///   "input script: …" at each.
 ///   It runs only when the session was dialled by `-SillConnect` to a loopback address and the
 ///   host's first window list has no version
@@ -455,9 +580,12 @@ struct ContentView: View {
 ///   when `-SillAppStoreURL https://apps.apple.com/app/id000000000` gives the link an address) or
 ///   `notice` (a goodbye reason this build does not know: the Mac's two-line message, no link);
 ///   or remote access's: `remote` (Remote rows), `addmac`, `addcode`, `addcodeerror`, `pairing`,
-///   `remotedial`, `remotefail` (with `-SillRemoteFailure vpnoff|timeout|timeoutip|refused|dns|
-///   wrongmac|revoked|notsill|gaveup|quit|removed|remoteoff`), `camera` (refused) or
-///   `externalpair` (an outside link's confirmation); or pairing at home's
+///   `remotedial`, `remotefail` (with `-SillRemoteFailure vpnoff|timeout|timeoutip|nocellular|refused|dns|
+///   wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|remoteoff`; under vpnoff, timeout, timeoutip,
+///   nocellular, refused and notsill the line that says which way the dial went, with Copy, #525), `camera` (refused), `externalpair`
+///   (an outside link's confirmation) or `addaddress` (a saved Mac's Add an Address card over its
+///   Remote rows; `-SillAddressProblem address|zone|notkeepable|alreadydialed|full|missing` gives
+///   it a problem line, `-SillAddressAdded 1` the added one); or pairing at home's
 ///   (docs/home-pairing-plan.md §7.9): `homerows` (a saved Wi-Fi row, "Not paired", an unpaired
 ///   "Wired" over the cable, a Wired row through a USB Ethernet adapter reading "Not paired", an
 ///   open door's row reading "Not paired", "Update Sill", and long names), `homeasking` (a tap's ask: "Pairing with Mac mini…", the row
@@ -470,7 +598,9 @@ struct ContentView: View {
 ///   name and its Remote row, showing its one picture (ConnectionList.tileMac), two more saved Macs with
 ///   a picture each, and two with the placeholder, the Office iMac (not saved) and the Mac mini (2) (no
 ///   picture kept); the mock's groups unless `-Sill.macGroups` gives others, and its pictures 208×132
-///   unless `-SillVideoSize WxH` gives them that shape, 320 pt wide as a session's end keeps them).
+///   unless `-SillVideoSize WxH` gives them that shape, 320 pt wide as a session's end keeps them); or `names`
+///   (docs/names-plan.md: this device's names for four saved Macs, shown on the proven rows only, a row taken by
+///   its name alone and an unsaved Mac keeping theirs; `-Sill.macNicknames '<JSON>'` gives others).
 ///   Ignored with `-SillLive 1`. The
 ///   mock never browses; Search Nearby and a row's tap only change what it shows (see
 ///   `MockCatalog.ConnectCase`).
@@ -520,7 +650,9 @@ struct ContentView: View {
 ///   `-Sill.savedMacs '<JSON>'` seeds the saved Macs for one run (never written; `'[]'` empties);
 ///   `-SillRemoteRoute vpn|internet` makes a remote session to a test host on loopback count as
 ///   one through Tailscale or over the internet (the 60 fps request, the slow-link callout), and
-///   `-SillScreenFPS 120` makes the simulator's screen count as a 120 Hz one (also in the mock).
+///   `-SillScreenFPS 120` makes the simulator's screen count as a 120 Hz one (also in the mock: High
+///   Frame Rate Away's row shows, and with `-Sill.highFrameRateAway 1`, this device's own switch, not a
+///   harness argument, the mock's away and link cases stream at 120).
 /// * `-Sill.directWirelessMacs '("Mac mini")'` — not a harness argument either: the device's saved
 ///   memory of Macs seen with Direct Wireless on, which a launch argument sets for one run (`'()'`
 ///   empties it), in the normal app and under `-SillLive 1`. Unlike `-Sill.savedMacs`, what the
@@ -589,6 +721,9 @@ struct ContentView: View {
 ///   plays (how far it trails the picture, the need, late packets, the error, frames added and
 ///   dropped, jumps, duplicates), and in manual rendering where each click of a synthetic host's test
 ///   tone was heard, against where it was placed and when it was due.
+/// * HDR: `-SillHDRScreen 1` says this screen shows HDR for one run (the simulator's shows
+///   none; the hello then says so too), and `-SillSettingsCase hdroff|hdron|hdrother|hdrnovd|hdrbehind` the Mac's
+///   settings with it (MockCatalog); `hdrbehind` without `-SillSettings 1` shows the notice over the stream.
 /// * The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md): `-SillSettingsCase
 ///   vdesk|vdeskon|vdeskunpaired|vdeskunavailable` its switch off, on and shown at 1218 × 800, 60 Hz, on a
 ///   session the Mac does not say is paired (disabled), or where the Mac cannot make it (disabled, the
@@ -680,9 +815,48 @@ struct MockHardware: View {
     }
 }
 
+/// DEBUG `-SillMockDots microphone|front|back` (ContentView's contract): what iOS 27.3 draws on the real iPhone Duo with its status
+/// bar hidden while the microphone, the front or the back camera runs, which no simulator draws. On the inner display the front
+/// camera's black pill (`DuoPosture.standInCamera`) or the small dot in the corner; on the cover the disc at its camera
+/// (CameraCorner.disc, without its margin). Places from Noah's screenshots (2026-12-23). A drawing for photos: nothing here
+/// touches the stream screen's own layout.
+struct MockDots: View {
+    let runs: String
+    let size: CGSize
+    let duo: DuoEnvironment
+    static let wanted = UserDefaults.standard.string(forKey: "SillMockDots")
+
+    var body: some View {
+        let sideways = size.width > size.height
+        let dot = Circle().fill(runs == "microphone" ? Color.orange : Color.green).frame(width: 6, height: 6)
+        ZStack(alignment: .topLeading) {
+            if duo.hinge == .closed {
+                if let kept = CameraCorner.disc(duo.occlusions, screen: CGRect(origin: .zero, size: size)) {
+                    let disc = kept.insetBy(dx: CameraCorner.discMargin, dy: CameraCorner.discMargin)
+                    Capsule().fill(Color.black).overlay(alignment: .bottom) { dot.padding(.bottom, 15) }
+                        .frame(width: disc.width, height: disc.height)
+                        .offset(x: disc.minX, y: disc.minY)
+                }
+            } else if runs == "front", let camera = DuoPosture.standInCamera(size) {
+                Capsule().fill(Color.black).overlay(alignment: sideways ? .trailing : .top) { dot.padding(sideways ? .trailing : .top, 14) }
+                    .frame(width: camera.width, height: camera.height)
+                    .offset(x: camera.minX, y: camera.minY)
+            } else {
+                Circle().fill(Color.black).overlay { dot }.frame(width: 12, height: 12)
+                    .offset(x: size.width - 33, y: 20)
+            }
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 struct LayoutHarness: View {
     struct Spec {
+        /// The fake screen's size; `.zero` for the window's own (`-SillLayout device`).
         let size: CGSize
+        var device: Bool { size == .zero }
         let drawerOpen: Bool
         let keyboardShown: Bool
         let scaleOpen: Bool
@@ -712,16 +886,27 @@ struct LayoutHarness: View {
         /// fold, which DuoPosture.read goes by before a hinge is reported, never reaches the screen).
         var duoEnvironment: DuoEnvironment {
             guard let hinge else { return DuoEnvironment(hinge: .unknown, source: .standIn(nil)) }
-            return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)))
+            // Closed, the cover's occlusions as the probe measured them (`-SillCoverBox N|none` for others).
+            // On its side with the strip at the trailing edge (`-SillSafeArea 0,0,34,84`), the other turn: the same
+            // occlusions half a turn round, the camera and its box at the bottom trailing corner, as the probe measured.
+            let turned = size == CGSize(width: 678, height: 466) && (insets?.trailing ?? 0) > (insets?.leading ?? 0)
+            let occlusions = hinge == .closed
+                ? DuoPosture.standInOcclusions(size, boxBottom: UserDefaults.standard.string(forKey: "SillCoverBox")) : nil
+            return DuoEnvironment(hinge: hinge, source: .standIn(hinge == .closed ? nil : DuoPosture.standInFold(size)),
+                                  occlusions: turned
+                                      ? occlusions?.map { CGRect(x: size.width - $0.maxX, y: size.height - $0.maxY, width: $0.width, height: $0.height) }
+                                      : occlusions, window: CGRect(origin: .zero, size: size),
+                                  innerCamera: hinge == .closed ? nil : DuoPosture.standInCamera(size))
         }
 
         static var fromLaunchArguments: Spec? {
             let defaults = UserDefaults.standard
             guard let raw = defaults.string(forKey: "SillLayout") else { return nil }
-            let parts = raw.lowercased().split(separator: "x")
+            let device = raw.lowercased() == "device"
+            let parts = device ? ["0", "0"] : raw.lowercased().split(separator: "x")
             guard parts.count == 2,
                   let width = Double(parts[0]), let height = Double(parts[1]),
-                  width > 0, height > 0 else { return nil }
+                  device || (width > 0 && height > 0) else { return nil }
             return Spec(size: CGSize(width: width, height: height),
                         drawerOpen: defaults.bool(forKey: "SillDrawer"),
                         keyboardShown: defaults.bool(forKey: "SillKeyboard"),
@@ -805,6 +990,21 @@ struct LayoutHarness: View {
     }
 
     var body: some View {
+        if spec.device { onDevice } else { fakeScreen }
+    }
+
+    /// `-SillLayout device`: the mock's screen as the app shows its own (ContentView's `app`), the hinge and the safe
+    /// area the device's.
+    private var onDevice: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            screen
+        }
+        .preferredColorScheme(.dark)
+        .background(WindowSessionObserver(client: mock))
+    }
+
+    private var fakeScreen: some View {
         GeometryReader { geo in
             let fit = Fit(screen: spec.size, room: geo.size)
             ZStack {
@@ -818,6 +1018,8 @@ struct LayoutHarness: View {
                     // `-SillMockHardware 1`: an iPhone's Dynamic Island, rounded corners and home indicator drawn
                     // over the fake screen, for full screen's photos of where the hidden picture goes.
                     .overlay { if MockHardware.wanted { MockHardware(size: spec.size, insets: spec.insets) } }
+                    // `-SillMockDots microphone|front|back`: what iOS draws on the Duo while one runs.
+                    .overlay { if let runs = MockDots.wanted { MockDots(runs: runs, size: spec.size, duo: spec.duoEnvironment) } }
                     .modifier(MockHardware.Clip())
                     .padding(1)
                     .background(Color(hex: 0x333333))
@@ -905,7 +1107,8 @@ struct LayoutHarness: View {
             let options = MockCatalog.connectScreenOptions(c)
             ZStack {
                 Color.black
-                ConnectScreen(client: mock, adding: options.adding, typed: options.typed, scannerOverride: options.scanner)
+                ConnectScreen(client: mock, adding: options.adding, typed: options.typed, scannerOverride: options.scanner,
+                              addressCard: options.addressCard)
             }
         } else {
             StreamScreen(client: mock,
@@ -954,7 +1157,13 @@ struct LayoutHarness: View {
 /// * `wheel DX,DY` — a mouse's wheel: the same steps as plain deltas, no gesture, no coast (and, as a
 ///   trackpad's, never turned around);
 /// * `keyboard attach|detach` — a hardware keyboard attaching or going, as GameController says it;
-/// * `orient landscape|portrait` — the scene asked for that orientation (an iPhone's).
+/// * `orient landscape|portrait` — the scene asked for that orientation (an iPhone's);
+/// * `pen hover|down|move|up,X,Y[,P[,ALT,AZ]]` and `pen away` — an Apple Pencil over the stream at
+///   that fraction of the frame, with a pressure (0…1) and its altitude and azimuth in radians,
+///   through the overlay's own Pencil path under its touch callbacks (docs/pencil-pressure-plan.md
+///   §5.2): as a pen's (kind 45) or, with the switch off or a Mac that takes no pen, as the mouse
+///   events those callbacks send; `away` ends its hover. The console says which ("input script:
+///   t=… pen down,0.3,0.5,0.2: a pen's").
 /// The pad and the overlay register themselves as they join a window, and each step calls their
 /// own methods, so the feed, the anchor and the sprite get what a finger would give them. The
 /// console prints "input script: t=… <step>" as each runs. Once per launch.
@@ -973,6 +1182,8 @@ enum InputScript {
         case gesture(TrackpadGestures.Gesture, fingers: Int)
         case esc(modifiers: String), scroll(dx: Double, dy: Double), wheel(dx: Double, dy: Double)
         case keyboard(attached: Bool), orient(String)
+        /// hover, down, move, up or away, then X, Y and optionally P, ALT, AZ.
+        case pen(String, [Double])
 
         var description: String {
             switch self {
@@ -994,6 +1205,7 @@ enum InputScript {
             case .wheel(let dx, let dy): return "wheel \(dx),\(dy)"
             case .keyboard(let attached): return "keyboard \(attached ? "attach" : "detach")"
             case .orient(let orientation): return "orient \(orientation)"
+            case .pen(let what, let values): return "pen \(([what] + values.map { "\($0)" }).joined(separator: ","))"
             }
         }
 
@@ -1057,6 +1269,12 @@ enum InputScript {
             case ("wheel", 3) where pair.count == 2: step = .wheel(dx: pair[0], dy: pair[1])
             case ("keyboard", 3) where words[2] == "attach" || words[2] == "detach": step = .keyboard(attached: words[2] == "attach")
             case ("orient", 3) where words[2] == "landscape" || words[2] == "portrait": step = .orient(words[2])
+            case ("pen", 3):
+                let parts = words[2].split(separator: ",").map(String.init)
+                let values = parts.dropFirst().compactMap { Double($0) }
+                guard let what = parts.first, ["hover", "down", "move", "up", "away"].contains(what), values.count == parts.count - 1,
+                      what == "away" ? values.isEmpty : [2, 3, 5].contains(values.count), values.allSatisfy(\.isFinite) else { return nil }
+                step = .pen(what, values)
             default: return nil
             }
             steps.append((at, step))
@@ -1140,6 +1358,12 @@ enum InputScript {
         case .row(let usage):
             client.sendFromKeyRow(.key(hidUsage: usage, down: true, modifiers: 0))
             client.sendFromKeyRow(.key(hidUsage: usage, down: false, modifiers: 0))
+        case .pen(let what, let v):
+            guard let overlay else { done = false; break }
+            let went = overlay.scriptPen(what, x: v.count > 1 ? v[0] : 0, y: v.count > 1 ? v[1] : 0, pressure: v.count > 2 ? v[2] : nil,
+                                         altitude: v.count > 4 ? v[3] : nil, azimuth: v.count > 4 ? v[4] : nil)
+            print(String(format: "input script: t=%.2f ", at) + "\(step): \(went)")
+            return
         case .gesture(let g, let fingers):
             let went = client.sendGesture(g, fingers: fingers)
             print(String(format: "input script: t=%.2f ", at) + "\(step): " + (went ? "sent" : "not sent (the switch is off, or the Mac takes none)"))
@@ -1201,12 +1425,13 @@ enum SettingsScript {
         switch words[0] {
         case "suggestion":
             let host = client.settings.host
-            guard let callout = AwayCopy.callout(link: host?.link, away: host?.away, mac: client.macName), let button = callout.button else {
+            guard let callout = AwayCopy.callout(link: host?.link, away: host?.away, mac: client.macName, rateFromSwitch: client.rateFromSwitch),
+                  let button = callout.button else {
                 print(when + "suggestion: the panel offers none now")
                 return
             }
             print(when + "suggestion: the callout's button, “\(button.title)”")
-            client.changeSettings(button.change)
+            if let change = button.change { client.changeSettings(change) } else { UserDefaults.standard.set(false, forKey: StreamFrameRate.highFrameRateAwayKey) }
         case "disconnect":
             // The panel's Disconnect, as its button calls it: with tiles on, the fresh keyframe first
             // (ConnectionList.freshPicture), then the session's end and the tile's picture.
@@ -1279,6 +1504,11 @@ struct ConnectScreen: View {
     /// The saved Mac whose New Group… alert is up, and the name typed there.
     @State private var newGroupFor: String?
     @State private var newGroupName = ""
+    /// The saved Mac whose Add an Address card is up (its row's menu), by Mac ID.
+    @State private var addressCard: String?
+    /// The saved Mac whose Rename… alert is up, and the name typed there (MacTitles: this device's only).
+    @State private var renameFor: String?
+    @State private var renameText = ""
 
     private var style: ConnectionList.Style {
         #if DEBUG
@@ -1287,22 +1517,29 @@ struct ConnectScreen: View {
         return ConnectionList.storedStyle(styleRaw)
     }
 
-    init(client: StreamClient, adding: Bool = false, typed: Bool = false, scannerOverride: CodeScanner.Mode? = nil) {
+    init(client: StreamClient, adding: Bool = false, typed: Bool = false, scannerOverride: CodeScanner.Mode? = nil,
+         addressCard: String? = nil) {
         self.client = client
         self.scannerOverride = scannerOverride
         _adding = State(initialValue: adding)
         _homeCard = State(initialValue: client.homeAsk.flatMap { $0.phase == .shown ? $0.name : nil })
         _typed = State(initialValue: typed)
+        _addressCard = State(initialValue: addressCard)
     }
 
-    /// A card is up in the rows' place: Add a Mac, or the home card.
-    private var carded: Bool { adding || homeCard != nil }
+    /// A card is up in the rows' place: Add a Mac, the home card, or Add an Address.
+    private var carded: Bool { adding || homeCard != nil || addressCard != nil }
+
+    /// A card with the scanner is up: its side-by-side layout at a short height. Add an Address has
+    /// no scanner: the column stays its own width.
+    private var scannerCarded: Bool { adding || homeCard != nil }
 
     /// "Pair with Mac mini" over the home card; "Add a Mac" over Add a Mac and an outside link's
-    /// confirmation.
+    /// confirmation; "Add an Address" over a saved Mac's address card.
     private var title: String {
         if client.pendingLink != nil || adding { return "Add a Mac" }
         if let mac = homeCard { return DiscoveryPolicy.HomeCopy.cardTitle(mac: mac) }
+        if addressCard != nil { return "Add an Address" }
         return "Connect to a Mac"
     }
 
@@ -1346,7 +1583,7 @@ struct ConnectScreen: View {
                         visibleHeight: geo.size.height, scrollHeight: layout.roomAboveFold,
                         gap: Self.footerGap, atTop: toTop) {
                         column(layout)
-                            .frame(width: carded && layout.short && !typed ? layout.sideBySideWidth : layout.columnWidth,
+                            .frame(width: scannerCarded && layout.short && !typed ? layout.sideBySideWidth : layout.columnWidth,
                                    alignment: .leading)
                             // Placed by its leading edge, not centred: the side-by-side card is wider
                             // than the rows, and centring it moved the title sideways as the card
@@ -1378,8 +1615,19 @@ struct ConnectScreen: View {
                 footer(layout)
             }
             .duoLog(posture, size: geo.size, screen: "connect screen")
+            // DEBUG: what iOS reports here ("duo: cover: connect screen: …").
+            .duoCoverLog(DuoPosture.coverReport(geo, posture), screen: "connect screen", known: posture.hinge != .unknown)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        // After a session ended while this window recorded (#284): where the movie went, for a moment.
+        .overlay(alignment: .top) {
+            if let note = client.recordingNote {
+                RecordingNoteView(note: note)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .transition(.opacity.lettingGo)
+            }
+        }
         .alert("New Group", isPresented: Binding(get: { newGroupFor != nil }, set: { if !$0 { newGroupFor = nil } })) {
             TextField("Name", text: $newGroupName)
             // A blank name, or Other (where the Macs with no group already are), names no group: Add
@@ -1387,6 +1635,15 @@ struct ConnectScreen: View {
             Button("Add") { if let id = newGroupFor { client.setGroup(newGroupName, for: id) } }
                 .disabled(ConnectionList.cleanGroup(newGroupName) == nil)
             Button("Cancel", role: .cancel) {}
+        }
+        // Rename… (docs/names-plan.md): this device's own name for a saved Mac, shown only where that Mac is
+        // proven; an empty name brings the Mac's own back.
+        .alert(MacTitles.Copy.alertTitle, isPresented: Binding(get: { renameFor != nil }, set: { if !$0 { renameFor = nil } })) {
+            TextField(renameFor.map { client.ownName($0) } ?? "Name", text: $renameText)
+            Button("Save") { if let id = renameFor { client.setNickname(renameText, for: id) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? "Mac", device: device))
         }
         // The switch beside the title or a saved Mac's menu: the list hides the pictures and keeps their
         // files, and tiles show them again at once (ConnectionList.previewPlan); none is taken while the
@@ -1521,19 +1778,28 @@ struct ConnectScreen: View {
                 }, cancel: { client.cancelPendingLink() })
                 .padding(.horizontal, 10)
                 .padding(.top, 4)
+                .transition(.opacity.lettingGo)
             } else if adding {
                 AddMacCard(client: client, layout: layout, typed: $typed, scannerMode: scannerMode, close: fold, editing: $editing)
                     .padding(.horizontal, 10)
                     .padding(.top, 4)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                    .transition((reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .move(edge: .top))).lettingGo)
+            } else if let id = addressCard, let mac = client.savedMac(id) {
+                // Forgotten while the card was up: the rows come back (the client's problem line
+                // never shows, the record it would name is gone).
+                AddressCard(client: client, layout: layout, mac: mac, close: foldAddress, editing: $editing)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 4)
+                    .transition((reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .move(edge: .top))).lettingGo)
             } else if let mac = homeCard {
                 AddMacCard(client: client, layout: layout, typed: $typed, scannerMode: scannerMode, close: fold, editing: $editing,
                            home: mac)
                     .padding(.horizontal, 10)
                     .padding(.top, 4)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+                    .transition((reduceMotion ? AnyTransition.opacity : .opacity.combined(with: .move(edge: .top))).lettingGo)
             } else {
-                rows(layout)
+                // Over a card that comes in their place until its spring is still, and touched no more.
+                Group { rows(layout) }.transition(.opacity.lettingGo)
             }
         }
     }
@@ -1545,6 +1811,30 @@ struct ConnectScreen: View {
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 10)
             .padding(.bottom, 4)
+
+        // Which way a remote dial that failed went, under the words it failed with, while they are the status line (#525).
+        if let note = client.dialNote, note.status == client.status {
+            DialNoteLine(note: note)
+        }
+
+        // A file shared into Sill (StreamClient+Files) waits for a session that takes files: once there is one,
+        // the stream's chip asks to send it; until then this line says so, with Cancel.
+        if let shared = client.filesShared, !client.connected {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "square.and.arrow.up").foregroundStyle(Palette.muted).accessibilityHidden(true)
+                Text(DeviceFilesCopy.sharedWaits(shared.names))
+                    .font(.system(size: 13))
+                    .foregroundStyle(Palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Button(DeviceFilesCopy.cancel) { client.cancelShared() }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                    .accessibilityLabel("Don’t send \(DeviceFilesCopy.what(shared.names))")
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 6)
+        }
 
         // A Mac that no longer serves this version said so (GoodbyePolicy's "update", its words the
         // status line above): where to get the new one, while the status line still says why. Not
@@ -1651,6 +1941,10 @@ struct ConnectScreen: View {
             } else if mac.route == .network {
                 Button { client.connectRemotely(id) } label: { Label("Connect Remotely", systemImage: "globe") }
             }
+            // Only a saved Mac's record can take one, and the card needs the record to name it.
+            if client.savedMac(id) != nil {
+                Button { unfoldAddress(id) } label: { Label("Add an Address…", systemImage: "plus.circle") }
+            }
             let currentGroup = ConnectionList.cleanGroup(client.macGroups[id])
             Menu {
                 // One choice of None and the groups: the system's checkmark on the current one, and
@@ -1668,6 +1962,12 @@ struct ConnectScreen: View {
                 }
             } label: {
                 Label(currentGroup.map { "Group: \($0)" } ?? "Group", systemImage: "folder")
+            }
+            Button {
+                renameText = client.macNicknames[id] ?? ""
+                renameFor = id
+            } label: {
+                Label(MacTitles.Copy.rename, systemImage: "pencil")
             }
             Button {
                 toggleStyle()
@@ -1693,7 +1993,7 @@ struct ConnectScreen: View {
         // (DiscoveryPolicy.RowWord). The row a tap's ask is waiting on is lit, as the drawer
         // lights the app on screen, while the status line says "Pairing with…".
         DrawerRow(height: 50, highlighted: asking(mac),
-                  title: mac.name, trailing: mac.word,
+                  title: title(mac), trailing: mac.word,
                   action: { client.connect(to: mac) }) {
             ZStack {
                 RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Palette.iconFallback)
@@ -1713,8 +2013,19 @@ struct ConnectScreen: View {
         client.homeAsk.map { $0.phase == .asking && $0.target.row == mac.id } ?? false
     }
 
+    /// A row's or tile's title (MacTitles.row): this device's name for the saved Mac on a row that is proven to
+    /// be it (its tag resolved, or its Remote row), else the name the network lists.
+    private func title(_ mac: FoundMac) -> String {
+        MacTitles.row(listed: mac.name, macID: mac.macID, saved: { id in
+            client.macNicknames[id] != nil && client.savedMac(id) != nil ? client.displayName(id) : nil
+        })
+    }
+
+    /// VoiceOver reads a nicknamed Mac's own name after its title: "Studio, Mac mini, Wi‑Fi".
     private func rowLabel(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "\(mac.name), Remote" : mac.homeWord.label(name: mac.name)
+        let name = MacTitles.Copy.spoken(title: title(mac), own: mac.name)
+        return mac.route == .remote ? "\(name), Remote"
+            : mac.homeWord.label(name: name) + VersionTXT.spoken(version: mac.version, saysRoute: mac.homeWord.saysRoute)
     }
 
     private func rowHint(_ mac: FoundMac) -> String {
@@ -1747,7 +2058,7 @@ struct ConnectScreen: View {
                     }
                     .clipped()
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(mac.name)
+                    Text(title(mac))
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Palette.text)
                         .lineLimit(1)
@@ -1781,7 +2092,10 @@ struct ConnectScreen: View {
         client.cancelHomeAsk()      // a tap's ask still waiting for its answer: Add a Mac is another way
         client.pairing = .idle
         typed = !scannerUsable
-        withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(duration: 0.3, bounce: 0.1)) { adding = true }
+        withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(duration: 0.3, bounce: 0.1)) {
+            adding = true
+            addressCard = nil
+        }
         titleFocused = true
     }
 
@@ -1793,6 +2107,7 @@ struct ConnectScreen: View {
         withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(duration: 0.3, bounce: 0.1)) {
             adding = false
             homeCard = mac
+            addressCard = nil
         }
         titleFocused = true
     }
@@ -1805,6 +2120,7 @@ struct ConnectScreen: View {
         withAnimation(.easeOut(duration: 0.18)) {
             adding = false
             homeCard = nil
+            addressCard = nil
         }
         titleFocused = true
     }
@@ -1813,6 +2129,27 @@ struct ConnectScreen: View {
     private func foldHome() {
         editing = false
         withAnimation(.easeOut(duration: 0.18)) { homeCard = nil }
+        titleFocused = true
+    }
+
+    /// A saved Mac's Add an Address card, from its row's or tile's menu: the rows fold away for it,
+    /// and a tap's ask still waiting for its answer stops (as Add a Mac's unfold does): its reply
+    /// would take this card's place with the home card, and the address being typed with it.
+    private func unfoldAddress(_ macID: String) {
+        client.cancelHomeAsk()
+        editing = false
+        withAnimation(reduceMotion ? .easeOut(duration: 0.18) : .spring(duration: 0.3, bounce: 0.1)) {
+            adding = false
+            homeCard = nil
+            addressCard = macID
+        }
+        titleFocused = true
+    }
+
+    /// Cancel, Esc and the escape gesture on the address card: nothing to stop, the rows come back.
+    private func foldAddress() {
+        editing = false
+        withAnimation(.easeOut(duration: 0.18)) { addressCard = nil }
         titleFocused = true
     }
 
@@ -2003,7 +2340,49 @@ struct VersionLine: View {
     }
 
     private func copy() {
-        UIPasteboard.general.string = label.text
+        StreamClient.copyFromSill(label.text)
+    }
+}
+
+/// Which way a remote dial that failed went ("Sill tried 100.101.102.103 over cellular, not through your VPN."), under the
+/// status line it failed with, and Copy, which puts the dial's whole report on the clipboard for a bug report (DialNote,
+/// DialReport, issue #525): a button, not a long press, so that someone asked for it can find it.
+struct DialNoteLine: View {
+    let note: DialNote
+    @State private var copied = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(note.line)
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            Button(action: copy) {
+                Text(copied ? DialReport.Copy.copied : DialReport.Copy.button)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                    // About 44 pt to tap, which the layout never sees (as the footer's links).
+                    .padding(.vertical, 14)
+                    .padding(.horizontal, 10)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.vertical, -14)
+            .padding(.horizontal, -10)
+            .accessibilityLabel(copied ? DialReport.Copy.copied : DialReport.Copy.spoken)
+            .accessibilityHint(DialReport.Copy.hint)
+        }
+        .padding(.horizontal, 10)
+        .padding(.bottom, 6)
+        .onChange(of: note) { _, _ in copied = false }
+    }
+
+    private func copy() {
+        UIPasteboard.general.string = note.copied
+        AccessibilityNotification.Announcement(DialReport.Copy.copied).post()
+        withAnimation(.easeOut(duration: 0.15)) { copied = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { withAnimation(.easeOut(duration: 0.2)) { copied = false } }
     }
 }
 

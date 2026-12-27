@@ -1,0 +1,12 @@
+# The App Icon group in Settings (docs/app-icons-plan.md) on the agents' iPad (iPad Pro 13-inch (M5), iOS 27.0,
+# upright: a sideways screen is drawn a quarter turn round): its categories either way round, in Light Mode and in
+# Dark Mode (the same in both: Sill is dark either way, each picture its icon's Default look), an icon of the
+# community's marked, and a Slide Over's width.
+# Every case names its appearance (it would otherwise hold from the case before).
+#   Scripts/harness-photos.sh Scripts/harness-photos/app-icons-ipad.cases --device ipad --baseline origin/main
+ipad-upright-appicon             -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll appicon --appearance=light
+ipad-upright-appicon-dark        -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll appicon --appearance=dark
+ipad-side-appicon-community      -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon community --appearance=light
+ipad-side-appicon-community-dark -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon community --appearance=dark
+ipad-slide-over-appicon          -SillLayout 375x1000 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll appicon -SillAppIcon retroBlue --appearance=light
+ipad-side-stream                 -SillLayout 1376x1032 -SillSafeArea 24,0,20,0 --appearance=light

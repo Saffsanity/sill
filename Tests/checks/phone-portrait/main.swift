@@ -19,6 +19,11 @@ func near(_ a: CGFloat, _ b: CGFloat, _ tolerance: CGFloat = 0.01) -> Bool { abs
 func near(_ a: CGRect, _ b: CGRect) -> Bool {
     near(a.minX, b.minX) && near(a.minY, b.minY) && near(a.width, b.width) && near(a.height, b.height)
 }
+/// The standard arrangement's span for a picture: the pad's width ÷ 1.6, or for a picture taller
+/// than wide (a portrait monitor) the pad's width × its own shape.
+func standardSpan(_ l: L, _ v: CGSize) -> CGFloat {
+    v.width > 0 && v.height > v.width ? l.trackpad.width * v.height / v.width : l.trackpadSpan
+}
 func str(_ r: CGRect) -> String { String(format: "(%.2f, %.2f, %.2f×%.2f)", r.minX, r.minY, r.width, r.height) }
 
 // MARK: - The plan's layout table
@@ -379,9 +384,9 @@ check("the size is all it depends on", L(size: pro.container) == L(size: pro.con
 for p in [proMax, pro, fifteenPro, seventeenE, mini, se, duoOuter, duoCover] {
     let l = L(size: p.container)
     let videos = [CGSize.zero, CGSize(width: 3024, height: 1964), CGSize(width: 848, height: 844), CGSize(width: 1000, height: 2000)]
-    check("\(p.name): without the switch the layout is today's (no keyboard), its frame the picture whatever the video, its span the width ÷ 1.6, row 1 the same beside the Mac's menus",
+    check("\(p.name): without the switch the layout is today's (no keyboard), its frame the picture whatever the video, its span the width ÷ 1.6 (a picture taller than wide its own shape), row 1 the same beside the Mac's menus",
           l == L(size: p.container, keyboard: nil) && l.keyboard == nil && !l.largerPicture
-            && videos.allSatisfy { l.pane(video: $0) == l.picture && l.trackpadSpan(video: $0) == l.trackpadSpan }
+            && videos.allSatisfy { l.pane(video: $0) == l.picture && near(l.trackpadSpan(video: $0), standardSpan(l, $0)) }
             && l.buttonsBesideMenus == l.buttons && l.rulerBesideMenus == l.ruler && l.rulerStepBesideMenus == l.rulerStep
             && l.strip.height == 62)
 }
@@ -594,8 +599,8 @@ for row in largerTable {
         check("\(n), the switch on while \(what) streams: the switch off's arrangement, every rect (the picture \(Int(off.picture.width))×\(Int(off.picture.height)), the thumbnails, the trackpad \(Int(off.trackpad.height)) pt)",
               on == off && on == arrangement(c, switchOn: false, streaming: source) && on.keyboard == nil && !on.largerPicture
                 && on.strip.height == 62 && on.buttonsBesideMenus == off.buttons && on.drawer == off.drawer)
-        check("\(n), the switch on while \(what) streams: the viewport the 16:10 pane, the frame the pane and the span the width ÷ 1.6, whatever the picture's shape",
-              on.picture.size == off.picture.size && pictureShapes.allSatisfy { on.pane(video: $0) == off.picture && on.trackpadSpan(video: $0) == off.trackpadSpan })
+        check("\(n), the switch on while \(what) streams: the viewport the 16:10 pane, the frame the pane whatever the picture's shape, and the span the switch off's",
+              on.picture.size == off.picture.size && pictureShapes.allSatisfy { on.pane(video: $0) == off.picture && near(on.trackpadSpan(video: $0), standardSpan(off, $0)) })
     }
     let window = arrangement(c, switchOn: true, streaming: .window)
     check("\(n), the switch on while a window streams: Larger Picture as before, the viewport its room (\(Int(row.room.width))×\(Int(row.room.height))), every rect, frame and span the same",
@@ -744,6 +749,201 @@ for keyboard: CGFloat in [233, 301, 310, 320] {
 for rule in largerRules {
     check("Larger Picture grid (\(largerSizes) layouts): \(rule.name)" + (rule.firstFailure.map { " — first failure at \($0)" } ?? ""), rule.firstFailure == nil)
 }
+
+// A monitor turned to portrait, in the standard arrangement: the pointer crosses its height as
+// readily as its width, where ÷ 1.6 made the height about three times quicker (a tester's 2160×3840
+// screen). Pictures wider than tall keep today's span.
+do {
+    let l = L(size: pro.container)
+    let w = l.trackpad.width
+    check("standard arrangement, a portrait monitor (2160×3840): the span the pad's width × 3840 ÷ 2160",
+          near(l.trackpadSpan(video: CGSize(width: 2160, height: 3840)), w * 3840 / 2160))
+    check("…a 16:10 picture, a MacBook's Desktop (3024×1964), a 21:9 one and a nearly square window: the width ÷ 1.6, as before",
+          [CGSize(width: 1920, height: 1200), CGSize(width: 3024, height: 1964), CGSize(width: 2560, height: 1080), CGSize(width: 848, height: 844), .zero]
+            .allSatisfy { near(l.trackpadSpan(video: $0), w / 1.6) })
+    // The iPhone Duo's and an iPad's pad (PortraitStreamScreen.controls) measures down its own height
+    // unless the picture is taller than wide.
+    check("the Duo's and an iPad's pad: a portrait monitor's shape, any other picture its own height (nil)",
+          L.tallPictureSpan(padWidth: 300, video: CGSize(width: 2160, height: 3840)).map { near($0, 300 * 3840 / 2160) } == true
+            && [CGSize(width: 1920, height: 1080), CGSize(width: 1000, height: 1000), .zero]
+                .allSatisfy { L.tallPictureSpan(padWidth: 300, video: $0) == nil }
+            && L.tallPictureSpan(padWidth: 0, video: CGSize(width: 2160, height: 3840)) == nil)
+}
+
+// MARK: - The iPhone Duo's cover upright: the rows reach past the camera's column (Noah, 2026-12-20)
+//
+// Mockup A (~/Downloads/sill-handoff/duo/mock/controls-right-closed-upright.png): on the cover held upright iOS
+// keeps an 84 pt column at the right for the camera and the clock, but only its top holds anything (the
+// simulator reports a box (382, 0, 84×170) with the status bar shown, and the camera inside it). Every row under
+// the picture runs on to the screen's edge with the left edge's margin; the picture stays where it was; nothing is
+// drawn and nothing takes a touch in what iOS keeps. How far down that is, is read on the device (Column.reading);
+// where nothing could be read, or it is taken further down than a row's top, that row is as before.
+
+typealias Column = PhonePortraitLayout.Column
+let cover = CGSize(width: 466, height: 678)
+let columnRect = CGRect(x: 382, y: 0, width: 84, height: 678)
+let camera = CGRect(x: 399.7, y: 29.3, width: 37, height: 37)
+let clockBox = CGRect(x: 382, y: 0, width: 84, height: 170)
+func col(_ takenTo: CGFloat?) -> Column { Column(width: 84, takenTo: takenTo) }
+/// Whether two rects share any area (a row against the column's foot or side does not).
+func hits(_ a: CGRect, _ b: CGRect) -> Bool { let i = a.intersection(b); return !i.isNull && i.width > 0.0001 && i.height > 0.0001 }
+
+// What iOS reports, read.
+check("the column read: the camera and the clock's box, taken to 170", Column.reading(columnRect, occlusions: [camera, clockBox]) == col(170))
+check("the column read: an occlusion elsewhere on the screen (the leading side) counts for nothing",
+      Column.reading(columnRect, occlusions: [CGRect(x: 0, y: 0, width: 100, height: 400), clockBox]) == col(170))
+check("the column read: one that overlaps it only in part counts", Column.reading(columnRect, occlusions: [CGRect(x: 370, y: 0, width: 20, height: 200)]) == col(200))
+check("the column read: nothing reported in it is all of it (nil)", Column.reading(columnRect, occlusions: []) == col(nil))
+check("the column read: nothing readable (before iOS 27.1) is all of it (nil)", Column.reading(columnRect, occlusions: nil) == col(nil))
+check("the column read: never past the screen's foot", Column.reading(columnRect, occlusions: [CGRect(x: 382, y: 600, width: 84, height: 200)]) == col(678))
+check("the column read: in the reader's own space, wherever its top is",
+      Column.reading(CGRect(x: 382, y: 20, width: 84, height: 678), occlusions: [CGRect(x: 382, y: 20, width: 84, height: 170)]) == col(170))
+check("the column's reach: its width from what iOS keeps down, none above",
+      col(170).reach(from: 170) == 84 && col(170).reach(from: 169.9) == 0 && col(nil).reach(from: 10_000) == 0)
+check("what iOS keeps: from the top to 170; all of it when unknown",
+      col(170).taken(in: cover) == clockBox && col(nil).taken(in: cover) == columnRect)
+
+// Mockup A on the simulator's reading: the picture as before, every row 438 pt from 14 to 452.
+let a = L(size: cover, column: col(170))
+let today = L(size: CGSize(width: 382, height: 678))
+check("A: the picture as before, 366×228 at (8, 8), beside the column", a.picture == today.picture && a.picture == CGRect(x: 8, y: 8, width: 366, height: 228))
+check("A: row 1 from 14 to 452 (the right edge less the left edge's margin)", a.row1 == CGRect(x: 14, y: 260, width: 438, height: 50))
+check("A: five wider buttons, not wider gaps (81.2 each, 8 apart)",
+      a.buttons.count == 5 && a.buttons.allSatisfy { near($0.width, 81.2) && $0.height == 50 } && near(a.buttons[4].maxX, 452)
+      && zip(a.buttons, a.buttons.dropFirst()).allSatisfy { near($1.minX - $0.maxX, 8) })
+check("A: the strip from 6 to 460, showing more", a.strip == CGRect(x: 6, y: 326, width: 454, height: 62))
+check("A: the Menus button under Settings and as wide, the strip 8 before it",
+      near(a.menus.minX, a.buttons[4].minX) && near(a.menus.width, a.buttons[4].width) && near(a.stripBesideMenus.maxX, a.menus.minX - 8))
+check("A: six wider caps from 14 to 452", a.keys == CGRect(x: 14, y: 398, width: 438, height: 44) && a.caps.count == 6
+      && a.caps.allSatisfy { near($0.width, (438 - 40) / 6) } && near(a.caps[5].maxX, 452))
+check("A: the trackpad 438×210 and its span its width ÷ 1.6", a.trackpad == CGRect(x: 14, y: 452, width: 438, height: 210) && near(a.trackpadSpan, 438 / 1.6))
+check("A: the drawer across row 1, down to the trackpad's bottom", a.drawer == CGRect(x: 14, y: 318, width: 438, height: 344))
+check("A: the dim: the screen less the column but row 1, and the column below 170 but row 1",
+      a.dim == [CGRect(x: 0, y: 0, width: 382, height: 260), CGRect(x: 0, y: 310, width: 382, height: 368),
+                CGRect(x: 382, y: 170, width: 84, height: 90), CGRect(x: 382, y: 310, width: 84, height: 368)])
+check("A: the rows' tops and heights as before (only their widths change)",
+      a.row1.minY == today.row1.minY && a.strip.minY == today.strip.minY && a.keys.minY == today.keys.minY
+      && a.trackpad.minY == today.trackpad.minY && a.trackpad.height == today.trackpad.height && a.drawer.minY == today.drawer.minY)
+check("A: the ruler over row 1, centred on Aa, 36 a detent", near(a.ruler.midX, a.buttons[1].midX) && a.rulerStep == 36 && a.ruler.minX >= 14)
+// The display's corner: the simulator's device type gives the cover's right corners a 59 pt radius
+// (DeviceCornerRadius). The trackpad's 22 pt corner stays inside it at 14 pt from the side and 16 from the foot.
+let corner = CGPoint(x: cover.width - 59, y: cover.height - 59)
+let padCorner = CGPoint(x: a.trackpad.maxX - 22, y: a.trackpad.maxY - 22)
+check("A: the trackpad's corner inside the display's rounded corner (59 pt), as on the left",
+      hypot(padCorner.x - corner.x, padCorner.y - corner.y) + 22 <= 59)
+
+// Nothing read: today's rows, at today's places.
+let unread = L(size: cover, column: col(nil))
+func sameRows(_ x: L, _ y: L) -> Bool {
+    x.picture == y.picture && x.row1 == y.row1 && x.buttons == y.buttons && x.strip == y.strip && x.menus == y.menus
+        && x.stripBesideMenus == y.stripBesideMenus && x.keys == y.keys && x.caps == y.caps && x.trackpad == y.trackpad
+        && x.drawer == y.drawer && x.ruler == y.ruler && x.trackpadSpan == y.trackpadSpan
+}
+check("nothing read: every row as without the column (today's 382 pt arrangement), the dim not in the column",
+      sameRows(unread, today) && unread.dim == today.dim)
+check("A narrowed is nothing read", a.narrowed == unread)
+
+// Taken further down than the picture's bottom: only the rows under that reach.
+let mixed = L(size: cover, column: col(300))
+check("taken to 300: row 1 (from 260) as before, the strip, the keys and the trackpad to the edge",
+      mixed.row1 == today.row1 && mixed.buttons == today.buttons && mixed.strip.width == 454 && mixed.keys.width == 438 && mixed.trackpad.width == 438)
+check("taken to 300: the Menus button at the wide strip's end, as wide as Settings",
+      near(mixed.menus.maxX, 452) && near(mixed.menus.width, today.buttons[4].width) && near(mixed.stripBesideMenus.maxX, mixed.menus.minX - 8))
+check("taken to 300: the drawer across row 1 (as before)", mixed.drawer == today.drawer)
+check("taken to 300: the dim in the column from 300 down", mixed.dim == today.dim + [CGRect(x: 382, y: 300, width: 84, height: 378)])
+let deep = L(size: cover, column: col(500))
+check("taken to 500: the trackpad, which starts above it (452), as before", deep.trackpad == today.trackpad && deep.keys == today.keys)
+check("taken to the foot: nothing reaches", sameRows(L(size: cover, column: col(678)), today))
+let free = L(size: cover, column: col(0))
+check("not taken at all: the picture still beside the column, every row to the edge", free.picture == today.picture && free.row1.width == 438 && free.trackpad.width == 438)
+check("taken to the picture's bottom (236): as A", sameRows(L(size: cover, column: col(236)), a))
+check("what is clear of the column", a.clearOfColumn(CGRect(x: 400, y: 170, width: 10, height: 10)) && !a.clearOfColumn(CGRect(x: 400, y: 160, width: 10, height: 20))
+      && a.clearOfColumn(CGRect(x: 300, y: 0, width: 82, height: 100)) && free.clearOfColumn(CGRect(x: 0, y: 0, width: 466, height: 10))
+      && !unread.clearOfColumn(CGRect(x: 400, y: 600, width: 10, height: 10)) && today.clearOfColumn(CGRect(x: 400, y: 0, width: 10, height: 10)))
+let largerA = L(size: cover, keyboard: 300, column: col(170))
+check("Larger Picture's drawer (above row 1, over the picture's room) never in the column", largerA.clearOfColumn(largerA.drawer) && largerA.drawer.maxX <= 368)
+
+// Every screen size, column width and taken depth: nothing in what iOS keeps; each row as before or to the
+// edge exactly as its top is above or below it; the picture as before.
+let cRules = [Rule("nothing drawn in what iOS keeps of the column: every row, button, cap, the strip, Menus, the trackpad, the drawer, the ruler, the dim"),
+              Rule("each row as without the column where it starts above what iOS keeps, else wider by the column exactly"),
+              Rule("the picture, and every row's top and height, as without the column; the Menus button at the strip's end, as wide as Settings"),
+              Rule("the dim covers the screen but row 1's band and what iOS keeps of the column, never row 1, in pieces that never overlap")]
+var cSizes = 0
+for colWidth in [CGFloat(60), 84] {
+    for w in stride(from: CGFloat(380), through: 640, by: 13) {
+        for h in stride(from: CGFloat(520), through: 1000, by: 40) {
+            let size = CGSize(width: w, height: h)
+            let base = L(size: CGSize(width: w - colWidth, height: h))
+            for t in stride(from: CGFloat(0), through: h + 10, by: 6) {
+                cSizes += 1
+                let c = Column(width: colWidth, takenTo: t)
+                let l = L(size: size, column: c)
+                let at = "\(Int(w))×\(Int(h)), column \(Int(colWidth)) taken to \(Int(t))"
+                let taken = c.taken(in: size)
+                let all = [l.picture, l.row1, l.strip, l.menus, l.stripBesideMenus, l.keys, l.trackpad, l.drawer, l.ruler] + l.buttons + l.caps + l.dim
+                cRules[0].expect(all.allSatisfy { !hits($0, taken) && $0.maxX <= w + 0.001 } && all.allSatisfy(l.clearOfColumn), size, at)
+                func ok(_ r: CGRect, _ b: CGRect) -> Bool {
+                    r.minX == b.minX && r.minY == b.minY && r.height == b.height && near(r.width, b.width + (r.minY >= t ? colWidth : 0))
+                }
+                cRules[1].expect(ok(l.row1, base.row1) && ok(l.strip, base.strip) && ok(l.keys, base.keys) && ok(l.trackpad, base.trackpad)
+                                 && near(l.drawer.width, l.row1.width), size, at)
+                cRules[2].expect(l.picture == base.picture && near(l.menus.maxX, l.strip.maxX - 8) && near(l.menus.width, l.buttons[4].width)
+                                 && l.menus.minY == base.menus.minY, size, at)
+                let pieces = l.dim + [l.row1]
+                let area = pieces.reduce(CGFloat(0)) { $0 + $1.width * $1.height }
+                let overlap = pieces.indices.contains { i in pieces.indices.contains { j in i < j && pieces[i].intersection(pieces[j]).width * pieces[i].intersection(pieces[j]).height > 0.001 } }
+                // The screen less the column but row 1's band, and the column below what iOS keeps, but row 1's band
+                // where row 1 reaches into it.
+                let dimmed = (w - colWidth) * (h - l.row1.height) + colWidth * (l.row1.minY >= t ? h - t - l.row1.height : max(0, h - t))
+                cRules[3].expect(!overlap && near(area - l.row1.width * l.row1.height, dimmed, 0.5), size, at)
+            }
+        }
+    }
+}
+for rule in cRules {
+    check("the cover's column grid (\(cSizes) layouts): \(rule.name)" + (rule.firstFailure.map { " — first failure at \($0)" } ?? ""), rule.firstFailure == nil)
+}
+
+// MARK: - Row 1 without Aa (Hide Aa When It Can’t Be Used, AaButton; 2026-12-23)
+
+// Four buttons share the row (with Larger Picture and the Mac's menus five), as wide as one another, `gap` apart, from its one
+// end to its other; Menus under Settings as wide as it, the strip up to `gap` before it; nothing else moves or changes size.
+check("Aa in row 1 unless said otherwise", L(size: pro.container).textSize)
+check("no Aa: an 18 Pro's four buttons 87.5 wide", L(size: pro.container, textSize: false).buttons.enumerated().allSatisfy { i, b in
+    i == 1 ? b.width == 0 : near(b, CGRect(x: 14 + CGFloat(i == 0 ? 0 : i - 1) * 95.5, y: 273, width: 87.5, height: 50)) })
+func without(_ size: CGSize, _ keyboard: CGFloat?, _ column: L.Column?) -> String? {
+    let l = L(size: size, keyboard: keyboard, column: column, textSize: false), was = L(size: size, keyboard: keyboard, column: column)
+    func shares(_ rects: [CGRect]) -> Bool {
+        near(rects[0].minX, l.row1.minX) && near(rects[rects.count - 1].maxX, l.row1.maxX) && rects.allSatisfy { near($0.width, rects[0].width) && $0.height == 50 }
+            && zip(rects, rects.dropFirst()).allSatisfy { near($1.minX - $0.maxX, 8) }
+    }
+    func rest(_ b: [CGRect]) -> [CGRect] { [b[0], b[2], b[3], b[4]] }
+    if l.buttons.count != 5 || l.buttonsBesideMenus.count != 5 { return "one rect a button" }
+    if l.buttons[1].width != 0 || l.buttonsBesideMenus[1].width != 0 { return "Aa has room" }
+    if l.buttons[1].minX != l.buttons[2].minX { return "Aa's empty rect not at Keyboard" }
+    if !shares(rest(l.buttons)) { return "the four do not share the row" }
+    if l.largerPicture {
+        if !shares([l.buttonsBesideMenus[0], l.menus] + rest(l.buttonsBesideMenus).dropFirst()) { return "the five with Menus do not share the row" }
+    } else {
+        if l.buttonsBesideMenus != l.buttons { return "beside Menus other buttons" }
+        if !near(l.menus.width, l.buttons[4].width) || !near(l.menus.maxX, l.strip.maxX - 8) { return "Menus not under Settings" }
+        if !near(l.stripBesideMenus.maxX, l.menus.minX - 8) || l.stripBesideMenus.width < 96 { return "the strip beside Menus" }
+    }
+    if l.picture != was.picture || l.row1 != was.row1 || l.strip != was.strip || l.keys != was.keys || l.caps != was.caps || l.trackpad != was.trackpad
+        || l.drawer != was.drawer || l.dim != was.dim || l.trackpadSpan != was.trackpadSpan { return "something else moved" }
+    return l.narrowed.textSize || !was.narrowed.textSize ? "narrowed forgets it" : nil
+}
+var wrongWithout: [String] = [], looked = 0
+for w in stride(from: CGFloat(320), through: 599, by: 1) { for h in stride(from: w + 200, through: 1200, by: 37) { for keyboard in [nil, CGFloat(301)] {
+    looked += 1
+    if let why = without(CGSize(width: w, height: h), keyboard, nil) { wrongWithout.append("\(w)×\(h) \(keyboard ?? 0): \(why)") }
+} } }
+for takenTo in [nil, CGFloat(170), 230, 300, 678] {
+    looked += 1
+    if let why = without(CGSize(width: 466, height: 678), nil, L.Column(width: 84, takenTo: takenTo)) { wrongWithout.append("the cover, \(takenTo ?? -1): \(why)") }
+}
+check("no Aa: \(looked) screens, \(wrongWithout.first ?? "none wrong")", wrongWithout.isEmpty)
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)
