@@ -55,5 +55,12 @@ type-check, the app's in Debug and Release. Drawn off screen with macOS's SwiftU
 560 points wide at five text sizes up to the largest (the closed Duo's column is 350 upright): the badge is whole in all 25; the
 Mac's section and row in each state, light and dark.
 
-Queued for a quiet Mac: the mutants (sixteen new), photos of the row on the Duo and an iPhone, the Mac's release build. Not tried on a real
+The badge that follows the mode: both changed files type-check in Debug and Release; repo-rules holds; every mutant pattern of the two
+checks still finds its line (by text alone). Drawn off screen the same way, each choice, with and without Native Touch, at five widths (264
+to 640 points) and five text sizes, and right to left at the ordinary size: the card's height is the same for all three choices in all 25, one
+line at 640 points and two at 560 and less at the ordinary size. At 264 points the three choices are wider than the card (before this too;
+no layout here is known to be that narrow).
+
+Queued for a quiet Mac: the checks `pointer-presence` and `settings-menus` after this change, the mutants (nineteen new, nine of them for this badge), the Mac's
+release build, photos of each choice on the Duo (closed, open), an iPhone and an iPad mini. The first badge's photos were taken (Duo, iPhone). Not tried on a real
 Mac by this branch: the way out itself, which rests on macOS's log.
