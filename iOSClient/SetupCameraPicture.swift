@@ -47,15 +47,18 @@ struct SetupCameraPicture: View {
     }
 
     /// The whole device at its scale: the Duo's own body (DuoBody), and the screen cut to its corners.
-    private func phone(_ shown: SetupCamera.Shown) -> some View {
-        let duo = shown.device.face.duo
-        return ZStack(alignment: .topLeading) {
-            ForEach(Array((duo?.parts ?? []).enumerated()), id: \.offset) { _, part in
+    @ViewBuilder private func phone(_ shown: SetupCamera.Shown) -> some View {
+        if let duo = shown.device.face.duo { self.duo(duo, shown) }
+    }
+
+    private func duo(_ duo: DuoBody, _ shown: SetupCamera.Shown) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(duo.parts.enumerated()), id: \.offset) { _, part in
                 shape(shown, [part.path]).fill(Color(hex: part.colour))
                 if part.edged { shape(shown, [part.path]).stroke(Color(hex: 0x7A7F8B), lineWidth: 1) }
             }
             screen(shown)
-                .clipShape(Drawn(path: Path(duo?.glassPath ?? CGPath(rect: .zero, transform: nil))))
+                .clipShape(Drawn(path: Path(duo.glassPath)))
                 .scaleEffect(shown.scale, anchor: .topLeading)
                 .frame(width: shown.size.width * shown.scale, height: shown.size.height * shown.scale, alignment: .topLeading)
                 .offset(x: shown.at.x, y: shown.at.y)
