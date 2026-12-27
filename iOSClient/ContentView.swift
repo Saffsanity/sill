@@ -275,7 +275,7 @@ struct ContentView: View {
 ///   side; the last the home indicator's room it was given).
 /// * `-SillSettingsEnd 1` — with `-SillSettings 1`: the panel's rows start scrolled to their end,
 ///   so a photo of a short screen shows the last groups (Direct Wireless, Away from home, This
-///   iPad, Take the Tour, the version); in the book pose's columns or the laptop pose's pages, each part at its own end. `-SillSettingsScroll gestures` starts them at the This iPad group
+///   iPad, Take the Tour, the version); in the book pose's columns each part at its own end. `-SillSettingsScroll gestures` starts them at the This iPad group
 ///   instead (its switches and rows, which the footnotes under them push out of the end's view on a
 ///   short screen), `-SillSettingsScroll sound` at the Send Audio row, `-SillSettingsScroll mute` at
 ///   the Mute row under Send Audio, `-SillSettingsScroll reverse` at its Reverse Scrolling switch, and
@@ -313,7 +313,7 @@ struct ContentView: View {
 ///   its capture with it. The console's `picture:` lines say every place the picture's panel is laid out at.
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
 ///   orange, so a still photo shows where a drag scrolls the rows (the whole screen in one column, out to
-///   its edges; each page around the fold); none where the rows fit without scrolling.
+///   its edges; each page in the book pose); none where the rows fit without scrolling.
 /// * `-SillSettingsSystemEdge 1` — with `-SillSettings 1`: Settings' scroll views keep iOS's own scroll
 ///   edge effect (iOS 26 and later), which the pane otherwise turns off on every edge
 ///   (`SettingsPane.Layout.systemEdgeEffectHidden`), so a photo shows what it does: on the 13-inch iPad's
@@ -515,7 +515,9 @@ struct ContentView: View {
 ///   where full screen's hidden picture goes.
 /// * `-SillTouchPad 1` — the touch controller shown whatever its switch says, and the picture and the trackpad
 ///   without their touches as with it on (TouchPadLayer; docs/game-controller-plan.md §10), and `-SillTouchPadDemo 1` with the left stick pushed up and
-///   right and A and RT held, so a photo shows the controls lit. `-SillTouchPadNote STATE` stands in for the Mac's word on
+///   right and A and RT held, so a photo shows the controls lit (`2` the D-pad and R3, `3` a finger on its trackpad, `4` one just landed there;
+///   `-SillTouchPadPane drawn` the trackpad's pane as before iOS 26). `-Sill.touchControllerTrackpad 0`:
+///   without its trackpad. `-SillTouchPadNote STATE` stands in for the Mac's word on
 ///   why no game has the controller (PadStatus.State: `off`, `notReady`, `unpaired`, `full`, `locked`, `offConsole`; or
 ///   `update`), on the controller and under its switch. `-SillTouchPadSide row|stacked|lowest`: how low it goes on its
 ///   side (TouchPadLayout.Side), `row` without it.

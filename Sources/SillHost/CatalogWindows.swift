@@ -232,6 +232,11 @@ enum CatalogWindows {
     /// - **Listed though no screen shows them**: a window in full screen whose Space does not show (#422); while an app's
     ///   full screen shows, the windows of the desktop it covers, which are where they were; and the window a device
     ///   watches, for as long as it is open (#346).
+    /// - **A Space that slides away** (`sliding`): the window server names the Space that will show as the slide begins,
+    ///   and for the 0.7 s it lasts the screen still has the windows of the one that goes, at places that are not their
+    ///   own. A full-screen Space's are judged together then as at rest, so its toolbar's window is no tile for that
+    ///   moment either and its window stays one in full screen (issue #456 again, Sill's own log of 2026-12-24 01:55:06:
+    ///   Chrome's toolbar, 1,834 points from its place, was listed at the look a swipe set off, and tapped).
     static func look(onScreen: [Placed], all: [Placed], spaces: MacSpaces?, displays: [CGRect], covered: Set<UInt32>,
                      streaming: UInt32?) -> Look {
         var out = Look()
@@ -252,8 +257,9 @@ enum CatalogWindows {
         }
         var hidden: Set<UInt32> = []
         for open in spaces.fullScreenAway {
+            // Its windows that no screen shows; with none of them so, those the screen still has while it slides away.
+            let its = sliding(open, onScreen: onScreen, away: away)
             // A Space that says none of its windows: by their places, as above.
-            let its = away.filter { open.contains($0.id) }
             let f = its.isEmpty ? covering(away.filter { $0.listable || $0.untitled }, displays) : filling(its, displays)
             out.add(f)
             hidden.formUnion(f.windows.keys)
@@ -264,6 +270,15 @@ enum CatalogWindows {
                 && (hidden.contains(w.id) || covered.contains(w.id) || w.id == streaming && open.contains(w.id))
         }.map(\.id))
         return out
+    }
+
+    /// The windows of a full-screen Space that does not show (`open`: the ones the window server says are open in it), for
+    /// `filling` to judge together: those no screen shows (`away`); with none of them so, those the screen still has, which
+    /// is the Space sliding away after the window server named the next one. Some off the screen and some on it is no
+    /// slide (a window kept on every Space is open in each): the ones off it alone, as before.
+    static func sliding(_ open: Set<UInt32>, onScreen: [Placed], away: [Placed]) -> [Placed] {
+        let hidden = away.filter { open.contains($0.id) }
+        return hidden.isEmpty ? onScreen.filter { open.contains($0.id) } : hidden
     }
 
     /// Whether a look needs every window there is, not only those on the screen (one more ScreenCaptureKit call): a

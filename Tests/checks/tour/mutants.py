@@ -33,6 +33,10 @@ MUTANTS = [
      "let all: [TourTopic] = layout == .landscape ? [.touch, .bar, .settings, .laptop] : [.touch, .bar, .settings, .laptop]"),
     ("What's New a basic", "return voiceOver ? all.filter { $0 != .touch } : all", "return (voiceOver ? all.filter { $0 != .touch } : all) + [.whatsNew]"),
     ("Next not saving", "memory.seen.insert(t)", "_ = t"),
+    ("two windows: the other's steps lost, as before", "TourMemory(seen: seen.union(stored.seen), skipped", "TourMemory(seen: seen, skipped"),
+    ("two windows: this one's steps lost", "TourMemory(seen: seen.union(stored.seen), skipped", "TourMemory(seen: stored.seen, skipped"),
+    ("two windows: the other's Skip lost", "skipped: skipped || stored.skipped)", "skipped: skipped)"),
+    ("two windows: this one's Skip lost", "skipped: skipped || stored.skipped)", "skipped: stored.skipped)"),
     ("Skip not saving", "memory.skipped = true", "memory.skipped = m.skipped"),
     ("Skip in Take the Tour turns the tour off", "if run.replay { return m }", "if false { return m }"),
     # What's New owed apart from the basics.

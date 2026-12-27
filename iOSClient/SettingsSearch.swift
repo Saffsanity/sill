@@ -222,6 +222,7 @@ struct SettingsSearch {
         .dictatedLineBreaks: "voice return enter newline chat", .macKeyCommands: "command keyboard",
         .optionAsCommand: "command cmd alt swap keyboard modifier", .capsLock: "capital hyper language input source keyboard",
         .gameController: "gamepad joystick xbox playstation play", .touchController: "gamepad joystick play games buttons",
+        .controllerTrackpad: "gamepad joystick mouse pointer cursor middle",
         .pencil: "stylus draw tablet", .pencilIgnoresFingers: "stylus palm rejection", .pencilSmoothing: "stylus draw stabilize",
         .pencilOutline: "stylus hover cursor",
         .sendFiles: "upload transfer share document", .sendPhotos: "upload transfer pictures images videos",

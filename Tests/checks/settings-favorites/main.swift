@@ -28,7 +28,7 @@ let names: Set<String> = [
     "touchMode", "trackpadSpeed", "holdThenDrag", "reverseScrolling", "followPointer", "thumbnailHold", "gestures", "pinch", "rotate",
     "textFields", "hideThumbnails", "clipboard", "pasteRightAway", "clipboardImages", "paste", "arrowKeys", "functionKeys",
     "standardFunctionKeys", "appsKeyboard", "holdToLock", "dictatedLineBreaks", "macKeyCommands", "optionAsCommand", "capsLock",
-    "gameController", "touchController", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
+    "gameController", "touchController", "controllerTrackpad", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
     "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
     "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
     "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "tour", "whatsNew", "thanks",
@@ -65,7 +65,7 @@ all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = t
 all.appIcon = true; all.duo = true; all.fastScreen = true
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
-all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true
+all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true
 check("everything: every setting", M.settings(all) == Setting.allCases)
 /// What goes with one thing of the Mac's or the device's.
 func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(Setting.allCases).subtracting(M.settings(h)) }
@@ -87,6 +87,7 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("Caps Lock on a Mac", without { $0.capsLock = false }, [.capsLock]),
     ("the Pencil's three", without { $0.pencilRowsUnder = false }, [.pencilIgnoresFingers, .pencilSmoothing, .pencilOutline]),
     ("an iPhone", without { $0.iPad = false }, [.pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline]),
+    ("Touch Controller off", without { $0.controllerTrackpad = false }, [.controllerTrackpad]),
     ("the folder's notices", without { $0.syncNotices = false }, [.syncNotices, .syncOwnNotices]),
     ("this device's own among them", without { $0.syncOwnNotices = false }, [.syncOwnNotices]),
     ("paired", without { $0.pairsHere = false }, [.pairDevice]),

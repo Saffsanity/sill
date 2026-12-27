@@ -593,10 +593,12 @@ a size chosen in Settings › Displays, or one typed there (Custom…: pixels,
 Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
 twice a device's screen each way at 120 Hz; a device with a smaller budget gets
 the picture scaled, and a picture wider than this Mac's encoder takes is scaled
-to fit it) (taken the next time it is made); kept while a device shows it and
-5 s after (Settings › Displays' Keep it after no device shows it: 5 or 30 seconds,
-5 by default; the CLI's --virtual-desktop-wait=5|30), while locked until the
-unlock; removed at once off console or when turned off; at most one make or
+to fit it) (taken as a device shows it anew); kept while a device that has shown it is
+connected, whatever that device shows now, and 30 s after (Settings › Displays'
+Keep it after your device disconnects: 5 or 30 seconds, 30 by default; the CLI's
+--virtual-desktop-wait=5|30, 5 by default), or, with Remove it when no device shows it on (off
+by default; --virtual-desktop-only-while-shown), only while a device shows it and
+that wait after; while locked until the unlock; removed at once off console or when turned off; at most one make or
 removal every 3 s and ten a minute; never the main display beside a real
 screen. The windows on it move to the main display as it goes and come back as
 it returns (Accessibility; memory only), and Quit moves them first. It follows
@@ -621,7 +623,7 @@ mini turned; followed in place in 650 ms: 800×1218 pt @2× at 120 Hz." (with a
 detail line of its steps before it), "…showed its controls; …", "Virtual
 Desktop: iPhone shows it now; …", "…; not followed in place: macOS
 refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
-980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 5 s; moved 3
+980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: the devices that showed it have been gone for 30 s; moved 3
 windows to Built-in Retina Display and removed it.", "Virtual Desktop: 2 of 3
 windows back in their places (1 was moved on the Mac).", "Virtual Desktop: kept
 while this Mac is locked; …", "Virtual Desktop: waited 2.1 s before making it (3
@@ -906,7 +908,8 @@ has the design.
 On the device, the Settings panel's Mute switch (right under Send Audio, off by default, for every
 Mac with sound, Send Audio on or off; no bar has a Sound button since
 2026-10-27) mutes it on that device alone, remembered across launches
-(`Sill.soundMuted`); the Mac keeps sending. It plays mixed with the device's own
+(`Sill.soundMuted`); the Mac sends it no sound then, and stops capturing
+the sound once no connected device has heard it for 5 s. It plays mixed with the device's own
 audio, on silent too, as a video app does, and never in the background but
 in Picture in Picture.
 Headphones taken out mute it and say so. The device keeps it a little behind
@@ -1072,10 +1075,40 @@ device then sees the window's part of its display, with its app's windows alone
 (in full screen the toolbar is one of its own) and the menu bar while macOS
 shows it: "Full screen: Keynote is in the Mac's full screen; it streams as it
 is, from (0,0,1512×982)."; with another Space over it, the window alone, as it
-last drew itself. The toolbar's window is no thumbnail: "Catalog: leaving out
+last drew itself.
+
+When that app brings another app's window forward, in full screen on the same
+display, at most 4 s after a device's own tap, key or controller button, the
+stream goes to that window (`FullScreenPick.Handover`; Noah, 2026-12-25), with
+nothing raised by Sill: "Full screen: Slay the Spire 2 came forward in full
+screen over Steam Helper, 1.5 s after Noah’s iPhone Duo's input; it streams
+now.", then the lines of a pick. Otherwise the device stays on what it picked,
+with one line that says why: "…, which streams on: no device sent a tap, a key
+or a button." (or how long ago the last was, or that the switch is off). The
+switch is "Follow apps in full screen" in Settings › Displays, on by default.
+Moves, scrolls and a controller's sticks are no such input.
+
+The toolbar's window is no thumbnail: "Catalog: leaving out
 Google Chrome's window 8173, untitled, 1512×158 at 1512,0: the toolbar of its
 window in full screen, not a window." `SillHost --print-windows` prints what the
 list makes of this Mac's windows and Spaces, read only and without titles.
+
+Full Screen among a held thumbnail's lights is on the display the device is
+shown (`FullScreenWhere`; Noah, 2026-12-24). macOS makes a window full screen
+on the display it is on, so while the Desktop shows (a screen's stop or the
+Virtual Desktop), a window on another display is moved there first, as picking
+it there moves it, and then made full screen; the Desktop streams on: "Full
+screen: Mail's window, moved from (40,60,1300×800) to the Virtual Desktop for
+iPad mini, is in full screen there." On the Virtual Desktop it goes back where
+it was as that goes. One that does not go into full screen within 3 s (a sheet
+up), or whose app has none, goes back where it was: "Full screen: Pages's window
+stays where it was, not in full screen on DELL U2723QE for iPad mini (it did not
+go into full screen)." and "Window 93 fullScreen: refused". On that display
+already, in full screen already (Exit Full Screen), or while one window streams
+by itself, the light is the window's own, where it is.
+`Scripts/desktop-check/fullscreen.py OUT` runs it on a test host with
+`SILL_TEST_VD_APPS`; `Tests/checks/full-screen-where` checks its rules.
+
 ## A sleeping display
 
 While the Mac's display is asleep (the Mac idle, or locked) macOS draws nothing
@@ -2202,7 +2235,7 @@ Sill.app ignores each with a line):
 - `SILL_TEST_LOCKED=1`: the screen locked for the run.
 - `SILL_TEST_LOCKED_FILE=<path>`: read at each look, once a second while a
   device is connected: `1` the screen locked, `2` switched to another user,
-  anything else nothing. `echo 1 > $F`, `echo 2 > $F`, `echo 0 > $F` lock,
+  `3` macOS not answering (with `SILL_TEST_LOCK_IGNORE_MAC`), anything else nothing. `echo 1 > $F`, `echo 2 > $F`, `echo 0 > $F` lock,
   switch and unlock a running host.
 - `SILL_TEST_LOCK_NOTIFY=<name>`: the screen's lock state from a notify name of
   your own, under `me.saffer.sill.test.`; set it with `notify_set_state` and
@@ -2592,7 +2625,8 @@ checks that each check fails when its file is changed in one place (well over
 an hour). Each check says what it checks in its own folder's `README.md`, and
 `Tests/checks/list.sh` prints them all: no list of them is kept by hand, here or
 anywhere (`Tests/checks/README.md` says how to add one). CI
-(`.github/workflows/ci.yml`) runs them on every pull request and push to
+(`.github/workflows/ci.yml`) runs them on every push to a pull request that is not a draft, on a
+draft only when asked (docs/release-checklist.md, "A draft is checked only when asked"), and on
 `main`, with `swift build -c release` and the iOS app's build for the simulator;
 its mutants run, by hand, reads the checks with mutants from the folders.
 
