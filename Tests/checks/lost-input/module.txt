@@ -1,0 +1,12 @@
+# What becomes of a device's input as one module with the wire's types, by ../module.py.
+flags: -package-name sill -Onone -D DEBUG
+Sources/StreamProtocol/*.swift
+Sources/SillHost/LostInput.swift
+Sources/SillHost/LostInputs.swift
+Sources/SillHost/Stats.swift
+Sources/SillHost/NativeTouchPolicy.swift
+Sources/SillHost/TouchscreenReports.swift
+Sources/SillHost/CaptureScale.swift
+Sources/SillHost/LockPolicy.swift
+Sources/SillHost/PenTablet.swift
+iOSClient/UnsentInput.swift

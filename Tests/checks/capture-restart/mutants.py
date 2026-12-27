@@ -75,8 +75,8 @@ MUTANTS = [
     (RULE, "C45 no display, not woken", "        wakeAllowed && (displayAsleep || noDisplay)\n", "        wakeAllowed && displayAsleep\n"),
     (RULE, "C46 woken whatever the lock", "        wakeAllowed && (displayAsleep || noDisplay)\n", "        displayAsleep || noDisplay\n"),
     # The menu's words
-    (RULE, "C38 trying shows nothing in the menu", "            default: return \"macOS stopped the capture. Starting it again…\"\n", "            default: return nil\n"),
-    (RULE, "C39 quit and reopen not said in the menu", "            case .noAnswer: return \"macOS’s screen capture isn’t answering. Quit and reopen Sill to stream again.\"\n",
+    (RULE, "C38 trying shows nothing in the menu", "            default: return String(localized: \"macOS stopped the capture. Starting it again…\")\n", "            default: return nil\n"),
+    (RULE, "C39 quit and reopen not said in the menu", "            case .noAnswer: return String(localized: \"macOS’s screen capture isn’t answering. Quit and reopen Sill to stream again.\")\n",
      "            case .noAnswer: return \"The capture couldn’t start again. Pick a window on the device to try again.\"\n"),
     # TEST ONLY: the script
     (RULE, "C40 65 steps taken", "    static let maxSteps = 64\n", "    static let maxSteps = 65\n"),
