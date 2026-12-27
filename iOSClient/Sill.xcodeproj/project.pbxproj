@@ -110,6 +110,8 @@
 		A1000001000000000000A056 /* StreamClient+Gamepad.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F056 /* StreamClient+Gamepad.swift */; };
 		A1000001000000000000A057 /* TouchPadLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F057 /* TouchPadLayout.swift */; };
 		A1000001000000000000A2C7 /* TouchPadRoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F2C7 /* TouchPadRoom.swift */; };
+		A1000001000000000000A7D2 /* TouchPadPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7D2 /* TouchPadPane.swift */; };
+		A1000001000000000000A7D1 /* TouchPadTrackpad.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7D1 /* TouchPadTrackpad.swift */; };
 		A1000001000000000000A058 /* TouchPadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F058 /* TouchPadView.swift */; };
 		A1000001000000000000A18B /* FilePickers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F18B /* FilePickers.swift */; };
 		A1000001000000000000A18C /* FileChip.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F18C /* FileChip.swift */; };
@@ -117,7 +119,9 @@
 		A1000001000000000000AE65 /* StreamZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE65 /* StreamZoom.swift */; };
 		A1000001000000000000A113 /* ThumbnailHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F113 /* ThumbnailHold.swift */; };
 		A1000001000000000000AD80 /* Names.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD80 /* Names.swift */; };
+		A1000001000000000000A712 /* StoredList.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F712 /* StoredList.swift */; };
 		A1000001000000000000A178 /* TouchHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F178 /* TouchHold.swift */; };
+		A1000001000000000000A257 /* NativeTouchStroke.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F257 /* NativeTouchStroke.swift */; };
 		A1000001000000000000AE01 /* VersionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE01 /* VersionLabel.swift */; };
 		A1000001000000000000B154 /* ThanksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C154 /* ThanksPage.swift */; };
 		A1000001000000000000B155 /* Thanks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C155 /* Thanks.swift */; };
@@ -295,6 +299,8 @@
 		A1000001000000000000F056 /* StreamClient+Gamepad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "StreamClient+Gamepad.swift"; sourceTree = "<group>"; };
 		A1000001000000000000F057 /* TouchPadLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadLayout.swift; sourceTree = "<group>"; };
 		A1000001000000000000F2C7 /* TouchPadRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadRoom.swift; sourceTree = "<group>"; };
+		A1000001000000000000F7D2 /* TouchPadPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadPane.swift; sourceTree = "<group>"; };
+		A1000001000000000000F7D1 /* TouchPadTrackpad.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadTrackpad.swift; sourceTree = "<group>"; };
 		A1000001000000000000F058 /* TouchPadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadView.swift; sourceTree = "<group>"; };
 		A1000001000000000000F18B /* FilePickers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilePickers.swift; sourceTree = "<group>"; };
 		A1000001000000000000F18C /* FileChip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileChip.swift; sourceTree = "<group>"; };
@@ -302,7 +308,9 @@
 		A1000001000000000000FE65 /* StreamZoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamZoom.swift; sourceTree = "<group>"; };
 		A1000001000000000000F113 /* ThumbnailHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailHold.swift; sourceTree = "<group>"; };
 		A1000001000000000000FD80 /* Names.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Names.swift; sourceTree = "<group>"; };
+		A1000001000000000000F712 /* StoredList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredList.swift; sourceTree = "<group>"; };
 		A1000001000000000000F178 /* TouchHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchHold.swift; sourceTree = "<group>"; };
+		A1000001000000000000F257 /* NativeTouchStroke.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeTouchStroke.swift; sourceTree = "<group>"; };
 		A1000001000000000000FE01 /* VersionLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionLabel.swift; sourceTree = "<group>"; };
 		A1000001000000000000C154 /* ThanksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThanksPage.swift; sourceTree = "<group>"; };
 		A1000001000000000000C155 /* Thanks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Thanks.swift; path = ../Sources/SillMenuBar/Thanks.swift; sourceTree = SOURCE_ROOT; };
@@ -466,6 +474,8 @@
 				A1000001000000000000F056 /* StreamClient+Gamepad.swift */,
 				A1000001000000000000F057 /* TouchPadLayout.swift */,
 				A1000001000000000000F2C7 /* TouchPadRoom.swift */,
+				A1000001000000000000F7D2 /* TouchPadPane.swift */,
+				A1000001000000000000F7D1 /* TouchPadTrackpad.swift */,
 				A1000001000000000000F058 /* TouchPadView.swift */,
 				A1000001000000000000F18B /* FilePickers.swift */,
 				A1000001000000000000F18C /* FileChip.swift */,
@@ -473,7 +483,9 @@
 				A1000001000000000000FE65 /* StreamZoom.swift */,
 				A1000001000000000000F113 /* ThumbnailHold.swift */,
 				A1000001000000000000FD80 /* Names.swift */,
+				A1000001000000000000F712 /* StoredList.swift */,
 				A1000001000000000000F178 /* TouchHold.swift */,
+				A1000001000000000000F257 /* NativeTouchStroke.swift */,
 				A1000001000000000000FE01 /* VersionLabel.swift */,
 				A1000001000000000000C154 /* ThanksPage.swift */,
 				A1000001000000000000C155 /* Thanks.swift */,
@@ -755,6 +767,8 @@
 				A1000001000000000000A056 /* StreamClient+Gamepad.swift in Sources */,
 				A1000001000000000000A057 /* TouchPadLayout.swift in Sources */,
 				A1000001000000000000A2C7 /* TouchPadRoom.swift in Sources */,
+				A1000001000000000000A7D2 /* TouchPadPane.swift in Sources */,
+				A1000001000000000000A7D1 /* TouchPadTrackpad.swift in Sources */,
 				A1000001000000000000A058 /* TouchPadView.swift in Sources */,
 				A1000001000000000000A18B /* FilePickers.swift in Sources */,
 				A1000001000000000000A18C /* FileChip.swift in Sources */,
@@ -762,7 +776,9 @@
 				A1000001000000000000AE65 /* StreamZoom.swift in Sources */,
 				A1000001000000000000A113 /* ThumbnailHold.swift in Sources */,
 				A1000001000000000000AD80 /* Names.swift in Sources */,
+				A1000001000000000000A712 /* StoredList.swift in Sources */,
 				A1000001000000000000A178 /* TouchHold.swift in Sources */,
+				A1000001000000000000A257 /* NativeTouchStroke.swift in Sources */,
 				A1000001000000000000AE01 /* VersionLabel.swift in Sources */,
 				A1000001000000000000B154 /* ThanksPage.swift in Sources */,
 				A1000001000000000000B155 /* Thanks.swift in Sources */,

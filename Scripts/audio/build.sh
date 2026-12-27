@@ -19,12 +19,16 @@ root="$(cd "$here/../.." && pwd)"
 out="$root/.build/audio"
 cd "$root"
 host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy DeviceGate DeviceNote DirectRest Door DoorPolicy HomePacing HostConfig
-            HostIdentity HostLog InterfaceSnapshot KeyStrokes LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet
+            HostIdentity HostLog InterfaceSnapshot KeyStrokes LineBudget LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet TextFocusWhy
             PointerControl PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh StallRun Stats TestHooks VirtualDesktopSize
             AnswerWithin AudioPipeline AudioSourceRule AudioQuiet SyntheticAudio TestTone)
 
 # Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's.
 host_files+=(TextFocusPolicy)
+# What a device's hello says of native touch (kind 57, #682: StreamServer) is NativeTouchPolicy's, with the two files it needs.
+host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
+# What macOS's network filter says as devices can't connect (#704: Door) is FilterLog's, by FilterSigns.
+host_files+=(FilterLog FilterSigns)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp

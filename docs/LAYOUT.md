@@ -11,7 +11,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   docs/microphone-plan.md §3.2): `SillMicrophone.c` (two devices on one clock, "Sill Microphone", input, and the
   hidden "Sill Microphone Feed", output, only Sill.app's bundle ID may run it; a one-second ring stamped by sample
   time carries the feed to the microphone; real-time IO without locks), `Info.plist` (the CFPlugIn factory and
-  type, bundle ID `me.saffer.sill.microphone`; make-app.sh sets its versions). Not a SwiftPM target:
+  type, bundle ID `me.saffer.sill.microphone`; its CFBundleVersion is its own, raised only when the plug-in changes:
+  `Tests/checks/mic-setup/versions.txt`). Not a SwiftPM target:
   `Scripts/make-app.sh` builds it with clang for arm64 and x86_64 into `Sill.app/Contents/Library/Audio/Sill
   Microphone.driver` and signs it before the app; release.sh's `check_signature` checks it;
   `Tests/checks/mic-plugin` runs it against a stand-in Host. Installed only by a person, from Sill's Settings.
@@ -334,6 +335,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   log file, opened for appending so that two Sills at once, as at an update's hand-over, each keep their
   lines, and written at its path again once another Sill moved it aside or it was deleted;
   `Tests/checks/host-log`),
+  `CaptureAsks` (the log's lines of each start and stop asked of macOS's capture service: a number, what is asked by its
+  kind and display, its answer or failure, and one after 1, 5 and 30 s with none; `SCStream.askStart` and `askStop` in
+  `WindowCapture.swift` are the one way to ask), `LineBudget` (at most so many lines of a kind a minute, and how many were
+  left out), both pure, `Tests/checks/log-lines`,
   `WindowCatalog` (polls windows and thumbnails only while a client is
   connected; icons; installed apps in the background, in two looks on a queue
   of their own, this Mac's own disk at once and its other volumes too once a
@@ -378,7 +383,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   button back from an app in the Mac's full screen, Noah 2026-12-23: which
   displays a press goes back on, to the desktop each showed last, by a window
   there or the Mac's shortcut for the Space beside it, `Going`; pure,
-  `Tests/checks/desktop-return`), `FullScreenExit` (the watched
+  `Tests/checks/desktop-return`), `ShownApp` (the app a window is listed under, its
+  name and icon: a helper's inside another app's bundle, with no place in the
+  Dock, is that app's, as Steam's windows are, its menus named so, and that app
+  is the one in use while the helper is in front; which processes are asked for an
+  app's windows, and which copy of it is opened again; pure,
+  `Tests/checks/shown-app`), `FullScreenExit` (the watched
   window leaving the Mac's full screen, 2026-12-24: macOS's own window in its place
   is not its next tab unless it stays, `sift`; it stays listed until a screen shows
   it again, `follow`; its picture is made again once it rests, `Rest`; a start macOS
@@ -464,14 +474,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   through a hardware session at launch; for the re-check a short quiet run at
   the stream's size, one frame at a time like a stream, the rate it keeps and
   the rate a return needs), `EncoderSelfTest`
-  (`--encoder-selftest`), `CursorShapeWatcher` (NSCursor.currentSystem →
-  `.cursorShape`; `showsTextCursor`, whether the Mac shows its text cursor now), `TextFocusWatcher` (kind 64: when the
+  (`--encoder-selftest`), `CursorShapeWatcher` (reads NSCursor.currentSystem on its own
+  queue, one read at a time, for `.cursorShape`, tested by `Tests/checks/cursor-shape`; `showsTextCursor`, whether the
+  Mac shows its text cursor now, never asked on the main queue), `TextFocusWatcher` (kind 64: when the
   Mac's focus is looked at, while something streams, pointer state is allowed and a device wants it: at each focus
   notification, a 500 ms fallback poll, and a few times after a device's click; main-actor lifecycle),
   `TextFocusReader` (the questions to Accessibility, on a queue of their own: what has the keyboard, its role, whether it
-  takes text, its frame, what lies under a click; never a field's text), `TextFocusPolicy.swift` (pure: which elements
+  takes text, its frame, what lies under a click and whether the Mac shows its text cursor there; never a field's text), `TextFocusPolicy.swift` (pure: which elements
   take text, Terminal and its like, whether a click was in the field that has the cursor, `TextFocusClicks`,
   `TextFocusTracker`, what is said to whom, and `TextFocusDebouncer`, 120 ms; `Tests/checks/text-focus`),
+  `TextFocusWhy` (why a device is told "none", "editable" or a tap, in the log's words: a role and macOS's answer, never a
+  field's text; pure, `Tests/checks/log-lines`),
   `TextFocusTestHook` (TEST ONLY: a synthetic host's made-up text fields, `SILL_TEST_TEXT_FOCUS`), `StreamServer`
   (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again
@@ -728,7 +741,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   walk up the frames and the lines are `MainWatchPolicy`'s; pure,
   `Tests/checks/main-watch`, which also runs both for real). Since 2026-12-22 a Sill.app
   stuck for 60 s then opens itself again: when, how often (3 in an hour), when not (a question
-  on the screen, an update still watched) and its lines are `ReopenPolicy`'s (pure, the same
+  on the screen, whose time never counts, an update still watched) and its lines are `ReopenPolicy`'s (pure, the same
   check); `Reopener` does it for this watch and for `PrivacyWatchdog`'s, on their queues, with
   the count in ~/Library/Application Support/Sill/reopenings; `LeftBehind` (Reopener.swift) keeps
   what only the main actor knows and an end must put right (a device's held keys and buttons, the
@@ -737,7 +750,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   a run keeps, macOS's own crash report cut down to one line, the last line of the log; pure, `Tests/checks/last-run`) and
   `LastRunStore` (the mark in Application Support/Sill/running and the reports in ~/Library/Logs/DiagnosticReports, read;
   Sill.app's alone), `DeviceNote` (#472, 2026-12-21: a paired device's own line in this log, `ClientStats.note`; pure,
-  `Tests/checks/device-note`), `VirtualDisplaySelfTest`
+  `Tests/checks/device-note`), `CommandLineArguments` (the reading of a program's arguments from one table, SillHost's
+  `HostArgument` and Sill.app's `AppArgument`: what is refused, in which order, and `--help`'s text; pure,
+  `Tests/checks/cli-arguments`), `VirtualDisplaySelfTest`
   (`--virtual-display-selftest`), `Stats` (1 s lines while active, 30 s
   heartbeat when idle), `SourceChange` (the log's line each time the streamed
   source changes, what it was, what it became and why, #532 for #346; written
@@ -766,7 +781,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/door-policy`), `StallRun` (devices' connections that never
   finish their TLS handshake one after another, issue #314: when the menu and the
   log say so, when the home door's listener is replaced, what ends a run, the
-  words; pure, `Tests/checks/stall-run`), `CableLink`
+  words; pure, `Tests/checks/stall-run`), `FilterSigns` (which lines of macOS's own
+  log say that its network filter failed inside Sill, counted, and Sill.log's one
+  line about it after such a run, #314; pure, `Tests/checks/filter-signs`) and
+  `FilterLog` (reads them, of this process alone, with OSLogStore), `CableLink`
   Remove at both doors; names the sessions each cut-off closes to the
   coordinator as it decides, `onCutOff`, and says whether a session that
   registers later is still served, `stillServes`). Pairing at home (docs/home-pairing-plan.md): `Door`
@@ -1063,6 +1081,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   prints each report instead). `HostConfig.deviceControllers`, off. `Scripts/pad-check/`: `live.py` (the loopback
   gate) and `see.html` (a page that lights each button, trigger and stick a browser on this Mac reads: every one seen
   without a game).
+  Native touch (kind 57, `Sources/StreamProtocol/NativeTouch.swift`; docs/steps/2026-12-25-native-touch.md), nothing unless
+  the hidden default `SillNativeTouch` is set, and unproven until Noah's trials with Tests/touchprobe (pull request #565):
+  `NativeTouchPolicy` (pure: whether the Mac can have a touchscreen for the display shown, else why not and Direct Touch;
+  where a finger lands; `NativeTouchState`, what becomes of the fingers when something changes under them) and
+  `TouchscreenReports` (pure: its descriptor and reports, byte for byte the test app's), both `Tests/checks/native-touch`;
+  `VirtualTouchscreen` (one IOHIDUserDevice, made only by Sill.app with the controllers' entitlement; a synthetic host never
+  makes one: SILL_TEST_NATIVE_TOUCH=log prints each report) and `NativeTouchHub` (its queue, `sill.touch`).
+  `Scripts/touch-check/live.py` is the loopback gate.
   The Apple Pencil as a pen (docs/pencil-pressure-plan.md §4): `PenTablet`
   (kind 45's messages as what the Mac posts: the pen entering range before its
   first point and leaving at a device's leave, 1 s after an up with no hover
@@ -1091,6 +1117,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   device say "Update Sill"). `CursorClass` (`CursorPace`, how often the cursor is read; and whether the Mac's cursor is one of
   AppKit's standard ones, by its fingerprint or its 1×–10× images; pure,
   `Tests/checks/pen`), which `CursorShapeWatcher` asks of each new shape for kind 50.
+- `Sources/SillHostCLI/HostArguments.swift` — every argument `SillHost` takes, its values and its line in `--help`: the one
+  table main.swift's parsing, `--help` and docs/BUILD-AND-RUN.md's list come from; an unknown one ends the run before anything
+  starts (2026-12-26; pure, `Tests/checks/cli-arguments`).
 - `Sources/SillHostCLI/main.swift` — the CLI: flags, `dispatchMain` vs
   `NSApplication.run`, the Terminal permission hint; `--pairing` (the home
   door's TLS with pairing required, a throwaway identity, the code and link
@@ -1173,7 +1202,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   prompts; `unknown` where it is not found), `ControllerPermission` (Game Controllers' row in Settings ›
   Permissions, Apple's HID Virtual Device approval in this build's signature or not, and Settings › Streaming's
   Use iPhone and iPad controllers with its line; pure, `Tests/checks/permission-rows`; `ControllersRow` and
-  `ControllersSection` in SettingsPanes.swift), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
+  `ControllersSection` in SettingsPanes.swift), `NativeTouchPermission` (Native Touch's row there, only while its hidden
+  switch is on; pure, the same check; `NativeTouchRow`), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
   Streaming's switch and setup after Send audio; `MicrophoneRow`, its row in Settings › Permissions;
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
@@ -1196,7 +1226,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   window's `NSWindow.SharingType` for each, `.none` or `.readOnly`; issue #108;
   pure, `Tests/checks/pairing-sharing`; the note "Hidden from screen sharing." on the menu's
   "‹device› Wants to Pair"; and the notice behind that window while it is hidden, which screen sharing shows in its place,
-  #502, #515, 2026-12-21), `TerminalPairing` (pairing from the terminal, `Sill --pair-code`, issue #180:
+  #502, #515, 2026-12-21), `AppArguments` (the arguments Sill.app's own program takes from Terminal, `CommandLineArguments`' table; pure,
+  `Tests/checks/cli-arguments`), `TerminalPairing` (pairing from the terminal, `Sill --pair-code`, issue #180:
   which launch is the command, the socket's messages, the wrong passwords' door, the order of Sill's checks,
   the code's end, every word and log line, the QR code as text; pure, `Tests/checks/terminal-pairing`),
   `TerminalPairingLink` (its two ends: the command, run before HostLog, and `TerminalPairingServer`, the
@@ -1205,7 +1236,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Tailscale's name and IPv4 first, another VPN's IP only under this network's
   address; pure, checked with swiftc),
   `AddressNameEdit` (Remote Access's Address name field: what is typed, when it
-  is saved, what is wrong with it, issue #511; pure, `Tests/checks/address-name`),
+  is saved, what is wrong with it, issue #511, and the row's title and words,
+  which ask for the router's internet address where the router did not say it
+  and none is saved, `needed`; pure, `Tests/checks/address-name`),
   `UpdatePolicy` (the update check's rules
   and words, and whether a release is signed for Update Now; pure, checked with
   swiftc) and `UpdateChecker` (main actor; asks GitHub's releases feed and times
@@ -1505,7 +1538,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `.build/display-modes-probe/p4/`.
   `Scripts/restore-probe/run.sh` (TEST ONLY; issue #57) drives the real
   `WindowSizer.resize` and a fitted window's way back (WindowRestore's `fit`
-  and `stop` through `WindowSizer.AXWindows`) against a window of its own
+  and `stop` through `WindowSizer.AXWindows`; `Neighbours.swift` stands in for
+  the list of windows, here and for menu-check's `close`) against a window of its own
   (`owner.swift`, built into a bundle that never activates and ordered behind
   every window), frames before, during and after, fourteen steps (its app
   stopped with SIGSTOP at a fit and at a stop among them); the front app must
@@ -1709,7 +1743,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pick, a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
   read asleep, a lock between tries (they go on) and another user on the screen (they end);
-  a verdict per rule.
+  a verdict per rule. `Scripts/capture-check/macos.py` (docs/steps/2026-12-26-log-readers.md; its README.md) reads
+  macOS's own log and Sill's afterwards and lists each start and stop the capture service was asked for, and what stood
+  still; `Scripts/keyboard-check/macos.py` the same for the app in front, the text cursor, the keys (counted) and what Sill
+  told a device, on one clock with the device's record. Both on `Scripts/maclog.py`; `Tests/checks/mac-log`.
   `Scripts/direct-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-23-direct-off.md) runs three synthetic test
   hosts on loopback, with no Bonjour service, so never AWDL: Direct Wireless resting under a device, offered again
   after it, left alone under a direct one, and silent while off; `Scripts/direct-check/hop.py` measures this Mac's own
@@ -2181,7 +2218,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
   Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ColorSegments` (Color's control, SDR
   and HDR, HDR in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
-  compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; pbxproj AD53/FD53),
+  compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; its words can't be
+  selected, which a Form's `LabeledContent` would allow on the Mac; pbxproj AD53/FD53),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
@@ -2350,6 +2388,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   with `DeviceKeyPolicy`, the device key's rules: when the launch clears the saved
   Macs, when a key is made, when a key made is used; `Tests/checks/remote-rules`'
   `launch.swift`, #140),
+  `StoredList` (pure: a list this device keeps, with several of Sill's windows open: what one window stores
+  every other has at once, so no window's older copy is stored over it; the saved Macs, their groups, names and
+  favorites and the Macs with Direct Wireless go through it, `SavedLists` in `StreamClient+Remote`;
+  `Tests/checks/stored-list`; pbxproj A712/F712),
   `RemoteDialPolicy` (pure: the dial order, a remembered address's second group,
   what a failure means, `failed`, and `RemoteCopy`'s words), `RemoteConnector`,
   `DialReport` (which way each address of a remote dial went, a VPN's tunnel or this device's own networks,
@@ -2459,7 +2501,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   from ‹Mac›…, Ask Before Receiving Files and Save Photos and Videos to
   Photos; both Info.plists declare one document type (`public.item`,
   Alternate), open documents in place, share Documents in the Files app
-  (UIFileSharingEnabled) and ask for add-only Photos access. Game controllers (docs/game-controller-plan.md §6):
+  (UIFileSharingEnabled) and ask for add-only Photos access. Native Touch: `NativeTouchStroke` (pure: a stroke's fingers as
+  kind 57 says them, and when they go; `Tests/checks/native-touch`), Touch Mode's third choice (`TouchMode.native`,
+  PointerPresence.swift), only with a Mac that says it has it. Game controllers (docs/game-controller-plan.md §6):
   `GamepadPolicy` (pure: when states go, the coalescer with its taps, 1 ms spacing and 250 ms heartbeat, nothing pressed
   while nothing went, a refused message owed again; the list the Mac is owed, `ListLedger`; the
   paddles from a grip's extra buttons, the live readout, the rows' words; `Tests/checks/gamepad`),
@@ -2468,12 +2512,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and the touch controller's states, sent through
   `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
   `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
-  fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the picture and the
-  trackpad take no touches while it is on), which control a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
+  fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the
+  trackpad takes no touches while it is on), View and Menu out of the middle for the trackpad (`cleared`), which control or the trackpad a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
   `TouchPadRoom` (pure: where the touch controller stands on every screen, the same in and out of Full Screen, what it
-  keeps clear of there, from edge to edge on the Duo's cover but for the camera, and where the line that says why no game has it goes; `Tests/checks/gamepad`) and
-  `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it is on,
-  `TouchPadView` its UIKit view; the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
+  keeps clear of there, from edge to edge on the Duo's cover but for the camera, whether the picture takes touches beside it (`pictureTakesTouches`: upright yes, on its side and in Full Screen no), and where the line that says why no game has it goes; `Tests/checks/gamepad`),
+  `TouchPadTrackpad` (pure: the outline of the trackpad in the controller's middle, one trapezoid above the sticks and away from
+  every control, and when its pane of glass is drawn, from the fingers and the clock (`Pane`); the switch `Sill.touchControllerTrackpad`, on; `Scripts/trackpad-mockup/build.sh` draws it on every device;
+  `Tests/checks/gamepad`) and
+  `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it lies over it (`PictureTouchGate`),
+  `TouchPadView` its UIKit view, with a `TrackpadSurface` for its trackpad and `TouchPadPane`, that trackpad's pane (the system's Liquid Glass
+  in the pad's shape from iOS 26 on, drawn before, and the light that spreads through it and follows the finger); the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force
@@ -2569,7 +2617,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   DeviceLink on every change and starts or stops the recording; an interruption's pause; and `microphoneHeard`,
   whether the Mac hears this window's microphone now) and `DeviceMicrophone` (the device's own
   rules beside MicrophonePolicy's: `Hold`, a call or an engine that would not start, and when it is tried again, since iOS
-  need not say a call's end; `Restarts`, the voice engine made again at most five times in ten seconds; `Starts`, the
+  need not say a call's end; `Restarts`, the voice engine started again at most five times in ten seconds, each after a longer wait for the
+  route to settle, a start without sound counted as failed; `Report`, the device's line of each start in the Mac's log
+  (`ClientStats.note`, 2026-12-25); `Starts`, the
   recording started at the Mac's word as often at most, then a minute's rest (2026-12-22); the auto-lock
   while it records and the row's sentence about it; pure, `Tests/checks/mic-device`; A912/F912). AudioOutput's
   engine runs in its voice mode while the window's microphone records (`setMicrophone`: voice
@@ -2663,14 +2713,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
 - `.github/workflows/` — GitHub Actions on the `xcode-27` runner (macOS 27
   with Xcode 27, a public preview; the only image with Xcode 27). `ci.yml`:
   pull requests and pushes to main that touch more than documents or the site
-  (`design/` counts: `dmg-layout` reads its SVG), and by hand; `swift build -c release`,
+  (`design/` counts: `dmg-layout` reads its SVG), and by hand; a newer push to a pull request
+  cancels its older commit's run, waiting or going, and nothing cancels a run of main
+  (`repo-rules` holds both); `swift build -c release`,
   `Tests/checks/run-all.sh`, the iOS app for the generic simulator (Debug,
   arm64, `CODE_SIGNING_ALLOWED=NO`; with Xcode 27.1, its beta while the image
   has no 27.1 release), and the CLI's paths that exit before the
   host starts (`--internet` alone, exit 2; `--print-reachability`); by hand
   with "mutants", each check's mutants in a job of its own (up to 120 minutes), the checks read
   from the folders by `Tests/checks/mutant-checks.py`, which stops the run on a list that is empty
-  or leaves one out. `release.yml`: a
+  or leaves one out. A draft pull request is checked only when asked (marked ready, by hand, or the
+  label `run-checks`): `draft.yml`, seconds of a Linux machine, puts a waiting commit status on its commits
+  until then and starts `ci.yml` for the label (`ci.yml` then puts its result in that status), but not for a fork's (GitHub lets those only read); its token
+  may write, so it fetches nothing of the pull request's (`repo-rules` holds all of it). `release.yml`: a
   pushed tag `v*`, or by hand with one; verify only (the tag, the checks,
   `make-app.sh` signed ad hoc, zipped, and `make-dmg.sh`'s image of it, ad hoc
   too, as two artifacts) unless the repository
@@ -2733,8 +2788,23 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   is not executable fails); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
   checks with mutants, read from the folders; `repo-rules` fails a check folder without its
   README.md, a static mutants list in ci.yml, and a step entry written back into CLAUDE.md;
+  `harness-lists` type-checks every harness outside this folder that compiles the apps' files from a
+  list kept by hand (`check.py`'s `HARNESSES`; a new one is added there), through its own script;
   `HISTORY.md` is the old README with its table, frozen. A change to a checked file updates its
   check (and a mutant's pattern) in the same commit.
+- `Tests/checks/wire-registry/` — the wire's registry and its check (2026-12-26): `registry.tsv`, one line for every kind
+  number (those held for work named there too), every field of every Codable type in `Sources/StreamProtocol`, every case of an
+  enum a peer decodes, every generation number and every key the two apps keep in UserDefaults, each with its owner, the
+  release it first shipped in and what an older peer does with it; `check.py` (Python, compiles nothing) reads the source as
+  text and fails what has no line, a number or a name taken twice, a field retyped or renamed, a required field added to a
+  message that shipped, a later case without its gate and a stored key dropped; `run.sh --lines` prints the lines a change
+  needs; `mutants.py` changes the source and the registry in memory. A new kind, field, case, generation or stored key adds
+  its line there first, in the same pull request (docs/COMPATIBILITY.md, "The registry").
+- `Tests/checks/wire-floor/` — the first public build's readers against everything this build can say (2026-12-26):
+  `floor.swift`, Sill 0.3.0's Codable types exactly as the tag v0.3.0 has them, frozen and never edited; `main.swift` gives
+  them each message that build had as this build writes it with every registered field set at once, and gives this build
+  the messages of 0.3.0, then the enums 0.3.0 decoded, case by case. The samples are made from the registry
+  (`wire-registry/check.py --samples`), so a new field is in them from the day it has its line.
 - `Tests/update-harness/` — Update Now's mechanism end to end (docs/one-click-update-plan.md
   §11, G2): `run.sh` compiles UpdateInstaller and the pure update files with `main.swift`,
   makes ad hoc test apps (`me.saffer.sill.updater-test`) and their zips (ditto's, and
