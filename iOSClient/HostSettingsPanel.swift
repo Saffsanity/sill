@@ -1635,14 +1635,9 @@ struct HostSettingsPanel: View {
                 .fixedSize()
             }
             RowDivider()
-            AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
-                // Every rate beside the title where that fits; on a screen too narrow for five of them a menu, so that the row stays
-                // one row. The priority: beside the title it is offered all the room there is, not its share with the spacer.
-                ViewThatFits(in: .horizontal) {
-                    ratePicker(shown).pickerStyle(.segmented).fixedSize()
-                    ratePicker(shown).pickerStyle(.menu).fixedSize()
-                }
-                .layoutPriority(1)
+            // Every rate beside the title where that fits; on a screen too narrow for five of them a menu, so that the row stays one row.
+            AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS), narrow: AnyView(ratePicker(shown).pickerStyle(.menu).fixedSize())) {
+                ratePicker(shown).pickerStyle(.segmented).fixedSize()
             }
             if SettingsLook.shown.fullScreenInCard, let fullScreen {
                 RowDivider()
@@ -3112,12 +3107,14 @@ private struct AdaptiveRow<Control: View>: View {
     let title: String
     let since: Double?
     let control: Control
+    /// Beside the title where `control` does not fit there.
+    let narrow: AnyView?
     /// A text size change while the panel is open left the menu picker measured at the old size
     /// (seen going from accessibility sizes back to Large: the row stayed stacked), so the row is
     /// rebuilt, and measured afresh, whenever it changes.
     @Environment(\.dynamicTypeSize) private var typeSize
-    init(title: String, since: Double?, @ViewBuilder control: () -> Control) {
-        self.title = title; self.since = since; self.control = control()
+    init(title: String, since: Double?, narrow: AnyView? = nil, @ViewBuilder control: () -> Control) {
+        self.title = title; self.since = since; self.narrow = narrow; self.control = control()
     }
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -3125,6 +3122,13 @@ private struct AdaptiveRow<Control: View>: View {
                 label
                 Spacer(minLength: 8)
                 control
+            }
+            if let narrow {
+                HStack(spacing: 8) {
+                    label
+                    Spacer(minLength: 8)
+                    narrow
+                }
             }
             VStack(alignment: .leading, spacing: 8) {
                 label
