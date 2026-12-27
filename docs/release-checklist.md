@@ -327,6 +327,21 @@ write straight to the strong keychain and only your own dev Macs need the reset 
       require-pairing; do security delete-generic-password -s me.saffer.sill.remote -a $a; done`, and
       the "Sill Remote Access" key in Keychain Access — and re‑pair. On a Mac you own, never in CI.
 
+### The widgets' App Group (once, on developer.apple.com, before the widgets are merged)
+
+Sill's widgets are a second program inside Sill for iPhone and iPad, `me.saffer.sill.widgets`, and the two share one small
+folder, the App Group `group.me.saffer.sill`. Until Apple knows both, no build of the app can be signed for a device or for
+TestFlight (the simulator needs none of it). Certificates, Identifiers & Profiles › Identifiers:
+
+- [ ] Add an App Group, `group.me.saffer.sill`.
+- [ ] Add an App ID, `me.saffer.sill.widgets`, with App Groups on and that group chosen.
+- [ ] Open the App ID `me.saffer.sill`, turn App Groups on, the same group. Its profiles are made again at the next build
+      (`-allowProvisioningUpdates`).
+
+`Scripts/release-ios.sh` puts the entitlements into an archive made without signing (TestFlight's and the nightly's), and
+refuses an .ipa whose app or widgets came out without the group. The version and the build number stand in the project four
+times since, twice for each target, always the same (`--bump` changes all; `Tests/checks/quick-widget` compares them).
+
 ### 6. Homebrew
 
 Sill for Mac is a cask, `sill`, in Sill's own tap. Homebrew's main repository (homebrew/cask)
@@ -418,6 +433,24 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
       publish it (part 2), though no Sill installs it through Update Now: the audit checks every release from
       the lowest version you signed, so leaving it unsigned would leave the versions between it and the next
       signed one checked by their manifests alone (the fifth security pass's N12 b).
+- [ ] The post-quantum update key (docs/post-quantum-plan.md, step 5; macOS 26 or later; optional, whenever Noah wants it). While
+      `releaseQuantumKeys` is empty nothing changes for anybody. In Terminal.app, never a terminal inside the Claude app:
+      1. `Scripts/sign-update.sh --install-signer` from the commit you read (the signer's folder is locked: unlock it first, and
+         lock it again after). The first signing after this change needs it anyway, key or no key: the recorded trust now has the
+         line `releaseQuantumKeys`, `quantumKeys` and the file's name.
+      2. `Scripts/sign-update.sh --new-pq-key`: makes an ML-DSA-65 key, keeps its seed in the login keychain (service
+         `me.saffer.sill.update-signing`, account `ml-dsa-65`, not synchronizable) and prints the public key (2,604 characters on
+         one line) and its key ID.
+      3. One copy off the Mac, as for the first key: `security find-generic-password -s me.saffer.sill.update-signing -a
+         ml-dsa-65 -w`, Allow, never Always Allow; 44 characters.
+      4. The public key into `Sources/SillMenuBar/UpdateManifest.swift`, `releaseQuantumKeys` (one line, a commit of its own):
+         that part is public, and an agent can do it. `Tests/checks/update-install` checks that it is usable. Then
+         `--install-signer` again from that commit.
+      5. From the first release that carries it on, `sign-update.sh v<version>` signs with both keys under one Touch ID and uploads
+         `Sill.zip.manifest-pq`, then `Sill.zip.manifest`; without the key it signs nothing.
+      Every Sill that carries the key, on macOS 26 or later, then installs only releases signed with both. So never publish a later
+      release without the file; and if the key is lost, the way out is the first key's: a release installed by hand once, with a new
+      key or none.
 - Rotation: a release carries both keys and is signed with the old one (`--install-signer` from it first:
       the trust then lists both); the next is signed with the new one; a later one drops the old. Lost: releases go out without a manifest (Update Now doesn't show;
       Open Release Page… as before) until one carrying a new key is installed by hand once (say so in its
@@ -1337,9 +1370,11 @@ releases are checked as before. To ask for a draft's check, any one of:
 - [ ] **By hand, the way for an agent:** `gh workflow run ci.yml --repo Saffsanity/sill --ref <branch>`, or
       Actions › CI › Run workflow with the branch chosen. It checks the branch as it is, not merged with
       main, and works while the pull request has a conflict. Merge main into the branch first: a branch
-      without this change is checked, but its "Check asked for" goes on waiting.
+      without this change is checked, but its "Check asked for" goes on waiting or, with only #748's,
+      says "Asked for" in green before there is a result.
 - [ ] **The label `run-checks`** on the pull request. The first time, type the name in the Labels menu and
-      create it there. Not for a draft from a fork: mark that one ready.
+      create it there. It does nothing on a draft from a fork (mark that one ready), and nothing while the
+      pull request has a conflict (ask by hand).
 
 Ask once the work is finished, and not just before marking it ready, which checks it again. Each ask is for
 the newest commit: after another push, ask again (the label: take it off, put it back). GitHub's "Re-run" of
@@ -1349,11 +1384,23 @@ a skipped run does not ask.
 counts a skipped job as a success ("[A job that is skipped will report its status as
 "Success"](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions)"),
 so `.github/workflows/draft.yml` puts a commit status beside it, "Check asked for", which waits: "NOT
-CHECKED: a draft…". The commit then counts as pending, never as passed, until the check is asked for; from
-then on "Build and check" has the result. `gh pr checks` calls it pending too, so `--watch` on a draft
-nobody asked for never ends. A draft that changes documents alone shows nothing, as before. A draft stacked
-on a branch without this change is still checked at every push until main is merged into that branch, and
-its status waits all the same.
+CHECKED: a draft…". The commit then counts as pending, never as passed. `gh pr checks` calls it pending too,
+so `--watch` on a draft nobody asked for never ends. **Asked for by the label or by hand, this line is where
+the result shows:** "Asked for…" while the check waits or runs, then "Passed…" or "FAILED…". GitHub leaves
+a run started that way out of the pull request's own list, whose "Build and check" goes on saying "Skipped"
+(seen on 2026-12-27, #756). Marked ready, "Build and check" in the list has the result. A draft that changes documents alone shows nothing, as before.
+
+**A draft from a fork gets no such line.** GitHub gives its runs a token that only reads. Its page shows the
+skipped jobs alone, which GitHub counts as passed: there, look for whether "Build and check" ran or says
+"Skipped". Nor does a draft that conflicts with its base get the line: GitHub starts nothing for it, so
+its newest commit shows no check at all.
+
+(Until 2026-12-27 `draft.yml` used `pull_request_target`, which would reach forks and conflicts too. GitHub
+has blocked it in public repositories since 2026-12-02 unless a policy under Settings › Actions › Policies
+allows it, so it never ran: docs/steps/2026-12-27-draft-check-repair.md.)
+
+A draft stacked on a branch without this change is still checked at every push, without the line, until main
+is merged into either branch.
 
 **A merge does not wait for the check**, before this change or after: main's ruleset (read on 2026-12-26)
 asks for a pull request, with no approval and no required check. A draft cannot be merged; one just marked
@@ -1630,7 +1677,8 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
 - One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
   136; 107 minutes on 2026-12-26, 83 of them the 197 pure checks, before those compiled in one pass): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
-  runs on Free. Each push to a pull request (drafts too) is a run, so a busy day of pushes can
+  runs on Free. Each push to a pull request (drafts too) is a run, which cancels the one its older
+  commit still has; each push to main is a run nothing cancels. A busy day of pushes can still
   use a week's share; making the repository public ends the question. A verify-only release
   takes about the same (the disk image adds well under a minute). (Since 2026-12-26 a push to a draft
   is no such run: "A draft is checked only when asked", above.) A signed release also waits for

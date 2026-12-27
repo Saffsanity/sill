@@ -667,6 +667,20 @@ enum MockCatalog {
         }
     }
 
+    /// `-SillMockKeyExchange hybrid|olddevice|oldmac|classical`: the mock connection's key exchange (KeyExchange), for the panel
+    /// header's line and Stats for Nerds' row; none without it, as for a connection whose hellos were not read.
+    static func keyExchange() -> KeyExchange? {
+        switch UserDefaults.standard.string(forKey: "SillMockKeyExchange") {
+        case "hybrid": return .sample(offered: true, chosen: true)
+        case "olddevice", "classical": return .sample(offered: false, chosen: false)
+        case "oldmac": return .sample(offered: true, chosen: false)
+        default: return nil
+        }
+    }
+
+    /// When the mock Mac was paired, for the card about its connection.
+    static var pairedAt: Date { Date(timeIntervalSinceNow: -22 * 86_400) }
+
     /// The Mac's kind 18 in the remote cases: Tailscale's name and addresses, and Wi‑Fi.
     static func macInfo(remoteAccess: Bool = true, internet: Bool = false) -> MacInfo {
         var addresses = [MacAddress(host: "mac-mini.tail1234.ts.net", kind: MacAddress.vpn, via: "Tailscale"),
@@ -674,7 +688,7 @@ enum MockCatalog {
                          MacAddress(host: "192.168.1.20", kind: MacAddress.lan, via: "Wi\u{2011}Fi")]
         if internet { addresses.append(MacAddress(host: "203.0.113.9", kind: MacAddress.internet, via: "Router")) }
         return MacInfo(macID: "A3C5HR4RBV67YR21", name: "Mac mini", issuedAt: 1_790_265_600, remoteAccess: remoteAccess,
-                       remotePort: 7455, internet: internet, addresses: remoteAccess ? addresses : [])
+                       remotePort: 7455, internet: internet, addresses: remoteAccess ? addresses : [], kind: MacKind.macMini)
     }
 
     /// One second of link numbers with this round trip (ms), for the route line.
@@ -686,6 +700,14 @@ enum MockCatalog {
     /// Lays a case's state into the client as if the Mac had sent it on this connection.
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
         client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
+        client.keyExchange = keyExchange()
+        // `-SillMockQuantumIdentity proved|waiting|missing`: whether the mock Mac proved its post-quantum identity.
+        switch UserDefaults.standard.string(forKey: "SillMockQuantumIdentity") {
+        case "proved": client.quantumStanding = .proved
+        case "waiting": client.quantumStanding = .waiting
+        case "missing": client.quantumStanding = .missing
+        default: break
+        }
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.
@@ -711,7 +733,7 @@ enum MockCatalog {
         // …and the function row as its icons say (`WindowList.specialKeys` 1, #297); `-SillSpecialKeys 0`: a Mac before it.
         client.hostSpecialKeys = c == .legacy || defaults.string(forKey: "SillSpecialKeys") == "0" ? nil : SpecialKey.generation
         // …and has native touch (`WindowList.nativeTouch`) only with `-SillMockNativeTouch N` (0 not now, 1 it can, 2 ready):
-        // no Mac has it turned on yet.
+        // without it, a Mac before native touch, with an older macOS or with its switch off.
         client.hostNativeTouch = c == .legacy || defaults.object(forKey: "SillMockNativeTouch") == nil ? nil : defaults.integer(forKey: "SillMockNativeTouch")
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1
@@ -1061,7 +1083,7 @@ enum MockCatalog {
                                                            MacAddress(host: "100.101.102.103", kind: MacAddress.vpn, via: "Tailscale")],
                                           infoIssuedAt: 0, bonjourName: nil, lastWorked: nil,
                                           pairedAt: Date(timeIntervalSince1970: 1_794_000_000), method: "qr",
-                                          lastConnectedAt: nil, lastRoute: "Tailscale")]
+                                          lastConnectedAt: nil, lastRoute: "Tailscale", kind: MacKind.macBookPro)]
         case .homerows:
             // The long names check that "Not paired" and "Update Sill" never truncate or wrap: the
             // title does.
@@ -1161,12 +1183,14 @@ enum MockCatalog {
                                                                     debug: StreamClient.debugBuild, method: .wifi, cable: false))
             client.macs = [home("Mac mini", .wifi, saved: true, homeTLS: true), byName, home("Office iMac", .wired, saved: false),
                            remote("Noah Saffer’s MacBook Pro in the Studio", "A3C5HR4RBV67YR21"), remote("Mac mini", "0123456789ABCDEF")]
-            func saved(_ id: String, _ name: String, _ at: Double) -> SavedMac {
+            func saved(_ id: String, _ name: String, _ at: Double, _ kind: String?) -> SavedMac {
                 SavedMac(macID: id, fingerprint: "", name: name, recognitionKey: "", remotePort: 7455, addresses: [], infoIssuedAt: 0,
-                         pairedAt: Date(timeIntervalSince1970: at), method: "qr")
+                         pairedAt: Date(timeIntervalSince1970: at), method: "qr", kind: kind)
             }
-            client.savedMacs = [saved("HOMEPAIRING8", "Mac mini", 1), saved("HOMEPAIRING6", "Studio", 2),
-                                saved("A3C5HR4RBV67YR21", "Noah Saffer’s MacBook Pro in the Studio", 3), saved("0123456789ABCDEF", "Mac mini", 4)]
+            // Each its own shape (MacIcon): a Mac mini, a Mac Studio, a MacBook Pro, and one with an older Sill, which has not said.
+            client.savedMacs = [saved("HOMEPAIRING8", "Mac mini", 1, MacKind.macMini), saved("HOMEPAIRING6", "Studio", 2, MacKind.macStudio),
+                                saved("A3C5HR4RBV67YR21", "Noah Saffer’s MacBook Pro in the Studio", 3, MacKind.macBookPro),
+                                saved("0123456789ABCDEF", "Mac mini", 4, nil)]
             if UserDefaults.standard.object(forKey: MacTitles.nicknamesKey) == nil {
                 client.macNicknames = ["HOMEPAIRING8": "Living Room", "HOMEPAIRING6": "Den", "A3C5HR4RBV67YR21": "Studio Pro",
                                        "0123456789ABCDEF": "Guest\u{2019}s Account"]

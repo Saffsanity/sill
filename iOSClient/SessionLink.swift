@@ -115,6 +115,11 @@ final class SessionLink {
     /// found no room (`sendFile` said `.later`), on the connection's queue: the sender may try again. A
     /// fence or a hold ending calls nothing; the sender's own clock tries again then (DeviceFiles).
     var onRoom: (() -> Void)?
+    #if DEBUG
+    /// A message `send` had no connection for, by its kind (UnsentInput.noSession): it goes nowhere. Under the lock: it
+    /// calls nothing of this.
+    var onUnsent: ((UInt8?) -> Void)?
+    #endif
 
     /// What became of a file's message (`sendFile`).
     enum FileSend: Equatable {
@@ -231,7 +236,19 @@ final class SessionLink {
             return
         }
         if let c = current { handLocked(data, .first, to: c) }
+        #if DEBUG
+        if current == nil { onUnsent?(data.first) }
+        #endif
         if current != nil, Self.isInput(data) { inputs += 1 }
+    }
+
+    /// The proof of this device's post-quantum identity (kind 66, StreamClient+QuantumIdentity), straight to the connection it was
+    /// made for, as the hello goes: never kept in `waiting`, for what waits goes out on the session's next connection, where the
+    /// proof is a wrong one. Only to a proven Mac, as everything of this device's own.
+    func sendProof(_ data: Data, on c: NWConnection) {
+        lock.lock(); defer { lock.unlock() }
+        guard MacTrust.sends(data.first, proven: provenOn.contains { $0 === c }) else { return }
+        c.send(content: data, completion: .contentProcessed { _ in })
     }
 
     /// A game controller's message (kind 55, GamepadLink) with input's priority: handed to the session's connection at
