@@ -138,6 +138,7 @@ MUTANTS = [
      "            case .picture(let changes): return \"The encoder can’t keep up: \\(changes)\"\n"),
     ("LR7 the age without its worst", "let worst = f.macAgeMaxMs.map { \", worst \\(number($0))\" } ?? \"\"", "let worst = \"\""),
     ("LR8 an age of 0 when the Mac says none", "            if let ms = f.macAgeMs {\n", "            if let ms = Optional(f.macAgeMs ?? 0) {\n"),
+    ("DV1 before 2026-12-26: iOS said on an iPad", "(f.deviceKind == \"iPad\" ? \"iPadOS\" : \"iOS\") + \" \\(s)\"", "\"iOS \\(s)\""),
     # Between arriving and the screen (docs/frame-pace-plan.md)
     ("FP1 the reason never said", "            let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }\n", "            let why: String? = nil\n"),
     ("FP2 the screen's rate never said", "        if let hz = f.screenRate {\n", "        if let hz = f.screenRate, hz < 0 {\n"),

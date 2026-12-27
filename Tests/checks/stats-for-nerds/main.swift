@@ -483,6 +483,7 @@ check(olderMac == ["Studio", "Sill 0.7.0", "The Desktop", S.Copy.olderMac], "an 
 let olderText = olderSections.flatMap { $0.rows.map(\.text) }.joined(separator: "\n")
 check(!olderText.lowercased().contains("unknown") && !olderText.contains("Encoder") && !olderText.contains("captured"),
       "an older Mac: no row it cannot fill")
+check(rows("This iPad", olderSections) == ["iPad (iPad16,6) · iPadOS 27.1"], "an iPad's system is iPadOS: \(rows("This iPad", olderSections))")
 check(olderSections.map(\.title) == ["Picture", "Network", "Mac", "This iPad"], "an older Mac on an iPad: \(olderSections.map(\.title))")
 check(!rows("Picture", olderSections).contains { $0.contains("shown") || $0.contains("dropped") || $0.contains("target") || $0.contains("age") },
       "what is not known is left out of a row, never 0: \(rows("Picture", olderSections))")
