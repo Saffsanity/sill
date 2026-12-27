@@ -28,6 +28,7 @@ def failures(read):
     rule("no Mac says yet what it does for a key: the draft that joins the two changes this", "static let macDoes: Set<String> = []" in store)
     rule("nothing here is sent: the layouts are the device's own", all(w not in store for w in ("client", "Wire", "send(")))
     rule("a tap on a key ends the hint for good, by a finger or VoiceOver", "chosen = id\n        tapped = true" in editor and editor.count("choose(entry.id)") == 2)
+    rule("iOS's own blur at a scroll view's edges stays off the keys", ".modifier(SystemEdgeEffect(hidden: .all))" in editor)
     rule("the hint runs with the editor alone, and VoiceOver hears it", ".task(id: tapped) { await showHint() }" in editor and "Announcement(KeyRowCopy.hint)" in editor)
     rule("Reset does not bring the hint back", editor.count(" tapped = true") == 1 and "tappedKey" not in store)
     ids = {f: re.findall(r"(\w{24}) /\* " + f + r"\.swift(?: in Sources)? \*/ = ", project) for f in FILES}
@@ -40,5 +41,5 @@ if __name__ == "__main__":
     root = sys.argv[1]
     bad = failures(lambda p: open(os.path.join(root, p)).read())
     for b in bad: print("FAIL (source):", b)
-    print(f"key-row-layout: the source's 18 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
+    print(f"key-row-layout: the source's 19 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
     sys.exit(1 if bad else 0)

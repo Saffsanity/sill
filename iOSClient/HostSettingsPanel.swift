@@ -3598,7 +3598,7 @@ struct ScrollEdgeFade: ViewModifier {
 /// simulator, the scroll view lay along the simulator's own top and bottom edges, and the effect took its whole
 /// height for the top's (docs/steps/2026-11-18-settings-pane.md). DEBUG `-SillSettingsSystemEdge 1` leaves it on,
 /// as before, for photos of what it does. Before iOS 26 there is no such effect.
-private struct SystemEdgeEffect: ViewModifier {
+struct SystemEdgeEffect: ViewModifier {
     let hidden: SettingsPane.Edges
     private static var keptForPhotos: Bool {
         #if DEBUG

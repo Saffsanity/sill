@@ -216,6 +216,8 @@ struct KeyRowEditor: View {
                 .frame(width: width)
                 .padding(.bottom, bottomInset + 24)
         }
+        // The pane's own fade alone, as everywhere in Settings: iOS's blurred the whole row on an iPad on its side.
+        .modifier(SystemEdgeEffect(hidden: .all))
         .modifier(ScrollEdgeFade())
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
