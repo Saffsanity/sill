@@ -15,6 +15,13 @@ SOURCES = [F, LAYOUT] + [os.path.join(WT, p) for p in [
     "iOSClient/FullScreenPolicy.swift", "iOSClient/PointerPresence.swift", "iOSClient/AppIconChoice.swift",
     "Sources/StreamProtocol/VirtualDesktopWords.swift"]]
 MUTANTS = [
+    # The card's shadow off the buttons it points at.
+    ("shadow: on the buttons under the card", "return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius", "return false"),
+    ("shadow: gone from every card over its targets", "return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius", "return true"),
+    ("shadow: its blur not counted", "return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius", "return t.minY - cutoutOutset < card.maxY + shadowDrop"),
+    ("shadow: the lit part's edge not counted", "return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius", "return t.minY < card.maxY + shadowDrop + shadowRadius"),
+    ("shadow: gone from a card under its targets", "!t.isEmpty, t.minY >= card.maxY else { return false }", "!t.isEmpty else { return false }"),
+    ("shadow: gone from the picture's card", "guard !isStream, let t = targets, !t.isNull, !t.isEmpty, t.minY >= card.maxY", "guard let t = targets, !t.isNull, !t.isEmpty, t.minY >= card.maxY"),
     # When it shows by itself.
     ("the beat dropped", "if m.now < opens + beat { return .wait(until: opens + beat) }", "if false { return .wait(until: opens + beat) }"),
     ("activity since the picture ignored", "if let activity = m.lastActivityAt, activity >= opens { return .pass(.used) }", "if let activity = m.lastActivityAt, activity >= opens, false { return .pass(.used) }"),
@@ -33,6 +40,10 @@ MUTANTS = [
      "let all: [TourTopic] = layout == .landscape ? [.touch, .bar, .settings, .laptop] : [.touch, .bar, .settings, .laptop]"),
     ("What's New a basic", "return voiceOver ? all.filter { $0 != .touch } : all", "return (voiceOver ? all.filter { $0 != .touch } : all) + [.whatsNew]"),
     ("Next not saving", "memory.seen.insert(t)", "_ = t"),
+    ("two windows: the other's steps lost, as before", "TourMemory(seen: seen.union(stored.seen), skipped", "TourMemory(seen: seen, skipped"),
+    ("two windows: this one's steps lost", "TourMemory(seen: seen.union(stored.seen), skipped", "TourMemory(seen: stored.seen, skipped"),
+    ("two windows: the other's Skip lost", "skipped: skipped || stored.skipped)", "skipped: skipped)"),
+    ("two windows: this one's Skip lost", "skipped: skipped || stored.skipped)", "skipped: stored.skipped)"),
     ("Skip not saving", "memory.skipped = true", "memory.skipped = m.skipped"),
     ("Skip in Take the Tour turns the tour off", "if run.replay { return m }", "if false { return m }"),
     # What's New owed apart from the basics.
@@ -186,6 +197,8 @@ MUTANTS = [
      'if true { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" still clicks'),
     ("Native Touch's card never shown", "case .touch where features.nativeTouch:", "case .touch where false:"),
     ("Native Touch acts unless said", "    var nativeTouch = false\n", "    var nativeTouch = true\n"),
+    ("Native Touch's card not marked", "hint: touch.hint, badge: TouchMode.native.badge)", "hint: touch.hint)"),
+    ("the badge not said to VoiceOver", 'copy.badge.map { "\\(copy.title), \\($0)" } ?? copy.title', "copy.title"),
     ("Native Touch's pinch said to zoom", 'plain(" goes to the app and doesn’t zoom the picture.")', 'plain(" to zoom in, up to 5×.")'),
     ("Native Touch's card with direct touch's rows", "return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: rows,", "return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: touch.rows,"),
     ("Native Touch's card with the trackpad's title", "return TourCopy(title: nativeCardTitle,", "return TourCopy(title: trackpadCardTitle,"),

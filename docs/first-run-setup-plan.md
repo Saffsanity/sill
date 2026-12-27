@@ -8,7 +8,7 @@ is a pretty good start"), for 0.8. It asks for the app's own preferences; it pai
 ## Decided (Noah, 2026-12-26)
 
 - New people start in Direct Touch ("Direct touch should be selected by default"), with a Recommended badge and his sentence;
-  Native Touch has an Experimental badge.
+  Native Touch has an Experimental badge. Recommended is green, Experimental amber, in one form, as beside Touch Mode in Settings (2026-12-27).
 - The Desktop page is the fifth of eight: "Which desktop for this iPhone?", "A Virtual Desktop" first and selected ("should be the default
   option and on the top selected"), then "Just Your Mac’s Screens". The Virtual Desktop then "should show first": Sill does that today with a
   device's own Start on the Virtual Desktop, which is off by default, so Continue turns it on for this device; nobody else's changes.
@@ -123,10 +123,9 @@ of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, s
 
 ## What it meets
 
-- #719 (the style round a Dynamic Island): the camera's page must then ask `CameraCorner.offers`; `DuoEnvironment.offersAroundCamera` is the
-  one line (`CameraCorner.offers(duo: hinge != .unknown, island: island)`), and `Tests/checks/setup` fails until the two ask the same.
-  With the iPhone on its side SetupScreen's `CameraCornerLayer` also wants `safe:`, the safe area on the island's side. Its start (Mac
-  Battery) is taken from `CameraCorner.defaultStyle`.
+- #719 (the style round a Dynamic Island): joined here (branch `first-run-island`). The camera's page asks `CameraCorner.offers`, as Settings
+  does; an iPhone with an island is drawn upright and on its side as the Duo is (`SetupCamera.island`, with an iPhone 17's island), its
+  own island has the picked style too, and the page starts on the Mac Battery (`CameraCorner.defaultStyle`).
 - #720 (Direct Touch for whoever never chose): nothing to change; the page starts on what `TouchMode.stored` says.
 - The languages (#701, #709, #711): SetupCopy's sentences need their entries. The Settings drafts (#680, #681): the words "Set Up Sill
   Again" belong in the search's words for the tour's row.

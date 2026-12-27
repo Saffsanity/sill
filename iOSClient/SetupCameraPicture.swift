@@ -59,6 +59,8 @@ struct SetupCameraPicture: View {
                 .frame(width: shown.size.width * shown.scale, height: shown.size.height * shown.scale, alignment: .topLeading)
                 .offset(x: shown.at.x, y: shown.at.y)
         }
+        // An iPhone upright goes down behind the one in front, to its foot.
+        .clipShape(Drawn(path: Path(CGRect(x: 0, y: 0, width: SetupCamera.grid.width, height: shown.foot ?? SetupCamera.grid.height))))
     }
 
     /// Paths of the device's own points where it stands on the picture.
