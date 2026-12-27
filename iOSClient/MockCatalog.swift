@@ -856,11 +856,15 @@ enum MockCatalog {
         case .default, .legacy, .pending, .timeout, .wired, .noroute:
             break
         }
-        // `-SillSound on|muted`: the Mac sends its sound (Send Audio on), and this device plays it or has it
-        // muted (Mute off or on; the mock plays nothing). Never saved.
+        // `-SillSound on|muted|off|failed`: the Mac sends its sound (Send Audio on), and this device plays it or has it
+        // muted (Mute off or on; the mock plays nothing); Send Audio off; on, and macOS never answered. Never saved.
         switch UserDefaults.standard.string(forKey: "SillSound") {
         case "on"?: state.settings.sendAudio = true; client.soundMuted = false
         case "muted"?: state.settings.sendAudio = true; client.soundMuted = true
+        case "off"?: state.settings.sendAudio = false; client.soundMuted = false
+        case "failed"?:
+            state.settings.sendAudio = true; client.soundMuted = false
+            state.audioNote = "Couldn’t get the sound: macOS didn’t answer. It’s off until a device connects again."
         default: break
         }
         // `-SillLinkLine behind`: the Mac reports the link behind on this connection, whatever the

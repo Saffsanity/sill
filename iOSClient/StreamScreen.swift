@@ -617,6 +617,14 @@ struct StreamScreen: View {
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity.lettingGo)
                 }
+                // Send Audio turned off for every device, not from here (SoundKey.tellsOff): said over the picture for a moment, below
+                // the link's line, the recording's light and the chips' corner; the Unlock button has this place at a locked Mac.
+                if client.soundOffNotice, linkLineAllowed, !unlockOffered, let panel = tourTargets[.stream] {
+                    SoundOffLine(top: streamLine == nil ? 52 : streamLineLines > 2 ? 96 : 76)
+                        .frame(width: panel.width, height: panel.height)
+                        .position(x: panel.midX, y: panel.midY)
+                        .transition(.opacity.lettingGo)
+                }
                 // The Mac's encoder can't hold the rate in HDR (HDRNotice): what is wrong and three ways out, on the
                 // trackpad where one shows, so the picture stays clear, else in the picture's corner; not while something is
                 // open over the stream.
@@ -1292,6 +1300,22 @@ struct StreamScreen: View {
                 defaults.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
                 client.shareCamera(on)
                 client.cameraLook = CameraLook(offering: on, capturing: on)
+            }
+        }
+        // `-SillSoundOffAt <s>`: the mock Mac turns Send Audio off then, as another device or the Mac's menu would (SoundKey.tellsOff:
+        // the line over the picture); `-SillSoundTapAt <s>[,<s>…]`: the key row's Sound tapped then.
+        let soundOffAt = defaults.double(forKey: "SillSoundOffAt")
+        if !live, soundOffAt > 0 {
+            after(soundOffAt) {
+                guard var state = client.settings.host else { return }
+                state.settings.sendAudio = false
+                client.receiveSettings(state)
+            }
+        }
+        for time in live ? [] : (defaults.string(forKey: "SillSoundTapAt") ?? "").split(separator: ",").compactMap({ Double($0) }) {
+            after(time) {
+                print("harness: Sound tapped at " + Self.points(CGFloat(time)) + " s")
+                ShareKeys(client, openSettingsAt: { openSettings(at: $0) }).tap(.sound)
             }
         }
         // `-SillActiveAt '<s> <desktop|none|window ID>[; …]'`: what the mock streams changes at those seconds, as the Mac's
@@ -2915,6 +2939,36 @@ struct LinkLineView: View {
         .frame(maxWidth: .infinity, alignment: .top)
         .allowsHitTesting(false)
         .animation(.easeOut(duration: 0.2), value: text)
+    }
+}
+
+/// "Sound is off for every device" over the picture (SoundKey), its symbol before it, `top` from the picture's top and in its
+/// middle; on the Duo half folded like a book, on the leading page, as the link's line. It takes no touch.
+private struct SoundOffLine: View {
+    let top: CGFloat
+    @Environment(\.duoEnvironment) private var duoEnvironment
+
+    var body: some View {
+        GeometryReader { geo in
+            let page = DuoPosture.leadingPage(DuoPosture.read(geo, duoEnvironment).info(in: geo.size))
+            HStack(spacing: 10) {
+                Image(systemName: SoundKey.symbol(.off)).font(.system(size: 16, weight: .medium)).accessibilityHidden(true)
+                Text(SoundKey.Copy.offForAll).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(Palette.text)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Capsule(style: .continuous).fill(Palette.bar))
+            .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
+            .accessibilityElement(children: .combine)
+            .padding(.horizontal, 16)
+            .padding(.top, top)
+            .frame(width: page ?? geo.size.width)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .allowsHitTesting(false)
     }
 }
 

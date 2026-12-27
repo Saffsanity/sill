@@ -139,6 +139,8 @@ struct HostSettingsPanel: View {
     /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
     /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    /// Sound Key (SoundKey.switchKey): whether the key row has Sound, on unless turned off, never sent.
+    @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn
     /// This device's Function Keys (#297; PhoneKeyRow.functionKeysKey) and Standard Function Keys under it
     /// (FunctionKey.standardKey): both off unless turned on, read by the key row, never sent.
     @AppStorage(PhoneKeyRow.functionKeysKey) private var functionKeys = PhoneKeyRow.functionKeysDefault
@@ -1133,8 +1135,7 @@ struct HostSettingsPanel: View {
                 .accessibilityHint(send == nil ? "Update Sill on \(mac) to use this." : "")
                 .rowFrame()
                 // Mute, right under Send Audio (Noah, 2026-10-27): this device's own (`soundMuted`,
-                // off by default, remembered, never sent), the only control of the Mac's sound on the
-                // device since the bars' Sound button went. For every Mac with sound, Send Audio on
+                // off by default, remembered, never sent), which the key row's Sound turns too (SoundKey). For every Mac with sound, Send Audio on
                 // or off, so a device can keep itself silent before any device turns the sound on,
                 // and the row never comes and goes with the switch above it; none for a Mac without
                 // sound, whose Send Audio row says to update it.
@@ -2343,7 +2344,7 @@ struct HostSettingsPanel: View {
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
-    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
+    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on, and Sound Key (SoundKey), on unless turned off; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
     /// (ModifierLock.Copy); on every device, Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless turned
     /// on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
@@ -2368,6 +2369,14 @@ struct HostSettingsPanel: View {
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
         functionKeyRows
+        // Sound Key (SoundKey), on every device and for every Mac: one without sound has no key, whatever this says.
+        Rows {
+            Toggle(isOn: $soundKey) {
+                Text(SoundKey.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: SoundKey.Copy.footnote(device: device))
         // Keyboard When Apps Opens (AppsKeyboard), on every device.
         Rows {
             Toggle(isOn: $appsKeyboard) {
@@ -2654,7 +2663,7 @@ struct HostSettingsPanel: View {
     /// the same; either way, that this device is muted while it is; for a Mac without sound (nil), what
     /// to update (no Mute row then). Each starts with "Beta.".
     static func sendAudioFooter(_ send: Bool?, muted: Bool, mac: String, device: String) -> String {
-        let mute = " Mute silences it on this \(device) alone; \(mac) keeps sending and playing it."
+        let mute = " Mute silences just this \(device). Everything else keeps playing."
             + (muted ? " This \(device) is muted." : "")
         switch send {
         case true?:

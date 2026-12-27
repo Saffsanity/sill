@@ -24,6 +24,11 @@ import CoreGraphics
 /// device's Share Camera is off it is greyed out and takes no tap (`live`; Noah: "Instead of the flip toggle disappearing when
 /// camera is deactivated, just grey it out"), so no tap on a cap ever changes which caps the row has.
 ///
+/// Sound (SoundKey; Noah, 2026-12-27) between Mic and Camera, for every Mac with sound, unless Sound Key is off in Settings. It is
+/// there for nearly everyone, so with it a phone's caps stand closer than 8 pt, `leastGap` at the least, where one more then fits
+/// (`gap`), and the halves' go down to 38 pt to keep the arrows in view (`narrowest`). Without it every row is as it was. A row that
+/// holds all of its caps does not slide (`still`).
+///
 /// The halves' key row (an iPad's, the iPhone Duo's inner display upright, the laptop pose's row over the keyboard) has the
 /// arrows already; Function Keys adds F1 to F12 there as a second page of the same row, which snaps the same way (`Pages`),
 /// with Keyboard at the end of both (`FunctionLine`). Mic, Camera and Flip are right after shift there too, before the arrows
@@ -90,12 +95,14 @@ enum PhoneKeyRow {
     /// One cap of the row, the same one wherever it stands: as Mic or Camera comes or goes with the Mac's switch, every other cap is still itself.
     enum Cap: Hashable { case named(Int), toggle(Toggle), arrow(Int), keyboard, spotlight, function(Int) }
 
-    /// This device's share switches as caps of the row, Share Microphone and Share Camera, and which camera it shares.
-    enum Toggle: Hashable, CaseIterable { case microphone, camera, flip }
+    /// This device's switches as caps of the row: Share Microphone, the Mac's sound here (SoundKey), Share Camera, and which
+    /// camera it shares.
+    enum Toggle: Hashable, CaseIterable { case microphone, sound, camera, flip }
 
-    /// The toggles in the row, in their order: Mic and Camera each while this Mac takes it from this device; Flip beside Camera.
-    static func toggles(microphone: Bool, camera: Bool) -> [Toggle] {
-        (microphone ? [.microphone] : []) + (camera ? [.camera, .flip] : [])
+    /// The toggles in the row, in their order: Mic and Camera each while this Mac takes it from this device; Sound while the Mac
+    /// has sound and Sound Key is on; Flip beside Camera.
+    static func toggles(microphone: Bool, sound: Bool = false, camera: Bool) -> [Toggle] {
+        (microphone ? [.microphone] : []) + (sound ? [.sound] : []) + (camera ? [.camera, .flip] : [])
     }
 
     /// Whether a tap on `toggle` does something now: Flip only while this device shares its camera (`sharing`: Share Camera is on
@@ -127,6 +134,17 @@ enum PhoneKeyRow {
     /// A cap of the row that slides is never narrower than this, a touch target's least, but where the six that name a key
     /// would not fit so (Display Zoom's 320 pt: 42 pt each, as with both switches off).
     static let minCapWidth: CGFloat = 44
+
+    /// How far apart the caps of a phone's row that slides stand: `gap`, or with Sound in it closer, `leastGap` at the least,
+    /// where one more cap is then in view, `minCapWidth` wide. On the iPhone Duo's cover Mic, Sound and Camera are then all in
+    /// view (44 pt each, 5.25 apart), and an iPhone 375 pt wide has Sound without a slide.
+    static func gap(rowWidth: CGFloat, gap: CGFloat, groups: [Group]) -> CGFloat {
+        guard groups.contains(where: { if case .toggles(let toggles) = $0 { return toggles.contains(.sound) } else { return false } }) else { return gap }
+        func fits(_ gap: CGFloat) -> Int { Int(((rowWidth + gap + 0.01) / (minCapWidth + gap)).rounded(.down)) }
+        let count = groups.reduce(0) { $0 + $1.caps }, most = min(count, fits(min(gap, leastGap)))
+        guard most > min(count, fits(gap)), most > 1 else { return gap }
+        return max(min(gap, leastGap), min(gap, (rowWidth - CGFloat(most) * minCapWidth) / CGFloat(most - 1)))
+    }
 
     /// The row that slides: `groups`' caps, `gap` apart, in a row `rowWidth` wide.
     struct Strip: Equatable {
@@ -184,6 +202,9 @@ enum PhoneKeyRow {
         var rests: [CGFloat] { stops.map { CGFloat($0) * (capWidth + gap) } }
         /// The caps and the gaps between them, end to end.
         var content: CGFloat { CGFloat(count) * capWidth + CGFloat(max(0, count - 1)) * gap }
+        /// Every cap in view at rest: nothing to slide, so the row is drawn as one that does not. A key in a line that slides goes
+        /// down only once the line has let the touch be a press.
+        var still: Bool { whole == count }
         /// How far the row slides from its start (0): to its end, the last cap's trailing edge at the row's.
         var maxScroll: CGFloat { max(0, content - rowWidth) }
 
@@ -212,9 +233,9 @@ enum PhoneKeyRow {
 
     /// The halves' row with a toggle in it: `strip`, which slides, and Keyboard after it, which does not, all as wide. A gap apart
     /// while each is `minCapWidth` wide, else closer, `leastGap` at the least. In view at rest: every cap but F1 to F12 where each
-    /// is `narrow` wide or wider so; else those to the last arrow, Spotlight one slide on; else twelve (an iPad window's narrowest).
-    /// On the Duo's inner display: esc to shift, Mic, Camera, Flip, the four arrows and Keyboard, 41.1 pt each, 5 apart. Twelve at
-    /// 44 pt would leave → alone out of sight.
+    /// is `narrow` wide or wider so; else those to the last arrow, down to `narrowest`, Spotlight one slide on; else twelve (an iPad window's narrowest).
+    /// On the Duo's inner display: esc to shift, Mic, Sound, Camera, Flip, the four arrows and Keyboard, 38.1 pt each, 5 apart (41.1
+    /// without Sound). Twelve at 44 pt would leave three of the arrows out of sight.
     struct Pinned: Equatable {
         let strip: Strip
 
@@ -222,8 +243,9 @@ enum PhoneKeyRow {
             let count = groups.reduce(0) { $0 + $1.caps }
             let own = count - (groups.last == .functions ? PhoneKeyRow.functions : 0)
             let arrows = own - (groups.contains(.spotlight) ? 1 : 0)
-            func holds(_ caps: Int) -> Bool { rowWidth >= CGFloat(caps + 1) * PhoneKeyRow.narrow + CGFloat(caps) * PhoneKeyRow.leastGap }
-            let whole = min(count, max(PhoneKeyRow.functions, [own, arrows].first(where: holds) ?? 0)), gaps = CGFloat(whole)
+            func holds(_ caps: Int, _ least: CGFloat) -> Bool { rowWidth >= CGFloat(caps + 1) * least + CGFloat(caps) * PhoneKeyRow.leastGap }
+            let most = holds(own, PhoneKeyRow.narrow) ? own : holds(arrows, PhoneKeyRow.narrowest) ? arrows : 0
+            let whole = min(count, max(PhoneKeyRow.functions, most)), gaps = CGFloat(whole)
             let room = (rowWidth - (gaps + 1) * PhoneKeyRow.minCapWidth) / gaps
             let close = min(gap, max(room, PhoneKeyRow.leastGap))
             let cap = max(0, (rowWidth - gaps * close) / (gaps + 1))
@@ -236,9 +258,11 @@ enum PhoneKeyRow {
         var dotsShift: CGFloat { (strip.capWidth + strip.gap) / 2 }
     }
 
-    /// The closest two caps of the halves' row stand, and the narrowest a cap gets there so that one more is in view (`Pinned`).
+    /// The closest two caps stand, and the narrowest a cap of the halves' row gets so that Spotlight is in view too, and so that the
+    /// last arrow is (`Pinned`).
     static let leastGap: CGFloat = 5
     static let narrow: CGFloat = 40
+    static let narrowest: CGFloat = 38
 
     /// The halves' row with Function Keys on: its own caps, as they are without, then F1 to F12, each a page as wide as the
     /// row, `gap` apart, so both rest whole.
@@ -268,8 +292,8 @@ enum PhoneKeyRow {
         }
     }
 
-    /// The least air at each side of a word on a cap (Mic, Camera, Flip), and how small the word gets to keep it: Camera is
-    /// 38.3 pt wide, and a cap of the halves' row down to 39.4 (an iPad's half window), where it touched both edges.
+    /// The least air at each side of a word on a cap (Mic, Sound, Camera, Flip), and how small the word gets to keep it: Camera is
+    /// 38.3 pt wide, and a cap of the halves' row down to 38.
     static let wordAir: CGFloat = 3
     static let wordShrink: CGFloat = 0.8
 
@@ -316,6 +340,7 @@ enum PhoneKeyRow {
         static func word(_ toggle: Toggle) -> String {
             switch toggle {
             case .microphone: return "Mic"
+            case .sound: return "Sound"     // "Muted" while it is: SoundKey.Copy.word
             case .camera: return "Camera"
             case .flip: return "Flip"
             }
@@ -327,8 +352,9 @@ enum PhoneKeyRow {
             switch group {
             case .modifiers: return "Show the modifier keys"
             case .toggles(let toggles):
-                return toggles == [.microphone] ? "Show the microphone key"
-                    : toggles.contains(.microphone) ? "Show the microphone and camera keys" : "Show the camera keys"
+                let names = [(Toggle.microphone, "microphone"), (.sound, "sound"), (.camera, "camera")].filter { toggles.contains($0.0) }.map(\.1)
+                let list = names.count < 3 ? names.joined(separator: " and ") : "\(names[0]), \(names[1]) and \(names[2])"
+                return "Show the \(list) key" + (toggles.count > 1 ? "s" : "")
             case .arrows: return "Show the arrow keys"
             case .tools: return "Show the keyboard key"
             case .spotlight: return "Show the Spotlight key"

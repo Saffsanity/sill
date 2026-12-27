@@ -481,15 +481,18 @@ final class StreamClient: ObservableObject {
     var lastViewport: Viewport?
 
     // The Mac's sound (kind 43; docs/audio-plan.md §7.5, StreamClient+Audio.swift, AudioOutput).
-    /// This device's mute, the Settings panel's Mute switch (right under Send Audio; off by default): local, remembered
+    /// This device's mute, the Settings panel's Mute switch (right under Send Audio; off by default) and the key row's Sound (SoundKey): local, remembered
     /// (`Sill.soundMuted`; the switch saves it through `setSoundMuted`), told to the Mac only as the
     /// sound not taken now (`updateTakes`), so it is not sent. Main thread.
     @Published var soundMuted = UserDefaults.standard.bool(forKey: StreamClient.soundMutedKey) {
         didSet { if soundMuted != oldValue { sound.setMuted(soundMuted); updateTakes() } }
     }
-    /// Whether the Mac had sound (`macHasSound`) when a move handed the session over: the panel's Mute
-    /// switch stays until the new connection's first kind 16 says (the same Mac). Nil outside a move. Main.
+    /// Send Audio as it was (`sendsSound`) when a move handed the session over: the panel's Mute switch and the key row's
+    /// Sound stay as they are until the new connection's first kind 16 says (the same Mac). Nil outside a move. Main.
     var soundAcrossMove: Bool?
+    /// The line that the sound is off for every device shows (SoundKey.tellsOff), and what takes it away. Main thread.
+    @Published var soundOffNotice = false
+    var soundOffExpiry: DispatchWorkItem?
     /// The sound's output: its queue, the playout, the decoder and the engine. The panel's refresh is
     /// this device's screen's, as the viewport reads it (`screenMaximumFPS`: the scene's screen, not
     /// `UIScreen.main`), once, as the client is made on the main thread.
@@ -3745,7 +3748,7 @@ final class StreamClient: ObservableObject {
         sessionCameIn(ethernet)
         setRoute(from: c.currentPath, fresh: true)   // the new connection's, which carries the session now
         status = "Connected to \(hostName)"
-        soundAcrossMove = macHasSound
+        soundAcrossMove = sendsSound
         settings.reset()
         hdrNotice = HDRNotice()
         settingsProblem = nil
@@ -4903,6 +4906,7 @@ final class StreamClient: ObservableObject {
         settings.reset()
         hdrNotice = HDRNotice()
         soundAcrossMove = nil
+        soundOffNotice = false
         settingsProblem = nil
         sessionClock.ended()
         settingsExpiry?.cancel()
@@ -6357,6 +6361,7 @@ extension StreamClient {
         // As it came, for when this device learns, or forgets, which Mac this is; then as this Mac may be believed.
         settingsAsSent = sent
         let state = MacTrust.heard(sent, proven: !macUnproven)
+        soundSettingsCame(state)     // before the ledger, which then has only the new word
         let refused = settings.receive(state)
         if let fps = state.stream?.fps { sound.setStreamFPS(fps); displayView.streamRate = fps }
         microphoneStateChanged(state.microphone)
