@@ -279,7 +279,7 @@ on such a screen and animates nothing, and that row counts the picture's link al
 | 20 a second and fewer, after a second of it; no picture for 0.5 s | nothing: iOS decides |
 
 - **Never a step below what arrives.** 25 on 30 would hold every fifth picture twice as long (33 and 67 ms); on 120 it is 33 to 42 ms.
-- **Up at once**: four frames in little more than half their step's time, nine a seventh too soon (from 60 to 80), or more all along than the step has.
+- **Up at once**: when the last eight times between frames are together a seventh too short. After a film of 24 or 30 that is the second picture of 80 a second, after one of 60 the fifth.
 - **No flapping.** Down needs a whole second in which the lower step would have done throughout, so it never goes down within a second of going up. After a
   clump that was no motion, up for pictures alone takes nine frames within 0.3 s until the picture stood still for a second. A touch is never made to wait.
 

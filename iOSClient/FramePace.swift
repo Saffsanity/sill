@@ -79,7 +79,7 @@ enum FramePace {
     /// refresh to 10Hz when the phone is showing 1-10fps right? Save battery".
     ///
     /// **Up at once.** Any touch, key or move of the pointer: the full rate, whatever the picture's, until `handLinger` after the last.
-    /// Frames that come faster than the step the screen is at: the stream's rate (`ask`), from the frame that shows it.
+    /// Frames that come faster than the step the screen is at: the stream's rate (`ask`), from the frame that shows it (`risen`).
     ///
     /// **Down after a whole second** (`hold`) in which a lower step would have done throughout. A film: the step that is its rate, 24,
     /// 30, 40, 48, 60 or 80 where the screen has it (`steady`). A rate that is no step (25, 50) or that wanders stays at the
@@ -145,7 +145,7 @@ enum FramePace {
             if let last = times.last, t - last >= 1 { clumps = false }
             times.append(t)
             times.removeAll { $0 < t - Self.window }
-            guard step != most, risen(at: t) else { return false }
+            guard step != most, risen() else { return false }
             step = most
             other = nil
             return true
@@ -154,15 +154,13 @@ enum FramePace {
         /// The time the last `n` frames took.
         private func span(_ n: Int) -> Double { times.count >= n ? times[times.count - 1] - times[times.count - n] : .infinity }
 
-        private func risen(at t: Double) -> Bool {
+        private func risen() -> Bool {
             guard let step else {
                 return clumps ? span(Self.surely) <= Self.surelyTime : span(FramePace.burst) <= FramePace.burstTime
             }
-            let one = 1 / Double(step)
-            // Three frames in little more than half their time, eight a seventh too soon, or more of them all along (25 on 24).
-            if span(4) < 3 * one * 0.6 || span(9) < 8 * one * 0.85 { return true }
-            let long = t - times[0]
-            return long >= 1.5 && Double(times.count - 1) / long > Double(step) * 1.02
+            // The last eight times between frames together a seventh too short: at the second of 80 a second after a film of 24 or 30, at the
+            // fifth after one of 60. (25 after 24 is found by `steady`.)
+            return span(9) < 8 / Double(step) * 0.85
         }
 
         /// A refresh at `now`; whether what is asked changed.

@@ -139,11 +139,19 @@ for rate in 21...120 {
 // A film that loses a frame now and then stays at its step.
 let lossy = film(30, on: 120, to: 60, late: 0.004).enumerated().filter { $0.offset % 41 != 40 }.map(\.element)
 check(hz(play(lossy, stream: 120, until: 60)) == [120, 30], "a frame lost now and then is no reason: \(play(lossy, stream: 120, until: 60).said)")
+// One in eighteen lost: too few for a film of 30 to be taken for one, and no reason to leave its step once there.
+let worse = film(30, on: 120, to: 60, late: 0.004).enumerated().filter { $0.offset < 150 || $0.offset % 18 != 17 }.map(\.element)
+check(hz(play(worse, stream: 120, until: 60)) == [120, 30], "nor one in eighteen, once it is there: \(play(worse, stream: 120, until: 60).said)")
+// As many pictures a second as a film has, but in clumps, or fast and slow in turn: no film.
+let clumped = (0..<40).flatMap { n in (0..<15).map { Double(n) * 0.5 + Double($0) / 80 } }
+check(hz(play(clumped, stream: 80, until: 20)) == [80], "thirty a second in two clumps: \(play(clumped, stream: 80, until: 20).said)")
+let swaying = (0..<7).flatMap { n in film(80, from: Double(n) * 3, to: Double(n) * 3 + 1.5) + film(40, from: Double(n) * 3 + 1.5, to: Double(n) * 3 + 3) }
+check(!hz(play(swaying, stream: 80, until: 21)).contains(60), "80 and 40 in turn are no film of 60: \(play(swaying, stream: 80, until: 21).said)")
 // Up at once: the first frames of something faster.
 for (from, stream) in [(30.0, 80), (24, 80), (60, 80), (30, 120), (60, 120), (24, 60)] {
     let p = play(film(from, to: 10) + film(Double(stream), from: 10, to: 12), stream: stream, until: 12)
     let up = p.changes.first { $0.t > 9.5 }
-    check(up?.ask == ask(stream) && (up?.t ?? 99) - 10 <= (from == 60 ? 8.5 : 4.5) / Double(stream), "from a film of \(from) to \(stream) a second within \(from == 60 ? 8 : 4) frames: \(p.said)")
+    check(up?.ask == ask(stream) && (up?.t ?? 99) - 10 <= (from == 60 ? 5.5 : from == 24 && stream == 60 ? 3.5 : 2.5) / Double(stream), "from a film of \(from) to \(stream) a second at its second frame, from 60 to 80 its fifth: \(p.said)")
 }
 check(play(film(24, to: 10) + film(25, from: 10, to: 20), stream: 120, until: 20).at(19.9) == full, "24 and then 25: not held at 24")
 // A touch: the full rate in that instant, whatever the picture's, and a second after the last.
