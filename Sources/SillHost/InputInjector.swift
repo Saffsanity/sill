@@ -111,6 +111,8 @@ final class InputInjector {
             Stats.shared.bump("in.locked")
             return
         }
+        // An open menu of Sill's own would take the key, its Quit Sill among them (DeviceKeys, rule 2).
+        if heldFromOwnMenu(event) { return }
         if !dryRun { remindAboutAccessibilityIfNeeded() }
         switch event {
         case .pointer(let action, let x, let y):
@@ -144,6 +146,23 @@ final class InputInjector {
         case .specialKey(let name, let modifiers):
             specialKey(name, modifiers: modifiers, from: device)
         }
+    }
+
+    /// Whether an open menu of Sill's own has the keyboard now (DeviceKeys, rule 2).
+    private func ownMenuTakesKeys() -> Bool {
+        DeviceKeys.menuTakes(mode: RunLoop.main.currentMode?.rawValue, locked: lockReading?().locked == true)
+    }
+    /// Said once a run: a device typed while Sill's own menu was open.
+    private var saidOwnMenu = false
+
+    /// A device's key or text that an open menu of Sill's own would take: not posted, counted, and said once. The up of a
+    /// key that is down on the Mac goes as ever, so none stays down.
+    private func heldFromOwnMenu(_ event: InputEvent) -> Bool {
+        guard DeviceKeys.holdsBack(event, menuTakes: ownMenuTakesKeys(), upOfSomethingDown: isUpOfSomethingDown(event)) else { return false }
+        if case .key(_, false, _) = event { return true }       // the up of a key held back: nothing to say
+        DeviceKeys.count()
+        if !saidOwnMenu { saidOwnMenu = true; print(DeviceKeys.Words.menu) }
+        return true
     }
 
     /// Where a device's position lands on the Mac: its fraction of `rect`, held to the rectangle's
@@ -978,7 +997,7 @@ final class InputInjector {
         let now = Self.clock()
         var heard: Double? = now
         if let held = repeating.held, let heardFrom { heard = heardFrom(held.device) }
-        switch repeating.step(at: now, heard: heard, landing: repeatLanding?() ?? .lands, holding: keys.heldFlags) {
+        switch repeating.step(at: now, heard: heard, landing: ownMenuTakesKeys() ? .nowhere : repeatLanding?() ?? .lands, holding: keys.heldFlags) {
         case .idle:
             repeatScheduled = nil
             repeatTask = nil
