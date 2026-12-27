@@ -124,6 +124,8 @@ for level in [S.none, .low, .medium, .high] {
           "\(level.title), Picture in Picture showing: the system's layer alone")
 }
 check(S.allCases.allSatisfy { l in [false, true].allSatisfy { o in [false, true].allSatisfy { a in
+    S.route(l, metal: true, pipOffered: o, pipActive: a, hdr: true) == .systemOnly } } }, "an HDR picture: the system's layer alone, whatever the level")
+check(S.allCases.allSatisfy { l in [false, true].allSatisfy { o in [false, true].allSatisfy { a in
     let r = S.route(l, metal: true, pipOffered: o, pipActive: a); return r.system || r.own } } }, "never neither")
 
 // A change of route keeps the picture on screen until the path that takes over has a frame (never black for the

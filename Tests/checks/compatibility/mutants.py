@@ -5,6 +5,12 @@ import os, shutil, subprocess, sys, tempfile
 WT = sys.argv[1]
 HERE = os.path.dirname(os.path.abspath(__file__))
 MUTANTS = [
+    # HDR (HDR.swift).
+    ("the hello's hdr not on the wire", "Compatibility.swift", "    public var hdr: Int?\n", "    public var hdr: Int? { get { nil } set {} }\n"),
+    ("hdr left out of isEmpty", "HostSettings.swift", " && hdr == nil\n", "\n"),
+    ("hdr left out of applied(to:)", "HostSettings.swift", "        if let v = hdr { r.hdr = v }\n", ""),
+    ("a device that never said it shows HDR", "HDR.swift", "{ (said ?? 0) >= generation }", "{ true }"),
+    ("an unknown curve read as PQ", "HDR.swift", "raw.flatMap(HDRChoice.init(rawValue:)) ?? .off", "raw.map { HDRChoice(rawValue: $0) ?? .pq } ?? .off"),
     # Stats for Nerds (kind 58, MacStats.swift).
     ("the hello's stats not on the wire", "Compatibility.swift", "    public var stats: Int?\n", "    public var stats: Int? { get { nil } set {} }\n"),
     ("the list's stats not on the wire", "Switcher.swift", "    public var stats: Int?\n", "    public var stats: Int? { get { nil } set {} }\n"),
@@ -143,7 +149,7 @@ MUTANTS = [
     ("a later camera state read as idle", "HostSettings.swift", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.off }", "self.state = state; self.holder = holder; self.app = app\n    }\n\n    /// The state as this build reads it: one of `states`, an unknown one as `off`.\n    public var knownState: String { Self.states.contains(state) ? state : Self.idle }"),
     ("a frame's capture time lost", "Camera.swift", "StreamMessage(kind: .camera, timestamp: captured,", "StreamMessage(kind: .camera, timestamp: 0,"),
     # Fill the Picture (issue #518): the settings' and the change's `fillPicture`.
-    ("fillPicture left out of isEmpty", "HostSettings.swift", "            && fillPicture == nil\n", ""),
+    ("fillPicture left out of isEmpty", "HostSettings.swift", "            && fillPicture == nil && hdr == nil\n", "            && hdr == nil\n"),
     ("fillPicture left out of applied(to:)", "HostSettings.swift", "        if let v = fillPicture { r.fillPicture = v }\n", ""),
     ("fillPicture laid over Virtual Display", "HostSettings.swift", "        if let v = fillPicture { r.fillPicture = v }\n", "        if let v = fillPicture { r.fillPicture = v; r.virtualDisplay = v }\n"),
     # A window in the Mac's own full screen (issues #422, #457): its field and the device's words.

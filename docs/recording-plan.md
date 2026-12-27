@@ -257,7 +257,7 @@ The rule:
 
 ### 7. The sound (`RecordedSound`)
 
-Only when the movie records sound (rule 1). Its own decoder (`AudioDecoder`, one per epoch) on `sill.recorder`. The
+Only when the movie records sound (rule 1). Its own decoder (`AudioDecoder`, the newest epoch's alone: `SoundDecoder`, #644) on `sill.recorder`. The
 playout, the engine, Mute, Picture in Picture and a call change nothing.
 
 - **Packets ignored:** those of an epoch without a format, and duplicate (epoch, seq) pairs.
