@@ -73,6 +73,9 @@ struct SavedMac: Codable, Hashable, Identifiable {
     /// ends the session. A new pairing's record has none, so a Mac whose key was made again pairs again. Optional, so a record
     /// from before it decodes; an older build drops it.
     var quantumPin: String?
+    /// This Mac answered what the first-time setup picked for it (SetupCarry): taken, or kept its own choice. It is asked once; a new
+    /// pairing with the same Mac keeps it (`SavedMacs.adding`). Optional, so a record from before it decodes.
+    var setupSettled: Bool?
 
     var id: String { macID }
     var fingerprintData: Data? { Base64URL.decode(fingerprint).flatMap { $0.count == 32 ? $0 : nil } }
@@ -200,11 +203,12 @@ enum SavedMacs {
     /// stays (`homeTLS`): a pairing from away after a removal must not let a plain row of that Mac
     /// be dialed again. So do the VPN addresses the old record had that the new one's list lacks
     /// (`remembering`, as a kind 18 lacking them would leave them: a pairing made while the Mac's VPN
-    /// is off), aged against the new pairing's time, and what kind of Mac it is, until its next kind 18 says it again.
-    /// `revoked` goes with the old record.
+    /// is off), aged against the new pairing's time, and what kind of Mac it is, until its next kind 18 says it again. That it
+    /// answered the first-time setup stays too. `revoked` goes with the old record.
     static func adding(_ mac: SavedMac, to list: [SavedMac]) -> [SavedMac] {
         var mac = mac
         if list.contains(where: { $0.macID == mac.macID && $0.homeTLS == true }) { mac.homeTLS = true }
+        if list.contains(where: { $0.macID == mac.macID && $0.setupSettled == true }) { mac.setupSettled = true }
         if let old = list.first(where: { $0.macID == mac.macID }) {
             mac.kind = mac.kind ?? old.kind
             let at = mac.pairedAt.timeIntervalSince1970

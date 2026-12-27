@@ -244,6 +244,8 @@ Scripts/desktop-check/live.py OUT       # the Desktop's stops and (phase 2b) the
 Scripts/desktop-check/bring.py OUT    # Bring Windows to the Desktop (kind 54) on one loopback test host with SILL_TEST_VD_APPS: a device whose hello says desktopPick brings said windows to the main display, a monitor's stop and the Virtual Desktop (filled, at its share, made to fit, by itself where refused or in full screen, a closed app's first window), its launch there a plain pick; a 0.7.x device's launch there Open Apps on the Virtual Desktop as before; then on a second host an app picked again while it opens, one of one size (SILL_TEST_VD_APPS' `:fixed`, after an open app's frame or a closed one's seconds), and one running without a window (`Safari:bare:1100x700@200,150:1`: one appears a second after it is asked for); nothing opened or moved (~1 min); Sill itself asked for: refused
 Scripts/desktop-check/fullscreen.py OUT # Full Screen from a device on the display it is shown (kind 15, Noah, 2026-12-24) on one loopback test host with SILL_TEST_VD_APPS: said windows in full screen and out where they are, moved first to a monitor's stop or the Virtual Desktop shown, refused and undone (no move, no full screen, one that never goes), home as the Virtual Desktop goes, the Desktop streaming throughout; nothing moved or made full screen (~35 s)
 Scripts/desktop-check/apps.py OUT     # Open Apps on the Virtual Desktop on three loopback test hosts with SILL_TEST_VD_APPS (launches on the Virtual Desktop opened there or moved over, picked as before where they cannot go, nothing picked, back where they were as it goes; the CLI word; the switch from a paired and an unpaired device), nothing opened or moved (~1.5 min)
+/usr/local/bin/python3 Scripts/desktop-check/setup.py OUT   # what a new person picked in the first-time setup (SetupCarry) on four loopback test hosts with SILL_TEST_UNCHOSEN: taken from a paired device where nobody chose, shown at once to it alone, an off recorded, a later answer not taken, nothing else along with it, a Mac from before untouched (~1 min; a python3 with TLS 1.3)
+SILL_TEST_UNCHOSEN=virtualDesktop SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 .build/release/SillHost --synthetic --pairing   # TEST ONLY: this host says (kind 16's `unchosen`) that nobody chose these settings, as Sill for Mac does of what it never saved
 Scripts/desktop-check/main_display.py OUT # the Virtual Desktop kept while a device shows it though macOS made it the main display (#576, #535) on four loopback test hosts with SILL_TEST_VD_STEPS=main, main-kept or main-follow and one monitor: #576's Mac and iPhone (made once, the main place given back once, no second time), #535's and a macOS that takes no hand-back, the monitor going and coming back under it (SILL_TEST_HEADLESS), and the main display only at a follow in place; no display made, moved or arranged (~1.5 min)
 Scripts/desktop-check/start.py OUT    # Start on the Virtual Desktop (Noah, 2026-12-22) on five loopback test hosts: a device whose hello says desktopStart 1 streams the Virtual Desktop first and nothing before it, waits out the spacing when back just after it went, is on the screen it chose within the 30 s, joins what another shows, starts there at the unlock, and on the main display with the Virtual Desktop off or refused (SILL_TEST_VD_STEPS=make-refused); nothing made (~1.5 min)
 /usr/local/bin/python3 Scripts/desktop-check/stays.py OUT   # the Virtual Desktop stays while a device that showed it is connected (Noah, 2026-12-24) on ten loopback test hosts: through a step away, a pick, a lock and its monitor's going; gone its wait after the last such device left (two devices, one back on another connection within the wait, one the Mac drops); a higher rate and a new size only as a device shows it anew; an app's window brought where the device looks; --virtual-desktop-only-while-shown the rule before, with which live.py, apps.py, main_display.py and rate.py run; needs a python3 with TLS 1.3; nothing made (~4 min)
@@ -1007,8 +1009,7 @@ drops a launch argument that starts with `[`, and StreamClient.init registers
 `-SillConnect`'s, `-SillWiredTest`'s and `-SillPairAddress`'s from the command
 line). The first-time setup (docs/first-run-setup-plan.md), in the mock and in
 the normal app: `-SillSetup <page>[:<choice>]` shows it at that page
-(`welcome`, `touch`, `keyboard`, `sound`, `desktop`, `icon`, `camera`, `find`; the
-desktop's page also while it is hidden) with that
+(`welcome`, `touch`, `keyboard`, `sound`, `desktop`, `icon`, `camera`, `find`) with that
 choice picked (`direct|native|trackpad`, `itself|ask`, `play|quiet`, `own|mac`, an icon's
 name as `-SillAppIcon` has it, a style's as `-SillCameraCorner` does), over what
 is stored; on the harness's screen nothing is stored and iOS is asked for
@@ -1020,7 +1021,8 @@ it, the colours standing too); `-SillSetupLook light|dark`; `-SillSetupCamera 1`
 the camera's page on a device that has none (it draws the closed Duo); `-SillSetupPress '<s> go; <s>
 skip; <s> back'` a stand-in's presses, each so many seconds after the one
 before; `-SillAppIconFailed 1` the refusal's line on the icon's page;
-`-SillSettingsScroll setup` Settings at its row. The console's "setup: …" lines
+`-SillSettingsScroll setup` Settings at its row; `-SillSetupKept 1`, on the mock's stream,
+the notice that the Mac kept its own desktops. The console's "setup: …" lines
 say the layout, the page and the picks, and what is or would be stored. Any
 other launch argument of Sill's keeps the setup away and unwritten, so no
 photo and no gate meets it. The first-run tour, in the mock, under `-SillLive 1` and in
