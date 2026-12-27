@@ -31,6 +31,11 @@ enum FoldInfo: Equatable {
         return nil
     }
 
+    /// Whether a sideways bar's colour goes on to the screen's ends, past the safe area at its sides: on every device
+    /// without a hinge (an iPhone on its side, whose ends are 62 pt past its buttons). Not on the iPhone Duo, whose
+    /// column beside the bar is the camera's and stays empty (docs/steps/2026-12-20-duo-cover-rows.md, part 2).
+    var barReachesEnds: Bool { self == .inferred }
+
     /// A fold down the middle of a screen held sideways: the book pose.
     var verticalBand: CGRect? {
         guard let band, band.height > band.width else { return nil }

@@ -73,6 +73,12 @@ struct TourMemory: Equatable {
         self.init(seen: Set(names.compactMap(TourTopic.init(rawValue:))), skipped: skipped)
     }
 
+    /// This memory and what is stored, which another window of Sill may have added to since this one read it: a step passed
+    /// or a Skip there stays. A memory only grows, but for a new version's one clearing (`TourPolicy.upgraded`), done before.
+    func joining(_ stored: TourMemory) -> TourMemory {
+        TourMemory(seen: seen.union(stored.seen), skipped: skipped || stored.skipped)
+    }
+
     /// What is saved: the topics seen, in the tour's order.
     var names: [String] { TourTopic.allCases.filter { seen.contains($0) }.map(\.rawValue) }
 }
@@ -596,6 +602,18 @@ enum TourPolicy {
         }
         let rect = CGRect(x: cardX, y: top, width: w, height: min(h, bottom - top))
         return TourPlacement(card: rect, tail: nil, coversTargets: rect.intersects(lit))
+    }
+
+    /// The card's shadow: how far it is blurred, and how far down it falls.
+    static let shadowRadius: CGFloat = 30
+    static let shadowDrop: CGFloat = 24
+
+    /// Whether a card at `card` would throw its shadow on what its step lights: it stands over its targets and the
+    /// shadow falls as far as their lit part. Such a card has no shadow (TourCard), or the buttons it points at would
+    /// look switched off. The picture's card lies in its lit part, and one under the bar throws it away from there.
+    static func shades(card: CGRect, targets: CGRect?, isStream: Bool) -> Bool {
+        guard !isStream, let t = targets, !t.isNull, !t.isEmpty, t.minY >= card.maxY else { return false }
+        return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius
     }
 
     // MARK: The words (§7)
