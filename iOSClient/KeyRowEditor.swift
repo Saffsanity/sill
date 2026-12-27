@@ -751,7 +751,7 @@ struct KeyRowEditor: View {
     }
 
     #if DEBUG
-    /// `-SillKeyRowEditor <preset>[,left][,menu][,setup|shortcut|open][,yours|windows|mac][,full][,front|inner]`: the editor as a photo wants it, nothing saved.
+    /// `-SillKeyRowEditor <preset>[,left][,menu][,setup|shortcut|open|place][,yours|windows|mac][,full][,front|inner]`: the editor as a photo wants it, nothing saved.
     private func harness() {
         let words = (UserDefaults.standard.string(forKey: "SillKeyRowEditor") ?? "").split(separator: ",").map(String.init)
         if words.contains("front") { picked = .phone }
@@ -765,6 +765,7 @@ struct KeyRowEditor: View {
             if let id = ["setup": "combo", "shortcut": "scut", "open": "open"].first(where: { words.contains($0.key) })?.value, let key = KeyRowKeys.byID[id] {
                 settingUp = SetUp(id: 0, key: key, own: nil)
             }
+            if words.contains("place"), let key = KeyRowKeys.byID["open"] { settingUp = SetUp(id: 0, key: key, own: .init(name: "", with: "~/Documents")) }
             if words.contains("yours") { group = .yours }
             if words.contains("windows") { group = .windows }
             if words.contains("mac") { group = .mac }

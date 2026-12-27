@@ -730,7 +730,9 @@ A person can also make the row their own (Settings › Bar and Keys › Key Row;
 every page, on the right or the left, and add new ones: shortcuts such as Undo and Show Desktop, symbols, a Key Combo, a Snippet.
 Every key is 45 by 45 points on every device. The iPhone Duo keeps a row for each of its two screens. Until something is changed the
 row is the one above, and Reset Key Row brings it back. A key goes to the Mac as the shortcut or the text it is, so any Mac with
-Sill takes it; the ones only Sill for Mac could do are not offered until it says that it does them.
+Sill takes it: a Mac that says it takes one by its character presses the key its own keyboard layout has it on (⌘Z is wherever Z
+is), and any other the key in the US place. Seventeen keys only Sill for Mac can do (a shortcut of the person's, the speakers, a window's
+half, Control Center and more: `KeyRowMac`, kind 67) are there while the Mac says it does them; in a row they keep their places meanwhile.
 
 The key row stays above the software keyboard too, whatever its height
 (`PhoneKeyboardLift`, from the keyboard's real top as UIKit reports it): a

@@ -212,7 +212,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   issue #101), has no type of its own.
   `MacKeys.swift` — `MacKey`, `MacKeyAsk`, `MacKeyAnswer` and `MacPlace` (kind 67, both ways: the keys of a
   device's key row that the Mac does itself, by name, and where Open may go;
-  `Tests/checks/mac-keys`, `Tests/checks/compatibility`).
+  `Tests/checks/mac-keys`, `Tests/checks/compatibility`). `KeyCombination` in `Input.swift`: a
+  combination named by its key's character (`InputEvent.combination`), and where a US
+  keyboard has each one, for an older Mac (`Tests/checks/combination-keys`).
   `AppDates.swift` — `AppDatesAsk` and `AppDates` (kind 63, both ways: when the Mac's apps
   were last used or last updated, asked for by an open Apps list sorted by it;
   `Tests/checks/apps-list`, `Tests/checks/compatibility`).
@@ -393,7 +395,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `AppDatesHub` reads them only when a device asks; `Tests/checks/app-dates`,
   `Scripts/app-dates-check`), the keys the Mac does itself (kind 67): `MacKeyPolicy`
   (whose press counts, where a window goes, the next speaker, what mutes a
-  microphone, which disks, the words and the log's line; pure), `MacKeyHub`
+  microphone, which disks, which of macOS's own shortcuts is Stage Manager's, Quick
+  Note's, Notification Center's and Control Center's, `HotKeys`, the words and the log's line; pure), `MacKeyHub`
   (each ask judged, done in turn and answered), `MacKeyDoer` (`SystemMacKeys`
   with Apple's frameworks; `RecordedMacKeys`, every test host's, which does
   nothing), `MacSound` (Core Audio on its own queue, with an end to every wait),
@@ -558,7 +561,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   characters left out; typed text takes its plain and Shift keys only; keys or the string by the Mac's input
   source, keys at the lock screen; pure, `Tests/checks/typed-keys`), `LayoutReader` (the table of the Mac's layout
   now and whether an input method is selected, with Text Input Sources on the main actor, the table made again when
-  the layout's ID changes),
+  the layout's ID changes), `CombinationKeys` (the key a combination named by its character is on in that layout, with ⌘ down, the
+  Shift or Option it needs there, macOS's own next window and Look Up; pure, `Tests/checks/combination-keys`),
   `KeyStrokes` (a device's key as the
   device's keys let go when it leaves and every key and button at the host's
   end, the check after each key's up, a button's up with nowhere to land where
@@ -1855,7 +1859,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; its sections, its sort
   and this device's favorites are `AppsList`, `AppSort` and `FavoriteApps` (AppsList.swift, pure,
   `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; the keys the Mac does itself,
-  asked for and answered, `MacKeyLink` (it draws nothing; `StreamClient+MacKeys` joins
+  asked for and answered, `MacKeyLink` (it draws nothing; the key row and its editor watch it; `StreamClient+MacKeys` joins
   it to the session; `Tests/checks/mac-keys`); layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
@@ -2196,9 +2200,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `KeyRowKeys` (every key a row can have, `KeyRowKey`: its face, its sentence, what a tap sends, what it needs, `Need`, where
   `mac` is a key only Sill for Mac can do, hidden until a Mac says so; Switch App's hold, `AppSwitchHold`; the eleven presets,
   `KeyRowPreset`; pbxproj A1227020/F1227020), `KeyRowStore` (what this device keeps, `Sill.keyRow.phone` and `Sill.keyRow.halves`, nothing until
-  something is changed, with Undo; pbxproj A1227030/F1227030), `KeyRowCopy` (the editor's words; pbxproj A1227040/F1227040), all pure,
-  `Tests/checks/key-row-layout`; `KeyRowOwn` (KeyRow draws such a row: `ownRow`, `KeyRowFace`; pbxproj A1227050/F1227050), `KeyRowEditor` (Settings ›
-  Bar and Keys › Key Row: presets, the pages, iOS's own drag, a key's choices, More Keys, the hint; pbxproj A1227060/F1227060), `KeyRowCopyText` (Copy Text: the picture held still, a box drawn on it, the words in it read by Vision on the device and copied; pbxproj A1227070/F1227070), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
+  something is changed, with Undo; pbxproj A1227030/F1227030), `KeyRowMac` (the keys the Mac does itself, as the row and its editor see them: which of the
+  Mac's each is, what its answer says over the picture, Sleep's hold, where Open goes; pbxproj A1227080/F1227080), `KeyRowCopy` (the editor's words; pbxproj A1227040/F1227040), all pure,
+  `Tests/checks/key-row-layout`; `KeyRowOwn` (KeyRow draws such a row: `ownRow`, `KeyRowFace`, and a key the Mac does, `macCap`; pbxproj A1227050/F1227050), `KeyRowEditor` (Settings ›
+  Bar and Keys › Key Row: presets, the pages, iOS's own drag, a key's choices, More Keys, setting up a combination, a snippet, a shortcut and what Open opens, the hint; pbxproj A1227060/F1227060), `KeyRowCopyText` (Copy Text: the picture held still, a box drawn on it, the words in it read by Vision on the device and copied; pbxproj A1227070/F1227070), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
   Mac's note, what a tap does in each, its look and words, the line on the other devices when Send Audio goes off, `tellsOff`; Sound Key,
   `Sill.soundKey`, on unless turned off; pure, `Tests/checks/sound-key`; pbxproj AD27/FD27; ShareKeys reads and taps it, KeyRow's
   `soundCap` draws it with its menu, `SoundOffLine` in StreamScreen.swift the line), `VersionLabel` (this app's version and build as its bundle says
@@ -2838,7 +2843,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
   beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; a case's `--log` keeps what the app printed; `clipboard-chip-duo.cases` (the chip's rule played), `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `key-row-own-duo.cases`, `key-row-own-iphone.cases` and `key-row-own-ipad-mini.cases` a key row of one's own, its editor, the hint's steps and Bar and Keys, and the row nobody changed, for a comparison with its baseline; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `key-row-own-duo.cases`, `key-row-own-iphone.cases` and `key-row-own-ipad-mini.cases` a key row of one's own, `key-row-mac-duo.cases`, `key-row-mac-iphone.cases` and `key-row-mac-ipad-mini.cases` the keys the Mac does itself in it (with a Mac that has them and one that has not, the shortcuts to pick from, Open, what a key says), its editor, the hint's steps and Bar and Keys, and the row nobody changed, for a comparison with its baseline; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
   `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;
   `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the
