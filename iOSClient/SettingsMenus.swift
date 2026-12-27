@@ -241,7 +241,7 @@ enum SettingsMenus {
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
-        /// An iPhone Duo (Around the Camera, Hinge Down When Sideways, Laptop Keyboard).
+        /// An iPhone Duo (Around the Camera, Hinge Down When Sideways, Laptop Keyboard and its Controls in the Crease).
         var duo = false
 
         init() {}
