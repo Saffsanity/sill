@@ -260,6 +260,7 @@ func drawn(_ s: Strip) -> [String] {
             case .keyboard: return "Keyboard"
             case .spotlight: return "Spotlight"
             case .function(let k): return "F\(k + 1)"
+            case .own: return "a key of a row of one's own, which none of these is"
             }
         }.joined(separator: " ") + String(format: ": %.1f", Double(s.width(at: page.lowerBound)))
     }
