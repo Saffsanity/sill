@@ -313,6 +313,14 @@ do {
     h.mac.take(h.keys.releaseAll()); check(h.told() == ["-⌥⇧j", "-⌥⇧k", "-opt", "-shift"] && h.mac.down.isEmpty, "the keyboard goes away: everything comes up, the last first")
     check(h.keys.pressed.isEmpty && h.keys.function == .off && h.keys.latched == [] && h.keys.next(h.rules) == nil, "and nothing waits")
     h.up(by: 1); h.up(by: 3); check(h.told() == [] && h.keys.latched == [], "the fingers' lifts after it are no taps")
+    // A key whose work went another way (Swipe to Type): the cap and the tick, and nothing on the Mac.
+    h.ticks = []
+    h.tap("shift"); _ = h.told()
+    h.take(h.keys.silent(7, on: key("space"), at: h.t))
+    check(h.told() == [] && h.ticks.last == .key && h.keys.pressed == [key("space").id] && h.keys.latched == .shift, "a silent key shows its finger, ticks and spends nothing")
+    h.wait(2); check(h.told() == [] && h.keys.next(h.rules) == nil, "it holds nothing")
+    h.up(by: 7); check(h.told() == [] && h.keys.pressed.isEmpty, "and lifts without a word")
+    h.take(h.keys.silent(7, on: key("space"), at: h.t)); h.slide(by: 7); check(h.told() == [] && h.keys.pressed.isEmpty, "nor as it slides off")
 }
 
 // MARK: Any fingers at all

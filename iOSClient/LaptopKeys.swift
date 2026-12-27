@@ -76,6 +76,8 @@ struct LaptopKeys {
         /// `done`: capitals went on or off already.
         case capsLock(done: Bool)
         case keyboard(done: Bool)
+        /// The key shows its finger, and what it does went another way (`silent`).
+        case silent
         /// Nothing more comes of this finger.
         case over
     }
@@ -146,6 +148,14 @@ struct LaptopKeys {
         return out
     }
 
+    /// A finger landed on `key`, whose work is done already or went another way (Swipe to Type: the space after a swiped word is
+    /// there, a delete took the whole word): the cap shows it and it ticks, and nothing of it goes to the Mac.
+    mutating func silent(_ touch: Int, on key: LaptopKeyboard.Key, at time: Double) -> Out {
+        if presses[touch] == nil { order.append(touch) }
+        presses[touch] = Press(key: key, at: time, use: .silent)
+        return Out(tick: .key)
+    }
+
     /// The finger lifted off its key.
     mutating func up(_ touch: Int, at time: Double, _ rules: Rules) -> Out {
         guard let press = presses[touch] else { return Out() }
@@ -169,7 +179,7 @@ struct LaptopKeys {
             if !done { if capitals { capitals = false } else { out.events = [.inputSource(language: nil)] } }
         case .keyboard(let done):
             if !done { out.step = .putAway }
-        case .key, .over:
+        case .key, .silent, .over:
             out.events = letGo(touch)
         }
         forget(touch)
@@ -193,7 +203,7 @@ struct LaptopKeys {
             case .fn(let used): return rules.holdToLock && !used ? [lock] : []
             case .function: return [hold]
             case .capsLock(let done), .keyboard(let done): return done ? [] : [hold]
-            case .key, .over: return []
+            case .key, .silent, .over: return []
             }
         }.min()
     }
@@ -233,7 +243,7 @@ struct LaptopKeys {
                 guard hold, !done else { continue }
                 presses[touch]?.use = .keyboard(done: true)
                 out.step = .systemKeyboard
-            case .key, .over: continue
+            case .key, .silent, .over: continue
             }
             out.tick = .hold
         }

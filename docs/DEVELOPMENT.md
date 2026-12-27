@@ -703,7 +703,8 @@ keyboard, a Mac's 64 keys, over a trackpad, both at once: a tap on its keyboard
 key puts it away for the bar and the key row, whose Keyboard cap brings it back,
 and a hold brings up iOS's own, which nothing else does there, Keyboard for
 Text Fields and Keyboard When Apps Opens included (`LaptopKeyboard`, `LaptopKeys`, and `TypingPalms`
-for the hands that rest on the trackpad); open flat upright, the
+for the hands that rest on the trackpad); under it in Settings, Swipe to Type (a trial, off unless turned on)
+types the word a finger swipes from letter to letter, in text fields alone (`SwipeToType`); open flat upright, the
 picture takes its own shape across the width and the trackpad the rest. Closed, the cover is a phone (below) beside its
 camera's strip. Folding moves the session to the other display, and every
 layout is what it was on any other device.

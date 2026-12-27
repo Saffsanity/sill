@@ -204,6 +204,8 @@ struct PortraitStreamScreen: View {
     /// stands over the trackpad in the laptop pose, but while the person put it away (until the next fold).
     @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn
     @State private var laptopKeyboardAway = false
+    /// Swipe to Type (SwipeToType.switchKey): off unless turned on, never sent. On, its three words have a row over the keys.
+    @AppStorage(SwipeToType.switchKey) private var swipeToTypeOn = SwipeToType.defaultOn
     /// Its fingers, and the trackpad under it (held, not watched: a key redraws the keyboard alone).
     @State private var typing = LaptopTyping()
     @ObservedObject private var hardwareKeyboards = HardwareKeyboardMonitor.shared
@@ -465,7 +467,7 @@ struct PortraitStreamScreen: View {
                 .accessibilityHidden(while: laptop)
                 if laptop { laptopKeys(width: row).transition(.opacity.lettingGo) }
             }
-            .frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)
+            .frame(height: laptop ? LaptopKeyboard.height + (swipeRow ? SwipeToType.room : 0) : nil, alignment: .top)
             // The touch controller, while it is on, in the trackpad's place, which stays empty here (StreamScreen draws it
             // there, in Full Screen too: TouchPadRoom.standing): no trackpad drawn or reachable
             // (TouchPadLayout.Placement.trackpadShown).
@@ -500,13 +502,20 @@ struct PortraitStreamScreen: View {
                                  tour: tour, away: laptopKeyboardAway)
     }
 
+    /// Whether Swipe to Type has its row: with the switch on, on a Mac that says where its cursor stands.
+    private var swipeRow: Bool { swipeToTypeOn && TextFocus.hostSays(client.hostTextFocus) }
+
     private func laptopKeys(width: CGFloat) -> some View {
         let macTakes = SpecialKey.macTakes(client.hostSpecialKeys)
         let standard = UserDefaults.standard.bool(forKey: FunctionKey.standardKey)
         let legends = LaptopKeyboard.Legends(mac: client.hostKeyLegends)
-        return LaptopKeyboardView(typing: typing, width: width, latched: latched, locked: locked, legends: legends,
-                                  functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
-                                  link: laptopLink, live: !preview)
+        return VStack(spacing: SwipeToType.rowGap) {
+            if swipeRow { SwipeChoicesRow(desk: typing.swipe) { typing.choose($0) } }
+            LaptopKeyboardView(typing: typing, width: width, latched: latched, locked: locked, legends: legends,
+                               functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
+                               link: laptopLink, live: !preview)
+        }
+        .onAppear { if !preview { overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() } } }
     }
 
     /// What the keyboard needs of this screen, asked at each touch: what it sends goes as the key row's does, the latch is the
@@ -529,7 +538,9 @@ struct PortraitStreamScreen: View {
                 case .putAway: laptopKeyboardAway = true
                 case .systemKeyboard: overlay.toggleKeyboard()
                 }
-            })
+            },
+            swipes: { UserDefaults.standard.bool(forKey: SwipeToType.switchKey) },
+            field: { client.textField })
     }
 
     /// The same Apps button and thumbnails as landscape, at the board's tighter size, with no

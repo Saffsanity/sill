@@ -1162,6 +1162,10 @@ final class StreamClient: ObservableObject {
     /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
     @Published var hostTextFocus: Int?
     var textFocusStopped = false
+    /// The Mac's last word of its cursor on this connection, for Swipe to Type; no field until it says one, nor once told to stop.
+    var textField = TextFocus(editable: false)
+    /// Swipe to Type wants that word, with Keyboard for Text Fields off too (LaptopKeyboardPlace).
+    var swipeAsksTextFocus = false
     var macStats: (figures: MacStats, at: TimeInterval)?
     var keyframeAsks = 0
     @Published var hostProtocol: Int?
@@ -3788,6 +3792,7 @@ final class StreamClient: ObservableObject {
         takesSaid = .everything
         updateTakes()
         // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
+        textField = TextFocus(editable: false)
         textFocusStopped = false
         updateTextFocusAsk()
         // The Mac sends its menus only to a connection that asked, and answers a request on the
@@ -4816,6 +4821,7 @@ final class StreamClient: ObservableObject {
         takesSaid = .everything
         hostTextFocus = nil
         textFocusStopped = false
+        textField = TextFocus(editable: false)
         macStats = nil
         keyframeAsks = 0
         hostPinch = nil

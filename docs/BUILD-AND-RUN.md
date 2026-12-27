@@ -707,7 +707,11 @@ so a photo shows the lock and the latch; only while a key row is on screen does
 anything carry them: none on the device's side or in full screen), `-Sill.laptopKeyboard 1` (Laptop Keyboard
 on for one run, in the normal app too: Sill's own keyboard over the trackpad on an iPhone Duo half folded upright,
 `-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403; `-SillLaptopKeys fn,g`
-(DEBUG) with fn and caps tapped and any other key by what stands on it under a finger, nothing sent; a Debug
+(DEBUG) with fn and caps tapped and any other key by what stands on it under a finger, nothing sent;
+`-Sill.swipeToType 1` its Swipe to Type on, `-SillSwipe hello,hollow,hero` (DEBUG) a word swiped and its choices for a photo,
+`-SillSwipeHunt 1` (DEBUG) iOS's words asked for anew and printed; a person's swipes, which a Debug build keeps in
+`Library/Application Support/SwipeRecordings.jsonl` of its container, are measured with `Tests/checks/swipe-typing/run.sh
+--recording FILE LIST` and copied off a device only on its owner's word; a Debug
 build's `hands:` lines say each touch's width on the trackpad under it and what it was taken for), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
 for one run, in the normal app too; the console's `thumbnails: hold 0.3 s` when a bar
 first reads it and at each change), `-Sill.followPointer 1` (its Follow the Pointer on for one

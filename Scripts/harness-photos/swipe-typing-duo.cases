@@ -1,0 +1,15 @@
+# Swipe to Type on Laptop Keyboard (SwipeToType, a trial) on the agents' Duo (iOS 27.1). The first case folds it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/swipe-typing-duo.cases
+# A word swiped, its line and its three choices; long ones; nothing swiped yet, the row empty; the switch off, as before.
+swiped            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1 -SillSwipe hello,hollow,hero
+long              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1 -SillSwipe unfortunately,characteristically,conversationalists
+rest              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1
+off               -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
+# Its row in Settings: off, on (a Debug build says that it records), under a Laptop Keyboard that is off (none), the largest text, open flat.
+settings-off      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 --wait=5
+settings-on       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.swipeToType 1 --wait=5
+settings-none     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys --wait=5
+settings-flat     -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.swipeToType 1 --wait=5
+settings-large    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.swipeToType 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL --wait=5
+# iOS's own words, asked for and printed (words.log): how many, how long the asking takes there, the list to measure with.
+words             -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1 -SillSwipeHunt 1 --wait=120 --log

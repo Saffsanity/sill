@@ -2338,7 +2338,7 @@ struct HostSettingsPanel: View {
     }
 
     /// Keys, this device's key row: on an iPhone Duo, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
-    /// on, with what it does under it; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
+    /// on, with what it does under it, and while it is on Swipe to Type under it (SwipeToType), off unless turned on; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
@@ -2364,6 +2364,7 @@ struct HostSettingsPanel: View {
                 .rowFrame()
             }
             Footnote(text: LaptopKeyboard.Copy.footnote)
+            if laptopKeyboard { SwipeToTypeRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }
         }
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
@@ -3077,6 +3078,63 @@ private struct BetaTag: View {
             .overlay(Capsule().strokeBorder(Palette.muted.opacity(0.6), lineWidth: 1))
             .fixedSize()
             .accessibilityHidden(true)
+    }
+}
+
+/// Swipe to Type, under Laptop Keyboard while that is on: dimmed, with one line, for a Mac that does not say where its cursor
+/// stands; while the words are being got ready, that.
+private struct SwipeToTypeRows: View {
+    let offered: Bool
+    let mac: String
+    @AppStorage(SwipeToType.switchKey) private var on = SwipeToType.defaultOn
+    @ObservedObject private var book = SwipeWordBook.shared
+
+    var body: some View {
+        Rows {
+            Toggle(isOn: $on) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { words }.fixedSize()
+                    VStack(alignment: .leading, spacing: 3) { words }
+                }
+                .accessibilityElement(children: .combine)
+            }
+            .disabled(!offered)
+            .accessibilityHint(offered ? "" : SwipeToType.Copy.olderMac(mac: mac))
+            .rowFrame()
+            .onChange(of: on) { _, now in book.want(now) }
+        }
+        .padding(.top, 10)
+        if !offered { Footnote(text: SwipeToType.Copy.olderMac(mac: mac), warning: true) }
+        Footnote(text: SwipeToType.Copy.footnote)
+        if on, book.state == .gettingReady { Footnote(text: SwipeToType.Copy.gettingReady) }
+        if on, book.state == .noEnglish { Footnote(text: SwipeToType.Copy.noEnglish, warning: true) }
+        #if DEBUG
+        if on { Footnote(text: SwipeToType.Copy.recorded) }
+        #endif
+    }
+    @ViewBuilder private var words: some View {
+        Text(SwipeToType.Copy.title).foregroundStyle(Palette.text)
+        SwipeBadge()
+    }
+}
+
+/// "Experimental", amber in a thin amber capsule: the look of pull request #751's ExperimentalBadge, which takes this one's place
+/// once both are in main.
+private struct SwipeBadge: View {
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+    var body: some View {
+        let amber = Color(hex: 0xFFC46B)
+        Text(SwipeToType.Copy.badge)
+            .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(amber)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 20)
+            .background {
+                Capsule().fill(Color(hex: 0xFFB450, opacity: 0.15))
+                Capsule().strokeBorder(amber.opacity(0.62), lineWidth: 1)
+            }
     }
 }
 
