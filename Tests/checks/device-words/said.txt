@@ -1,0 +1,19 @@
+# A sentence or a word the check cannot see chosen by the kind of device, and why it may stay: file, words (* for all of a file), why.
+Sources/SillMenuBar/Thanks.swift	arrow keys on iPhone	what a contributor made: on iPhones only
+Sources/SillMenuBar/Thanks.swift	the keys above the iPhone Duo’s keyboard	what a contributor made: on the iPhone Duo only
+Sources/StreamProtocol/ClipboardPolicy.swift	iOS counts from the start again	a log's word for why a clipboard was passed over
+Sources/StreamProtocol/HDRDevices.swift	*	models' own names
+Sources/StreamProtocol/NameRules.swift	iPad	the names a device has of itself, told from a person's own
+Sources/StreamProtocol/NameRules.swift	iPhone	the names a device has of itself, told from a person's own
+iOSClient/AppIconChoice.swift	iPad Desktop	an app icon's name, the same on both
+iOSClient/DuoPostureReader.swift	; regions: unreadable before iOS 27.1	a line of the console, of an iPhone Duo
+iOSClient/FramePace.swift	iOS's layer	a line of the console and the frame test (DEBUG)
+iOSClient/HDRTestPlan.swift	*	the HDR test's page (-SillHDRTest, DEBUG)
+iOSClient/LatencyMath.swift	 (iOS counts ◦)	the latency test's lines (-SillLatency, DEBUG)
+iOSClient/Names.swift	iPad	only when the system gives no name at all, which it always does
+iOSClient/StatsForNerds.swift	iPhone	a value before the first figures; the stream screen sets the device's own
+iOSClient/StatsOverlay.swift	iPhone	a value before the first figures; the stream screen sets the device's own
+iOSClient/SystemDots.swift	iOS's dot	a line of the console (DEBUG)
+iOSClient/LastClose.swift	 iOS's report: ◦.	a line for support, copied
+iOSClient/LastClose.swift	iOS's count of the last day: ◦	a line for support, copied
+iOSClient/LastClose.swift	Sill closed by itself here last time (◦◦). iOS: ◦	a line of the Mac's log
