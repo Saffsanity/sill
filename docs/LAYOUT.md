@@ -733,7 +733,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the count in ~/Library/Application Support/Sill/reopenings; `LeftBehind` (Reopener.swift) keeps
   what only the main actor knows and an end must put right (a device's held keys and buttons, the
   windows Sill sized, the lock owed when the last device leaves). Since 2026-12-27 Sill.app opens itself again after a
-  crash too, once: `CrashReopenPolicy` (which signals are a crash, the full minute before a crash of a Sill opened this way
+  crash too, once, and with a stuck Sill's counted in, 3 times in an hour at most (`ReopenCount`, that file, for both): `CrashReopenPolicy` (which signals are a crash, the full minute before a crash of a Sill opened this way
   is a new one, what holds it, the arguments, the record and the lines; pure, `Tests/checks/crash-reopen`, which also runs
   the next two for real), `CrashCatch` (the handler of those signals: it starts one short run of Sill's own program,
   made ready while Sill was well, and lets the crash go on; held from every orderly end on, `LastRun.Store.quitting`) and

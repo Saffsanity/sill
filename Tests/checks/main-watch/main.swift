@@ -345,6 +345,7 @@ do {
     check(j { $0.past = [96_401, 99_100, 99_200] } == .stay(.bound), "a second less does")
     check(j { $0.past = [100_000, 100_000, 100_000] } == .stay(.bound), "this very moment counts")
     check(j { $0.past = [200_000, 200_001, 200_002] } == .reopen(1), "a clock set back since: not held for a day")
+    check(j { $0.past = O.records("99000.000 stuck none\n99100.000 crash away\n99200.000 crash none\n").map(\.at) } == .stay(.bound), "crashes' reopenings count towards the bound")
 
     // A Sill that is stuck again right after every start, for a week: 3 reopenings, then none (nothing starts a next one).
     var records: [O.Record] = [], wall = 1_000_000.0, lives = 1
@@ -376,7 +377,7 @@ do {
 do {
     let r = O.Record(at: 1_766_400_000.5, why: .stuck, owed: true)
     check(r.text == "1766400000.500 stuck away", r.text)
-    for owed in [nil, true, false] as [Bool?] { for why in [O.Record.Why.stuck, .dark] {
+    for owed in [nil, true, false] as [Bool?] { for why in [O.Record.Why.stuck, .dark, .crash] {
         let x = O.Record(at: 12.25, why: why, owed: owed)
         check(O.Record(Substring(x.text)) == x, "there and back: \(x.text)")
     } }
@@ -390,6 +391,8 @@ do {
     let past = [O.Record(at: 100, why: .stuck, owed: nil), O.Record(at: 200, why: .dark, owed: true)]
     check(O.launched(past, now: 205) == past[1] && O.launched(past, now: 260) == past[1], "a launch within a minute is Sill's own")
     check(O.launched(past, now: 260.1) == nil && O.launched(past, now: 199) == nil && O.launched([], now: 5) == nil, "a later one, or none, is not")
+    // A crash's counts with the rest, but the launch after it is told by a record of its own (CrashReopen).
+    check(O.launched(past + [.init(at: 203, why: .crash, owed: true)], now: 205) == nil, "a crash's reopening is not told here")
 
     check(O.goLine(2) == "Watch: Sill quits and opens itself again now, so devices can connect again (2 of at most 3 in an hour).", O.goLine(2))
     check(O.openedLine(1) == "Watch: Sill opened itself again because its main thread had stopped answering (1 of at most 3 in an hour); the lines before say what it was in.", O.openedLine(1))
@@ -665,7 +668,7 @@ do {
     check(count("_exit(", reopener) == 1, "one end")
     check(part(reopener, from: "        if real {\n", to: "        return MainWatch.Reopening").contains("command = DarkenPolicy.reopenCommand(bundlePath: Bundle.main.bundleURL.path)")
           && reopener.contains("} else if testHost, let path = env[\"SILL_TEST_REOPEN\"]"), "Sill.app by the watchdog's command, a test host only with its variable")
-    check(reopener.contains("return records().last?.text == r.text"), "the count read back before anything ends")
+    check(reopener.contains("        return ReopenCount.remember(") && source("Sources/SillHost/ReopenCount.swift").contains("        return records(in: folder).last?.text == r.text\n"), "the count read back before anything ends")
     let right = part(reopener, from: "    static func putRight(dry: Bool) {", to: "\n    }\n}")
     check(right.contains("        if !dry {\n") && right.contains("VirtualStage.emergencyRestore()") && right.contains("s.keys.subtracting(modifiers).sorted() + modifiers.sorted()"),
           "a dry run posts and moves nothing; the modifiers up last; the window on Sill's display home")

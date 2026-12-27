@@ -5,7 +5,7 @@ import os
 /// Opens Sill again when it is stuck: the one way both watches do it (PrivacyWatchdog behind the black, MainWatch
 /// everywhere), and the file that counts it (ReopenPolicy decides). Never on the main thread, which is what is stuck: on
 /// the queue of the watch that asks. Every step that may wait has an end, and Sill never ends before its successor started.
-/// And after a crash (CrashReopen), with a rule and a record of its own.
+/// And after a crash (CrashReopen), with a rule and a record of its own, and the same count.
 package enum Reopener {
     private static let folder = OSAllocatedUnfairLock<URL?>(initialState: nil)
     private static let update = OSAllocatedUnfairLock<(@Sendable () -> Bool)?>(initialState: nil)
@@ -75,28 +75,14 @@ package enum Reopener {
 
     // MARK: The count
 
-    /// ~/Library/Application Support/Sill/reopenings; none on a host that never reopens.
-    private static var file: URL? { folder.withLock { $0 }?.appendingPathComponent("reopenings") }
-
-    private static func records() -> [ReopenPolicy.Record] {
-        guard let file, let handle = try? FileHandle(forReadingFrom: file) else { return [] }
-        defer { try? handle.close() }
-        return ReopenPolicy.records(String(decoding: (try? handle.read(upToCount: 4096)) ?? Data(), as: UTF8.self))
-    }
+    /// ~/Library/Application Support/Sill/reopenings, a crash's among them (ReopenCount); none on a host that never reopens.
+    private static func records() -> [ReopenPolicy.Record] { folder.withLock { $0 }.map { ReopenCount.records(in: $0) } ?? [] }
 
     /// One more, on the disk before this returns true.
     @discardableResult
     static func remember(_ why: ReopenPolicy.Record.Why) -> Bool {
-        guard let file else { return false }
-        let r = ReopenPolicy.Record(at: Date().timeIntervalSince1970, why: why, owed: LeftBehind.owed)
-        do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Data(ReopenPolicy.text(records(), adding: r).utf8).write(to: file, options: .atomic)
-            let handle = try FileHandle(forWritingTo: file)
-            defer { try? handle.close() }
-            try handle.synchronize()
-        } catch { return false }
-        return records().last?.text == r.text
+        guard let folder = folder.withLock({ $0 }) else { return false }
+        return ReopenCount.remember(.init(at: Date().timeIntervalSince1970, why: why, owed: LeftBehind.owed), in: folder)
     }
 
     /// At a launch: whether Sill made it itself, its line, and what the Sill before it owed this Mac's lock.

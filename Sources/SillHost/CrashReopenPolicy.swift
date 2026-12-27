@@ -3,12 +3,14 @@ import Foundation
 
 /// When Sill for Mac opens itself again because it crashed (Noah, 2026-12-27, asked whether it should, once and not again
 /// within a minute: "Yes once and not again"; docs/steps/2026-12-27-reopen-after-crash.md): the rules CrashReopen carries
-/// out. A stuck Sill is ReopenPolicy's, with a bound of its own; the two never open one each (CrashCatch.hold).
+/// out. A stuck Sill is ReopenPolicy's; the two never open one each (CrashCatch.hold).
 ///
 /// - **A crash is one of these signals** (`names`), told by the process itself as it gets one (CrashCatch). A quit, an
 ///   update, a logout, SIGTERM and SIGKILL (a force quit, macOS short of memory) are none, so nothing runs after them.
 /// - **Once** (`minute`): a Sill opened this way that crashes before it has run a full minute stays closed until a person
 ///   opens it. The minute is time in which the Mac was awake. After it, a crash is a new one, with its own reopening.
+/// - **Three in an hour** (`ReopenPolicy.most` in `within`): counted together with a stuck Sill's reopenings, so one that keeps
+///   crashing a little over a minute after each opening stays closed the fourth time.
 /// - **Not when something else opens one**: the update's watcher (it puts the Sill before it back), or a person already did.
 /// - **Never a loop**: that Sill opened itself is on the disk before it opens; when that can't be written, it stays closed.
 ///
@@ -43,6 +45,9 @@ enum CrashReopenPolicy {
         var updating = false
         /// Another Sill of this account is open.
         var open = false
+        /// When Sill opened itself again before, stuck or crashed (ReopenCount), and now, in seconds since 1970.
+        var past: [Double] = []
+        var wall: Double
     }
 
     /// Why it stays closed.
@@ -50,9 +55,15 @@ enum CrashReopenPolicy {
         case notACrash, stillThere, open, update
         /// It crashed this many seconds after it had opened itself again.
         case again(Double)
+        /// It has opened itself as often as it may in an hour.
+        case bound
         case unremembered, notStarted(String)
     }
-    enum Act: Equatable, Sendable { case reopen, stay(Stay) }
+    enum Act: Equatable, Sendable {
+        /// The how manieth within the hour this is.
+        case reopen(Int)
+        case stay(Stay)
+    }
 
     static func judge(_ f: Facts) -> Act {
         guard name(f.signal) != nil else { return .stay(.notACrash) }
@@ -61,7 +72,9 @@ enum CrashReopenPolicy {
         if f.updating { return .stay(.update) }
         // Whatever can't be read as a full minute is none.
         if f.opened, !(f.ran >= minute) { return .stay(.again(f.ran.isFinite ? max(0, f.ran) : 0)) }
-        return .reopen
+        let before = ReopenPolicy.counted(f.past, now: f.wall)
+        guard before < ReopenPolicy.most else { return .stay(.bound) }
+        return .reopen(before + 1)
     }
 
     // MARK: What the crashed Sill hands over
@@ -136,7 +149,9 @@ enum CrashReopenPolicy {
     /// "SIGSEGV at 14:02:11".
     private static func what(_ signal: Int32, _ time: String) -> String { "\(name(signal) ?? "signal \(signal)") at \(time)" }
 
-    static func goLine(_ signal: Int32, time: String) -> String { "Watch: Sill crashed (\(what(signal, time))) and opens itself again now." }
+    static func goLine(_ signal: Int32, time: String, _ n: Int) -> String {
+        "Watch: Sill crashed (\(what(signal, time))) and opens itself again now (\(n) of \(ReopenPolicy.bound))."
+    }
     static func openedLine(_ signal: Int32, time: String) -> String {
         "Watch: Sill opened itself again, once, because it had crashed (\(what(signal, time))). If it crashes again within a minute, \(byHand)."
     }
@@ -150,6 +165,7 @@ enum CrashReopenPolicy {
         case .open: return "\(crashed). Another Sill is open already, so it doesn't open itself again."
         case .update: return "\(crashed) moments after an update put it in place. The update puts the Sill before it back, so it doesn't open itself again."
         case .again(let ran): return "\(crashed), \(Int(ran)) s after it had opened itself again. It does that once, so now \(byHand)."
+        case .bound: return "\(crashed). It has opened itself again \(ReopenPolicy.most) times in the last hour, after a crash or because it was stuck. That's the most it does, so \(byHand)."
         case .unremembered: return "\(crashed). It couldn't write down that it opens itself again, which is what keeps it from doing so over and over, so \(byHand)."
         case .notStarted(let why): return "\(crashed) and couldn't be opened again (\(why)), so \(byHand)."
         }

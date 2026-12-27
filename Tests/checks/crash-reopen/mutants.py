@@ -16,7 +16,9 @@ LAST = "Sources/SillHost/LastRunStore.swift"
 AFTER = "Sources/SillMenuBar/AfterCrash.swift"
 APP = "Sources/SillMenuBar/AppDelegate.swift"
 MAIN = "Sources/SillMenuBar/main.swift"
-READ = [P, C, R, OPEN, LAST, AFTER, APP, MAIN]
+K = "Sources/SillHost/ReopenPolicy.swift"
+N = "Sources/SillHost/ReopenCount.swift"
+READ = [P, C, R, K, N, OPEN, LAST, AFTER, APP, MAIN]
 M = [
     # The decision.
     ("D1 opened again at every crash", P, "        if f.opened, !(f.ran >= minute) { return .stay(.again(f.ran.isFinite ? max(0, f.ran) : 0)) }\n", ""),
@@ -32,6 +34,22 @@ M = [
     ("D11 a quit from outside is a crash", P, "(SIGFPE, \"SIGFPE\"), (SIGSYS, \"SIGSYS\"),", "(SIGFPE, \"SIGFPE\"), (SIGSYS, \"SIGSYS\"), (SIGTERM, \"SIGTERM\"),"),
     ("D12 a force quit is a crash", P, "(SIGFPE, \"SIGFPE\"), (SIGSYS, \"SIGSYS\"),", "(SIGFPE, \"SIGFPE\"), (SIGSYS, \"SIGSYS\"), (SIGKILL, \"SIGKILL\"),"),
     ("D13 a trap is none", P, "(SIGTRAP, \"SIGTRAP\"), ", ""),
+    # The bound.
+    ("B1 no bound", P, "        guard before < ReopenPolicy.most else { return .stay(.bound) }\n", ""),
+    ("B2 a fourth", P, "guard before < ReopenPolicy.most else", "guard before <= ReopenPolicy.most else"),
+    ("B3 not even a third", P, "guard before < ReopenPolicy.most else", "guard before < ReopenPolicy.most - 1 else"),
+    ("B4 for good, not for an hour", P, "let before = ReopenPolicy.counted(f.past, now: f.wall)", "let before = f.past.count"),
+    ("B5 a day in place of an hour", K, "    static let within: Double = 3600\n", "    static let within: Double = 86_400\n"),
+    ("B6 only crashes counted", R, "past: ReopenCount.records(in: folder).map(\\.at)", "past: ReopenCount.records(in: folder).filter { $0.why == .crash }.map(\\.at)"),
+    ("B7 nothing counted", R, "past: ReopenCount.records(in: folder).map(\\.at)", "past: []"),
+    ("B8 a crash's reopening not written in the count", R, "        ReopenCount.remember(.init(at: r.at, why: .crash, owed: r.owed), in: folder)\n            && ReopenCount.write(", "        ReopenCount.write("),
+    ("B9 written there as a stuck Sill's", R, "why: .crash", "why: .stuck"),
+    ("B10 a count of its own", N, "        guard write(ReopenPolicy.text(records(in: folder), adding: r), to: file(in: folder)) else { return false }\n", "        guard write(ReopenPolicy.text(records(in: folder).filter { $0.why == r.why }, adding: r), to: file(in: folder)) else { return false }\n"),
+    ("B11 the bound said before the crash at once", P, "        if f.opened, !(f.ran >= minute) { return .stay(.again(f.ran.isFinite ? max(0, f.ran) : 0)) }\n        let before = ReopenPolicy.counted(f.past, now: f.wall)\n        guard before < ReopenPolicy.most else { return .stay(.bound) }\n",
+     "        let before = ReopenPolicy.counted(f.past, now: f.wall)\n        guard before < ReopenPolicy.most else { return .stay(.bound) }\n        if f.opened, !(f.ran >= minute) { return .stay(.again(f.ran.isFinite ? max(0, f.ran) : 0)) }\n"),
+    ("B12 which one it is not said", P, "opens itself again now (\\(n) of \\(ReopenPolicy.bound)).", "opens itself again now."),
+    ("B13 why it stays closed not said", P, " It has opened itself again \\(ReopenPolicy.most) times in the last hour, after a crash or because it was stuck. That's the most it does, so", " So"),
+    ("B14 a stuck Sill counts in a file of its own", OPEN, "folder.withLock { $0 }.map { ReopenCount.records(in: $0) } ?? []", "[]"),
     # What it hands over.
     ("A1 a word too many read", P, "guard a.count == 7, a[0] == Self.word,", "guard a.count >= 7, a[0] == Self.word,"),
     ("A2 any first word", P, "guard a.count == 7, a[0] == Self.word,", "guard a.count == 7,"),
@@ -70,7 +88,7 @@ M = [
     ("W4 one still there taken for gone", R, "        return gone.wait(timeout: .now() + max(0, within - again)) == .success || getppid() != pid\n", "        _ = gone.wait(timeout: .now() + max(0, within - again))\n        return true\n"),
     ("W5 a process that is not its parent waited for", R, "        guard getppid() == pid else { return true }\n        if gone.wait", "        if gone.wait"),
     ("W6 opened although nothing was written", R, "                act = .stay(.unremembered)\n            } else {\n", "                act = .stay(.unremembered)\n                _ = start(command)\n            } else {\n"),
-    ("W7 the record not written", R, "            try Data(r.text.utf8).write(to: file, options: .atomic)\n", ""),
+    ("W7 the record not written", R, "ReopenCount.write(r.text, to: file(in: folder)) && record(in: folder)?.text == r.text", "true"),
     ("W8 the record left when it stays closed", R, "            forget(in: folder)      // the next launch is a person's\n", ""),
     ("W9 a Sill that did not open not said", R, "        return p.terminationStatus == 0 ? nil : \"open ended with \\(p.terminationStatus)\"\n", "        return nil\n"),
     ("W10 the lock owed not written", R, "signal: asked.signal, owed: asked.owed), in: folder)", "signal: asked.signal, owed: nil), in: folder)"),

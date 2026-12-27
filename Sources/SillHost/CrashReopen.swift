@@ -25,22 +25,13 @@ enum CrashReopen {
     static func file(in folder: URL) -> URL { folder.appendingPathComponent("opened-after-crash") }
 
     static func record(in folder: URL) -> Policy.Record? {
-        guard let handle = try? FileHandle(forReadingFrom: file(in: folder)) else { return nil }
-        defer { try? handle.close() }
-        return Policy.Record(String(decoding: (try? handle.read(upToCount: 256)) ?? Data(), as: UTF8.self))
+        ReopenCount.read(file(in: folder), most: 256).flatMap { Policy.Record($0) }
     }
 
-    /// On the disk before this returns true.
+    /// Counted with a stuck Sill's reopenings (ReopenCount), and noted for the next Sill: both on the disk before this returns true.
     static func remember(_ r: Policy.Record, in folder: URL) -> Bool {
-        let file = file(in: folder)
-        do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try Data(r.text.utf8).write(to: file, options: .atomic)
-            let handle = try FileHandle(forWritingTo: file)
-            defer { try? handle.close() }
-            try handle.synchronize()
-        } catch { return false }
-        return record(in: folder)?.text == r.text
+        ReopenCount.remember(.init(at: r.at, why: .crash, owed: r.owed), in: folder)
+            && ReopenCount.write(r.text, to: file(in: folder)) && record(in: folder)?.text == r.text
     }
 
     static func forget(in folder: URL) { unlink(file(in: folder).path) }
@@ -67,12 +58,14 @@ enum CrashReopen {
                     wait: (Policy.Asked) -> Bool = { CrashReopen.wait(for: $0.pid, signal: $0.signal) }) -> Policy.Act {
         let crashed = Date().timeIntervalSince1970, ran = uptime() - asked.started
         let gone = wait(asked)
-        var act = Policy.judge(.init(signal: asked.signal, gone: gone, opened: asked.opened, ran: ran, updating: gone && updating(), open: gone && open()))
-        if act == .reopen {
-            if !remember(.init(at: Date().timeIntervalSince1970, crashed: crashed, signal: asked.signal, owed: asked.owed), in: folder) {
+        let now = Date().timeIntervalSince1970
+        var act = Policy.judge(.init(signal: asked.signal, gone: gone, opened: asked.opened, ran: ran, updating: gone && updating(), open: gone && open(),
+                                     past: ReopenCount.records(in: folder).map(\.at), wall: now))
+        if case .reopen(let n) = act {
+            if !remember(.init(at: now, crashed: crashed, signal: asked.signal, owed: asked.owed), in: folder) {
                 act = .stay(.unremembered)
             } else {
-                print(Policy.goLine(asked.signal, time: time(crashed)))
+                print(Policy.goLine(asked.signal, time: time(crashed), n))
                 if let why = start(command) { act = .stay(.notStarted(why)) }
             }
         }

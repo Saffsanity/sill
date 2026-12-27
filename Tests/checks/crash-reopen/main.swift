@@ -108,15 +108,16 @@ let scratch = URL(fileURLWithPath: env["SILL_CHECK_SCRATCH"] ?? NSTemporaryDirec
 try! FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
 
 // The decision.
-func act(_ signal: Int32 = SIGSEGV, gone: Bool = true, opened: Bool = false, ran: Double = 3600, updating: Bool = false, open: Bool = false) -> P.Act {
-    P.judge(.init(signal: signal, gone: gone, opened: opened, ran: ran, updating: updating, open: open))
+func act(_ signal: Int32 = SIGSEGV, gone: Bool = true, opened: Bool = false, ran: Double = 3600, updating: Bool = false, open: Bool = false,
+         past: [Double] = [], wall: Double = 100_000) -> P.Act {
+    P.judge(.init(signal: signal, gone: gone, opened: opened, ran: ran, updating: updating, open: open, past: past, wall: wall))
 }
 do {
-    for s in [SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGTRAP, SIGFPE, SIGSYS] { check(act(s) == .reopen, "a crash opens Sill again: \(s)") }
+    for s in [SIGSEGV, SIGBUS, SIGILL, SIGABRT, SIGTRAP, SIGFPE, SIGSYS] { check(act(s) == .reopen(1), "a crash opens Sill again: \(s)") }
     for s in [SIGTERM, SIGKILL, SIGINT, SIGHUP, SIGQUIT, SIGPIPE, SIGXCPU, SIGUSR1, 0, -1] { check(act(s) == .stay(.notACrash), "no crash, no reopening: \(s)") }
-    check(act(ran: 0) == .reopen && act(ran: 5) == .reopen, "the first crash opens Sill again however soon after the launch it comes")
+    check(act(ran: 0) == .reopen(1) && act(ran: 5) == .reopen(1), "the first crash opens Sill again however soon after the launch it comes")
     for ran in [0, 0.5, 27, 59.9] { check(act(opened: true, ran: ran) == .stay(.again(ran)), "not again within a minute: \(ran)") }
-    for ran in [60, 60.1, 3600] { check(act(opened: true, ran: ran) == .reopen, "after a full minute a crash is a new one: \(ran)") }
+    for ran in [60, 60.1, 3600] { check(act(opened: true, ran: ran) == .reopen(1), "after a full minute a crash is a new one: \(ran)") }
     check(act(opened: true, ran: .nan) == .stay(.again(0)) && act(opened: true, ran: -4) == .stay(.again(0)), "a time that can't be is no full minute")
     check(act(gone: false) == .stay(.stillThere), "never beside a Sill that is still there")
     check(act(updating: true) == .stay(.update), "an update that proves itself is its watcher's")
@@ -127,10 +128,45 @@ do {
     // A Sill that crashes again and again after `ran` seconds of a life, from a person's opening: how often it opens itself.
     func lives(_ ran: Double) -> Int {
         var opened = false, n = 0
-        while n < 50, act(opened: opened, ran: ran) == .reopen { opened = true; n += 1 }
+        while n < 50, act(opened: opened, ran: ran) == .reopen(1) { opened = true; n += 1 }
         return n
     }
     for ran in [0, 1, 30, 59.99] { check(lives(ran) == 1, "crashing at \(ran) s each time, it opens itself once: \(lives(ran))") }
+
+    // The bound: three in an hour, whatever each was for (the file has them all, ReopenCount).
+    check(act(past: [99_000, 99_100]) == .reopen(3), "the third in an hour")
+    check(act(past: [99_000, 99_100, 99_200]) == .stay(.bound), "never a fourth")
+    check(act(opened: true, ran: 61, past: [99_000, 99_100, 99_200]) == .stay(.bound), "nor when each had run its full minute")
+    check(act(past: [96_400, 99_100, 99_200]) == .reopen(3) && act(past: [96_401, 99_100, 99_200]) == .stay(.bound), "an hour old no longer counts, a second less does")
+    check(act(past: [99_998, 99_999, 100_000]) == .stay(.bound) && act(past: [200_000, 200_001, 200_002]) == .reopen(1), "this moment counts, a clock set back since doesn't")
+    check(act(opened: true, ran: 5, past: [99_000, 99_100, 99_994]) == .stay(.again(5)), "crashed again at once: that is the reason said")
+
+    // A Sill that crashes `ran` seconds after each opening, for a day; when it stays closed, a person opens it `later`.
+    typealias K = ReopenPolicy
+    func day(_ ran: Double, later: Double, stuckToo: Bool = false) -> [Double] {
+        var kept: [K.Record] = [], all: [Double] = [], opened = false, t = 1_000_000.0, turn = 0
+        while t < 1_086_400 {
+            t += ran
+            turn += 1
+            if stuckToo, turn % 2 == 0 {
+                guard case .reopen = K.judge(.init(stuck: 60, limit: 60, past: kept.map(\.at), wall: t)) else { t += later; opened = false; continue }
+                kept = K.records(K.text(kept, adding: .init(at: t, why: .stuck, owed: nil)))
+                opened = false
+            } else {
+                guard case .reopen = act(opened: opened, ran: ran, past: kept.map(\.at), wall: t) else { t += later; opened = false; continue }
+                kept = K.records(K.text(kept, adding: .init(at: t, why: .crash, owed: nil)))
+                opened = true
+            }
+            all.append(t)
+        }
+        return all
+    }
+    func most(_ all: [Double]) -> Int { all.map { a in all.filter { $0 >= a && $0 - a < 3600 }.count }.max() ?? 0 }
+    for ran in [61.0, 75, 600, 1199] {
+        let crashes = day(ran, later: 1), both = day(ran, later: 1, stuckToo: true)
+        check(most(crashes) == 3 && most(both) == 3, "crashing \(ran) s after each opening: \(most(crashes)) in an hour, \(most(both)) with every other one stuck")
+        check(crashes.count > 48, "and an hour later it opens itself again: \(crashes.count) in a day")
+    }
 }
 
 // What the crashed Sill hands over.
@@ -170,14 +206,15 @@ do {
 // The lines.
 do {
     let t = "14:02:11"
-    check(P.goLine(SIGSEGV, time: t) == "Watch: Sill crashed (SIGSEGV at 14:02:11) and opens itself again now.", P.goLine(SIGSEGV, time: t))
+    check(P.goLine(SIGSEGV, time: t, 2) == "Watch: Sill crashed (SIGSEGV at 14:02:11) and opens itself again now (2 of at most 3 in an hour).", P.goLine(SIGSEGV, time: t, 2))
     let opened = P.openedLine(SIGTRAP, time: t)
     check(opened.contains("opened itself again, once") && opened.contains("SIGTRAP at 14:02:11") && opened.contains("within a minute, it stays closed until you open it."), opened)
-    let stays: [P.Stay] = [.stillThere, .open, .update, .again(27.9), .unremembered, .notStarted("open ended with 1")]
+    let stays: [P.Stay] = [.stillThere, .open, .update, .again(27.9), .unremembered, .notStarted("open ended with 1"), .bound]
     let lines = stays.map { P.stayLine($0, SIGABRT, time: t) ?? "" }
     check(Set(lines).count == stays.count && lines.allSatisfy { $0.hasPrefix("Watch: Sill crashed (SIGABRT at 14:02:11)") && $0.hasSuffix(".") }, "each reason its line, with what and when: \(lines)")
     check(lines[3].contains(", 27 s after it had opened itself again.") && lines[3].contains("stays closed until you open it"), lines[3])
     check(lines[0].contains("30 s later") && lines[5].contains("(open ended with 1)"), "\(lines[0]) \(lines[5])")
+    check(lines[6].contains("opened itself again 3 times in the last hour, after a crash or because it was stuck.") && lines[6].contains("stays closed until you open it"), lines[6])
     check(P.stayLine(.notACrash, SIGTERM, time: t) == nil, "nothing said of no crash")
     check(!lines.contains { $0.contains("\n") }, "one line each")
 }
@@ -266,10 +303,10 @@ if !onlyWiring {
     }
     let first = whole("first")
     let now = Date().timeIntervalSince1970
-    check(first.act == .reopen && first.opened != nil && first.opened == first.record && first.asked == 2, "opened again, written down before: \(first)")
+    check(first.act == .reopen(1) && first.opened != nil && first.opened == first.record && first.asked == 2, "opened again, written down before: \(first)")
     check(first.opened.map { $0.signal == SIGSEGV && $0.owed == true && abs($0.at - now) < 5 && $0.crashed <= $0.at && P.launched($0, now: now) != nil } == true, "with what it crashed of, when, and the lock owed: \(first)")
     let old = whole("old", opened: true, ran: 61)
-    check(old.act == .reopen && old.opened != nil, "a minute later it is a new crash: \(old)")
+    check(old.act == .reopen(1) && old.opened != nil, "a minute later it is a new crash: \(old)")
     for (name, w, why) in [("again", whole("again", opened: true, ran: 20), 20.0)] {
         guard case .stay(.again(let ran)) = w.act else { check(false, "\(name): \(w)"); continue }
         check(abs(ran - why) < 2 && w.record == nil && w.opened == nil, "within the minute it stays closed: \(w)")
@@ -286,6 +323,28 @@ if !onlyWiring {
     let unwritten = whole("unwritten", command: ["/usr/bin/touch", scratch.appendingPathComponent("opened-unwritten").path], folder: file.appendingPathComponent("in"))
     check(unwritten.act == .stay(.unremembered) && !FileManager.default.fileExists(atPath: scratch.appendingPathComponent("opened-unwritten").path), "not written down, not opened: \(unwritten)")
     check(whole("none", signal: SIGTERM).act == .stay(.notACrash), "no crash, nothing")
+
+    // The count, one file for both: what a stuck Sill wrote counts here, and what a crash writes counts there.
+    typealias K = ReopenPolicy
+    func counted(_ name: String, _ past: [(ago: Double, why: K.Record.Why)]) -> URL {
+        let folder = scratch.appendingPathComponent("folder-\(name)", isDirectory: true)
+        for p in past { check(ReopenCount.remember(.init(at: Date().timeIntervalSince1970 - p.ago, why: p.why, owed: nil), in: folder), "written down: \(p)") }
+        return folder
+    }
+    check(ReopenCount.file(in: scratch).lastPathComponent == "reopenings", "the file a stuck Sill has counted in all along")
+    let third = counted("third", [(900, .stuck), (300, .dark)])
+    let thirdRun = whole("third", folder: third), kept = ReopenCount.records(in: third)
+    check(thirdRun.act == .reopen(3) && thirdRun.opened != nil, "the third in an hour, two of them a stuck Sill's: \(thirdRun)")
+    check(kept.map(\.why) == [.stuck, .dark, .crash] && kept.last?.owed == true && abs((kept.last?.at ?? 0) - Date().timeIntervalSince1970) < 5, "counted with them: \(kept)")
+    let fourth = whole("fourth", opened: true, ran: 70, folder: third)
+    check(fourth.act == .stay(.bound) && fourth.opened == nil && fourth.record == nil && ReopenCount.records(in: third).count == 3, "the fourth stays closed, and counts for nothing: \(fourth)")
+    check(K.judge(.init(stuck: 60, limit: 60, past: kept.map(\.at), wall: Date().timeIntervalSince1970)) == .stay(.bound), "nor does a stuck one open itself then")
+    let later = whole("later", folder: counted("later", [(3700, .crash), (3650, .stuck), (3601, .crash)]))
+    check(later.act == .reopen(1) && later.opened != nil, "an hour later it opens itself again: \(later)")
+    // A count that can't be written down is as bad as no record.
+    let blocked = scratch.appendingPathComponent("folder-blocked", isDirectory: true), touched = scratch.appendingPathComponent("opened-blocked").path
+    try! FileManager.default.createDirectory(at: ReopenCount.file(in: blocked).appendingPathComponent("in"), withIntermediateDirectories: true)
+    check(whole("blocked", command: ["/usr/bin/touch", touched], folder: blocked).act == .stay(.unremembered) && !FileManager.default.fileExists(atPath: touched), "not counted, not opened")
 }
 
 // The wiring, read as text.
@@ -327,6 +386,8 @@ if let path = env["SILL_CHECK_ROOT"] {
           "the record read once and gone; off with the stuck Sill's own default")
     let launched = part(reopener, from: "    static func launched()", to: "\n    }\n")
     check(inOrder(launched, ["if let r = crash.withLock({ $0 }) { return (CrashReopenPolicy.openedLine(r.signal", "r.owed) }", "ReopenPolicy.launched("]), "the next Sill says it, and takes over the lock owed")
+    check(reopener.contains("folder.withLock { $0 }.map { ReopenCount.records(in: $0) } ?? []") && reopener.contains("return ReopenCount.remember(") && reopener.contains("folder.withLock { $0 = sillFolder }"),
+          "a stuck Sill counts in the same file, in the same folder")
     let run = part(reopener, from: "    package static func afterCrash(", to: "\n    }\n")
     check(inOrder(run, ["DarkenPolicy.reopenCommand(bundlePath: Bundle.main.bundleURL.path)", "command.insert(\"-F\", at: 1)", "HostLog.shared.configure(keepLines: 0", "CrashReopen.run(asked, command: command, folder: folder, updating: updating, open: open)", "HostLog.shared.flush()"]),
           "opened as a stuck Sill is, without asking about its windows, and its lines on the disk before it ends")
