@@ -145,8 +145,26 @@ check("card: a paired key's shown name, else the model description, else nil",
 check("short: the model description cut, a chosen name whole",
       D.short("iPad (iPad14,1)", model: "iPad (iPad14,1)") == "iPad" && D.short("Noah (work)", model: "iPad (iPad14,1)") == "Noah (work)")
 check("symbol: from the model, never the name",
-      D.symbol(model: "iPhone (iPhone16,1)", name: "Kitchen iPad") == "iphone" && D.symbol(model: "iPad (iPad15,7)", name: "My iPhone") == "ipad"
-      && D.symbol(model: nil, name: "iPhone (iPhone16,1)") == "iphone")
+      D.symbol(model: "iPhone (iPhone16,1)", name: "Kitchen iPad") == "iphone.gen3" && D.symbol(model: "iPad (iPad15,7)", name: "My iPhone") == "ipad.gen2"
+      && D.symbol(model: nil, name: "iPhone (iPhone16,1)") == "iphone.gen3" && D.symbol(model: "iPhone", name: "iPad16,2") == "iphone")
+// Every model that runs iOS 17 or later, by the front Xcode's Simulator and Apple's pages give it (Noah, 2026-12-27).
+let fronts: [(String, DeviceSymbol.Front, [String])] = [
+    ("iphone.gen1", .homeButton, ["iPhone12,8", "iPhone14,6"]),
+    ("iphone.gen2", .notch, ["iPhone11,2", "iPhone11,4", "iPhone11,8", "iPhone12,1", "iPhone12,3", "iPhone12,5", "iPhone13,1", "iPhone13,2", "iPhone13,3", "iPhone13,4",
+                             "iPhone14,2", "iPhone14,3", "iPhone14,4", "iPhone14,5", "iPhone14,7", "iPhone14,8", "iPhone17,5", "iPhone18,5"]),
+    ("iphone.gen3", .island, ["iPhone15,2", "iPhone15,3", "iPhone15,4", "iPhone15,5", "iPhone16,1", "iPhone16,2", "iPhone17,1", "iPhone17,2", "iPhone17,3", "iPhone17,4",
+                              "iPhone18,1", "iPhone18,2", "iPhone18,3", "iPhone18,4", "iPhone19,2", "iPhone19,3"]),
+    ("ipad.gen1", .padHomeButton, ["iPad7,1", "iPad7,3", "iPad7,6", "iPad7,12", "iPad11,1", "iPad11,3", "iPad11,7", "iPad12,2"]),
+    ("ipad.gen2", .pad, ["iPad8,1", "iPad8,12", "iPad13,2", "iPad13,18", "iPad14,1", "iPad14,3", "iPad14,9", "iPad15,3", "iPad15,7", "iPad16,2", "iPad16,6", "iPad17,2", "iPad17,4"])]
+for (symbol, front, models) in fronts {
+    check("\(symbol): each model with that front", models.allSatisfy { DeviceSymbol.front($0) == front && DeviceSymbol.name(model: $0, word: "x") == symbol && DeviceSymbol.name(model: "iPhone (\($0))", word: "x") == symbol
+          && DeviceSymbol.name(model: "\($0) simulator", word: "x") == symbol })
+}
+let duoSymbol: Bool = { if #available(macOS 27.2, *) { return true }; return false }()
+check("the iPhone Duo is one, where the system has its symbol", DeviceSymbol.front("iPhone (iPhone19,4)") == .duo && DeviceSymbol.name(model: "iPhone19,4", word: "iPhone") == (duoSymbol ? "iphone.duo" : "iphone")
+      && DeviceSymbol.name(model: "iPhone19,4", word: "iPhone", open: true) == (duoSymbol ? "iphone.duo.open.portrait" : "iphone") && DeviceSymbol.name(model: "iPhone18,3", word: "iPhone", open: true) == "iphone.gen3")
+check("a model of later years, or none: the plain one", DeviceSymbol.name(model: "iPhone31,1", word: "iPhone") == "iphone" && DeviceSymbol.name(model: "iPad31,1", word: "iPad") == "ipad"
+      && DeviceSymbol.name(model: nil, word: "iPad") == "ipad" && DeviceSymbol.name(model: nil, word: "iPhone") == "iphone" && DeviceSymbol.front("Mac16,10") == nil && DeviceSymbol.front(nil) == nil)
 check("a change of name counts once in ten seconds, and at once after a clock set back",
       D.hearEvery == 10 && D.hearsChange(last: nil, now: 100) && !D.hearsChange(last: 100, now: 100) && !D.hearsChange(last: 100, now: 109.9)
       && D.hearsChange(last: 100, now: 110) && D.hearsChange(last: 100, now: 50))

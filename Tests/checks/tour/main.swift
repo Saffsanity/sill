@@ -1240,6 +1240,8 @@ check(texts(words(.settings, L, features: with { $0.fullScreen = false })) == [G
 check(texts(words(.settings, L, voiceOver: true)) == [G1VO, G2, G3, G4], "under VoiceOver: VoiceOver's way back")
 check(texts(words(.settings, L, device: "iPhone")).last == "Hold your iPhone upright for a trackpad and keys."
       && words(.settings, L, device: "iPhone").rows.last?.symbol == "iphone", "the upright row on iPhone")
+check(TourPolicy.copy(.settings, L, mac: "Mac mini", device: "iPhone", voiceOver: false, firstOfRun: false, deviceSymbol: "iphone.gen2", features: allOn).rows.last?.symbol == "iphone.gen2",
+      "and that row's picture is this device's own")
 check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "Everyday settings, then menus.",
       "a phone's settings card")
 for f in everyFeatures {

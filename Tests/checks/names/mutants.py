@@ -10,7 +10,16 @@ W = "Sources/StreamProtocol/Compatibility.swift"
 V = "Sources/StreamProtocol/Viewport.swift"
 P = "Sources/SillHost/HostIdentity.swift"
 T = "Sources/StreamProtocol/SafeText.swift"
+G = "Sources/StreamProtocol/DeviceSymbol.swift"
 M = [
+    # Each device's own front
+    ("an iPhone SE without its Home button", G, "case (...10, _), (12, 8), (14, 6): return .homeButton", "case (...10, _), (12, 8): return .homeButton"),
+    ("an iPhone 16e with an island", G, "case (11...14, _), (17, 5), (18, 5): return .notch", "case (11...14, _), (18, 5): return .notch"),
+    ("the Duo any iPhone", G, "        case (19, 4): return .duo\n", ""),
+    ("the Duo's closed symbol when open", G, 'open ? "iphone.duo.open.portrait" : "iphone.duo"', '"iphone.duo"'),
+    ("an iPad with no Home button", G, "case ...7, 11, 12: return .padHomeButton", "case ...7: return .padHomeButton"),
+    ("a chosen name decides", G, "front(model ?? word)", "front(word)"),
+    ("a later iPhone drawn as an iPad", G, '? "iphone" : "ipad"', '? "ipad" : "ipad"'),
     # A pairing ask, and the window order's key
     ("an ask's own name bare", H, '        if let n = NameRules.own(own) { return "\\u{201C}\\(n)\\u{201D}" }', '        if let n = NameRules.own(own) { return n }'),
     ("an ask's model word in quotes", H, '        if w != "Device" { return w }', '        if w != "Device" { return "\\u{201C}\\(w)\\u{201D}" }'),

@@ -205,7 +205,7 @@ struct ConnectionTestRows: View {
             .font(.title3.weight(.semibold))
             Text(Words.answer(r, viewer)).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
             if let way = Words.way(r) {
-                TestWay(way: way, device: viewer.device, mac: viewer.mac, deviceSymbol: device == "iPad" ? "ipad" : "iphone").padding(.top, 6)
+                TestWay(way: way, device: viewer.device, mac: viewer.mac, deviceSymbol: DeviceSymbol.name(model: ClientStatsReporter.hardwareIdentifier, word: device)).padding(.top, 6)
             }
         }
         .padding(14)
