@@ -6,7 +6,7 @@ import module
 D = "iOSClient/StreamFrameRate.swift"
 R = "iOSClient/RemoteRoute.swift"
 P = "Sources/StreamProtocol/StreamRate.swift"
-WANTED = "        return min(screenMaximum, lowPowerMode || cappedAway ? 60 : 120)\n"
+WANTED = "        return min(screenMaximum, own ?? 120, lowPowerMode || cappedAway ? 60 : 120)\n"
 CAPPED = "        let cappedAway = route?.capsFrameRateByDefault == true && !highFrameRateAway\n"
 REASON = "        guard route?.capsFrameRateByDefault == true, highFrameRateAway, wanted > 60, let running, running > 60 else { return nil }\n"
 SCREEN = "        if !lowPowerMode || reading > 60 { return (reading, reading) }\n"
@@ -16,14 +16,24 @@ M = [
     ("A2 no cap away", D, CAPPED, "        let cappedAway = false\n"),
     ("A3 capped at home", D, CAPPED, "        let cappedAway = !highFrameRateAway\n"),
     ("A4 the switch upside down", D, CAPPED, "        let cappedAway = route?.capsFrameRateByDefault == true && highFrameRateAway\n"),
-    ("A5 Low Power Mode does not count", D, WANTED, "        return min(screenMaximum, cappedAway ? 60 : 120)\n"),
-    ("A6 Low Power Mode gives way to the switch", D, WANTED, "        return min(screenMaximum, (lowPowerMode && !highFrameRateAway) || cappedAway ? 60 : 120)\n"),
-    ("A7 the screen does not count", D, WANTED, "        return lowPowerMode || cappedAway ? 60 : 120\n"),
-    ("A8 no ceiling of 120", D, WANTED, "        return min(screenMaximum, lowPowerMode || cappedAway ? 60 : 240)\n"),
+    ("A5 Low Power Mode does not count", D, WANTED, "        return min(screenMaximum, own ?? 120, cappedAway ? 60 : 120)\n"),
+    ("A6 Low Power Mode gives way to the switch", D, WANTED, "        return min(screenMaximum, own ?? 120, (lowPowerMode && !highFrameRateAway) || cappedAway ? 60 : 120)\n"),
+    ("A7 the screen does not count", D, WANTED, "        return min(own ?? 120, lowPowerMode || cappedAway ? 60 : 120)\n"),
+    ("A8 no ceiling of 120", D, WANTED, "        return min(screenMaximum, own ?? 240, lowPowerMode || cappedAway ? 60 : 240)\n"),
     ("A9 on by default", D, "static let highFrameRateAwayDefault = false", "static let highFrameRateAwayDefault = true"),
     ("A10 another stored name", D, 'static let highFrameRateAwayKey = "Sill.highFrameRateAway"', 'static let highFrameRateAwayKey = "SillHighFrameRateAway"'),
     ("A11 by address capped too", R, "var capsFrameRateByDefault: Bool { self != .address }", "var capsFrameRateByDefault: Bool { true }"),
     ("A12 the internet not capped", R, "var capsFrameRateByDefault: Bool { self != .address }", "var capsFrameRateByDefault: Bool { self != .address && self != .internet }"),
+    # This device's own Frame Rate.
+    ("O1 its own does not count", D, WANTED, "        return min(screenMaximum, lowPowerMode || cappedAway ? 60 : 120)\n"),
+    ("O2 its own over Low Power Mode", D, WANTED, "        return min(screenMaximum, own ?? (lowPowerMode || cappedAway ? 60 : 120))\n"),
+    ("O3 the Mac's lowered for every device", D, "(fps, fps > limit ? fps : nil)", "(fps, fps != limit ? fps : nil)"),
+    ("O4 the Mac's never raised", D, "(fps, fps > limit ? fps : nil)", "(fps, nil)"),
+    ("O5 the row over the Mac's", D, "{ min(own ?? limit, limit) }", "{ own ?? limit }"),
+    ("O6 90 asked of an older Mac", D, "        return offered?.filter { $0 <= stored }.max() ?? stored\n", "        return stored\n"),
+    ("O7 a rate over its own", D, "offered?.filter { $0 <= stored }.max()", "offered?.max()"),
+    ("O8 nothing stored taken for a rate", D, "guard let stored, stored > 0 else", "guard let stored else"),
+    ("O9 another stored name", D, 'static let ownKey = "Sill.frameRate"', 'static let ownKey = "SillFrameRate"'),
     # What the Mac makes of it.
     ("B1 the Mac's Frame Rate does not hold it", P, "        min(limit, max(least, asked.max() ?? unsaid))\n", "        max(least, asked.max() ?? unsaid)\n"),
     ("B2 the slowest device decides", P, "asked.max() ?? unsaid", "asked.min() ?? unsaid"),
