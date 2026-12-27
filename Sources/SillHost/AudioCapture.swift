@@ -28,6 +28,8 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
     }
 
     private let filter: SCContentFilter
+    /// What the log says is asked for (CaptureAsk).
+    private let of: CaptureAsk.Of
     /// The pipeline's `sill.audio`: the buffers, and the thrown-away picture.
     private let queue: DispatchQueue
     /// The running stream: set and taken on the main actor (start, stop), and taken by the delegate on
@@ -46,8 +48,9 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
 
     static let startStopTimeout: TimeInterval = 2
 
-    init(filter: SCContentFilter, queue: DispatchQueue) {
+    init(filter: SCContentFilter, queue: DispatchQueue, of: CaptureAsk.Of) {
         self.filter = filter
+        self.of = of
         self.queue = queue
     }
 
@@ -68,9 +71,9 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         streamLock.withLock { current = stream }
         do {
-            try await Self.bounded("start", after: Self.startStopTimeout, { done in stream.startCapture(completionHandler: done) }) {
+            try await Self.bounded("start", after: Self.startStopTimeout, { [of] done in stream.askStart(of, again: false, done) }) { [of] in
                 // Started after all, once the start was given up on: stopped again, never left running.
-                stream.stopCapture { _ in }
+                stream.askStop(of) { _ in }
             }
         } catch {
             _ = take(stream)
@@ -80,7 +83,7 @@ final class AudioCapture: NSObject, AudioSource, SCStreamOutput, SCStreamDelegat
 
     func stop() async {
         guard let stream = take() else { return }
-        try? await Self.bounded("stop", after: Self.startStopTimeout, { done in stream.stopCapture(completionHandler: done) }) {}
+        try? await Self.bounded("stop", after: Self.startStopTimeout, { [of] done in stream.askStop(of, done) }) {}
         // stopCapture returning does not mean the handler queue has drained.
         await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in queue.async { c.resume() } }
     }
