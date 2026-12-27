@@ -118,7 +118,7 @@ struct PointerControl {
     /// scroll-gesture event. Keys, typed text and a switch of the input source cannot.
     static func movesPointer(_ event: InputEvent) -> Bool {
         switch event {
-        case .pointer, .scroll, .scrollGesture, .magnify, .rotate: return true
+        case .pointer, .scroll, .scrollGesture, .magnify, .rotate, .nudge: return true
         case .text, .key, .inputSource: return false
         case .specialKey: return false
         }

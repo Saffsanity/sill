@@ -392,7 +392,7 @@ check(!P.allowed(.offConsole, offConsoleView: true).virtualDisplay && !P.makesDe
 // MARK: - The server's gate
 
 let gateKinds: [StreamMessageKind] = [.parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick, .cursorShape,
-                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera, .appDates]
+                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera, .appDates, .widgets]
 let pictures: [P.Picture?] = [nil, .placeholder, .display, .window]
 for rd in readings { for kind in gateKinds { for picture in pictures {
     let got = P.withheld(kind, picture: picture, reading: rd)
@@ -401,7 +401,7 @@ for rd in readings { for kind in gateKinds { for picture in pictures {
         switch kind {
         // A window's frames always; the display's where the rule does not let it stream (a locked screen does, off console never).
         case .frame, .parameterSets: want = (picture ?? .window) == .window || (picture == .display && !P.allowed(rd).display)
-        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: want = true
+        case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer, .widgets: want = true
         case .camera: want = true   // a device's camera is refused at any lock: no demand goes either
         case .appDates: want = true  // what runs here and when, as the app list
         default: want = false
@@ -833,6 +833,7 @@ for kind in gateKinds { for picture in pictures {
     case .fileChunk, .fileTransfer: want = true          // nothing a device sends acts in the view, nor goes to it
     case .camera: want = true   // off console the camera is refused, the view or not
     case .appDates: want = true  // no All apps in the view: nothing asks, and when the apps were used is not its to say
+    case .widgets: want = true   // the console's volume and Spotify, not the view's
     default: want = false
     }
     check(got == want, "the view: kind \(kind.rawValue) (\(picture.map { "\($0)" } ?? "no picture")) \(want ? "withheld" : "sent")")

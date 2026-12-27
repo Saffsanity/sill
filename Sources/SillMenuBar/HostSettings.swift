@@ -54,6 +54,7 @@ final class HostSettings {
         static let updateCheck = "updateCheck"
         static let macName = "macName"
         static let shareClipboard = "shareClipboard"
+        static let trackpadDeck = "trackpadDeck"
         static let shareClipboardImages = "shareClipboardImages"
         static let sendAudio = "sendAudio"
         /// Set at the first launch of a build that asks `HostConfig.sendAudioToSave` (issue #419).
@@ -445,6 +446,9 @@ final class HostSettings {
                             cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
         saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
+        if let deck = defaults.stringArray(forKey: Key.trackpadDeck) {
+            saved.trackpadDeck = deck
+        }
         config = saved
         darkenOnlyAway = defaults.bool(forKey: Key.darkenOnlyAway)
         let unusedSince = defaults.double(forKey: Key.directUnusedSince)
@@ -483,6 +487,7 @@ final class HostSettings {
         if config.remoteAccess != old.remoteAccess { defaults.set(config.remoteAccess, forKey: Key.remoteAccess) }
         if config.remotePort != old.remotePort { defaults.set(config.remotePort, forKey: Key.remotePort) }
         if config.internetAccess != old.internetAccess { defaults.set(config.internetAccess, forKey: Key.internetAccess) }
+        if config.trackpadDeck != old.trackpadDeck { defaults.set(config.trackpadDeck, forKey: Key.trackpadDeck) }
         if config.shareClipboard != old.shareClipboard { defaults.set(config.shareClipboard, forKey: Key.shareClipboard) }
         if config.shareClipboardImages != old.shareClipboardImages { defaults.set(config.shareClipboardImages, forKey: Key.shareClipboardImages) }
         if config.sendAudio != old.sendAudio { defaults.set(config.sendAudio, forKey: Key.sendAudio) }

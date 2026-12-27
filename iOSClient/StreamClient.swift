@@ -1134,6 +1134,30 @@ final class StreamClient: ObservableObject {
     /// DeviceTakes): everything, as each connection starts. Main thread.
     private var hostTakes: Int?
     private var takesSaid = DeviceTakes.everything
+    /// Whether this session's Mac supports Trackpad Only mode (`WindowList.trackpad`, `DeviceTakes.trackpadOnly`,
+    /// `Hello.trackpadOnly`, `InputEvent.nudge`; issue #551); nil from an older Mac. Cleared with the session.
+    @Published var hostTrackpad: Int? { didSet { trackpadOnlyChanged() } }
+    @Published private var hostTrackpadBluetooth: Int?
+    @Published private(set) var trackpadBluetoothState: TrackpadBluetoothClient.State = .off
+    private(set) var trackpadBluetoothSurface = 0
+    private lazy var trackpadBluetooth = TrackpadBluetoothClient(
+        sendControl: { [weak self] in self?.sendTrackpadBluetoothControl($0) },
+        changed: { [weak self] next in
+            guard let self else { return }
+            // A continuing touch or coast on the old surface must never cross the transport boundary.
+            if self.trackpadBluetoothState.ownsPointer || next.ownsPointer { self.trackpadBluetoothSurface += 1 }
+            self.trackpadBluetoothState = next
+        })
+    /// When this device's Trackpad Only mode last turned on, on the uptime clock (`setTrackpadOnly`).
+    private var trackpadOnlySince: TimeInterval?
+    /// True while this session is running in Trackpad Only mode (requested AND supported by this Mac).
+    @Published private(set) var trackpadOnly = false {
+        didSet {
+            guard trackpadOnly != oldValue else { return }
+            DeviceIdleTimer.shared.update()
+            PictureInPictureHub.shared.update()
+        }
+    }
     /// Sill has been away for `BackgroundStay.settle` with nothing keeping it running, and the look that says so.
     private var leftSill = false
     private var leaveWork: DispatchWorkItem?
@@ -1179,6 +1203,15 @@ final class StreamClient: ObservableObject {
     /// Mac that does, nil from one before it, whose Last Used and Last Updated the Apps list shows dimmed. And its answers
     /// in this session, by `AppDates.of`, so the list opened again shows its last order at once. Cleared with the session.
     @Published var hostAppDates: Int?
+    /// Whether this session's Mac takes laptop widget commands and sends state (kind 67, `WindowList.widgets`):
+    /// 1 from a host that does (`Widgets.generation`). Nil from every host before, and while it is locked.
+    @Published var hostWidgets: Int?
+    /// The Mac's output volume and Spotify state as last sent (kind 67, Widgets.swift).
+    @Published private(set) var widgetsState: WidgetState?
+    /// Whether a visible laptop widget needs state (set by TrackpadOnlyScreen).
+    private var widgetsWanted = false
+    /// Whether this connection has sent its subscribe for the current session.
+    private var widgetsSubscribed = false
     @Published var appDates: [String: AppDates] = [:]
     /// The stream's input view's handler of the Mac's kind 56, on the main queue (`dictatedBreakLink`).
     private var dictatedBreakReceived: ((DictatedBreak) -> Void)?
@@ -1540,6 +1573,7 @@ final class StreamClient: ObservableObject {
     // Pointer-move coalescing, all touched on `queue` only.
     private var movePace = FramePace.MovePace()   // 125 Hz ceiling; a Pencil can report at 120+ Hz
     private var pendingMove: (kind: StreamMessageKind, payload: Data)?   // a pointer move, or a Pencil's hover
+    private var pendingNudge: (dx: Double, dy: Double)?                  // accumulated relative nudge while waiting to flush
     private var moveFlushScheduled = false
 
     /// DEBUG: saved Macs seeded for this run by `-Sill.savedMacs '<JSON>'`; nothing is written back.
@@ -1707,7 +1741,7 @@ final class StreamClient: ObservableObject {
     /// This session, as Picture in Picture's offer reads it (PictureInPicturePolicy.qualifies). Main thread.
     var pictureInPictureSession: PictureInPicturePolicy.Session {
         PictureInPicturePolicy.Session(switchOn: Self.pictureInPictureOn, supported: PictureInPicture.supported,
-                                       connected: connected, streaming: active != .none,
+                                       connected: connected, streaming: active != .none && !trackpadOnly,
                                        pictureCame: videoSize != .zero, covered: lockShade != nil)
     }
 
@@ -1866,7 +1900,7 @@ final class StreamClient: ObservableObject {
         let now = ProcessInfo.processInfo.systemUptime
         let wait = KeyframeRecovery.answerWait(worstRttMs: lastRttMaxMs)
         let wasOut = keyframeRecovery.asked
-        let decision = keyframeRecovery.consider(now: now, active: pictureActive, streaming: active != .none, wait: wait)
+        let decision = keyframeRecovery.consider(now: now, active: pictureActive, streaming: active != .none && !trackpadOnly, wait: wait)
         #if DEBUG
         // An ask that was out and is owed again (it goes now, or waits for the spacing): no keyframe came.
         var unanswered = false
@@ -2537,7 +2571,11 @@ final class StreamClient: ObservableObject {
     /// that says "Wired" is dialled over its wired interface first (`wiredDial`); a Remote row dials
     /// the saved Mac's addresses through the remote door. At home the row's door decides the rest
     /// (`dial`): a pinned session, the ask, a session on an open door, a plain one, or nothing.
-    func connect(to mac: FoundMac) {
+    func connect(to mac: FoundMac, trackpadOnly requestedTrackpadOnly: Bool? = nil) {
+        if let requestedTrackpadOnly {
+            UserDefaults.standard.set(requestedTrackpadOnly, forKey: TrackpadOnlyMode.key)
+            trackpadOnlyChanged()
+        }
         #if DEBUG
         if mockDiscovery {
             switch mac.route {
@@ -3001,6 +3039,8 @@ final class StreamClient: ObservableObject {
         hello.desktopPick = DesktopPick.generation
         hello.sync = SyncPolicy.current
         hello.gamepads = Gamepad.generation
+        // Laptop widgets (kind 67, Widgets.swift): this device reads the Mac's volume and Spotify state.
+        hello.widgets = Widgets.generation
         // Share Camera (docs/camera-plan.md §5): this device sends its camera as generation 1 and reads type 3, so
         // a Mac that takes cameras sends it kind 46's demands; whether the camera ever runs is the switch's.
         hello.camera = CameraCodec.generation
@@ -3024,6 +3064,7 @@ final class StreamClient: ObservableObject {
         var hello = helloBase
         if HDRScreen.shows { hello.hdr = HDRWire.generation }
         if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
+        if TrackpadOnlyMode.stored { hello.trackpadOnly = TrackpadOnly.generation }
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
         hello.appIcon = AppIconNow.name
         return Wire.encode(hello)
@@ -3598,6 +3639,7 @@ final class StreamClient: ObservableObject {
         // `followBestPath`'s, and through the remote door for the move home.
         guard connected, let old = connection, connectedDirectly == (kind == .fromDirect),
               kind != .fromRemote || session?.route.isRemote == true else { c.cancel(); return }
+        stopTrackpadBluetooth(informHost: false)  // the Bluetooth grant belongs to the old TLS connection
         // From here `c` is the session's: the old connection's pings and one-second windows stop at
         // their next turn, since each checks that it is still `connection`, and its read loop goes on
         // only until the fence's pong (`deliver`), or stops at once without a fence.
@@ -4676,6 +4718,7 @@ final class StreamClient: ObservableObject {
     /// never delivered its window list: the connect screen never left, and its Remote rows must not
     /// vanish for another 3 s. Main thread.
     func tearDown(status: String, restartSearch: Bool = true) {
+        stopTrackpadBluetooth(informHost: false)
         endBackgroundGrace(why: "the session ended")
         // Picture in Picture shows nothing of a session that has ended: it stops (PictureInPicturePolicy.stops;
         // the reconnect runs when Sill comes back, as after any stay in the background).
@@ -4711,7 +4754,7 @@ final class StreamClient: ObservableObject {
         queue.async {
             self.lastParameterSets = nil; self.lastKeyframe = nil; self.keyframeWanted = nil
             self.lastParameterSetsData = nil; self.framesSinceKeyframe = 0; self.lastAudioFormat = nil; self.recordingTap = nil
-            self.pendingMove = nil; self.pendingCursorKind = nil; self.stopMeasuring()
+            self.pendingMove = nil; self.pendingNudge = nil; self.pendingCursorKind = nil; self.stopMeasuring()
         }
         firstListDeadline?.cancel()
         firstListDeadline = nil
@@ -4728,6 +4771,8 @@ final class StreamClient: ObservableObject {
         statsAsked = false
         hostTakes = nil
         takesSaid = .everything
+        hostTrackpad = nil
+        hostTrackpadBluetooth = nil
         hostTextFocus = nil
         textFocusStopped = false
         macStats = nil
@@ -4743,6 +4788,9 @@ final class StreamClient: ObservableObject {
         hostDictatedBreaks = nil
         hostAppDates = nil
         appDates = [:]
+        hostWidgets = nil
+        widgetsState = nil
+        widgetsSubscribed = false
         hostRecordings = nil
         hostDesktopPick = nil
         hostDesktopStart = nil
@@ -4997,6 +5045,7 @@ final class StreamClient: ObservableObject {
     private func askForDesktopByItself() {
         desktopRecheck?.cancel()
         desktopRecheck = nil
+        guard !trackpadOnly else { return }
         lastAutoDesktop = Date()
         request(.desktop)
         choicesAtLastAuto = choicesSent
@@ -5118,20 +5167,115 @@ final class StreamClient: ObservableObject {
         link.send(message.serialized())
     }
 
+    // MARK: - Laptop widgets (kind 67, Widgets.swift)
+
+    /// Whether a visible widget needs the Mac's volume/Spotify state (set by TrackpadOnlyScreen).
+    /// Subscribes once per connection when it does, unsubscribes when it does not.
+    func setWidgetsWanted(_ on: Bool) {
+        if widgetsWanted != on { widgetsWanted = on }
+        syncWidgetSubscription()
+    }
+
+    private func syncWidgetSubscription() {
+        let want = widgetsWanted && (hostWidgets ?? 0) >= Widgets.generation
+        guard want != widgetsSubscribed else { return }
+        widgetsSubscribed = want
+        send(.widgets, payload: Wire.encode(WidgetCommand(subscribe: want)))
+    }
+
+    private func sendWidget(_ command: WidgetCommand) {
+        guard widgetsSubscribed, (hostWidgets ?? 0) >= Widgets.generation else { return }
+        send(.widgets, payload: Wire.encode(command))
+    }
+
+    /// Sets the Mac's output volume (0...1).
+    func setWidgetVolume(_ value: Double) {
+        sendWidget(WidgetCommand(volume: min(1, max(0, value))))
+    }
+
+    /// Mutes or unmutes the Mac's output.
+    func setWidgetMuted(_ muted: Bool) {
+        sendWidget(WidgetCommand(muted: muted))
+    }
+
+    /// One of `Widgets.spotifyActions` (playPause, next, previous).
+    func spotifyWidget(_ action: String) {
+        guard Widgets.spotifyActions.contains(action) else { return }
+        sendWidget(WidgetCommand(spotify: action))
+    }
+
+    private func receiveWidgetState(_ state: WidgetState) {
+        if widgetsState != state { widgetsState = state }
+    }
+
     /// Tells the Mac what this device takes of the stream now, when that changed (kind 65): at each list, after a move,
     /// and wherever `takesNow` can change. A Mac from before it is told nothing and sends everything. Main thread.
     func updateTakes() {
-        guard let next = DeviceTakes.next(hostSays: hostTakes, said: takesSaid, now: takesNow) else { return }
+        guard let next = DeviceTakes.next(hostSays: hostTakes, hostTrackpad: hostTrackpad, said: takesSaid, now: takesNow) else { return }
         takesSaid = next
         send(.deviceTakes, payload: Wire.encode(next))
         #if DEBUG
-        print("takes: told the Mac: \(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound")")
+        print("takes: told the Mac: \(next.isTrackpadOnly ? "trackpad only" : "\(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound")")")
         #endif
     }
 
     /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
     private var takesNow: DeviceTakes {
-        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill)
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill, trackpadOnly: trackpadOnly)
+    }
+
+    // MARK: - Trackpad Only (#551)
+
+    var canTryTrackpadBluetooth: Bool {
+        guard connected, trackpadOnly, lockWhy == nil, (hostTrackpadBluetooth ?? 0) >= TrackpadBluetooth.generation,
+              let session, !session.route.isRemote, let trust = session.home, case .saved = trust else { return false }
+        return true
+    }
+
+    func startTrackpadBluetooth() {
+        guard canTryTrackpadBluetooth else { return }
+        trackpadBluetooth.start()
+    }
+
+    func stopTrackpadBluetooth(informHost: Bool = true) {
+        guard trackpadBluetoothState != .off else { return }
+        trackpadBluetooth.stop(informHost: informHost)
+    }
+
+    private func sendTrackpadBluetoothControl(_ control: TrackpadBluetooth.Control) {
+        guard let connection else { return }
+        queue.async { [weak self] in
+            guard let self, self.connection === connection else { return }
+            self.flushPendingMove()
+            self.send(.trackpadBluetooth, Wire.encode(control))
+        }
+    }
+
+    /// Toggles Trackpad Only mode from Settings, Connect screen, or the Trackpad Only screen. Main thread.
+    func setTrackpadOnly(_ on: Bool) {
+        noteAction()
+        if !on { stopTrackpadBluetooth() }
+        UserDefaults.standard.set(on, forKey: TrackpadOnlyMode.key)
+        let was = trackpadOnly
+        trackpadOnlyChanged()
+        guard connected, trackpadOnly != was else { return }
+        onCaretMayMove?()
+        if trackpadOnly { stopRecording(.stop) }
+        updateTakes()
+        let now = ProcessInfo.processInfo.systemUptime
+        guard !trackpadOnly else { trackpadOnlySince = now; return }
+        // Returning to Show Picture: restore menus and pick a source if nothing streams.
+        subscribeToMenus()
+        if active == .none {
+            if !Self.noAutoDesktop { askForDesktopByItself() }
+        } else if let since = trackpadOnlySince, now - since < 5 {
+            request(active)
+        }
+    }
+
+    private func trackpadOnlyChanged() {
+        let now = TrackpadOnlyMode.stored && TrackpadOnly.takes(hostTrackpad)
+        if trackpadOnly != now { trackpadOnly = now }
     }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format
@@ -5165,6 +5309,7 @@ final class StreamClient: ObservableObject {
         case .inputSource: guard InputSource.macTakes(hostInputSource) else { return }
         // Nor a key of the function row as its icon says (`specialKeys`, SpecialKey).
         case .specialKey: guard SpecialKey.macTakes(hostSpecialKeys) else { return }
+        case .nudge: guard TrackpadOnly.takes(hostTrackpad) else { return }
         default: break
         }
         // Every input passes here, a hover and a flick's coast included: the tour's rule counts it
@@ -5186,11 +5331,16 @@ final class StreamClient: ObservableObject {
         // flick's coast still running out under Take the Tour.
         if inputPaused { print("tour: INPUT SENT WHILE THE TOUR SHOWED: \(event)") }
         #endif
+        if trackpadBluetoothState.ownsPointer, TrackpadBluetooth.supports(event) {
+            trackpadBluetooth.send(event)
+            return
+        }
         queue.async { [weak self] in
             guard let self else { return }
             // Every input hands this device the pointer, coalesced moves included, here where the
             // Mac's reports are judged, so none can slip between an input and its count.
             self.pointerNoteSent(event)
+            if case .nudge(let dx, let dy) = event { self.sendNudge(dx: dx, dy: dy); return }
             guard case .pointer(.move, _, _) = event else {
                 self.flushPendingMove()
                 self.send(.input, Wire.encode(event))
@@ -5203,6 +5353,7 @@ final class StreamClient: ObservableObject {
     /// On `queue`: a message of which only the newest matters (a pointer move, a Pencil's hover), as
     /// often as `movePace` lets it; one that comes sooner waits, replacing any that waited.
     private func sendLatest(_ kind: StreamMessageKind, _ payload: Data) {
+        if pendingNudge != nil { flushPendingMove() }
         let now = CACurrentMediaTime()
         let wait = movePace.wait(at: now)
         if wait <= 0 {
@@ -5220,6 +5371,16 @@ final class StreamClient: ObservableObject {
                 }
             }
         }
+    }
+
+    /// On `queue`: relative pointer nudge, spaced at `movePace`. Every delta counts, so rapid nudges sum
+    /// rather than replacing one another.
+    private func sendNudge(dx: Double, dy: Double) {
+        if pendingNudge == nil { flushPendingMove() }
+        let sum = (dx: (pendingNudge?.dx ?? 0) + dx, dy: (pendingNudge?.dy ?? 0) + dy)
+        pendingNudge = nil
+        sendLatest(.input, Wire.encode(InputEvent.nudge(dx: sum.dx, dy: sum.dy)))
+        if pendingMove != nil { pendingNudge = sum }
     }
 
     /// This device's switch for three-finger gestures (the Settings panel's This iPad group): on
@@ -5268,7 +5429,7 @@ final class StreamClient: ObservableObject {
     @discardableResult
     func sendGesture(_ gesture: TrackpadGestures.Gesture, fingers: Int) -> Bool {
         var windowStreams = false
-        if case .window = active { windowStreams = true }
+        if case .window = active, !trackpadOnly { windowStreams = true }
         let plan = TrackpadGestures.sending(switchOn: Self.gesturesOn, connected: connected, hostGestures: hostGestures,
                                             generation: TrackpadGesture.generation, windowStreams: windowStreams)
         guard plan.send else { return false }
@@ -5287,6 +5448,7 @@ final class StreamClient: ObservableObject {
     private func flushPendingMove() {
         guard let move = pendingMove else { return }
         pendingMove = nil
+        pendingNudge = nil
         movePace.went(at: CACurrentMediaTime())
         send(move.kind, move.payload)
     }
@@ -5497,6 +5659,7 @@ final class StreamClient: ObservableObject {
         case .scroll(let x, let y, _, _): pointerNote(.scroll(CGPoint(x: x, y: y)), "a scroll")
         case .scrollGesture(let phase, let x, let y): pointerNote(.scroll(CGPoint(x: x, y: y)), "a scroll's \(phase)")
         case .text: pointerNote(.other, "text")
+        case .nudge: pointerNote(.other, "a nudge")
         case .key(let usage, let down, _): pointerNote(.other, "key \(usage) \(down ? "down" : "up")")
         case .inputSource: pointerNote(.other, "a keyboard switch")
         case .specialKey(let name, _): pointerNote(.other, "the \(name) key")
@@ -5740,6 +5903,11 @@ final class StreamClient: ObservableObject {
                 if self.hostConnectionTest != list.connectionTest { self.hostConnectionTest = list.connectionTest }
                 self.updateStatsAsk()
                 self.hostTakes = list.deviceTakes
+                if self.hostTrackpad != list.trackpad { self.hostTrackpad = list.trackpad }
+                if self.hostTrackpadBluetooth != list.trackpadBluetooth { self.hostTrackpadBluetooth = list.trackpadBluetooth }
+                if self.trackpadBluetoothState.ownsPointer, why != nil || !self.canTryTrackpadBluetooth {
+                    self.stopTrackpadBluetooth()
+                }
                 self.updateTakes()
                 self.hostTextFocusChanged(list.textFocus)
                 if self.hostProtocol != list.protocol { self.hostProtocol = list.protocol }
@@ -5751,6 +5919,8 @@ final class StreamClient: ObservableObject {
                 self.hostKeyRepeat = list.keyRepeat
                 self.hostDictatedBreaks = list.dictatedBreaks
                 if self.hostAppDates != list.appDates { self.hostAppDates = list.appDates }
+                if self.hostWidgets != list.widgets { self.hostWidgets = list.widgets }
+                self.syncWidgetSubscription()
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
                 if self.hostDesktopStart != list.desktopStart { self.hostDesktopStart = list.desktopStart }
@@ -5792,7 +5962,7 @@ final class StreamClient: ObservableObject {
                     self.moveHomeIfListed()
                     // Once per connection, now that the Mac has let this device in: the Mac's menus,
                     // their top level now and again whenever it changes (a Mac from before them skips it).
-                    self.subscribeToMenus()
+                    if !self.trackpadOnly { self.subscribeToMenus() }
                     #if DEBUG
                     InputScript.sessionListed(self)   // -SillInputScript: its clock starts here
                     SettingsScript.sessionListed(self)   // -SillSettingsScript: and this one's
@@ -5824,7 +5994,7 @@ final class StreamClient: ObservableObject {
                 // what this device was watching is picked again (`resumeSource`).
                 if let resume = self.resumeSource {
                     self.resumeSource = nil
-                    if list.active == .none {
+                    if list.active == .none, !self.trackpadOnly {
                         var pick = resume
                         if case .window(let id) = resume, !list.windows.contains(where: { $0.id == id && $0.minimized != true }) { pick = .desktop }
                         #if DEBUG
@@ -5841,7 +6011,7 @@ final class StreamClient: ObservableObject {
                 // most once every 10 s, so a host that cannot start the Desktop does not loop; and once
                 // more when those 10 s end if its own request brought nothing that lasted (`askIn`: on
                 // 2026-10-28 the Mac could not start it, and the panel stayed black).
-                if list.active == .none, !Self.noAutoDesktop {
+                if list.active == .none, !Self.noAutoDesktop, !self.trackpadOnly {
                     let watched: DiscoveryPolicy.Watched
                     switch previous {
                     case .none: watched = .nothing
@@ -5900,6 +6070,14 @@ final class StreamClient: ObservableObject {
             DispatchQueue.main.async {
                 guard self.connection === from, self.appDates[answer.of] != answer else { return }
                 self.appDates[answer.of] = answer
+            }
+        case .widgets:
+            // The Mac's volume and Spotify state for laptop widgets (kind 67, Widgets.swift).
+            guard let state = WidgetState.read(data) else { return }
+            let from = connection
+            DispatchQueue.main.async {
+                guard self.connection === from else { return }
+                self.receiveWidgetState(state)
             }
         case .dictatedBreak:
             // The Mac's answer to a dictated line break's ask, or a correction it dropped (DictatedBreaks.swift):
@@ -6030,6 +6208,12 @@ final class StreamClient: ObservableObject {
             // A part of a file from the Mac (DeviceFiles writes it on its own queue, never this one or the main).
             guard let from = connection else { return }
             deviceFiles.receivedPart(data, from: from)
+        case .trackpadBluetooth:
+            guard let control = Wire.decode(TrackpadBluetooth.Control.self, from: data), let from = connection else { return }
+            DispatchQueue.main.async {
+                guard self.connection === from, self.trackpadBluetoothState.ownsPointer else { return }
+                self.trackpadBluetooth.receive(control)
+            }
         case .macMenu:
             // The Mac's menus: a top level, or the answer to one of this connection's kind 27s or 25s
             // (MacMenuState). One that does not decode is dropped: its completion times out.
@@ -6585,7 +6769,7 @@ extension StreamClient {
     func menusMoved() {
         finishMenus(menus.connectionReplaced())
         scheduleMenusExpiry()
-        subscribeToMenus()
+        if !trackpadOnly { subscribeToMenus() }
     }
 
     private func nextMenuToken() -> Int {

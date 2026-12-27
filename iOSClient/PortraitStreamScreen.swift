@@ -1627,9 +1627,11 @@ struct KeyRow: View {
         modifierHold = ModifierHold()
     }
 
+    private let haptics = TrackpadHaptics()
+
     /// `flag` locked, with a tap of the Taptic Engine where there is one (an iPhone's) the first time.
     private func lock(_ flag: KeyModifiers) {
-        if !locked.contains(flag) { UIImpactFeedbackGenerator(style: .medium).impactOccurred() }
+        if !locked.contains(flag) { haptics.play(.modifierLock) }
         (latched, locked) = ModifierLock.held(flag, latched: latched, locked: locked)
         note("modifier \(flag.rawValue) locks")
     }
@@ -1637,6 +1639,7 @@ struct KeyRow: View {
     /// escape, tab and the arrows: down and up, carrying whatever is latched, and the latch is
     /// spent — ⌥← is one tap on opt then one on the left arrow.
     private func press(_ usage: UInt16) {
+        haptics.play(.keyTap)
         KeyChord.press(usage, with: latched).forEach(send)
         spendLatch()
     }

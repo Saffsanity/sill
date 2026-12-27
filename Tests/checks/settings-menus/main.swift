@@ -42,7 +42,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .menus, .version])
-check("forty-nine settings in all", settings.count == 49)
+check("fifty settings in all", settings.count == 50)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -52,7 +52,7 @@ let expected: [Page: [Row]] = [
     .picture: [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows, .smoothing,
                .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds],
     .sound: [.sendAudio, .camera, .microphone],
-    .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch],
+    .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch, .laptopWidgets],
     .keyboard: [.textFields, .hideThumbnails, .clipboard, .keys],
     .controllers: [.gameController],
     .pencil: [.pencil],
@@ -209,8 +209,10 @@ for p in Page.allCases where M.content(p, all).mac.isEmpty {
     check("around a fold, a page of this device's alone (\(p)): its first half leading, the rest trailing, in order",
           sides.leading + sides.trailing == c.device && sides.leading.count == (c.device.count + 1) / 2)
 }
-check("around a fold, Touch and Trackpad's eight: four and four", M.content(.touch, all).aroundFold.leading == Array(M.rows(.touch).prefix(4))
+check("around a fold, Touch and Trackpad's nine: five and four", M.content(.touch, all).aroundFold.leading == Array(M.rows(.touch).prefix(5))
       && M.content(.touch, all).aroundFold.trailing == Array(M.rows(.touch).suffix(4)))
+check("Laptop Widget Layout shows on an iPhone Duo alone", M.shows(.laptopWidgets, duo) && !M.shows(.laptopWidgets, phone)
+      && !M.shows(.laptopWidgets, pad))
 check("around a fold, one row alone: on the leading page", M.content(.recording, all).aroundFold.leading == [.recording]
       && M.content(.recording, all).aroundFold.trailing.isEmpty)
 for p in Page.allCases {
@@ -231,9 +233,9 @@ check("the same with the camera or the microphone alone", M.summary(.sound, { va
       && M.summary(.sound, { var h = all; h.camera = false; return h }(), device: "iPad") == "Send Audio, Mute, the microphone")
 check("the same without the Mac's sound, a camera or a microphone", M.summary(.sound, { var h = noMic; h.macHasSound = false; return h }(), device: "iPad")
       == "Send Audio")
-check("Touch and Trackpad", M.summary(.touch, all, device: "iPad") == "Touch Mode, Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
+check("Touch and Trackpad", M.summary(.touch, all, device: "iPad") == "Touch Mode, Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch, laptop widgets")
 check("Touch and Trackpad on a Mac (no Touch Mode)", M.summary(.touch, { var h = all; h.touchMode = false; return h }(), device: "iPad")
-      == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
+      == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch, laptop widgets")
 check("Keyboard and Dictation", M.summary(.keyboard, all, device: "iPad") 
       == "Text fields, the clipboard, arrow keys, function keys, the Apps list, modifier keys, dictated line breaks, ⌘ shortcuts")
 check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("Text fields, the clipboard, function keys, the Apps list")
@@ -339,7 +341,8 @@ check("a page's way back: the button, ⌘[, the swipe in, VoiceOver's escape",
       panel.contains("back: goBack) { doneButton }") && panel.contains("if let top = deep.last {\n            if top == .test { client.connectionTester.stop() }") && pager.components(separatedBy: "Button(action: back)").count == 2
       && pager.contains(".keyboardShortcut(\"[\", modifiers: .command)")
       && pager.contains(".background(SettingsBackSwipe(active: open && !covered, moved:") && panel.contains("motion: pageMotion, back: goBack, held:")
-      && panel.contains(".accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }"))
+      && panel.contains(".accessibilityAction(.escape) {\n            if widgetEditorOpen {")
+      && panel.contains("if widgetEditorOpen {\n                withAnimation(pageMotion) { widgetEditorOpen = false }\n            } else if page != nil { goBack() } else { close() }"))
 check("the swipe in judged by full screen's rule, finished by its reveal's", panel.contains("var rule = EdgeSwipe()")
       && panel.contains("return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe")
       && panel.contains("if EdgeReveal.finishes("))

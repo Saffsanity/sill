@@ -666,6 +666,60 @@ check(TrackpadStrokeStart.firstStep(CGPoint(x: 2.25, y: 0), after: 2) == CGPoint
 let firstDiagonal = TrackpadStrokeStart.firstStep(CGPoint(x: -3, y: 4), after: 2)!
 check(abs(firstDiagonal.x + 1.8) < 0.00001 && abs(firstDiagonal.y - 2.4) < 0.00001,
       "a diagonal first step preserves direction and removes two points of travel")
+// Double-Tap Drag Speed: stored gap clamps to the slider range and falls back to 0.3 s.
+check(TrackpadTapDrag.gap(nil) == 0.3 && TrackpadTapDrag.gap("0.5") == 0.3,
+      "unset or non-number gaps use the 0.3 s default")
+check(TrackpadTapDrag.gap(NSNumber(value: 0.05)) == 0.15 && TrackpadTapDrag.gap(NSNumber(value: 5)) == 0.9
+      && TrackpadTapDrag.gap(NSNumber(value: Double.nan)) == 0.3,
+      "out-of-range and non-finite gaps clamp or fall back")
+check(TrackpadTapDrag.label(0.3) == "300 ms" && TrackpadTapDrag.label(0.15) == "150 ms",
+      "the row shows the gap in milliseconds")
+// Mac Tracking Speed: Apple's HIDAccelCurves parametric curve at tracking speed 1.0 (96 * f(v) Mac points/s
+// for a finger speed of v inches/s), fed at 65% speed after hardware calibration; the three segments meet,
+// direction is kept, Trackpad Speed scales it.
+check(TrackpadMacTracking.curve(0) == 0 && abs(TrackpadMacTracking.curve(1) - (0.92 + 1.15 * 1.15 + 0.18 * 0.18 * 0.18)) < 1e-6,
+      "the first segment is lin*x + (par*x)^2 + (cub*x)^3")
+var lastCurve: CGFloat = 0, curveRises = true
+for v in stride(from: CGFloat(0), through: 60, by: 0.25) {
+    let f = TrackpadMacTracking.curve(v)
+    if f < lastCurve - 1e-9 { curveRises = false }
+    lastCurve = f
+}
+check(curveRises, "the curve rises monotonically across all three segments")
+let at7 = TrackpadMacTracking.curve(7.0), below7 = TrackpadMacTracking.curve(6.999), above7 = TrackpadMacTracking.curve(7.001)
+check(abs(at7 - below7) < 0.05 && abs(above7 - at7) < 0.05, "the polynomial meets its tangent at 7 in/s")
+let at16 = TrackpadMacTracking.curve(16.0), above16 = TrackpadMacTracking.curve(16.001)
+check(abs(above16 - at16) < 0.05, "the tangent meets the square-root segment at 16 in/s")
+check(TrackpadMacTracking.pointerSpeed(1) == 96 * TrackpadMacTracking.curve(1), "Mac points/s is 96 times the curve")
+do {
+    var tracking = TrackpadMacTracking()
+    var slow = CGPoint.zero
+    for i in 0..<40 { slow = tracking.step(dx: 2, dy: 0, at: 1.000 + Double(i) * 0.016, displayWidth: 2560) }
+    let slowSpeed = 2 / 0.016 / TrackpadMacTracking.pointsPerInch
+    let slowExpected = TrackpadMacTracking.pointerSpeed(slowSpeed * TrackpadMacTracking.velocityScale) * 0.016
+    check(slow.y == 0 && abs(slow.x * 2560 - slowExpected) < 1,
+          "a slow steady move follows Apple's curve for its inches/s")
+    tracking.reset()
+    var fast = CGPoint.zero
+    for i in 0..<30 { fast = tracking.step(dx: 16, dy: 0, at: 2.0 + Double(i) * 0.008, displayWidth: 2560) }
+    let fastSpeed = 16 / 0.008 / TrackpadMacTracking.pointsPerInch
+    let fastExpected = TrackpadMacTracking.pointerSpeed(fastSpeed * TrackpadMacTracking.velocityScale) * 0.008
+    check(abs(fast.x * 2560 - fastExpected) < 1, "a fast move follows Apple's curve for its inches/s")
+    check(fast.x / 16 > slow.x / 2 * 4, "a fast stroke moves much further per point than a slow one")
+    var diagonal = TrackpadMacTracking()
+    let d = diagonal.step(dx: -3, dy: 4, at: 1, displayWidth: 2560)
+    check(abs(d.x / d.y + 3.0 / 4.0) < 1e-9 && d.x < 0 && d.y > 0, "acceleration keeps the stroke's direction")
+    diagonal.reset()
+    var scaled = TrackpadMacTracking()
+    let plain = diagonal.step(dx: 5, dy: 0, at: 1, displayWidth: 2560)
+    let faster = scaled.step(dx: 5, dy: 0, at: 1, displayWidth: 2560, scale: TrackpadSpeed(tenths: 14))
+    check(abs(faster.x - 1.4 * plain.x) < 1e-12, "Trackpad Speed scales the Mac curve (1.4x is 1.4 times 1.0x)")
+    var wide = TrackpadMacTracking()
+    let onWide = wide.step(dx: 5, dy: 0, at: 1, displayWidth: 1470)
+    var narrow = TrackpadMacTracking()
+    let onNarrow = narrow.step(dx: 5, dy: 0, at: 1, displayWidth: 2560)
+    check(abs(onWide.x * 1470 - onNarrow.x * 2560) < 1e-9, "the fraction is compensated by the Mac's display width")
+}
 check(TrackpadSpeed.standard.travel == 1.25, "1.0×: 1.25 frames for a stroke across the pad, as before")
 check(speeds.allSatisfy { abs($0.travel - 1.25 * CGFloat($0.tenths) / 10) < 1e-12 }, "each its multiple of it")
 

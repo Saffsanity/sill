@@ -37,6 +37,7 @@ func describe(_ e: InputEvent) -> String {
     case .text(let s): return "text(\(s.debugDescription))"
     case .inputSource(let l): return "inputSource(\(l ?? "caps lock"))"
     case .specialKey(let n, let m): return "specialKey(\(n) mods=0x\(String(m, radix: 16)))"
+    case .nudge(let dx, let dy): return String(format: "nudge(%.3f, %.3f)", dx, dy)
     }
 }
 

@@ -104,7 +104,9 @@ final class InputInjector {
     /// come up or it leaves (`releaseKeys`). `rect` is the streamed source's rectangle, or `.null` for
     /// input with nowhere to land that still goes (`isUpOfSomethingDown`: StreamCoordinator), a
     /// button's up then going where the pointer is.
-    func apply(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
+    /// `scale`: the pixel scale of the display `rect` is, when it is not the streamed source's
+    /// (`displayScale`): a device that is only the trackpad lands on any of the Mac's displays.
+    func apply(_ event: InputEvent, in rect: CGRect, scale: CGFloat? = nil, from device: KeyStrokes.Device) {
         // A Mac off console takes nothing from a device but the up of what it holds down (LockPolicy,
         // docs/locked-mac-plan.md): the coordinator decides first; this is the last word before a post.
         if lockReading?() == .offConsole, !releasesWhatItHolds(event, from: device) {
@@ -112,6 +114,7 @@ final class InputInjector {
             return
         }
         if !dryRun { remindAboutAccessibilityIfNeeded() }
+        func point(_ x: Double, _ y: Double, in rect: CGRect) -> CGPoint { self.point(x, y, in: rect, scale: scale) }
         switch event {
         case .pointer(let action, let x, let y):
             // Jitter probe: how evenly do pointer moves arrive? A Pencil or trackpad drag should
@@ -132,7 +135,7 @@ final class InputInjector {
         case .text(let string):
             type(string, from: device)
         case .scrollGesture(let phase, let x, let y):
-            scrollGesture(phase, at: point(x, y, in: rect))
+            scrollGesture(phase, at: point(x, y, in: rect), from: device)
         case .key(let hidUsage, let down, let modifiers):
             key(hidUsage: hidUsage, down: down, modifiers: modifiers, from: device)
         case .magnify(let phase, let x, let y, let amount):
@@ -143,20 +146,22 @@ final class InputInjector {
             switchInputSource(language)
         case .specialKey(let name, let modifiers):
             specialKey(name, modifiers: modifiers, from: device)
+        case .nudge:
+            break       // a place by now (TrackpadPointer, the coordinator's): one that is not moves nothing
         }
     }
 
     /// Where a device's position lands on the Mac: its fraction of `rect`, held to the rectangle's
     /// last pixel row and column (InputLanding: a device's bottom edge, y = 1, is `rect.maxY`, the row
     /// past the last); with no source to place it on (`.null`), where the pointer is now.
-    private func point(_ x: Double, _ y: Double, in rect: CGRect) -> CGPoint {
+    private func point(_ x: Double, _ y: Double, in rect: CGRect, scale: CGFloat? = nil) -> CGPoint {
         if rect.isNull { return pointerNow() }
-        return InputLanding.point(x: x, y: y, in: rect, displayScale: displayScale)
+        return InputLanding.point(x: x, y: y, in: rect, displayScale: scale ?? displayScale)
     }
 
     /// Where the Mac's pointer is: read (no permission) on a host that posts; on a synthetic host,
     /// which never reads the real pointer, where its last pointer event went.
-    private func pointerNow() -> CGPoint {
+    func pointerNow() -> CGPoint {
         if !dryRun, let location = CGEvent(source: nil)?.location { return location }
         return lastPointerLocation
     }
@@ -586,6 +591,7 @@ final class InputInjector {
     }
 
     private var scrollState = ScrollState.idle
+    private var scrollOwner: KeyStrokes.Device?
     private var scrollRemainder = CGPoint.zero
     /// Where the last scroll event went, for the closing event the watchdog posts.
     private var lastScrollLocation = CGPoint.zero
@@ -598,22 +604,26 @@ final class InputInjector {
     private static let gestureIdleTimeout: Double = 2
     private static let momentumIdleTimeout: Double = 0.5
 
-    private func scrollGesture(_ phase: ScrollPhase, at location: CGPoint) {
+    private func scrollGesture(_ phase: ScrollPhase, at location: CGPoint, from device: KeyStrokes.Device?) {
         Stats.shared.bump("in.scrollPhase")
         switch phase {
         case .began:
             closeScroll(at: location)   // defensive: anything still open ends first
+            scrollOwner = device
             scrollState = .gesture(begun: false)
             scrollRemainder = .zero
         case .ended:
+            scrollOwner = nil
             if case .gesture(begun: true) = scrollState {
                 postScroll(at: location, wheel1: 0, wheel2: 0, phase: .ended, momentum: nil)
             }
             scrollState = .idle
         case .momentumBegan:
             closeScroll(at: location)
+            scrollOwner = device
             scrollState = .momentum(begun: false)
         case .momentumEnded:
+            scrollOwner = nil
             if case .momentum(begun: true) = scrollState {
                 postScroll(at: location, wheel1: 0, wheel2: 0, phase: nil, momentum: .end)
             }
@@ -845,9 +855,25 @@ final class InputInjector {
     func releaseKeys(of device: KeyStrokes.Device, revoked: Bool = false) {
         post(keys.release(device), letGo: true)
         perform(penTablet.deviceLeft(device), in: .null)   // its pen's button up, the pen out of range
-        for action in RevokedInput.buttonsLetGo(by: device, revoked: revoked, leftOwner: left.isDown ? left.owner : nil,
+        if revoked { releaseButtons(of: device) }
+    }
+
+    /// Bluetooth can end during a drag while the paired session stays open for keyboard input.
+    func releaseButtons(of device: KeyStrokes.Device) {
+        for action in RevokedInput.buttonsLetGo(by: device, revoked: true, leftOwner: left.isDown ? left.owner : nil,
                                                 rightOwner: right.isDown ? right.owner : nil) {
             pointer(action, at: pointerNow())
+        }
+    }
+
+    func releaseTrackpadInput(of device: KeyStrokes.Device) {
+        releaseButtons(of: device)
+        if scrollOwner == device {
+            closeScroll(at: lastScrollLocation)
+            scrollOwner = nil
+            scrollRemainder = .zero
+            scrollWatchdog?.cancel()
+            scrollWatchdog = nil
         }
     }
 
@@ -1113,10 +1139,52 @@ final class InputInjector {
     private func specialKey(_ name: String, modifiers: UInt64, from device: KeyStrokes.Device) {
         guard let key = SpecialKey(rawValue: name) else { Stats.shared.bump("in.unknownKey"); return }
         if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
+        // On macOS, posting virtual key 176 with fn can trigger Spotlight on some MacBook layouts.
+        // Triggering the frontmost app's Edit › Start Dictation… menu item via Accessibility starts
+        // Dictation reliably regardless of keyboard layout; fall back to SpecialKeys.press otherwise.
+        if key == .dictation, !dryRun, triggerStartDictationMenuItem() { return }
         switch SpecialKeys.press(key, modifiers: modifiers, held: keys.heldFlags) {
         case .keys(let strokes): post(strokes, by: device)
         case .buttons(let buttons): post(buttons)
         }
+    }
+
+    private func triggerStartDictationMenuItem() -> Bool {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return false }
+        let axApp = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(axApp, 0.25)
+        var menuBarRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(axApp, kAXMenuBarAttribute as CFString, &menuBarRef) == .success,
+              let menuBar = menuBarRef else { return false }
+        var menusRef: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(menuBar as! AXUIElement, kAXChildrenAttribute as CFString, &menusRef) == .success,
+              let menus = menusRef as? [AXUIElement] else { return false }
+        // Target the Edit menu directly (usually index 3: Apple, App, File, Edit) and scan from the bottom,
+        // where "Start Dictation…" always sits — ~3 AX calls (<3 ms) instead of walking the entire menu bar.
+        let editMenus = menus.filter { item in
+            var titleRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(item, kAXTitleAttribute as CFString, &titleRef) == .success,
+                  let title = titleRef as? String else { return false }
+            return title == "Edit" || title == "Wijzig" || title == "Bearbeiten" || title == "Édition"
+        }
+        let ordered = editMenus.isEmpty ? menus : editMenus
+        for menuBarItem in ordered {
+            var subRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(menuBarItem, kAXChildrenAttribute as CFString, &subRef) == .success,
+                  let subs = subRef as? [AXUIElement], let menu = subs.first else { continue }
+            var itemsRef: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(menu, kAXChildrenAttribute as CFString, &itemsRef) == .success,
+                  let items = itemsRef as? [AXUIElement] else { continue }
+            for item in items.reversed() {
+                var titleRef: CFTypeRef?
+                if AXUIElementCopyAttributeValue(item, kAXTitleAttribute as CFString, &titleRef) == .success,
+                   let title = titleRef as? String,
+                   title.localizedCaseInsensitiveContains("Dictation") || title.localizedCaseInsensitiveContains("Dicteer") {
+                    if AXUIElementPerformAction(item, kAXPressAction as CFString) == .success { return true }
+                }
+            }
+        }
+        return false
     }
 
     /// The media keys' and the volume's events: no key's, but the system event every such key makes (NSEvent's

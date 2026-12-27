@@ -214,6 +214,13 @@ public enum StreamMessageKind: UInt8 {
     case deviceTakes = 65    // device → host: JSON DeviceTakes — no sound while it is muted, no picture while nobody can see
                              // it (`{"sound":false}`, `{"picture":false}`), `{}` everything again. Only to a host whose
                              // window list says `deviceTakes` 1 or more. Never a person (DisplayWake)
+    case trackpadBluetooth = 66 // paired local session only: TrackpadBluetooth.Control, for the opt-in trial
+    // Laptop widgets (Widgets.swift): the Mac's output volume and Spotify, 67, the lowest number free on
+    // 2026-12-25 (66 is the Bluetooth trial). Older readers map it to `.unknown` and skip it.
+    case widgets = 67        // both ways: device → host JSON WidgetCommand (subscribe, volume, mute, Spotify
+                             // transport), only to a host whose window list says `widgets` 1 or more; host → device
+                             // JSON WidgetState (volume, mute, Spotify track/state/artwork), only to a device whose hello
+                             // says `widgets` 1 or more and that subscribed. None while the Mac is locked.
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

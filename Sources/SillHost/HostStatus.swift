@@ -65,15 +65,18 @@ package struct HostStatusSnapshot: Equatable {
         package var microphone: Bool
         /// The Mac refuses its microphone for a minute (MicrophonePolicy.Host.refusedFor): the menu says so.
         package var microphoneRefused = false
+        /// True while this device is connected in Trackpad Only mode (no picture; issue #551).
+        package var trackpadOnly = false
 
         package init(id: ObjectIdentifier, endpoint: String, name: String? = nil, fps: Int? = nil,
                      frameAgeMs: Int? = nil, rttMs: Int? = nil, route: ClientLink.Route? = nil, remoteRoute: String? = nil,
-                     link: LinkStatus? = nil, recording: Bool = false, microphone: Bool = false) {
+                     link: LinkStatus? = nil, recording: Bool = false, microphone: Bool = false, trackpadOnly: Bool = false) {
             self.id = id; self.endpoint = endpoint; self.name = name
             self.fps = fps; self.frameAgeMs = frameAgeMs; self.rttMs = rttMs
             self.route = route; self.remoteRoute = remoteRoute; self.link = link
             self.recording = recording
             self.microphone = microphone
+            self.trackpadOnly = trackpadOnly
         }
     }
 

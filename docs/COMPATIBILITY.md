@@ -333,6 +333,15 @@ device keeps working with Macs from the first public build on, or each says why
   whose window list says `deviceTakes` 1 or more, whole each time: `{}` everything, as each connection starts, `sound` false no
   kind 43, `picture` false no kind 1, each until a message leaves it out. A later field that stops something else goes only to a
   host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
+- Trackpad Only (TrackpadOnly.swift, issue #551), once a public build carries it: `WindowList.trackpad` (1) from a host that serves
+  a pictureless trackpad session; `Hello.trackpadOnly` (1) for initial connect intent; `DeviceTakes.trackpadOnly` (`true` on kind 65,
+  always accompanied by `picture: false, sound: false`) for mid-session transitions; and `InputEvent.nudge(dx:dy:)` (relative pointer
+  movement in fractions of the pointer's display width). Sent only to a host whose list says `trackpad` 1 or more; an older host
+  skips `Hello.trackpadOnly` and never receives `trackpadOnly` or `.nudge`.
+- Experimental Trackpad Only Bluetooth input (kind 66, TrackpadBluetooth.swift). A client sends an explicit request
+  only if the host says `WindowList.trackpadBluetooth` is 1. The Mac replies to that paired local TLS session with a
+  fresh key for the session's Bluetooth service. The offer and stop are tied to the request ID. Bluetooth carries
+  encrypted, ordered pointer movement and button and scroll events during the trial.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,

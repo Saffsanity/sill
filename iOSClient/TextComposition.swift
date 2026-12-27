@@ -390,7 +390,7 @@ enum TextInputRules {
         case .key(_, let down, _): return down
         // The function row as its icons say (SpecialKey): Spotlight's panel, Mission Control and dictation take the typing.
         case .specialKey(let name, _): return ["spotlight", "missionControl", "dictation"].contains(name)
-        case .text, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: return false
+        case .text, .scroll, .scrollGesture, .magnify, .rotate, .inputSource, .nudge: return false
         }
     }
 

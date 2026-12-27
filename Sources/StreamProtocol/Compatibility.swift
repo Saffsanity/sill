@@ -166,6 +166,9 @@ public struct Hello: Codable, Sendable, Equatable {
     /// 1 from a device that takes editable focus (kind 64, TextFocus.swift). Nil from every older device:
     /// a host sends it no kind 64. Said whatever the device's own Keyboard for Text Fields says (TextFocusAsk).
     public var textFocus: Int?
+    /// 1 from a device that reads laptop widget state (kind 67, Widgets.swift): a host sends it kind 67,
+    /// and only to it, while it is subscribed. Nil from every device before it: a host sends it none.
+    public var widgets: Int?
 
     /// 1 from a device whose screen shows HDR (`HDRWire.generation`, HDR.swift): a host may send it a 10-bit picture. Nil from
     /// one whose screen can't, and from every device before it: while one is connected, every device gets the 8-bit picture.
@@ -179,6 +182,11 @@ public struct Hello: Codable, Sendable, Equatable {
     /// the only time Settings offers one, reaches the Mac too. Nil from every device before it, which changes nothing on
     /// the Mac, and a host before it skips the key. Set after the initializer.
     public var appIcon: String?
+
+    /// 1 from a device connecting directly in Trackpad Only mode (`TrackpadOnly.generation`, issue #551):
+    /// a host that supports it registers the session as trackpad-only from admission, avoiding unnecessary
+    /// thumbnail warmup or capture. Older hosts skip the key. Set after the initializer.
+    public var trackpadOnly: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil,

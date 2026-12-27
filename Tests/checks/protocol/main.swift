@@ -385,7 +385,7 @@ check("kind 62 is the Connection Test's; 61 unknown (skipped); its JSON and a pi
       && ConnectionTestWire.maxJSON < ConnectionTest.Limits.piece)
 check("kind 63 is the apps' dates, 65 what a device takes, 66 the Bluetooth trackpad trial; 67 is unknown",
       header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes
-      && header(66)?.kind == .trackpadBluetooth && header(67)?.kind == .unknown)
+      && header(66)?.kind == .trackpadBluetooth && header(67)?.kind == .widgets && header(68)?.kind == .unknown)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)

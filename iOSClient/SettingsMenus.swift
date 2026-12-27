@@ -104,6 +104,8 @@ enum SettingsMenus {
         case sendAudio, camera, microphone
         // Touch and Trackpad.
         case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
+        /// Laptop Widget Layout on an iPhone Duo: builds the 5 × 3 laptop-pose widget grid.
+        case laptopWidgets
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
@@ -177,7 +179,7 @@ enum SettingsMenus {
                     .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
-        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
+        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch, .laptopWidgets]
         case .keyboard: return [.textFields, .hideThumbnails, .clipboard, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
@@ -278,7 +280,7 @@ enum SettingsMenus {
         case .camera: return h.camera
         case .unlock: return h.unlock
         case .appIcon: return h.appIcon
-        case .cameraCorner, .hingeDown: return h.duo
+        case .cameraCorner, .hingeDown, .laptopWidgets: return h.duo
         }
     }
 
@@ -366,6 +368,7 @@ enum SettingsMenus {
             add("scrolling")
             add("gestures")
             add("pinch")
+            add("laptop widgets", h.duo)
         case .keyboard:
             add("text fields")
             add("the clipboard", h.clipboard)

@@ -44,7 +44,9 @@ struct ContentView: View {
     private var app: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if client.connected {
+            if client.connected, client.trackpadOnly {
+                TrackpadOnlyScreen(client: client)
+            } else if client.connected {
                 StreamScreen(client: client)
             } else {
                 ConnectScreen(client: client)
@@ -1922,6 +1924,9 @@ struct ConnectScreen: View {
     /// try the VPN path at home), Group, Show as Tiles/List, Remove Preview Picture, and Forget.
     /// Other Macs' rows have no menu.
     @ViewBuilder private func menu(for mac: FoundMac) -> some View {
+        Button { client.connect(to: mac, trackpadOnly: true) } label: {
+            Label(TrackpadOnlyMode.connectAction, systemImage: "rectangle.and.hand.point.up.left")
+        }
         if let id = mac.macID {
             if mac.route == .remote {
                 Button { client.connect(to: mac) } label: { Label("Connect", systemImage: "globe") }

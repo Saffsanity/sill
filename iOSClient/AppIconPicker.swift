@@ -102,6 +102,9 @@ struct AppIconPicker: View {
             .scrollIndicators(.hidden)
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .modifier(StartsAt(anchor: Self.startAnchor(category, current: current)))
+            // Never wider than the group: keep the horizontal shelf clipped to its column (matching CameraCornerPicker).
+            .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .clipped()
         }
         .padding(.vertical, 12)
     }

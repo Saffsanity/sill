@@ -107,6 +107,8 @@ struct HostSettingsPanel: View {
     /// picture's input view and the on-screen trackpad as each scroll begins (`ScrollDirection`), never
     /// sent.
     @AppStorage(StreamClient.reverseScrollKey) private var reverseScroll = false
+    @AppStorage(TrackpadMacTracking.defaultsKey) private var trackpadMacTracking = false
+    @AppStorage(TrackpadTapDrag.defaultsKey) private var trackpadTapDragGap = TrackpadTapDrag.standard
     /// This device's Hold to Lock Modifiers (#268; ModifierLock.switchKey): off unless turned on, read by the
     /// key row's modifier caps (a hold locks), never sent; turned off, the stream screen lets every lock go.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
@@ -164,6 +166,10 @@ struct HostSettingsPanel: View {
     /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
     /// read by the stream screens at once, never sent.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    /// Trackpad haptic feedback toggle & click strength (`TrackpadHapticPolicy`), device-local.
+    @AppStorage(TrackpadHapticPolicy.enabledKey) private var trackpadHapticsEnabled = TrackpadHapticPolicy.defaultEnabled
+    @AppStorage(TrackpadHapticPolicy.strengthKey) private var trackpadHapticStrengthRaw = TrackpadHapticPolicy.defaultStrengthRaw
+    private let hapticPreview = TrackpadHaptics()
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
     /// stops the overlay and the Mac's figures with it.
     @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
@@ -258,6 +264,8 @@ struct HostSettingsPanel: View {
     /// The menu's page that shows (SettingsMenus), or nil for the first screen, where Settings opens each time (the
     /// pane is made afresh at each opening). DEBUG `-SillSettingsPage` or `-SillSettingsScroll` open on a page.
     @State private var page: SettingsMenus.Page? = HostSettingsPanel.pageAtStart
+    /// The Laptop Widget Layout page (Touch and Trackpad, iPhone Duo only) over the pane.
+    @State private var widgetEditorOpen = false
     /// This opening of Settings (SettingsPaneKey), and where the open page's rows were left through a turn or a fold; the first
     /// screen's place outlives the pane (`SettingsPlaceKeeper.first`).
     @State private var opening = UUID()
@@ -377,10 +385,19 @@ struct HostSettingsPanel: View {
                                              fold: fold, rightToLeft: layoutDirection == .rightToLeft)
             // The first screen, and a menu's page over it (SettingsPager), across the whole width, the insets beside the
             // stream screen too: taken here, where nothing moves, so no width inside follows where a page is.
-            SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { pageOver(layout, $0) },
-                          width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
-                          nests: page == .connection, covered: !deep.isEmpty)
-                .ignoresSafeArea(edges: .horizontal)
+            ZStack(alignment: .topLeading) {
+                SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { pageOver(layout, $0) },
+                              width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
+                              nests: page == .connection, covered: !deep.isEmpty)
+                    .ignoresSafeArea(edges: .horizontal)
+                if widgetEditorOpen {
+                    LaptopWidgetEditor(client: client,
+                                       back: { withAnimation(pageMotion) { widgetEditorOpen = false } },
+                                       done: close)
+                        .frame(width: size.width, height: size.height)
+                        .transition(.opacity)
+                }
+            }
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }
@@ -397,13 +414,19 @@ struct HostSettingsPanel: View {
         .accessibilityAddTraits(.isModal)
         // On a page, VoiceOver's escape gesture goes back to the first screen, as it does in a navigation; there, it
         // closes Settings. Done, Esc and ⌘. close it from anywhere.
-        .accessibilityAction(.escape) { if page != nil { goBack() } else { close() } }
+        .accessibilityAction(.escape) {
+            if widgetEditorOpen {
+                withAnimation(pageMotion) { widgetEditorOpen = false }
+            } else if page != nil { goBack() } else { close() }
+        }
         // Settings closed: a test it runs is over (its picture would come back to a screen that shows it).
         .onDisappear { if !deep.isEmpty { client.connectionTester.stop() } }
         // Esc on a hardware keyboard closes it, with priority over the text and focus systems, as the
         // tour's and the pairing overlay's do: SwiftUI's `.cancelAction` shortcut on Done (kept for
         // ⌘.) does not ask for priority (docs/hardware-keyboard-plan.md §1).
-        .background(EscapeKey(action: close))
+        .background(EscapeKey {
+            if widgetEditorOpen { withAnimation(pageMotion) { widgetEditorOpen = false } } else { close() }
+        })
         // The Files rows' pickers, here once: the rows sit in `middle`, which ViewThatFits lays out twice.
         .fileImporter(isPresented: $filesPickerShown, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { client.sendFiles(FilePickers.sources(files: urls)) }
@@ -632,26 +655,26 @@ struct HostSettingsPanel: View {
                                      systemEdges: SettingsPane.Edges,
                                      @ViewBuilder _ content: () -> Content) -> some View {
         let rows = content(), screen = screen.scrolling(scroll)
-        // The column as the scroll view's content margins at its sides, not as padding round the rows: the scroll
-        // view lays the rows out at the column's width and places them, pixel for pixel as when it was the column's
-        // width wherever the column falls on whole points (the book pose, an upright iPhone, the cover); padded,
-        // they were drawn a fraction of a pixel off there. Full Screen's footnote breaks "them back." onto a second
-        // line at 600 pt either way: its words need a little more than the 572 pt the column leaves them
-        // (docs/steps/2026-11-18-settings-pane.md, 2026-11-24).
-        let margins = EdgeInsets(top: 0, leading: max(0, column.minX - scroll.minX), bottom: bottom,
-                                 trailing: max(0, scroll.maxX - column.maxX))
+        // Lay the rows out at the column's exact width, then place that column inside a scroll-wide container
+        // (matching `inColumn` on the header and Disconnect) with bottom content margins alone. Putting horizontal
+        // `contentMargins` on a vertical `ScrollView` gives the underlying `UIScrollView` non-zero horizontal
+        // `contentInset`, which lets subpixel/safe-area rounding unlock unwanted left-right scrolling and horizontal
+        // bounce on Settings screens and sub-menus.
+        let leading = max(0, column.minX - scroll.minX)
         return ScrollViewReader { reader in
-            ScrollView {
+            ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: 0) { rows }
                     .frame(width: column.width, alignment: .leading)
                     .padding(.top, ScrollEdgeFade.height)
                     .coordinateSpace(.named(SettingsPlaceKeeper.rows))
+                    .padding(.leading, leading)
+                    .frame(width: scroll.width, alignment: .leading)
             }
             .scrollIndicatorsFlash(onAppear: true)
-            .scrollBounceBehavior(.basedOnSize)
+            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
             .modifier(StartAnchor(atEnd: Self.startsAtEnd))
             .settingsStart(screen)
-            .contentMargins([.leading, .bottom, .trailing], margins, for: .scrollContent)
+            .contentMargins(.bottom, bottom, for: .scrollContent)
             .modifier(SystemEdgeEffect(hidden: systemEdges))
             .modifier(ScrollEdgeFade())
             .modifier(ScrollAreaOutline())
@@ -1327,6 +1350,7 @@ struct HostSettingsPanel: View {
         case .thumbnailHold: return AnyView(thumbnailHoldRow)
         case .gestures: return AnyView(gesturesRows)
         case .pinch: return AnyView(pinchRows)
+        case .laptopWidgets: return AnyView(laptopWidgetsRow)
         case .textFields: return AnyView(textFieldsRow)
         case .hideThumbnails: return AnyView(hideThumbnailsRow)
         case .clipboard: return AnyView(clipboardRows)
@@ -2179,6 +2203,30 @@ struct HostSettingsPanel: View {
     }
 
     @ViewBuilder private var trackpadSpeedRow: some View {
+        // Trackpad Only (#551): button to enter/exit pictureless trackpad mode.
+        let macTakesTrackpad = TrackpadOnly.takes(client.hostTrackpad)
+        Rows {
+            Button {
+                client.setTrackpadOnly(!client.trackpadOnly)
+                close()
+            } label: {
+                HStack(spacing: 10) {
+                    Text(client.trackpadOnly ? TrackpadOnlyMode.showPicture : TrackpadOnlyMode.title)
+                        .foregroundStyle(macTakesTrackpad ? Palette.accent : Palette.muted)
+                    Spacer(minLength: 8)
+                    Image(systemName: client.trackpadOnly ? "display" : "rectangle.and.hand.point.up.left")
+                        .foregroundStyle(macTakesTrackpad ? Palette.accent : Palette.muted)
+                        .accessibilityHidden(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!macTakesTrackpad)
+            .rowFrame()
+        }
+        Footnote(text: TrackpadOnlyMode.footnote(mac: mac, device: device, macTakes: macTakesTrackpad))
+
         // Trackpad Speed (issues #86 and #428, TrackpadSpeed; PR #172): how far the pointer moves for a stroke on the
         // trackpad below the picture and on the picture in Trackpad mode, this device's own, never sent; a slider with its
         // number (TrackpadSpeedRow), 1.0×, the default, the movement before the setting. On every device, since the
@@ -2189,6 +2237,76 @@ struct HostSettingsPanel: View {
                 .rowFrame()
         }
         Footnote(text: TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac))
+
+        // Mac Tracking Speed: the Mac trackpad's pointer acceleration and slow-speed tracking, as an option.
+        Rows {
+            Toggle(isOn: $trackpadMacTracking) {
+                Text("Mac Tracking Speed").foregroundStyle(Palette.text)
+            }
+            .onChange(of: trackpadMacTracking) { _, _ in client.noteAction() }
+            .rowFrame()
+        }
+        Footnote(text: "Uses this Mac’s trackpad pointer acceleration and tracking speed instead of the linear mapping. Trackpad Speed scales it; 1.0× is the Mac’s own speed.")
+
+        // Double-Tap Drag Speed (TrackpadTapDrag): how quickly the second tap must land to hold the button down.
+        Rows {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 12) {
+                    Text("Double-Tap Drag Speed").foregroundStyle(Palette.text)
+                    Spacer(minLength: 8)
+                    Text(TrackpadTapDrag.label(trackpadTapDragGap)).monospacedDigit().foregroundStyle(Palette.muted)
+                }
+                Slider(value: Binding(get: { TrackpadTapDrag.gap(trackpadTapDragGap) },
+                                      set: { trackpadTapDragGap = $0; client.noteAction() }),
+                       in: TrackpadTapDrag.range) {
+                    Text("Double-Tap Drag Speed")
+                } minimumValueLabel: {
+                    Image(systemName: "hare.fill").font(.footnote).foregroundStyle(Palette.muted)
+                } maximumValueLabel: {
+                    Image(systemName: "tortoise.fill").font(.footnote).foregroundStyle(Palette.muted)
+                }
+                .tint(Palette.accent)
+            }
+            .padding(.vertical, 10)
+            .rowFrame()
+        }
+        Footnote(text: "How fast the second tap must follow the first to start a drag. Shorter (left) is stricter and avoids accidental drags; longer (right) is easier to trigger.")
+
+        // Trackpad Haptics (TrackpadHapticPolicy / TrackpadHaptics): shown only on devices with Taptic Engine hardware.
+        if TrackpadHaptics.hardwareSupported {
+            Rows {
+                Toggle(isOn: $trackpadHapticsEnabled) {
+                    Text(TrackpadHapticPolicy.Copy.toggleTitle).foregroundStyle(Palette.text)
+                }
+                .onChange(of: trackpadHapticsEnabled) { _, on in
+                    client.noteAction()
+                    if on { hapticPreview.preview(strength: TrackpadHapticPolicy.Strength.stored(trackpadHapticStrengthRaw)) }
+                }
+                .rowFrame()
+
+                if trackpadHapticsEnabled {
+                    Divider().overlay(Color.white.opacity(0.08))
+                    AdaptiveRow(title: TrackpadHapticPolicy.Copy.strengthTitle, since: nil) {
+                        Picker(TrackpadHapticPolicy.Copy.strengthTitle, selection: Binding(
+                            get: { TrackpadHapticPolicy.Strength.stored(trackpadHapticStrengthRaw) },
+                            set: { newStrength in
+                                trackpadHapticStrengthRaw = newStrength.rawValue
+                                client.noteAction()
+                                hapticPreview.preview(strength: newStrength)
+                            }
+                        )) {
+                            ForEach(TrackpadHapticPolicy.Strength.allCases, id: \.self) { strength in
+                                Text(strength.label).tag(strength)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .fixedSize()
+                    }
+                    .rowFrame()
+                }
+            }
+            Footnote(text: TrackpadHapticPolicy.Copy.footnote)
+        }
     }
 
     @ViewBuilder private var holdThenDragRow: some View {
@@ -2238,6 +2356,18 @@ struct HostSettingsPanel: View {
             ThumbnailHoldRow(seconds: thumbnailHold) { storedThumbnailHold = $0 }
         }
         Footnote(text: ThumbnailHold.footnote)
+    }
+
+    /// "Laptop Widget Layout" (iPhone Duo only): opens the editor for the laptop-pose 5 × 3 widget grid.
+    @ViewBuilder private var laptopWidgetsRow: some View {
+        Rows {
+            MenuRow(title: "Laptop Widget Layout",
+                    lines: ["Arrange the widgets on the top half in Trackpad Only laptop pose."]) {
+                client.noteAction()
+                withAnimation(pageMotion) { widgetEditorOpen = true }
+            }
+        }
+        .padding(.bottom, 12)
     }
 
     @ViewBuilder private var gesturesRows: some View {

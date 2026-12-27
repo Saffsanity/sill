@@ -306,6 +306,10 @@ package struct HostConfig: Equatable, Sendable {
     /// Desktop anew, or starts its stream again (`StreamCoordinator.lookAtHDR`). Not a parameter of `init`: set after it.
     package var hdr = HDRChoice.off { didSet { hdr = hdr.asOffered } }
 
+    /// Ordered IDs of shortcuts shown on the iPhone Duo Trackpad Only deck (`TrackpadShortcut`).
+    /// Synced live to connected devices via `HostSettingsState.trackpadDeck`; never restarts a stream.
+    package var trackpadDeck: [String] = TrackpadShortcut.defaultIDs
+
     /// Every knob is required, so the compiler finds each place that builds one when a knob is added.
     package init(maxFPS: Int, captureScale: CGFloat, bitrate: Int, awayBitrate: Int, awayCaptureScale: CGFloat,
                  prioritizeSpeed: Bool, virtualDisplay: Bool, directWireless: Bool, remoteAccess: Bool, remotePort: Int,

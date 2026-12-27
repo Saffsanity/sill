@@ -378,6 +378,12 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     public var cameInOn: String?
     /// What HDR does now (HDR.swift): only from a Mac that can stream it. Set after the initializer.
     public var hdr: HDRState?
+    /// Ordered IDs of shortcuts shown on the iPhone Duo Trackpad Only deck (`TrackpadShortcut`, issue #551).
+    /// Nil from hosts before this feature (clients fall back to `TrackpadShortcut.defaultIDs`). Set after the initializer.
+    public var trackpadDeck: [String]?
+    /// Width in points of the Mac's main display, for Trackpad Only's Mac tracking speed option: the phone maps
+    /// finger points (≈ Mac points at slow speed) to fractions of this display. Nil from older hosts.
+    public var pointerDisplayWidth: Double?
 
     /// `cameInOn`'s words.
     public enum CameIn {

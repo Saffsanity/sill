@@ -434,6 +434,8 @@ enum LockPolicy {
             return true
         case .appDates:      // what runs here and when: as the app list
             return true
+        case .widgets:       // the Mac's volume and Spotify: nothing of the console's while locked
+            return true
         default:
             return false
         }
@@ -460,6 +462,7 @@ enum LockPolicy {
         case .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: return true
         case .camera: return true
         case .appDates: return true      // the console's user's, not this session's
+        case .widgets: return true       // the console's volume and Spotify, not this session's
         default: return false
         }
     }
@@ -601,6 +604,7 @@ enum LockPolicy {
         l.sync = nil
         l.gamepads = nil
         l.appDates = nil
+        l.widgets = nil
         l.locked = true
         l.offConsole = r == .offConsole ? true : nil
         // One in the Dock would have to come out to be seen, and nothing of a device acts on the Mac then.

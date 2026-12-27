@@ -196,7 +196,7 @@ struct Mac {
             for _ in string { log.append(.text); table = 0; real = 0 }   // a character (TypedKeys): no flag left after it
             judge("after text")
         case .inputSource: break                                     // not a key (Tests/checks/hardware-keys)
-        case .specialKey: break                                      // macOS's own keys (Tests/checks/special-keys)
+        case .specialKey, .nudge: break                                      // macOS's own keys (Tests/checks/special-keys)
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate:
             log.append(.pointer(table))
             let stray = table & (modifierBits | fn) & ~accounted
@@ -801,6 +801,7 @@ struct Glue {
         case .text: log.append("text")
         case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append("scroll")
         case .specialKey: log.append("special key")
+        case .nudge: log.append("nudge")
         }
     }
     mutating func send(_ events: [InputEvent], placed: Bool, from c: Conn) { for e in events { input(e, placed: placed, from: c) } }
@@ -944,6 +945,7 @@ struct Board {
             posted.append(Posted(what: "text", device: d, up: false, thing: "text"))
         case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
         case .specialKey: posted.append(Posted(what: "special key", device: d, up: false, thing: "special key"))
+        case .nudge: posted.append(Posted(what: "nudge", device: d, up: false, thing: "nudge"))
         }
     }
     /// A gesture's shortcut (InputInjector.chord): none of a device's keys, down and up at once.
@@ -1738,7 +1740,7 @@ struct OldMac {
             if isDown { down[k] = f } else { down[k] = nil }
         case .text: log.append(.text); table = 0
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append(.pointer(table))
-        case .specialKey: break         // no Mac from before the fix hears of one
+        case .specialKey, .nudge: break         // no Mac from before the fix hears of one
         }
     }
     mutating func send(_ events: [InputEvent]) { for e in events { input(e) } }

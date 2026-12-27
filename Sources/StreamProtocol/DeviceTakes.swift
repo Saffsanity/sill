@@ -14,15 +14,26 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     /// False, or left out.
     public var picture: Bool?
     public var sound: Bool?
+    /// True while this device is in Trackpad Only mode (issue #551), or left out. Sent only to a host whose
+    /// window list says `trackpad` 1 or more (`TrackpadOnly.takes`).
+    public var trackpadOnly: Bool?
 
-    public init(picture: Bool = true, sound: Bool = true) {
-        self.picture = picture ? nil : false
-        self.sound = sound ? nil : false
+    public init(picture: Bool = true, sound: Bool = true, trackpadOnly: Bool = false) {
+        if trackpadOnly {
+            self.picture = false
+            self.sound = false
+            self.trackpadOnly = true
+        } else {
+            self.picture = picture ? nil : false
+            self.sound = sound ? nil : false
+            self.trackpadOnly = nil
+        }
     }
 
     public static let everything = DeviceTakes()
-    public var takesPicture: Bool { picture != false }
-    public var takesSound: Bool { sound != false }
+    public var isTrackpadOnly: Bool { trackpadOnly == true }
+    public var takesPicture: Bool { picture != false && !isTrackpadOnly }
+    public var takesSound: Bool { sound != false && !isTrackpadOnly }
 
     /// The most such a message may weigh: a host drops one larger whole.
     public static let maxPayload = 4096
@@ -30,20 +41,27 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     /// A kind 65's payload; nil for one that is none, which a host ignores.
     public static func read(_ payload: Data) -> DeviceTakes? {
         guard payload.count <= maxPayload, let takes = try? JSONDecoder().decode(DeviceTakes.self, from: payload) else { return nil }
-        return DeviceTakes(picture: takes.takesPicture, sound: takes.takesSound)
+        return DeviceTakes(picture: takes.takesPicture, sound: takes.takesSound, trackpadOnly: takes.isTrackpadOnly)
     }
 
     /// A host whose window list said `deviceTakes` (nil from every host before it) reads kind 65.
     public static func hostSays(_ listed: Int?) -> Bool { (listed ?? 0) >= generation }
 
-    /// What a device takes now. No sound while it is `muted`, unless it is `recording` the stream (its movie has the sound
-    /// whatever Mute says). Nothing at all once its person has `left` Sill: nobody sees the picture or hears the sound.
-    public static func now(muted: Bool, recording: Bool, left: Bool) -> DeviceTakes {
-        DeviceTakes(picture: !left, sound: !left && (recording || !muted))
+    /// What a device takes now. In Trackpad Only mode it takes neither picture nor sound. Otherwise: no sound
+    /// while it is `muted`, unless it is `recording` the stream (its movie has the sound whatever Mute says),
+    /// and nothing at all once its person has `left` Sill.
+    public static func now(muted: Bool, recording: Bool, left: Bool, trackpadOnly: Bool = false) -> DeviceTakes {
+        if trackpadOnly { return DeviceTakes(picture: false, sound: false, trackpadOnly: true) }
+        return DeviceTakes(picture: !left, sound: !left && (recording || !muted))
     }
 
     /// What a device says next: nothing (nil) to a host that does not read it, or when it said the same last.
-    public static func next(hostSays listed: Int?, said: DeviceTakes, now: DeviceTakes) -> DeviceTakes? {
-        hostSays(listed) && now != said ? now : nil
+    /// `hostTrackpad`: strips `trackpadOnly` for hosts that do not advertise `WindowList.trackpad >= 1`.
+    public static func next(hostSays listed: Int?, hostTrackpad: Int? = nil, said: DeviceTakes, now: DeviceTakes) -> DeviceTakes? {
+        guard hostSays(listed) else { return nil }
+        let wire = (now.isTrackpadOnly && !TrackpadOnly.takes(hostTrackpad))
+            ? DeviceTakes(picture: now.takesPicture, sound: now.takesSound)
+            : now
+        return wire != said ? wire : nil
     }
 }

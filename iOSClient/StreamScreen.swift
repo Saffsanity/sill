@@ -157,7 +157,7 @@ final class DeviceIdleTimer {
         var windows: [DeviceIdlePolicy.Window] = []
         for i in entries.indices {
             guard let client = entries[i].client, let window = entries[i].window else { continue }
-            let streaming = DeviceIdlePolicy.inUse(connected: client.connected, streams: client.active != .none,
+            let streaming = DeviceIdlePolicy.inUse(connected: client.connected, streams: client.active != .none || client.trackpadOnly,
                                                    camera: client.cameraLook.capturing, microphone: client.micRuns)
             let front = window.windowScene?.activationState == .foregroundActive
             if !front { entries[i].frontSince = nil } else if entries[i].frontSince == nil { entries[i].frontSince = now }

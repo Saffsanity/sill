@@ -445,9 +445,12 @@ enum StatusText {
         let name = d.name ?? d.endpoint
         let symbol = DeviceNames.symbol(model: d.model, name: name)   // from the model, never from a chosen name
         var parts: [String] = []
+        if d.trackpadOnly { parts.append("Trackpad Only") }
         if d.recording { parts.append("Recording") }
         if d.microphone { parts.append(MicrophoneSetup.Copy.rowWord) }
-        if let link = d.link {
+        if d.trackpadOnly {
+            if let rtt = d.rttMs { parts.append("RTT \(ms(rtt))") }
+        } else if let link = d.link {
             parts.append(linkWords(link, fps: d.fps, rttMs: d.rttMs))
         } else if let fps = d.fps, let age = d.frameAgeMs, let rtt = d.rttMs {
             parts.append("\(fps) fps · frame age \(ms(age)) · RTT \(ms(rtt))")

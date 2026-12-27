@@ -179,6 +179,8 @@ private struct GeneralPane: View {
                          removableVolumes: model.permissions.removableVolumes)
             // The Sill Folder (FolderSync, docs/files-sync-plan.md): at once, no restart; off unless turned on.
             SyncFolderSection(syncFolder: $settings.config.syncFolder)
+            // Customizable shortcuts for iPhone Duo Trackpad Only laptop-pose deck, synced live via kind 16.
+            TrackpadDeckSection(deck: $settings.config.trackpadDeck)
             if let preview = previewUpdates {
                 UpdatesSection(pane: preview, automatic: .constant(true))
             } else {
@@ -288,6 +290,52 @@ struct DirectWirelessSection: View {
             }
         } footer: {
             Footnote(DirectWirelessWords.footnote)
+        }
+    }
+}
+
+// MARK: Trackpad Shortcuts (iPhone Duo)
+
+private struct TrackpadDeckSection: View {
+    @Binding var deck: [String]
+
+    private func isOn(_ id: String) -> Bool { deck.contains(id) }
+
+    private func set(_ id: String, on: Bool) {
+        var next = deck.filter { $0 != id }
+        if on {
+            next.append(id)
+            // Keep canonical catalog ordering so buttons stay neat and predictable.
+            let order = Dictionary(uniqueKeysWithValues: TrackpadShortcut.all.enumerated().map { ($1.id, $0) })
+            next.sort { (order[$0] ?? Int.max) < (order[$1] ?? Int.max) }
+        }
+        deck = next
+    }
+
+    var body: some View {
+        Section {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 8)], alignment: .leading, spacing: 6) {
+                ForEach(TrackpadShortcut.all) { shortcut in
+                    Toggle(isOn: Binding(get: { isOn(shortcut.id) }, set: { set(shortcut.id, on: $0) })) {
+                        Label(shortcut.label, systemImage: shortcut.systemImage)
+                            .lineLimit(1)
+                    }
+                    .toggleStyle(.checkbox)
+                }
+            }
+            .padding(.vertical, 2)
+            HStack {
+                Text("\(deck.count) selected")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Reset to Defaults") { deck = TrackpadShortcut.defaultIDs }
+                    .disabled(deck == TrackpadShortcut.defaultIDs)
+            }
+        } header: {
+            Text("Trackpad Shortcuts")
+        } footer: {
+            Footnote("Choose which Mac shortcuts appear on the top half of your iPhone Duo in Trackpad Only laptop mode. Changes sync live.")
         }
     }
 }
