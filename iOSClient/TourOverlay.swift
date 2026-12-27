@@ -114,12 +114,14 @@ final class TourStore {
     }
 
     /// Next, Done and Skip save as they go, so a session that ends mid-tour keeps what was passed.
-    /// The version is the upgrade's alone.
+    /// The version is the upgrade's alone. What another window saved meanwhile stays (`joining`).
     func save(_ m: TourMemory) {
         memory = m
         guard persists else { return }
-        UserDefaults.standard.set(m.names, forKey: Self.seenKey)
-        UserDefaults.standard.set(m.skipped, forKey: Self.skippedKey)
+        let d = UserDefaults.standard
+        memory = m.joining(TourMemory(names: d.stringArray(forKey: Self.seenKey) ?? [], skipped: d.bool(forKey: Self.skippedKey)))
+        d.set(memory.names, forKey: Self.seenKey)
+        d.set(memory.skipped, forKey: Self.skippedKey)
     }
 
     /// Whether what is saved outlives this run, for the console.
