@@ -174,7 +174,7 @@ func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop,
     return (steps, desktops, stop, p == nil, seconds)
 }
 check(walk(stops: 3, virtual: 3, from: 3) == (0, 0, 3, true, 1), "started on it: nothing stepped")
-for from in 1...4 { for lag in [0, 3] {
+for from in 1...4 { for lag in [0, 2] {
     let w = walk(stops: 5, virtual: 4, from: from, lag: lag)
     check(w.steps == 4 - from && w.stop == 4 && w.done, "from stop \(from), lag \(lag): \(w)")
 } }
@@ -183,7 +183,7 @@ check(walk(stops: 2, virtual: 2, from: 1, lag: 3, names: 1).steps == 1, "one ste
 let odd = walk(stops: 3, virtual: 3, from: 2, lag: 4, names: 1)
 check(odd.steps == 1 && odd.stop == 3, "a list that names another stop while the display is made: no second step: \(odd)")
 let refused = walk(stops: 3, virtual: 3, from: 1, refuses: true)
-check(refused.steps == 3 && refused.done && refused.at == 10 && refused.stop == 1, "a step the Mac refuses goes out twice more, then it is given up: \(refused)")
+check(refused.steps == 3 && refused.done && refused.at == 13 && refused.stop == 1, "a step the Mac refuses goes out twice more, then it is given up: \(refused)")
 // Noah, 2026-12-27: "only works from Desktop 2". A Mac from before the name loses the step that comes as its picture changes.
 for from in 1...3 { for drops in 0...2 {
     let w = walk(stops: 4, virtual: 4, from: from, drops: drops)
@@ -193,6 +193,11 @@ let slow = walk(stops: 3, virtual: 3, from: 2, lag: 2)
 check(slow.steps == 1 && slow.stop == 3, "a display that takes 3 s to make is not stepped past: \(slow)")
 check(P.waitsForStep(pend(.virtualDesktop) { $0.expects = 2 }) && !P.waitsForStep(pend(.virtualDesktop)) && !P.waitsForStep(pend(.virtualDesktop) { $0.expects = 2; $0.answers = false }),
       "looked at again while a step is owed, and only of a session that answers")
+
+check(P.decide(pend(.virtualDesktop) { $0.steps = 1; $0.expects = 2; $0.again = 2; $0.stepAt = 100 }, list: .init(showing: .desktop, stops: 4, stop: 2, virtual: 4), last: nil, now: 101)
+      == (.step, pend(.virtualDesktop) { $0.steps = 2; $0.expects = 3; $0.stepAt = 101 }), "each step has its own tries")
+let asked = pend(.virtualDesktop) { $0.expects = 0; $0.stepAt = 100 }, held = P.List(showing: .window(4), windows: ws, stops: 3, stop: 1, virtual: 3)
+check(P.decide(asked, list: held, last: nil, now: 105) == (.none, asked) && P.decide(asked, list: held, last: nil, now: 107) == (.none, nil), "a Desktop that does not come from a window is given up after 6 s")
 
 // By its name, where the Mac takes it: one ask, from every state, and none where it shows.
 for (showing, stop, returns) in [(P.Showing.desktop, 1, false), (.desktop, 2, false), (.desktop, 1, true), (.window(4), 1, false), (.window(4), 2, true), (.window(4), 3, false)] {

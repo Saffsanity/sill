@@ -37,8 +37,9 @@ def states(out):
     verdict(names(h, 0, 2.8) == [ONE] and set(names(h, 2.8, 5.8)) == {VD}, f"states: from display 1, not made yet: straight there: {names(h, 0, 5.8)}")
     verdict(not names(h, 5.8, 7.8) and len(h.all(r"^Desktop: iPad mini asks for the Virtual Desktop: it shows already\.$", 5, 7.8)) == 1, f"states: asked where it shows: nothing: {names(h, 5.8, 7.8)}")
     verdict([n for i, n in enumerate(names(h, 7.8, 11.8)) if i == 0 or n != names(h, 7.8, 11.8)[i - 1]] == [ONE, TWO], f"states: the button steps as before: {names(h, 7.8, 11.8)}")
-    verdict(set(names(h, 11.8, 14.8)) == {VD}, f"states: from display 2: {names(h, 11.8, 14.8)}")
-    last = names(h, 14.8)
+    # Left at 7, its display went after the 3 s of grace, and is made again 3 s after that: display 2 stays meanwhile.
+    verdict(set(names(h, 11.8, 15.4)) == {VD}, f"states: from display 2, its display gone a second ago: that one stays till it is made, no main display in between: {names(h, 11.8, 15.4)}")
+    last = names(h, 15.4)
     verdict(bool(last) and last[-1] == VD and len(h.all(r"^Desktop: the Virtual Desktop, as iPad mini asks\.$")) >= 2, f"states: asked while a step changes the picture: not lost: {last}")
 
 
