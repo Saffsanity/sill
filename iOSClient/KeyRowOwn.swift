@@ -266,3 +266,24 @@ private struct OwnKeyRow<Item: View>: View {
         #endif
     }
 }
+
+#if DEBUG
+extension KeyRow {
+    /// `-SillKeyRowPreset <preset>[,left][,wide]`: this row as that preset, never saved, for a harness photo: the pinned keys
+    /// on the left; two Wide pinned keys more.
+    func showPreset() {
+        let words = (UserDefaults.standard.string(forKey: "SillKeyRowPreset") ?? "").split(separator: ",").map(String.init)
+        guard let id = words.first, let preset = KeyRowPreset.all.first(where: { $0.id == id }), kept.layouts[slot] == nil else { return }
+        let sides = (UserDefaults.standard.string(forKey: "SillLayout") ?? "").split(separator: "x").compactMap { Double($0) }
+        let screen = sides.count == 2 ? sides.min()! : Double(min(UIScreen.main.bounds.width, UIScreen.main.bounds.height))
+        let across = KeyRowLayout.across(KeyRowLayout.rowWidth(screen: metrics.splitKeys ? 744 : screen))
+        var made = preset.layout(across: across, here: here).pinning(on: words.contains("left") ? .left : .right)
+        if words.contains("wide") {
+            for key in ["undo", "cmd"] {
+                made = made.adding(.init(id: 0, key: key, width: .wide), to: .pins, at: 0, limit: KeyRowLayout.pinLimit(across: across)) ?? made
+            }
+        }
+        kept.show(made, for: slot)
+    }
+}
+#endif

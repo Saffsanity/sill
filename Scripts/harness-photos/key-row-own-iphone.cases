@@ -1,0 +1,10 @@
+# A key row of one's own (KeyRowLayout; Noah, 2026-12-27) on the agents' iPhone (iPhone 17), iOS 27.3.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-own-iphone.cases --device iphone --sheet
+same-off              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on
+same-arrows-2         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -Sill.arrowKeys 1 -SillKeyScroll 2
+row-calls             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillMicCase waiting -SillCameraCase idle -SillKeyRowPreset calls
+row-code-1            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset code
+row-code-2            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset code -SillKeyScroll 2
+row-slides            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSound on -SillKeyRowPreset slides
+editor-own            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor own --wait=5
+editor-code-menu      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsScroll keys -SillSound on -SillKeyRowEditor code,menu --wait=5

@@ -1293,6 +1293,7 @@ struct KeyRow: View {
         .onDisappear { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
         .onChange(of: hidden) { _, now in if now { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() } }
         #if DEBUG
+        .onAppear(perform: showPreset)
         .onAppear(perform: runInputTest)
         #endif
     }
