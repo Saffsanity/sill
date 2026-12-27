@@ -313,6 +313,7 @@ final class StatsSampler: ObservableObject {
         if mac == "cable" {     // the longest rows: the USB cable, a rate and a target with their reasons, Picture Smoothing
             f.route = "Wired"; f.link = MacStats.cable; f.linkMbps = 480; f.targetMbps = 160; f.askedMbps = 300
             f.arriving = 58; f.shown = 58; f.macRate = 60; f.rateReason = .setting
+            f.screenRaised = true
             f.toShown = .init(typical: 7.9, worst: 14.1); f.decode = .init(typical: 2.1, worst: 4)
             f.captured = 76; f.encoded = 31; f.sent = 29; f.skipped = 45; f.linkDropped = 2
         }

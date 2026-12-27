@@ -89,8 +89,8 @@ enum StreamRate {
     /// The rate to ask the capture by, of Sill's own display at `now` that is on its way to `wanted` (VirtualDesktopSize.rate; nil: it stays): the
     /// one it will have, where the stream's own does not divide the one it has and every refresh is the stream's once it is there. A capture's
     /// asking cannot be changed as it runs (macOS 27 stops it), and the display follows a new Frame Rate some 50 ms after the capture has started: asked by
-    /// the old one it went on at every 10.1 ms at 90 Hz, 1 ms short of a refresh, and lost one in 31 of 35 seconds (Noah's Mac, 2026-12-27). Until the
-    /// display is there it gives a few frames too many.
+    /// the old one it went on at every 10.1 ms at 90 Hz, 1 ms short of a refresh. (On Noah's Mac, 2026-12-27, 31 of 35 seconds so begun missed one; whether for
+    /// that is not known.) Until the display is there it gives a few frames too many.
     static func coming(rate: Int, now: Double?, wanted: Int?) -> Double? {
         guard let hz = usable(now), let wanted = usable(wanted.map(Double.init)), wanted < hz, every(rate: rate, displayHz: hz, sills: true) == nil,
               every(rate: rate, displayHz: wanted, sills: true) == 1 else { return now }

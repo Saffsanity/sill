@@ -330,10 +330,13 @@ device keeps working with Macs from the first public build on, or each says why
   lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
   0.7.1 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
   the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
-- Frame Rate's 90 fps (2026-12-24): the same way in the same key, no new field: `SettingsChoices.maxFPS` is 30, 60, 90 and
-  120. A Mac without it says 30, 60 and 120, or nothing, so no device asks it for 90; a device without it offers the three it
-  knows of the four a Mac says and shows a 90 the Mac holds with no segment selected. The stream's rate itself is a number both
-  ends have always taken (a 75 Hz monitor's 75), so an older device plays a stream of 90.
+- Frame Rate's 80 fps (2026-12-27): the same way in the same key, no new field: `SettingsChoices.maxFPS` is 30, 60, 80 and
+  120. A Mac without it says 30, 60 and 120, or nothing, so no device asks it for 80; a device without it offers the three it
+  knows of the four a Mac says and shows an 80 the Mac holds with no segment selected. The stream's rate itself is a number both
+  ends have always taken (a 75 Hz monitor's 75), so an older device plays a stream of 80. **90** was this choice in test builds
+  from 2026-12-24 to 27 and in no release: it is no choice of Sill's now. A Mac refuses it from a device as any rate it does not
+  list ("frame rate limit 90", its old value kept), a list that names it is read without it, and a 90 a test build kept is 80
+  (`SettingsChoices.today`). As a number in a viewport or a stream it is a rate like any other, a monitor's 90 among them.
 - Each device's own Frame Rate (2026-12-27): no new field. A device asks for it in its viewport's `fps`, which every Mac has
   always taken, and changes the Mac's Frame Rate (kind 17) only to raise it to a rate it would hold. A Mac before sends every device the highest rate
   asked; an older device's pick still sets the Mac's Frame Rate. While the devices' rates differ the encoder may put half its frames in
