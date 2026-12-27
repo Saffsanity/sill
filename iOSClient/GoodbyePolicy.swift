@@ -57,7 +57,8 @@ enum GoodbyePolicy {
             return Outcome(text: String(localized: "\(mac) quit Sill. This \(device) reconnects when it’s back."),
                            reconnect: true, remoteAllowed: saved, isNotice: false)
         case Goodbye.removed:
-            return Outcome(text: String(localized: "\(mac) removed this \(device). To use it again, pair it again."),
+            // The Mac's words when it sends some: it refused a wrong proof of this device's post-quantum identity (QuantumDesk).
+            return Outcome(text: message(goodbye) ?? String(localized: "\(mac) removed this \(device). To use it again, pair it again."),
                            reconnect: false, remoteAllowed: false, isNotice: false)
         case Goodbye.remoteOff:
             return Outcome(text: String(localized: "\(mac) turned off Remote Access."), reconnect: true, remoteAllowed: false, isNotice: false)

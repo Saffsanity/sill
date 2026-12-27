@@ -1609,6 +1609,26 @@ enum DiscoveryPolicy {
     /// This device's pin refused the Mac's key.
     static let pinRefused: Int32 = -9808
 
+    /// Whether a saved Mac's session that broke off at home may have been this device's key refused, the refusal lost
+    /// (2026-12-26). With TLS 1.3 the device is ready, and its hello on its way, before the Mac has judged the key; the Mac then
+    /// closes with that hello unread, which macOS answers with a reset, and a reset takes the refusal (-9825) that came just
+    /// before it along: in five of six tries on one Mac the device heard "Broken pipe" and dialed for ever, a tap too, where it
+    /// should have said that the Mac removed it. So: the pinned key answered (`ready`), then a reset, before the Mac said
+    /// anything (`listed`: its window list came). It is asked for with a connection that says nothing (`askWhyReset`), whose
+    /// refusal nothing can overtake, and never guessed: a network filter resets connections as well. At most once in
+    /// `refusalAskGap`, since the Mac backs off from a device it refuses again and again.
+    static func mayBeRefusal(trust: HomeTrust?, goodbye: String?, posix: Int32?, ready: Bool, listed: Bool,
+                             sinceAsked: TimeInterval?) -> Bool {
+        guard case .saved = trust, goodbye == nil, ready, !listed, let posix, resets.contains(posix) else { return false }
+        return sinceAsked.map { $0 >= refusalAskGap } ?? true
+    }
+
+    /// How the other end's reset reads here: on a send (EPIPE), on a read (ECONNRESET), or on both (ECONNABORTED).
+    static let resets: Set<Int32> = [EPIPE, ECONNRESET, ECONNABORTED]
+    static let refusalAskGap: TimeInterval = 30
+    /// How long the silent connection listens once it is ready: the refusal takes one round trip.
+    static let refusalAskWait: TimeInterval = 1.5
+
     static func homeEnd(trust: HomeTrust?, goodbye: String?, tls: Int32?) -> HomeEnd {
         guard let trust, trust.tls else { return .other }   // a remote session, or a plain door (no keys)
         if goodbye == "removed" { return .removed }

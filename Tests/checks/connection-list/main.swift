@@ -261,5 +261,32 @@ check(C.freshPicture(takesPreview: true, streaming: true, sinceLastAsk: nil, ask
       "every Mac is asked: a session's end that keeps a picture, something streaming, no recent ask")
 check(C.freshKeyframeWait == 0.3, "Disconnect waits 300 ms at most for the keyframe")
 
+// The tiles: a row's tiles all as tall as its tallest, whatever words they hold (one line or two, a word under or none).
+typealias T = CGRect
+let uneven = C.tileFrames(heights: [142, 142, 138, 159, 159, 142], width: 340, columns: 2)
+check(uneven == [T(x: 0, y: 0, width: 165, height: 142), T(x: 175, y: 0, width: 165, height: 142),
+                 T(x: 0, y: 152, width: 165, height: 159), T(x: 175, y: 152, width: 165, height: 159),
+                 T(x: 0, y: 321, width: 165, height: 159), T(x: 175, y: 321, width: 165, height: 159)],
+      "two columns: each row as tall as its tallest tile: \(uneven)")
+check(C.tileFrames(heights: [138, 159, 142], width: 300, columns: 1)
+      == [T(x: 0, y: 0, width: 300, height: 138), T(x: 0, y: 148, width: 300, height: 159), T(x: 0, y: 317, width: 300, height: 142)],
+      "one column: each tile its own height")
+check(C.tileFrames(heights: [142, 138, 138], width: 340, columns: 2).last == T(x: 0, y: 152, width: 165, height: 138),
+      "an odd last tile: half the width, its own height")
+check(C.tileFrames(heights: [], width: 340, columns: 2).isEmpty, "no tile, no frame")
+for width in stride(from: CGFloat(200), through: 700, by: 37) {
+    for columns in 1...3 {
+        for count in 1...7 {
+            let heights = (0..<count).map { CGFloat(138 + ($0 * 7) % 22) }
+            let f = C.tileFrames(heights: heights, width: width, columns: columns)
+            let rows = Dictionary(grouping: f.indices, by: { $0 / columns })
+            check(f.count == count && rows.values.allSatisfy { row in Set(row.map { f[$0].height }).count == 1 && Set(row.map { f[$0].minY }).count == 1 }
+                  && f.indices.allSatisfy { f[$0].height >= heights[$0] && f[$0].minX >= 0 && f[$0].maxX <= width + 0.001 }
+                  && f.indices.allSatisfy { i in f.indices.allSatisfy { i == $0 || !f[i].insetBy(dx: 0.01, dy: 0.01).intersects(f[$0]) } },
+                  "\(count) tiles in \(columns) across \(width): rows level, none cut, none over another")
+        }
+    }
+}
+
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

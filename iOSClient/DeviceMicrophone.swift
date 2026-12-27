@@ -2,10 +2,10 @@ import Foundation
 
 /// This device's own rules for Share Microphone, beside MicrophonePolicy's, which both ends share
 /// (docs/microphone-plan.md §3.3, §3.5): what a call or an engine that would not start does to the recording and when it
-/// is tried again (`Hold`), how often the voice engine may be made again as the sound's route changes (`Restarts`), how
-/// often the Mac's word may start the recording over (`Starts`), the device's auto-lock while it records (`lastUse`), and
-/// what the row adds then (`footnote`, `restless`). Pure: Foundation only, checked by Tests/checks/mic-device.
-/// StreamClient+Microphone and AudioOutput carry them out.
+/// is tried again (`Hold`), how often and how soon the voice engine may be started again as the sound's route changes
+/// (`Restarts`), the device's line of it in the Mac's log (`Report`), how often the Mac's word may start the recording over
+/// (`Starts`), the device's auto-lock while it records (`lastUse`), and what the row adds then (`footnote`, `restless`).
+/// Pure: Foundation only, checked by Tests/checks/mic-device. StreamClient+Microphone and AudioOutput carry them out.
 enum DeviceMicrophone {
     // MARK: A call, and trying again
 
@@ -72,23 +72,77 @@ enum DeviceMicrophone {
 
     // MARK: A route that won't settle
 
-    /// The voice engine is made again each time the sound's output changes its configuration under it (a headset going
-    /// from music to call quality as the microphone starts, one put on or taken off): at most `most` times in `window`
-    /// seconds. A route that changes again at every start would have it made again for good, choppy and warm; past the
-    /// limit the microphone stops, the row says so, and it is tried again as after any start that failed (`Hold`).
+    /// The voice engine stops itself each time the sound's configuration changes under it (a headset going from music to call
+    /// quality as the microphone starts, one put on or taken off, an iPad's own microphone going into its voice mode), and is
+    /// started again: at most `most` times in `window` seconds. A route that changes again at every start would have it
+    /// started again for good, choppy and warm; past the limit the microphone stops, the row says so, and it is tried again as
+    /// after any start that failed (`Hold`).
+    ///
+    /// Each start waits for the route to settle, `settle` seconds, twice as long at each one more in the window, and a start that
+    /// fails is followed by the next: until 2026-12-25 it was started at once and given up at its first failure, and an iPad mini
+    /// said "no microphone" within about a second of every start. A start that gives no sound at all in `silentAfter` seconds counts as
+    /// one that failed, at most `mostSilent` times in a row.
     struct Restarts: Equatable {
         static let most = 5
         static let window: Double = 10
+        static let settle: Double = 0.1
+        static let silentAfter: Double = 2
+        static let mostSilent = 2
         private(set) var times: [Double] = []
+        /// Starts in a row that gave no sound.
+        private(set) var silent = 0
+        /// Which start of this recording the next one is, for the Mac's log (`Report`).
+        private(set) var number = 1
 
         init() {}
 
-        /// Whether the engine may be made again at `now` (seconds of a clock that never goes back); counted when it may.
-        mutating func again(at now: Double) -> Bool {
+        /// How long to wait before the engine may be started again, asked at `now` (seconds of a clock that never goes back) and
+        /// counted; nil when it may not.
+        mutating func again(at now: Double) -> Double? {
             times.removeAll { now - $0 >= Self.window }
-            guard times.count < Self.most else { return false }
+            guard times.count < Self.most else { return nil }
             times.append(now)
-            return true
+            number += 1
+            return Self.settle * pow(2, Double(times.count - 1))
+        }
+
+        /// The same after a start that gave no sound.
+        mutating func againAfterSilence(at now: Double) -> Double? {
+            guard silent < Self.mostSilent else { return nil }
+            silent += 1
+            return again(at: now)
+        }
+
+        /// The engine's sound comes.
+        mutating func heard() { silent = 0 }
+    }
+
+    // MARK: The Mac's log
+
+    /// What the device found at a start of its microphone, for its line in the Mac's log (StreamClient.noteForMac, to a paired
+    /// Mac alone): the kind of input, never its name (a headset's can be a person's), and the sound's formats. On 2026-12-25 the
+    /// log of a silent iPad held nothing of why.
+    struct Report: Equatable {
+        /// "the built-in microphone"; nil for a route without an input.
+        var input: String?
+        /// The hardware's channels and rate (the audio session's), and the rate asked of it.
+        var channels = 0
+        var rate: Double = 0
+        var asked: Double = 0
+        /// What the voice engine's input gives; 0 and 0 when it gives nothing.
+        var engineChannels = 0
+        var engineRate: Double = 0
+
+        var words: String {
+            "\(input ?? "no input"), \(channels) ch at \(Self.hertz(rate)) Hz (\(Self.hertz(asked)) asked), engine \(engineChannels) ch at \(Self.hertz(engineRate)) Hz"
+        }
+        private static func hertz(_ r: Double) -> Int { r.isFinite ? Int(min(max(r, 0), 1_000_000).rounded()) : 0 }
+
+        /// Start `number` of a recording worked.
+        func started(_ number: Int) -> String { "microphone start \(number) runs: \(words)" }
+        /// It did not, or its engine stopped, or gave no sound: `why`, and whether another start follows.
+        func ended(_ number: Int, why: String, again: Bool) -> String {
+            "microphone start \(number) ended, \(again ? "trying again" : "given up"): \(why); \(words)"
         }
     }
 
