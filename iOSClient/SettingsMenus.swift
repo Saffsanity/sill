@@ -90,7 +90,7 @@ enum SettingsMenus {
         /// Color: SDR or HDR (HDRWords), right under the Virtual Desktop.
         case hdr
         case prioritizeSpeed
-        /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment.": after the Mac's rows.
+        /// Which rows every device shares (SettingsLook.applies): after the Mac's rows.
         case appliesNote
         case startOnVirtual, bringWindows, smoothing
         /// Even Motion (docs/frame-pacing-plan.md; Noah, 2026-12-22): this device's switch, under Picture Smoothing.

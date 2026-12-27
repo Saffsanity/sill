@@ -43,6 +43,26 @@ check("the grid: \(cases) cases of route, screen, Low Power Mode and the switch"
 check("the switch changes nothing at home or by address", [nil, RemoteRoute.address].allSatisfy { r in
     [60, 120].allSatisfy { s in F.wanted(screenMaximum: s, lowPowerMode: false, route: r, highFrameRateAway: true) == F.wanted(screenMaximum: s, lowPowerMode: false, route: r) } })
 
+// MARK: This device's own Frame Rate (Noah, 2026-12-27: "only set 90 to 90 and send the full 120 to 120")
+
+for own in [30, 60, 90, 120] {
+    eq(F.wanted(screenMaximum: 120, lowPowerMode: false, own: own), own, "Frame Rate \(own) on a 120 Hz screen: \(own)")
+    eq(F.wanted(screenMaximum: 120, lowPowerMode: true, own: own), min(own, 60), "... in Low Power Mode: 60 at most")
+    eq(F.wanted(screenMaximum: 60, lowPowerMode: false, own: own), min(own, 60), "... on a 60 Hz screen: 60 at most")
+    eq(F.wanted(screenMaximum: 120, lowPowerMode: false, route: .internet, own: own), min(own, 60), "... away: 60 at most")
+}
+for limit in [30, 60, 90, 120] { for pick in [30, 60, 90, 120] {
+    let p = F.picked(pick, limit: limit)
+    check("a pick of \(pick), the Mac at \(limit): this device's own, the Mac's raised only for a higher one", p.own == pick && p.raises == (pick > limit ? pick : nil))
+    eq(F.shown(own: pick, limit: max(limit, p.raises ?? 0)), pick, "... and the row shows it")
+} }
+eq(F.shown(own: nil, limit: 90), 90, "none chosen: the row shows the Mac's")
+eq(F.shown(own: 120, limit: 60), 60, "the Mac's Frame Rate lowered since: the row shows what holds")
+eq([F.own(nil, offered: nil), F.own(0, offered: nil), F.own(0, offered: [60, 120])], [nil, nil, nil], "none chosen follows the Mac's")
+eq([F.own(90, offered: nil), F.own(90, offered: [30, 60, 90, 120]), F.own(90, offered: [60, 120]), F.own(30, offered: [60, 120])], [90, 90, 60, 30],
+   "90 on a Mac that takes it, and 60 on an older one; a rate under all it takes as it is")
+check("kept on this device, under its own name", F.ownKey == "Sill.frameRate")
+
 // MARK: What the Mac makes of it
 
 eq(StreamRate.stream(asked: [120], limit: 120), 120, "the Mac: a device at 120, Frame Rate 120: 120")

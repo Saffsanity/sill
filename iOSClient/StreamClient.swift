@@ -3279,7 +3279,7 @@ final class StreamClient: ObservableObject {
         homeInfo.moveStarted()
         homeMoveViewport = lastViewport.map { v -> Viewport in
             var home = v
-            home.fps = StreamClient.wantedFPS()
+            home.fps = StreamClient.wantedFPS(own: ownFrameRate)
             return home
         }
         if let first = firstDial(for: mac) {

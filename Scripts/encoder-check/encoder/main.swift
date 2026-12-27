@@ -102,7 +102,7 @@ for (turnaround, low, high) in [(0.030, 25.0, 34.0), (0.009, 55.0, 61.0)] where 
     let enc = makeEncoder()
     let session = FakeVT.lastSession
     let outs = Outputs()
-    enc.onEncoded = { _, key, _ in outs.add(key: key) }
+    enc.onEncoded = { _, key, _, _ in outs.add(key: key) }
     let capture = DispatchQueue(label: "capture", qos: .userInteractive)
     let start = feed(enc, count: 90, capture: capture)
     Thread.sleep(forTimeInterval: 0.2)
@@ -207,7 +207,7 @@ if !onlyE7 {
     let t0 = CACurrentMediaTime()
     enc.onHung = { hungAt.value = CACurrentMediaTime() - t0 }
     let outs = Outputs()
-    enc.onEncoded = { _, key, _ in outs.add(key: key) }
+    enc.onEncoded = { _, key, _, _ in outs.add(key: key) }
     let capture = DispatchQueue(label: "capture", qos: .userInteractive)
     feed(enc, count: 240, capture: capture)
     let held = FakeVT.lock.run { FakeVT.maxHeld[session] ?? 0 }
@@ -433,7 +433,7 @@ do {
             let t0 = CACurrentMediaTime()
             r.t0 = t0
             enc!.onHung = { hungAt.value = CACurrentMediaTime() - t0 }
-            enc!.onEncoded = { _, key, _ in outs.add(key: key) }
+            enc!.onEncoded = { _, key, _, _ in outs.add(key: key) }
             let capture = DispatchQueue(label: "capture.e7", qos: .userInteractive)
             for i in 0..<Int(seconds * 60) {
                 sleepUntil(t0 + Double(i) / 60)
@@ -582,7 +582,7 @@ do {
                     }
                     FakeVT.afterHandler = { _ in if Inject.disarm() >= 1 { held.value += 1 } }
                 }
-                enc!.onEncoded = { data, _, _ in if let o = FakeVT.origin(data) { delivered.add(o) } }
+                enc!.onEncoded = { data, _, _, _ in if let o = FakeVT.origin(data) { delivered.add(o) } }
                 let capture = DispatchQueue(label: "capture.e7h", qos: .userInteractive)
                 let t0 = CACurrentMediaTime()
                 for i in 0..<Int(3.2 * 60) {

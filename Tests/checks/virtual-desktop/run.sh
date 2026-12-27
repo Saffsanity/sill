@@ -21,6 +21,6 @@ if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit
 rm -f "$out/check"
 swiftc -O -package-name sill Sources/SillHost/VirtualDesktopSize.swift Sources/SillHost/DisplayMakeGuard.swift Sources/SillHost/VirtualDesktopLife.swift \
     Sources/SillHost/MainDisplay.swift Sources/SillHost/DesktopWindowLedger.swift Sources/SillHost/WindowRestore.swift Sources/StreamProtocol/VirtualDesktopWords.swift \
-    Sources/StreamProtocol/DesktopDisplays.swift Sources/SillHost/VirtualDesktopBudget.swift Sources/SillHost/CaptureScale.swift \
+    Sources/StreamProtocol/DesktopDisplays.swift Sources/SillHost/VirtualDesktopBudget.swift Sources/SillHost/CaptureScale.swift Sources/SillHost/DevicePace.swift \
     "$here/main.swift" -o "$out/check"
 "$out/check" "$out"

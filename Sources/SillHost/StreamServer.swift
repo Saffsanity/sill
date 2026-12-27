@@ -111,6 +111,11 @@ final class StreamServer {
         /// Remote clients: a frame was dropped for it and a keyframe should be asked for, when
         /// `remoteKeyframeDue` (at most every 2 s across all remote clients, later beside a home one).
         var keyframeWanted = false
+        /// It asks for fewer frames than the stream has (DevicePace); nil: every frame. And the frame left out for it last, with how many were by then:
+        /// it goes out after all when nothing newer comes.
+        var pace: DevicePace?
+        var kept: (() -> Void)?
+        var leftOut = 0
         /// When a message was last handed to it (TLS clients skip a tick right after one).
         var lastSentAt: TimeInterval = 0
         /// Its connection is TLS: every remote session, and every home session at a TLS home door.
@@ -318,6 +323,8 @@ final class StreamServer {
     /// carried rate is first measured. Called on the network queue, from the once-a-second sweep and
     /// `resetLinks`.
     var onClientLinkChanged: ((NWConnection, LinkJudge.Verdict) -> Void)?
+    /// Network queue: a device's picture is looked at by nobody from now on (its person left Sill: DeviceTakes), or is again (`takes`).
+    var onPictureTaken: ((NWConnection, _ takes: Bool) -> Void)?
     /// The Mac's pointer (PointerWatch): who moves it, sampled at each tick and, while it moves over
     /// the source and a device is sent it, at the stream's frame rate; every device that is not
     /// moving it is sent where it is (kind 26). Set before `start()`.
@@ -1968,6 +1975,7 @@ final class StreamServer {
             for client in clients.values {
                 client.needsKeyframe = true
                 client.awaitingFirstKeyframe = true
+                client.kept = nil
                 client.catalog.pictureDue(now: ProcessInfo.processInfo.systemUptime)
             }
         }
@@ -2530,6 +2538,7 @@ final class StreamServer {
         if client.takes.takesPicture != before.takesPicture {
             saysTakes(client, client.takes.takesPicture ? "takes the picture again" : "takes no picture for now")
             pictureTaken(by: client)
+            onPictureTaken?(client.connection, client.takes.takesPicture)
         } else if client.audioCodec != nil, client.takes.takesSound != before.takesSound {
             saysTakes(client, client.takes.takesSound ? "takes the sound again" : "takes no sound for now")
         }
@@ -2656,9 +2665,45 @@ final class StreamServer {
     /// nothing of it goes out but the placeholder (a frame withheld here is never counted against a link).
     /// `hdr`: a 10-bit picture in an HDR curve, which goes to no device that did not say it takes one: the coordinator
     /// starts the stream again in 8 bits for it (HDRPolicy), and it waits for that stream's first keyframe.
-    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil, hdr: Bool = false) {
+    ///
+    /// `note`: a frame's own word for the devices that ask for fewer (DevicePace): one no later frame needs is left out for them as their rate says.
+    /// It is kept, and goes to that device alone (`only`) when no newer one came in time: the last frame of a movement always arrives.
+    func broadcast(_ message: StreamMessage, picture: LockPolicy.Picture? = nil, hdr: Bool = false, note: HEVCEncoder.Note? = nil) {
         let data = message.serialized()
+        queue.async { self.pass(message, data, picture: picture, hdr: hdr, note: note, only: nil) }
+    }
+
+    /// Each device's own frame rate (`asks`), of a stream of `stream` a second (DevicePace). Thread-safe.
+    func setPaces(_ asks: [ObjectIdentifier: Int], stream: Int) {
         queue.async { [self] in
+            for (id, client) in clients {
+                let pace = DevicePace(asks: asks[id] ?? stream, stream: stream)
+                guard pace?.rate != client.pace?.rate || pace?.stream != client.pace?.stream else { continue }
+                client.pace = pace
+            }
+        }
+    }
+
+    /// On `queue`: whether this frame is left out for `client`, which asks for fewer than there are; then it is kept for `DevicePace.wait`.
+    private func leavesOut(_ client: Client, note: HEVCEncoder.Note, key: Bool, again: @escaping () -> Void) -> Bool {
+        client.kept = nil
+        guard client.pace?.came(note.pts, key: key, leavable: note.leavable) == false, let wait = client.pace?.wait else { return false }
+        Stats.shared.bump("net.paced")
+        client.kept = again
+        client.leftOut += 1
+        let n = client.leftOut
+        queue.asyncAfter(deadline: .now() + wait) { [weak client] in
+            guard let client, client.leftOut == n, let kept = client.kept else { return }
+            client.kept = nil
+            client.pace?.keptGoes()
+            kept()
+        }
+        return true
+    }
+
+    /// On `queue`: `message` (`data`, on the wire) to every device it is for, or to `only`.
+    private func pass(_ message: StreamMessage, _ data: Data, picture: LockPolicy.Picture?, hdr: Bool, note: HEVCEncoder.Note?, only: ObjectIdentifier?) {
+        do {     // the body as it stood inside `broadcast`
             if lockGate.withholds(message.kind, picture: picture) { withheld(message.kind, for: nil); return }
             // An icon or a thumbnail: a device away gets it behind its picture (CatalogHold).
             let item = CatalogHold.item(message.kind, message.payload)
@@ -2689,7 +2734,7 @@ final class StreamServer {
                 }
                 if wantKeyframe { onKeyframeNeeded?() }
             }
-            for client in clients.values where client.connection.state == .ready && !client.evicted {
+            for (id, client) in clients where client.connection.state == .ready && !client.evicted && (only == nil || only == id) {
                 if let item, holds(item, data, for: client) { continue }
                 // Nobody sees its picture now (DeviceTakes): it comes back with a keyframe (`pictureTaken`).
                 if message.kind == .frame || message.kind == .parameterSets, !client.takes.takesPicture {
@@ -2720,6 +2765,11 @@ final class StreamServer {
                     client.needsKeyframe = true
                     continue
                 }
+                // It asks for fewer frames than there are, and no later one needs this one (DevicePace). Not counted against its link.
+                if message.kind == .frame, only == nil, let note, !client.needsKeyframe || message.isKeyframe,
+                   leavesOut(client, note: note, key: message.isKeyframe, again: { [weak self] in
+                       self?.pass(message, data, picture: picture, hdr: hdr, note: note, only: id)
+                   }) { continue }
                 // Too far behind, or no longer reading: dropped once, before this frame is queued for it.
                 if message.kind == .frame, evicts(client, now: now, uptime: uptime) { continue }
                 if message.kind == .frame, client.route.isRemote {

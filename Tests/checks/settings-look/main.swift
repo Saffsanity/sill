@@ -367,7 +367,9 @@ check("b's four cards", Look.b.cards(everyMenu) == [[.picture, .sound], [.touch,
 check("b on an iPhone: the same without the Pencil", Look.b.cards(phoneMenus)[1] == [.touch, .keyboard, .controllers])
 check("every menu in one subject", Look.subjects.flatMap { $0 } == everyMenu)
 
-let applies = "Applies to every device streaming from Mac mini. The stream restarts for a moment."
+let applies = Look.applies(device: "iPhone", mac: "Mac mini")
+check("Frame Rate is this device's own, the rest every device's",
+      applies == "Frame Rate is for this iPhone. The others apply to every device streaming from Mac mini. The stream restarts for a moment.")
 let fast = "Ultra and Extreme need the USB cable or very fast Wi-Fi; if the picture lags, step down."
 func now(_ fps: Int, _ fastLink: Bool, _ shows: String?) -> String {
     Look.qualityNow(fps: fps, fastLink: fastLink, fastLinkNote: fast, showsNote: shows, applies: applies)

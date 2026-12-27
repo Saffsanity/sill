@@ -175,7 +175,7 @@ final class StatsSampler: ObservableObject {
         // The Mac's own word on what holds the rate, while it is this second's.
         let heldBy = client.macStats.flatMap { ProcessInfo.processInfo.systemUptime - $0.at < 3 ? $0.figures.heldBy : nil }
         f.rateReason = FramePace.reason(stream: host?.stream?.fps, screen: StreamClient.screenMaximumFPS(client.displayView.window?.windowScene?.screen),
-                                        limit: host?.settings.maxFPS, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                                        limit: host.map { StreamFrameRate.shown(own: client.ownFrameRate, limit: $0.settings.maxFPS) }, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                         away: client.awayCapsFrameRate, softwareEncoder: host?.softwareEncoder == true, heldBy: heldBy)
         if client.videoSize.width > 0, client.videoSize.height > 0 {
             f.pixelWidth = Int(client.videoSize.width)

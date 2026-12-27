@@ -96,6 +96,7 @@ struct HostSettingsPanel: View {
     @State private var olderMac = false
     /// Bumped when Low Power Mode or the screen's mode changes, so the frame rate rows update.
     @State private var frameRateRevision = 0
+    @AppStorage(StreamFrameRate.ownKey) private var ownFrameRate = 0
     @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's switch for three-finger gestures (docs/trackpad-gestures-plan.md §8): on unless
     /// turned off, read by `StreamClient.sendGesture` at each gesture, never sent.
@@ -986,7 +987,7 @@ struct HostSettingsPanel: View {
     }
 
     /// Under the Mac's rows that every device shares: the card on the first screen, and on Picture and Display.
-    private var appliesToEveryDevice: String { "Applies to every device streaming from \(mac). The stream restarts for a moment." }
+    private var appliesToEveryDevice: String { SettingsLook.applies(device: device, mac: mac) }
 
     /// Picture and Display's note after the Mac's rows (SettingsMenus.Row.appliesNote).
     @ViewBuilder private var appliesNote: some View {
@@ -1652,11 +1653,22 @@ struct HostSettingsPanel: View {
 
     /// A Mac-held value such as 75 selects no segment, as on the Mac. 30 and 90 only on a Mac that takes them (#489:
     /// HostSettingsState.frameRates); an older one would refuse them.
+    ///
+    /// The rate is this device's own since 2026-12-27 (StreamFrameRate.picked): the Mac's own Frame Rate goes up for it, never down.
     private func ratePicker(_ shown: StreamSettings) -> some View {
-        Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
+        Picker("Frame Rate", selection: Binding(get: { rateShown(shown) }, set: { fps in
+            let pick = StreamFrameRate.picked(fps, limit: shown.maxFPS)
+            ownFrameRate = pick.own
+            if let raises = pick.raises { client.changeSettings(HostSettingsChange(maxFPS: raises)) } else { client.noteAction() }
+        })) {
             ForEach(SettingsChoices.frameRates(offered: client.settings.host?.frameRates), id: \.self) { Text("\($0) fps").tag($0) }
         }
         .pickerStyle(.segmented)
+    }
+
+    /// What the row shows (`ownFrameRate` read here, so that it is drawn again as it changes).
+    private func rateShown(_ shown: StreamSettings) -> Int {
+        StreamFrameRate.shown(own: ownFrameRate > 0 ? client.ownFrameRate : nil, limit: shown.maxFPS)
     }
 
     /// Quality's menu. The row shows the quality's name alone ("Extreme"; "12 Mbps" for a bitrate set by hand on
@@ -2864,8 +2876,8 @@ struct HostSettingsPanel: View {
 
     /// The one footnote of the looks that have one (SettingsLook.qualityNow).
     private func qualityNow(_ shown: StreamSettings) -> String {
-        SettingsLook.qualityNow(fps: shown.maxFPS, fastLink: shown.bitrate >= QualityPreset.ultra.rawValue,
-                                fastLinkNote: QualityPreset.fastLinkNote, showsNote: rateNote(under: shown.maxFPS),
+        SettingsLook.qualityNow(fps: rateShown(shown), fastLink: shown.bitrate >= QualityPreset.ultra.rawValue,
+                                fastLinkNote: QualityPreset.fastLinkNote, showsNote: rateNote(under: rateShown(shown)),
                                 applies: appliesToEveryDevice)
     }
 }

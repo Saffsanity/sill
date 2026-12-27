@@ -106,10 +106,16 @@ extension StreamClient {
     /// (`askedFPS`); nil, the one the person is looking at. The stream
     /// screen re-sends its viewport when these change, or when Low Power Mode or the preference changes.
     static func wantedFPS(route: RemoteRoute? = nil,
-                          highFrameRateAway: Bool = StreamFrameRate.highFrameRateAwayDefault, screen: UIScreen? = nil) -> Int {
+                          highFrameRateAway: Bool = StreamFrameRate.highFrameRateAwayDefault, screen: UIScreen? = nil, own: Int? = nil) -> Int {
         StreamFrameRate.wanted(screenMaximum: screenMaximumFPS(screen),
                                lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
-                               route: route, highFrameRateAway: highFrameRateAway)
+                               route: route, highFrameRateAway: highFrameRateAway, own: own)
+    }
+
+    /// This device's own Frame Rate, on the Mac it is connected to (StreamFrameRate.own); nil follows the Mac's.
+    var ownFrameRate: Int? {
+        StreamFrameRate.own(UserDefaults.standard.object(forKey: StreamFrameRate.ownKey) as? Int,
+                            offered: settings.host.map { SettingsChoices.frameRates(offered: $0.frameRates) })
     }
 
     /// This device's High Frame Rate Away switch, for what reads it outside a view.
@@ -123,7 +129,7 @@ extension StreamClient {
     var rateFromSwitch: Int? {
         let on = Self.highFrameRateAwayOn
         return StreamFrameRate.rateFromSwitch(route: remoteRoute, highFrameRateAway: on,
-                                              wanted: Self.wantedFPS(route: remoteRoute, highFrameRateAway: on),
+                                              wanted: Self.wantedFPS(route: remoteRoute, highFrameRateAway: on, own: ownFrameRate),
                                               running: settings.host?.stream?.fps)
     }
 
@@ -133,7 +139,7 @@ extension StreamClient {
 
     /// The rate this window asks its Mac for now: by the screen its own picture is on (with Sill in two windows, one of
     /// them on an iPad's external display, each asks for its own), and whether it is away. Main thread.
-    var askedFPS: Int { Self.wantedFPS(route: remoteRoute, highFrameRateAway: Self.highFrameRateAwayOn, screen: displayView.window?.windowScene?.screen) }
+    var askedFPS: Int { Self.wantedFPS(route: remoteRoute, highFrameRateAway: Self.highFrameRateAwayOn, screen: displayView.window?.windowScene?.screen, own: ownFrameRate) }
 
     /// A second closed (`closeWindow`), on main: the picture's clock follows the screen it is on, iOS's own count of the
     /// frames it showed is read for the next second while frames come, and a screen that shows another rate than the last

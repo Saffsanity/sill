@@ -247,20 +247,22 @@ package enum VirtualDesktopSize {
     /// 120; a limit of 90 does not divide 120, nor 60 an iPad's external display at 100 or 75 Hz) gets the highest rate under
     /// it that it does (`evenRate`).
     ///
-    /// So with the Frame Rate at 90 the display of a 120 Hz device refreshes at 90 as well and every frame it draws is sent. Noah,
-    /// 2026-12-27, offered 120 with three of every four frames sent: "I would prefer that we lower the virtual desktop to 90 Hertz
-    /// and send all the frames that will send out, because 3 of every 4 frames is inconsistent." Held by such a limit it never goes over it
-    /// either: a stream of 60 (Low Power Mode, a connection away from home) has it at 60, not at 120 with every second frame sent.
+    /// So a 90 fps device alone has the display at 90 as well and every frame it draws is sent. Noah, 2026-12-27, offered 120 with
+    /// three of every four frames sent: "I would prefer that we lower the virtual desktop to 90 Hertz and send all the frames that will send
+    /// out, because 3 of every 4 frames is inconsistent." Held by a limit of 90 it never goes over it either.
     ///
-    /// And there the rate goes by the device the desktop is shown for: `shown`, what that one asks (nil: none known, the fastest asked).
-    /// One stream serves every device. At 90 a 120 Hz screen shows three frames over four refreshes and a 60 Hz one two of every three, unevenly.
-    /// With the 60 Hz device the one it is shown for, the display and the stream are at 60: each frame one refresh there and two on the 120 Hz
-    /// screen beside it, even on both. With the 120 Hz device the one, it is 90, and the 60 Hz screen beside it is the uneven one.
-    static func rate(screens: [Int?], asked: Int?, shown: Int? = nil, limit: Int) -> Int {
-        let most = fastest(screens), limit = max(24, limit), under = evenRate(limit, upTo: most)
-        guard under < most else { return evenRate(min(limit, max(24, asked ?? 60)), upTo: most) }
-        let mine = evenRate(min(limit, max(24, shown ?? asked ?? limit)), upTo: under), sent = min(limit, max(24, asked ?? limit), mine)
-        return mine % sent == 0 ? mine : evenRate(sent, upTo: under)
+    /// With several devices the display runs at the highest rate any of them asks (`asked`), and each is sent its own from that (`DevicePace`).
+    /// Noah, 2026-12-27: "With both connected, the display stays at 120 and the 90 device is set at 90. With only a 90 device, the display is 90.
+    /// … Basically, you can get 90 frames out of 120, but you can't get 120 out of 90. So render at 120 and only set 90 to 90 and send the full 120
+    /// to 120."
+    ///
+    /// `has`: the rate the display that exists was last asked for. One that shows the highest rate asked is not raised for a slower one: at 90 and
+    /// asked 60 (Low Power Mode) it goes to 60, not to 120 with every second frame sent; at 60 for an iPad mini it stays there beside an iPhone that
+    /// asks 60 too. At 120 and asked 60 or 30 it stays at 120, evenly, as since 2026-12-23.
+    static func rate(screens: [Int?], asked: Int?, limit: Int, has: Int? = nil) -> Int {
+        let limit = max(24, limit), most = evenRate(limit, upTo: fastest(screens)), sent = min(limit, max(24, asked ?? limit))
+        guard let has, has < most, has >= sent else { return evenRate(sent, upTo: most) }
+        return evenRate(sent, upTo: has)
     }
 
     /// The rate a Mac with no screen has its one display made at: as `rate`, but never held under the screens' by a slower device that came first,
@@ -408,21 +410,25 @@ package enum VirtualDesktopSize {
     /// Whether `hz` is a rate the person may have chosen: 0 (Automatic) or one of `customRates`.
     package static func rateAllowed(_ hz: Int) -> Bool { hz == 0 || customRates.contains(hz) }
 
-    /// The display's rate for the person's choice `choice` (0, Automatic, and a choice not allowed: `rate(screens:asked:limit:)`):
-    /// the rate chosen, whatever the Mac's Frame Rate limit (`limit`), which holds what is sent. Where the limit does not
-    /// divide it (90 Hz with a limit of 60), the highest rate under it that the limit does, so the frames sent stay even.
-    static func rate(choice: Int, screens: [Int?], asked: Int?, shown: Int? = nil, limit: Int) -> Int {
-        guard choice != 0, customRates.contains(choice) else { return rate(screens: screens, asked: asked, shown: shown, limit: limit) }
-        return evenRate(max(24, limit), upTo: choice)
+    /// The display's rate for the person's choice `choice` (0, Automatic, and a choice not allowed: `rate(screens:asked:limit:has:)`):
+    /// the rate chosen, whatever the Mac's Frame Rate limit (`limit`) and the devices' own rates, which hold what is sent. Where what is sent does not
+    /// divide it (90 Hz with a limit of 60, 120 Hz for a device at 90), the highest rate under it that it does, so the frames sent stay even.
+    static func rate(choice: Int, screens: [Int?], asked: Int?, limit: Int, has: Int? = nil) -> Int {
+        guard choice != 0, customRates.contains(choice) else { return rate(screens: screens, asked: asked, limit: limit, has: has) }
+        let limit = max(24, limit)
+        return evenRate(min(limit, max(24, asked ?? limit)), upTo: evenRate(limit, upTo: choice))
     }
 
-    /// The rate the Virtual Desktop is MADE at: as `rate`, but at a limit that does not divide the screens' the most it allows, though the device may ask
-    /// for less now (Low Power Mode at 90): the look at the make's end lowers it in place, and as that is over it goes up in place too,
-    /// never over the rate it was made at (`rateStep`). `keeps`: a change in place did not work out here, so it is made at the one wanted now.
-    static func makeRate(choice: Int, screens: [Int?], asked: Int?, shown: Int?, limit: Int, keeps: Bool) -> Int {
-        let now = rate(choice: choice, screens: screens, asked: asked, shown: shown, limit: limit)
+    /// The rate the Virtual Desktop is MADE at: as `rate`, but at a limit that does not divide the screens' the most it allows, and at a rate the
+    /// person chose that one, though the devices may ask for less now (Low Power Mode at 90): the look at the make's end lowers it in place, and as that
+    /// is over it goes up in place too, never over the rate it was made at (`rateStep`). `keeps`: a change in place did not work out here, so it is
+    /// made at the one wanted now.
+    static func makeRate(choice: Int, screens: [Int?], asked: Int?, limit: Int, keeps: Bool) -> Int {
+        let now = rate(choice: choice, screens: screens, asked: asked, limit: limit)
+        if keeps { return now }
+        if choice != 0, customRates.contains(choice) { return evenRate(max(24, limit), upTo: choice) }
         let most = fastest(screens), under = evenRate(max(24, limit), upTo: most)
-        return keeps || under == most || (choice != 0 && customRates.contains(choice)) ? now : under
+        return under == most ? now : under
     }
 
     /// "Same as main display": the main display's mode as the person set it (`points`, its "looks like" size; `scale`, its
@@ -953,46 +959,37 @@ package enum VirtualDesktopSize {
         return whole >= 1 && abs(times - whole) <= 0.04 * whole
     }
 
-    /// The screens of the devices that left a moment ago. They still count against lowering the display that exists, so an
-    /// iPhone put away for a few seconds beside an iPad mini does not have it lowered as it goes and made again as it is back
-    /// (about 3 s of the main display). `hold`: as long as the display itself waits for a device (Settings › Displays' Keep it
+    /// The devices that left a moment ago, or that nobody looks at since then (`DeviceTakes`). They still count against lowering the display that
+    /// exists, and the stream on it, so an iPhone put away for a few seconds beside an iPad mini does not have it lowered as it goes and made again
+    /// as it is back (about 3 s of the main display). `hold`: as long as the display itself waits for a device (Settings › Displays' Keep it
     /// after no device shows it, 5 or 30 s: VirtualDesktopLife.graceSeconds).
     struct ScreensLeft: Equatable {
-        struct Left: Equatable { let hz: Int?; let at: Double }
+        struct Left: Equatable { let hz: Int?; let asks: Int; let at: Double }
         private(set) var left: [Left] = []
 
-        /// A device whose screen is `hz` (nil: not said) left at `now`; those past `hold` are forgotten.
-        mutating func left(_ hz: Int?, at now: Double, hold: Double) {
+        /// A device whose screen is `hz` (nil: not said), which asked for `asks` frames a second, left at `now`; those past `hold` are forgotten.
+        mutating func left(_ hz: Int?, asks: Int, at now: Double, hold: Double) {
             left.removeAll { now - $0.at >= hold }
-            left.append(Left(hz: hz, at: now))
+            left.append(Left(hz: hz, asks: asks, at: now))
         }
 
-        /// The screens that still count at `now`.
-        func counting(at now: Double, hold: Double) -> [Int?] { left.filter { now - $0.at < hold }.map(\.hz) }
+        /// Those that still count at `now`.
+        func counting(at now: Double, hold: Double) -> [Left] { left.filter { now - $0.at < hold } }
 
         /// When the next of them stops counting, nil for none: the look that may lower the display.
         func next(after now: Double, hold: Double) -> Double? { left.map { $0.at + hold }.filter { $0 > now }.min() }
     }
 
-    /// The rate it should have now: the person's chosen rate, else the fastest connected screen's (`rate(screens:asked:limit:)`,
-    /// as at a make), but never lower than it `has` (the rate it was last asked for) for a screen that left a moment ago
-    /// (`left`, `ScreensLeft`); one gone never raises it. Nil while no device is connected (`screens` empty) and no rate is
-    /// chosen: it keeps the rate it has (the last device leaving changes nothing, and the next one's is taken when it comes).
-    ///
-    /// A display `made` at a rate the screens' own is no multiple of (90, for a limit of 90) is not made again for a slower stream it can show evenly:
-    /// the limit from 90 to 60 has it at 60 in place, to 30 leaves it at 90. Only a stream faster than it was made for needs another.
-    static func rateWanted(choice: Int, screens: [Int?], left: [Int?], asked: Int?, shown: Int? = nil, limit: Int, has: Int, made: Int? = nil) -> Int? {
-        let chosen = choice != 0 && customRates.contains(choice)
-        guard !screens.isEmpty || chosen else { return nil }
-        let stream = min(max(24, limit), max(24, asked ?? 60))
-        func wanted(_ screens: [Int?]) -> Int {
-            let hz = rate(choice: choice, screens: screens, asked: asked, shown: shown, limit: limit)
-            guard !chosen, let made, stream <= made, hz > made, hz % made != 0 else { return hz }
-            return evenRate(stream, upTo: made)
-        }
-        let now = wanted(screens)
+    /// The rate it should have now: the highest any connected device asks for, kept even (`rate(choice:screens:asked:limit:has:)`), but never lower
+    /// than it `has` (the rate it was last asked for) for a device that left a moment ago (`left`, `ScreensLeft`); one gone never raises it. Nil
+    /// while no device is connected (`screens` empty) and no rate is chosen: it keeps the rate it has (the last device leaving changes
+    /// nothing, and the next one's is taken when it comes).
+    static func rateWanted(choice: Int, screens: [Int?], left: [ScreensLeft.Left], asked: Int?, limit: Int, has: Int) -> Int? {
+        guard !screens.isEmpty || (choice != 0 && customRates.contains(choice)) else { return nil }
+        let now = rate(choice: choice, screens: screens, asked: asked, limit: limit, has: has)
         guard now < has, !left.isEmpty else { return now }
-        return min(has, max(now, wanted(screens + left)))
+        let held = ([asked ?? 0] + left.map(\.asks)).max()
+        return min(has, max(now, rate(choice: choice, screens: screens + left.map(\.hz), asked: held, limit: limit, has: has)))
     }
 
     /// What a look at the rate does.
