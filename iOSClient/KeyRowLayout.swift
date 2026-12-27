@@ -390,3 +390,25 @@ enum KeyRowHint {
         return items.isEmpty ? nil : items[(items.count - 1) / 2].entry.id
     }
 }
+
+/// The box drawn for Copy Text (KeyRowCopyText): where the picture lies, the box between two points, kept inside it, and the same box
+/// in the picture's own pixels.
+enum KeyRowBox {
+    static func fitted(_ size: CGSize, in room: CGSize) -> CGRect {
+        guard size.width > 0, size.height > 0, room.width > 0, room.height > 0 else { return .zero }
+        let scale = min(room.width / size.width, room.height / size.height)
+        let width = size.width * scale, height = size.height * scale
+        return CGRect(x: (room.width - width) / 2, y: (room.height - height) / 2, width: width, height: height)
+    }
+    static func between(_ a: CGPoint, _ b: CGPoint, within: CGRect) -> CGRect {
+        func held(_ p: CGPoint) -> CGPoint { CGPoint(x: min(max(p.x, within.minX), within.maxX), y: min(max(p.y, within.minY), within.maxY)) }
+        let a = held(a), b = held(b)
+        return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
+    }
+    static func pixels(_ box: CGRect, of at: CGRect, picture: CGSize) -> CGRect {
+        guard at.width > 0, at.height > 0 else { return .zero }
+        let x = picture.width / at.width, y = picture.height / at.height
+        return CGRect(x: (box.minX - at.minX) * x, y: (box.minY - at.minY) * y, width: box.width * x, height: box.height * y)
+            .integral.intersection(CGRect(origin: .zero, size: picture))
+    }
+}

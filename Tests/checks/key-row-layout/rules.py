@@ -1,7 +1,7 @@
 """The places the app hangs on a key row of one's own, read from the source. usage: rules.py ROOT (exit 1: one fails)"""
 import os, sys
 
-FILES = ["KeyRowLayout", "KeyRowKeys", "KeyRowStore", "KeyRowCopy", "KeyRowOwn", "KeyRowEditor"]
+FILES = ["KeyRowLayout", "KeyRowKeys", "KeyRowStore", "KeyRowCopy", "KeyRowOwn", "KeyRowEditor", "KeyRowCopyText"]
 
 
 def failures(read):
@@ -14,7 +14,7 @@ def failures(read):
          "            if let own {\n" in row and "                ownRow(own)\n            } else if keys == .phone && PhoneKeyRow.scrolls(" in row and row.count("ownRow(own)") == 1)
     rule("the row reads this screen's layout", "return kept.layouts[slot]" in row and "keys == .phone ? .phone : .halves" in row)
     rule("whatever is held comes up as the row changes, goes or is covered", row.count("stopFunctions(); stopOwn() }") == 4)
-    rule("both rows of keys can bring Finder forward and save the picture", row.count("launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) })") == 2)
+    rule("both rows of keys can bring Finder forward and save the picture", row.count("launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },\n               pictureNow: { client.pictureNow($0) })") == 2)
     rule("Sill's Own keeps nothing", "guard preset.id != KeyRowPreset.own else { return change(to: nil) }" in editor)
     rule("Reset keeps nothing", "store.set(nil, for: slot)" in editor)
     rule("the row and the editor hide the same keys", "hidden: here.hides" in own and "hidden: here.hides" in editor)

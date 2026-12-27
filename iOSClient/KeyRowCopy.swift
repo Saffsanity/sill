@@ -128,5 +128,10 @@ enum KeyRowCopy {
     static let saving = "Saving", saved = "Saved", notSaved = "Not Saved", noAccess = "No Access"
     static let savedSpoken = "Saved to Photos.", notSavedSpoken = "The picture wasn’t saved. Try again."
     static let noAccessSpoken = "Sill can’t add to Photos. Turn it on in the Settings app, under Sill."
+    // Copy Text.
+    static let copyText = "Copy Text", drawBox = "Draw a box around the words."
+    static let noWords = "No words there. Try a bigger box.", copied = "Copied"
+    static let noPicture = "The picture didn’t come. Close this and try again."
+    static let copyAll = "Copy Everything"
     static let nextPage = "Show the next page", previousPage = "Show the page before"
 }

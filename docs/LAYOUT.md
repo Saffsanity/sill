@@ -2186,7 +2186,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `KeyRowPreset`; pbxproj A12272/F12272), `KeyRowStore` (what this device keeps, `Sill.keyRow.phone` and `Sill.keyRow.halves`, nothing until
   something is changed, with Undo; pbxproj A12273/F12273), `KeyRowCopy` (the editor's words; pbxproj A12274/F12274), all pure,
   `Tests/checks/key-row-layout`; `KeyRowOwn` (KeyRow draws such a row: `ownRow`, `KeyRowFace`; pbxproj A12275/F12275), `KeyRowEditor` (Settings ›
-  Bar and Keys › Key Row: presets, the pages, iOS's own drag, a key's choices, More Keys, the hint; pbxproj A12276/F12276), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
+  Bar and Keys › Key Row: presets, the pages, iOS's own drag, a key's choices, More Keys, the hint; pbxproj A12276/F12276), `KeyRowCopyText` (Copy Text: the picture held still, a box drawn on it, the words in it read by Vision on the device and copied; pbxproj A12277/F12277), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
   Mac's note, what a tap does in each, its look and words, the line on the other devices when Send Audio goes off, `tellsOff`; Sound Key,
   `Sill.soundKey`, on unless turned off; pure, `Tests/checks/sound-key`; pbxproj AD27/FD27; ShareKeys reads and taps it, KeyRow's
   `soundCap` draws it with its menu, `SoundOffLine` in StreamScreen.swift the line), `VersionLabel` (this app's version and build as its bundle says

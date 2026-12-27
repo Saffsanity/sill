@@ -58,6 +58,11 @@ extension KeyRow {
                 cap(open: saveWord != nil, label: one.spoken, largeContent: one.name, action: savePictureNow) {
                     KeyRowFace(key: one, own: saveWord.map { KeyRowLayout.Own(name: $0) }, lit: saveWord != nil)
                 }
+            case .copyText:
+                cap(open: copyingText, label: one.spoken, largeContent: one.name, lit: copyingText, action: { if pictureNow != nil { copyingText = true } }) {
+                    KeyRowFace(key: one, lit: copyingText)
+                }
+                .sheet(isPresented: $copyingText) { if let pictureNow { KeyRowCopyText(pictureNow: pictureNow) } }
             default:
                 cap(open: false, label: entry.own == nil ? one.spoken : one.title(entry.own), largeContent: one.title(entry.own),
                     action: { pressOwn(one, entry.own) }) { KeyRowFace(key: one, own: entry.own) }

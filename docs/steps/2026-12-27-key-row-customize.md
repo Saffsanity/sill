@@ -15,7 +15,8 @@ customize it. Since this is a large change, I think this and any other specifica
 - **Two layouts for a device, not four**: an iPhone only ever draws a phone's row, an iPad only the halves', the Duo both. So
   `Slot.phone` is the iPhone's or the Duo's front screen's, `Slot.halves` the iPad's or the Duo's inner one's.
 - **Nothing new on the wire.** A key sends `InputEvent.key` and `.text`, which the first public Mac decodes; Hidden Files and AirDrop open
-  Finder first with `launchApp`; Save to Photos asks for a keyframe (kind 44, skipped by a Mac from before it). A key only the Mac can
+  Finder first with `launchApp`; Save to Photos and Copy Text ask for a keyframe (kind 44, skipped by a Mac from before it:
+  the key then says that nothing came) and do the rest on the device; no word or picture leaves it. A key only the Mac can
   do has `Need.mac(name)`; `KeyRowStore.macDoes` is empty until the draft that joins this with key-row-mac-keys fills it.
 - **Four keys the mockup's list had as plain combinations wait for the Mac**: Fill Screen, Quick Note, Notification Center and Control
   Center are fn combinations, and a device has no fn to send: `KeyStrokes.flags(fromDevice:)` drops the bit, by design.
@@ -32,3 +33,5 @@ customize it. Since this is a large change, I think this and any other specifica
 **Where it meets other drafts**: #754 (Controls in the Crease) has its own strip and takes nothing from here: while it stands over
 Laptop Keyboard this row is hidden, held keys let go (`stopOwn`). The three Settings drafts (#676, #680, #681) list settings by page: Bar and
 Keys and its rows are to be added there. #760 changes Hide Aa's default, not its place. #711's languages have none of these words.
+**With key-row-mac-keys (#763)**: its `MacKeyLink.offers` is what `KeyRowStore.macDoes` waits for. The third draft gives each `Need.mac` name its key there,
+and a set-up for Shortcut and Open.

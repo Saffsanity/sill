@@ -42,6 +42,8 @@ struct KeyRowKey: Equatable, Identifiable {
         case combo, snippet
         /// This device's alone: the picture it shows, into Photos (StreamClient.savePicture).
         case savePicture
+        /// The same picture held still, and the words in a box drawn on it copied here (KeyRowCopyText).
+        case copyText
         /// Sill for Mac's to do.
         case mac
     }
@@ -170,7 +172,7 @@ enum KeyRowKeys {
     private static let mac = [
         key("outp", .mac, "Sound Output", .symbol("hifispeaker", word: "Output"), .mac, "Switches between your speakers, headphones and displays. Macs don’t have a key for this.", need: .mac("soundOutput")),
         key("mmic", .mac, "Mute Mac Mic", .symbol("mic.badge.xmark", word: "Mac Mic"), .mac, "Mutes your Mac’s microphone in every app at once.", need: .mac("muteMicrophone")),
-        key("ocr", .mac, "Copy Text", .symbol("text.viewfinder", word: "Text"), .mac, "Draw a box, and the words in it are copied. Even from a photo or a video.", need: .mac("copyText")),
+        key("ocr", .mac, "Copy Text", .symbol("text.viewfinder", word: "Text"), .copyText, "Draw a box, and the words in it are copied. Even from a photo or a video."),
         key("snap", .mac, "Save to Photos", .symbol("photo.badge.arrow.down", word: "Save"), .savePicture, "Saves the picture you’re looking at to Photos on this device."),
         key("shot", .mac, "Screenshot", .symbol("camera.viewfinder", word: "Shot"), chord("4", [.shift, .command]), "A picture of the part you pick, saved on your Mac."),
         key("recs", .mac, "Screenshot Tools", .symbol("record.circle", word: "Tools"), chord("5", [.shift, .command]), "Screenshots and screen recording."),
@@ -265,7 +267,7 @@ enum KeyRowKeys {
             guard let usage = own?.usage else { return [] }
             return KeyChord.press(usage, with: KeyModifiers(rawValue: own?.modifiers ?? 0).union(latched))
         case .snippet: return own?.text.map { $0.isEmpty ? [] : [.text($0)] } ?? []
-        case .today, .arrows, .key, .chords, .finder, .switchApp, .savePicture, .mac: return nil
+        case .today, .arrows, .key, .chords, .finder, .switchApp, .savePicture, .copyText, .mac: return nil
         }
     }
 

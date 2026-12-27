@@ -66,6 +66,8 @@ M = [
     ("the hint moves with Reduce Motion", L, "reduceMotion ? .words : .moves", "reduceMotion ? .moves : .moves"),
     ("the hint plays on", L, "static let times = 2", "static let times = 20"),
     ("the hint on the arrows", L, ".filter { $0.entry.count == 1 }", ".filter { $0.entry.count >= 1 }"),
+    ("the box off the picture's top", L, "y: (box.minY - at.minY) * y", "y: box.minY * y"),
+    ("a box drawn upwards has no size", L, "height: abs(a.y - b.y)", "height: b.y - a.y"),
     ("half a key said as none", C, '(whole > 0 ? "\\(whole)" : "") + "½"', '"\\(whole)"'),
     ("several said as one", C, "static func hidden(_ names: [String]) -> String {\n        names.count > 1", "static func hidden(_ names: [String]) -> String {\n        names.count > 9"),
 ]

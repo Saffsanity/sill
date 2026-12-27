@@ -182,7 +182,7 @@ let combos: [String: (UInt16, KeyModifiers)] = [
     "tabl": (0x2B, [ctrl, shift]), "tabr": (0x2B, ctrl), "find": (0x09, cmd)]
 let held: [String: UInt16] = ["fdel": 0x4C, "home": 0x4A, "end": 0x4D, "pgup": 0x4B, "pgdn": 0x4E, "prev": 0x50, "next": 0x4F, "space": 0x2C, "ret": 0x28, "del": 0x2A]
 let waits: [String: String] = ["scut": "shortcut", "open": "open", "left": "leftHalf", "right": "rightHalf", "fill": "fill", "disp": "nextDisplay", "stage": "stageManager",
-    "outp": "soundOutput", "mmic": "muteMicrophone", "ocr": "copyText", "awake": "stayAwake", "sleep": "sleep", "dark": "darkMode", "note": "quickNote",
+    "outp": "soundOutput", "mmic": "muteMicrophone", "awake": "stayAwake", "sleep": "sleep", "dark": "darkMode", "note": "quickNote",
     "noti": "notificationCenter", "cc": "controlCenter", "pick": "pickColor", "eject": "ejectDisks"]
 /// What is down on the Mac after `events`: nothing, for every press.
 func left(_ events: [InputEvent]) -> Set<UInt16> {
@@ -223,6 +223,7 @@ eq([combo.nameLeftEmpty(modifiers: [cmd, shift], usage: 0x0E, text: ""), snippet
 eq(KeyRowKeys.byID["hist"]!.act, .chords(0x2C, cmd, then: 0x21, cmd), "R4 Clipboard History, in two steps")
 eq([KeyRowKeys.byID["hidden"]!.act, KeyRowKeys.byID["drop"]!.act], [.finder(0x37, [shift, cmd]), .finder(0x15, [shift, cmd])], "R4 Finder's two")
 eq([KeyRowKeys.byID["snap"]!.act == .savePicture, KeyRowKeys.byID["snap"]!.need == .nothing], [true, true], "R4 Save to Photos is this device's alone")
+eq([KeyRowKeys.byID["ocr"]!.act == .copyText, KeyRowKeys.byID["ocr"]!.need == .nothing], [true, true], "R4 Copy Text too")
 eq(KeyRowKeys.finder, "com.apple.finder", "R4 Finder")
 for i in 1...12 { eq(KeyRowKeys.byID["f\(i)"]!.act, .today(.function(i - 1)), "R4 F\(i) is the cap it has been") }
 eq(["esc", "tab", "ctrl", "opt", "cmd", "shift"].map { KeyRowKeys.byID[$0]!.act }, (0..<6).map { .today(.named($0)) }, "R4 the six are the caps they have been")
@@ -352,6 +353,12 @@ let paged = L(list: [Entry(id: 1, key: "esc"), Entry(id: 2, key: Entry.pageBreak
 check("R7 the end of a page is never pinned", paged.moving(.list, 1, to: .pins, at: 0, limit: 6) == nil && paged.adding(Entry(id: 0, key: Entry.pageBreak), to: .pins, at: 0, limit: 6) == nil)
 eq(paged.with(["esc", "snd"], on: true).list.map(\.key), ["esc", Entry.pageBreak, "tab", "snd"], "R7 a switch puts in what the row lacks, and nothing twice")
 eq(paged.with(["esc"], on: true), paged, "R7 and nothing at all where it has them")
+let shownAt = KeyRowBox.fitted(CGSize(width: 1600, height: 1000), in: CGSize(width: 400, height: 400))
+eq(shownAt, CGRect(x: 0, y: 75, width: 400, height: 250), "R7 Copy Text: the picture whole, in the middle")
+let drawnBox = KeyRowBox.between(CGPoint(x: 300, y: 200), CGPoint(x: 100, y: 20), within: shownAt)
+eq(drawnBox, CGRect(x: 100, y: 75, width: 200, height: 125), "R7 a box drawn any way round, kept on the picture")
+eq(KeyRowBox.pixels(drawnBox, of: shownAt, picture: CGSize(width: 1600, height: 1000)), CGRect(x: 400, y: 0, width: 800, height: 500), "R7 the same box in its pixels")
+eq([KeyRowBox.fitted(.zero, in: CGSize(width: 1, height: 1)), KeyRowBox.pixels(drawnBox, of: .zero, picture: .zero)], [.zero, .zero], "R7 no picture, no box")
 // A pinned key that is not here takes no room of the limit, and is not lost when it comes back.
 let three = L(pins: ["mic", "undo", "redo"].enumerated().map { Entry(id: $0.offset + 1, key: $0.element) })
 check("R7 a hidden pin takes no room", three.adding(Entry(id: 0, key: "copy"), to: .pins, at: 0, limit: 3, hidden: noMic.hides) != nil
