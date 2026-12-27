@@ -508,16 +508,52 @@ let duo = SetupCamera.duo!
 check("the Duo closed, upright and on its side", duo.upright.device == .cover && duo.sideways.device == .coverSide && [D.cover, .coverSide, .coverSideHingeUp, .open, .book, .openUpright, .laptop].allSatisfy { SetupCamera.of($0) == duo })
 check("upright: a halo round iOS's pill down to the picture's bottom, the words under it", duo.upright.place.pill != nil && abs(duo.upright.place.area.maxY - D.cover.face.picture.maxY) < 0.01 && duo.upright.place.area.minX == 384 && duo.upright.place.words != nil)
 check("on its side: round the lens, down to the bar's bottom", duo.sideways.place.pill == nil && duo.sideways.place.area == CGRect(x: 0, y: 0, width: 84, height: D.coverSide.face.picture.minY))
-for (name, c) in [("the Duo", duo)] {
+let isle = SetupCamera.island!
+check("an iPhone with an island, upright and on its side", isle.upright.device == .island && isle.sideways.device == .islandSide && [D.island, .islandSide].allSatisfy { SetupCamera.of($0) == isle })
+check("upright: the band round the island down to the picture, no words", isle.upright.place.halo == .lying && isle.upright.place.words == nil && abs(isle.upright.place.area.maxY - D.island.face.picture.minY) < 0.01)
+check("on its side: the strip beside the controls, the whole height, the words under the island", isle.sideways.place.halo == .both && isle.sideways.place.area == CGRect(x: 0, y: 0, width: 62, height: 402) && isle.sideways.place.words != nil
+      && D.islandSide.face.rows[0].cells[0].x >= 62 && D.islandSide.face.picture.minX >= 62)
+check("the upright one ends behind the one in front", isle.upright.foot.map { $0 > isle.sideways.at.y && $0 < isle.sideways.at.y + isle.sideways.size.height * isle.sideways.scale } == true && duo.upright.foot == nil)
+for (name, c) in [("the Duo", duo), ("an iPhone", isle)] {
     let grid = CGRect(origin: .zero, size: SetupCamera.grid), front = c.sideways.whole
-    check("\(name): on its side whole on the picture, in front", grid.contains(front) && grid.contains(c.upright.whole) && !c.closer.intersects(c.upright.whole), "\(front) \(c.upright.whole)")
+    check("\(name): on its side whole on the picture, in front", grid.contains(front) && (c.upright.foot != nil ? c.upright.whole.minY >= 0 && c.upright.whole.maxX <= grid.maxX : grid.contains(c.upright.whole)) && !c.closer.intersects(c.upright.whole), "\(front) \(c.upright.whole)")
     let place = c.upright.place.area, shown = CGRect(x: c.upright.at.x + place.minX * c.upright.scale, y: c.upright.at.y + place.minY * c.upright.scale, width: place.width * c.upright.scale, height: (c.upright.place.pill ?? place).maxY * c.upright.scale)
     check("\(name): upright its camera clear of the one in front and of the closer view", grid.contains(shown) && !shown.intersects(front) && !shown.intersects(c.closer), "\(shown) \(front)")
     let from = CGRect(x: c.from.x, y: c.from.y, width: c.closer.width / c.closerScale, height: c.closer.height / c.closerScale)
     check("\(name): the closer view is larger and holds the camera", c.closerScale > c.sideways.scale && from.contains(c.sideways.place.lens) && CGRect(origin: .zero, size: c.sideways.size).contains(from) && !c.closer.intersects(front))
     check("\(name): and is marked where it is", front.contains(c.marked) && abs(c.marked.width / c.marked.height - c.closer.width / c.closer.height) < 0.001)
 }
-check("no such picture where there is no such page", D.allCases.allSatisfy { SetupCamera.of($0) == ($0.duo ? duo : nil) })
+check("no such picture where there is no such page", D.allCases.allSatisfy { d in if case .iPhone(.island, _) = d { return SetupCamera.of(d) == isle }; return SetupCamera.of(d) == (d.duo ? duo : nil) })
+check("the page is offered on the Duo and on an iPhone whose island iOS reports", CameraCorner.offers(duo: true, island: nil) && !CameraCorner.offers(duo: false, island: nil)
+      && CameraCorner.offers(duo: false, island: CameraIsland.standIn(inset: 62, edge: .top, size: CGSize(width: 402, height: 874))))
+check("and starts on the Mac Battery (Noah, 2026-12-26)", SetupPicks().camera == .macBattery)
+// The whole of it on an iPhone (Noah, 2026-12-27: "The setups camera page should open with Start Mac Batteries selected").
+let away: CameraIsland? = CameraIsland.now([CameraIsland.Region(frame: CGRect(x: 103, y: 0, width: 184, height: 45), leading: 11, bottom: 11, trailing: 11)],
+                                           size: CGSize(width: 390, height: 844), kept: nil, last: nil, lastSize: nil).island
+for (what, island) in [("a notch", away), ("no island", nil)] {
+    check("\(what): no page for it, at first or from Settings", [true, false].allSatisfy { !P.pages(icon: true, camera: CameraCorner.offers(duo: false, island: island), again: $0).contains(.camera) })
+}
+func cameraRun(_ stored: String?, again: Bool = false) -> SetupRun {
+    SetupRun(page: .camera, again: again, picks: SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: nil, iconName: nil, camera: stored, again: again))
+}
+var untouched = cameraRun(nil)
+check("nothing chosen: it opens on the Mac Battery, and Continue stores it", untouched.picks.camera == .macBattery && untouched.write == .camera(.macBattery)
+      && untouched.confirmed(in: seven) == .page(.find) && untouched.kept.camera == .macBattery)
+untouched = cameraRun(nil)
+untouched.picks.camera = .none
+check("None picked there is stored too", untouched.write == .camera(.none))
+check("Not Now goes back to the Mac Battery, which shows then", untouched.declined(in: seven) == .page(.find) && untouched.picks.camera == .macBattery)
+check("what Continue stored shows as Dots with a Mac that has no battery or does not say, as nothing chosen does", [MacBattery.noBattery, nil].allSatisfy {
+    CameraCorner.shown(.macBattery, battery: $0) == .dots && CameraCorner.shown(CameraCorner.stored(nil), battery: $0) == .dots })
+for style in CameraCorner.Style.allCases {
+    for again in [true, false] {
+        var run = cameraRun(style.rawValue, again: again)
+        check("\(style) chosen before is where it opens, again \(again)", run.picks.camera == style && run.write == .camera(style))
+        run.picks.camera = style == .dots ? .none : .dots
+        _ = run.declined(in: again ? five : seven)
+        check("\(style) chosen before, and Not Now: still that", run.picks.camera == style && run.kept.camera == style)
+    }
+}
 
 print("setup: \(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

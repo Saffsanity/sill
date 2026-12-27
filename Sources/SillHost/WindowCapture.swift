@@ -18,6 +18,8 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     /// The running stream's frames on their way to the encoder, held to its rate evenly (CappedFrames, EvenCap). Set and
     /// taken with the stream under `streamLock`; it works on `queue` alone, and is ended there.
     private var frames: CappedFrames?
+    /// What `streams`' stream captures, for the log's line of its stop (CaptureAsk). Under `streamLock`.
+    private var of = CaptureAsk.Of.desktop(display: nil, sills: false)
     private let streamLock = NSLock()
     private let queue = DispatchQueue(label: "sill.capture", qos: .userInteractive)
     var onFrame: ((CVPixelBuffer, CMTime) -> Void)?
@@ -63,9 +65,12 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     /// `hdr`: 10-bit frames in that curve, from a display made as an HDR one; off: today's 420f in sRGB
     /// (HDRPolicy.captureConfiguration).
     ///
+    /// `of` and `again` (a restart of what streamed): what the log says is asked for (CaptureAsk).
+    ///
     /// Returns once macOS has answered; the caller then calls `commit`, in the turn in which it takes the stream for running.
     func start(filter: SCContentFilter, width: Int, height: Int, fps: Int, displayHz: Double? = nil, sillsDisplay: Bool = false, showsCursor: Bool,
-               sourceRect: CGRect? = nil, scaleWords: String? = nil, hdr: HDRChoice = .off) async throws {
+               sourceRect: CGRect? = nil, scaleWords: String? = nil, hdr: HDRChoice = .off,
+               of: CaptureAsk.Of, again: Bool) async throws {
         let config = HDRPolicy.captureConfiguration(hdr)
         config.width = width
         config.height = height
@@ -91,12 +96,13 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
                 self.streamLock.withLock {
                     self.streams.began(stream, fail: { answer(.failure($0)) })
                     self.frames = frames
+                    self.of = of
                 }
-                stream.startCapture { error in if let error { answer(.failure(error)) } else { answer(.success(())) } }
+                stream.askStart(of, again: again) { error in if let error { answer(.failure(error)) } else { answer(.success(())) } }
             } late: { result, behind in
                 // Answered after the wait gave up on it: a stream that started then is stopped, and none of its frames
                 // is used (it is not the current one).
-                if case .success = result { stream.stopCapture { _ in } }
+                if case .success = result { stream.askStop(of) { _ in } }
                 print("Capture: ScreenCaptureKit answered a start \(AnswerWithin.words(CaptureRestart.tenths(behind))) late; "
                       + (Self.succeeded(result) ? "that stream was stopped." : "it had failed."))
             }
@@ -149,14 +155,14 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private static let black = CGColor(gray: 0, alpha: 1)
 
     func stop() async {
-        let (stream, frames): (SCStream?, CappedFrames?) = streamLock.withLock {
+        let (stream, frames, of): (SCStream?, CappedFrames?, CaptureAsk.Of) = streamLock.withLock {
             defer { self.frames = nil }
-            return (streams.taken(), self.frames)
+            return (streams.taken(), self.frames, self.of)
         }
         guard let stream else { return }
         do {
             try await AnswerWithin.wait(seconds: Self.stopAnswer, what: "a stop") { (answer: @escaping (Result<Void, Error>) -> Void) in
-                stream.stopCapture { error in if let error { answer(.failure(error)) } else { answer(.success(())) } }
+                stream.askStop(of) { error in if let error { answer(.failure(error)) } else { answer(.success(())) } }
             }
         } catch let noAnswer as AnswerWithin.NoAnswer {
             print("Capture: \(noAnswer.description); going on without it (none of that stream's frames is used).")
@@ -215,6 +221,26 @@ final class WindowCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         case .replaced: break
         case .starting(let fail): fail(error)
         case .running: onStopped?(error)
+        }
+    }
+}
+
+/// The one way the host asks macOS to start or stop a capture, picture or sound: each ask and its answer in the log
+/// (CaptureAsks). `Tests/checks/log-lines` fails on one asked another way.
+extension SCStream {
+    func askStart(_ of: CaptureAsk.Of, again: Bool, _ answer: @escaping (Error?) -> Void) {
+        let ask = CaptureAsks.shared.ask(CaptureAsk(what: again ? .restart : .start, of: of))
+        startCapture { error in
+            CaptureAsks.shared.answered(ask, error)
+            answer(error)
+        }
+    }
+
+    func askStop(_ of: CaptureAsk.Of, _ answer: @escaping (Error?) -> Void) {
+        let ask = CaptureAsks.shared.ask(CaptureAsk(what: .stop, of: of))
+        stopCapture { error in
+            CaptureAsks.shared.answered(ask, error)
+            answer(error)
         }
     }
 }

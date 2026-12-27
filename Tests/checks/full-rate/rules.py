@@ -123,8 +123,11 @@ for name, text in files.items():
     if begun > still:
         implicit[name] = [begun]
 rule(not implicit, "every transaction but the level's moves its layers at once", f"{said(implicit)}: setDisableActions(true), or ScreenPace.range()")
-only(r"\bCADisplayLink\(|\.displayLink\(", {"FullRate.swift": 2, "FrameClock.swift": 2, "InputOverlay.swift": 2, "FrameTest.swift": 1, "PictureLook.swift": 1},
-     "the display links are the full rate's, the picture's, a scroll's coast and the tests'", "move it with SwiftUI, or tell Moves.moved() and use FullRate's")
+# KeyboardTrap.swift's: DEBUG alone and only while Debug Mode is on and a keyboard is up (KeyboardTrapRules.Running, Tests/checks/keyboard-trap);
+# it looks and draws nothing, and asks the screen for no rate.
+only(r"\bCADisplayLink\(|\.displayLink\(", {"FullRate.swift": 2, "FrameClock.swift": 2, "InputOverlay.swift": 2, "FrameTest.swift": 1, "PictureLook.swift": 1,
+                                             "SettingsFavoritesView.swift": 1, "KeyboardTrap.swift": 1},
+     "the display links are the full rate's, the picture's, a scroll's coast, a favorite's carried to the page's end, the tests' and the keyboard trap's", "move it with SwiftUI, or tell Moves.moved() and use FullRate's")
 only(r"\bTimelineView\(", {"CoverTurningKeeper.swift": 1, "ConnectionTestPage.swift": 1}, "the timelines are a DEBUG view's and the Connection Test's seconds, twice a second", "a timeline draws at its own rhythm: animate with a declared curve")
 
 # 4. What moves that nothing animates says so.
@@ -165,11 +168,50 @@ rule("if fades { return .opacity.lettingGo }" in pager and "identity: Standing(x
 rule("topInset: topInset))).lettingGo\n" in stream, "and Settings closing over the stream", f"StreamScreen.settingsTransition: {GOES}")
 rule(".move(edge: .leading).combined(with: .opacity)).lettingGo\n" in stream, "and the bars going into Full Screen", f"StreamScreen.chromeTransition: {GOES}")
 
+# 6. The frames' line at the screen's foot is Debug Mode's, not Stats for Nerds' (Noah, 2026-12-25: "This seems a step above that, more
+# like a debug mode"), and Debug Mode is in Debug builds alone: no switch, key or word of it in any other.
+def released(text):
+    """What a build without DEBUG compiles of `text`: every `#if` that names DEBUG alone taken as false."""
+    kept, stack = [], []        # stack: for each open #if, whether its lines are kept now, and whether it is DEBUG's
+    for line in text.split("\n"):
+        word = line.strip()
+        if word.startswith("#if"):
+            debug = word in ("#if DEBUG", "#if !DEBUG")
+            stack.append([word != "#if DEBUG", debug])
+        elif word.startswith("#else") and stack and stack[-1][1]:
+            stack[-1][0] = not stack[-1][0]
+        elif word.startswith("#endif") and stack:
+            stack.pop()
+        elif all(on for on, _ in stack):
+            kept.append(line)
+    return "\n".join(kept)
+
+
+count, panel = files.get("MoveCount.swift", ""), files.get("HostSettingsPanel.swift", "")
+line = count[count.find("struct MoveCountLine: View {"):]
+rule("private var shows: Bool { MoveCount.shown || (debugMode && " in line and "@AppStorage(DebugMode.key) private var debugMode = DebugMode.defaultOn" in line
+     and "StatsForNerds" not in count, "the frames' line shows with Debug Mode or -SillMoveFrames 1, never with Stats for Nerds", "MoveCount.swift, MoveCountLine")
+rule("static let defaultOn = false" in count[count.find("enum DebugMode {"):], "Debug Mode is off unless turned on", "MoveCount.swift, DebugMode")
+stats = panel[panel.find("var statsForNerdsRow: some View {"):panel.find("var keepInBackgroundRow: some View {")]
+# Its own row there, or since Favorites (branch settings-favorites) the row its getter draws, `one(.statsForNerds)`.
+over = max(stats.find("Toggle(isOn: $statsForNerds)"), stats.find("one(.statsForNerds)"))
+rule(0 < over < stats.find("Toggle(isOn: $debugMode)") < stats.find("Footnote(text: DebugMode.Copy.footnote)"),
+     "its switch is right under Stats for Nerds, its words under it", "HostSettingsPanel.statsForNerdsRow")
+places = {n: [0] for n, text in files.items() if re.search(r"debug ?mode", released(text), re.I)}
+rule(not places and "statsForNerds" in released(panel), "nothing of Debug Mode in a build that is not a Debug one", f"{', '.join(places)}: inside #if DEBUG alone")
+
 # What there is, for the record.
 curves = found(r"\.(?:" + "|".join(sorted(declared)) + r")\(duration:", skip=(OURS,))
 counts = [("withAnimation", r"\bwithAnimation(?:\(|\s*\{)"), (".animation(_:value:)", r"\.animation\((?!\s*\.default)[^\n]*"), ("transitions", r"\.transition\("),
           ("phase animators", r"\.phaseAnimator\("), ("scroll views and lists", r"\b(?:ScrollView|List)(?:\(\.|\s*\{)"),
           ("gestures of Sill's", r"\bDragGesture\(|\b(?:UIPan|UIPinch|UILongPress|UIHover)GestureRecognizer\(target")]
 print(f"counted: {total(curves)} curves in {len(curves)} files; " + ", ".join(f"{total(found(p, skip=(OURS,)))} {n}" for n, p in counts))
+# The choice of a style: a swipe and a tile write it, and once Dots for a Duo that showed them before the start changed (CameraCornerStart),
+# read before anything of Sill's is stored.
+app, posture = files.get("SillApp.swift", ""), files.get("DuoPostureReader.swift", "")
+rule("    private let showedDots = CameraCornerStart.sawDots\n" in app and posture.count("if now != .unknown { CameraCornerStart.settle() }") == 1
+     and "if sawDots, defaults.object(forKey: CameraCorner.key) == nil { defaults.set(CameraCorner.Style.dots.rawValue, forKey: CameraCorner.key) }" in corner
+     and "guard defaults.object(forKey: CameraCorner.settledKey) == nil else { return }" in corner,
+     "a Duo that showed Dots keeps them, settled once, never over a choice", "CameraCornerView.swift, CameraCornerStart; SillApp.swift; DuoPostureReader.swift")
 print(f"full-rate rules: {passed} of {passed + failed} hold")
 sys.exit(1 if failed else 0)

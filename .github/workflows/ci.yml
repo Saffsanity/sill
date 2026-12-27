@@ -47,12 +47,16 @@ defaults:
   run:
     shell: bash
 
-# A newer push to the same pull request, or to main, cancels the run still going for the older one.
-# The event is in the group so that a push to main never cancels a run started by hand (the
-# mutants: hours of paid macOS time), nor the other way round.
+# A newer push to a pull request cancels the run its older commit still has, waiting or going. Never
+# on main: each push to it has a group of its own (the run's id), so every commit of main is checked
+# to the end. (Until 2026-12-26 a push to main cancelled the run of the one before: 16 of the 21 that
+# ended from 2026-12-23 on.) A group shared with cancel-in-progress off would not do: GitHub keeps one
+# waiting run a group and cancels the others. The event is in the group so that a push to main never
+# cancels a run started by hand (the mutants: hours of macOS time), nor the other way round.
+# Tests/checks/repo-rules holds this, and that no other workflow cancels a run of its own.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   build:
@@ -208,8 +212,9 @@ jobs:
           CHECK: ${{ matrix.check }}
         run: Tests/checks/run-all.sh --mutants "$CHECK"
 
-  # Run by hand on a draft's branch: its commit no longer waits to be asked for (draft.yml's commit status,
-  # the same words). Never on main, which has no such status.
+  # Run by hand on a draft's branch, or by draft.yml for the label: GitHub leaves such a run out of the pull
+  # request's own list, so the commit status draft.yml began (the same words) says that it goes, and then how
+  # it ended. Never on main, which has no such status. These two jobs fetch and run nothing of the branch's.
   asked:
     name: Say that the check was asked for
     if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
@@ -218,11 +223,36 @@ jobs:
     permissions:
       statuses: write
     steps:
-      - name: The commit status, no longer waiting
+      - name: The commit status, waiting for the result
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
         run: |
-          gh api --silent "repos/$REPO/statuses/$SHA" -f state=success -f context="Check asked for" \
-            -f description="Asked for. The result is that of Build and check, not this line"
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state=pending -f context="Check asked for" \
+            -f description="Asked for: waiting for a Mac, or running. The result will be here"
+
+  answered:
+    name: Say how the check ended
+    needs: [asked, build]
+    if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: The commit status, with the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULT: ${{ needs.build.result }}
+        run: |
+          case "$RESULT" in
+            success) state=success; words="Passed: Build and check on this commit" ;;
+            failure) state=failure; words="FAILED: Build and check on this commit" ;;
+            *) state=pending; words="NOT CHECKED: the check was stopped before its end. Ask again" ;;
+          esac
+          gh api --silent "repos/$REPO/statuses/$SHA" -f state="$state" -f context="Check asked for" \
+            -f description="$words" -f target_url="$RUN"

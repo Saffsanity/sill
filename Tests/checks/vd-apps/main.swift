@@ -132,6 +132,13 @@ struct Mac: DesktopWindowLedger.Access {
         wins[w] = x
         return true
     }
+    mutating func goFullScreen(_ w: Int) -> Bool {
+        log.append("full \(w)")
+        guard var x = wins[w], x.own != nil else { return false }
+        x.fullScreen = true
+        wins[w] = x
+        return true
+    }
 }
 
 var mac = Mac()
@@ -179,6 +186,20 @@ check(book.count == 5 && book.items[1]?.entry == DesktopWindowLedger.Entry(was: 
       "out: each kept in the book, what it was there and where it went")
 check(book.items[10]?.entry.put == r(305, 300, 400, 300) && mac.wins[10]?.own == r(305, 300, 400, 300),
       "out: where its app took it on the way home, read back for the book")
+check(book.items[9]?.entry.fullScreen == true && book.items[1]?.entry.fullScreen == false, "out: that it was in full screen there kept, of it alone")
+// One a device brought, in full screen there and left alone on the Mac: back in full screen as the Virtual Desktop returns,
+// taken out of it before the moves (`full`) or by them.
+for before in [false, true] {
+    var m = Mac(), hs = VA.Homes(), b = DesktopWindowLedger.Book<Int>()
+    m.wins[1] = Mac.Win(own: r(1700, 200, 600, 400), fullScreen: !before)
+    m.wins[2] = Mac.Win(own: r(1600, 100, 500, 400), fullScreen: !before)
+    hs.brought(1, from: r(500, 400, 600, 400))
+    let went = VA.moveAllOut([1, 2].map { (id: CGWindowID($0), w: $0) }, homes: &hs, area: vdArea, mainArea: mainArea, on: &m, into: &b,
+                             full: before ? [1, 2] : [])
+    let n = DesktopWindowLedger.bringBack(&b, area: vdArea, on: &m)
+    check(went.home == 1 && went.moved == 1 && n.back == 2 && n.again == 2 && m.wins[1]?.fullScreen == true && m.wins[2]?.fullScreen == true
+          && m.wins[1]?.own == r(1700, 200, 600, 400), "back: one a device brought and one left there, both in full screen again (\(n))")
+}
 check(VA.homeLine(out.home) == "Virtual Desktop: 4 windows opened on it from a device went back where they were.", "out: the line")
 // The Virtual Desktop returns: each back to its place there, as every window left on it.
 mac.wins[9]?.own = r(800, 400, 600, 400)        // the person moved window 9 on the Mac meanwhile
@@ -189,6 +210,10 @@ check(mac.wins[9]?.own == r(800, 400, 600, 400), "back: window 9, moved on the M
 check(mac.wins[10]?.own.map { DesktopWindowLedger.isOn($0, vdD, among: screens) } == true, "back: window 10, its app's 5 points and all, on it again")
 // …and goes again: window 1 home again, window 9 (on the Mac) forgotten.
 var book2 = DesktopWindowLedger.Book<Int>()
+// Under a window in full screen no list has the others: it is asked out first, then every one of them goes.
+let covered = VA.uncovered([(id: CGWindowID(9), w: 9)], then: [1, 9, 7].map { (id: CGWindowID($0), w: $0) })
+check(covered.map(\.id) == [9, 1, 7] && covered.map(\.w) == [9, 1, 7], "out of full screen first: it, then the others the list has then, each once")
+check(VA.uncovered([(id: CGWindowID(9), w: 9)], then: [(id: CGWindowID, w: Int)]()).map(\.id) == [9], "one on no list for a moment is kept")
 let again = VA.moveAllOut([1, 7].map { (id: CGWindowID($0), w: $0) }, homes: &homes, area: vdArea, mainArea: mainArea, on: &mac, into: &book2)
 check(again.home == 1 && mac.wins[1]?.own == r(356, 210, 800, 600) && Set(homes.frames.keys) == [1],
       "again: window 1 back where it was before it was ever opened there; the rest forgotten (\(again))")
@@ -248,9 +273,15 @@ check(VA.pickedLine(app: "Numbers", why: .fullScreen) == "Virtual Desktop: Numbe
 check(VA.expiredLine(app: "Pages", seconds: 30) == "Virtual Desktop: Pages showed no window within 30 s; one it opens later stays where macOS puts it.",
       "the wait's line")
 check(VA.goneBeforeLine(app: "Pages") == "Virtual Desktop: it went before Pages's window came; that window stays where macOS puts it.", "gone before its window")
+check(VA.lookedAwayLine(app: "Pages") == "Virtual Desktop: no device looks at it any more; Pages's window stays where macOS put it.",
+      "the devices look elsewhere as its window comes, at none of the Desktop's stops")
 
 // MARK: TEST ONLY: a test host's said apps (SILL_TEST_VD_APPS)
 
+do {
+    let f = VA.TestApps.parse("A:open:10x10@0,0:nofull;B:open:10x10@0,0:stays;C:open:10x10@0,0")
+    check(f?.mac.noFullScreen == [9001] && f?.mac.stays == [9002] && f?.mac.fullScreen == [], "test apps: one without full screen, one that says yes and stays")
+}
 let spec = "Notes:closed:1100x700@200,150:1.5; Mail:open:1600x1000@40,60;Pages:closed:never;Keynote:open:1280x800@100,100:refuses;Numbers:open:1512x982@0,0:full;wait=3"
 let said = VA.TestApps.read(environment: ["SILL_TEST_VD_APPS": spec], testHost: true, on: true)
 check(said.apps?.apps.map(\.name) == ["Notes", "Mail", "Pages", "Keynote", "Numbers"] && said.apps?.wait == 3, "test apps: five and the wait")
