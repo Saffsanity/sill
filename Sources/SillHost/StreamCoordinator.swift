@@ -8882,9 +8882,9 @@ package final class StreamCoordinator {
                                            payload: Wire.encode(answer)), to: connection)
         }
         macKeys.moveWindow = { [weak self] key in await self?.macKeyWindow(key) ?? MacKeyPolicy.No(.unknown) }
-        macKeys.switchApp = { [weak self] in await self?.macKeySwitchApp() ?? MacKeyPolicy.No(.unknown) }
+        macKeys.switchApp = { [weak self] device in await self?.macKeySwitchApp(device) ?? MacKeyPolicy.No(.unknown) }
         macKeys.stageManager = { [weak self] in self?.macKeyStageManager() ?? MacKeyPolicy.No(.unknown) }
-        macKeys.opened = { [weak self] pid in if let pid { await self?.follow(pid) } }
+        macKeys.opened = { [weak self] pid, device in if let pid { await self?.follow(pid, for: device) } }
         macKeys.onStayAwake = { [weak self] device in self?.status.update { $0.stayAwake = device } }
     }
 
@@ -8953,7 +8953,7 @@ package final class StreamCoordinator {
     }
 
     /// Switch App: the app used before this one comes forward, and a device that watches one window sees that app's.
-    private func macKeySwitchApp() async -> MacKeyPolicy.No? {
+    private func macKeySwitchApp(_ device: String) async -> MacKeyPolicy.No? {
         if synthetic { print("Test key: would switch to the last app."); return nil }
         guard AXIsProcessTrusted() else { return MacKeyPolicy.No(.noAccess, "Sill needs Accessibility on your Mac to switch apps. It’s in Sill’s settings, under Permissions.") }
         await switchOver()
@@ -8966,7 +8966,7 @@ package final class StreamCoordinator {
         if let now { recentApps.used(now) }
         recentApps.used(pid)
         guard activate(pid: pid) else { return MacKeyPolicy.No(.failed) }
-        await follow(pid)
+        await follow(pid, for: device)
         return nil
     }
 
@@ -8982,7 +8982,7 @@ package final class StreamCoordinator {
 
     /// An app came forward by a key while a window of another streams: its front window streams in its place, as if picked,
     /// once it is there (a page in a browser that was closed takes a moment). The Desktop shows it anyway.
-    private func follow(_ pid: pid_t) async {
+    private func follow(_ pid: pid_t, for device: String) async {
         for look in 0..<12 {
             guard case .window(let id) = active, !shuttingDown, lockAllowed.actsOnWindows else { return }
             if look > 0 { try? await Task.sleep(for: .milliseconds(250)) }
@@ -8990,7 +8990,7 @@ package final class StreamCoordinator {
             await catalog.refreshWindows()
             let listed = Set(catalog.infos.map(\.id))
             guard let front = Self.frontWindows().first(where: { $0.pid == pid && listed.contains($0.id) }) else { continue }
-            await handlePick(.window(front.id), why: .launched)
+            await handlePick(.window(front.id), why: .picked(device: device, fromNothing: false))
             return
         }
     }

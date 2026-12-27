@@ -290,9 +290,9 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
         hub.send = { [unowned self] in sent.append((to: $1, answer: $0)) }
         hub.say = { [unowned self] in log.append($0) }
         hub.moveWindow = { [unowned self] in mac.did.append("move \($0.rawValue)"); return $0 == .nextDisplay ? MacKeyPolicy.No(.nothing) : nil }
-        hub.switchApp = { [unowned self] in mac.did.append("switch"); return nil }
+        hub.switchApp = { [unowned self] _ in mac.did.append("switch"); return nil }
         hub.stageManager = { [unowned self] in mac.did.append("stage"); return MacKeyPolicy.No(.noKeys) }
-        hub.opened = { [unowned self] in opened.append($0) }
+        hub.opened = { [unowned self] pid, _ in opened.append(pid) }
         hub.onStayAwake = { [unowned self] in awake.append($0) }
         hub.sleepsAfter = 0.05
         hub.shortcutAnswersAfter = 0.2
@@ -377,6 +377,11 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     // Shortcuts.
     r = Rig()
     x = await r.answer(r.ask("shortcut", look: true)); check(x?.items?.count == 500 && x?.more == true, "the list, cut")
+    r.mac.slow = 0.05
+    let one = r.ask("shortcut", look: true), two = r.ask("shortcut", look: true, from: r.b)
+    let (p, q) = (await r.answer(one), await r.answer(two))
+    check(p?.items?.count == 500 && q?.items?.count == 500 && r.mac.did == ["list", "list"], "two who ask at once: the list is read once for both")
+    r.mac.slow = 0; r.mac.did = ["list"]
     for bad in [nil, "My Day", "--help", ""] { x = await r.answer(r.ask("shortcut", with: bad)); check(x?.why == "notThat", "not run: \(bad ?? "nothing")") }
     check(r.mac.did == ["list"], "only the list was read")
     x = await r.answer(r.ask("shortcut", with: id)); check(x?.done == true && r.mac.did.last == "run 6D0F", "run by its identifier")

@@ -56,9 +56,10 @@ final class MacKeyHub {
     var standing: (ObjectIdentifier) -> Standing? = { _ in nil }
     var send: (MacKeyAnswer, ObjectIdentifier) -> Void = { _, _ in }
     var moveWindow: (MacKey) async -> No? = { _ in No(.unknown) }
-    var switchApp: () async -> No? = { No(.unknown) }
+    /// These two with the device's name, for the log's line of what streams then.
+    var switchApp: (String) async -> No? = { _ in No(.unknown) }
     var stageManager: () -> No? = { No(.unknown) }
-    var opened: (Int32?) async -> Void = { _ in }
+    var opened: (Int32?, String) async -> Void = { _, _ in }
     /// Stay Awake turned on from a device (its name) or off (nil), for the Mac's menu.
     var onStayAwake: (String?) -> Void = { _ in }
     var say: (String) -> Void = { print($0) }
@@ -74,6 +75,8 @@ final class MacKeyHub {
     /// Who hears of a toggle's change: whoever asked about it or pressed it on this connection.
     private var watching: [MacKey: Set<ObjectIdentifier>] = [:]
     private var runs: Set<String> = []
+    /// The list being read now: whoever asks meanwhile waits for the same one.
+    private var listing: Task<Result<[MacKeyAnswer.Item], No>, Never>?
     private var picking = false
     private var ejecting = false
     private var quitting = false
@@ -175,7 +178,11 @@ final class MacKeyHub {
         var a = MacKeyAnswer(key: ask.key, n: ask.n)
         switch key {
         case .shortcut:
-            switch await doer.shortcuts() {
+            let reading = listing ?? Task { await self.doer.shortcuts() }
+            listing = reading
+            let list = await reading.value
+            if listing == reading { listing = nil }
+            switch list {
             case .success(let items):
                 let clean = MacKeyAnswer.clean(items)
                 a.items = clean.items
@@ -226,13 +233,13 @@ final class MacKeyHub {
                 if doer.stayAwake(on) { awake(on ? name : nil); changed(key, on, except: id) } else { failed = No(.failed) }
             }
             a.on = awakeBy != nil
-        case .switchApp: failed = await switchApp()
+        case .switchApp: failed = await switchApp(name)
         case .leftHalf, .rightHalf, .fill, .nextDisplay: failed = await moveWindow(key)
         case .stageManager: failed = stageManager()
         case .open:
             guard let place = MacPlace.read(ask.with) else { failed = No(.notThat); break }
             switch await doer.open(place) {
-            case .success(let pid): await opened(pid)
+            case .success(let pid): await opened(pid, name)
             case .failure(let why): failed = why
             }
         case .ejectDisks:
