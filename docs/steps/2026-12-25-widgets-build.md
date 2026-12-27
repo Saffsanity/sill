@@ -61,3 +61,14 @@ Verified and not verified: the pull request says.
   - Not shown on a device: no test here can tap a widget on a Home Screen. The next build's line in the Mac's log tells: after a tap on Chrome, "a widget's
     link asks for an app" is the mend holding; "asks for the Desktop" is iOS still opening the widget's own link.
   - A widget already on a Home Screen keeps what it drew until it is told: `QuickOpenShelf.toldKey` has a new name, so Sill tells them once as it leaves the front.
+- 2026-12-27, morning: **Virtual shows the Virtual Desktop from any display** (Noah: it "only works from Desktop 2"). The cause and the Mac's half are
+  `virtual-by-name`'s (docs/steps/2026-12-27-virtual-by-name.md, merged here): the step from his 75 Hz display was dropped by the Mac each time, because its picture was
+  just starting again, and Sill waited for a list that never came.
+  - By its name now, in one ask, to a Mac that says `desktopByName`; its connection's hello says `desktopStart` 2, so it starts there whatever stop was shown last,
+    with no other display first. Where it shows, nothing is asked.
+  - To an older Mac, still by steps: one not shown goes out again after 2 s (4 onto the Virtual Desktop, whose display may be in the making), twice at most, and is
+    looked at with the Mac's answers to the pings, for no list comes.
+  - Every door goes through the same rule: a widget, the Control Center button, Sill's icon (#707, once it merges this).
+- **Sill itself is no app to open** (Noah: "remove the ability to launch Sill in the widget"): his tap on it crashed Sill for Mac (`sill-never-itself`). It is on no shelf,
+  one written before included, and not remembered; the next app takes its place. A square widget set to it is its Mac's Desktop, in its words and by its tap; a wide
+  one drawn before has the old icon until iOS draws it again, and that icon's link opens the Desktop.
