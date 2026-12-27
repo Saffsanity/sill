@@ -45,6 +45,7 @@ HARNESSES = {
 # What compiles the apps' files but keeps no list this check could try: each with what does try it.
 ELSEWHERE = {
     "Scripts/release-ios.sh": "the Xcode project (CI builds it) and Scripts/asc.swift alone (Tests/checks/asc)",
+    "Scripts/sync-strings.sh": "each module whole, as the package's and the Xcode project's own builds have it (CI builds both)",
     "Scripts/harness-photos/photos.py": "the Xcode project (CI builds it) and its own two files alone",
 }
 TOOLS = ("swiftc", "swift", "xcrun", "codesign", "otool", "nm", "clang", "open", "osascript", "xcodebuild", "hdiutil", "killall", "pkill")

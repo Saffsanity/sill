@@ -24,10 +24,10 @@ MUTANTS = [
     ("no answer shows words", "case .unknown: return .button(openSettings, warning: false)", "case .unknown: return .words(notAsked)"),
     ("allowed shows the button", "case .allowed: return .allowed", "case .allowed: return .button(openSettings, warning: false)"),
     # The words and the place.
-    ("another title", 'static let title = "Removable Volumes"', 'static let title = "External Drives"'),
+    ("another title", 'static let title = String(localized: "Removable Volumes")', 'static let title = String(localized: "External Drives")'),
     ("straight quote", "save files from devices to a folder on one.", "save files from devices to a folder on one's drive."),
-    ("three dots", 'static let openSettings = "Open System Settings…"', 'static let openSettings = "Open System Settings..."'),
-    ("another not-asked word", 'static let notAsked = "Not asked yet"', 'static let notAsked = "Not allowed"'),
+    ("three dots", 'static let openSettings = String(localized: "Open System Settings…")', 'static let openSettings = String(localized: "Open System Settings...")'),
+    ("another not-asked word", 'static let notAsked = String(localized: "Not asked yet")', 'static let notAsked = String(localized: "Not allowed")'),
     ("another pane", 'static let anchor = "Privacy_FilesAndFolders"', 'static let anchor = "Privacy_AllFiles"'),
     # Another disk.
     ("any path on another disk", 'guard let path, path.hasPrefix("/Volumes/") else { return false }',
@@ -51,12 +51,12 @@ MUTANTS = [
 CF = os.path.join(WT, "Sources/SillMenuBar/ControllerPermission.swift")
 CONTROLLER = [
     ("a version that can't reads Allowed", "canMake ? .allowed : .words(notApproved)", ".allowed"),
-    ("the row's words changed", 'static let notApproved = "Not in this version"', 'static let notApproved = "Not allowed"'),
+    ("the row's words changed", 'static let notApproved = String(localized: "Not in this version")', 'static let notApproved = "Not allowed"'),
     ("the button goes to Privacy", "com.apple.Game-Controller-Settings.extension", "com.apple.settings.PrivacySecurity.extension"),
     ("a line with the switch off", "        guard on else { return nil }\n", ""),
     ("no word of the missing approval", "        guard canMake else {", "        guard canMake || true else {"),
     ("a line with nobody playing", "        guard !players.isEmpty else { return nil }\n", ""),
-    ("Players for one", '(players.count == 1 ? "Player " : "Players ")', '"Players "'),
+    ("Players for one", 'players.count == 1 ? String(localized: "Player \\(list).") : ', ''),
     ("the warning with the switch off", "static func lineWarns(on: Bool, canMake: Bool) -> Bool { on && !canMake }", "static func lineWarns(on: Bool, canMake: Bool) -> Bool { !canMake }"),
 ]
 # Native Touch's words (NativeTouchPermission.swift), the same way.
