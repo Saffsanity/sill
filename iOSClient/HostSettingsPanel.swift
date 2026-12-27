@@ -2665,7 +2665,7 @@ struct HostSettingsPanel: View {
         case .largerPicture: return [Self.largerPictureFooter(brings: client.bringsToDesktop)]
         case .startInFullScreen: return [FullScreenPolicy.Copy.startFootnote]
         case .shake: return [FullScreenPolicy.Copy.shakeFootnote(device: device)]
-        case .pictureInPicture: return [PictureInPicturePolicy.Copy.footnote(mac: mac)]
+        case .pictureInPicture: return [PictureInPicturePolicy.Copy.footnote(mac: mac, device: device)]
         case .statsForNerds: return [StatsForNerds.Copy.footnote(device: device)]
         case .sendAudio, .mute:
             let note = Self.sendAudioFooter(client.settings.displayed?.sendAudio, muted: client.soundMuted, mac: mac, device: device)
@@ -3228,7 +3228,7 @@ struct HostSettingsPanel: View {
             Rows {
                 one(.pictureInPicture)
             }
-            Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac))
+            Footnote(text: PictureInPicturePolicy.Copy.footnote(mac: mac, device: device))
         }
     }
 
