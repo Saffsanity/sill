@@ -896,8 +896,10 @@ final class StreamServer {
                 registered(name)
                 if !serviceIsTest { onServiceRegistered?(name) }
             } else if case .remove(let endpoint) = change {
-                // A rename's old registration going is no loss of the new one.
-                if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }
+                // An old name going (a rename's, or a "(2)" no longer needed) is no loss of the one registered now.
+                var name: String?
+                if case .service(let n, _, _, _) = endpoint { name = n }
+                guard ServiceRefresh.loses(name, retired: retiredServiceNames, registered: registeredServiceName) else { return }
                 registrationRemoved()
                 if !serviceIsTest { onServiceRegistered?(nil) }
             }
@@ -2098,13 +2100,15 @@ final class StreamServer {
     /// made it (TextFocus.tapped: said however often). The one way kind 64 leaves this host, so a connection that did not
     /// opt in gets none. Thread-safe.
     /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
-    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
+    /// `why` and `joined`: for the log (TextFocusWhy, TextFocusLines).
+    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil, why: String?, joined: Bool = false) {
         let target = connection.map(ObjectIdentifier.init)
         let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
                                  isKeyframe: false, payload: Wire.encode(focus)).serialized()
         queue.async { [self] in
             guard !lockGate.withholds(.textFocus) else {
                 for client in clients.values { client.lastTextFocus = nil }
+                textFocusLines.withheld()
                 return
             }
             var sent = false
@@ -2116,9 +2120,10 @@ final class StreamServer {
                 sent = true
             }
             // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
-            if sent { HostLog.shared.append("Text focus: " + (focus.tap == true ? "a tap in a text field" : focus.editable ? "editable" : "none")) }
+            if sent { textFocusLines.told(focus, why: why, joined: joined, at: ProcessInfo.processInfo.systemUptime).forEach { HostLog.shared.append($0) } }
         }
     }
+    private var textFocusLines = TextFocusLines()     // on `queue`
 
     /// A transfer's message to one device (kind 49, from FileHub on `sill.files`), skipped without a word
     /// once the device is gone. While the gate withholds files (a locked Mac, the off-console view) only a
@@ -2903,12 +2908,12 @@ final class StreamServer {
         // While none hears it, as it would be for all of them.
         let quiet = !listeners.isEmpty && (hearing.isEmpty ? listeners : hearing).allSatisfy(\.soundRests)
         if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
-        let heard = listeners.isEmpty || !hearing.isEmpty
-        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
+        // The count first: when the last device leaves while muted there is nobody left to hear it, which `heard` calls heard,
+        // and heard first the coordinator could start a capture for the device that has just gone.
         let n = listeners.count
-        guard n != audioListeners else { return }
-        audioListeners = n
-        onAudioListenersChanged?(n)
+        if n != audioListeners { audioListeners = n; onAudioListenersChanged?(n) }
+        let heard = AudioIdle.heard(playing: listeners.count, hearing: hearing.count)
+        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
     }
 
     /// The format message of a new epoch (a whole kind 43): kept, and sent to each device before its
