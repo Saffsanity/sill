@@ -110,19 +110,6 @@ setup = files.get("SetupPicture.swift", "")
 rule(len(re.findall(r"\.add\(", setup)) == 2 and setup.count("animation.preferredFrameRateRange = ScreenPace.full\n        layer.add(animation, forKey: key)") == 2
      and "animation.repeatCount = Float(max(1, times))" in setup and "infinity" not in setup and "isRemovedOnCompletion" not in setup,
      "the setup's pictures and lights move at the screen's full rate, and come to an end", "SetupPicture.swift: move(_:_:_:_:) and ease(_:_:from:to:_:) alone")
-# Nobody having chosen, no style that moves all the time round a Dynamic Island: the views tell "never chosen" from a choice (an
-# optional, no default in its place), and write one at a swipe, at a tap on a tile and at the setup's Continue alone
-# (SetupScreen: one line reads it, one writes it, and Tests/checks/setup has what Continue stores).
-panel = files.get("HostSettingsPanel.swift", "")
-rule("@AppStorage(CameraCorner.key) private var storedRaw: String?\n" in corner and "@AppStorage(CameraCorner.key) private var cameraCornerRaw: String?\n" in panel
-     and "CameraCorner.shown(raw: storedRaw, battery: battery, island: posture.hinge == .unknown)" in corner
-     and "CameraCorner.shown(raw: stored, battery: battery, island: island)" in corner
-     and "CameraCornerPicker(battery: client.macBattery, island: duoEnvironment.hinge == .unknown, stored: $cameraCornerRaw)" in panel
-     and "drawn: CameraCorner.shown(raw: cameraCornerRaw, battery: client.macBattery, island: duoEnvironment.hinge == .unknown) != .none)" in panel,
-     "the style round the camera knows a choice from none", "CameraCornerView.swift, HostSettingsPanel.swift: CameraCorner.shown(raw:battery:island:) on an optional")
-written = found(r"\bstoredRaw = |\bstored = style|\bcameraCornerRaw = |forKey: CameraCorner\.key")
-rule({n: len(l) for n, l in written.items()} == {"CameraCornerView.swift": 2, "SetupScreen.swift": 2} and "        storedRaw = now.rawValue\n        flashTask?.cancel()" in corner
-     and "        Button {\n            stored = style.rawValue\n" in corner, "a swipe, a tile and the setup alone write that choice", f"{said(written)}")
 implicit = {}
 for name, text in files.items():
     begun, still = len(re.findall(r"CATransaction\.begin\(\)", text)), len(re.findall(r"CATransaction\.setDisableActions\((?:true|seconds <= 0)\)", text))

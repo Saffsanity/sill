@@ -366,51 +366,7 @@ for (name, c) in [("the Duo", duo), ("an iPhone", isle)] {
 check("no such picture where there is no such page", [D.pad, .padSide, .notch, .home, .notchSide, .homeSide].allSatisfy { SetupCamera.of($0) == nil })
 check("the page is offered on the Duo and on an iPhone whose island iOS reports", CameraCorner.offers(duo: true, island: nil) && !CameraCorner.offers(duo: false, island: nil)
       && CameraCorner.offers(duo: false, island: CameraIsland.standIn(inset: 62, edge: .top, size: CGSize(width: 402, height: 874))))
-// Where it starts, and what Continue keeps: on the Duo the Mac Battery, a choice; round an island None, which is none (Noah, 2026-12-27).
-func cameraRun(_ stored: String?, island: Bool) -> SetupRun {
-    var run = SetupRun(page: .camera, again: stored != nil, picks: SetupPicks(touch: nil, mac: nil, keyboard: nil, muted: false, desktop: nil, iconName: nil, camera: stored, again: stored != nil))
-    run.picks.island = island      // the screen says it once it has read the hinge
-    return run
-}
-let kinds = CameraCorner.Style.allCases
-var onDuo = cameraRun(nil, island: false)
-check("the Duo starts on the Mac Battery and Continue keeps it, as before (Noah, 2026-12-26)", onDuo.picks.camera == .macBattery && onDuo.write == .camera(.macBattery)
-      && onDuo.confirmed(in: seven) == .page(.find) && onDuo.kept.camera == .macBattery && onDuo.kept.cameraChosen == .macBattery)
-onDuo = cameraRun(nil, island: false)
-onDuo.picks.camera = .none
-check("None picked on the Duo is kept", onDuo.write == .camera(.none))
-var round = cameraRun(nil, island: true)
-check("an iPhone with an island starts on None, the first tile", round.picks.camera == .none && CameraCorner.order.first == round.picks.camera)
-check("Continue with None there stores nothing", round.write == nil && round.confirmed(in: seven) == .page(.find) && round.kept.cameraChosen == nil && round.picks.cameraChosen == nil)
-round.go(to: .camera)
-round.picks.camera = .ripples
-round.picks.camera = .none
-check("…nor after looking at another", round.write == nil && round.confirmed(in: seven) == .page(.find) && round.picks.cameraChosen == nil)
-round.go(to: .camera)
-check("…and Back and Continue again stores nothing still", round.write == nil)
-round.picks.camera = .dots
-check("Not Now there leaves None", round.declined(in: seven) == .page(.find) && round.picks.camera == .none && round.picks.cameraChosen == nil && round.kept.cameraChosen == nil)
-for style in kinds where style != .none {
-    var one = cameraRun(nil, island: true)
-    one.picks.camera = style
-    check("\(style) picked there is kept", one.write == .camera(style) && one.confirmed(in: seven) == .page(.find) && one.kept.camera == style)
-    one.go(to: .camera)
-    one.picks.camera = .none
-    check("\(style), then Back and None: None is kept over it", one.write == .camera(.none))
-}
-for style in kinds {
-    for island in [true, false] {
-        var one = cameraRun(style.rawValue, island: island)
-        check("a choice made before is where the page starts, island \(island): \(style)", one.picks.camera == style && one.write == .camera(style))
-        one.picks.camera = style == .dots ? .none : .dots
-        check("…another is kept, None too", one.write == .camera(style == .dots ? .none : .dots))
-        check("…and Not Now leaves it", one.declined(in: five) == .over(done: false) && one.picks.camera == style)
-    }
-}
-for island in [true, false] {
-    let one = cameraRun(nil, island: island)
-    check("before any choice the page shows what the screen shows, island \(island)", one.picks.camera == CameraCorner.shown(raw: nil, battery: MacBattery(percent: 64), island: island))
-}
+check("and starts on the Mac Battery (Noah, 2026-12-26)", SetupPicks().camera == .macBattery)
 
 print("setup: \(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

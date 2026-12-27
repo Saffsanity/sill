@@ -145,7 +145,6 @@ The rule built (`CameraCorner.pace`): **the full rate whenever the screen runs a
 a finger, any move of Sill's, so also while the style is changed) **and a second after; else 30 a second.** 30 and not 15, which
 showed. The change of rate does not move a style: each animation counts from when its layers were made. `alwaysFull = true` in
 CameraCorner.swift makes it the full rate always; Noah's to choose. Still with Reduce Motion and in Low Power Mode, as before.
-What each style draws a second round a Dynamic Island, counted: docs/steps/2026-12-26-island-default.md.
 
 ## Adding one
 

@@ -52,8 +52,6 @@ rule("var offersAroundCamera: Bool { CameraCorner.offers(duo: hinge != .unknown,
 rule("camera: duoEnvironment.offersAroundCamera || cameraOffered || SetupHarness.camera" in screen and "icon: AppIconPicker.offered" in screen, "and the icon's where Settings offers App Icon", "SetupScreen.pages")
 rule("@State private var cameraOffered = false" in screen and "initial: true) { _, offered in if offered { cameraOffered = true } }" in screen,
      "Around the Camera's page, once offered, stays while the iPhone turns", "SetupScreen.cameraOffered")
-rule(".onChange(of: duoEnvironment.hinge == .unknown, initial: true) { _, island in run.picks.island = island }" in screen,
-     "the page starts as the screen it is on, an island's or the Duo's (Settings' own question)", "SetupScreen: SetupPicks.island from the hinge")
 
 store = screen[screen.find("    private func store("):screen.find("    /// The icon changes once, here")]
 for line, what in [("case .touch(let mode): defaults.set(mode.rawValue, forKey: TouchMode.defaultsKey)", "Touch Mode"),

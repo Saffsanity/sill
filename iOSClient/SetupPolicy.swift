@@ -89,15 +89,7 @@ struct SetupPicks: Equatable {
     /// The Mac's Virtual Desktop, on; else its own screens alone.
     var ownDesktop = true
     var icon = AppIconChoice.standard
-    /// The style around the camera as chosen, here or before; nil: nobody ever chose.
-    fileprivate(set) var cameraChosen: CameraCorner.Style?
-    /// An iPhone with a Dynamic Island, not the iPhone Duo, which starts on another style (the screen says it, from the hinge).
-    var island = false
-    /// What the camera's page has picked: the choice, else what shows while nobody chose (CameraCorner.start(island:)).
-    var camera: CameraCorner.Style {
-        get { cameraChosen ?? CameraCorner.start(island: island) }
-        set { cameraChosen = newValue }
-    }
+    var camera = CameraCorner.defaultStyle
 
     init() {}
 
@@ -110,7 +102,7 @@ struct SetupPicks: Equatable {
         self.muted = muted
         ownDesktop = desktop ?? true
         icon = AppIconChoice.current(alternateIconName: iconName)
-        cameraChosen = camera.map { CameraCorner.stored($0) }
+        self.camera = CameraCorner.stored(camera)
     }
 
     /// `page`'s pick is `other`'s again.
@@ -121,7 +113,7 @@ struct SetupPicks: Equatable {
         case .sound: muted = other.muted
         case .desktop: ownDesktop = other.ownDesktop
         case .icon: icon = other.icon
-        case .camera: cameraChosen = other.cameraChosen
+        case .camera: camera = other.camera
         case .welcome, .find: break
         }
     }
@@ -173,19 +165,12 @@ struct SetupRun: Equatable {
         case .sound: return .mute(picks.muted)
         case .desktop: return .desktop(own: picks.ownDesktop)
         case .icon: return .icon(picks.icon)
-        case .camera: return styleKept.map(SetupWrite.camera)
+        case .camera: return .camera(picks.camera)
         }
-    }
-
-    /// The style Continue keeps. Round an island None where nothing is kept is no choice: that is what shows anyway, and it stays so
-    /// (Noah, 2026-12-27: "if they don't set something up in the setup, then it should just default to none"). On the Duo each is one.
-    private var styleKept: CameraCorner.Style? {
-        picks.island && picks.camera == .none && kept.cameraChosen == nil ? nil : picks.camera
     }
 
     /// Continue: `write` was stored.
     mutating func confirmed(in pages: [SetupPage]) -> Next {
-        if page == .camera { picks.cameraChosen = styleKept }
         kept.take(page, from: picks)
         if page == .find { return .search }
         return after(in: pages) ?? .over(done: true)

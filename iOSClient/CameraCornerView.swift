@@ -40,8 +40,7 @@ struct CameraCornerLayer: View {
     /// The setup is over the stream screen (Set Up Sill Again): its own layer moves, not the one under it.
     @Environment(\.underSetup) private var covered
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The kept choice; nil: nobody ever chose (CameraCorner.shown(raw:battery:island:)).
-    @AppStorage(CameraCorner.key) private var storedRaw: String?
+    @AppStorage(CameraCorner.key) private var storedRaw = CameraCorner.defaultStyle.rawValue
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     /// A style's name, for a moment after a swipe (CameraCorner.nameSeconds).
     @State private var flashed: String?
@@ -68,7 +67,7 @@ struct CameraCornerLayer: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                let style = preview ?? CameraCorner.shown(raw: storedRaw, battery: battery, island: posture.hinge == .unknown)
+                let style = preview ?? CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
                 if style != .none {
                     corner(style, place)
                         .frame(width: place.area.width, height: place.area.height)
@@ -76,15 +75,15 @@ struct CameraCornerLayer: View {
                         .contentShape(SwipeShape(rects: place.swipes))
                         .allowsHitTesting(place.swipes?.isEmpty != true)
                         .gesture(DragGesture(minimumDistance: 10).onEnded { drag in
-                            if let by = CameraCorner.swipeStep(dx: drag.translation.width, dy: drag.translation.height) { step(by, from: style) }
+                            if let by = CameraCorner.swipeStep(dx: drag.translation.width, dy: drag.translation.height) { step(by) }
                         })
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(CameraCorner.Copy.label)
                         .accessibilityValue(CameraCorner.Copy.value(style, battery: battery))
                         .accessibilityAdjustableAction { direction in
                             switch direction {
-                            case .increment: step(1, from: style)
-                            case .decrement: step(-1, from: style)
+                            case .increment: step(1)
+                            case .decrement: step(-1)
                             @unknown default: break
                             }
                         }
@@ -117,7 +116,7 @@ struct CameraCornerLayer: View {
         // The harness's `-SillCornerName 1`: the shown style's name as a swipe shows it, held for the photo.
         .onAppear {
             if UserDefaults.standard.bool(forKey: "SillCornerName") {
-                flashed = CameraCorner.shown(raw: storedRaw, battery: battery, island: duoEnvironment.hinge == .unknown).name
+                flashed = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery).name
             }
         }
         #endif
@@ -197,9 +196,8 @@ struct CameraCornerLayer: View {
         .accessibilityHidden(true)
     }
 
-    /// A swipe from the style that shows (never None: then nothing is there to swipe): a choice, kept from here on.
-    private func step(_ by: Int, from: CameraCorner.Style) {
-        let now = CameraCorner.step(from, by: by, battery: battery)
+    private func step(_ by: Int) {
+        let now = CameraCorner.step(CameraCorner.stored(storedRaw), by: by, battery: battery)
         storedRaw = now.rawValue
         flashTask?.cancel()
         withAnimation(.easeOut(duration: 0.15)) { flashed = now.name }
@@ -754,10 +752,7 @@ struct CameraCornerPicture: View {
 /// starts with the one in use in sight.
 struct CameraCornerPicker: View {
     let battery: MacBattery?
-    /// Round a Dynamic Island, not on the Duo's cover.
-    let island: Bool
-    /// The kept choice; nil until a tile is tapped (or a style swiped to).
-    @Binding var stored: String?
+    @Binding var stored: String
 
     /// As App Icon's: a 60 pt picture growing with the text to 96, its column room for the name.
     @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 60
@@ -766,7 +761,7 @@ struct CameraCornerPicker: View {
     private var column: CGFloat { max(scaledColumn, side + 20) }
 
     var body: some View {
-        let shown = CameraCorner.shown(raw: stored, battery: battery, island: island)
+        let shown = CameraCorner.shown(CameraCorner.stored(stored), battery: battery)
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 8) {

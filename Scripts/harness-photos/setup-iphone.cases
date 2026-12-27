@@ -18,8 +18,7 @@ desktop-playing    -SillLayout device -SillSetup desktop -SillSetupAt 0.7
 icon-original      -SillLayout device -SillSetup icon
 icon-houseplant    -SillLayout device -SillSetup icon:houseplant
 find               -SillLayout device -SillSetup find
-camera-start       -SillLayout device -SillSetup camera
-camera-battery     -SillLayout device -SillSetup camera:macBattery
+camera-battery     -SillLayout device -SillSetup camera
 camera-ripples     -SillLayout device -SillSetup camera:ripples
 camera-dots        -SillLayout device -SillSetup camera:dots
 camera-rays        -SillLayout device -SillSetup camera:sunRays
@@ -55,8 +54,7 @@ smallest-side      -SillLayout 568x320 -SillSafeArea 0,0,0,0 -SillSetup icon
 side-touch         -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup touch:trackpad
 side-icon          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup icon
 side-desktop       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup desktop
-side-camera-start  -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup camera -SillMockHardware 1
-side-camera        -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup camera:macBattery -SillMockHardware 1
+side-camera        -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup camera -SillMockHardware 1
 side-right-camera  -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup camera:dots -SillMockHardware 1 -SillIsland trailing
 side-find          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup find
 side-welcome       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSetup welcome
