@@ -23,6 +23,7 @@ M = [
     ("C10 every thread the main one", F, "words += faulting == 0 ? \" on the main thread\"", "words += true ? \" on the main thread\""),
     ("C11 the queue left out", F, " on thread \\(faulting)\\(queue)", " on thread \\(faulting)"),
     ("C12 a call with no name left out", F, "f[\"symbol\"] as? String ?? \"+\\(f[\"imageOffset\"] as? Int ?? 0)\"", "f[\"symbol\"] as? String ?? \"\""),
+    ("C14 a long name whole", F, "name.count > nameCap ? String(name.prefix(nameCap)) + \"…\" : name", "name"),
     ("C13 the time with its fraction", F, ".prefix(19)), words: words)", ".prefix(29)), words: words)"),
     ("L1 this run's lines too", F, "line.count > 24, line < Substring(stamp), line.first", "line.count > 24, line.first"),
     ("L2 the once-a-second lines too", F, "[\"[1s]\", \"[30s]\", \"client \"]", "[\"[30s]\", \"client \"]"),

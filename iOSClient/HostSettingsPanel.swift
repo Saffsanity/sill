@@ -188,6 +188,8 @@ struct HostSettingsPanel: View {
     /// Touch Controller (TouchPadLayout, GamepadPolicy): off unless turned on; read by StreamClient (`gamepadsChanged`)
     /// and the stream screens (TouchPadLayer), never sent.
     @AppStorage(GamepadPolicy.touchSwitchKey) private var touchControllerOn = false
+    /// The trackpad in its middle, on unless turned off: read by the stream screen (`touchPad`), never sent.
+    @AppStorage(GamepadPolicy.touchTrackpadKey) private var controllerTrackpad = GamepadPolicy.touchTrackpadDefaultOn
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -2316,7 +2318,7 @@ struct HostSettingsPanel: View {
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
         GameControllerNote(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
                            device: device, mac: mac)
-        // Touch Controller: sticks and buttons in place of the picture's and the trackpad's touches, its own switch (one
+        // Touch Controller: sticks and buttons in place of the trackpad, and over the picture on its side, its own switch (one
         // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
         Rows {
             Toggle(isOn: $touchControllerOn) {
@@ -2326,7 +2328,17 @@ struct HostSettingsPanel: View {
         }
         .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
         // Why no game has it yet, while it is on, then what it does.
-        TouchControllerNote(client: client, on: touchControllerOn, mac: mac)
+        TouchControllerNote(client: client, on: touchControllerOn, trackpad: controllerTrackpad, mac: mac)
+        // Its trackpad, while it is on: without it there is nothing for the switch to act on.
+        if touchControllerOn {
+            Rows {
+                Toggle(isOn: $controllerTrackpad) {
+                    Text(GamepadPolicy.touchTrackpadTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+            }
+            Footnote(text: GamepadPolicy.touchTrackpadFootnote)
+        }
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
@@ -3380,9 +3392,10 @@ private struct GameControllerNote: View {
 private struct TouchControllerNote: View {
     @ObservedObject var client: StreamClient
     let on: Bool
+    let trackpad: Bool
     let mac: String
     var body: some View {
-        Footnote(text: GamepadPolicy.touchFootnote(on: on, mac: mac, waiting: client.controllersWaiting))
+        Footnote(text: GamepadPolicy.touchFootnote(on: on, trackpad: trackpad, mac: mac, waiting: client.controllersWaiting))
     }
 }
 

@@ -333,13 +333,24 @@ enum GamepadPolicy {
     static let touchName = "Touch Controller"
 
     /// The footnote under the touch controller's switch: while it is on and no game has it, why, first (`waiting`; Noah,
-    /// 2026-12-22: "Can it even be used on a game?"); then that it replaces touch until it is turned off here (Noah,
+    /// 2026-12-22: "Can it even be used on a game?"); then where the picture still takes touches while it is on
+    /// (TouchPadRoom.pictureTakesTouches: upright, since 2026-12-25), what became of the trackpad, and the way back (Noah,
     /// 2026-12-20: the regular touch back only "until they went to settings and toggled the regular touchscreen back").
-    static func touchFootnote(on: Bool, mac: String, waiting: String?) -> String {
-        let what = "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller. While it’s on, the picture and the trackpad take no touches; turn it off here to use them again."
+    /// `trackpad`: its own trackpad is on (`touchTrackpadKey`), so there is one while the usual one is away.
+    static func touchFootnote(on: Bool, trackpad: Bool, mac: String, waiting: String?) -> String {
+        let what = "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller. "
+            + "Held upright, the picture still takes touches; held sideways or in Full Screen it takes none. "
+            + (trackpad ? "The trackpad is a small one in the middle." : "There is no trackpad.") + " Turn it off here to go back."
         guard on, let waiting else { return what }
         return waiting + " " + what
     }
+
+    /// The trackpad in the middle of the touch controller (TouchPadTrackpad), this device's switch under Touch Controller's:
+    /// on unless turned off (Noah, 2026-12-25: "The trackpad is on by default with a switch in settings to turn it off").
+    static let touchTrackpadKey = "Sill.touchControllerTrackpad"
+    static let touchTrackpadDefaultOn = true
+    static let touchTrackpadTitle = "Trackpad"
+    static let touchTrackpadFootnote = "A trackpad in the middle of the controller that works like Sill’s own: drag to move the pointer, tap to click, two fingers to scroll. Over the picture it is hidden until you touch it."
 
     /// One line per controller: "Xbox Wireless Controller · Player 1" (no player for a number that is none's).
     static func controllerLine(name: String, player: Int?) -> String {
