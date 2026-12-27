@@ -11,19 +11,23 @@ typealias Copy = TipJar.Copy
 // MARK: - The products
 
 check("ids: three digits", TipJar.id(.once, 5) == "me.saffer.sill.tip.once.005" && TipJar.id(.monthly, 50) == "me.saffer.sill.tip.monthly.050"
-      && TipJar.id(.once, 100) == "me.saffer.sill.tip.once.100")
-check("150 ids, none twice", TipJar.allIDs.count == 150 && Set(TipJar.allIDs).count == 150)
+      && TipJar.id(.once, 250) == "me.saffer.sill.tip.once.250")
+check("one time from 1 to 250 dollars, monthly from 1 to 100", Kind.once.range == 1...250 && Kind.monthly.range == 1...100)
+check("150 ids in the one question, none twice: every dollar to 50, then every fifth", TipJar.allIDs.count == 150 && Set(TipJar.allIDs).count == 150
+      && Kind.allCases.allSatisfy { k in k.range.filter(k.mayExist) == Array(1...50) + Array(stride(from: 55, through: k.range.upperBound, by: 5)) })
 check("every id read back", TipJar.allIDs.allSatisfy { id in TipJar.parse(id).map { TipJar.id($0.kind, $0.dollars) == id } ?? false })
-for bad in ["", "me.saffer.sill.tip.once", "me.saffer.sill.tip.once.5", "me.saffer.sill.tip.once.000", "me.saffer.sill.tip.once.101",
-            "me.saffer.sill.tip.monthly.051", "me.saffer.sill.tip.yearly.005", "me.saffer.sill.other.005", "x.me.saffer.sill.tip.once.005"] {
+for bad in ["", "me.saffer.sill.tip.once", "me.saffer.sill.tip.once.5", "me.saffer.sill.tip.once.000", "me.saffer.sill.tip.once.051", "me.saffer.sill.tip.once.255",
+            "me.saffer.sill.tip.monthly.105", "me.saffer.sill.tip.yearly.005", "me.saffer.sill.other.005", "x.me.saffer.sill.tip.once.005"] {
     check("no tip: \"\(bad)\"", TipJar.parse(bad) == nil)
 }
 check("the buttons, one time", Kind.once.presets == [3, 5, 10, 20, 50, 100])
 check("the buttons, monthly", Kind.monthly.presets == [1, 3, 5, 10, 20, 50])
-check("the first products: 26 and 16", Kind.once.firstSet.count == 26 && Kind.monthly.firstSet.count == 16)
+check("the first products, 21 and 18", Kind.once.firstSet == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250]
+      && Kind.monthly.firstSet == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 25, 30, 40, 50, 75, 100])
 for k in Kind.allCases {
     check("\(k): the buttons are among the first products, and those in its range",
-          Set(k.presets).isSubset(of: k.firstSet) && k.firstSet.allSatisfy(k.range.contains) && k.firstSet == k.firstSet.sorted())
+          Set(k.presets).isSubset(of: k.firstSet) && k.firstSet.allSatisfy(k.mayExist) && k.firstSet == k.firstSet.sorted()
+              && k.firstSet.first == k.range.lowerBound && k.firstSet.last == k.range.upperBound)
 }
 
 // MARK: - A shop of each kind
@@ -43,9 +47,27 @@ check("an offer needs a tip's id, a price and its words", TipOffer(id: "x", pric
 
 // MARK: - The row
 
-check("no row: the switch off, whatever there is", !TipJar.offered(isOn: false, offers: usd) && !TipJar.offered(isOn: false, offers: []))
-check("no row: nothing returned by the App Store", !TipJar.offered(isOn: true, offers: []))
-check("the row: the switch on and one tip", TipJar.offered(isOn: true, offers: [usd[0]]))
+check("no row: nothing returned by the App Store, which is how tips are off", !TipJar.offered(in: "USA", offers: []))
+check("the row: one tip is enough, with nothing to switch on in the code", TipJar.offered(in: "USA", offers: [usd[0]]))
+// The 27 as Apple names them on its page of App Store countries, by ISO 3166's two letters; Foundation knows the three.
+let union = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU", "MT", "NL", "PL", "PT",
+             "RO", "SK", "SI", "ES", "SE"]
+func three(_ two: String) -> String {
+    let all = ["AT": "AUT", "BE": "BEL", "BG": "BGR", "HR": "HRV", "CY": "CYP", "CZ": "CZE", "DK": "DNK", "EE": "EST", "FI": "FIN", "FR": "FRA",
+               "DE": "DEU", "GR": "GRC", "HU": "HUN", "IE": "IRL", "IT": "ITA", "LV": "LVA", "LT": "LTU", "LU": "LUX", "MT": "MLT", "NL": "NLD",
+               "PL": "POL", "PT": "PRT", "RO": "ROU", "SK": "SVK", "SI": "SVN", "ES": "ESP", "SE": "SWE"]
+    return all[two] ?? "?"
+}
+check("no tips in the EU: the 27 and no other", union.count == 27 && TipJar.noTipsIn == Set(union.map(three)))
+check("each of the 27: no row, even if the App Store returned every tip", union.allSatisfy { !TipJar.offered(in: three($0), offers: usd) && !TipJar.sells(in: three($0)) })
+check("the row elsewhere, Europe outside the EU too", ["USA", "CAN", "GBR", "CHE", "NOR", "ISL", "JPN", "AUS", "BRA", "IND", "TUR", "UKR"].allSatisfy { TipJar.offered(in: $0, offers: usd) })
+check("no row where the App Store doesn't say which country", [nil, "", "DE", "US", "EURO"].allSatisfy { !TipJar.offered(in: $0, offers: usd) } && !TipJar.sells(in: "deu"))
+// How long an answer holds.
+let hour = TipJar.answerLasts
+check("the answer holds for an hour, for its own country", hour == 3600 && TipJar.holds(usd, age: 0, for: "USA", in: "USA") && TipJar.holds(usd, age: hour - 1, for: "USA", in: "USA"))
+check("asked again: after the hour, for another country, with none, or not knowing where", !TipJar.holds(usd, age: hour, for: "USA", in: "USA")
+      && !TipJar.holds(usd, age: 5, for: "USA", in: "CAN") && !TipJar.holds([], age: 5, for: "USA", in: "USA") && !TipJar.holds(usd, age: 5, for: nil, in: nil)
+      && !TipJar.holds(usd, age: -5, for: "USA", in: "USA"))
 check("the kinds there are", TipJar.kinds(usd) == [.once, .monthly] && TipJar.kinds(eur) == [.once] && TipJar.kinds([]) == []
       && TipJar.kinds(dollars(.monthly)) == [.monthly])
 
@@ -58,7 +80,7 @@ let five = offer(.monthly, 5, 5, "$5.00")
 let runs = ActiveTip(id: five.id, shown: "$5.00", ends: nil)
 check("the monthly tip someone has is not offered again", TipJar.buttons(.monthly, usd, active: runs).map(\.dollars) == [1, 3, 10, 20, 50]
       && !TipJar.choices(.monthly, usd, active: runs).contains(five) && TipJar.choices(.monthly, usd).contains(five))
-check("and one-time tips are, all of them", TipJar.choices(.once, usd, active: runs).count == 26)
+check("and one-time tips are, all of them", TipJar.choices(.once, usd, active: runs).count == 21)
 check("Other Amount only where there is more than the buttons", TipJar.hasOther(.once, usd) && TipJar.hasOther(.monthly, usd)
       && !TipJar.hasOther(.once, usd.filter { Kind.once.presets.contains($0.dollars) }) && !TipJar.hasOther(.monthly, eur))
 let twins = [offer(.once, 1, 100, "¥100"), offer(.once, 2, 100, "¥100"), offer(.once, 3, 100, "¥100"), offer(.once, 5, 300, "¥300")]
@@ -69,9 +91,12 @@ check("two at one price: one button, one choice", TipJar.choices(.once, twins).m
 
 let once = TipJar.choices(.once, usd)
 func dollar(_ n: Int) -> TipOffer { once.first { $0.dollars == n }! }
-check("exact", TipJar.match("25", once) == .exact(dollar(25)) && TipJar.match("1", once) == .exact(dollar(1)) && TipJar.match("100", once) == .exact(dollar(100)))
-check("between: both, never one", TipJar.match("27", once) == .between(dollar(25), dollar(30)) && TipJar.match("99", once) == .between(dollar(75), dollar(100)))
-check("above the largest", TipJar.match("101", once) == .above(dollar(100)) && TipJar.match("999999999", once) == .above(dollar(100)))
+check("exact", TipJar.match("25", once) == .exact(dollar(25)) && TipJar.match("1", once) == .exact(dollar(1)) && TipJar.match("250", once) == .exact(dollar(250)))
+check("between: both, never one", TipJar.match("27", once) == .between(dollar(25), dollar(30)) && TipJar.match("120", once) == .between(dollar(100), dollar(150)))
+check("above the largest", TipJar.match("251", once) == .above(dollar(250)) && TipJar.match("999999999", once) == .above(dollar(250)))
+let each = TipJar.choices(.monthly, usd)
+check("monthly: 100 is there, 101 and 250 are above it", { if case .exact(let o) = TipJar.match("100", each) { return o.dollars == 100 }; return false }()
+      && ["101", "250"].allSatisfy { TipJar.match($0, each) == .above(each.last!) } && each.last?.dollars == 100)
 check("below the smallest", TipJar.match("2", once.filter { $0.dollars >= 5 }) == .below(dollar(5)))
 check("nothing there: nothing", TipJar.match("5", []) == .notAnAmount)
 for bad in ["", " ", "0", "000", "-5", "+5", "5.5", "5,00", "5.", "five", "$5", "½", "五", "²", "1e3", "1234567890", "5 5", "5\u{0301}"] {
@@ -170,14 +195,46 @@ func walk(_ f: TipFlow, _ depth: Int, asked: TipOffer?) {
 walk(TipFlow(), 7, asked: nil)
 check("\(walks) orders of taps: no purchase without Are You Sure? (\(unasked)), none twice (\(twice))", walks == 2_097_152 && unasked == 0 && twice == 0)
 
+// Go Back where the last button was, Yes never under the finger: every place a button of 50 points can be on the closed Duo, an
+// iPhone and an iPad, words from a line to more than the page holds.
+var places = 0, under = 0, covered = 0, beside = 0, kinds: Set<String> = []
+for bottom in [560.0...610, 762...812, 846...896] {
+    for wordsEnd in stride(from: 120.0, through: 1000, by: 10) {
+        for top in stride(from: 60.0, through: bottom.upperBound, by: 5) {
+            let tapped = top...(top + 50), finger = top + 25
+            places += 1
+            let back: ClosedRange<Double>, yes: ClosedRange<Double>
+            switch SurePlace.place(tapped: tapped, wordsEnd: wordsEnd, bottom: bottom) {
+            case .there(let gap):
+                back = (wordsEnd + gap)...(wordsEnd + gap + 50); yes = bottom; kinds.insert("there")
+                if back != tapped || back.upperBound > yes.lowerBound - 8 || gap < 8 { beside += 1 }
+            case .overYes:
+                yes = bottom; back = (bottom.lowerBound - 60)...(bottom.lowerBound - 10); kinds.insert("overYes")
+                if top >= wordsEnd + 8 && top + 50 <= bottom.lowerBound - 8 { beside += 1 }
+            case .underYes(let gap):
+                back = bottom; yes = (bottom.lowerBound - gap - 50)...(bottom.lowerBound - gap); kinds.insert("underYes")
+                if !tapped.overlaps(bottom) || gap < 10 { beside += 1 }
+            }
+            if yes.overlaps(tapped) { under += 1 }
+            if back.contains(finger) { covered += 1 }
+        }
+    }
+}
+check("\(places) places of the last button: Yes is under none of them (\(under)), and Go Back is right there wherever the words leave room (\(beside))",
+      under == 0 && beside == 0 && covered > places / 4 && kinds.count == 3)
+check("nothing tapped (Return): Go Back over Yes", SurePlace.place(tapped: nil, wordsEnd: 200, bottom: 762...812) == .overYes)
+check("the closed Duo, a button low on the page: Go Back takes it, not Yes", SurePlace.place(tapped: 570...620, wordsEnd: 240, bottom: 560...610) == .underYes(gap: 10)
+      && SurePlace.place(tapped: 530...580, wordsEnd: 240, bottom: 560...610) == .underYes(gap: 38))
+
 // MARK: - The words
 
 func count(_ s: String, _ part: String) -> Int { s.components(separatedBy: part).count - 1 }
 check("the row", Copy.rowTitle == "Tip Jar" && Copy.rowFootnote == "Totally optional. A tip doesn’t unlock anything.")
-check("Are You Sure?, one time: the amount, and that it is once", Copy.sureTitle == "Are You Sure?" && count(Copy.sure(ten), "$10.00") == 1
-      && Copy.sure(ten).contains("one time") && Copy.sureLength(.once) == "one time" && !Copy.sure(ten).contains("month"))
+check("Are You Sure?, one time: the amount, and that it is once", Copy.sureTitle == "Are You Sure?" && Copy.sure(ten) == "Tip $10.00 once? Nothing gets unlocked. Sill is free either way."
+      && Copy.sureLength(.once) == "one time" && !Copy.sure(ten).contains("month"))
+check("monthly: its text", Copy.sure(five) == "Just making sure! You’re about to tip $5.00 every month. You’ll pay $5.00 today, then $5.00 each month until you cancel.")
 check("monthly: every amount it takes, that it renews, until canceled", count(Copy.sure(five), "$5.00") == 3 && Copy.sure(five).contains("every month")
-      && Copy.sure(five).contains("each month until you cancel") && Copy.sureLength(.monthly) == "every month")
+      && Copy.sure(five).contains("each month until you cancel") && Copy.sureLength(.monthly) == "Monthly Tip, every month")
 check("where to cancel", Copy.whereToCancel(device: "iPad") == "You can cancel any time, right here in the Tip Jar or in your iPad’s Settings app, under your name › Subscriptions.")
 check("the buttons say what they do", Copy.yes(ten) == "Yes, Tip $10.00" && Copy.yes(five) == "Yes, Tip $5.00 a Month" && Copy.goBack == "Go Back")
 check("it replaces the one there is", Copy.replaces(runs) == "This replaces your $5.00 a month."
@@ -188,10 +245,10 @@ check("the monthly tip that runs", Copy.active(runs) == "You tip $5.00 every mon
 check("canceled, waiting, failed, changed: what was charged, plainly", Copy.cancelled.contains("you weren’t charged") && Copy.waiting.contains("Nothing has been charged yet")
       && Copy.failed.contains("receipts from Apple") && Copy.changed.contains("before anything was charged"))
 check("a price not there: the closest, never a promise of the typed one", Copy.found(TipJar.match("27", once)) == "I don’t have that exact amount. These are the closest:"
-      && Copy.found(TipJar.match("500", once))?.contains("$100.00") == true && Copy.found(TipJar.match("1", euros))?.contains("1,99 €") == true
+      && Copy.found(TipJar.match("500", once))?.contains("$250.00") == true && Copy.found(TipJar.match("1", euros))?.contains("1,99 €") == true
       && Copy.found(.exact(ten)) == nil && Copy.found(.notAnAmount) == nil)
 check("the monthly footnote", Copy.amountsFootnote(.monthly)?.contains("until you cancel") == true && Copy.amountsFootnote(.once) == nil)
-let words = [Copy.rowTitle, Copy.rowFootnote, Copy.intro, Copy.test, Copy.cancelled, Copy.sure(ten), Copy.sure(five), Copy.whereToCancel(device: "iPhone"),
+let words = [Copy.rowTitle, Copy.rowFootnote, Copy.intro, Copy.test, Copy.noneNow, Copy.cancelled, Copy.sure(ten), Copy.sure(five), Copy.whereToCancel(device: "iPhone"),
              Copy.thanks, Copy.thanksDetail(ten), Copy.thanksDetail(five), Copy.waiting, Copy.failed, Copy.changed, Copy.active(runs), Copy.restore, Copy.refund]
 check("no other tip page in the words, and no em dash", !words.contains { w in
     ["github", "sponsor", "ko-fi", "coffee", "http", "—"].contains { w.lowercased().contains($0) } })
@@ -257,7 +314,11 @@ check("Apple's answers", ends.allSatisfy(release.contains) && release.filter { $
       && release.filter { $0 == "return .tipped" }.count == 1)
 check("the page buys only with the flow's yes", page.contains("guard let confirmed = flow.yes(after: waited) else { return }")
       && page.contains("Task { flow.ended(await store.buy(confirmed, with: purchase)) }") && page.filter { $0.contains("store.buy(") }.count == 1)
-check("every price button goes to Are You Sure?", page.contains("flow.choose(offer)") && page.contains("TipButton(title: title(offer)) { choose(offer) }"))
+check("every price button goes to Are You Sure?", page.contains("flow.choose(offer)") && page.contains("TipButton(title: title(offer), tappedAt: { choose(offer, $0) })"))
+check("Go Back where that button was, as SurePlace says", page.contains("tapped = button.map(Self.span)")
+      && page.contains("SurePlace.place(tapped: tapped, wordsEnd: Double(page.frame(in: .global).minY) + wordsHeight, bottom: $0)")
+      && page.contains("if case .there(let gap)? = place { goBack.padding(.top, gap) }") && page.contains("if place == .overYes { goBack.padding(.bottom, 10) }")
+      && page.contains("Group { if under != nil { goBack } else { yesButton(offer) } }") && page.contains("if let under { yesButton(offer).padding(.bottom, under) }") && page.contains(".ignoresSafeArea(.keyboard)"))
 check("no Done beside Are You Sure?, where it could read as a yes", page.contains("if !isAsking {"))
 check("no key says yes", !page.contains { $0.contains("keyboardShortcut") || $0.contains("defaultAction") })
 check("the sheet can't be swiped away during a purchase", page.contains(".interactiveDismissDisabled(isBuying)"))
@@ -266,20 +327,35 @@ check("a monthly tip's page: where to cancel, the privacy policy and the terms",
 check("Apple's own sheet to change or cancel; Restore only on a tap", page.contains(".manageSubscriptionsSheet(isPresented: $managing)")
       && release.filter { $0.contains("AppStore.sync()") }.count == 1 && page.filter { $0.contains("store.restore()") }.count == 1)
 
-// Nothing runs while the switch is off.
-check("off: no listener, no request", release.contains("guard real, listener == nil else { return }") && release.contains("guard real, loading == nil else { return }")
-      && release.contains("return TipJar.isOn") && release.contains("return TipJar.offered(isOn: TipJar.isOn, offers: offers)"))
+// On and off from App Store Connect: no switch in the code, no message, and the country read before the App Store is asked.
+check("no switch in the code: the row is what the App Store returned", !(jar + store + page).contains { $0.contains("isOn") }
+      && release.contains("return TipJar.offered(in: country, offers: offers)"))
+check("one listener, one request at a time", release.contains("guard real, listener == nil else { return }") && release.contains("guard real, loading == nil else { return }"))
+func at(_ line: String) -> Int { release.firstIndex(of: line) ?? -1 }
+let asks = "let found = (try? await Product.products(for: TipJar.allIDs)) ?? []"
+check("the country first, read each time, then the products, in one question", at("let here = await Storefront.current?.countryCode") > 0
+      && at("let here = await Storefront.current?.countryCode") < at("guard TipJar.sells(in: here) else { country = here; offers = []; products = [:]; return }")
+      && at("guard TipJar.sells(in: here) else { country = here; offers = []; products = [:]; return }") < at("if TipJar.holds(offers, age: age, for: country, in: here) { return }")
+      && at("if TipJar.holds(offers, age: age, for: country, in: here) { return }") < at(asks) && release.filter { $0.contains("Product.products(") }.count == 1)
+let lands = "guard TipJar.sells(in: await Storefront.current?.countryCode) else { offers = []; return .failed }"
+check("and again right before Apple's sheet", at(lands) > at("buying = true") && at(lands) < at("switch try await purchase(product) {"))
+check("removed from sale meanwhile: the tips go", at("} catch Product.PurchaseError.productUnavailable, StoreKitError.notAvailableInStorefront {") > 0
+      && release[at("} catch Product.PurchaseError.productUnavailable, StoreKitError.notAvailableInStorefront {") + 1] == "offers = []")
+check("the page left open says so, and offers none", page.contains("if !store.offered { Section { Text(TipJar.Copy.noneNow).foregroundStyle(Palette.text) } } else { tips }"))
+check("Debug asks Apple only with -SillTipsStore", release.contains("return mock == nil && UserDefaults.standard.bool(forKey: \"SillTipsStore\")"))
 check("the prices are the App Store's", release.contains("guard let offer = TipOffer(id: product.id, price: product.price, shown: product.displayPrice,"))
 let price = try! NSRegularExpression(pattern: #""[^"\\]*([$€£¥₩]\s?\d|\d[.,]\d\d)"#)
 check("no price written in the code", !(jar + release + page).contains { price.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil })
 check("made-up products in Debug alone", read(its[1]).contains("#if DEBUG\n/// `-SillTips <state>`") && read(its[1]).hasSuffix("#endif\n"))
 
-// The switch and the texts that would be wrong with it on (docs/release-checklist.md, "Tip Jar").
-if TipJar.isOn {
-    check("on: the terms no longer say nothing can be bought", !read("site/terms.html").contains("no in-app purchase") && !read("site/terms.html").contains("Neither app sells anything"))
-    check("on: the privacy policy names the App Store's part", read("site/privacy.html").contains("Tip Jar"))
-    check("on: App Review's notes name the Tip Jar", !read("docs/app-store-metadata.md").contains("no in-app purchase, no ads. No demo account"))
-}
+// The texts that go with it: App Review's note, and the steps in App Store Connect with the 27 countries.
+let metadata = read("docs/app-store-metadata.md"), steps = read("docs/release-checklist.md")
+let note = metadata.components(separatedBy: "<!-- tip-jar note -->").dropFirst().first ?? ""
+check("App Review's note: where, what it unlocks, the EU, off sale, in ASCII", note.allSatisfy(\.isASCII) && note.utf8.count < 1000
+      && ["Settings > About and Help > Tip Jar", "unlock nothing", "EU", "removed from sale", "auto-renewable", "Are You Sure?"].allSatisfy(note.contains))
+let names27 = ["Austria", "Belgium", "Bulgaria", "Croatia", "Cyprus", "Czechia", "Denmark", "Estonia", "Finland", "France", "Germany", "Greece", "Hungary",
+               "Ireland", "Italy", "Latvia", "Lithuania", "Luxembourg", "Malta", "Netherlands", "Poland", "Portugal", "Romania", "Slovakia", "Slovenia", "Spain", "Sweden"]
+check("the checklist names the 27 to leave out", steps.contains(names27.joined(separator: ", ")))
 
 // The project, and the local StoreKit file.
 let project = read("iOSClient/Sill.xcodeproj/project.pbxproj")
@@ -292,11 +368,11 @@ func listed(_ list: [[String: Any]], _ k: Kind) -> Bool {
     list.map { $0["productID"] as? String } == k.firstSet.map { TipJar.id(k, $0) } && list.map { $0["displayPrice"] as? String } == k.firstSet.map { "\($0).00" }
         && list.allSatisfy { $0["familyShareable"] as? Bool == false }
 }
-check("the StoreKit file: the 26 one-time tips, consumable", listed(tips, .once) && tips.allSatisfy { $0["type"] as? String == "Consumable" })
-check("and the 16 monthly, one group, one level, one month", groups.count == 1 && listed(subs, .monthly)
+check("the StoreKit file: the 21 one-time tips, consumable", listed(tips, .once) && tips.allSatisfy { $0["type"] as? String == "Consumable" })
+check("and the 18 monthly, one group, one level, one month", groups.count == 1 && listed(subs, .monthly)
       && subs.allSatisfy { $0["groupNumber"] as? Int == 1 && $0["recurringSubscriptionPeriod"] as? String == "P1M" })
 let texts = (tips + subs).flatMap { $0["localizations"] as? [[String: String]] ?? [] }
-check("names and descriptions as short as App Store Connect takes them (30, 45)", texts.count == 42
+check("names and descriptions as short as App Store Connect takes them (30, 45)", texts.count == 39
       && texts.allSatisfy { ($0["displayName"] ?? "").count <= 30 && ($0["description"] ?? "").count <= 45 && !($0["displayName"] ?? "").isEmpty })
 
 print("\(passes) passed, \(fails) failed")

@@ -4,9 +4,9 @@ import SwiftUI
 /// The Tip Jar's App Store side, StoreKit 2 and nothing else: no server, no account, nothing kept or sent by Sill. The rules
 /// and words are TipJar's, the pages TipJarPage's; no other file imports StoreKit (Tests/checks/tip-jar).
 ///
-/// While `TipJar.isOn` is false nothing here runs. While it is true: one listener from launch, which waits and takes no
-/// time at rest (`listen`), and one request for the products when Settings opens (`settingsOpened`), asked again only after
-/// it failed or the App Store's country changed.
+/// One listener from launch, which waits and takes no time at rest (`listen`), and one request for the products when Settings
+/// opens (`settingsOpened`), asked again only once its answer no longer holds (`TipJar.holds`). In a country with no tips
+/// (`TipJar.noTipsIn`) the App Store is not even asked for them.
 @MainActor
 final class TipStore: ObservableObject {
     static let shared = TipStore()
@@ -21,7 +21,9 @@ final class TipStore: ObservableObject {
     @Published private(set) var arrived: String?
 
     private var products: [String: Product] = [:]
-    private var storefront: String?
+    /// The App Store country `offers` are for, and when they came.
+    @Published private(set) var country: String?
+    private var answered = ContinuousClock.now
     private var loading: Task<Void, Never>?
     private var listener: Task<Void, Never>?
     private var buying = false
@@ -40,17 +42,19 @@ final class TipStore: ObservableObject {
     /// Whether Settings has the Tip Jar's row.
     var offered: Bool {
         #if DEBUG
-        if mock != nil { return TipJar.offered(isOn: true, offers: offers) }
+        if let mock { return TipJar.offered(in: mock.country, offers: offers) }
         #endif
-        return TipJar.offered(isOn: TipJar.isOn, offers: offers)
+        return TipJar.offered(in: country, offers: offers)
     }
 
-    /// Whether StoreKit may be asked at all.
+    /// Whether StoreKit is asked at all: always in Release; in Debug only with `-SillTipsStore 1` (Xcode's own App Store, or
+    /// the sandbox), so that no harness photo or test hangs on it.
     private var real: Bool {
         #if DEBUG
-        if mock != nil { return false }
+        return mock == nil && UserDefaults.standard.bool(forKey: "SillTipsStore")
+        #else
+        return true
         #endif
-        return TipJar.isOn
     }
 
     /// From launch: tips that come through later (approved by a parent, renewed, or cut off by a quit) are finished, or the
@@ -79,8 +83,12 @@ final class TipStore: ObservableObject {
     private func load() async {
         // Off under Screen Time's restrictions: no row for what can't be bought.
         guard AppStore.canMakePayments else { offers = []; return }
-        let country = await Storefront.current?.id
-        if !offers.isEmpty, country == storefront { return }
+        // The country of the Apple Account that buys, read each time: Apple says not to keep it.
+        let here = await Storefront.current?.countryCode
+        guard TipJar.sells(in: here) else { country = here; offers = []; products = [:]; return }
+        let age = answered.duration(to: .now) / .seconds(1)
+        if TipJar.holds(offers, age: age, for: country, in: here) { return }
+        // None on sale, or no answer: no row, and nothing says so.
         let found = (try? await Product.products(for: TipJar.allIDs)) ?? []
         var kept: [String: Product] = [:]
         var list: [TipOffer] = []
@@ -91,7 +99,8 @@ final class TipStore: ObservableObject {
         }
         products = kept
         offers = list
-        storefront = country
+        country = here
+        answered = .now
     }
 
     /// A product as the pages show it; nil for one that is not what its id says (a consumable, or one month renewing).
@@ -145,6 +154,8 @@ final class TipStore: ObservableObject {
         guard let product = products[confirmed.offer.id], Self.offer(product) == confirmed.offer else { return .changed }
         buying = true
         defer { buying = false }
+        // The country may have changed since Settings opened.
+        guard TipJar.sells(in: await Storefront.current?.countryCode) else { offers = []; return .failed }
         do {
             switch try await purchase(product) {
             case .success(.verified(let transaction)):
@@ -158,6 +169,10 @@ final class TipStore: ObservableObject {
             }
         } catch StoreKitError.userCancelled {
             return .cancelled
+        } catch Product.PurchaseError.productUnavailable, StoreKitError.notAvailableInStorefront {
+            // Removed from sale since Settings opened: the row goes too.
+            offers = []
+            return .failed
         } catch {
             return .failed
         }
@@ -173,28 +188,31 @@ final class TipStore: ObservableObject {
 
 #if DEBUG
 /// `-SillTips <state>`: the Tip Jar with made-up products, for harness photos and the flow by hand, without Apple. `row`: the
-/// row alone; any other opens the page there. `-SillTipsMoney eur`: euros. `-SillTipsEnds <TipOutcome>`: what Yes comes to.
+/// row alone; any other opens the page there. `-SillTipsMoney cad`: Canadian prices. `-SillTipsCountry DEU`: that App Store
+/// country (USA). `-SillTipsEnds <TipOutcome>`: what Yes comes to.
 struct TipMock {
     enum State: String, CaseIterable {
         case row, once, monthly, exact, between, above, sureonce, suremonthly, replace, buying, thanks, thanksmonthly, active, ending,
              waiting, failed, changed, cancelled, test
     }
     let state: State
-    let euros: Bool
+    let canadian: Bool
+    let country: String
     let ends: TipOutcome
 
     static var fromArguments: TipMock? {
         let d = UserDefaults.standard
         guard let state = d.string(forKey: "SillTips").flatMap(State.init) else { return nil }
-        return TipMock(state: state, euros: d.string(forKey: "SillTipsMoney") == "eur",
+        return TipMock(state: state, canadian: d.string(forKey: "SillTipsMoney") == "cad",
+                       country: d.string(forKey: "SillTipsCountry") ?? "USA",
                        ends: d.string(forKey: "SillTipsEnds").flatMap(TipOutcome.init) ?? .tipped)
     }
 
     var offers: [TipOffer] {
         TipJar.Kind.allCases.flatMap { kind in
             kind.firstSet.compactMap { n in
-                TipOffer(id: TipJar.id(kind, n), price: euros ? Decimal(n) + Decimal(string: "0.99")! : Decimal(n),
-                         shown: euros ? "\(n),99 €" : "$\(n).00", currency: euros ? "EUR" : "USD")
+                TipOffer(id: TipJar.id(kind, n), price: canadian ? Decimal(n) + Decimal(string: "0.99")! : Decimal(n),
+                         shown: canadian ? "$\(n).99" : "$\(n).00", currency: canadian ? "CAD" : "USD")
             }
         }
     }
@@ -208,6 +226,11 @@ struct TipMock {
     var isTest: Bool { state == .test }
     var opensPage: Bool { state != .row }
     var kind: TipJar.Kind { [.monthly, .suremonthly, .replace, .thanksmonthly, .active, .ending].contains(state) ? .monthly : .once }
+    /// `-SillTipsTapped <y>`: the amount's button was 50 points tall, its top there on the screen (SurePlace).
+    var tapped: ClosedRange<Double>? {
+        let y = UserDefaults.standard.double(forKey: "SillTipsTapped")
+        return y > 0 ? y...(y + 50) : nil
+    }
     var typed: String { state == .exact ? "25" : state == .between ? "27" : state == .above ? "500" : "" }
 
     /// The page's step, reached the way a person does.

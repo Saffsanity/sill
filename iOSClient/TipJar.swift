@@ -1,33 +1,34 @@
 import Foundation
 
 /// The Tip Jar (Noah, 2026-12-27; docs/tip-jar-plan.md): one-time and monthly tips through the App Store, from Settings ›
-/// About and Help. This is everything about it that needs no StoreKit: the products' ids, which amounts are buttons, what
-/// a typed amount finds, the steps from an amount to Apple's sheet (`TipFlow`, whose "Are you sure?" nothing goes round),
-/// and every word a person reads.
+/// About and Help. This is everything about it that needs no StoreKit: the products' ids, where they are offered, which
+/// amounts are buttons, what a typed amount finds, the steps from an amount to Apple's sheet (`TipFlow`, whose "Are you
+/// sure?" nothing goes round), where that page puts its two buttons (`SurePlace`), and every word a person reads.
+///
+/// It has no switch in the code. It is turned on and off in App Store Connect, with no new version of Sill: the row shows
+/// while the App Store has tips to sell and is absent, with no message, while it has none (`offered`).
 ///
 /// A tip unlocks nothing: every feature is free for everyone, and no code outside TipJar, TipStore and TipJarPage may ask
 /// whether someone tipped (Tests/checks/tip-jar reads the sources for it).
 ///
 /// Pure (Foundation), so Tests/checks/tip-jar compiles it alone. StoreKit is in TipStore, the pages in TipJarPage.
 enum TipJar {
-    /// The switch. False: no row, no call to the App Store, no listener. A release whose products are sent to Apple with it
-    /// has it true, any other false (App Review 2.5.19 wants no dormant feature): docs/release-checklist.md, "Tip Jar".
-    /// While true, the row still shows only once the App Store returned a product (`offered`).
-    static let isOn = false
-
     enum Kind: String, CaseIterable, Equatable, Hashable {
         /// A consumable.
         case once
         /// An auto-renewable subscription of one month, all of them in one group at one level.
         case monthly
 
-        /// The whole US dollars there may be a product for.
-        var range: ClosedRange<Int> { self == .once ? 1...100 : 1...50 }
+        /// The smallest and the largest tip, in US dollars (Noah, 2026-12-27).
+        var range: ClosedRange<Int> { self == .once ? 1...250 : 1...100 }
+        /// The whole US dollars there may be a product for: every one up to 50, then every fifth. More than there are, so
+        /// that one can be added in App Store Connect with no new version of Sill.
+        func mayExist(_ dollars: Int) -> Bool { range.contains(dollars) && (dollars <= 50 || dollars % 5 == 0) }
         /// The amounts with a button of their own; any other is under Other Amount.
         var presets: [Int] { self == .once ? [3, 5, 10, 20, 50, 100] : [1, 3, 5, 10, 20, 50] }
-        /// The products made first (docs/tip-jar-plan.md); the rest of `range` can follow with no new version of Sill.
+        /// The products made first, 21 and 18 (docs/tip-jar-plan.md): every dollar up to 10, then wider steps.
         var firstSet: [Int] {
-            self == .once ? Array(1...20) + [25, 30, 40, 50, 75, 100] : Array(1...10) + [15, 20, 25, 30, 40, 50]
+            (Array(1...10) + [15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250]).filter(range.contains)
         }
     }
 
@@ -43,17 +44,46 @@ enum TipJar {
     /// What an id says, or nil for one that is not a tip's.
     static func parse(_ id: String) -> (kind: Kind, dollars: Int)? {
         guard let dot = id.lastIndex(of: "."), let dollars = Int(id[id.index(after: dot)...]) else { return nil }
-        return Kind.allCases.first { $0.range.contains(dollars) && self.id($0, dollars) == id }.map { ($0, dollars) }
+        return Kind.allCases.first { $0.mayExist(dollars) && self.id($0, dollars) == id }.map { ($0, dollars) }
     }
 
-    /// Every id the app asks the App Store for, in one call; it leaves out the ones that do not exist.
-    static let allIDs: [String] = Kind.allCases.flatMap { kind in kind.range.map { id(kind, $0) } }
+    /// Every id the app asks the App Store for, in one call; it leaves out the ones it does not sell.
+    static let allIDs: [String] = Kind.allCases.flatMap { kind in kind.range.filter(kind.mayExist).map { id(kind, $0) } }
+
+    // MARK: - Where
+
+    /// The App Store countries with no tips, for now (Noah, 2026-12-27: "I wouldn't sell tips in the EU by day one"): the 27
+    /// of the European Union, by the three letters StoreKit names a country with (`Storefront.countryCode`, ISO 3166-1
+    /// alpha-3). The one list: next/tip-jar's create-products.py and the check read it from here. The products are not on
+    /// sale there either (App Store Connect); this holds even if one were.
+    static let noTipsIn: Set<String> = [
+        "AUT", "BEL", "BGR", "HRV", "CYP", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "IRL",
+        "ITA", "LVA", "LTU", "LUX", "MLT", "NLD", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE",
+    ]
+
+    /// Whether tips are shown and sold in an App Store country: the Apple Account's own, wherever the person is. Not where
+    /// the App Store does not say which it is.
+    static func sells(in country: String?) -> Bool {
+        guard let country, country.count == 3 else { return false }
+        return !noTipsIn.contains(country.uppercased())
+    }
 
     // MARK: - What shows
 
-    /// Whether Settings has the Tip Jar's row: the switch is on and the App Store returned a tip. It returns none while the
-    /// products are not set up, while the Paid Apps Agreement is not active, in a country they are not sold in, and offline.
-    static func offered(isOn: Bool, offers: [TipOffer]) -> Bool { isOn && !offers.isEmpty }
+    /// Whether Settings has the Tip Jar's row: the App Store returned a tip, in a country with tips. It returns none before
+    /// Apple approved the products, while they are removed from sale, while the Paid Apps Agreement is not active, in a
+    /// country they are not sold in, and offline. (TestFlight's own App Store returns them on sale or not.)
+    static func offered(in country: String?, offers: [TipOffer]) -> Bool { sells(in: country) && !offers.isEmpty }
+
+    /// How long the App Store's answer is good for: Settings opened later asks again, so tips removed from sale go away in
+    /// an app that was left running.
+    static let answerLasts: TimeInterval = 60 * 60
+
+    /// Whether the answer from `age` ago still holds: it had tips, it is no older than `answerLasts`, and the App Store's
+    /// country is still the one it was for.
+    static func holds(_ offers: [TipOffer], age: TimeInterval, for then: String?, in now: String?) -> Bool {
+        !offers.isEmpty && (0..<answerLasts).contains(age) && then == now && now != nil
+    }
 
     /// The kinds there is something of, in order: with one, no One Time | Monthly control.
     static func kinds(_ offers: [TipOffer]) -> [Kind] { Kind.allCases.filter { kind in offers.contains { $0.kind == kind } } }
@@ -243,6 +273,32 @@ struct TipFlow: Equatable {
     }
 }
 
+/// Where "Are You Sure?" puts Go Back (Noah, 2026-12-27: where the last button was, so that a second tap can't be a yes).
+/// Yes is at the bottom of the page, and never under the finger that chose the amount. Numbers are the screen's own points,
+/// from the top.
+enum SurePlace: Equatable {
+    /// Right where the amount's button was, `gap` under the words.
+    case there(gap: Double)
+    /// Over Yes: the words reach to where the button was, or nothing was tapped (a hardware keyboard's Return).
+    case overYes
+    /// At the bottom, `gap` under Yes: the button was where Yes would be, so Yes stands clear over that place.
+    case underYes(gap: Double)
+
+    /// The least room between the words and a button under them, and between the two buttons.
+    static let room = 8.0
+
+    /// `underYes`'s gap, or nil.
+    var underYes: Double? { if case .underYes(let gap) = self { return gap } else { return nil } }
+
+    /// `tapped`: the amount's button. `wordsEnd`: where this page's words end. `bottom`: the page's lowest button.
+    static func place(tapped: ClosedRange<Double>?, wordsEnd: Double, bottom: ClosedRange<Double>) -> SurePlace {
+        guard let tapped else { return .overYes }
+        if tapped.overlaps(bottom) { return .underYes(gap: max(10, bottom.lowerBound - tapped.lowerBound + room)) }
+        guard tapped.lowerBound >= wordsEnd + room, tapped.upperBound <= bottom.lowerBound - room else { return .overYes }
+        return .there(gap: tapped.lowerBound - wordsEnd)
+    }
+}
+
 // MARK: - The words
 
 extension TipJar {
@@ -262,6 +318,8 @@ extension TipJar {
         static func amountLabel(_ offer: TipOffer) -> String {
             offer.kind == .once ? "Tip \(offer.shown), one time" : "Tip \(offer.shown) every month"
         }
+        /// For a page that is open while the tips are taken off sale.
+        static let noneNow = "Tips aren’t available right now."
         static let cancelled = "No problem! You didn’t tip, and you weren’t charged."
 
         static let other = "Other Amount"
@@ -277,11 +335,11 @@ extension TipJar {
         static func tipButton(_ offer: TipOffer) -> String { "Tip \(offer.shown)" }
 
         static let sureTitle = "Are You Sure?"
-        /// Under the amount in large type.
-        static func sureLength(_ kind: Kind) -> String { kind == .once ? "one time" : "every month" }
+        /// Under the amount in large type. A subscription's page has to say its name (Apple's agreement, Schedule 2, 3.8).
+        static func sureLength(_ kind: Kind) -> String { kind == .once ? "one time" : "Monthly Tip, every month" }
         static func sure(_ offer: TipOffer) -> String {
             offer.kind == .once
-                ? "Just making sure! You’re about to tip \(offer.shown), one time. It doesn’t unlock anything, everything in Sill is already free."
+                ? "Tip \(offer.shown) once? Nothing gets unlocked. Sill is free either way."
                 : "Just making sure! You’re about to tip \(offer.shown) every month. You’ll pay \(offer.shown) today, then \(offer.shown) each month until you cancel."
         }
         /// Where to cancel, on a monthly tip's "Are You Sure?".

@@ -439,7 +439,7 @@ struct HostSettingsPanel: View {
             #if DEBUG
             Moves.step("rows made")
             #endif
-            tipStore.settingsOpened()       // the App Store's prices for the Tip Jar; nothing while it is off
+            tipStore.settingsOpened()       // the App Store's tips, if it has any here: the Tip Jar's row
             // Opened at a row: its menu's page at once, with no motion of its own under the pane's.
             if let startRow, page == nil, let its = SettingsMenus.page(of: startRow) {
                 var still = Transaction()

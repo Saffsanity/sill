@@ -9,17 +9,38 @@ COPY = os.path.join(OUT, "copy")
 J, S, P = "iOSClient/TipJar.swift", "iOSClient/TipStore.swift", "iOSClient/TipJarPage.swift"
 H, M, K = "iOSClient/HostSettingsPanel.swift", "iOSClient/ThanksPage.swift", "iOSClient/TipJar.storekit"
 X = "iOSClient/Sill.xcodeproj/project.pbxproj"
-OTHERS = ["site/terms.html", "site/privacy.html", "docs/app-store-metadata.md", X, K]
+A, R = "docs/app-store-metadata.md", "docs/release-checklist.md"
+OTHERS = [A, R, X, K]
 MUTANTS = [
     # The products and the row.
-    ("A1 the switch on with the texts as they are", J, "static let isOn = false", "static let isOn = true"),
-    ("A2 the row with nothing to sell", J, "isOn && !offers.isEmpty }", "isOn }"),
-    ("A3 the row with the switch off", J, "isOn && !offers.isEmpty }", "!offers.isEmpty }"),
+    ("A1 a switch in the code again", S, "return TipJar.offered(in: country, offers: offers)", "return TipJar.isOn && TipJar.offered(in: country, offers: offers)"),
+    ("A2 the row with nothing to sell", J, "{ sells(in: country) && !offers.isEmpty }", "{ sells(in: country) }"),
+    ("A3 the row in the EU", J, "{ sells(in: country) && !offers.isEmpty }", "{ !offers.isEmpty }"),
     ("A4 a button's amount changed", J, "[3, 5, 10, 20, 50, 100] :", "[3, 5, 10, 25, 50, 100] :"),
     ("A5 a monthly button dropped", J, ": [1, 3, 5, 10, 20, 50] }", ": [3, 5, 10, 20, 50] }"),
     ("A6 ids without zeros", J, "max(0, 3 - digits.count)", "0"),
     ("A7 any id is a tip's", J, "&& self.id($0, dollars) == id }", "}"),
     ("A8 a free product", J, "price > 0, !shown.isEmpty", "price >= 0, !shown.isEmpty"),
+    ("A9 the largest one-time tip 100 again", J, "1...250", "1...100"),
+    ("A10 the largest monthly tip 50 again", J, ": 1...100 }", ": 1...50 }"),
+    ("A11 one id for every dollar", J, "(dollars <= 50 || dollars % 5 == 0)", "dollars > 0"),
+    ("A12 one product fewer in the first set", J, "75, 100, 150, 200, 250]", "75, 100, 200, 250]"),
+    # Where.
+    ("N1 one country of the EU forgotten", J, '"HRV", ', ""),
+    ("N2 a country outside it added", J, '"SWE",', '"SWE", "NOR",'),
+    ("N3 Spain by another code", J, '"ESP"', '"SPA"'),
+    ("N4 tips where the country is unknown", J, "guard let country, country.count == 3 else { return false }", "guard let country, country.count == 3 else { return true }"),
+    ("N5 two letters taken for a country", J, "guard let country, country.count == 3 else", "guard let country, !country.isEmpty else"),
+    ("N6 the App Store asked before the country is read", S, "        guard TipJar.sells(in: here) else { country = here; offers = []; products = [:]; return }\n", ""),
+    ("N7 no look at the country before the purchase", S, "        guard TipJar.sells(in: await Storefront.current?.countryCode) else { offers = []; return .failed }\n", ""),
+    ("N8 an answer that never ends", J, "(0..<answerLasts).contains(age)", "age >= 0"),
+    ("N9 an answer kept for another country", J, "&& then == now && now != nil", "&& now != nil"),
+    ("N10 an empty answer kept", J, "!offers.isEmpty && (0..<answerLasts)", "(0..<answerLasts)"),
+    ("N11 tips left up once they are off sale", S, "            offers = []\n            return .failed\n        } catch {", "            return .failed\n        } catch {"),
+    ("N12 an open page with nothing to say", P, "if !store.offered { Section { Text(TipJar.Copy.noneNow).foregroundStyle(Palette.text) } } else { tips }", "tips"),
+    ("N13 Debug asks Apple by itself", S, 'mock == nil && UserDefaults.standard.bool(forKey: "SillTipsStore")', "mock == nil"),
+    ("N14 a country missing on the checklist", R, "Italy, Latvia, ", "Italy, "),
+    ("N15 the EU unsaid to App Review", A, "Tips are not offered in the 27 EU countries: please", "Please"),
     # What is offered.
     ("B1 the monthly tip someone has offered again", J, "$0.id != active?.id && kind.presets", "kind.presets"),
     ("B2 the same under Other Amount", J, "$0.kind == kind && $0.id != active?.id })", "$0.kind == kind })"),
@@ -50,15 +71,25 @@ MUTANTS = [
     ("D9 a cancel in silence", J, "case .cancelled: step = .amounts(cancelled: true)", "case .cancelled: step = .amounts(cancelled: false)"),
     ("D10 any tip's approval thanked", J, "offer.id == id else { return }", "!id.isEmpty else { return }"),
     ("D11 anyone can confirm a tip", J, "    fileprivate init(_ offer: TipOffer) { self.offer = offer }", "    init(_ offer: TipOffer) { self.offer = offer }"),
+    # Where Go Back is.
+    ("P1 Yes where the last button was", J, "if tapped.overlaps(bottom) { return .underYes(gap: max(10, bottom.lowerBound - tapped.lowerBound + room)) }", ""),
+    ("P2 Yes half under the finger", J, "max(10, bottom.lowerBound - tapped.lowerBound + room)", "10"),
+    ("P3 Go Back always over Yes", J, "return .there(gap: tapped.lowerBound - wordsEnd)", "return .overYes"),
+    ("P4 Go Back on the words", J, "tapped.lowerBound >= wordsEnd + room, ", ""),
+    ("P5 Go Back a little off", J, ".there(gap: tapped.lowerBound - wordsEnd)", ".there(gap: room)"),
+    ("P6 the page forgets where the button was", P, "        tapped = button.map(Self.span)\n", ""),
+    ("P7 the keyboard moves Yes", P, "        .ignoresSafeArea(.keyboard)\n", ""),
     # The words.
     ("E1 a monthly tip that does not say it renews", J, "then \\(offer.shown) each month until you cancel.", "then nothing."),
-    ("E2 the one-time page without its amount", J, "You’re about to tip \\(offer.shown), one time.", "You’re about to tip, one time."),
+    ("E2 the one-time page without its amount", J, "Tip \\(offer.shown) once?", "Tip once?"),
     ("E3 the yes without the amount", J, '"Yes, Tip \\(offer.shown)" :', '"Yes" :'),
     ("E4 the monthly yes as if once", J, '"Yes, Tip \\(offer.shown) a Month"', '"Yes, Tip \\(offer.shown)"'),
     ("E5 where to cancel, unsaid", J, "under your name › Subscriptions.", "somewhere."),
     ("E6 a cancel that does not say nothing was charged", J, "You didn’t tip, and you weren’t charged.", "You didn’t tip."),
     ("E7 another tip page named", J, 'static let refund = "Ask Apple for a Refund"', 'static let refund = "Tip on Ko-fi"'),
     ("E8 a price in the words", J, 'static let rowFootnote = "Totally optional.', 'static let rowFootnote = "From $1.00.'),
+    ("E9 the one-time page as it was", J, "Nothing gets unlocked. Sill is free either way.", "It doesn’t unlock anything."),
+    ("E10 the subscription without its name", J, '"Monthly Tip, every month"', '"every month"'),
     # A tip unlocks nothing.
     ("F1 another page asks whether someone tips", M, "    var body: some View {\n        NavigationStack {", "    var tipper: Bool { TipStore.shared.active != nil }\n    var body: some View {\n        NavigationStack {"),
     ("F2 Settings shows a row to tippers", H, "        h.tips = tipStore.offered\n", "        h.tips = tipStore.offered\n        h.appIcon = tipStore.active != nil\n"),
