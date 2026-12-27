@@ -35,6 +35,7 @@ struct LifeBefore: Equatable {
     enum Change: Equatable {
         case make
         case remove(Why)
+        case swap(Why)
     }
     enum Decision: Equatable {
         case idle
@@ -43,6 +44,7 @@ struct LifeBefore: Equatable {
         case make
         case handBack
         case remove(Why)
+        case swap(Why)
         case spaced(Change, until: Double)
     }
     private(set) var role: Role?
@@ -98,7 +100,7 @@ struct LifeBefore: Equatable {
         }
         if s.locked { return .keep(until: nil) }
         if !s.switchOn { return spaced(.remove(.switchedOff), now: now) }
-        if s.remakes { return spaced(.remove(.hdr), now: now) }
+        if s.remakes { return spaced(s.shown && s.available && !s.guardHolds ? .swap(.hdr) : .remove(.hdr), now: now) }
         if s.shares { return spaced(.remove(.shares), now: now) }
         if s.shown { return .keep(until: nil) }
         let end = max(lastShown ?? madeAt ?? now, unlockedAt ?? -Double.infinity) + graceSeconds
@@ -136,12 +138,16 @@ struct LifeBefore: Equatable {
         let left = nextAllowed - now
         return left > 0 && left <= Self.spacing ? left : 0
     }
+    /// Another took its place (2026-12-25): the old one's going, a change of its own.
+    mutating func swapped(at now: Double) { record(now) }
+
     private func spaced(_ c: Change, now: Double) -> Decision {
         let next = nextAllowed
         guard now >= next else { return .spaced(c, until: next) }
         switch c {
         case .make: return .make
         case .remove(let why): return .remove(why)
+        case .swap(let why): return .swap(why)
         }
     }
     private mutating func record(_ t: Double) {

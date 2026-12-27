@@ -17,10 +17,11 @@ import VideoToolbox
 /// - **One encoder serves every device** (Noah, 2026-12-22: "all get today's picture"): HDR runs only while every connected
 ///   device's hello said its screen shows it. One that has said nothing yet is waited for (`helloWait`), and is sent no
 ///   10-bit frame meanwhile (StreamServer).
-/// - **The display is HDR from its first settings or not at all.** Measured 2026-12-22 (macOS 27.3.1, M2 Pro): a display
-///   switched to HDR later goes on telling its apps there is no room over white, and an app at 8 times white draws plain
-///   white. So a change between off and on makes the Virtual Desktop anew
-///   (`VirtualDesktopLife.Why.hdr`). A window's display follows the same
+/// - **The display is HDR from its first settings or not at all.** Measured 2026-12-22 (macOS 27.3.1, M2 Pro): on a display
+///   switched to HDR later the window server says at once that HDR is on, but NSScreen goes on saying there is no room over
+///   white, as an app is told. That was asked in the process that had made the display alone, and nothing was captured: whether
+///   other apps are told so too is not known. So a change between off and on makes the Virtual Desktop anew, beside the one a
+///   device shows, which then goes (`VirtualDesktopLife.Why.hdr`, `swap`). A window's display follows the same
 ///   rule, made anew by the switch that starts its stream again.
 /// - **A Mac with no screen** (Noah, 2026-12-25: "Why can't a Mac with no screen attached get HDR on the display"): the display Sill makes for
 ///   it (HeadlessDesktopPolicy, #61) is an HDR one by the very rule of the Virtual Desktop (`displayHDR`), decided once, as it is made. It is the Mac's
@@ -104,6 +105,8 @@ enum HDRPolicy {
         var shown = Shown.none
         /// Sill's display (the Virtual Desktop's, or the one a window is put on) was made as an HDR one; nil while there is none.
         var displayHDR: Bool?
+        /// Another in its place was no use since the choice changed (VirtualDesktopLife.swapEnd): it stays the way it was made.
+        var staysAsMade = false
         var devices: [Takes] = []
 
         var wanted: Bool { choice.isOn && macCan && !refused }
@@ -124,7 +127,7 @@ enum HDRPolicy {
     static func stageHDR(_ s: Seen, home: Shown) -> Bool { home.isHDR && displayHDR(s) }
 
     /// Whether the Virtual Desktop there is has to be made anew.
-    static func remakes(_ s: Seen) -> Bool { s.displayHDR.map { $0 != displayHDR(s) } ?? false }
+    static func remakes(_ s: Seen) -> Bool { !s.staysAsMade && (s.displayHDR.map { $0 != displayHDR(s) } ?? false) }
 
     /// Sill's display for a Mac with no screen (`s`: it is that one), made before HDR could be on it: what the log says, once
     /// until it is made again or Color is chosen again. Nil while it is as it should be, and for an HDR one that is no longer
