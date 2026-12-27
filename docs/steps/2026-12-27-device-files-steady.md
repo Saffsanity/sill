@@ -13,3 +13,6 @@
 
 **Proven.** With main's check and the stand-in's queue 1.5 s late, the same crash; its report names the queue `mac` and
 the closure in `Mac.init`, called by Network's listener.
+
+**Verified:** `device-files` 180 of 180. With only the old listener's line put back, it crashes 3 times of 3. The six mutants this bears on are
+caught; with the window ignored the check now sees 4.9 MB unacknowledged where 128 KB are allowed.
