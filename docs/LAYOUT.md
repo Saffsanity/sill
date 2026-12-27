@@ -1579,6 +1579,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   host one picked again while it opens, one of one size, one running without a window), its
   launch there a plain pick, a 0.7.x device's launch there Open Apps on the Virtual Desktop as before, and both back
   where they were as the Virtual Desktop goes.
+  `Scripts/desktop-check/byname.py OUT` (TEST ONLY; the Virtual Desktop by name, 2026-12-27) runs it on two more, on start.py's
+  hosts.
   `Scripts/desktop-check/start.py OUT` (TEST ONLY; Start on the Virtual Desktop, 2026-12-22) runs it on five test hosts
   (under half a minute each): the Virtual Desktop first and nothing before it, again after the spacing, the screen chosen
   within the 30 s, another device's stream joined, locked and unlocked, its switch off, one that cannot be made.
