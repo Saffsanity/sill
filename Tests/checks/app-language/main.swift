@@ -39,7 +39,9 @@ func part(_ source: String, from start: String, to end: String) -> String {
     return String(source[a.lowerBound..<b.lowerBound])
 }
 let panel = text(0), panes = text(1)
-let row = part(panel, from: "@ViewBuilder private var languageRow: some View {", to: "    }")
+// The group's lines and the row itself, which Favorites and the search show too (SettingsMenus.Setting.language).
+let row = part(panel, from: "@ViewBuilder private var languageRow: some View {", to: "    }") + part(panel, from: "@ViewBuilder private var languageControl: some View {", to: "    }")
+check("the row in its group", row.contains("one(.language)") && panel.contains("case .language: return AnyView(languageControl)"))
 check("the device's row: only with a language to say, opening Sill's page in the Settings app", row.contains("if let language = AppLanguage.ofThisApp {")
       && row.contains("URL(string: UIApplication.openSettingsURLString)") && row.contains("AdaptiveRow(title: AppLanguage.title, since: nil)") && row.contains("Text(language)"))
 check("VoiceOver: its name, the language, where it goes", row.contains(".accessibilityLabel(AppLanguage.title)") && row.contains(".accessibilityValue(language)")

@@ -10,7 +10,7 @@ C, I, T, L, O = S + "StreamCoordinator.swift", S + "InputInjector.swift", S + "N
 SCAN = [
     # A new way out that says nothing
     ("a new guard in the coordinator says nothing", C, "            cursorShapes.used()\n", "            cursorShapes.used()\n            guard !switching else { return }\n"),
-    ("a new early return as a touch comes", C, "        if let on = frame.on { nativeTouch.asks(on, id) }\n", "        if let on = frame.on { nativeTouch.asks(on, id) }\n        if shuttingDown { return }\n"),
+    ("a new early return as a touch comes", C, "            nativeTouch.asks(on, id)\n        }\n", "            nativeTouch.asks(on, id)\n        }\n        if shuttingDown { return }\n"),
     ("a new continue among the held input", C, "        for item in held {\n", "        for item in held {\n            if switching { continue }\n"),
     ("a new guard in the injector", I, "        if !dryRun { countTyped(\"in.text\", string.count) }\n", "        guard !string.isEmpty else { return }\n        if !dryRun { countTyped(\"in.text\", string.count) }\n"),
     ("a new way out of Native Touch's rules", T, "        heardAt = now\n        var next", "        heardAt = now\n        if fingers.count > 5 { return [] }\n        var next"),

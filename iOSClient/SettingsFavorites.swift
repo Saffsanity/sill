@@ -39,7 +39,7 @@ extension SettingsMenus {
         // Connection and Security.
         case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, liveActivities, unlock
         // Look, About and Help.
-        case appIcon, cameraCorner, hingeDown, hideAa
+        case appIcon, cameraCorner, hingeDown, hideAa, language
         case tour, whatsNew, setUpAgain, thanks
 
         /// The group its row is in.
@@ -94,6 +94,7 @@ extension SettingsMenus {
             case .cameraCorner: return .cameraCorner
             case .hingeDown: return .hingeDown
             case .hideAa: return .hideAa
+            case .language: return .language
             case .tour, .whatsNew, .setUpAgain: return .tour
             case .thanks: return .thanks
             }
@@ -193,20 +194,20 @@ struct SettingsFavorites: Equatable {
 
     /// The words of Favorites, its menu and its rows as a person and VoiceOver meet them.
     enum Copy {
-        static let title = "Favorites", edit = "Edit", done = "Done"
-        static let editSpoken = "Edit favorites", doneSpoken = "Done editing favorites"
-        static let add = "Add a Favorite", adding = "Add Favorites"
-        static let addHint = "Opens a list of every setting to add from."
-        static let search = "Search settings", clear = "Clear text"
-        static let delete = "Delete", up = "Move Up", down = "Move Down"
-        static func deleteSpoken(_ title: String) -> String { "Delete \(title)" }
-        static func moveSpoken(_ title: String) -> String { "Move \(title)" }
-        static let pickHint = "Adds it to Favorites.", pickedHint = "Takes it out of Favorites."
-        static func none(_ typed: String) -> String { "No settings match “\(typed.trimmingCharacters(in: .whitespaces))”." }
+        static let title = String(localized: "Favorites"), edit = String(localized: "Edit (a button)", defaultValue: "Edit", comment: "Settings' button that edits the favorites; \"Edit\" alone is the Mac's menu"), done = String(localized: "Done")
+        static let editSpoken = String(localized: "Edit favorites"), doneSpoken = String(localized: "Done editing favorites")
+        static let add = String(localized: "Add a Favorite"), adding = String(localized: "Add Favorites")
+        static let addHint = String(localized: "Opens a list of every setting to add from.")
+        static let search = String(localized: "Search settings"), clear = String(localized: "Clear text")
+        static let delete = String(localized: "Delete"), up = String(localized: "Move Up"), down = String(localized: "Move Down")
+        static func deleteSpoken(_ title: String) -> String { String(localized: "Delete \(title)") }
+        static func moveSpoken(_ title: String) -> String { String(localized: "Move \(title)") }
+        static let pickHint = String(localized: "Adds it to Favorites."), pickedHint = String(localized: "Takes it out of Favorites.")
+        static func none(_ typed: String) -> String { let typed = typed.trimmingCharacters(in: .whitespaces); return String(localized: "No settings match “\(typed)”.") }
         /// For a setting of the first screen's own, looked for in the menu favorites are added from.
-        static func always(_ title: String) -> String { "\(title) is always on the first page." }
+        static func always(_ title: String) -> String { String(localized: "\(title) is always on the first page.") }
         /// Said as one is moved by its handle: "Mute, 2 of 5".
-        static func place(_ title: String, _ at: Int, of count: Int) -> String { "\(title), \(at) of \(count)" }
+        static func place(_ title: String, _ at: Int, of count: Int) -> String { String(localized: "\(title), \(at) of \(count)") }
     }
 
     // MARK: - The menu favorites are added from

@@ -28,7 +28,7 @@ enum CameraCorner {
         /// Its name in the Settings panel's menu, the name a swipe shows, and VoiceOver's value.
         var name: String {
             switch self {
-            case .none: return String(localized: "None")
+            case .none: return String(localized: "None (Around the Camera)", defaultValue: "None", comment: "A choice of Around the Camera: nothing is drawn")
             case .ripples: return String(localized: "Ripples")
             case .dots: return String(localized: "Dots")
             case .sunRays: return String(localized: "Sun Rays")

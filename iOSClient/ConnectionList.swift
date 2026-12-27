@@ -21,7 +21,7 @@ enum ConnectionList {
     /// the person typed as typed. The names themselves stay English: they are stored and compared.
     static func displayName(_ group: String) -> String {
         switch group {
-        case "Home": String(localized: "Home")
+        case "Home": String(localized: "Home", comment: "A group of saved Macs: those at home")
         case "Work": String(localized: "Work")
         case "Personal": String(localized: "Personal")
         case otherTitle: String(localized: "Other")

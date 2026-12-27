@@ -7,6 +7,10 @@ OUT = os.path.join(ROOT, ".build", "checks", "thumbnail-hold")
 os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/ThumbnailHold.swift")
 orig = open(SRC).read()
+# The title's three lines, as ThumbnailHold writes them.
+LINES = """static let titleLines = [String(localized: "Hold to Show", comment: "“Hold to Show Window Controls” on three lines: the first"),
+                             String(localized: "Window (Hold to Show Window Controls)", defaultValue: "Window", comment: "“Hold to Show Window Controls” on three lines: the second"),
+                             String(localized: "Controls", comment: "“Hold to Show Window Controls” on three lines: the third")]"""
 MUTANTS = [
     # The constants.
     ("T1 1 s unless changed", "static let standard = 0.5", "static let standard = 1.0"),
@@ -47,11 +51,11 @@ MUTANTS = [
     ("W8 the footnote without the drag", ", and before it can be dragged to another place.", "."),
     ("W9 the console's line without its prefix", "\"thumbnails: hold \\(valueText(value))\"", "\"hold \\(valueText(value))\""),
     # The title's lines beside the stepper (the review, 2026-10-29).
-    ("W10 the title's lines two (the row stacks sooner)", "static let titleLines = [String(localized: \"Hold to Show\"), String(localized: \"Window\"), String(localized: \"Controls\")]",
+    ("W10 the title's lines two (the row stacks sooner)", LINES,
      "static let titleLines = [String(localized: \"Hold to Show\"), \"Window Controls\"]"),
-    ("W11 a wider split of three (Show Window on one line)", "static let titleLines = [String(localized: \"Hold to Show\"), String(localized: \"Window\"), String(localized: \"Controls\")]",
+    ("W11 a wider split of three (Show Window on one line)", LINES,
      "static let titleLines = [\"Hold to\", \"Show Window\", String(localized: \"Controls\")]"),
-    ("W12 a word broken (Win-dow)", "static let titleLines = [String(localized: \"Hold to Show\"), String(localized: \"Window\"), String(localized: \"Controls\")]",
+    ("W12 a word broken (Win-dow)", LINES,
      "static let titleLines = [\"Hold to Show Win\", \"dow\", String(localized: \"Controls\")]"),
 ]
 caught = 0

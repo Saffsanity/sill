@@ -77,7 +77,7 @@ MUTANTS = [
     ("none found: Bluetooth only", "Pair one in Settings › Bluetooth, or plug one in.", "Connect one in Settings › Bluetooth."),
     # What this device sees, whatever the Mac says (Noah's Xbox controller, 2026-12-22).
     ("the Mac's reason lost where none is found", "waiting].compactMap { $0 }\n        return said", "found ? waiting : nil].compactMap { $0 }\n        return said"),
-    ("none found is not said", 'let said = [found ? nil : "No controller found.', 'let said = [found || waiting != nil ? nil : "No controller found.'),
+    ("none found is not said", 'let said = [found ? nil : String(localized: "No controller found.', 'let said = [found || waiting != nil ? nil : String(localized: "No controller found.'),
     ("nothing under the switch while all is well", 'return said.isEmpty ? what : said', 'return said'),
     ("only extended gamepads read", "-> Bool { extended || (a && (stick || dpad)) }", "-> Bool { extended }"),
     ("anything read", "-> Bool { extended || (a && (stick || dpad)) }", "-> Bool { extended || a || stick || dpad }"),
@@ -95,7 +95,7 @@ MUTANTS = [
     ("the touch controller just turned on not listed", "        if touch, seen.touch == nil {\n", "        if false {\n"),
     ("it joins a Mac that takes none", "detail: joins && touchSlot(", "detail: touchSlot("),
     ("it joins as a fifth", "detail: joins && touchSlot(beside: Set(seen.names.keys), combined: combined) != nil ?", "detail: joins ?"),
-    ("a player 9", 'guard let n = playerIndex(player) else { return "Not in use" }', 'guard let p = player, p > 0 else { return "Not in use" }; let n = p - 1'),
+    ("a player 9", 'guard let n = playerIndex(player) else { return String(localized: "Not in use") }', 'guard let p = player, p > 0 else { return String(localized: "Not in use") }; let n = p - 1'),
     ("combined on unless turned off: another key", 'static let combineSwitchKey = "Sill.combineControllers"', 'static let combineSwitchKey = "Sill.combine"'),
     ("combined from the start", "private(set) var on = false\n        /// What each", "private(set) var on = true\n        /// What each"),
     ("the last controller's buttons alone", "all.held.formUnion(s.held)", "all.held = s.held"),
@@ -147,12 +147,12 @@ MUTANTS = [
     ("the readout's y unsigned", '.replacingOccurrences(of: "-", with: "−")', '.replacingOccurrences(of: "-", with: "")'),
     ("the readout says nothing when at rest", '[held.isEmpty ? String(localized: "Nothing pressed") : held.joined(separator: " "),', '[held.joined(separator: " "),'),
     ("the readout's time when there is none", "if let ms, ms.isFinite, ms >= 0 {", "if let ms {"),
-    ("a controller one player off", 'return "Player \\(n + 1)" +', 'return "Player \\(n)" +'),
-    ("combined not said", '(together ? ", combined" : "")', '""'),
+    ("a controller one player off", ': String(localized: "Player \\(n + 1)")', ': String(localized: "Player \\(n)")'),
+    ("combined not said", 'together ? String(localized: "Player \\(n + 1), combined") : ', ''),
 ]
 T = "iOSClient/TouchPadLayout.swift"
 MUTANTS = [(F, *m) for m in MUTANTS] + [(F, "the footnote says touches still reach the Mac",
-    "held sideways or in Full Screen it takes none. ", "in Full Screen too. ")] + [(T, *m) for m in [
+    "held sideways or in Full Screen it takes none.", "in Full Screen too.")] + [(T, *m) for m in [
     ("no stick dead zone", "guard len > stickDead else { return (0, 0) }", "guard len > 0 else { return (0, 0) }"),
     ("a stick's y down", "PadState.axis(Double(-offset.dy / radius * scale))", "PadState.axis(Double(offset.dy / radius * scale))"),
     ("a stick never full", "let scale = min(1, (len - stickDead) / (1 - stickDead)) / len", "let scale = min(0.9, (len - stickDead) / (1 - stickDead)) / len"),
@@ -347,7 +347,7 @@ MUTANTS += [(F, *m) for m in [
 MUTANTS += [(F, *m) for m in [
     ("the trackpad off unless turned on", "static let touchTrackpadDefaultOn = true", "static let touchTrackpadDefaultOn = false"),
     ("the trackpad's key another's", 'static let touchTrackpadKey = "Sill.touchControllerTrackpad"', 'static let touchTrackpadKey = "Sill.touchController"'),
-    ("the footnote without the trackpad", "            + (trackpad ? ", "            + (!trackpad ? "),
+    ("the footnote without the trackpad", "                    trackpad ? ", "                    !trackpad ? "),
 ]] + [("iOSClient/TouchPadLayout.swift", *m) for m in [
     ("View and Menu left where they were", "return trackpad && style == .upright ? cleared(cs) : cs", "return cs"),
     ("View and Menu moved with the trackpad off", "return trackpad && style", "return style"),
