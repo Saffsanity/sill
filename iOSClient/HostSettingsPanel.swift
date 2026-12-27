@@ -147,6 +147,8 @@ struct HostSettingsPanel: View {
     /// This iPhone's Arrow Keys (#287; PhoneKeyRow.arrowKeysKey): off unless turned on, read by the key row
     /// (the four arrows after shift, in a row that scrolls), never sent; offered on an iPhone alone.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
+    /// Sound Key (SoundKey.switchKey): whether the key row has Sound, on unless turned off, never sent.
+    @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn
     /// This device's Function Keys (#297; PhoneKeyRow.functionKeysKey) and Standard Function Keys under it
     /// (FunctionKey.standardKey): both off unless turned on, read by the key row, never sent.
     @AppStorage(PhoneKeyRow.functionKeysKey) private var functionKeys = PhoneKeyRow.functionKeysDefault
@@ -1365,8 +1367,7 @@ struct HostSettingsPanel: View {
             Rows {
                 one(.sendAudio)
                 // Mute, right under Send Audio (Noah, 2026-10-27): this device's own (`soundMuted`,
-                // off by default, remembered, never sent), the only control of the Mac's sound on the
-                // device since the bars' Sound button went. For every Mac with sound, Send Audio on
+                // off by default, remembered, never sent), which the key row's Sound turns too (SoundKey). For every Mac with sound, Send Audio on
                 // or off, so a device can keep itself silent before any device turns the sound on,
                 // and the row never comes and goes with the switch above it; none for a Mac without
                 // sound, whose Send Audio row says to update it.
@@ -1460,6 +1461,7 @@ struct HostSettingsPanel: View {
         h.fastScreen = offersHighFrameRateAway
         h.largerPicture = offersLargerPicture
         h.hideThumbnails = PhoneKeyboardLift.offered(phoneArrangement: DuoLayout.phoneArrangement)
+        h.laptopKeyboardRowsUnder = laptopKeyboard
         h.arrowKeys = PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement)
         h.macKeyCommands = MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac)
         h.touchMode = TouchMode.offered(isiOSAppOnMac: Self.onAMac)
@@ -1632,6 +1634,9 @@ struct HostSettingsPanel: View {
         case .clipboardImages: return AnyView(clipboardImagesControl)
         case .paste: return AnyView(pasteControl)
         case .laptopKeyboard: return AnyView(laptopKeyboardControl)
+        case .creaseStrip: return AnyView(creaseStripControl)
+        case .swipeToType: return AnyView(SwipeToTypeRow(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac))
+        case .soundKey: return AnyView(soundKeyControl)
         case .arrowKeys: return AnyView(arrowKeysControl)
         case .functionKeys: return AnyView(functionKeysControl)
         case .standardFunctionKeys: return AnyView(standardFunctionKeysControl)
@@ -2267,6 +2272,20 @@ struct HostSettingsPanel: View {
         .rowFrame()
     }
 
+    @ViewBuilder private var creaseStripControl: some View {
+        Toggle(isOn: $creaseStrip) {
+            RowName(CreaseStrip.Copy.title).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+    }
+
+    @ViewBuilder private var soundKeyControl: some View {
+        Toggle(isOn: $soundKey) {
+            RowName(SoundKey.Copy.title).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+    }
+
     @ViewBuilder private var arrowKeysControl: some View {
         Toggle(isOn: $arrowKeys) {
             RowName(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
@@ -2626,6 +2645,9 @@ struct HostSettingsPanel: View {
         case .clipboardImages: return ClipboardPolicy.Copy.imagesTitle
         case .paste: return ClipboardPolicy.Copy.rowTitle(mac: mac)
         case .laptopKeyboard: return LaptopKeyboard.Copy.title
+        case .creaseStrip: return CreaseStrip.Copy.title
+        case .swipeToType: return SwipeToType.Copy.title
+        case .soundKey: return SoundKey.Copy.title
         case .arrowKeys: return PhoneKeyRow.Copy.title
         case .functionKeys: return FunctionKey.Copy.title
         case .standardFunctionKeys: return FunctionKey.Copy.standardTitle
@@ -2738,6 +2760,9 @@ struct HostSettingsPanel: View {
         case .pasteRightAway: return on(pasteRightAway)
         case .clipboardImages: return on(clipboardImages)
         case .laptopKeyboard: return on(laptopKeyboard)
+        case .creaseStrip: return on(creaseStrip)
+        case .swipeToType: return on(UserDefaults.standard.bool(forKey: SwipeToType.switchKey))
+        case .soundKey: return on(soundKey)
         case .arrowKeys: return on(arrowKeys)
         case .functionKeys: return on(functionKeys)
         case .standardFunctionKeys: return on(standardFunctionKeys)
@@ -2822,6 +2847,9 @@ struct HostSettingsPanel: View {
             let titles = [SettingsMenus.Setting.clipboard, .pasteRightAway, .clipboardImages, .paste].map { title($0, mac: mac) }
             return SettingsSearch.about(title(setting, mac: mac), in: clipboardFootnote, titles: titles)
         case .laptopKeyboard: return [LaptopKeyboard.Copy.footnote]
+        case .creaseStrip: return [CreaseStrip.Copy.footnote]
+        case .swipeToType: return [SwipeToType.Copy.footnote]
+        case .soundKey: return [SoundKey.Copy.footnote(device: device)]
         case .arrowKeys: return [PhoneKeyRow.Copy.footnote]
         case .functionKeys: return [functionKeysNote]
         case .appsKeyboard: return [AppsKeyboard.Copy.footnote]
@@ -3710,7 +3738,7 @@ struct HostSettingsPanel: View {
     /// Keys, this device's key row: on an iPhone Duo, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
     /// on, with what it does under it, and while it is on Swipe to Type under it (SwipeToType), off unless turned on; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
-    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
+    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on, and Sound Key (SoundKey), on unless turned off; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
     /// (ModifierLock.Copy); on every device, Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless turned
     /// on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
@@ -3745,6 +3773,11 @@ struct HostSettingsPanel: View {
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
         functionKeyRows
+        // Sound Key (SoundKey), on every device and for every Mac: one without sound has no key, whatever this says.
+        Rows {
+            one(.soundKey)
+        }
+        Footnote(text: SoundKey.Copy.footnote(device: device))
         // Keyboard When Apps Opens (AppsKeyboard), on every device.
         Rows {
             one(.appsKeyboard)
@@ -3997,7 +4030,7 @@ struct HostSettingsPanel: View {
     /// the same; either way, that this device is muted while it is; for a Mac without sound (nil), what
     /// to update (no Mute row then). Each starts with "Beta.".
     static func sendAudioFooter(_ send: Bool?, muted: Bool, mac: String, device: String) -> String {
-        let mute = sentenceGap + String(localized: "Mute silences it on this \(device) alone; \(mac) keeps sending and playing it.")
+        let mute = sentenceGap + String(localized: "Mute silences just this \(device). Everything else keeps playing.")
             + (muted ? sentenceGap + String(localized: "This \(device) is muted.") : "")
         switch send {
         case true?:

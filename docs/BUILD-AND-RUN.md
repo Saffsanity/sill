@@ -674,8 +674,11 @@ where the route line says how), away from home's and the link's settings cases
 `away|awaymixed|awayhome|linkbehind|linkmixed|linklow|linkstalled` (the header's
 away line, the footnote, the callout; `linkstalled` shows none) and
 `-SillLinkLine behind` (the mock reports the link behind: the stream's line),
-the Mac's sound's `-SillSound on|muted` (the mock Mac sends it, Send Audio on:
-Mute off or on; the mock plays nothing) and settings cases
+the Mac's sound's `-SillSound on|muted|off|failed` (the mock Mac sends it, Send Audio on:
+Mute off or on; the mock plays nothing; Send Audio off; or on with macOS's silence, the key row's Sound orange),
+`-SillSoundTapAt <s>[,<s>…]` (the key row's Sound tapped then), `-SillSoundMenuAt <s>` (its menu opened then, for a photo), `-SillSoundOffAt <s>` (the mock Mac turns Send
+Audio off then, as another device would: the line over the picture), `-Sill.soundKey 0` (Sound Key off for one run,
+in the normal app too) and settings cases
 `sound|soundoff|soundnote|nosound` (the Send Audio switch on, off, on with the
 Mac's note, or a Mac without sound: the switch off and disabled, "Update
 Sill…", no Mute; `default` is Send Audio off with Mute), the Virtual Desktop's
@@ -1217,8 +1220,8 @@ an iPad does (the compact halves) rather than as a phone, so an iPhone
 simulator photographs it (`phone` the other way round; the normal app too).
 `-Sill.arrowKeys 1` turns an iPhone's Arrow Keys on for one run and `-Sill.functionKeys 1`
 any device's Function Keys (in the normal app too; #287, #297, PhoneKeyRow): the phone's key
-row upright adds ← ↓ ↑ →, then F1 to F12, after shift and moves sideways by whole pages of
-caps, the four arrows always on one; the halves' row gets F1 to F12 and Keyboard as a second page (with Mic or Camera in it, after Spotlight). `-SillKeyScroll toggles|arrows|functions|end|<page, from 1>`
+row upright adds ← ↓ ↑ →, then F1 to F12, after shift (and Mic, Sound, Camera and Flip where they show) and moves sideways by whole pages of
+caps, the four arrows always on one; the halves' row gets F1 to F12 and Keyboard as a second page (with Mic, Sound or Camera in it, after Spotlight). `-SillKeyScroll toggles|arrows|functions|end|<page, from 1>`
 starts it on that page (`Scripts/harness-photos/key-row-pages-duo.cases` and the three `key-row-arrows-*.cases` have every page), `-Sill.standardFunctionKeys 1` makes the F keys the tap,
 `-SillSpecialKeys 0` is a Mac from before the icons (F keys alone), and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys

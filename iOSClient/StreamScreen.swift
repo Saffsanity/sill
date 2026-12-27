@@ -625,6 +625,14 @@ struct StreamScreen: View {
                         .position(x: panel.midX, y: panel.midY)
                         .transition(.opacity.lettingGo)
                 }
+                // Send Audio turned off for every device, not from here (SoundKey.tellsOff): said over the picture for a moment, below
+                // the link's line, the recording's light and the chips' corner; the Unlock button has this place at a locked Mac.
+                if client.soundOffNotice, linkLineAllowed, !unlockOffered, let panel = tourTargets[.stream] {
+                    SoundOffLine(top: streamLine == nil ? 52 : streamLineLines > 2 ? 96 : 76)
+                        .frame(width: panel.width, height: panel.height)
+                        .position(x: panel.midX, y: panel.midY)
+                        .transition(.opacity.lettingGo)
+                }
                 // The Mac's encoder can't hold the rate in HDR (HDRNotice): what is wrong and three ways out, on the
                 // trackpad where one shows, so the picture stays clear, else in the picture's corner; not while something is
                 // open over the stream.
@@ -1316,6 +1324,25 @@ struct StreamScreen: View {
                 client.cameraLook = CameraLook(offering: on, capturing: on)
             }
         }
+        // `-SillSoundOffAt <s>`: the mock Mac turns Send Audio off then, as another device or the Mac's menu would (SoundKey.tellsOff:
+        // the line over the picture); `-SillSoundTapAt <s>[,<s>…]`: the key row's Sound tapped then.
+        let soundOffAt = defaults.double(forKey: "SillSoundOffAt")
+        if !live, soundOffAt > 0 {
+            after(soundOffAt) {
+                guard var state = client.settings.host else { return }
+                state.settings.sendAudio = false
+                client.receiveSettings(state)
+            }
+        }
+        for time in live ? [] : (defaults.string(forKey: "SillSoundTapAt") ?? "").split(separator: ",").compactMap({ Double($0) }) {
+            after(time) {
+                print("harness: Sound tapped at " + Self.points(CGFloat(time)) + " s")
+                ShareKeys(client, openSettingsAt: { openSettings(at: $0) }).tap(.sound)
+            }
+        }
+        // `-SillSoundMenuAt <s>`: the menu of the key row's Sound opened then, as press and hold opens it (SoundMenuHarness).
+        let soundMenuAt = defaults.double(forKey: "SillSoundMenuAt")
+        if !live, soundMenuAt > 0 { after(soundMenuAt) { SoundMenuHarness.open() } }
         // `-SillActiveAt '<s> <desktop|none|window ID>[; …]'`: what the mock streams changes at those seconds, as the Mac's
         // window list would say (Hide Aa When It Can’t Be Used, AaButton: the bar as the button goes and comes).
         for step in (defaults.string(forKey: "SillActiveAt") ?? "").split(separator: ";") {
@@ -3005,6 +3032,57 @@ struct LinkLineView: View {
         .frame(maxWidth: .infinity, alignment: .top)
         .allowsHitTesting(false)
         .animation(.easeOut(duration: 0.2), value: text)
+    }
+}
+
+#if DEBUG
+/// Opens the menu of the key row's Sound for a photo: the harness has no finger, and UIKit has no public way to open the menu of a
+/// long press. DEBUG alone. The key is the lowest control on the screen that has a menu.
+@MainActor private enum SoundMenuHarness {
+    static func open() {
+        func controls(_ view: UIView) -> [UIControl] {
+            ((view as? UIControl).map { [$0] } ?? []).filter { $0.contextMenuInteraction != nil } + view.subviews.flatMap(controls)
+        }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        let lowest = windows.flatMap(controls).max { $0.convert($0.bounds, to: nil).minY < $1.convert($1.bounds, to: nil).minY }
+        let selector = NSSelectorFromString("_presentMenuAtLocation:")
+        guard let key = lowest, let menu = key.contextMenuInteraction, menu.responds(to: selector) else {
+            print("harness: no key with a menu to open"); return
+        }
+        print("harness: the menu of the key at \(key.convert(key.bounds, to: nil)) opened")
+        typealias Present = @convention(c) (AnyObject, Selector, CGPoint) -> Void
+        unsafeBitCast(menu.method(for: selector), to: Present.self)(menu, selector, CGPoint(x: key.bounds.midX, y: key.bounds.midY))
+    }
+}
+#endif
+
+/// "Sound is off for every device" over the picture (SoundKey), its symbol before it, `top` from the picture's top and in its
+/// middle; on the Duo half folded like a book, on the leading page, as the link's line. It takes no touch.
+private struct SoundOffLine: View {
+    let top: CGFloat
+    @Environment(\.duoEnvironment) private var duoEnvironment
+
+    var body: some View {
+        GeometryReader { geo in
+            let page = DuoPosture.leadingPage(DuoPosture.read(geo, duoEnvironment).info(in: geo.size))
+            HStack(spacing: 10) {
+                Image(systemName: SoundKey.symbol(.off)).font(.system(size: 16, weight: .medium)).accessibilityHidden(true)
+                Text(SoundKey.Copy.offForAll).font(.subheadline.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(Palette.text)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Capsule(style: .continuous).fill(Palette.bar))
+            .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .statsKeepOff()     // Stats for Nerds never covers it (StatsOverlay)
+            .accessibilityElement(children: .combine)
+            .padding(.horizontal, 16)
+            .padding(.top, top)
+            .frame(width: page ?? geo.size.width)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+        .allowsHitTesting(false)
     }
 }
 
