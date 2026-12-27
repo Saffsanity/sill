@@ -5,16 +5,31 @@ import CoreGraphics
 /// Which one that is, what it looks like in its own points with Sill's screen on it (as photos of the app have it), and where
 /// it stands in a picture. Pure, checked by Tests/checks/setup; SetupArt draws it.
 enum SetupDevice: Hashable, CaseIterable {
-    /// An iPhone upright and on its side: with a Dynamic Island, with a notch, with a Home button.
-    case island, notch, home, islandSide, notchSide, homeSide
+    case iPhone(Phone, Hold), iPad(Pad, Hold)
     /// The iPhone Duo closed, upright, on its side with the hinge down, and on its other side; open flat, half open like a book, open
     /// upright, and as a laptop.
     case cover, coverSide, coverSideHingeUp, open, book, openUpright, laptop
-    case pad, padSide
 
-    /// The device a screen of `size` with `safe` kept by iOS is. `pose`: the Duo's (`.unknown`: no Duo). `padSideways`: which way
-    /// an iPad is held, which a window of its screen does not say.
-    static func of(size: CGSize, safe: SetupLayout.Safe, pose: DuoPosture.Pose, pad isPad: Bool, padSideways: Bool) -> SetupDevice {
+    /// An iPhone by what is at its top: a Dynamic Island, a notch (from the iPhone 13 on), the wide one before it, or a Home button below.
+    enum Phone: CaseIterable { case island, notch, wideNotch, home }
+    /// An iPad by its size and its front: the mini; the 11-inch ones and the 10th generation; the 11-inch Pro from 2024 on, whose screen is
+    /// rounder and whose front is narrower; the 13-inch ones, and that Pro; and those with a Home button.
+    enum Pad: CaseIterable { case mini, eleven, elevenPro, thirteen, thirteenPro, home }
+    /// How it is held: upright, or on its side with its top at the left or at the right.
+    enum Hold: CaseIterable { case upright, topLeft, topRight }
+
+    static let allCases: [SetupDevice] = Phone.allCases.flatMap { p in Hold.allCases.map { .iPhone(p, $0) } } + Pad.allCases.flatMap { p in Hold.allCases.map { .iPad(p, $0) } }
+        + [.cover, .coverSide, .coverSideHingeUp, .open, .book, .openUpright, .laptop]
+
+    /// What iOS says of the device itself, whatever window of it Sill has: the model ("iPad16,2"), its screen's own pixels, how it is held.
+    struct Hand: Equatable {
+        var model = ""
+        var pixels = CGSize.zero
+        var hold = Hold.upright
+    }
+
+    /// The device a screen of `size` with `safe` kept by iOS is. `pose`: the Duo's (`.unknown`: no Duo).
+    static func of(size: CGSize, safe: SetupLayout.Safe, pose: DuoPosture.Pose, pad isPad: Bool, hand: Hand) -> SetupDevice {
         switch pose {
         case .closedUpright: return .cover
         // The hinge is on the camera's far side: the column iOS keeps at the right, the camera is at the bottom right and the hinge on top.
@@ -25,20 +40,35 @@ enum SetupDevice: Hashable, CaseIterable {
         case .laptop: return .laptop
         case .unknown: break
         }
-        if isPad { return padSideways ? .padSide : .pad }
-        let sideways = size.width > size.height
+        if isPad { return .iPad(pad(hand), hand.hold) }
+        let sideways = size.width > size.height, hold: Hold = !sideways ? .upright : hand.hold == .topRight ? .topRight : .topLeft
         // What iOS keeps at the camera's edge: 59 to 68 points under a Dynamic Island, 44 to 50 at a notch, the status bar's 20 at the most without one.
         let kept = sideways ? max(safe.leading, safe.trailing) : safe.top
-        if kept >= islandFrom { return sideways ? .islandSide : .island }
-        if kept >= notchFrom { return sideways ? .notchSide : .notch }
-        return sideways ? .homeSide : .home
+        if kept >= islandFrom { return .iPhone(.island, hold) }
+        if kept >= notchFrom { return .iPhone((generation(hand.model, "iPhone") ?? 99) <= lastWideNotch ? .wideNotch : .notch, hold) }
+        return .iPhone(.home, hold)
     }
     static let islandFrom: CGFloat = 55, notchFrom: CGFloat = 40
+    /// The iPhone 12's identifiers begin with 13: the last with the wide notch.
+    static let lastWideNotch = 13
+    /// 13 of "iPhone13,2".
+    private static func generation(_ model: String, _ word: String) -> Int? {
+        model.hasPrefix(word) ? Int(model.dropFirst(word.count).prefix { $0.isNumber }) : nil
+    }
+
+    /// Which iPad has a screen of so many pixels, the nearest one's for a size not known here. The 12.9-inch Pro of 2017 has the pixels of
+    /// the ones without a Home button: its model says.
+    static func pad(_ hand: Hand) -> Pad {
+        if generation(hand.model, "iPad") == 7 { return .home }
+        let short = min(hand.pixels.width, hand.pixels.height), long = max(hand.pixels.width, hand.pixels.height)
+        guard short > 0 else { return .mini }
+        return pads.min { abs($0.short - short) + abs($0.long - long) < abs($1.short - short) + abs($1.long - long) }!.pad
+    }
+    static let pads: [(short: CGFloat, long: CGFloat, pad: Pad)] = [
+        (1488, 2266, .mini), (1512, 2316, .mini), (1536, 2048, .home), (1620, 2160, .home), (1668, 2224, .home), (1640, 2360, .eleven), (1668, 2388, .eleven),
+        (1668, 2420, .elevenPro), (2048, 2732, .thirteen), (2064, 2752, .thirteenPro)]
 
     // MARK: What it looks like
-
-    /// The hardware in or beside its screen.
-    enum Cut { case none, island, notch, home, lensAndPill, lens }
 
     /// A row of Sill's buttons: `y` and `height`, and each button's x and width.
     struct Row: Equatable { var y: CGFloat, height: CGFloat, cells: [Span] }
@@ -46,17 +76,12 @@ enum SetupDevice: Hashable, CaseIterable {
 
     /// Its screen in its own points, and what shows on it.
     struct Face: Equatable {
-        var screen: CGSize
-        /// The iPhone Duo's own body, whose corners are not alike; nil: an iPhone's or an iPad's, by the next two.
-        var duo: DuoBody? = nil
-        /// The screen's corner, and the frame round it.
-        var corner: CGFloat = 0
-        var border: CGFloat = 11
-        /// What a Home button adds at two ends: above and below, or at the sides.
-        var chin: CGFloat = 0
-        var sideChin: CGFloat = 0
-        var cut = Cut.none
-        /// The cut on its side.
+        var screen: CGSize { body.screen }
+        /// The device itself.
+        var body: DeviceBody
+        /// The pill iOS draws over the closed Duo's camera, held upright.
+        var pill: CGRect? = nil
+        /// Sill has one bar over the picture: the Duo closed and an iPhone, on its side.
         var sideways = false
         /// Where the Mac's picture goes, Sill's rows, the Desktop button among them, and the trackpad.
         var picture: CGRect
@@ -69,7 +94,7 @@ enum SetupDevice: Hashable, CaseIterable {
         var leaves = false
 
         static func == (a: Face, b: Face) -> Bool {
-            a.screen == b.screen && a.duo == b.duo && a.bent == b.bent && a.leaves == b.leaves && a.picture == b.picture && a.rows == b.rows && a.trackpad == b.trackpad && a.cut == b.cut && a.desktop == b.desktop
+            a.body == b.body && a.pill == b.pill && a.bent == b.bent && a.leaves == b.leaves && a.picture == b.picture && a.rows == b.rows && a.trackpad == b.trackpad && a.desktop == b.desktop
         }
 
         /// The fold's height on a bent one, how deep the lower half shows, and how much wider it is at the front.
@@ -92,13 +117,12 @@ enum SetupDevice: Hashable, CaseIterable {
             leaves ? Self.leaf(p.x, p.y) : bent && p.y > Self.fold ? Self.bend(p.x, p.y) : p
         }
 
-        /// The Duo's body as it is seen, from the back, each part cut at the fold of a half open one: a part of each half.
-        var body: [DuoBody.Part] {
-            guard let duo else { return [] }
-            return duo.parts.flatMap { part in halves(part.path).map { DuoBody.Part(kind: part.kind, path: $0) } }
+        /// Its body as it is seen, from the back, each part cut at the fold of a half open Duo: a part of each half.
+        var parts: [DeviceBody.Part] {
+            body.parts.flatMap { part in halves(part.path).map { DeviceBody.Part(kind: part.kind, path: $0) } }
         }
         /// Its screen as it is seen, a path for each half.
-        var glass: [CGPath] { duo.map { halves($0.glassPath) } ?? [] }
+        var glass: [CGPath] { halves(body.glassPath) }
         private func halves(_ path: CGPath) -> [CGPath] {
             guard bent || leaves else { return [path] }
             let far: CGFloat = 2000, sides = bent ? [CGRect(x: -far, y: -far, width: 2 * far, height: far + Self.fold), CGRect(x: -far, y: Self.fold, width: 2 * far, height: far)]
@@ -106,10 +130,9 @@ enum SetupDevice: Hashable, CaseIterable {
             return sides.map { path.intersection(CGPath(rect: $0, transform: nil)) }.filter { !$0.isEmpty }.map { $0.bent(seen) }
         }
 
-        /// All of it as it is seen, frame, spine and chins counted in, in the screen's own points.
+        /// All of it as it is seen, frame and spine counted in, in the screen's own points.
         var whole: CGRect {
-            guard let duo else { return CGRect(origin: .zero, size: screen).insetBy(dx: -border - sideChin, dy: -border - chin) }
-            let r = duo.whole
+            let r = body.whole
             guard bent || leaves else { return r }
             let corners = [r.minX, r.maxX].flatMap { x in [r.minY, r.maxY].map { seen(CGPoint(x: x, y: $0)) } }, xs = corners.map(\.x), ys = corners.map(\.y)
             return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
@@ -129,62 +152,73 @@ enum SetupDevice: Hashable, CaseIterable {
 
     var face: Face {
         switch self {
-        case .island: return Self.phone(CGSize(width: 402, height: 874), corner: 62, cut: .island, picture: CGRect(x: 8, y: 70, width: 386, height: 241),
-                                        up: 0, trackpad: CGRect(x: 14, y: 532, width: 374, height: 318))
-        case .notch: return Self.phone(CGSize(width: 390, height: 844), corner: 47, cut: .notch, picture: CGRect(x: 8, y: 52, width: 374, height: 234),
-                                       up: 24, trackpad: CGRect(x: 14, y: 506, width: 362, height: 314))
-        case .home:
-            var face = Self.phone(CGSize(width: 375, height: 667), corner: 4, cut: .home, picture: CGRect(x: 8, y: 26, width: 359, height: 224),
-                                  up: 70, trackpad: CGRect(x: 14, y: 462, width: 347, height: 191))
-            (face.border, face.chin) = (13, 62)
-            return face
-        case .islandSide, .notchSide:
-            return Face(screen: CGSize(width: 874, height: 402), corner: self == .islandSide ? 62 : 47, cut: self == .islandSide ? .island : .notch, sideways: true,
-                        picture: CGRect(x: 80, y: 94, width: 716, height: 300),
-                        rows: [Row(y: 12, height: 62, cells: Self.bar(76, 62, windows: [150, 250], 90, [390, 466, 542, 618, 694]))], desktop: (0, 6))
-        case .homeSide:
-            return Face(screen: CGSize(width: 667, height: 375), corner: 4, border: 13, sideChin: 62, cut: .home, sideways: true,
-                        picture: CGRect(x: 40, y: 92, width: 587, height: 275),
-                        rows: [Row(y: 12, height: 62, cells: Self.bar(20, 58, windows: [90, 180], 82, [330, 398, 466, 534, 602]))], desktop: (0, 6))
+        case .iPhone(let phone, let hold): return Self.phone(phone, .iPhone(phone).held(hold), upright: hold == .upright)
+        case .iPad(let pad, let hold): return Self.pad(.iPad(pad).held(hold), upright: hold == .upright)
         case .cover:
-            return Face(screen: CGSize(width: 466, height: 678), duo: .closed(hinge: .left), cut: .lensAndPill, picture: CGRect(x: 8, y: 8, width: 365, height: 228),
+            return Face(body: .closed(hinge: .left), pill: CGRect(x: 391, y: 21, width: 54, height: 143), picture: CGRect(x: 8, y: 8, width: 365, height: 228),
                         rows: [Row(y: 260, height: 50, cells: Self.even(5, 14, 456, 8)),
                                Row(y: 332, height: 50, cells: Self.spans([(14, 82), (106, 82), (198, 82), (290, 70), (371, 81)])),
                                Row(y: 399, height: 44, cells: Self.even(8, 14, 456, 8))],
                         desktop: (0, 3), trackpad: CGRect(x: 14, y: 454, width: 438, height: 208))
         case .coverSide:
-            return Face(screen: CGSize(width: 678, height: 466), duo: .closed(hinge: .bottom), cut: .lens, sideways: true, picture: CGRect(x: 1, y: 78, width: 676, height: 387),
+            return Face(body: .closed(hinge: .bottom), sideways: true, picture: CGRect(x: 1, y: 78, width: 676, height: 387),
                         rows: [Row(y: 10, height: 58, cells: Self.bar(98, 64, windows: [182], 92, [296, 372, 448, 524, 600]))], desktop: (0, 5))
         case .coverSideHingeUp:
             // The camera beside the picture, which stops at its column, as the controls do.
-            return Face(screen: CGSize(width: 678, height: 466), duo: .closed(hinge: .top), cut: .lens, sideways: true, picture: CGRect(x: 8, y: 78, width: 578, height: 380),
+            return Face(body: .closed(hinge: .top), sideways: true, picture: CGRect(x: 8, y: 78, width: 578, height: 380),
                         rows: [Row(y: 10, height: 58, cells: Self.bar(14, 64, windows: [98], 92, [212, 288, 364, 440, 516]))], desktop: (0, 5))
         case .open, .book:
-            return Face(screen: CGSize(width: 951, height: 669), duo: .open(sideways: true), picture: CGRect(x: 9, y: 94, width: 933, height: 566),
+            return Face(body: .open(sideways: true), picture: CGRect(x: 9, y: 94, width: 933, height: 566),
                         rows: [Row(y: 10, height: 66, cells: Self.bar(22, 66, windows: [109, 226, 343], 104, [551, 629, 707, 785, 863]))], desktop: (0, 7), leaves: self == .book)
         case .openUpright, .laptop:
-            return Face(screen: CGSize(width: 669, height: 951), duo: .open(sideways: false), picture: CGRect(x: 9, y: 9, width: 651, height: 437),
+            return Face(body: .open(sideways: false), picture: CGRect(x: 9, y: 9, width: 651, height: 437),
                         rows: [Row(y: 519, height: 57, cells: Self.bar(14, 63, windows: [98, 202, 306], 92, [410, 487, 564].map { $0 + 28 })),
                                Row(y: 597, height: 47, cells: Self.even(11, 14, 655, 9))],
                         desktop: (0, 5), trackpad: CGRect(x: 14, y: 655, width: 641, height: 273), bent: self == .laptop)
-        case .pad:
-            return Face(screen: CGSize(width: 744, height: 1133), corner: 30, border: 28, picture: CGRect(x: 9, y: 33, width: 726, height: 540),
-                        rows: [Row(y: 604, height: 57, cells: Self.bar(13, 64, windows: [97, 202, 307], 93, [439, 515, 591, 667])),
-                               Row(y: 682, height: 48, cells: Self.even(11, 13, 731, 9))],
-                        desktop: (0, 6), trackpad: CGRect(x: 13, y: 750, width: 718, height: 356))
-        case .padSide:
-            return Face(screen: CGSize(width: 1133, height: 744), corner: 30, border: 28, picture: CGRect(x: 9, y: 94, width: 1115, height: 641),
-                        rows: [Row(y: 10, height: 66, cells: Self.bar(16, 66, windows: [106, 220, 334, 448], 102, [735, 813, 891, 969, 1047]))], desktop: (0, 8))
         }
     }
 
-    /// An iPhone upright: Apps, Aa, Keyboard, Desktop and Settings, the windows and Menus, the keys; `up`, how much higher than
-    /// under a Dynamic Island.
-    private static func phone(_ size: CGSize, corner: CGFloat, cut: Cut, picture: CGRect, up: CGFloat, trackpad: CGRect) -> Face {
-        let k = size.width / 402, windows = [(14, 82), (104, 82), (194, 82), (320, 68)].map { Span(x: CGFloat($0.0) * k, width: CGFloat($0.1) * k) }
-        return Face(screen: size, corner: corner, cut: cut, picture: picture,
-                    rows: [Row(y: 335 - up, height: 50, cells: even(5, 14, size.width - 14, 8)), Row(y: 408 - up, height: 50, cells: windows),
-                           Row(y: 476 - up, height: 44, cells: even(6, 14, size.width - 14, 8))], desktop: (0, 3), trackpad: trackpad)
+    /// An iPhone. Upright: Apps, Aa, Keyboard, Desktop and Settings, the windows and Menus, the keys, each row where the screen's height
+    /// and what iOS keeps at its top have it. On its side: the bar beside what iOS keeps, the picture under it.
+    private static func phone(_ phone: Phone, _ body: DeviceBody, upright: Bool) -> Face {
+        let (w, h) = (body.screen.width, body.screen.height)
+        guard upright else {
+            // Beside the island's 62 points or the notch's 47; an iPhone with a Home button keeps none.
+            if phone == .home {
+                return Face(body: body, sideways: true, picture: CGRect(x: 40, y: 92, width: 587, height: 275),
+                            rows: [Row(y: 12, height: 62, cells: bar(20, 58, windows: [90, 180], 82, [330, 398, 466, 534, 602].map { $0 - 10 }))], desktop: (0, 6))
+            }
+            let kept: CGFloat = phone == .island ? 62 : 47, x = kept + 14
+            return Face(body: body, sideways: true, picture: CGRect(x: kept + 18, y: 94, width: w - 2 * kept - 34, height: h - 102),
+                        rows: [Row(y: 12, height: 62, cells: bar(x, 62, windows: [x + 84, x + 188], 92, (0..<5).map { w - x - 62 - 76 * CGFloat(4 - $0) }))], desktop: (0, 6))
+        }
+        let up: CGFloat, picture: CGRect, trackpad: CGRect
+        switch phone {
+        case .island: (up, picture, trackpad) = (0, CGRect(x: 8, y: 70, width: 386, height: 241), CGRect(x: 14, y: 532, width: 374, height: 318))
+        case .notch, .wideNotch: (up, picture, trackpad) = (24, CGRect(x: 8, y: 52, width: 374, height: 234), CGRect(x: 14, y: 506, width: 362, height: 314))
+        case .home: (up, picture, trackpad) = (70, CGRect(x: 8, y: 26, width: 359, height: 224), CGRect(x: 14, y: 462, width: 347, height: 191))
+        }
+        let k = w / 402, windows = [(14, 82), (104, 82), (194, 82), (320, 68)].map { Span(x: CGFloat($0.0) * k, width: CGFloat($0.1) * k) }
+        return Face(body: body, picture: picture,
+                    rows: [Row(y: 335 - up, height: 50, cells: even(5, 14, w - 14, 8)), Row(y: 408 - up, height: 50, cells: windows),
+                           Row(y: 476 - up, height: 44, cells: even(6, 14, w - 14, 8))], desktop: (0, 3), trackpad: trackpad)
+    }
+
+    /// An iPad, by the photos of the mini and the 11-inch Pro. Upright: the picture to the middle, one row of Apps, the windows and four
+    /// buttons, the keys, the trackpad. On its side: one bar under the status bar, with five. The buttons keep their size: a larger iPad
+    /// shows more windows.
+    private static func pad(_ body: DeviceBody, upright: Bool) -> Face {
+        let (w, h) = (body.screen.width, body.screen.height), first = upright ? w - 305 : w - 401, from: CGFloat = upright ? 97 : 108, step: CGFloat = upright ? 105 : 117
+        let windows = (0..<Int((first - from) / step)).map { from + step * CGFloat($0) }
+        guard upright else {
+            return Face(body: body, picture: CGRect(x: 9, y: 118, width: w - 18, height: h - 127),
+                        rows: [Row(y: 34, height: 66, cells: bar(22, 66, windows: windows, 104, (0..<5).map { first + 78 * CGFloat($0) }))], desktop: (0, windows.count + 4))
+        }
+        let foot = (h * 0.506).rounded()
+        return Face(body: body, picture: CGRect(x: 9, y: 33, width: w - 18, height: foot - 33),
+                    rows: [Row(y: foot + 31, height: 57, cells: bar(13, 64, windows: windows, 93, (0..<4).map { first + 76 * CGFloat($0) })),
+                           Row(y: foot + 109, height: 48, cells: even(11, 13, w - 13, 9))],
+                    desktop: (0, windows.count + 3), trackpad: CGRect(x: 13, y: foot + 177, width: w - 26, height: h - foot - 204))
     }
 
     // MARK: Where it stands
@@ -194,7 +228,7 @@ enum SetupDevice: Hashable, CaseIterable {
         let device: SetupDevice
         let scale: CGFloat
         let origin: CGPoint
-        /// All of it, frame and chins counted in.
+        /// All of it, its frame counted in.
         let bounds: CGRect
 
         /// As large as fits a box `width` by `height` round (x, y).
@@ -308,7 +342,7 @@ struct SetupCamera: Equatable {
     static func of(_ device: SetupDevice) -> SetupCamera? {
         switch device {
         case .cover, .coverSide, .coverSideHingeUp, .open, .book, .openUpright, .laptop: return duo
-        case .island, .notch, .home, .islandSide, .notchSide, .homeSide, .pad, .padSide: return nil
+        case .iPhone, .iPad: return nil
         }
     }
 }
