@@ -29,17 +29,30 @@ memory = screen[screen.find("final class SetupMemory"):screen.find("extension Du
 rule("defaults.persistentDomain(forName:)" in memory and "stored: own[SetupPolicy.key] as? Int, keys: Array(own.keys)" in memory
      and "SavedMacs.decode(own[SavedMacs.defaultsKey] as? String)" in memory, "from Sill's own stored settings, not iOS's nor the launch arguments'", "SetupMemory.init")
 rule("onMac: ProcessInfo.processInfo.isiOSAppOnMac" in memory, "and not on a Mac", "SetupMemory.init")
-rule(memory.count(".set(") == 2 and memory.count("forKey: SetupPolicy.key)") == 2, "it writes its own key alone: nothing of an existing person's changes", "SetupMemory")
+rule(memory.count(".set(") == 2 and memory.count("forKey: SetupPolicy.key)") == 2 and memory.count("close(") == 3, "it writes its own key alone: nothing of an existing person's changes", "SetupMemory")
 debug = memory[memory.find("#if DEBUG"):memory.find("#endif")]
 rule("argumentDomain" in debug and "writes = false" in debug and "SetupHarness.asked != nil && !harness" in debug and memory.count("argumentDomain") == 1,
      "no harness photo and no gate meets it unasked, in a Debug build alone", "SetupMemory.init's #if DEBUG")
 start = client[client.find("    func startBrowsing() {"):][:200]
 rule("guard !browsing, !SetupMemory.shared.holdsSearch else { return }" in start, "no search for a Mac while it holds it, so iOS does not ask", "StreamClient.startBrowsing")
 rule(".onChange(of: setup.holdsSearch) { _, holds in if !holds { client.startBrowsing() } }" in content, "the search starts as it lets go", "ContentView")
-rule(re.search(r"func end\(\) \{\n        guard shows else \{ return \}\n.*?\n        startSearch\(\)\n        shows = false\n", memory, re.S), "and however it ends", "SetupMemory.end")
+rule(re.search(r"private func close\(_ kept: Int\) \{\n        guard shows else \{ return \}\n.*?\n        startSearch\(\)\n        shows = false\n", memory, re.S), "and however it ends", "SetupMemory.close")
 rule("if client.connected {\n                StreamScreen(client: client)\n            } else if setup.shows {\n                SetupScreen(client: client, again: false)" in content,
      "it stands where the connect screen does", "ContentView")
-rule("            setup.end()\n            client.handleOpenURL($0)" in content, "a link or a file from outside ends it, then does what it always did", "ContentView's onOpenURL")
+rule("            setup.giveWay()\n            client.handleOpenURL($0)" in content, "a link or a file from outside goes before it, and does what it always did", "ContentView's onOpenURL")
+rule("func giveWay() { close(SetupPolicy.gaveWay(asked: asked)) }" in memory and "func end() { close(SetupPolicy.version) }" in memory and content.count("setup.end()") == 1
+     and "if !again, SetupPolicy.asked(at: page) { SetupMemory.shared.askedAll() }" in screen, "it is put off then, unless every question was asked", "SetupMemory.giveWay, SetupScreen.body")
+rule("holdsSearch = launch.shows && SetupPolicy.holdsSearch(stored: kept)" in memory, "one put off holds no search: iOS asked as it gave way", "SetupMemory.init")
+back = memory[memory.find("    private func cameBack() {"):memory.find("    /// The last page came")]
+rule("SetupPolicy.opens(stored: stored," in back and "busy: clients.allObjects.contains { $0.busyForSetup })" in back and back.count("shows = true") == 1 and memory.count("shows = true") == 1
+     and "UIApplication.didEnterBackgroundNotification" in memory and "UIApplication.didBecomeActiveNotification" in memory and "setup.watch(client)" in content,
+     "it comes back at an opening of Sill's own, with nothing going on in any window", "SetupMemory.cameBack")
+carry = text("StreamClient+Setup.swift")
+busy = carry[carry.find("    var busyForSetup: Bool {"):carry.find("    /// The Macs this device is paired with")]
+rule(all(w in busy for w in ["connected ||", "session != nil", "reconnect != nil", "reconnectAtReturn != nil", "remoteDial != nil", "pairingDial != nil", "pairing != .idle", "homeAsk != nil",
+                             "pendingLink != nil", "filesShared != nil"]), "a session, one being made or got back, a pairing, a link and a file each count as going on", "StreamClient+Setup.busyForSetup")
+rule("macs: SetupHarness.macs ?? client.macsForSetup, holdsSearch: SetupMemory.shared.holdsSearch || SetupHarness.mock" in screen and "$0.revoked != true && $0.newKey != true" in carry
+     and "guard finds == .asks else { finish(done: true); return }" in screen, "a Mac this device is paired with shows as found, one that has to be paired again does not", "SetupScreen.init, StreamClient+Setup.macsForSetup")
 asking = screen[screen.find("        case .search:"):screen.find("    private func finish(done: Bool)")]
 rule("SetupMemory.shared.startSearch()" in asking and "if asking, askShown { finish(done: true) }" in screen and "if asking, !askShown { finish(done: true) }" in asking,
      "iOS asks over the page that says why, and its answer ends the setup", "SetupScreen.follow")
@@ -64,7 +77,13 @@ for line, what in [("case .touch(let mode): defaults.set(mode.rawValue, forKey: 
     rule(line in store, f"{what} stored in its own place", "SetupScreen.store")
 rule("            client.updateTextFocusAsk() " in store[store.find("case .keyboard(let on):"):store.find("case .mute(let on):")] and panel.count(".onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }") == 1,
      "Keyboard for Text Fields set over a stream is told to the Mac at once, as Settings' own switch is", "SetupScreen.store")
-rule(store.count(".set(") == 4 and store.count("client.set") == 2 and "if SetupHarness.mock { return }" in store and screen.count("store(write)") == 1, "and nothing else, nor anything in the harness", "SetupScreen.store")
+again = store[store.find("case .desktop(let own) where again:"):store.find("        case .desktop(let own):\n")]
+rule("client.changeSettings(HostSettingsChange(virtualDesktop: own))\n" in again and "if own { client.setStartsOnVirtualDesktop(true) }" in again
+     and "if StreamClient.setupDesktop != nil { defaults.set(own, forKey: SetupPolicy.desktopKey) }" in again and store.count("changeSettings(") == 1,
+     "from Settings the desktop picked is this Mac's own switch, at once, and no other Mac's unless the first run left an answer", "SetupScreen.store")
+rule("(again ? macTakesDesktop && client.takesDesktopNow : SetupPolicy.desktopOffered)" in screen and "desktop: again ? client.settings.displayed?.virtualDesktop : defaults" in screen
+     and ".disabled(!paired || unavailable)" in panel and "let unavailable = vstate?.available == false && !vdesk" in panel, "asked where Settings' own switch can be turned, on what the Mac has now", "SetupScreen.pages, init")
+rule(store.count(".set(") == 5 and store.count("client.set") == 3 and "if SetupHarness.mock { return }" in store and screen.count("store(write)") == 1, "and nothing else, nor anything in the harness", "SetupScreen.store")
 later = screen[screen.find("    private func notNow()"):screen.find("    private func follow(")]
 rule("store(" not in later and "change(to" not in later and ".set(" not in later, "Not Now and Back store nothing", "SetupScreen.notNow, back")
 rule(screen.count("setAlternateIconName(") == 1 and "if case .icon(let icon)? = run.write { change(to: icon); return }" in screen and screen.count("change(to: ") == 1,

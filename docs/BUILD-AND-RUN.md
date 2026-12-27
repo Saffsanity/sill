@@ -877,7 +877,8 @@ it, the colours standing too); `-SillSetupLook light|dark`; `-SillSetupCamera 1`
 the camera's page on a device that has none (it draws the closed Duo); `-SillSetupPress '<s> go; <s>
 skip; <s> back'` a stand-in's presses, each so many seconds after the one
 before; `-SillAppIconFailed 1` the refusal's line on the icon's page;
-`-SillSettingsScroll setup` Settings at its row; `-SillSetupKept 1`, on the mock's stream,
+`-SillSettingsScroll setup` Settings at its row; `-SillSetupMac '<name>[|<name>…]'` Find your Mac
+with those Macs paired already, as a setup that was put off shows it; `-SillSetupKept 1`, on the mock's stream,
 the notice that the Mac kept its own desktops. The console's "setup: …" lines
 say the layout, the page and the picks, and what is or would be stored. Any
 other launch argument of Sill's keeps the setup away and unwritten, so no

@@ -29,6 +29,13 @@ anything else of Sill's runs (`SetupPolicy.launch`). Then `Sill.setup` is 0, owe
 1 at once, and nothing else of theirs is written. A setup left by quitting starts again at Welcome; what was confirmed by then stays.
 Deleting the app deletes its settings, so whoever installs it again is new. Never on a Mac that runs the iPad app.
 
+**A first opening by a Mac's pairing code** (or by a file shared into Sill) goes on untouched: the setup gives way, `Sill.setup` becomes -1,
+put off, and it shows at the next opening of Sill's own (`SetupPolicy.opens`): the next launch, or Sill coming back after a minute or more
+out of sight. Never over a session, a connection being made or got back, a pairing, or a link or file that waits, in any window
+(`StreamClient.busyForSetup`); an opening by another code puts it off again. Then it is over for good, as any other. Whoever was at its last
+page has had every question and is sent to that code by it: over, not put off. iOS was asked for the local network as the setup gave way, so
+one put off holds no search. Find your Mac then shows the Mac this device is paired with as found, in Sill for Mac's row.
+
 ## The pages
 
 | Page | Sets (Continue) | Starts on | Where |
@@ -42,10 +49,17 @@ Deleting the app deletes its settings, so whoever installs it again is new. Neve
 | Around the camera | Around the Camera, `SillCameraCorner` | what is drawn now (`CameraCorner.defaultStyle`) | where Settings offers it |
 | Find your Mac | nothing; Continue starts the search | | |
 
+Find your Mac with a Mac paired already (a setup put off): "Sill found your Mac", its name in the row, and Continue ends the setup.
+
 Not Now stores nothing and goes on. Back is the arrow, a swipe from the left edge, Esc and VoiceOver's escape gesture. A link or a
-file from outside ends the setup as Not Now does and is then handled as ever. From Settings: no Welcome, no Desktop, no Find your Mac, every
+file from outside ends the setup as Not Now does and is then handled as ever. From Settings: no Welcome, no Find your Mac, every
 page on what is so now, Done on the last, then back in Settings; the arrow on its first page goes back to Settings too. It stands over the
 stream there, which reports no home bar, so it is told of it (`bottomInset`): its buttons stand where the first run has them.
+
+**The Desktop page from Settings** is this Mac's own Virtual Desktop switch: it starts on what the Mac has now and is there where Settings' switch
+can be turned (`SetupPolicy.desktopNow`). Continue changes the Mac at once if the other card was picked, and nothing if not; with A Virtual
+Desktop newly picked this device's Start on the Virtual Desktop goes on too. The answer that waits for the next Mac changes with it only
+where the first run left one, so nobody's other Macs are asked anything new.
 
 ## The local network
 

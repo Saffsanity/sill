@@ -22,9 +22,12 @@ touch-end          -SillLayout device -SillSetup touch -SillSetupAt end
 welcome-start      -SillLayout device -SillSetup welcome -SillSetupAt 1.5
 touch-light        -SillLayout device -SillSetup touch -SillSetupLook light --appearance=light
 find-light         -SillLayout device -SillSetup find -SillSetupLook light --appearance=light
+found-one          -SillLayout device -SillSetup find -SillSetupMac 'MacBook Pro'
+found-three        -SillLayout device -SillSetup find -SillSetupMac 'MacBook Pro|Mac mini|iMac'
 again-first        -SillLayout device -SillSetup touch:trackpad -SillSetupAgain 1 --appearance=dark
 again-over-stream  -SillLayout device -SillSetup touch:trackpad -SillSetupOver 1 --log
 again-last         -SillLayout device -SillSetup icon -SillSetupAgain 1
+again-desktop      -SillLayout device -SillSetup desktop:own -SillSetupOver 1
 icon-refused       -SillLayout device -SillSetup icon:houseplant -SillAppIconFailed 1
 large-touch        -SillLayout device -SillSetup touch:native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
 largest-touch      -SillLayout device -SillSetup touch:native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
@@ -38,6 +41,7 @@ smallest-sound     -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup sound
 smallest-desktop   -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup desktop
 smallest-icon      -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup icon
 smallest-find      -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup find
+smallest-found     -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup find -SillSetupMac 'MacBook Pro'
 smallest-largest   -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSetup touch:native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 notch-welcome      -SillLayout 390x844 -SillSafeArea 47,0,34,0 -SillSetup welcome
 small-touch        -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillSetup touch:native

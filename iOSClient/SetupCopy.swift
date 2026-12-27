@@ -8,7 +8,7 @@ enum SetupCopy {
 
     // MARK: The pages
 
-    static func title(_ page: SetupPage, device: String) -> String {
+    static func title(_ page: SetupPage, device: String, finds: SetupFinds = .asks) -> String {
         switch page {
         case .welcome: return "Welcome to Sill"
         case .touch: return "How do you want to touch your Mac?"
@@ -17,17 +17,24 @@ enum SetupCopy {
         case .desktop: return "Which desktop for this \(device)?"
         case .icon: return "Choose Sill’s icon"
         case .camera: return "Pick a style around the camera"
-        case .find: return "Find your Mac"
+        case .find:
+            if case .known(let macs) = finds { return macs.count == 1 ? "Sill found your Mac" : "Sill found your Macs" }
+            return "Find your Mac"
         }
     }
 
     /// Under the title, on the two pages that ask nothing and on the desktop's.
-    static func body(_ page: SetupPage, device: String) -> String? {
+    static func body(_ page: SetupPage, device: String, finds: SetupFinds = .asks) -> String? {
         switch page {
         case .welcome:
             return "Your Mac’s windows, on this \(device). A few choices first. They take about a minute, and you can change each one later in Settings."
         case .desktop: return "Single windows work either way."
-        case .find: return "Sill looks for your Mac on your Wi‑Fi network. \(system(device)) asks you to allow that next."
+        case .find:
+            switch finds {
+            case .asks: return "Sill looks for your Mac on your Wi‑Fi network. \(system(device)) asks you to allow that next."
+            case .looks: return "Sill looks for your Mac on your Wi‑Fi network."
+            case .known(let macs): return "Tap \(macs.count == 1 ? "it" : "one") on the next screen to connect."
+            }
         default: return nil
         }
     }
@@ -97,15 +104,19 @@ enum SetupCopy {
     }
 
     /// The desktop's: the Virtual Desktop first (Noah, 2026-12-26: it "should be the default option and on the top selected"). It shows
-    /// first, since Continue also turns on this device's Start on the Virtual Desktop.
-    static func desktop(own: Bool, device: String) -> Choice {
+    /// first, since Continue also turns on this device's Start on the Virtual Desktop; `first` false, from Settings alone, where it is on
+    /// already and this device starts on the Mac's screens.
+    static func desktop(own: Bool, device: String, first: Bool = true) -> Choice {
         own
             ? Choice(name: "A Virtual Desktop", sentence: "An extra desktop, sized for this \(device). Your Mac’s screens don’t show it.",
-                     note: "It shows first. Tap Desktop again for your Mac’s screens. All your devices can use it.")
+                     note: (first ? "It shows first. Tap Desktop again for your Mac’s screens." : "Tap Desktop to go between it and your Mac’s screens.")
+                        + " All your devices can use it.")
             : Choice(name: "Just Your Mac’s Screens", sentence: "What’s on your Mac, made smaller to fit.", note: "Tap Desktop to see them.")
     }
-    /// Under the two: the setting is the Mac's.
-    static let desktopWaits = "Your Mac takes this when you first connect."
+    /// Under the two: the setting is the Mac's. `again`: from Settings, this session's Mac; `knows`: a Mac is paired already.
+    static func desktopWaits(again: Bool, knows: Bool) -> String {
+        again ? "Your Mac changes when you continue." : "Your Mac takes this when you \(knows ? "next" : "first") connect."
+    }
 
     /// Under the icons: the picked one's name (`name` in bold where it is drawn) and what follows.
     static func iconNote(_ icon: AppIconChoice) -> (name: String, rest: String) {
@@ -127,6 +138,10 @@ enum SetupCopy {
         static var sentence: String { "Free at \(SillLinks.siteName). Your Mac needs it too." }
         static let send = "Send Link"
         static let tour = "When your Mac’s picture first shows, a short tour points out the controls."
+        /// The row where this device is paired with a Mac already: the last used one's name, and what it is.
+        static func known(_ macs: [String], device: String) -> (name: String, sentence: String) {
+            (macs.first ?? "", macs.count < 2 ? "Paired with this \(device)." : "And \(macs.count - 1) more paired with this \(device).")
+        }
     }
 
     // MARK: A Mac that kept its own desktops
