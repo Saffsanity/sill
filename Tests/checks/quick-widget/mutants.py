@@ -4,7 +4,7 @@ usage: mutants.py [--text]   --text: only that every pattern still matches."""
 import os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
-W, V, I = "QuickWidget.swift", "QuickWidgetViews.swift", "OpenMacIntent.swift"
+W, V, I, A = "QuickWidget.swift", "QuickWidgetViews.swift", "OpenMacIntent.swift", "SillActivity.swift"
 Z, H = "../Sources/StreamProtocol/SharpIcons.swift", "../Sources/SillHost/StreamCoordinator.swift"
 C, G, B, P, E, S = ("SillWidgets/Choices.swift", "SillWidgets/Widgets.swift", "SillWidgets/SillWidgets.swift", "Sill.xcodeproj/project.pbxproj", "Sill.entitlements",
                     "SillWidgets/OpenMacControl.swift")
@@ -70,6 +70,9 @@ MUTANTS = [
     ("R: another device unlocked is enough", I, ".requiresLocalDeviceAuthentication", ".requiresAuthentication"),
     ("R: a second action without it", S, "@available(iOS 18.0, *)\nstruct OpenMacControl: ControlWidget {", "struct OtherIntent: AppIntent {\n    func perform() async throws -> some IntentResult { .result() }\n}\n\n@available(iOS 18.0, *)\nstruct OpenMacControl: ControlWidget {"),
     ("R: an action made by an extension", C, "struct MacEntity: AppEntity {", "extension Shelf: LiveActivityIntent {}\n\nstruct MacEntity: AppEntity {"),
+    ("R: the microphone's stop waits for the unlock", A, ".alwaysAllowed", ".requiresLocalDeviceAuthentication"),
+    ("R: the microphone's stop says nothing of it", A, "    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed\n", ""),
+    ("R: another action on the card at any time", A, "struct StopMicrophoneIntent: LiveActivityIntent {", "struct OtherIntent: LiveActivityIntent {\n    static let authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed\n}\n\nstruct StopMicrophoneIntent: LiveActivityIntent {"),
     ("R: a widget's form that acts", G, '    @Parameter(title: "Macs", size: 4) var macs: [MacEntity]?\n', '    @Parameter(title: "Macs", size: 4) var macs: [MacEntity]?\n    func perform() async throws -> some IntentResult { .result() }\n'),
     ("R: the button runs another action", S, "action: OpenMacIntent(word: value.word)", "action: OtherIntent(word: value.word)"),
     ("R: iOS takes an app's Link away", V, "widgetAccentedRenderingMode(.fullColor)", "widgetAccentedRenderingMode(.desaturated)"),
@@ -78,7 +81,7 @@ MUTANTS = [
     ("R: the four apps are drawn, not Links", V, "if let url = paint.link(tile.request) { Link(destination: url) { look } } else { look }", "look"),
     ("R: the app without its App Group", E, "group.me.saffer.sill", "group.me.saffer.other"),
 ]
-KEEP = [Z, H, "StreamClient.swift", "QuickOpen.swift", "MacIcon.swift", W, V, I, C, G, B, P, E, S, "SillWidgets/SillWidgets.entitlements", "SillWidgets/Info.plist", "SillWidgets/PrivacyInfo.xcprivacy"]
+KEEP = [Z, H, "StreamClient.swift", "QuickOpen.swift", "MacIcon.swift", W, V, I, A, C, G, B, P, E, S, "SillWidgets/SillWidgets.entitlements", "SillWidgets/Info.plist", "SillWidgets/PrivacyInfo.xcprivacy"]
 sources = {f: open(os.path.join(ROOT, "iOSClient", f), encoding="utf-8").read() for f in KEEP}
 for name, f, old, new in MUTANTS:
     if sources[f].count(old) != 1 or old == new:

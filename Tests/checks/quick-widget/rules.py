@@ -6,6 +6,8 @@ def read(p): return open(os.path.join(base, p), encoding="utf-8").read()
 def code(t): return "\n".join(re.sub(r"(^|\s)//.*", "", l) for l in t.split("\n"))
 own = {f: code(read("SillWidgets/" + f)) for f in ("SillWidgets.swift", "Choices.swift", "Widgets.swift", "OpenMacControl.swift")}
 shared = {f: code(read(f)) for f in ("MacIcon.swift", "QuickOpen.swift", "QuickWidget.swift", "QuickWidgetViews.swift", "OpenMacIntent.swift")}
+# Sill's Live Activity, in the same extension: what it keeps to is Tests/checks/live-activities' to say.
+live = {"SillLiveActivity.swift", "LiveFace.swift", "SillActivity.swift", "LiveActivityViews.swift"}
 views, widgets = shared["QuickWidgetViews.swift"], own["Widgets.swift"]
 drawn = views[:views.index("#if DEBUG")]
 everything = "\n".join(list(own.values()) + list(shared.values()))
@@ -16,7 +18,7 @@ def rule(ok, name): rules.append(bool(ok)); print(("ok   " if ok else "FAIL ") +
 # What the extension is made of: exactly these files, so that nothing else of the app's comes into it unseen.
 sources = project[project.index("A10000010000000000005741 /* Sources */ = {"):]
 sources = set(re.findall(r"/\* (\S+) in Sources \*/", sources[:sources.index("};")]))
-rule(sources == set(own) | set(shared), f"the extension compiles these files alone: {sorted(sources)}")
+rule(sources == set(own) | set(shared) | live, f"the extension compiles these files alone: {sorted(sources)}")
 rule(set(re.findall(r"^import (\w+)", everything, re.M)) == {"AppIntents", "Foundation", "SwiftUI", "UIKit", "WidgetKit"}, "Apple's drawing and intents alone, and none of Sill's packages")
 rule(not re.search(r"SecItem|kSec|UserDefaults|URLSession|NWConnection|NWBrowser|Network|recognitionKey|fingerprint|addresses|Pasteboard", everything.replace('UserDefaults.standard.string(forKey: "SillWidgetGallery")', "")),
      "no Keychain, settings, network, pin or address")
@@ -54,7 +56,8 @@ rule("static let isDiscoverable = false" in intent and "if let request = QuickWi
      and "OpenURLIntent" not in everything and "openURL" not in everything, "the button's action runs in Sill, with no link")
 rule("if let request = waiting, taker?(request) == true { waiting = nil }" in intent and "waiting = taker?(request) == true ? nil : request" in intent,
      "a press no window took waits for the next window")
-# Every intent of Sill's that iOS can run, in the app or the extension, asks for this device to be unlocked first. A widget's or a
+# Every intent of Sill's that iOS can run, in the app or the extension, asks for this device to be unlocked first; the one that
+# stops the microphone alone says that it asks for nothing, and it only stops (live-activities' rules). A widget's or a
 # control's form only holds its choices (its `perform` gives Never), so it is one of these only with a `perform` of its own.
 forms, acting = {"WidgetConfigurationIntent", "ControlConfigurationIntent"}, {}
 def body(text, at):
@@ -69,8 +72,10 @@ for path in sorted(glob.glob(os.path.join(base, "**", "*.swift"), recursive=True
         kinds = set(re.findall(r"\b\w*Intent\b", m[2]))
         its = body(text, m.end() - 1)
         if kinds - forms or (kinds and re.search(r"\bfunc\s+perform\b", its)): acting[m[1]] = its
-bare = [n for n, its in acting.items() if "static let authenticationPolicy: IntentAuthenticationPolicy = .requiresLocalDeviceAuthentication\n" not in its]
-rule("OpenMacIntent" in acting and not bare, f"every action asks for this device to be unlocked first: {sorted(acting)}, without it: {bare}")
+anytime = {"StopMicrophoneIntent"}
+says = {n: re.findall(r"^    static let authenticationPolicy: IntentAuthenticationPolicy = \.(\w+)$", its, re.M) for n, its in acting.items()}
+bare = [n for n in acting if says[n] != ["alwaysAllowed" if n in anytime else "requiresLocalDeviceAuthentication"]]
+rule({"OpenMacIntent"} | anytime <= set(acting) and not bare, f"every action asks for this device to be unlocked first, but the microphone's stop, which asks for nothing: {sorted(acting)}, not so: {bare}")
 run = re.findall(r"\b(?:action|intent):\s*(\w+)\(", "\n".join(own.values()) + drawn)
 rule(run == ["OpenMacIntent"], f"and the button runs that one, the widgets none: {run}")
 # A tap on an app. iOS drops a Link that holds a picture in another accented mode, and the widget's own link, the Desktop, opens

@@ -163,9 +163,10 @@ enum DeviceFilesCopy {
 
     /// The folder in Documents (On My ‹iPad› › Sill) where files from `mac` go: "From Mac mini", the Mac's name
     /// cleaned as a file's name is (FileNames: one component, never hidden).
+    static let fromPrefix = "From "
     static func folderName(mac: String) -> String {
         let name = FileNames.clean(mac)
-        return "From " + (name == FileNames.fallback && mac.isEmpty ? "Mac" : name)
+        return fromPrefix + (name == FileNames.fallback && mac.isEmpty ? "Mac" : name)
     }
 
     /// Where they are, in this device's words, which `done` tells the Mac (`FileTransfer.place`).
