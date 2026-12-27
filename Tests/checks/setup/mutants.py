@@ -172,7 +172,7 @@ CODE = [
     ("upright the style ends at iOS's pill", D, "freeTo: device == .cover ? face.picture.maxY : nil", "freeTo: nil"),
     ("on its side past the bar", D, "bottom: device == .coverSide ? face.picture.minY : nil", "bottom: nil"),
     ("one way alone", D, "let sideways = shown(.coverSide,", "let sideways = shown(.cover,"),
-    ("the camera behind the phone in front", D, "shown(.cover, CGPoint(x: 143, y: 6))", "shown(.cover, CGPoint(x: 60, y: 60))"),
+    ("the camera behind the phone in front", D, "shown(.cover, CGPoint(x: 143, y: 6))", "shown(.cover, CGPoint(x: 60, y: 100))"),
     ("the closer view no larger", D, "closerScale: 1, from: .zero", "closerScale: 0.4, from: .zero"),
     ("the mark beside its place", D, "y: sideways.at.y + from.y * sideways.scale,", "y: sideways.at.y + from.y * sideways.scale - 20,"),
 ]
