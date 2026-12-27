@@ -14,7 +14,7 @@ extension CreaseStrip.Trial {
            defaults.string(forKey: "SillLayout") == nil { defaults.set("\(given)", forKey: key) }
         let trial = CreaseStrip.Trial(defaults.string(forKey: key))
         #if DEBUG
-        if trial != CreaseStrip.Trial() { print("crease: a trial: \(trial.shift) pt lower than drawn, \(trial.height) pt tall") }
+        if trial != CreaseStrip.Trial() { print("crease: a trial: \(trial.shift) pt lower than drawn, \(trial.height.map { "\($0)" } ?? "as") pt tall, the icons \(trial.low) lower on it") }
         #endif
         return trial
     }()
@@ -63,7 +63,8 @@ struct CreaseStripView: View {
             } else {
                 Color.black
             }
-            CreaseGround(lines: ruler == nil ? layout.lines : [layout.lines[0], layout.lines[layout.lines.count - 1]], height: place.strip.height)
+            CreaseGround(lines: ruler == nil ? layout.lines : [layout.lines[0], layout.lines[layout.lines.count - 1]],
+                         height: place.strip.height, low: place.low)
                 .frame(width: place.strip.width)
                 .offset(x: side, y: top)
                 .allowsHitTesting(false)
@@ -73,8 +74,9 @@ struct CreaseStripView: View {
                 .modifier(UnderRuler(ruler != nil))
             ForEach(layout.icons, id: \.item) { icon in
                 let cell = layout.cell(icon.item, side: side) ?? 0...0
-                item(icon.item, room: Room(leading: icon.x - cell.lowerBound, trailing: cell.upperBound - icon.x - CreaseStrip.slot, top: top,
-                                           bottom: place.touch.height - top - place.strip.height, height: place.strip.height), layout)
+                item(icon.item, room: CreaseRoom(leading: icon.x - cell.lowerBound, trailing: cell.upperBound - icon.x - layout.slot, top: top,
+                                                 bottom: place.touch.height - top - place.strip.height, width: layout.slot,
+                                                 height: place.strip.height, low: place.low), layout)
                     .offset(x: side + cell.lowerBound)
                     .modifier(UnderRuler(ruler != nil && ![.apps, .textSize, .settings].contains(icon.item)))
             }
@@ -114,19 +116,13 @@ struct CreaseStripView: View {
 
     // MARK: The icons
 
-    /// What is round an icon's own 44 points on the strip for a finger.
-    private struct Room {
-        let leading: CGFloat, trailing: CGFloat, top: CGFloat, bottom: CGFloat, height: CGFloat
-        var insets: EdgeInsets { EdgeInsets(top: top, leading: leading, bottom: bottom, trailing: trailing) }
-    }
-
-    @ViewBuilder private func item(_ item: CreaseStrip.Item, room: Room, _ layout: CreaseStrip.Layout) -> some View {
+    @ViewBuilder private func item(_ item: CreaseStrip.Item, room: CreaseRoom, _ layout: CreaseStrip.Layout) -> some View {
         let word = CreaseStrip.Copy.word(item)
         switch item {
         case .apps:
             button(word, "magnifyingglass", lit: drawerOpen, room, label: drawerOpen ? "Close the app list" : "Open the app list", openApps)
         case .menus:
-            CreaseCell(lit: menusOpen, height: room.height) { CreaseSymbol(name: MacMenuButton.symbol, lit: menusOpen) }
+            CreaseCell(lit: menusOpen, width: room.width, height: room.height, low: room.low) { CreaseSymbol(name: MacMenuButton.symbol, lit: menusOpen) }
                 .padding(room.insets)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -138,15 +134,16 @@ struct CreaseStripView: View {
             Button { client.tapDesktop() } label: {
                 CreaseSymbol(name: desktop.symbol, lit: client.active == .desktop)
             }
-            .buttonStyle(CreaseButton(lit: client.active == .desktop, insets: room.insets, height: room.height))
+            .buttonStyle(CreaseButton(lit: client.active == .desktop, room: room))
             .accessibilityLabel(desktop.accessibilityLabel)
-            .desktopStops(desktop, inset: room.bottom + 2, dot: 3)
+            // On the foot of its lit ground.
+            .desktopStops(desktop, inset: room.bottom + (room.height - CreaseStrip.mark) / 2 - room.low + 2)
             .accessibilityShowsLargeContentViewer { Label(desktop.label, systemImage: desktop.symbol) }
         case .stop:
             Button { client.stopRecording(.stop) } label: {
-                Image(systemName: "stop.fill").font(.system(size: 14)).foregroundStyle(CreaseLook.stop)
+                Image(systemName: "stop.fill").font(.system(size: 19)).foregroundStyle(CreaseLook.stop)
             }
-            .buttonStyle(CreaseButton(insets: room.insets, height: room.height))
+            .buttonStyle(CreaseButton(room: room))
             .accessibilityLabel(RecordingPolicy.Copy.stop)
             .accessibilityShowsLargeContentViewer { Label(word, systemImage: "stop.fill") }
         case .toggle(.camera):
@@ -162,16 +159,16 @@ struct CreaseStripView: View {
         }
     }
 
-    private func button(_ word: String, _ symbol: String, lit: Bool, _ room: Room, label: String, _ action: @escaping () -> Void) -> some View {
+    private func button(_ word: String, _ symbol: String, lit: Bool, _ room: CreaseRoom, label: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { CreaseSymbol(name: symbol, lit: lit) }
-            .buttonStyle(CreaseButton(lit: lit, insets: room.insets, height: room.height))
+            .buttonStyle(CreaseButton(lit: lit, room: room))
             .accessibilityLabel(label)
             .accessibilityShowsLargeContentViewer { Label(word, systemImage: symbol) }
     }
 
     /// Camera: a tap is the key row's, a hold is Settings' Camera: Front | Back and Mirror Camera, on or off, so that the right
     /// one is chosen before anybody sees it.
-    private func camera(_ room: Room) -> some View {
+    private func camera(_ room: CreaseRoom) -> some View {
         let on = share.on.contains(.camera), symbol = ShareKeys.symbol(.camera, on: on)
         return Menu {
             Picker(CameraPolicy.Copy.position, selection: Binding(get: { cameraPosition }, set: { chosen in
@@ -196,7 +193,7 @@ struct CreaseStripView: View {
         }
         .menuStyle(.button)
         .menuOrder(.fixed)
-        .buttonStyle(CreaseButton(lit: on, insets: room.insets, height: room.height))
+        .buttonStyle(CreaseButton(lit: on, room: room))
         .accessibilityLabel(share.label(.camera))
         .accessibilityAddTraits(.isToggle)
         .accessibilityValue(share.value(.camera))
@@ -216,7 +213,8 @@ struct CreaseStripView: View {
                         let active = client.active == .window(window.id)
                         CreaseWindowIcon(icon: client.icons[window.bundleID].map(Image.init(uiImage:)), name: window.appName, active: active,
                                          minimized: window.minimized == true, held: windowMenu == window.id)
-                            .frame(width: CreaseStrip.slot, height: place.strip.height)
+                            .offset(y: place.low)
+                            .frame(width: layout.slot, height: place.strip.height)
                             .padding(.top, top)
                             .padding(.bottom, place.touch.height - top - place.strip.height)
                             .contentShape(Rectangle())
@@ -228,7 +226,7 @@ struct CreaseStripView: View {
                                 HoldDragOverlay(minimumHold: hold,
                                                 onTap: { CreaseTick.tap(); client.pick(window: window.id) },
                                                 onHold: { heldAt = index; show(window.id) },
-                                                onMove: { slide(by: $0.width) },
+                                                onMove: { slide(by: $0.width, slot: layout.slot) },
                                                 onEnd: {})
                             }
                     }
@@ -243,10 +241,10 @@ struct CreaseStripView: View {
                     LinearGradient(colors: [.black, over ? .clear : .black], startPoint: .leading, endPoint: .trailing).frame(width: min(room, CreaseStrip.fade))
                 }
             }
-            // The window on the picture is one of those in view.
+            // The window on the picture is one of those in view, in their middle: at the end of the room the fade would lie on it.
             .onChange(of: client.active, initial: true) { was, now in
                 guard case .window(let id) = now else { return }
-                withAnimation(was == now ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(id) }
+                withAnimation(was == now ? nil : .easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .center) }
             }
         }
     }
@@ -258,10 +256,10 @@ struct CreaseStripView: View {
     }
 
     /// The finger that held one slides on: the card is the window's it is over.
-    private func slide(by dx: CGFloat) {
+    private func slide(by dx: CGFloat, slot: CGFloat) {
         let windows = client.orderedWindows
         guard windowMenu != nil, !windows.isEmpty else { return }
-        let id = windows[CreaseStrip.slid(from: heldAt, by: dx, count: windows.count)].id
+        let id = windows[CreaseStrip.slid(from: heldAt, by: dx, count: windows.count, slot: slot)].id
         guard windowMenu != id else { return }
         UISelectionFeedbackGenerator().selectionChanged()
         windowMenu = id
@@ -274,9 +272,9 @@ struct CreaseStripView: View {
         CreaseStrip.Ruler(layout, side: side, from: position, offered: client.textScaleOffersOff)
     }
 
-    private func aa(_ room: Room, _ layout: CreaseStrip.Layout) -> some View {
+    private func aa(_ room: CreaseRoom, _ layout: CreaseStrip.Layout) -> some View {
         let available = client.textScaleSelectable, offered = client.textScaleOffersOff
-        return CreaseCell(height: room.height) { CreaseAa(available: available) }
+        return CreaseCell(width: room.width, height: room.height, low: room.low) { CreaseAa(available: available) }
             .opacity(scaleOpen ? 0 : 1)
             .padding(room.insets)
             .contentShape(Rectangle())
@@ -359,15 +357,21 @@ struct CreaseWindowCard: View {
     }
 }
 
+/// An icon's own slot on the strip, and what is round it for a finger.
+private struct CreaseRoom {
+    let leading: CGFloat, trailing: CGFloat, top: CGFloat, bottom: CGFloat
+    let width: CGFloat, height: CGFloat, low: CGFloat
+    var insets: EdgeInsets { EdgeInsets(top: top, leading: leading, bottom: bottom, trailing: trailing) }
+}
+
 /// An icon's button: its whole room is the finger's, its cell lightens under it, with a key's soft tick.
 private struct CreaseButton: ButtonStyle {
     var lit = false
-    let insets: EdgeInsets
-    let height: CGFloat
+    let room: CreaseRoom
 
     func makeBody(configuration: Configuration) -> some View {
-        CreaseCell(lit: lit, pressed: configuration.isPressed, height: height) { configuration.label }
-            .padding(insets)
+        CreaseCell(lit: lit, pressed: configuration.isPressed, width: room.width, height: room.height, low: room.low) { configuration.label }
+            .padding(room.insets)
             .contentShape(Rectangle())
             .onChange(of: configuration.isPressed) { _, down in if down { CreaseTick.tap() } }
     }

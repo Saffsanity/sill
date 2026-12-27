@@ -703,8 +703,8 @@ keyboard, a Mac's 64 keys, over a trackpad, both at once: a tap on its keyboard
 key puts it away for the bar and the key row, whose Keyboard cap brings it back,
 and a hold brings up iOS's own, which nothing else does there, Keyboard for
 Text Fields and Keyboard When Apps Opens included (`LaptopKeyboard`, `LaptopKeys`, and `TypingPalms`
-for the hands that rest on the trackpad). Over the keys, just under the
-bend, the bar's and the key row's controls are then a strip of small icons, Controls
+for the hands that rest on the trackpad). Between the picture and the keys, across
+the bend, the bar's and the key row's controls are then a strip of icons, Controls
 in the Crease (on unless turned off; `CreaseStrip`), where a finger that misses
 does nothing; open flat upright, the
 picture takes its own shape across the width and the trackpad the rest. Closed, the cover is a phone (below) beside its

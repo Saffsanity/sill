@@ -166,7 +166,7 @@ struct ContentView: View {
 /// * `-Sill.laptopKeyboard 1` — Laptop Keyboard on for one run (LaptopKeyboard, #403), in the normal app too, and
 ///   `-SillLaptopKeys '<what>[,<what>…]'` its keys as fingers leave them for a photo: `fn` and `caps` tapped, any other by
 ///   what stands on it (`g`, `esc`, `space`) held down, nothing sent (LaptopTyping.pose). `-Sill.creaseStrip 0` its Controls
-///   in the Crease off, `-Sill.creaseStripTrial down6,tall36` that strip moved and taller, kept until `drawn` (CreaseStrip.Trial).
+///   in the Crease off, `-Sill.creaseStripTrial down4,low8` that strip and its icons moved, kept until `drawn` (CreaseStrip.Trial).
 /// * `-SillTallKeyboard N` — a band N pt tall over the software keyboard (the stream's input view's input
 ///   accessory view, labelled a stand-in), so UIKit's keyboard is N pt taller and says so, as a third-party
 ///   keyboard with a bar of its own would be: a simulator installs none. With `-SillKeyboardToggle` on the
