@@ -64,6 +64,9 @@ struct SavedMac: Codable, Hashable, Identifiable {
     /// it back into `addresses`. Never trusted for being remembered: the dial is pinned to this record's
     /// key, and goes with the record (Forget, a pairing with another key in its place). Optional.
     var rememberedAddresses: [RememberedAddress]?
+    /// What kind of Mac it is, in MacKind's words, from its verified kind 18: the shape drawn for it (MacIcon). Nil until
+    /// it has said so, and from a Mac with an older Sill, which never does. Optional, so a record from before it decodes.
+    var kind: String?
 
     var id: String { macID }
     var fingerprintData: Data? { Base64URL.decode(fingerprint).flatMap { $0.count == 32 ? $0 : nil } }
@@ -191,11 +194,13 @@ enum SavedMacs {
     /// stays (`homeTLS`): a pairing from away after a removal must not let a plain row of that Mac
     /// be dialed again. So do the VPN addresses the old record had that the new one's list lacks
     /// (`remembering`, as a kind 18 lacking them would leave them: a pairing made while the Mac's VPN
-    /// is off), aged against the new pairing's time. `revoked` goes with the old record.
+    /// is off), aged against the new pairing's time, and what kind of Mac it is, until its next kind 18 says it again.
+    /// `revoked` goes with the old record.
     static func adding(_ mac: SavedMac, to list: [SavedMac]) -> [SavedMac] {
         var mac = mac
         if list.contains(where: { $0.macID == mac.macID && $0.homeTLS == true }) { mac.homeTLS = true }
         if let old = list.first(where: { $0.macID == mac.macID }) {
+            mac.kind = mac.kind ?? old.kind
             let at = mac.pairedAt.timeIntervalSince1970
             let kept = remembering(outgoing: old.addresses, outgoingAt: listedAt(old),
                                    kept: (old.rememberedAddresses ?? []) + (mac.rememberedAddresses ?? []),
@@ -227,6 +232,8 @@ enum SavedMacs {
         var next = mac
         let clean = SafeText.label(info.name)
         if !clean.isEmpty { next.name = clean }
+        // A Mac that says nothing of its kind (an older Sill on it again) is still the Mac it was.
+        if let kind = MacKind.clean(info.kind) { next.kind = kind }
         if (1...65535).contains(info.remotePort) { next.remotePort = info.remotePort }
         let addresses = filtered(info.addresses, allowLoopback: allowLoopback)
         let replace = info.remoteAccess && !addresses.isEmpty
