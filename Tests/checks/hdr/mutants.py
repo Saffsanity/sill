@@ -69,7 +69,7 @@ M = [
     ("L2 Standard offered at Standard", W, "case .standard: return captureScale >= 1.5", "case .standard: return true"),
     ("L3 the 60 lever sets 30", W, "HostSettingsChange(maxFPS: 60)", "HostSettingsChange(maxFPS: 30)"),
     ("L6 the 80 lever sets 60", W, "HostSettingsChange(maxFPS: 80)", "HostSettingsChange(maxFPS: 60)"),
-    ("L7 80 of a Mac that holds fewer", W, "rate > 80 && about >= 80 && rates", "rate > 80 && about >= 80 && rates"),
+    ("L7 80 of a Mac that holds fewer", W, "rate > 80 && about >= 80 && rates", "rate > 80 && about >= 70 && rates"),
     ("L8 80 of a Mac that takes none", W, "about >= 80 && rates.contains(80)", "about >= 80"),
     ("L9 80 offered at 80", W, "let holds80 = rate > 80 && about", "let holds80 = rate >= 80 && about"),
     ("L10 60 beside 80", W, "case .sixty: return rate > 60 && !holds80", "case .sixty: return rate > 60"),

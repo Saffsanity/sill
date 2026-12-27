@@ -92,7 +92,7 @@ enum StreamRate {
     /// the old one it went on at every 10.1 ms at 90 Hz, 1 ms short of a refresh. (On Noah's Mac, 2026-12-27, 31 of 35 seconds so begun missed one; whether for
     /// that is not known.) Until the display is there it gives a few frames too many.
     static func coming(rate: Int, now: Double?, wanted: Int?) -> Double? {
-        guard let hz = usable(now), let wanted = usable(wanted.map(Double.init)), wanted < hz, every(rate: rate, displayHz: hz, sills: true) == nil,
+        guard let hz = usable(now), let wanted = usable(wanted.map(Double.init)), every(rate: rate, displayHz: hz, sills: true) == nil,
               every(rate: rate, displayHz: wanted, sills: true) == 1 else { return now }
         return wanted
     }

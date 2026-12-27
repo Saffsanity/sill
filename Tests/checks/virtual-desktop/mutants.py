@@ -783,7 +783,7 @@ MUTANTS = [
     # 80 Hz itself, and its changes in place (Noah, 2026-12-27)
     ("N1 at 80 and asked 60 raised to 120", "size", "guard let has, has < most, has >= sent else", "guard let has, has < 0, has >= sent else"),
     ("N2 a faster ask not taken", "size", "guard let has, has < most, has >= sent else", "guard let has, has < most else"),
-    ("N3 60 with no device yet at 80", "size", "sent = min(limit, max(24, asked ?? limit))\n        guard let has", "sent = min(limit, max(24, asked ?? 60))\n        guard let has"),
+    ("N3 60 with no device yet at 80", "size", "sent = min(limit, max(24, asked ?? limit)), most", "sent = min(limit, max(24, asked ?? 60)), most"),
     ("N4b an iPad mini's display at 30 under a limit of 40", "size", "evenRate(limit < 60 ? sent : limit, upTo: fastest(screens))", "evenRate(limit, upTo: fastest(screens))"),
     ("N4c an iPad mini's display made at 40", "size", "under == most || limit < 60 ? now", "under == most ? now"),
     ("N4 over a limit of 80", "size", "most = evenRate(limit < 60 ? sent : limit, upTo: fastest(screens))", "most = fastest(screens)"),

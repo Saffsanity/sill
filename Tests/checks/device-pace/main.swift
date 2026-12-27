@@ -48,6 +48,12 @@ for (asks, stream) in [(80, 120), (60, 120), (60, 80)] {
     let s = sent(asks, of: stream, frames: stream * 60) { i in (Double((i * 7919) % 101) / 100 - 0.5) / 6 / Double(stream) }
     check(abs(s.count - asks * 60) <= 6 && gaps(s).max()! == 2, "\(asks) of \(stream), display times early and late: \(s.count) in a minute, never two left out in a row")
 }
+// A keyframe goes to every device, where any other such frame would be left out.
+do {
+    var plain = DevicePace(asks: 60, stream: 120)!, key = plain
+    _ = plain.came(0, key: true, leavable: false); _ = key.came(0, key: true, leavable: false)
+    check(!plain.came(1 / 120.0, key: false, leavable: true) && key.came(1 / 120.0, key: true, leavable: true), "a keyframe is never left out")
+}
 // An encoder that marks none: all of them, to everyone.
 check(sent(80, of: 120, frames: 500, marks: false).count == 500 && sent(60, of: 120, frames: 500, marks: false).count == 500, "no frame can be left out: every device gets every one")
 // A picture that changes 60 or 40 times a second under a device of 80 loses nothing.
