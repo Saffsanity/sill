@@ -2387,6 +2387,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which
   fingers there click, which only move the pointer, which do nothing; pure, `Tests/checks/typing-palms`; A403D/F403C;
   TrackpadView.swift's `TypingHands` links the two),
+  `CreaseStrip` (Controls in the Crease, `Sill.creaseStrip`, on unless turned off: the strip of icons across the bend, from the
+  picture to the keys, while Laptop Keyboard shows; where it is, `Place`, moved for a try by `Trial`; what is on it and what a finger is for, `Layout`; Aa's `Ruler`; the
+  words; pure, `Tests/checks/crease-strip`; pbxproj A4051/F4051), `CreaseStripFace` (its look, SwiftUI alone; A4052/F4052),
+  `CreaseStripView` (its icons at work, the ground that takes every miss, a held window's card, which PortraitStreamScreen draws;
+  A4053/F4053),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
