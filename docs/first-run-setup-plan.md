@@ -63,9 +63,28 @@ on for as long as its page shows is the picked style around the camera, on that 
 of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, side.
 
 - **The device in the pictures is the one in the hand** (`SetupDevice`): an iPhone with its island, notch or Home button, the Duo in its pose,
-  an iPad; upright or on its side. A turn or a fold while a page shows draws it anew. An island is told from a notch by what iOS keeps
-  at that edge (59 points and more against 50 and less), never by a list of models.
-- **The Duo is drawn as itself** (`DuoBody`; Noah, 2026-12-27: "The duo has one edge that's squared and one edge that's rounded … as similar
+  an iPad of its own size; upright or on its side, its top at the end where it is held. A turn or a fold while a page shows draws it anew. An
+  island is told from a notch by what iOS keeps at that edge (59 points and more against 50 and less), never by a list of models; an iPad by its
+  screen's pixels. Only two things are read from the model: the wide notch (up to the iPhone 12), and the 12.9-inch iPad Pro of 2017, which has
+  a Home button and the pixels of those without one.
+- **Every iPhone and iPad is drawn as itself too** (`DeviceBody`; Noah, 2026-12-27: "Make sure you look at all of the other device types and ensure
+  that they are accurate as well."). Points of each one's screen, upright; "front" is what is round the screen, from Apple's sizes in
+  millimetres (apple.com/iphone-17/specs, support.apple.com/en-us/111850 the iPhone 14, /111866 the iPhone SE, /111898 the 9th generation iPad,
+  apple.com/ipad/compare), the screens' corners and the buttons from Xcode's Simulator:
+
+  | Drawn as | Stands for | Screen, corner | Front | Buttons |
+  |---|---|---|---|---|
+  | `iPhone(.island)` | iPhone 14 Pro to 18 Pro Max, Air | 402 by 874, 62 | 15 | three left, one right |
+  | `iPhone(.notch)` | iPhone 13, 14, 16e, 17e | 390 by 844, 47 | 21; notch 162 by 34 | three left, one right |
+  | `iPhone(.wideNotch)` | iPhone XR to 12 | 390 by 844, 47 | 21; notch 208 by 32 | three left, one right |
+  | `iPhone(.home)` | iPhone SE | 375 by 667, square | 28, 111 above and below | three left, one right |
+  | `iPad(.mini)` | iPad mini from the 6th generation | 744 by 1133, 21.5 | 60 | all three on top |
+  | `iPad(.eleven)` | iPad 10th generation, A16; Air 10.9 and 11-inch; Pro 11-inch to 2022 | 820 by 1180, 18 | 54 | volume right, one on top |
+  | `iPad(.elevenPro)` | iPad Pro 11-inch from 2024 | 834 by 1210, 30 | 44 | volume right, one on top |
+  | `iPad(.thirteen)` | iPad Air 13-inch, Pro 12.9-inch from 2018 | 1024 by 1366, 18 | 46 | volume right, one on top |
+  | `iPad(.thirteenPro)` | iPad Pro 13-inch from 2024 | 1032 by 1376, 30 | 44 | volume right, one on top |
+  | `iPad(.home)` | every iPad with a Home button | 810 by 1080, square | 47, 111 above and below | volume right, one on top |
+- **The Duo is drawn as itself** (`DeviceBody`; Noah, 2026-12-27: "The duo has one edge that's squared and one edge that's rounded … as similar
   to the duo as possible, including the front screen."): one body for every picture, from measures and never from a picture of it. Closed, in
   points of the cover (466 by 678): its screen's corners 8 at the hinge and 59 where it opens, a frame 14 wide (12 at the opening side), the
   frame's corners 2 and 73, the hinge's spine 11 wide along the square side, the camera where iOS reports it. Open (669 by 951): the screen's

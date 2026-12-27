@@ -16,7 +16,7 @@ struct SetupCameraPicture: View {
             ZStack(alignment: .topLeading) {
                 phone(camera.upright)
                 // The one in front stands clear of the one behind it.
-                shape(camera.sideways, camera.sideways.device.face.duo?.parts.map(\.path) ?? [])
+                shape(camera.sideways, camera.sideways.device.face.body.parts.map(\.path))
                     .stroke(.black.opacity(0.4), style: StrokeStyle(lineWidth: 6, lineJoin: .round))
                 phone(camera.sideways)
                 closer
@@ -46,38 +46,21 @@ struct SetupCameraPicture: View {
         .background(.black)
     }
 
-    /// The whole device at its scale: the Duo's own body (DuoBody), and the screen cut to its corners.
-    @ViewBuilder private func phone(_ shown: SetupCamera.Shown) -> some View {
-        if let duo = shown.device.face.duo { self.duo(duo, shown) } else { iPhone(shown) }
-    }
-
-    private func duo(_ duo: DuoBody, _ shown: SetupCamera.Shown) -> some View {
+    /// The whole device at its scale: its own body (DeviceBody), and the screen cut to its corners.
+    private func phone(_ shown: SetupCamera.Shown) -> some View {
         ZStack(alignment: .topLeading) {
-            ForEach(Array(duo.parts.enumerated()), id: \.offset) { _, part in
+            ForEach(Array(shown.device.face.body.parts.enumerated()), id: \.offset) { _, part in
                 shape(shown, [part.path]).fill(Color(hex: part.colour))
                 if part.edged { shape(shown, [part.path]).stroke(Color(hex: 0x7A7F8B), lineWidth: 1) }
             }
             screen(shown)
-                .clipShape(Drawn(path: Path(duo.glassPath)))
+                .clipShape(Drawn(path: Path(shown.device.face.body.glassPath)))
                 .scaleEffect(shown.scale, anchor: .topLeading)
                 .frame(width: shown.size.width * shown.scale, height: shown.size.height * shown.scale, alignment: .topLeading)
                 .offset(x: shown.at.x, y: shown.at.y)
         }
-    }
-
-    /// An iPhone at its scale, down to its foot.
-    private func iPhone(_ shown: SetupCamera.Shown) -> some View {
-        let ring = SetupCamera.ring, w = shown.size.width * shown.scale, h = shown.size.height * shown.scale, r = shown.device.face.corner * shown.scale
-        return screen(shown)
-            .scaleEffect(shown.scale, anchor: .topLeading)
-            .frame(width: w, height: h, alignment: .topLeading)
-            .clipShape(RoundedRectangle(cornerRadius: r, style: .continuous))
-            .padding(ring)
-            .background(RoundedRectangle(cornerRadius: r + ring, style: .continuous).fill(.black))
-            .overlay(RoundedRectangle(cornerRadius: r + ring, style: .continuous).strokeBorder(Color(hex: 0x5A5F6B), lineWidth: 1.4))
-            .frame(width: w + 2 * ring, height: shown.foot.map { $0 - shown.at.y + ring } ?? h + 2 * ring, alignment: .top)
-            .clipped()
-            .offset(x: shown.at.x - ring, y: shown.at.y - ring)
+        // An iPhone upright goes down behind the one in front, to its foot.
+        .clipShape(Drawn(path: Path(CGRect(x: 0, y: 0, width: SetupCamera.grid.width, height: shown.foot ?? SetupCamera.grid.height))))
     }
 
     /// Paths of the device's own points where it stands on the picture.
@@ -95,7 +78,7 @@ struct SetupCameraPicture: View {
         let window = camera.closer, k = camera.closerScale, shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return screen(camera.sideways)
             // Up to the corner of the real one's screen, which is round there.
-            .clipShape(Drawn(path: Path(camera.sideways.device.face.duo?.glassPath ?? CGPath(rect: CGRect(origin: .zero, size: camera.sideways.size), transform: nil))))
+            .clipShape(Drawn(path: Path(camera.sideways.device.face.body.glassPath)))
             .offset(x: -camera.from.x, y: -camera.from.y)
             .scaleEffect(k, anchor: .topLeading)
             .frame(width: window.width, height: window.height, alignment: .topLeading)

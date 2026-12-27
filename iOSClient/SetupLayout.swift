@@ -56,10 +56,10 @@ struct SetupLayout: Equatable {
     static let leastPicture: CGFloat = 64
 
     /// `fold`: what the Duo's fold takes of the screen, in the way or not; nil without one. `pad`: an iPad, held sideways with
-    /// `padSideways` (a window of its screen does not say).
-    init(size: CGSize, safe: Safe, pose: DuoPosture.Pose = .unknown, fold: CGRect? = nil, pad: Bool = false, padSideways: Bool = false) {
+    /// `hand` (a window of its screen does not say).
+    init(size: CGSize, safe: Safe, pose: DuoPosture.Pose = .unknown, fold: CGRect? = nil, pad: Bool = false, hand: SetupDevice.Hand = .init()) {
         self.size = size
-        device = SetupDevice.of(size: size, safe: safe, pose: pose, pad: pad, padSideways: padSideways)
+        device = SetupDevice.of(size: size, safe: safe, pose: pose, pad: pad, hand: hand)
         let w = size.width, h = size.height
         switch pose {
         case .closedUpright: kind = .cover

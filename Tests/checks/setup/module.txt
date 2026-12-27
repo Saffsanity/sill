@@ -6,7 +6,7 @@ iOSClient/SetupPolicy.swift
 iOSClient/SetupCopy.swift
 iOSClient/SetupLayout.swift
 iOSClient/SetupDevice.swift
-iOSClient/DuoBody.swift
+iOSClient/DeviceBody.swift
 iOSClient/PointerPresence.swift
 iOSClient/TextFieldKeyboard.swift
 iOSClient/AppIconChoice.swift
