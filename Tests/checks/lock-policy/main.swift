@@ -594,6 +594,13 @@ for rd in readings { for streams in [P.Streams.nothing, .placeholder, .display, 
           "\(rd), \(streams) streaming\(listed ? ", a locked list sent last" : ""): \(want ? "acted on" : "nothing to put right")")
 } } }
 
+// An unlock asks for the picture before the sound (#706).
+for now in readings { for was in [nil] + readings.map(Optional.some) {
+    let want = now == .unlocked && (was == .screenLocked || was == .offConsole)
+    check(P.pictureFirst(now, was: was) == want,
+          "\(was.map { "\($0)" } ?? "nothing") to \(now): the sound \(want ? "waits for the picture" : "is not held back")")
+} }
+
 // MARK: - The window that comes back
 
 var s = P.Restore()
