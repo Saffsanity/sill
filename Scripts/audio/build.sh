@@ -25,6 +25,10 @@ host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy D
 
 # Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's.
 host_files+=(TextFocusPolicy)
+# What a device's hello says of native touch (kind 57, #682: StreamServer) is NativeTouchPolicy's, with the two files it needs.
+host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
+# What macOS's network filter says as devices can't connect (#704: Door) is FilterLog's, by FilterSigns.
+host_files+=(FilterLog FilterSigns)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp
