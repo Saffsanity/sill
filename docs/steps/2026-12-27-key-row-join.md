@@ -25,6 +25,10 @@ of 14 keys; this joins them, adds three, and mends a fault #762 found: a combina
 - **A latched ⌘** with a letter from the device's keyboard had the same fault, in the same function, and so had the clipboard's Paste Right Away on
   Dvorak (⌘K): mended here with it. Not mended: Sill for iPad run on a Mac, whose key commands name the US key (`ForwardedKeys.shortcutCommandKeys`).
 
+- **More Keys is no lazy grid any more** (`KeyGrid`): on an iPhone, scrolled to the end, a photo showed a group with its room and none of its keys. Why was not proven;
+  laid out at once, the same photo five times has them.
+- **`lid-lock` reads `shutdownForExit` 1,100 characters far**: #763's line there pushed `endLidAwake` past the 900 it read.
+
 **Learned**: `[character: key]` alone is not a layout: "+" on Dvorak – QWERTY ⌘ is where "=" is while ⌘ is down, not where Dvorak types it.
 
 What was run, what was not, and Noah's steps are in the pull request's description.
