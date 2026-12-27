@@ -38,3 +38,15 @@ Verified and not verified: the pull request says.
   this device, not an unlocked Apple Watch in its place). It is the one action Sill has here: a widget's tap is a link, and the five
   forms (`WidgetConfigurationIntent`, `ControlConfigurationIntent`) hold choices and cannot be run. `quick-widget`'s rules read every
   Swift file of the app and the extension, so a new action needs the line too.
+- 2026-12-27: **a widget still only opens Sill on Noah's iPhone Duo, and the cause is not known** ("The widget just opens the app. It didn't open Chrome or
+  Claude or whatever else I clicked within the widget or the virtual desktop"), with a build that passed the end-to-end run on a simulator (18 of 18).
+  - Measured: that night's log of the Mac holds three requests that came within two seconds of Sill coming to the front (Chrome once, Photos twice), all
+    carried out, and none in the 5 times the iPhone connected or came back after them. The button's requests look the same there, so the log cannot say
+    whether a widget ever asked. Both programs are signed with the one App Group. The way from the request on is the button's too, and the button works;
+    what is the widget's alone is the link: whether iOS hands it over, and whether its pass is the shelf's.
+  - So no mend yet, but lines: each link and press that comes, each one let be and why, and each way one ends go to the Mac's log by the device's own line
+    (`ClientStats.note`, which every Mac since #472 writes; nothing new on the wire), and a Debug build keeps them with each time Sill came to the front
+    (`QuickOpenRecorder`). A tap with "Sill is in front" and no line after it brought no link.
+  - Never played by the simulator run, which has Sill open its own link: a link from outside Sill, Sill not running, a session ended while Sill was away,
+    another Mac's session, Settings open, a locked device, and a widget itself.
+  - Known, by design: Desktop, while the Virtual Desktop shows, asks for nothing, and so does Virtual Desktop. To the person that is "it just opened Sill".

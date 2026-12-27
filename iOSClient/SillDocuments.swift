@@ -84,6 +84,8 @@ enum SillDocuments {
     /// The keyboard's record of a development build (KeyboardRecorder, InputOverlay.swift): when the keyboard came and
     /// from where, never what was typed; read from the device with `devicectl device copy from`. No released build has it.
     static var keyboardLog: URL { documents.appendingPathComponent("keyboard-flash.log") }
+    /// The same for quick launch (QuickOpenRecorder, StreamClient+QuickOpen.swift): what came of each widget's link.
+    static var quickOpenLog: URL { documents.appendingPathComponent("quick-open.log") }
     #endif
 
     /// Where files from a Mac are written until whole and checked (DeviceInbox).

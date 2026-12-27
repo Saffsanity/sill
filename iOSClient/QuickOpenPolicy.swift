@@ -173,6 +173,60 @@ enum QuickOpenPolicy {
         return (.step, p)
     }
 
+    // MARK: - What it says of itself
+
+    /// How a quick launch came to Sill.
+    enum Door: String { case link = "a widget's link", button = "the Control Center button", menu = "Sill's icon" }
+
+    /// Why a link was let be. Said in these words alone, never anything the link carried: any app can open one.
+    enum Refused: String {
+        case noGroup = "Sill has no App Group", noShelf = "there is no shelf", unreadable = "the shelf cannot be read yet"
+        case otherPass = "its pass is not this device's", notOurs = "it is not one Sill makes"
+    }
+
+    /// Of a link `QuickOpen.request` did not take, with the shelf's pass.
+    static func refused(_ url: URL, pass: String?) -> Refused {
+        guard let pass else { return .noShelf }
+        let given = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "pass" }?.value
+        return given.map { QuickOpen.same($0, pass) } == true ? .notOurs : .otherPass
+    }
+
+    /// The line for the Mac's log (StreamClient.noteForMac) and a development build's own record as one comes: how it came,
+    /// what kind of thing it asks for, and how it goes there. No app's name, no title, no Mac's: the Mac's own lines name the
+    /// app it is asked for.
+    static func came(_ door: Door, _ target: QuickOpen.Target, _ begin: Begin) -> String {
+        let what: String, how: String
+        switch target {
+        case .desktop: what = "the Desktop"
+        case .virtualDesktop: what = "the Virtual Desktop"
+        case .lastWindow: what = "the last window"
+        case .app: what = "an app"
+        }
+        switch begin {
+        case .nothing: how = "not taken: that Mac has to be paired again, or a pairing is under way"
+        case .here: how = "connected to that Mac already"
+        case .connect: how = "connecting to that Mac"
+        case .leaveFirst: how = "leaving another Mac first"
+        }
+        return "Quick launch: \(door.rawValue) asks for \(what); \(how)."
+    }
+
+    static func letBe(_ why: Refused) -> String { "Quick launch: a link did nothing: \(why.rawValue)." }
+
+    /// How one ended. Each way has its line: one that ended without a word could not be told from one that never came.
+    enum End: String {
+        case asked = "the Mac was asked for it", already = "it shows already, nothing was asked"
+        case person = "given up: something else was tapped or typed first", late = "given up: too late"
+    }
+
+    /// Of one that `decide` is done with.
+    static func end(_ pending: Pending, _ action: Action, now: Double) -> End {
+        if action != .none || pending.steps > 0 || pending.expects != nil || pending.cameBack { return .asked }
+        return expired(pending, now: now) ? .late : .already
+    }
+
+    static func ended(_ end: End) -> String { "Quick launch: \(end.rawValue)." }
+
     /// The app's window with that title, else its first; one in the Mac's Dock only when it has no other.
     static func window(of app: String, title: String?, in windows: [Window]) -> UInt32? {
         let its = windows.filter { $0.app == app }
