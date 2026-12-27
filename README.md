@@ -101,7 +101,13 @@ Sill has layouts of its own.
   shows the whole picture again. Touch Mode, in Settings, makes the
   whole picture your Mac's trackpad instead: drag to move the pointer, tap to
   click, tap with two fingers to right-click, and drag two fingers to scroll;
-  Apple Pencil still clicks where it touches. Pinch, in Settings, can send a
+  Apple Pencil still clicks where it touches. Native Touch (experimental), under
+  Touch Mode too, hands your fingers to the apps on your Mac as touches, so you
+  can pinch inside of apps. It needs macOS 27.3 or later on your Mac, and some
+  apps don't act on touches. If your touches ever stop working, switch Touch
+  Mode to Trackpad, click once in your Mac's menu bar (tap Desktop to see it),
+  and then switch back.
+  Pinch, in Settings, can send a
   pinch to the app under your fingers on your Mac instead of zooming the
   picture. On iPad, with Pencil Pressure and Tilt on, Apple Pencil reaches your
   Mac as a tablet pen, with its pressure and tilt, for drawing apps that read

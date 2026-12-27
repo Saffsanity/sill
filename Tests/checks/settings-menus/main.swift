@@ -351,6 +351,13 @@ check("Stats for Nerds' switch, its .onChange and its footnote as the test build
       panel.contains("Toggle(isOn: $statsForNerds) {\n                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: statsForNerds) { _, _ in client.noteAction() }")
       && panel.contains("Footnote(text: StatsForNerds.Copy.footnote(device: device))"))
+check("Touch Mode: the badge in the card under its choices, and what to do when touches stop under its footnote, in every mode, with a Mac that offers Native Touch",
+      panel.contains("                ForEach(TouchMode.choices(mac: client.hostNativeTouch).filter { $0.badge != nil }, id: \\.self) { mode in\n                    TouchModeBadgeRow(mode: mode)\n                }\n            }\n")
+      && panel.contains("            if TouchMode.offersNative(client.hostNativeTouch) { Footnote(text: TouchMode.whenTouchesStop, top: 0) }\n")
+      && panel.contains("        if let badge = mode.badge { ExperimentalBadge(text: badge) }\n"))
+check("the badge read with its name by VoiceOver, never cut by large text",
+      panel.contains(".accessibilityLabel([mode.title, mode.badge].compactMap { $0 }.joined(separator: \", \"))")
+      && panel.contains("            HStack(spacing: 8) { words }.fixedSize()\n            VStack(alignment: .leading, spacing: 3) { words }\n"))
 check("Hide Aa When It Can’t Be Used: its switch, its words", panel.contains("@AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn")
       && panel.contains("Toggle(isOn: $hidesAa) {\n                Text(AaButton.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains("Footnote(text: AaButton.Copy.footnote)"))

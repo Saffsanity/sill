@@ -2189,8 +2189,13 @@ struct HostSettingsPanel: View {
                     .pickerStyle(.segmented)
                     .fixedSize()
                 }
+                // In the card, since a segment holds words alone.
+                ForEach(TouchMode.choices(mac: client.hostNativeTouch).filter { $0.badge != nil }, id: \.self) { mode in
+                    TouchModeBadgeRow(mode: mode)
+                }
             }
             Footnote(text: TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch)))
+            if TouchMode.offersNative(client.hostNativeTouch) { Footnote(text: TouchMode.whenTouchesStop, top: 0) }
         }
     }
 
@@ -3058,6 +3063,50 @@ private struct BetaTag: View {
             .overlay(Capsule().strokeBorder(Palette.muted.opacity(0.6), lineWidth: 1))
             .fixedSize()
             .accessibilityHidden(true)
+    }
+}
+
+/// Under Touch Mode's choices: the name of the one that is still being tried and its badge, beside it or, where larger text
+/// leaves no room, under it. One element for VoiceOver ("Native Touch, Experimental").
+private struct TouchModeBadgeRow: View {
+    let mode: TouchMode
+    /// Measured afresh when the text size changes, as `AdaptiveRow` is.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { words }.fixedSize()
+            VStack(alignment: .leading, spacing: 3) { words }
+        }
+        .id(typeSize)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.bottom, 10)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([mode.title, mode.badge].compactMap { $0 }.joined(separator: ", "))
+    }
+    @ViewBuilder private var words: some View {
+        Text(mode.title).font(.footnote).foregroundStyle(Palette.muted)
+        if let badge = mode.badge { ExperimentalBadge(text: badge) }
+    }
+}
+
+/// "Experimental" as the first-time setup draws it: amber in a thin amber capsule, growing with the text to twice its size.
+struct ExperimentalBadge: View {
+    let text: String
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+    var body: some View {
+        let amber = Color(hex: 0xFFC46B)
+        Text(text)
+            .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(amber)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 20)
+            .background {
+                Capsule().fill(Color(hex: 0xFFB450, opacity: 0.15))
+                Capsule().strokeBorder(amber.opacity(0.62), lineWidth: 1)
+            }
     }
 }
 

@@ -404,6 +404,11 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
         }
     }
 
+    /// The badge beside a choice still being tried, in the first-time setup's word (Noah, 2026-12-27: "0.8 should ship with native
+    /// touch marked as experimental"); nil for the others.
+    var badge: String? { self == .native ? Self.experimental : nil }
+    static let experimental = "Experimental"
+
     /// What the Mac says of native touch (`WindowList.nativeTouch`) that makes it a choice: anything at all.
     static func offersNative(_ mac: Int?) -> Bool { mac != nil }
 
@@ -459,6 +464,12 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
             + " In Trackpad mode, a pinch doesn’t zoom the picture."
             + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
     }
+
+    /// Under the footnote, with a Mac that has native touch: the way out of the drag macOS can begin by itself after a tap at a
+    /// window's top, which takes every touch away until a mouse button goes down outside that app
+    /// (docs/steps/2026-12-27-touch-experimental.md). Trackpad's tap is that button; a streamed window's picture has no menu bar in
+    /// it, so the sentence says where one is. There in every mode: it must not go the moment Trackpad is chosen.
+    static let whenTouchesStop = "If your touches ever stop working, just switch Touch Mode to Trackpad, click once in your Mac’s menu bar (tap Desktop to see it), and then switch back."
 
     /// Whether Settings offers Touch Mode: on an iPhone and an iPad, never on a Mac running the iPad app, which has no
     /// touch screen: its mouse's and trackpad's clicks are iPadOS's pointer there, which the pad over the picture hands

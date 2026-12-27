@@ -1177,8 +1177,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Permissions, Apple's HID Virtual Device approval in this build's signature or not, and Settings › Streaming's
   Use iPhone and iPad controllers with its line; pure, `Tests/checks/permission-rows`; `ControllersRow` and
   `ControllersSection` in SettingsPanes.swift), `NativeTouchPermission` (Native Touch's row there, from
-  macOS 27.3, and Settings › Streaming's Native Touch with its line; pure, the same check; `NativeTouchRow` and
-  `NativeTouchSection`), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
+  macOS 27.3, and Settings › Streaming's Native Touch with its line; pure, the same check; `NativeTouchRow`,
+  `NativeTouchSection` and `NativeTouchName`, the name with its Experimental badge), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
   Streaming's switch and setup after Send audio; `MicrophoneRow`, its row in Settings › Permissions;
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,

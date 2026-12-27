@@ -1250,6 +1250,16 @@ for Mac. `iOSClient/PointerPresence.swift`'s `TouchMode` is the rule, checked in
 `Tests/checks/pointer-presence`, and `Tests/touchrig` (`RIG_ONLY=pad`) drives
 the pad over the picture with full screen's swipe in listening.
 
+With a Mac that offers it (macOS 27.3, Native Touch on in Sill for Mac's Settings ›
+Streaming), Touch Mode has a third choice, Native Touch, marked Experimental wherever
+it is met: the fingers go to a touchscreen the Mac makes, and its apps decide what
+they do. The badge (`ExperimentalBadge`, `TouchMode.badge`; `NativeTouchName` on the
+Mac) stands under the choices in the row's card, since a segment holds words alone,
+and after the name on both of the Mac's rows. macOS can begin a window drag by itself
+after a tap at a window's top and then takes every touch away until a mouse button
+goes down outside that app, so a line under both switches says the way out
+(docs/steps/2026-12-26-native-touch-stops.md).
+
 Hold, Then Drag and Follow the Pointer are Direct Touch's
 (`TouchMode.directTouchRowsAct`): in Trackpad mode the pad over the picture takes
 every finger, with a trackpad's own touch and hold, then drag, and no pinch

@@ -593,6 +593,11 @@ check(TouchMode.footnote(mac: "Studio", device: "iPhone", native: true)
       == TouchMode.footnote(mac: "Studio", device: "iPhone").replacingOccurrences(of: "click. Trackpad: ", with:
           "click. Native Touch: apps on Studio feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. Trackpad: "),
       "with a Mac that has native touch, its sentences stand between Direct Touch's and Trackpad's, as the choices do; with any other the words are what they were")
+// Marked Experimental (Noah, 2026-12-27), in the first-time setup's word, and the way out when touches stop.
+check(TouchMode.allCases.map(\.badge) == [nil, "Experimental", nil], "Native Touch alone has the badge")
+check(TouchMode.whenTouchesStop == "If your touches ever stop working, just switch Touch Mode to Trackpad, click once in your Mac’s menu bar (tap Desktop to see it), and then switch back.",
+      "what to do when touches stop")
+check(TouchMode.whenTouchesStop.contains("Touch Mode to " + TouchMode.trackpad.title), "it names the choice as its segment does")
 check(TouchMode.allCases.allSatisfy { TouchMode.directTouchRowsAct($0) == (TouchMode.taker(.finger) == .picture || $0 == .direct) },
       "they act exactly where a finger on the picture is the picture's own")
 check(TouchMode.directTouchRowsAct(TouchMode.stored(nil)) && TouchMode.directTouchRowsAct(TouchMode.stored("Trackpad"))
