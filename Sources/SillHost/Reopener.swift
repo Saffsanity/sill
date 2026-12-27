@@ -42,15 +42,16 @@ package enum Reopener {
         guard remember(.stuck) else { return .unremembered }
         within(3) { LeftBehind.putRight(dry: dry) }
         CrashCatch.hold()       // the next Sill is this one's to open: a crash from here on opens none
+        defer { CrashCatch.hold(false) }        // this one stays after all
         do {
             let p = try launch(command)
             // `open` says whether macOS started it; a test host's own copy just runs.
             if command[0] == "/usr/bin/open" {
                 let end = DispatchTime.now() + 5
                 while p.isRunning, DispatchTime.now() < end { usleep(50_000) }
-                if !p.isRunning, p.terminationStatus != 0 { CrashCatch.hold(false); return .notStarted("open ended with \(p.terminationStatus)") }
+                if !p.isRunning, p.terminationStatus != 0 { return .notStarted("open ended with \(p.terminationStatus)") }
             }
-        } catch { CrashCatch.hold(false); return .notStarted(error.localizedDescription) }
+        } catch { return .notStarted(error.localizedDescription) }
         within(1) { LastRun.Store.quitting(); fflush(stdout); HostLog.shared.flush() }     // Sill ends itself, and has just said why
         _exit(70)
     }

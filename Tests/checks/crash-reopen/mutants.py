@@ -91,7 +91,7 @@ M = [
     ("T12 a crash while quitting opens one", LAST, "            Reopener.quits()\n", ""),
     ("T13 a crash just after Quit opens one", APP, "        Reopener.quits()        // a crash on the way out opens nothing\n", ""),
     ("T14 a stuck Sill and its crash open one each", OPEN, "        CrashCatch.hold()       // the next Sill is this one's to open: a crash from here on opens none\n", ""),
-    ("T15 a stuck Sill that stays has no reopening left", OPEN, "        } catch { CrashCatch.hold(false); return", "        } catch { return"),
+    ("T15 a stuck Sill that stays has no reopening left", OPEN, "        defer { CrashCatch.hold(false) }        // this one stays after all\n", ""),
     ("T16 the lock owed not kept for a crash", OPEN, "        CrashCatch.owes(away)\n", ""),
     ("T17 the record read by every launch of the minute", OPEN, "        CrashReopen.forget(in: folder)      // it was for this launch alone: the next one may be a person's\n", ""),
     ("T18 the next Sill does not know it", OPEN, "opened: r != nil, log:", "opened: false, log:"),

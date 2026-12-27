@@ -319,7 +319,7 @@ if let path = env["SILL_CHECK_ROOT"] {
     check(source("Sources/SillHost/LastRunStore.swift").contains("        package static func quitting() {\n            Reopener.quits()\n") && reopener.contains("    package static func quits() { CrashCatch.hold() }\n"), "a crash on the way out opens nothing")
     check(source("Sources/SillMenuBar/AppDelegate.swift").contains("        terminating = true\n        Reopener.quits()"), "from the moment a person quits")
     let go = part(reopener, from: "    private static func go(_ command: [String]", to: "\n    }\n")
-    check(inOrder(go, ["guard remember(.stuck)", "        CrashCatch.hold()", "try launch(command)", "CrashCatch.hold(false); return .notStarted(\"open ended", "CrashCatch.hold(false); return .notStarted(error", "_exit(70)"]),
+    check(inOrder(go, ["guard remember(.stuck)", "        CrashCatch.hold()", "        defer { CrashCatch.hold(false) }", "try launch(command)", "_exit(70)"]),
           "a stuck Sill opens the next one itself: a crash in between opens no second")
     check(reopener.contains("        state.withLockUnchecked { $0.owed = away }\n        CrashCatch.owes(away)\n"), "the lock owed kept where a crash can hand it over")
     let arm = part(reopener, from: "    package static func armForCrash(", to: "\n    }\n")

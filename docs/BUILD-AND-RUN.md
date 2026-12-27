@@ -376,6 +376,11 @@ command sends it instead of reading the terminal. The live tries, as the branch 
 `-SillQuitAfter 50`; then `.build/release/SillMenuBar --pair-code` with the same two, and
 `sillclient.py PORT 3 none --pair-code=CODE --identity=DIR` with the code it printed. Never with a real
 password, and never against Sill.app.
+After a crash Sill.app starts its own program once as `Sill --after-crash …` (seven arguments only a Sill writes:
+CrashReopenPolicy.Asked), which opens Sill again, or says in Sill.log why not, and ends
+(docs/steps/2026-12-27-reopen-after-crash.md). Never start it by hand: it opens Sill. The bare binary and the CLI neither
+do this nor take the argument (the bare binary ends at once), and `-SillReopenWhenStuck NO` turns it off for a run together with the stuck
+Sill's. There is no test hook: `Tests/checks/crash-reopen` runs the handler and that short run for real, in processes of its own.
 Pairing at home, headless: `SillHost --synthetic --pairing` (the bare app's
 home door always speaks TLS, as Sill.app's does) with `SILL_TEST_REMOTE_DIR`,
 `SILL_TEST_NO_ROUTER=1`, `SILL_TEST_SOFTWARE_ENCODER=1` and
