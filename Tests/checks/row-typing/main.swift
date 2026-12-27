@@ -23,15 +23,15 @@ struct Device {
     mutating func used() { if let left = ModifierLock.used(latched: latched, locked: locked) { latched = left } }
     /// `insertText` and `insertDictationResult`.
     mutating func types(_ text: String, dictated: Bool = false) {
-        if !composing, !latched.isDisjoint(with: .shortcutMakers), text.count == 1, let usage = HIDKey.usage(for: text.first!) {
-            sent += KeyChord.press(usage, with: latched); used(); return
+        if !composing, !latched.isDisjoint(with: .shortcutMakers), text.count == 1, HIDKey.usage(for: text.first!) != nil, let events = RowTyping.events(for: text, row: latched) {
+            sent += events; used(); return
         }
         if !composing, latched.contains(.shift), SoftNewlines.takesLatchedShift(text), let usage = HIDKey.usage(for: text.first!),
            ForwardedKeys.shiftedKeyUsages.contains(usage) {
             sent += KeyChord.press(usage, with: latched); used(); return
         }
-        if !composing, !dictated, let chord = RowTyping.chord(for: text, row: latched) {
-            sent += KeyChord.press(chord.usage, with: chord.modifiers); used(); return
+        if !composing, !dictated, let events = RowTyping.events(for: text, row: latched) {
+            sent += events; used(); return
         }
         var capitals = RowTyping.capitals(latched: latched, locked: locked)
         sent.append(.text(capitals.taken(by: text, language: language)))
@@ -50,10 +50,17 @@ struct Device {
     }
 }
 
-/// What arrived, short: text in quotes, a key's down by its usage with the modifiers it carries; ups and the
+/// As a Mac from before combinations by their character is sent them (StreamClient.sendInput; `Tests/checks/combination-keys`).
+func forOlderMac(_ events: [InputEvent]) -> [InputEvent] {
+    events.flatMap { event -> [InputEvent] in
+        if case .combination(let character, let modifiers) = event { return KeyChord.usPress(character, with: KeyModifiers(rawValue: modifiers)) } else { return [event] }
+    }
+}
+
+/// What arrived there, short: text in quotes, a key's down by its usage with the modifiers it carries; ups and the
 /// modifiers' own keys left out.
 func arrived(_ events: [InputEvent]) -> String {
-    events.compactMap { event -> String? in
+    forOlderMac(events).compactMap { event -> String? in
         switch event {
         case .text(let t): return "\"\(t)\""
         case .key(let usage, true, let m) where KeyModifiers.flag(forKey: usage) == nil:

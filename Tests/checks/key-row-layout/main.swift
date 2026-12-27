@@ -6,12 +6,13 @@
 //   R3 random layouts, on every width from 292 to 1,400, with keys this Mac cannot do: every key fits, none is lost or drawn twice,
 //      no two closer than 4 points, none stretched, Pinned under half the row, the arrows together;
 //   R4 the keys: every key of the mockup with its name, its group and its sentence; what each sends, against the table of
-//      KEYS.md, only as events the first public Sill for Mac decodes, every key it presses let go; what waits for Sill for Mac
-//      never offered, never in a preset's row, and offered as soon as the Mac says it does it;
+//      KEYS.md, to an older Mac only as events the first public Sill for Mac decodes, every key it presses let go; what Sill for
+//      Mac does itself never offered nor drawn while the Mac does not say it does it, its place kept, and offered as soon as it does;
 //   R5 Sill's Own is the row as it was: the same keys in the same order as PhoneKeyRow's, with every switch either way;
 //   R6 what is saved: nothing until something changes, each screen its own, Undo, Reset, one switch, what a later Sill saved;
 //   R7 Switch App's hold; a combination's key and words; moves by one place past a key that is not here;
-//   R8 where a key let go in the editor goes; R9 the editor's words; R10 its hint.
+//   R8 where a key let go in the editor goes; R9 the editor's words; R10 its hint;
+//   R11 the keys the Mac does itself: which of its keys each is, what its answer has to say, Shortcut and Open set up.
 import Foundation
 
 // A mutant that never ends or never stops taking memory is stopped here: 120 s, 2 GB.
@@ -182,19 +183,26 @@ let combos: [String: (UInt16, KeyModifiers)] = [
     "tabl": (0x2B, [ctrl, shift]), "tabr": (0x2B, ctrl), "find": (0x09, cmd)]
 let held: [String: UInt16] = ["fdel": 0x4C, "home": 0x4A, "end": 0x4D, "pgup": 0x4B, "pgdn": 0x4E, "prev": 0x50, "next": 0x4F, "space": 0x2C, "ret": 0x28, "del": 0x2A]
 let waits: [String: String] = ["scut": "shortcut", "open": "open", "left": "leftHalf", "right": "rightHalf", "fill": "fill", "disp": "nextDisplay", "stage": "stageManager",
-    "outp": "soundOutput", "mmic": "muteMicrophone", "awake": "stayAwake", "sleep": "sleep", "dark": "darkMode", "note": "quickNote",
+    "outp": "soundOutput", "mmic": "muteMic", "awake": "stayAwake", "sleep": "sleep", "dark": "darkMode", "note": "quickNote",
     "noti": "notificationCenter", "cc": "controlCenter", "pick": "pickColor", "eject": "ejectDisks"]
 /// What is down on the Mac after `events`: nothing, for every press.
 func left(_ events: [InputEvent]) -> Set<UInt16> {
     events.reduce(into: []) { if case .key(let usage, let down, _) = $1 { if down { $0.insert(usage) } else { $0.remove(usage) } } }
 }
+/// As StreamClient sends them to a Mac from before combinations by their character.
+func older(_ events: [InputEvent]) -> [InputEvent] {
+    events.flatMap { event -> [InputEvent] in
+        if case .combination(let character, let modifiers) = event { return KeyChord.usPress(character, with: KeyModifiers(rawValue: modifiers)) } else { return [event] }
+    }
+}
 for key in KeyRowKeys.all {
     if let (usage, modifiers) = combos[key.id] {
         eq(key.act, .chord(usage, modifiers), "R4 what \(key.id) presses")
         let events = KeyRowKeys.press(key, latched: [])!
-        eq(events, KeyChord.press(usage, with: modifiers), "R4 \(key.id), as Sill has always sent a shortcut")
-        eq(left(events), [], "R4 \(key.id) leaves nothing down")
-        eq(KeyRowKeys.press(key, latched: opt)!, KeyChord.press(usage, with: modifiers.union(opt)), "R4 \(key.id) with opt latched")
+        eq(events, KeyChord.combination(usage, with: modifiers), "R4 \(key.id), by its character where it has one")
+        eq(older(events), KeyChord.press(usage, with: modifiers), "R4 \(key.id), to an older Mac as Sill has always sent a shortcut")
+        eq(left(older(events)), [], "R4 \(key.id) leaves nothing down")
+        eq(older(KeyRowKeys.press(key, latched: opt)!), KeyChord.press(usage, with: modifiers.union(opt)), "R4 \(key.id) with opt latched")
     } else if let usage = held[key.id] { eq(key.act, .key(usage), "R4 \(key.id) is held as esc is") }
     else if let name = waits[key.id] { eq([key.act == .mac, key.need == .mac(name)], [true, true], "R4 \(key.id) waits for Sill for Mac") }
     else if key.group == .symbols {
@@ -207,14 +215,15 @@ func press(_ id: String, _ latched: KeyModifiers = [], locked: KeyModifiers = []
     KeyRowKeys.press(KeyRowKeys.byID[id]!, own: own, latched: latched, locked: locked, today: "December 27, 2026")
 }
 eq(press("cJ", shift), [.text("J")], "R4 J with shift")
-eq(press("cJ", cmd), KeyChord.press(0x0D, with: cmd), "R4 J with cmd is its shortcut")
-eq(press("c{", cmd), KeyChord.press(0x2F, with: [cmd, shift]), "R4 { with cmd")
+eq(press("cJ", cmd), [.combination(character: "j", modifiers: cmd.rawValue)], "R4 J with cmd is its shortcut")
+eq(older(press("c{", cmd)!), KeyChord.press(0x2F, with: [cmd, shift]), "R4 { with cmd")
 eq(press("black"), [.text("b")], "R4 Black Screen is b")
 eq(press("date"), [.text("December 27, 2026")], "R4 the date")
 eq(press("snip"), [], "R4 a snippet not set up types nothing")
 eq(press("snip", own: .init(name: "Thanks", text: "Thank you so much!")), [.text("Thank you so much!")], "R4 a snippet")
 eq(press("combo"), [], "R4 a combination not set up presses nothing")
-eq(press("combo", own: .init(name: "", modifiers: ctrl.union(cmd).rawValue, usage: 0x0E)), KeyChord.press(0x0E, with: [ctrl, cmd]), "R4 a combination")
+eq(press("combo", own: .init(name: "", modifiers: ctrl.union(cmd).rawValue, usage: 0x0E)), [.combination(character: "k", modifiers: ctrl.union(cmd).rawValue)], "R4 a combination")
+eq(press("combo", own: .init(name: "", modifiers: opt.rawValue, usage: 0x3E)), KeyChord.press(0x3E, with: opt), "R4 one of a key with no character")
 let combo = KeyRowKeys.byID["combo"]!, snippet = KeyRowKeys.byID["snip"]!
 eq([combo.waitsForSetUp(nil), combo.waitsForSetUp(.init(name: "", usage: 4)), snippet.waitsForSetUp(.init(name: "a", text: "")), snippet.waitsForSetUp(.init(name: "", text: "a")), KeyRowKeys.byID["undo"]!.waitsForSetUp(nil)],
    [true, false, true, false, false], "R4 a key not set up yet waits")
@@ -232,7 +241,7 @@ check("R4 a word or a mark on every key", KeyRowKeys.all.allSatisfy { if case .t
 eq(KeyRowKeys.all.filter(\.own).map(\.id), ["scut", "combo", "open", "snip"], "R4 the four a person sets up")
 eq(KeyRowKeys.byID["combo"]!.word(.init(name: "Bold")), "Bold", "R4 a name of one's own on the key")
 eq(KeyRowKeys.byID["combo"]!.word(.init(name: "")), "Combo", "R4 and none")
-// A Mac that does not say what it does for a key: none of those is offered, in no preset, on no screen.
+// A Mac that does not say what it does for a key: none of those is offered or drawn, in no preset, on no screen.
 for halves in [false, true] {
     let old = KeyRowKey.Here(toggles: [.sound], halves: halves)
     let offered = KeyRowKeys.offered(L(), here: old).map(\.id)
@@ -241,7 +250,12 @@ for halves in [false, true] {
     for preset in KeyRowPreset.all {
         for d in mockup.devices where d.like == d.id && d.keyboard == halves {
             let made = preset.layout(across: across(d), here: old)
-            check("R4 \(preset.id) on \(d.id) without them", Set(made.all.map(\.key)).isDisjoint(with: waits.keys))
+            let drawn = made.all.filter { !old.hides($0) }.map(\.key)
+            check("R4 \(preset.id) on \(d.id) without them", Set(drawn).isDisjoint(with: waits.keys))
+            // Their places are kept: the Mac unlocked, or updated, has them all, each once.
+            let able = KeyRowKey.Here(toggles: [.sound], halves: halves, macDoes: Set(waits.values))
+            let want = Set(preset.pins + preset.list).filter { able.has(KeyRowKeys.byID[$0]!.need) && (halves || $0 != "spot") }
+            eq(Set(made.all.filter { !able.hides($0) }.map(\.key)).subtracting(["kb"]).subtracting(preset.id == "own" ? ["A"] : []), want.subtracting(preset.id == "own" ? ["A"] : []), "R4 \(preset.id) on \(d.id), whole once the Mac does them")
             eq(made.all.contains { $0.key == "kb" }, halves, "R4 Keyboard where the row has it")
             let f = fit(made, d, hidden: old.hides)
             check("R4 and its first page is full but for less than a key", f.pages.count == 1 || f.pages[0].lines[0].reduce(0) { $0 + $1.size } > f.caps[0] - 4)
@@ -415,6 +429,35 @@ for d in mockup.devices {
 eq(H.key(L().fit(width: 374)), nil, "R10 an empty row has none")
 eq(H.tappedKey, "Sill.keyRowTapped", "R10 kept apart from the rows, so Reset leaves it")
 check("R10 its words", C.hint.hasPrefix("Tap a key") && C.back == "Bar and Keys")
+
+// MARK: R11 the keys the Mac does itself
+
+typealias M = KeyRowMac
+for (id, name) in waits { eq(M.key(KeyRowKeys.byID[id]!), MacKey(rawValue: name), "R11 \(id) is the Mac's \(name)") }
+eq(waits.values.filter { MacKey(rawValue: $0) == nil }, ["darkMode"], "R11 a Mac can do each but Dark Mode, which stays out")
+eq(Set(MacKey.allCases).subtracting(waits.values.compactMap(MacKey.init)), [.switchApp], "R11 and Switch App has a key of its own")
+check("R11 no other key is the Mac's", KeyRowKeys.all.allSatisfy { waits[$0.id] != nil || M.key($0) == nil })
+eq([M.does(nil), M.does(["fill", "later"])], [[], ["fill", "later"]], "R11 what a Mac says")
+eq([M.shortcutsAreOff(nil), M.shortcutsAreOff([]), M.shortcutsAreOff(["fill"]), M.shortcutsAreOff(["fill", "shortcut"])], [false, false, true, false], "R11 its switch off is told from an older Mac")
+let toggled = L(list: ["undo", "mmic", "awake", "sleep"].enumerated().map { Entry(id: $0.offset + 1, key: $0.element) }).all
+eq(M.toggles(toggled, here: everything(false)), [.muteMic, .stayAwake], "R11 the toggles in a row are asked how they stand")
+eq(M.toggles(toggled, here: .init(macDoes: ["stayAwake"])), [.stayAwake], "R11 of a Mac that has them")
+func answer(_ key: MacKey, _ say: String? = nil, done: Bool? = true, why: MacKeyAnswer.Why? = nil) -> String? {
+    M.notice(key, MacKeyAnswer(key: key.rawValue, n: 1, done: done, why: why, say: say)).map { ($0.bad ? "! " : "") + $0.text }
+}
+eq([answer(.soundOutput, "Studio Display"), answer(.pickColor, "#3366FF"), answer(.ejectDisks, "You can unplug “Photos” now."), answer(.sleep), answer(.fill), answer(.muteMic), answer(.muteMic, "“A” can’t be muted by Sill, so apps can still hear it.")],
+   ["Your Mac’s sound comes out of Studio Display now.", "#3366FF is copied on your Mac.", "You can unplug “Photos” now.", "Your Mac is going to sleep.", nil, nil, "“A” can’t be muted by Sill, so apps can still hear it."], "R11 what a key that worked says")
+eq([answer(.fill, "There’s no window to move.", done: false, why: .nothing), answer(.fill, done: false, why: .failed), answer(.pickColor, done: false, why: .cancelled), M.notice(.fill, nil)?.text],
+   ["! There’s no window to move.", "! Your Mac couldn’t do that.", nil, "Your Mac didn’t answer. Try that again."], "R11 and one that did not: the Mac's words")
+eq([M.Notice(symbol: "", text: "Short.").seconds, M.Notice(symbol: "", text: String(repeating: "a", count: 98)).seconds, M.Notice(symbol: "", text: String(repeating: "a", count: 900)).seconds], [4, 7, 12], "R11 up as long as it takes to read")
+eq(["~/Documents", "~", "/", " getsill.app ", "https://www.example.com/a", "/Volumes/Photos/2026 Holidays", "mail", "file:///etc", ""].map { M.place($0)?.name }, ["Documents", "Home", "/", "getsill", "example", "2026 Holi", nil, nil, nil], "R11 where Open goes, and its word")
+eq([M.place(" getsill.app ")?.with, M.name("Clean Up Downloads")], ["getsill.app", "Clean Up"], "R11")
+let shortcutKey = KeyRowKeys.byID["scut"]!, openKey = KeyRowKeys.byID["open"]!
+eq([shortcutKey.waitsForSetUp(nil), shortcutKey.waitsForSetUp(.init(name: "a", with: "1")), openKey.waitsForSetUp(.init(name: "")), openKey.waitsForSetUp(.init(name: "", with: "~")), openKey.waitsForSetUp(.init(name: "", app: "com.apple.mail")), KeyRowKeys.byID["left"]!.waitsForSetUp(nil)],
+   [true, false, true, false, false, false], "R11 a key not set up waits, one with nothing to set up never")
+let kept = L(list: [Entry(id: 1, key: "scut", own: .init(name: "Coffee", with: "11111111-2222-3333-4444-555555555555", what: "Morning Coffee")), Entry(id: 2, key: "open", own: .init(name: "Mail", app: "com.apple.mail", what: "Mail"))])
+eq(try? JSONDecoder().decode(L.self, from: JSONEncoder().encode(kept)), kept, "R11 what is set up is kept")
+check("R11 the words name the Mac's switch", C.shortcutsOff.contains("Devices Can Run Your Shortcuts"))
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

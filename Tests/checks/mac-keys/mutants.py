@@ -54,7 +54,7 @@ M = [
     ("a color picked in the dark", P, "if key == .pickColor, dark { return .dark }", ""),
     ("a speaker that plays aloud in the dark", P, "if key == .soundOutput, dark, silenced { return .dark }", ""),
     ("Shortcut offered with its switch off", P, "case .shortcut: return shortcuts\n", "case .shortcut: return true\n"),
-    ("the picker offered without the app", P, "case .pickColor, .stageManager: return appKit", "case .pickColor, .stageManager: return true"),
+    ("the picker offered without the app", P, "case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter: return appKit", "case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter: return true"),
     ("offered where no device can pair", P, "guard identity else { return nil }", ""),
     ("a toggle always flipped", P, "ask.on ?? !now", "!now"),
     # Windows
@@ -82,6 +82,15 @@ M = [
     ("a level of any size", P, "min(max(was, 0.01), 1)", "was"),
     ("silenced at the Mac stays so", P, "if !mute, steps.isEmpty, muted(mics) == true {", "if false {"),
     ("one that hears is not said", P, "real(mics).filter { !$0.canBeSilenced }", "real(mics).filter { $0.canBeSilenced }"),
+    # The keys that are a shortcut of macOS's own
+    ("Quick Note opens Notification Center", P, "case .quickNote: return [190]", "case .quickNote: return [212]"),
+    ("the person's own shortcut for Notification Center left out", P, "return [163, 212]", "return [212]"),
+    ("a shortcut that is off pressed", P, "first { $0.enabled && $0.keyCode != HotKey.unbound }", "first { $0.keyCode != HotKey.unbound }"),
+    ("one with no key pressed", P, "first { $0.enabled && $0.keyCode != HotKey.unbound }", "first { $0.enabled }"),
+    ("a Mac that does not say has none", P, "(table ?? defaults)[$0]", "(table ?? [:])[$0]"),
+    ("what macOS comes with in place of what is set", P, "(table ?? defaults)[$0]", "defaults[$0]"),
+    ("fn left out", P, "190: HotKey(enabled: true, keyCode: 12, modifiers: 0x80_0000)", "190: HotKey(enabled: true, keyCode: 12, modifiers: 0)"),
+    ("Quick Note told to be Stage Manager", P, 'case (.noKeys, .quickNote): return "The shortcut for Quick Note is off.', 'case (.noKeys, .open): return "The shortcut for Quick Note is off.'),
     # Disks, apps, shortcuts, colors
     ("a server ejected", P, "&& $0.local && (", "&& ("),
     ("a disk inside the Mac ejected", P, "$0.internal == false)", "$0.internal != nil)"),

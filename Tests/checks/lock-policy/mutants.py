@@ -170,6 +170,7 @@ M = [
     ("list: windows kept while locked", F, "        l.windows = []\n", ""),
     ("list: a locked list keeps the input source", F, "        l.inputSource = nil\n", ""),
     ("list: a locked list keeps Caps Lock's switch", F, "        l.capsLockSwitches = nil\n", ""),
+    ("list: a locked list takes combinations by their character", F, "        l.combinations = nil\n", ""),
     ("list: a locked list keeps the function row's icons", F, "        l.specialKeys = nil\n", ""),
     ("list: clipboard kept while locked", F, "        l.clipboard = nil\n", ""),
     ("list: no `locked` while locked", F, "        l.locked = true\n", ""),

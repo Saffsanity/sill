@@ -20,7 +20,7 @@ HOST, CLIENT = os.path.join(ROOT, ".build/release/SillHost"), os.path.join(ROOT,
 BASE_ENV = {"SILL_TEST_LOOPBACK": "1", "SILL_TEST_SOFTWARE_ENCODER": "1", "SILL_TEST_NO_ROUTER": "1", "SILL_TEST_NO_SCREEN": "1",
             "SILL_TEST_LOCK_IGNORE_MAC": "1"}
 ALL = ["shortcut", "soundOutput", "muteMic", "switchApp", "leftHalf", "rightHalf", "fill", "nextDisplay", "open", "stayAwake", "ejectDisks",
-       "pickColor", "sleep", "stageManager"]
+       "pickColor", "sleep", "stageManager", "quickNote", "notificationCenter", "controlCenter"]
 MADE = "11111111-2222-3333-4444-555555555555"
 verdicts = []
 
@@ -94,9 +94,9 @@ def keys(out):
     try:
         identity = h.pair()
         asks = ["shortcut?", "soundOutput?", "soundOutput", "muteMic", "switchApp", "leftHalf", "rightHalf", "fill", "nextDisplay", "open=getsill.app",
-                "open=~/Downloads", "open=file:///etc/passwd", "stayAwake=on", "stayAwake?", "ejectDisks", "pickColor", "stageManager", f"shortcut={MADE}",
-                "shortcut=--help", "fold", "sleep"]
-        text = h.run("a", 8, "--tls", *timed(asks), "--raw67=6e6f@5.6", "--raw67=@5.7", "--mac-key=fill@5.9", identity=identity)
+                "open=~/Downloads", "open=file:///etc/passwd", "stayAwake=on", "stayAwake?", "ejectDisks", "pickColor", "stageManager", "quickNote", "notificationCenter",
+                "controlCenter", f"shortcut={MADE}", "shortcut=--help", "fold", "sleep"]
+        text = h.run("a", 8, "--tls", *timed(asks), "--raw67=6e6f@6.2", "--raw67=@6.3", "--mac-key=fill@6.5", identity=identity)
         got = by_number(text)
         verdict(lists(text) and all(l == ALL for l in lists(text)), "every window list names the keys", str(lists(text)[:2]))
         verdict(sorted(got) == list(range(1, len(asks) + 2)), "every ask answered once, junk not at all and the session goes on", str(sorted(got)))
@@ -105,14 +105,14 @@ def keys(out):
         verdict([i["name"] for i in got[n["shortcut?"]].get("items", [])] == ["My Day", "Lights Off (All)"], "the shortcuts, by name", str(got.get(1)))
         verdict(got[n["soundOutput?"]].get("say") == "MacBook Pro Speakers" and got[n["soundOutput"]].get("say") == "Studio Display", "the speaker that plays, then the next")
         done = ["soundOutput", "muteMic", "switchApp", "leftHalf", "rightHalf", "fill", "nextDisplay", "open=getsill.app", "open=~/Downloads", "stayAwake=on",
-                "pickColor", "stageManager", f"shortcut={MADE}", "sleep"]
+                "pickColor", "stageManager", "quickNote", "notificationCenter", "controlCenter", f"shortcut={MADE}", "sleep"]
         verdict(all(got[n[a]].get("done") is True for a in done), "every key done", str([a for a in done if got[n[a]].get("done") is not True]))
         verdict(got[n["ejectDisks"]].get("done") is False and "Backup" in got[n["ejectDisks"]].get("say", ""), "a disk in use is said")
         verdict([got[n[a]].get("why") for a in ("open=file:///etc/passwd", "shortcut=--help", "fold")] == ["notThat", "notThat", "unknown"], "what is refused, and why")
         verdict(got[n["stayAwake?"]].get("on") is True and got[n["muteMic"]].get("on") is True, "the toggles say how they stand")
         said = [l for l in h.all(r"^Test key: would ") if "list the shortcuts" not in l]
-        # The fifteen of `asks` that reach it, and the one pressed after the junk.
-        verdict(len(said) == 16 and not any("passwd" in l or "--help" in l for l in said), "the stand-in was asked for each once, for a look for nothing", "\n     ".join(said))
+        # The eighteen of `asks` that reach it, and the one pressed after the junk.
+        verdict(len(said) == 19 and not any("passwd" in l or "--help" in l for l in said), "the stand-in was asked for each once, for a look for nothing", "\n     ".join(said))
         log = h.all(r"^Key from ")
         verdict(len(log) == len(asks) + 1 and not any(w in l for l in log for w in ("My Day", MADE, "getsill", "Downloads", "fold")), "a line in the log for each, with nothing of the person's",
                 "\n     ".join(log))
