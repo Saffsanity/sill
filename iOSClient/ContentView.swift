@@ -707,8 +707,9 @@ struct ContentView: View {
 ///   display refuses it (UISceneErrorDomain 101): fold and turn its simulator with Tests/duorig.
 /// * The Mac's sound (docs/audio-plan.md §7.8): the Settings panel's two switches, Send Audio (the
 ///   Mac's, for every device) and Mute right under it (this device's own). In the mock: `-SillSound
-///   on|muted` makes the mock Mac send its sound and this device play it or have it muted (Mute off or
-///   on; the mock plays nothing), and `-SillSettingsCase sound|soundoff|soundnote|nosound` the Send
+///   on|muted|off|failed` makes the mock Mac send its sound and this device play it or have it muted (Mute off or
+///   on; the mock plays nothing), or send none, Send Audio off or macOS never answering (the key row's Sound, SoundKey;
+///   `-SillSoundTapAt <s>[,<s>…]` taps it, `-SillSoundOffAt <s>` turns Send Audio off as another device would), and `-SillSettingsCase sound|soundoff|soundnote|nosound` the Send
 ///   Audio row on, off, on with the Mac's note (why no sound comes), or a Mac without sound (the row
 ///   disabled, "Update Sill…", no Mute). In the normal app and under `-SillLive 1`: `-SillSoundSink
 ///   manual|device` (the engine renders offline and opens no output device, the simulator's default

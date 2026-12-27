@@ -1859,7 +1859,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pane, row 1's five buttons in their band, the strip, six caps, the trackpad
   and its vertical span, the Aa ruler, the drawer across row 1, and the dim,
   and the Menus button ending the strip's row (`menus`,
-  `stripBesideMenus`; no Sound button anywhere since 2026-10-27); with Larger
+  `stripBesideMenus`; no Sound button here since 2026-10-27: it is in the key row, SoundKey); with Larger
   Picture's keyboard (`keyboard`, from
   `keyboardHeight(for:)`, only while a window streams: `largerPicture(switchOn:
   streaming:)` and `Streaming`, and only where it is larger: `largerPictureGains`,
@@ -2173,9 +2173,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   shift on every screen, before the arrows; in the halves' one line (`halves`) Keyboard stands still after what slides
   (`Pinned`: every arrow in its first view, Spotlight a slide on where there is no room); every cap has one name wherever it
   stands (`Cap`); a row is one ordered list of `Group`s, from which all else
-  follows; `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
+  follows; Sound between Mic and Camera (SoundKey), with which the caps stand closer where one more is then in view, `gap`,
+  `narrowest`; a row that holds all of its caps stands still, `Strip.still`; `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
   `SlidingKeys`, `KeyRowSnap` and the dots under the row, `KeyRowDots`, in PortraitStreamScreen.swift draw it, the Settings
-  panel's `keys` group has the switches), `VersionLabel` (this app's version and build as its bundle says
+  panel's `keys` group has the switches), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
+  Mac's note, what a tap does in each, its look and words, the line on the other devices when Send Audio goes off, `tellsOff`; Sound Key,
+  `Sill.soundKey`, on unless turned off; pure, `Tests/checks/sound-key`; pbxproj AD27/FD27; ShareKeys reads and taps it, KeyRow's
+  `soundCap` draws it with its menu, `SoundOffLine` in StreamScreen.swift the line), `VersionLabel` (this app's version and build as its bundle says
   them, CFBundleShortVersionString and CFBundleVersion cleaned: "Sill 0.6.2 (1400)", spoken "Sill version 0.6.2,
   build 1400"; pure, `Tests/checks/version-label`; pbxproj AE01/FE01; `VersionLine` in ContentView.swift shows it,
   with Copy on a long press, at the bottom of the connect screen's footer and as the Settings panel's last line),
@@ -2564,7 +2568,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Mute; `macHasSound`, whether it shows): pbxproj AA03–AA04, and AA05/DA01 for SillAudio's product
   (AA01 and AA02 were the decoder's and the playout's). The Settings panel (`HostSettingsPanel`)
   holds the sound's two switches: the Mac's group's Send Audio (for every device, with a "Beta"
-  tag) and Mute right under it; no bar has a Sound button (Noah, 2026-10-27).
+  tag) and Mute right under it; the key row has Sound (SoundKey, 2026-12-27), and no bar a Sound button (Noah, 2026-10-27).
   This device's microphone as Sill Microphone on the Mac (docs/microphone-plan.md, the first part):
   `MicrophoneSender` (a capture buffer's 48 kHz mono frames in, kind 48's messages out: SillAudio's
   packetizer and its encoder, mono at 64 kbps, ten packets a message, the epoch and seq, each stamp the

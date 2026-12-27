@@ -1318,6 +1318,9 @@ struct StreamScreen: View {
                 ShareKeys(client, openSettingsAt: { openSettings(at: $0) }).tap(.sound)
             }
         }
+        // `-SillSoundMenuAt <s>`: the menu of the key row's Sound opened then, as press and hold opens it (SoundMenuHarness).
+        let soundMenuAt = defaults.double(forKey: "SillSoundMenuAt")
+        if !live, soundMenuAt > 0 { after(soundMenuAt) { SoundMenuHarness.open() } }
         // `-SillActiveAt '<s> <desktop|none|window ID>[; …]'`: what the mock streams changes at those seconds, as the Mac's
         // window list would say (Hide Aa When It Can’t Be Used, AaButton: the bar as the button goes and comes).
         for step in (defaults.string(forKey: "SillActiveAt") ?? "").split(separator: ";") {
@@ -2941,6 +2944,27 @@ struct LinkLineView: View {
         .animation(.easeOut(duration: 0.2), value: text)
     }
 }
+
+#if DEBUG
+/// Opens the menu of the key row's Sound for a photo: the harness has no finger, and UIKit has no public way to open the menu of a
+/// long press. DEBUG alone. The key is the lowest control on the screen that has a menu.
+@MainActor private enum SoundMenuHarness {
+    static func open() {
+        func controls(_ view: UIView) -> [UIControl] {
+            ((view as? UIControl).map { [$0] } ?? []).filter { $0.contextMenuInteraction != nil } + view.subviews.flatMap(controls)
+        }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        let lowest = windows.flatMap(controls).max { $0.convert($0.bounds, to: nil).minY < $1.convert($1.bounds, to: nil).minY }
+        let selector = NSSelectorFromString("_presentMenuAtLocation:")
+        guard let key = lowest, let menu = key.contextMenuInteraction, menu.responds(to: selector) else {
+            print("harness: no key with a menu to open"); return
+        }
+        print("harness: the menu of the key at \(key.convert(key.bounds, to: nil)) opened")
+        typealias Present = @convention(c) (AnyObject, Selector, CGPoint) -> Void
+        unsafeBitCast(menu.method(for: selector), to: Present.self)(menu, selector, CGPoint(x: key.bounds.midX, y: key.bounds.midY))
+    }
+}
+#endif
 
 /// "Sound is off for every device" over the picture (SoundKey), its symbol before it, `top` from the picture's top and in its
 /// middle; on the Duo half folded like a book, on the leading page, as the link's line. It takes no touch.

@@ -140,10 +140,11 @@ enum PhoneKeyRow {
     /// view (44 pt each, 5.25 apart), and an iPhone 375 pt wide has Sound without a slide.
     static func gap(rowWidth: CGFloat, gap: CGFloat, groups: [Group]) -> CGFloat {
         guard groups.contains(where: { if case .toggles(let toggles) = $0 { return toggles.contains(.sound) } else { return false } }) else { return gap }
-        func fits(_ gap: CGFloat) -> Int { Int(((rowWidth + gap + 0.01) / (minCapWidth + gap)).rounded(.down)) }
-        let count = groups.reduce(0) { $0 + $1.caps }, most = min(count, fits(min(gap, leastGap)))
-        guard most > min(count, fits(gap)), most > 1 else { return gap }
-        return max(min(gap, leastGap), min(gap, (rowWidth - CGFloat(most) * minCapWidth) / CGFloat(most - 1)))
+        // The most caps at `least` apart, as far apart as they can be at `minCapWidth` each: `gap` where that many fit so anyway.
+        let least = min(gap, leastGap), fits = Int(((rowWidth + least + 0.01) / (minCapWidth + least)).rounded(.down))
+        let most = min(groups.reduce(0) { $0 + $1.caps }, fits)
+        guard most > 1 else { return gap }
+        return max(least, min(gap, (rowWidth - CGFloat(most) * minCapWidth) / CGFloat(most - 1)))
     }
 
     /// The row that slides: `groups`' caps, `gap` apart, in a row `rowWidth` wide.
