@@ -52,11 +52,11 @@ check(W.places(on: mini).map(\.id) == ["desktop", "virtual", "last", "app:com.a:
 
 // MARK: The square one, the Lock Screen's and the button
 let face = W.face(mini, .desktop)
-check(face == .init(symbol: "macmini", name: "Mac mini", detail: "Desktop", mark: .none, request: .init(macID: id(1), target: .desktop)), "a Mac on its Desktop: no mark")
+check(face == .init(symbol: "macmini.gen3", name: "Mac mini", detail: "Desktop", mark: .none, request: .init(macID: id(1), target: .desktop)), "a Mac on its Desktop: no mark")
 check(face.spoken == "Mac mini, Desktop", "as VoiceOver reads it")
-check(W.face(book, .virtualDesktop) == .init(symbol: "macbook", name: "Book", detail: "Virtual Desktop", mark: .symbol("rectangle.dashed"), request: .init(macID: id(2), target: .virtualDesktop)),
+check(W.face(book, .virtualDesktop) == .init(symbol: "macbook.gen2", name: "Book", detail: "Virtual Desktop", mark: .symbol("rectangle.dashed"), request: .init(macID: id(2), target: .virtualDesktop)),
       "the Virtual Desktop: the Mac still, and its mark")
-check(W.face(mini, .lastWindow).mark == .symbol("macwindow") && W.face(mini, .lastWindow).symbol == "macmini", "the last window: the Mac still, and its mark")
+check(W.face(mini, .lastWindow).mark == .symbol("macwindow") && W.face(mini, .lastWindow).symbol == "macmini.gen3", "the last window: the Mac still, and its mark")
 let old = W.Place.app(id: "com.a", name: "Old Name")
 check(W.face(mini, old).detail == "A" && W.face(mini, old).mark == .app(a) && W.face(mini, old).request?.target == .app("com.a"), "an app: named as the shelf has it now")
 check(W.face(bare, old).detail == "Old Name" && W.face(bare, old).mark == .app(.init(id: "com.a", name: "Old Name")), "one no longer on the shelf keeps its name")
@@ -74,7 +74,7 @@ check(W.apps(on: bare, .recent).tiles.isEmpty && W.apps(on: bare, .recent).hint 
       "before any app is known: said so, and it still opens")
 let first = W.places(on: mini, .recent)
 check(first.tiles.map(\.title) == ["Desktop", "Virtual", "D", "B"] && first.hint == nil && first.head == face, "places first: the two, then two apps")
-check(first.tiles.map(\.picture).prefix(2) == [.symbol("macmini"), .symbol("rectangle.dashed")], "its Desktop is drawn as the Mac itself")
+check(first.tiles.map(\.picture).prefix(2) == [.symbol("macmini.gen3"), .symbol("rectangle.dashed")], "its Desktop is drawn as the Mac itself")
 check(first.tiles.map(\.request.target) == [.desktop, .virtualDesktop, .app("com.d"), .app("com.b")] && first.tiles.allSatisfy { $0.request.macID == id(1) }, "what each opens")
 check(first.tiles[1].spoken == "Virtual Desktop on Mac mini", "its whole name to VoiceOver")
 check(W.places(on: bare, .favorites).tiles.count == 2, "places first with no apps: the two places")
@@ -86,7 +86,7 @@ check(W.macs([id(3), id(1)], on: shelf).map(\.name) == ["Den", "Mac mini"], "the
 check(W.macs([id(3), id(3), id(9), id(1)], on: shelf).map(\.name) == ["Den", "Mac mini"], "each once, a forgotten one gone")
 check(W.macs((1...6).map(id), on: shelf).count == 4, "four at most")
 check(W.macs([id(9)], on: shelf).isEmpty && W.macs([], on: empty).isEmpty && W.macs([], on: nil).isEmpty, "none left: none shown, never others in their place")
-check(W.macs([], on: shelf).map(\.symbol) == ["macmini", "macbook", MacIcon.unknown, "desktopcomputer"] && W.macs([], on: shelf).allSatisfy { $0.request?.target == .desktop }, "each its own kind, each on its Desktop")
+check(W.macs([], on: shelf).map(\.symbol) == ["macmini.gen3", "macbook.gen2", MacIcon.unknown, "desktopcomputer"] && W.macs([], on: shelf).allSatisfy { $0.request?.target == .desktop }, "each its own kind, each on its Desktop")
 
 // MARK: A tap, read by the app
 let taps = apps.tiles.map(\.request) + first.tiles.map(\.request) + W.macs([], on: shelf).compactMap(\.request) + places.compactMap { W.face(mini, $0).request }
