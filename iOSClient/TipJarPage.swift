@@ -30,8 +30,9 @@ struct TipJarPage: View {
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { dismiss() }.disabled(isBuying)
+                    // None beside "Are You Sure?", where Done could read as a yes: Yes and Go Back are that page's two ways on.
+                    if !isAsking {
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                     }
                 }
         }
@@ -47,6 +48,8 @@ struct TipJarPage: View {
     }
 
     private var isBuying: Bool { if case .buying = flow.step { return true } else { return false } }
+
+    private var isAsking: Bool { if case .sure = flow.step { return true } else { return isBuying } }
 
     private var title: String {
         switch flow.step {
@@ -153,7 +156,7 @@ private struct TipAmounts: View {
     let choose: (TipOffer) -> Void
 
     @State private var managing = false
-    @ScaledMetric(relativeTo: .body) private var narrowest: CGFloat = 92
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var choices: [TipOffer] { TipJar.choices(kind, store.offers, active: store.active) }
 
@@ -174,7 +177,7 @@ private struct TipAmounts: View {
                     .labelsHidden()
                     .bareRow()
                 }
-                prices(TipJar.buttons(kind, store.offers, active: store.active)) { $0.shown }
+                prices(TipJar.buttons(kind, store.offers, active: store.active), across: 3) { $0.shown }
             } footer: {
                 if let note = TipJar.Copy.amountsFootnote(kind) { Text(note) }
             }
@@ -214,8 +217,10 @@ private struct TipAmounts: View {
         }
     }
 
-    private func prices(_ offers: [TipOffer], title: @escaping (TipOffer) -> String) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: narrowest), spacing: 10)], spacing: 10) {
+    /// `across` to a line, one fewer at the accessibility sizes.
+    private func prices(_ offers: [TipOffer], across: Int, title: @escaping (TipOffer) -> String) -> some View {
+        let columns = max(1, typeSize.isAccessibilitySize ? across - 1 : across)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns), spacing: 10) {
             ForEach(offers) { offer in
                 TipButton(title: title(offer)) { choose(offer) }
                     .accessibilityLabel(TipJar.Copy.amountLabel(offer))
@@ -246,7 +251,7 @@ private struct TipAmounts: View {
                 Text(words).foregroundStyle(Palette.text)
             }
             if !match.offers.isEmpty {
-                prices(match.offers) { TipJar.Copy.tipButton($0) }
+                prices(match.offers, across: match.offers.count) { TipJar.Copy.tipButton($0) }
             }
         }
     }
@@ -326,7 +331,9 @@ private struct TipButton: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(filled ? Palette.accent : Palette.control))
+            // The cards' own colour, as the list beside it draws them.
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(filled ? Palette.accent : Color(uiColor: .secondarySystemGroupedBackground)))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

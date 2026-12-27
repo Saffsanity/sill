@@ -74,6 +74,7 @@ MUTANTS = [
     ("G6 a waiting one said to have failed", S, "case .pending: return .waiting", "case .pending: return .failed"),
     ("G7 never finished", S, "                await transaction.finish()\n                await refreshActive()\n                return .tipped", "                await refreshActive()\n                return .tipped"),
     ("G8 Return says yes", P, "        .disabled(busy)\n", "        .disabled(busy)\n        .keyboardShortcut(.defaultAction)\n"),
+    ("G14 Done beside Are You Sure?", P, "if !isAsking {", "if !isBuying {"),
     ("G9 swiped away during a purchase", P, "        .interactiveDismissDisabled(isBuying)\n", ""),
     ("G10 no way to cancel but Apple's Settings", P, "        .manageSubscriptionsSheet(isPresented: $managing)\n", ""),
     ("G11 the terms not linked", P, "        Link(TipJar.Copy.terms, destination: SillLinks.terms)\n", ""),

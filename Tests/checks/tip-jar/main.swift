@@ -258,6 +258,7 @@ check("Apple's answers", ends.allSatisfy(release.contains) && release.filter { $
 check("the page buys only with the flow's yes", page.contains("guard let confirmed = flow.yes(after: waited) else { return }")
       && page.contains("Task { flow.ended(await store.buy(confirmed, with: purchase)) }") && page.filter { $0.contains("store.buy(") }.count == 1)
 check("every price button goes to Are You Sure?", page.contains("flow.choose(offer)") && page.contains("TipButton(title: title(offer)) { choose(offer) }"))
+check("no Done beside Are You Sure?, where it could read as a yes", page.contains("if !isAsking {"))
 check("no key says yes", !page.contains { $0.contains("keyboardShortcut") || $0.contains("defaultAction") })
 check("the sheet can't be swiped away during a purchase", page.contains(".interactiveDismissDisabled(isBuying)"))
 check("a monthly tip's page: where to cancel, the privacy policy and the terms", page.contains("Text(TipJar.Copy.whereToCancel(device: device)).foregroundStyle(Palette.muted)")
