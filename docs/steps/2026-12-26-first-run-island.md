@@ -13,3 +13,13 @@ the harness asks for the camera's before iOS has said where the island is, and t
 there. A person never meets that at the start, but the same rule would leave the camera's page if iOS said nothing of its island for a
 moment as the iPhone turns, and turning it is what the page is for. So the page, once offered, stays while the setup is up
 (`cameraOffered`), and the harness's own ask keeps it.
+
+**The page starts on None round an island (2026-12-27).** Noah: "if they don't set something up in the setup, then it should just default to
+none, but that's their choice." `island-default` (draft #749) is merged in: until somebody chooses, nothing is drawn there. The page had
+started on the Mac Battery and stored it at Continue, a choice nobody made. Now (`SetupPicks`, `SetupRun.styleKept`):
+
+- On an iPhone with an island None is selected, the first tile. Continue with it stores nothing where nothing is stored, and Not Now
+  stores nothing anywhere. Another style is stored as before, and None over a style chosen earlier is stored too.
+- On the Duo nothing changed: the Mac Battery selected, and Continue stores it.
+- A choice made before is where the page starts on both.
+- The page asks what Settings asks (the hinge), once it is on screen; until then the pick is "nobody chose", not a style.

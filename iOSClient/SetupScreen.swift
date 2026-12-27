@@ -221,6 +221,7 @@ struct SetupScreen: View {
         }
         .ignoresSafeArea(.keyboard)
         .foregroundStyle(look.text)
+        .onChange(of: duoEnvironment.hinge == .unknown, initial: true) { _, island in run.picks.island = island }
         .onChange(of: duoEnvironment.offersAroundCamera, initial: true) { _, offered in if offered { cameraOffered = true } }
         .onChange(of: pages, initial: true) { _, pages in run.go(to: SetupPolicy.settled(run.page, in: pages)) }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in

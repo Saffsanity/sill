@@ -45,6 +45,24 @@ check(C.shown(.macBattery, battery: none) == .dots && C.shown(.macBattery, batte
 check(C.shown(.macBattery, battery: some) == .macBattery, "…and the Mac Battery once it says one")
 for b in batteries { for s in [C.Style.none, .ripples, .dots, .sunRays] { check(C.shown(s, battery: b) == s, "\(s) shows as chosen") } }
 
+// Round a Dynamic Island, nobody having chosen (docs/steps/2026-12-26-island-default.md): nothing, whatever the Mac.
+check(C.start(island: true) == .none && C.start(island: false) == .macBattery, "the start: None round an island, the Mac Battery on the Duo (Noah, 2026-12-27)")
+check(C.shown(raw: nil, battery: noBattery, island: true) == .none, "an island, nothing chosen, a Mac without a battery: None")
+check(C.shown(raw: nil, battery: none, island: true) == .none, "…and with a Mac that does not say (an older one, or its first list not here yet)")
+check(C.shown(raw: nil, battery: some, island: true) == .none && C.shown(raw: nil, battery: charging, island: true) == .none
+      && C.shown(raw: nil, battery: MacBattery(percent: 0), island: true) == .none, "…and with a Mac that has one, at any level")
+check(C.shown(raw: "macBattery", battery: some, island: true) == .macBattery, "the Mac Battery chosen there: it shows")
+check(C.shown(raw: "later", battery: some, island: true) == .macBattery, "a style of a later build is a choice: it reads as before")
+for b in batteries {
+    check(C.shown(raw: nil, battery: b, island: false) == (C.batteryShown(b) ? .macBattery : .dots), "the Duo with nothing chosen: as it was")
+    for style in C.Style.allCases {
+        for island in [true, false] {
+            check(C.shown(raw: style.rawValue, battery: b, island: island) == C.shown(style, battery: b), "a choice shows as it did, island \(island): \(style)")
+            if C.offered(battery: b).contains(style) { check(C.shown(raw: style.rawValue, battery: b, island: island) == style, "a choice offered shows itself: \(style)") }
+        }
+    }
+}
+
 // A swipe.
 check(C.step(.dots, by: 1, battery: some) == .sunRays && C.step(.sunRays, by: 1, battery: some) == .macBattery
       && C.step(.macBattery, by: 1, battery: some) == .ripples && C.step(.ripples, by: 1, battery: some) == .dots,
@@ -466,6 +484,12 @@ check(C.Copy.footnote(mac: "Studio", batteryOffered: true).hasPrefix("On the cov
       && C.Copy.footnote(mac: "Studio", batteryOffered: true, island: true).hasPrefix("Sill draws around the Dynamic Island. With the iPhone sideways, swipe")
       && C.Copy.footnote(mac: "Studio", batteryOffered: true, island: true).hasSuffix("Studio’s charge.")
       && !C.Copy.footnote(mac: "Studio", batteryOffered: false, island: true).contains("cover"), "the footnote on an iPhone with a Dynamic Island: its own words")
+for offered in [true, false] {
+    let empty = C.Copy.footnote(mac: "Studio", batteryOffered: offered, island: true, drawn: false), drawn = C.Copy.footnote(mac: "Studio", batteryOffered: offered, island: true)
+    check(empty.hasPrefix("Pick a style and Sill draws it around the Dynamic Island. Mac Battery ") && !empty.lowercased().contains("swipe"), "None round an island: pick one, nothing to swipe")
+    check(drawn.contains("swipe") && empty.components(separatedBy: ". ").last == drawn.components(separatedBy: ". ").last, "…and the Mac Battery's words as with a style")
+    check(C.Copy.footnote(mac: "Studio", batteryOffered: offered, drawn: false) == C.Copy.footnote(mac: "Studio", batteryOffered: offered), "the Duo's words as they were, None too")
+}
 
 // MARK: The wire
 let enc = JSONEncoder(); enc.outputFormatting = .sortedKeys

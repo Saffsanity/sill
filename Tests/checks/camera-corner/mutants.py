@@ -34,6 +34,23 @@ M = [
      "offered(battery: battery).contains(chosen) ? chosen : defaultStyle"),
     ("not offered shows None", C, "offered(battery: battery).contains(chosen) ? chosen : fallback",
      "offered(battery: battery).contains(chosen) ? chosen : .none"),
+    # Round a Dynamic Island, nobody having chosen.
+    ("start: the Mac Battery round an island, as it was", C, "{ island ? .none : defaultStyle }", "{ defaultStyle }"),
+    ("start: None on the Duo too", C, "{ island ? .none : defaultStyle }", "{ .none }"),
+    ("start: the wrong way round", C, "{ island ? .none : defaultStyle }", "{ island ? defaultStyle : .none }"),
+    ("start: a style that moves there", C, "{ island ? .none : defaultStyle }", "{ island ? .dots : defaultStyle }"),
+    ("start: a choice set aside round an island", C, "shown(raw == nil ? start(island: island) : stored(raw), battery: battery)",
+     "shown(raw == nil || island ? start(island: island) : stored(raw), battery: battery)"),
+    ("start: only with a Mac without a battery", C, "shown(raw == nil ? start(island: island) : stored(raw), battery: battery)",
+     "shown(raw == nil ? start(island: island && !batteryShown(battery)) : stored(raw), battery: battery)"),
+    ("start: only with a Mac that has one", C, "shown(raw == nil ? start(island: island) : stored(raw), battery: battery)",
+     "shown(raw == nil ? start(island: island && batteryShown(battery)) : stored(raw), battery: battery)"),
+    ("start: a later build's style taken for no choice", C, "shown(raw == nil ? start(island: island)", "shown(raw.flatMap(Style.init(rawValue:)) == nil ? start(island: island)"),
+    ("start: what is kept not read", C, "start(island: island) : stored(raw), battery: battery)", "start(island: island) : defaultStyle, battery: battery)"),
+    # The words under the tiles.
+    ("words: a swipe where nothing is drawn", C, "island && !drawn ? ", "false ? "),
+    ("words: the Duo told to pick one", C, "island && !drawn ? ", "!drawn ? "),
+    ("words: pick one though one shows", C, "island && !drawn ? ", "island ? "),
     # A swipe.
     ("a swipe from the choice, not what shows", C, "let from = shown(chosen, battery: battery)", "let from = chosen"),
     ("None steps", C, "guard let at = order.firstIndex(of: from) else { return from }", "guard let at = order.firstIndex(of: from) ?? order.indices.first else { return from }"),
@@ -293,6 +310,6 @@ M = [
     ("island: the lying outline as a standing one", C, "        guard pill.width <= pill.height else { return lyingOutline(pill) }\n", ""),
     ("island: the lying outline the other way round", C, "path.addLine(to: CGPoint(x: right.x, y: pill.minY))\n        path.addRelativeArc(center: right, radius: rho, startAngle: -.pi / 2, delta: .pi)",
      "path.addLine(to: CGPoint(x: left.x, y: pill.minY))\n        path.addRelativeArc(center: right, radius: rho, startAngle: -.pi / 2, delta: .pi)"),
-    ("island: the Duo's words on an iPhone", C, "let first = island\n", "let first = false\n"),
+    ("island: the Duo's words on an iPhone", C, ': island ? "Sill draws', ': false ? "Sill draws'),
 ]
 sys.exit(0 if module.mutate("camera-corner", M, sys.argv[1]) else 1)

@@ -39,7 +39,7 @@ Deleting the app deletes its settings, so whoever installs it again is new. Neve
 | Sound | Mute, this device's, `Sill.soundMuted` | Play It Here | |
 | Desktop | `Sill.setupDesktop`, for the Mac; with A Virtual Desktop this device's Start on the Virtual Desktop too | A Virtual Desktop | hidden until a Mac takes it (`SetupPolicy.desktopOffered`) |
 | Icon | the Home Screen's icon, once, at Continue | the icon now | where iOS can change it |
-| Around the camera | Around the Camera, `SillCameraCorner` | what is drawn now (`CameraCorner.defaultStyle`) | where Settings offers it |
+| Around the camera | Around the Camera, `SillCameraCorner` | what is drawn now (`CameraCorner.start(island:)`: the Mac Battery on the Duo; None round an island, where Continue with it keeps nothing) | where Settings offers it |
 | Find your Mac | nothing; Continue starts the search | | |
 
 Not Now stores nothing and goes on. Back is the arrow, a swipe from the left edge, Esc and VoiceOver's escape gesture. A link or a
@@ -81,7 +81,7 @@ of 30 a second. `SetupLayout` has five arrangements: phone, cover, book, tall, s
 
 - #719 (the style round a Dynamic Island): joined here (branch `first-run-island`). The camera's page asks `CameraCorner.offers`, as Settings
   does; an iPhone with an island is drawn upright and on its side as the Duo is (`SetupCamera.island`, with an iPhone 17's island), its
-  own island has the picked style too, and the page starts on the Mac Battery (`CameraCorner.defaultStyle`).
+  own island has the picked style too, and the page starts on None, the first tile (Noah, 2026-12-27; `CameraCorner.start(island:)`).
 - #720 (Direct Touch for whoever never chose): nothing to change; the page starts on what `TouchMode.stored` says.
 - The languages (#701, #709, #711): SetupCopy's sentences need their entries. The Settings drafts (#680, #681): the words "Set Up Sill
   Again" belong in the search's words for the tour's row.

@@ -985,7 +985,7 @@ a white rim where the video would show, so a photo shows where a picture of `-Si
 (`desktop`: a Mac's desktop at its own size, HarnessDesktop).
 Round an iPhone's Dynamic Island (CameraIsland, 2026-12-26): `-SillLayout 402x874 -SillSafeArea 62,0,34,0
 -SillMockHardware 1` or `874x402 -SillSafeArea 0,62,21,62` (393x852 and 59 for the 14 Pro to the 16) draws an island and gives it to
-Sill as iOS would, `-SillCameraCorner` and `-SillMockBattery` as above; `-SillIsland trailing` puts it on the other side,
+Sill as iOS would, `-SillCameraCorner` and `-SillMockBattery` as above, but with nothing chosen no style shows there; `-SillIsland trailing` puts it on the other side,
 `busy` with an app's thing on it, `none` leaves it out (a notch: nothing drawn, no group in Settings). On a real screen, a
 simulator's too (`-SillLayout device`, iOS 27.1 or later), it is what iOS reports, and the console prints `island: top
 (138.3,14.0 125.3×36.7), depth 62.0` (or `leading`, `trailing`, `…, something on it`, `none`) each time that changes:
