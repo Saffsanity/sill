@@ -351,13 +351,15 @@ check("Stats for Nerds' switch, its .onChange and its footnote as the test build
       panel.contains("Toggle(isOn: $statsForNerds) {\n                Text(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: statsForNerds) { _, _ in client.noteAction() }")
       && panel.contains("Footnote(text: StatsForNerds.Copy.footnote(device: device))"))
-check("Touch Mode: the badge in the card under its choices, and what to do when touches stop under its footnote, in every mode, with a Mac that offers Native Touch",
-      panel.contains("ForEach(TouchMode.choices(mac: client.hostNativeTouch).filter { $0.badge != nil }, id: \\.self) { mode in") && panel.contains(" TouchModeBadgeRow(mode: mode)\n")
+check("Touch Mode: the chosen mode's badge after its title and no line under its choices; what to do when touches stop under its footnote, in every mode, with a Mac that offers Native Touch",
+      panel.contains("badge: TouchModeBadge(mode: touchMode, choices: TouchMode.choices(mac: client.hostNativeTouch)))") && !panel.contains("TouchModeBadgeRow")
+      && panel.contains("                .opacity(choice == mode ? 1 : 0)\n")
       && panel.contains("            if TouchMode.offersNative(client.hostNativeTouch) { Footnote(text: TouchMode.whenTouchesStop, top: 0) }\n")
-      && panel.contains("        if let badge = mode.badge { ExperimentalBadge(text: badge) }\n"))
-check("the badge read with its name by VoiceOver, never cut by large text",
-      panel.contains(".accessibilityLabel([mode.title, mode.badge].compactMap { $0 }.joined(separator: \", \"))")
-      && panel.contains("            HStack(spacing: 8) { words }.fixedSize()\n            VStack(alignment: .leading, spacing: 3) { words }\n"))
+      && panel.contains("if choice == .direct { RecommendedBadge(text: choice.badge ?? \"\") } else { ExperimentalBadge(text: choice.badge ?? \"\") }"))
+check("the badge read with the title by VoiceOver, never cut by large text",
+      panel.contains(".accessibilityLabel([title, badge?.mode.badge].compactMap { $0 }.joined(separator: \", \"))\n        .accessibilityHidden(badge?.mode.badge == nil)\n")
+      && panel.contains("                        HStack(spacing: 8) { name; badge }.fixedSize()\n                        VStack(alignment: .leading, spacing: 4) { name; badge }\n")
+      && panel.contains("                BadgedTitle(title: title, since: since, badge: badge, stacks: true)\n"))
 check("Hide Aa When It Can’t Be Used: its switch, its words", panel.contains("@AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn")
       && panel.contains("Toggle(isOn: $hidesAa) {\n                Text(AaButton.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains("Footnote(text: AaButton.Copy.footnote)"))

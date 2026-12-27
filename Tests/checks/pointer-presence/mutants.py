@@ -91,8 +91,10 @@ MUTANTS = [
     # Where Touch Mode meets Hold, Then Drag and Follow the Pointer (2026-11-30): Direct Touch's rows
     ("Native Touch says nothing under Hold, Then Drag", 'case .native: "In Native Touch, \\(mac) decides what a touch does."', "case .native: nil"),
     ("Native Touch's sentence with every Mac", "(native ? \"Native Touch:", "(true ? \"Native Touch:"),
-    ("no badge on Native Touch", "self == .native ? Self.experimental : nil", "nil"),
-    ("the badge on every choice but one", "self == .native ? Self.experimental : nil", "self != .native ? Self.experimental : nil"),
+    ("no badge for Native Touch", "case .native: Self.experimental", "case .native: nil"),
+    ("no badge for Direct Touch", "case .direct: Self.recommended", "case .direct: nil"),
+    ("Trackpad recommended too", "case .trackpad: nil\n        }\n    }\n    static let recommended", "case .trackpad: Self.recommended\n        }\n    }\n    static let recommended"),
+    ("Recommended in another word", 'static let recommended = "Recommended"', 'static let recommended = "Best"'),
     ("the badge in another word", 'static let experimental = "Experimental"', 'static let experimental = "Beta"'),
     ("the way out by a mode that is no mouse", "just switch Touch Mode to Trackpad, click", "just switch Touch Mode to Native Touch, click"),
     ("Native Touch's sentences first", '        "Direct Touch: tap what you want to click. "\n            + (native ? "Native Touch:', '        (native ? "Native Touch:'),

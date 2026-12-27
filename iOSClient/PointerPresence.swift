@@ -404,9 +404,17 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
         }
     }
 
-    /// The badge beside a choice still being tried, in the first-time setup's word (Noah, 2026-12-27: "0.8 should ship with native
-    /// touch marked as experimental"); nil for the others.
-    var badge: String? { self == .native ? Self.experimental : nil }
+    /// The badge after "Touch Mode" while this is the one chosen, in the first-time setup's words (Noah, 2026-12-27: "just add the
+    /// experimental badge next to Touch Mode. Likewise, when Direct is selected have a green badge similar to the experimental badge
+    /// that says Recommended."); nil for Trackpad.
+    var badge: String? {
+        switch self {
+        case .direct: Self.recommended
+        case .native: Self.experimental
+        case .trackpad: nil
+        }
+    }
+    static let recommended = "Recommended"
     static let experimental = "Experimental"
 
     /// What the Mac says of native touch (`WindowList.nativeTouch`) that makes it a choice: anything at all.

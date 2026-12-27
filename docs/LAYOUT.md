@@ -2393,7 +2393,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   in Trackpad mode, `showsPointer`; who takes what lands on the picture there,
   `taker`: a finger the pad, the Pencil, a connected trackpad's clicks, hover and
   scrolls and a pinch the picture; offered on an iPhone and an iPad, never on a Mac,
-  `offered`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
+  `offered`; the row's badge by the mode chosen, `badge`, drawn by HostSettingsPanel.swift's `TouchModeBadge`; Hold, Then Drag and Follow the Pointer Direct Touch's, dimmed in Trackpad
   mode, `directTouchRowsAct`; Settings' words); `TrackpadSpeed` (Trackpad Speed, #86:
   how far the pointer moves for a stroke on the pad, `Sill.trackpadSpeed`, never sent; since
   2026-12-22 a slider from 0.5× to 1.8× in tenths, 1.0×, the default, in its middle and the pad's 1.25 frames a stroke,

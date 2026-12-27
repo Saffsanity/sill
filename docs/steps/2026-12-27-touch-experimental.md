@@ -5,12 +5,11 @@ Noah, 2026-12-27: "0.8 should ship with native touch marked as experimental."
 
 - **The badge** is the first-time setup's (pull request #724): "Experimental", amber in a thin amber capsule, the same size and colours
   (`ExperimentalBadge`), growing with the text to twice its size.
-  - Device, Touch Mode's row: in the card, under the three choices, "Native Touch" and the badge. A segment holds words alone, so it
-    cannot stand inside one; in the card it goes wherever the row goes (a favorite, a found setting). Only with a Mac that offers
-    Native Touch, whatever is chosen. Where larger text leaves no room beside the name it stands under it.
+  - Device, Touch Mode's row: after the title, by the mode chosen ("The badge follows the mode", below). At first it stood under the
+    three choices, whatever was chosen.
   - Mac: after the name on Settings › Streaming's switch and on Settings › Permissions' row (`NativeTouchName`), in that window's
     smaller type, light and dark.
-  - VoiceOver: "Native Touch, Experimental" on both, as the setup says it.
+  - VoiceOver: "Native Touch, Experimental" on the Mac, "Touch Mode, Experimental" on the device.
 - **The way out**, one sentence under each switch (`whenTouchesStop`, TouchMode and NativeTouchPermission). macOS can begin a window
   drag by itself after a tap at a window's top and then takes every touch away until a mouse button goes down outside that app
   (docs/steps/2026-12-26-native-touch-stops.md: seven of seven in macOS's log, three of them in the menu bar). In Trackpad mode a tap is
@@ -21,6 +20,25 @@ Noah, 2026-12-27: "0.8 should ship with native touch marked as experimental."
   - On the Mac it is left out where macOS is too old for Native Touch.
 - README and docs/DEVELOPMENT.md say it too. The Mac's menu does not name Native Touch, and Settings' first screen says Touch Mode
   alone, so neither has a badge.
+
+## The badge follows the mode (Noah, later on 2026-12-27)
+
+Noah, with a screenshot of Settings where Direct Touch is chosen: "This shows Native Touch when a different mode is enabled. Instead of
+the second line, just add the experimental badge next to Touch Mode. Likewise, when Direct is selected have a green badge similar to the
+experimental badge that says Recommended." He saw a mock-up of the three states and said "Build it".
+
+- The line under the choices is gone. One badge after the title "Touch Mode": Direct Touch Recommended, green, in Experimental's shape
+  and size; Native Touch Experimental, as it was; Trackpad none. It shows with every Mac, also one without Native Touch.
+- It keeps the room of the widest badge (`TouchModeBadge`), so the row never changes between one line and two as a mode is picked, and
+  the choices stay under the finger. Title, badge and choices need about 530 points in the card at the ordinary text size; with less
+  the choices go under the title, as `AdaptiveRow` did before when they did not fit.
+- The line said and opened nothing but the name and the badge. What Native Touch does and the way out are the two footnotes under the
+  card, and they stay, in every mode; so the badge needs no tap.
+- VoiceOver: the title is heard with its badge ("Touch Mode, Recommended"), then the choices. Without a badge it is hidden as in every
+  such row, whose choices carry the title.
+- Left alone: Sill for Mac's two rows, where the badge is of Native Touch itself; the setup and the tour (#724), whose cards are of one
+  mode each. The setup's own Recommended is a filled blue capsule.
+- "Recommended" is the setup's word too, so its drafts in the eight languages are written (#724's words).
 
 ## With the other drafts
 

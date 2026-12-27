@@ -2179,7 +2179,8 @@ struct HostSettingsPanel: View {
         // segment chosen.
         if TouchMode.offered(isiOSAppOnMac: Self.onAMac) {
             Rows {
-                AdaptiveRow(title: "Touch Mode", since: nil) {
+                AdaptiveRow(title: "Touch Mode", since: nil,
+                            badge: TouchModeBadge(mode: touchMode, choices: TouchMode.choices(mac: client.hostNativeTouch))) {
                     Picker("Touch Mode", selection: Binding(get: { touchMode },
                                                             set: { touchModeRaw = $0.rawValue })) {
                         ForEach(TouchMode.choices(mac: client.hostNativeTouch), id: \.self) { mode in
@@ -2188,10 +2189,6 @@ struct HostSettingsPanel: View {
                     }
                     .pickerStyle(.segmented)
                     .fixedSize()
-                }
-                // In the card, since a segment holds words alone.
-                ForEach(TouchMode.choices(mac: client.hostNativeTouch).filter { $0.badge != nil }, id: \.self) { mode in
-                    TouchModeBadgeRow(mode: mode)
                 }
             }
             Footnote(text: TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch)))
@@ -3066,46 +3063,52 @@ private struct BetaTag: View {
     }
 }
 
-/// Under Touch Mode's choices: the name of the one that is still being tried and its badge, beside it or, where larger text
-/// leaves no room, under it. One element for VoiceOver ("Native Touch, Experimental").
-private struct TouchModeBadgeRow: View {
+/// After "Touch Mode", the badge of the choice made: Recommended in green, Experimental in amber, none in Trackpad. It keeps the room
+/// of the widest of its choices' badges, so the choices never move under the finger that picks one.
+private struct TouchModeBadge: View {
     let mode: TouchMode
-    /// Measured afresh when the text size changes, as `AdaptiveRow` is.
-    @Environment(\.dynamicTypeSize) private var typeSize
+    let choices: [TouchMode]
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { words }.fixedSize()
-            VStack(alignment: .leading, spacing: 3) { words }
+        ZStack(alignment: .leading) {
+            ForEach(choices.filter { $0.badge != nil }, id: \.self) { choice in
+                Group {
+                    if choice == .direct { RecommendedBadge(text: choice.badge ?? "") } else { ExperimentalBadge(text: choice.badge ?? "") }
+                }
+                .opacity(choice == mode ? 1 : 0)
+            }
         }
-        .id(typeSize)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.bottom, 10)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel([mode.title, mode.badge].compactMap { $0 }.joined(separator: ", "))
-    }
-    @ViewBuilder private var words: some View {
-        Text(mode.title).font(.footnote).foregroundStyle(Palette.muted)
-        if let badge = mode.badge { ExperimentalBadge(text: badge) }
     }
 }
 
-/// "Experimental" as the first-time setup draws it: amber in a thin amber capsule, growing with the text to twice its size.
+/// "Experimental" as the first-time setup draws it, in amber.
 struct ExperimentalBadge: View {
     let text: String
+    var body: some View { CapsuleBadge(text: text, ink: Color(hex: 0xFFC46B), fill: Color(hex: 0xFFB450, opacity: 0.15)) }
+}
+
+/// "Recommended", the same in green.
+struct RecommendedBadge: View {
+    let text: String
+    var body: some View { CapsuleBadge(text: text, ink: Color(hex: 0x84DDA3), fill: Color(hex: 0x50DC82, opacity: 0.15)) }
+}
+
+/// A word in a thin capsule of its color, growing with the text to twice its size.
+private struct CapsuleBadge: View {
+    let text: String
+    let ink: Color
+    let fill: Color
     @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
     var body: some View {
-        let amber = Color(hex: 0xFFC46B)
         Text(text)
             .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
-            .foregroundStyle(amber)
+            .foregroundStyle(ink)
             .padding(.horizontal, 8)
             .frame(minHeight: 20)
             .background {
-                Capsule().fill(Color(hex: 0xFFB450, opacity: 0.15))
-                Capsule().strokeBorder(amber.opacity(0.62), lineWidth: 1)
+                Capsule().fill(fill)
+                Capsule().strokeBorder(ink.opacity(0.62), lineWidth: 1)
             }
     }
 }
@@ -3122,27 +3125,57 @@ private struct RowTitle: View {
     }
 }
 
-/// A title with its control beside it, or under it when larger text leaves no room beside.
+/// An `AdaptiveRow`'s title with its badge (Touch Mode's) after it, or under it where larger text leaves no room (`stacks`).
+/// The control carries the same title for VoiceOver, so this one is heard only for its badge: "Touch Mode, Recommended".
+private struct BadgedTitle: View {
+    let title: String
+    let since: Double?
+    let badge: TouchModeBadge?
+    var stacks = false
+    var body: some View {
+        Group {
+            if let badge {
+                if stacks {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { name; badge }.fixedSize()
+                        VStack(alignment: .leading, spacing: 4) { name; badge }
+                    }
+                } else {
+                    HStack(spacing: 8) { name; badge }
+                }
+            } else {
+                name
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([title, badge?.mode.badge].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityHidden(badge?.mode.badge == nil)
+    }
+    private var name: some View { RowTitle(title: title, since: since) }
+}
+
+/// A title with its control beside it, or under it when larger text or a badge leaves no room beside.
 private struct AdaptiveRow<Control: View>: View {
     let title: String
     let since: Double?
+    let badge: TouchModeBadge?
     let control: Control
     /// A text size change while the panel is open left the menu picker measured at the old size
     /// (seen going from accessibility sizes back to Large: the row stayed stacked), so the row is
     /// rebuilt, and measured afresh, whenever it changes.
     @Environment(\.dynamicTypeSize) private var typeSize
-    init(title: String, since: Double?, @ViewBuilder control: () -> Control) {
-        self.title = title; self.since = since; self.control = control()
+    init(title: String, since: Double?, badge: TouchModeBadge? = nil, @ViewBuilder control: () -> Control) {
+        self.title = title; self.since = since; self.badge = badge; self.control = control()
     }
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
-                label
+                BadgedTitle(title: title, since: since, badge: badge)
                 Spacer(minLength: 8)
                 control
             }
             VStack(alignment: .leading, spacing: 8) {
-                label
+                BadgedTitle(title: title, since: since, badge: badge, stacks: true)
                 control
             }
             .padding(.vertical, 8)
@@ -3150,8 +3183,6 @@ private struct AdaptiveRow<Control: View>: View {
         .id(typeSize)
         .rowFrame()
     }
-    /// The control carries the same title for VoiceOver, so this one is not read twice.
-    private var label: some View { RowTitle(title: title, since: since).accessibilityHidden(true) }
 }
 
 /// One gesture and what it does on the Mac: the words side by side when they fit and stacked when
