@@ -274,7 +274,7 @@ struct HostSettingsPanel: View {
     @Environment(\.duoFold) private var duoFold
     /// The iPhone Duo's hinge (any other device: unknown): Around the Camera's row shows only on the Duo.
     @Environment(\.duoEnvironment) private var duoEnvironment
-    /// Around the Camera (CameraCorner): the style around the Duo's cover camera, this device's own, never sent.
+    /// Around the Camera (CameraCorner): the style around the Duo's cover camera or an iPhone's Dynamic Island, this device's own, never sent.
     @AppStorage(CameraCorner.key) private var cameraCornerRaw = CameraCorner.defaultStyle.rawValue
     @AppStorage(CoverTurning.key) private var hingeDownOnly = CoverTurning.defaultOn
     /// Hide Aa When It Can’t Be Used (AaButton): off unless turned on, this device's own, never sent.
@@ -1474,6 +1474,7 @@ struct HostSettingsPanel: View {
         h.syncNotices = syncFolder
         h.syncOwnNotices = syncNotices
         if let info = client.macInfo, case .pairThisDevice = awayState(info) { h.pairsHere = true }
+        h.aroundCamera = aroundCamera
         return h
     }
 
@@ -2788,7 +2789,8 @@ struct HostSettingsPanel: View {
         case .unlock: return [UnlockPolicy.Copy.footnote(mac: mac, method: UnlockPasswordStore.availability().method ?? .faceID, device: device)]
         case .appIcon: return [AppIconChoice.Copy.footnote(device: device)]
         case .cameraCorner:
-            return [CameraCorner.Copy.footnote(mac: mac, batteryOffered: CameraCorner.offered(battery: client.macBattery).contains(.macBattery))]
+            return [CameraCorner.Copy.footnote(mac: mac, batteryOffered: CameraCorner.offered(battery: client.macBattery).contains(.macBattery),
+                                                 island: duoEnvironment.hinge == .unknown)]
         case .hingeDown: return [CoverTurning.Copy.footnote]
         case .hideAa: return [AaButton.Copy.footnote]
         case .tour: return [TourPolicy.takeTourFootnote(device: device)]
@@ -2881,11 +2883,12 @@ struct HostSettingsPanel: View {
     /// Around the Camera (CameraCorner; Noah, 2026-12-20: "the settings page should show the effects in a select screen
     /// the same way the icons are shown, also put them below the icons. This is only on the Duo for now."): what the
     /// iPhone Duo's cover draws round its camera when it is closed, the same choice a swipe there makes, as App Icon's
-    /// tiles (CameraCornerPicker), right under them; only on the Duo. The Mac Battery only while the Mac says its battery,
+    /// tiles (CameraCornerPicker), right under them; on the Duo, and since 2026-12-26 on an iPhone whose Dynamic Island iOS
+    /// reports (Noah: "The same settings group"), the footnote in its own words there. The Mac Battery only while the Mac says its battery,
     /// and the tile marked is what the cover shows (the default while the choice is not offered). Its own getter, small:
     /// the panel's type depth overflowed the main thread's stack on iOS 27.3.
     @ViewBuilder private var cameraCorner: some View {
-        if duoEnvironment.hinge != .unknown {
+        if aroundCamera {
             let offered = CameraCorner.offered(battery: client.macBattery)
             Text(CameraCorner.Copy.rowTitle)
                 .font(.footnote.weight(.medium))
@@ -2895,9 +2898,12 @@ struct HostSettingsPanel: View {
                 .padding(.bottom, 6)
                 .accessibilityAddTraits(.isHeader)
             Rows { one(.cameraCorner) }
-            Footnote(text: CameraCorner.Copy.footnote(mac: mac, batteryOffered: offered.contains(.macBattery)))
+            Footnote(text: CameraCorner.Copy.footnote(mac: mac, batteryOffered: offered.contains(.macBattery),
+                                                      island: duoEnvironment.hinge == .unknown))
         }
     }
+
+    private var aroundCamera: Bool { CameraCorner.offers(duo: duoEnvironment.hinge != .unknown, island: duoEnvironment.island) }
 
     /// Hinge Down When Sideways (CoverTurning): the closed iPhone Duo turned sideways only with the hinge at the bottom, on
     /// unless turned off; on the Duo alone. The app's root hears the change (CoverTurningKeeper).
