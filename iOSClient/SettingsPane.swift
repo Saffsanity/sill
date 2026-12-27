@@ -21,6 +21,10 @@ enum SettingsPane {
     static let twoFrom = CGSize(width: 800, height: 560)
     /// No column wider than this, so a row's words and its control stay near each other on an iPad.
     static let maxColumn: CGFloat = 600
+    /// The card a tapped badge opens (`Layout.note`): at most this wide, as the HDR notice in the picture, and this far from its badge
+    /// and from its page's ends.
+    static let noteWidest: CGFloat = 340
+    static let noteGap: CGFloat = 8
     /// Under Disconnect pinned at the screen's foot, where the screen has no home indicator (`Layout.footBottom`).
     static let footGap: CGFloat = 16
     /// Between a menu's page's way back and the page's name under it, at the ordinary text size (it grows with the text):
@@ -143,6 +147,22 @@ enum SettingsPane {
             return CGRect(x: from, y: scroll.minY, width: max(0, to - from), height: scroll.height)
         }
 
+        /// Where the small card a tapped badge opens goes (HostSettingsPanel's BadgeCard), in the leading-edge space, `badge` too: under the
+        /// badge, over it where the page has no room below, else as low as the page lets it; within the badge's own column, so never on
+        /// the fold, and clear of the home indicator. `height`: the card's in the room it is told; a taller one scrolls inside it.
+        func note(by badge: CGRect, height: (CGSize) -> CGFloat) -> CGRect {
+            let lower = page(deviceScroll)
+            let there = lower.contains(CGPoint(x: badge.midX, y: badge.midY))
+            let page = there ? lower : page(macScroll), column = there ? device : mac
+            let top = page.minY + SettingsPane.noteGap
+            let end = max(top, page.maxY - (page.maxY < size.height ? SettingsPane.noteGap : max(bottom, SettingsPane.noteGap)))
+            let room = CGSize(width: min(SettingsPane.noteWidest, column.width), height: end - top)
+            let tall = min(height(room), room.height)
+            let x = min(max(badge.minX - 12, column.minX), column.maxX - room.width)       // its words begin where the badge does
+            let under = badge.maxY + SettingsPane.noteGap, over = badge.minY - SettingsPane.noteGap - tall
+            return CGRect(x: x, y: under + tall <= end ? under : over >= top ? over : end - tall, width: room.width, height: tall)
+        }
+
         /// The pane's whole width in that space, from the screen's leading edge to its trailing one, the insets beside the
         /// stream screen in it: x is 0 or less, the leading inset. The first screen and a menu's page are each this wide
         /// (SettingsPager), so a page slides from the screen's own edge.
@@ -167,7 +187,7 @@ enum SettingsPane {
             rightToLeft ? CGRect(x: width - r.maxX, y: r.minY, width: r.width, height: r.height) : r
         }
 
-        /// A rect of the leading-edge space in the screen's own, left to right (the checks' view of it).
+        /// A rect of the leading-edge space in the screen's own, left to right (the checks' view of it), or one of those in this space.
         func onScreen(_ r: CGRect) -> CGRect { Self.leading(r, width: size.width, rightToLeft: rightToLeft) }
 
         /// The header's span, x and width in the leading-edge space: the Mac's column in one column,

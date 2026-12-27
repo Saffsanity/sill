@@ -405,6 +405,37 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
         }
     }
 
+    /// The badge after "Touch Mode" while this is the one chosen, in the first-time setup's words (Noah, 2026-12-27: "just add the
+    /// experimental badge next to Touch Mode. Likewise, when Direct is selected have a green badge similar to the experimental badge
+    /// that says Recommended."); nil for Trackpad.
+    var badge: String? {
+        switch self {
+        case .direct: Self.recommended
+        case .native: Self.experimental
+        case .trackpad: nil
+        }
+    }
+    static let recommended = "Recommended"
+    static let experimental = "Experimental"
+
+    /// What a tap on the badge opens (Noah, 2026-12-27: "a tap on experimental or recommended should explain why"): its title, and its
+    /// paragraphs with a Mac called `mac`. Experimental's say what the notes under the card say, in the same sentences.
+    func why(mac: String) -> (title: String, lines: [String])? {
+        switch self {
+        case .direct: (Self.whyRecommended, [Self.easiest])
+        case .native: (Self.whyExperimental, [Self.nativeNote(mac: mac), Self.stillNew, Self.whenTouchesStop])
+        case .trackpad: nil
+        }
+    }
+    static let whyRecommended = "Why Recommended?"
+    static let whyExperimental = "Why Experimental?"
+    /// Direct Touch's tap is a click where the finger is (InputOverlay), with every Mac Sill streams and every app.
+    static let easiest = "It’s the easiest one to start with: just tap what you want to click. Your Mac sees an ordinary mouse click, so it works in every app."
+    static let stillNew = "It’s still pretty new, and some apps don’t act on touches. For those, just choose Direct Touch."
+    /// VoiceOver's, of the badge.
+    static let whyHint = "Says why."
+    static let whyClose = "Close"
+
     /// What the Mac says of native touch (`WindowList.nativeTouch`) that makes it a choice: anything at all.
     static func offersNative(_ mac: Int?) -> Bool { mac != nil }
 
@@ -456,11 +487,22 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// With a Mac that has native touch (`native`), its sentences second, in the order of the choices.
     static func footnote(mac: String, device: String, native: Bool = false) -> String {
         "Direct Touch: tap what you want to click. "
-            + (native ? "Native Touch: apps on \(mac) feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. " : "")
+            + (native ? nativeNote(mac: mac) + " " : "")
             + "Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
             + " In Trackpad mode, a pinch doesn’t zoom the picture."
             + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
     }
+
+    /// Native Touch's part of it, which its badge says too (`why`).
+    static func nativeNote(mac: String) -> String {
+        "Native Touch: apps on \(mac) feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture."
+    }
+
+    /// Under the footnote, with a Mac that has native touch: the way out of the drag macOS can begin by itself after a tap at a
+    /// window's top, which takes every touch away until a mouse button goes down outside that app
+    /// (docs/steps/2026-12-27-touch-experimental.md). Trackpad's tap is that button; a streamed window's picture has no menu bar in
+    /// it, so the sentence says where one is. There in every mode: it must not go the moment Trackpad is chosen.
+    static let whenTouchesStop = "If your touches ever stop working, just switch Touch Mode to Trackpad, click once in your Mac’s menu bar (tap Desktop to see it), and then switch back."
 
     /// Whether Settings offers Touch Mode: on an iPhone and an iPad, never on a Mac running the iPad app, which has no
     /// touch screen: its mouse's and trackpad's clicks are iPadOS's pointer there, which the pad over the picture hands

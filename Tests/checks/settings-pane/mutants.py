@@ -107,6 +107,17 @@ MUTANTS = {
         "var systemEdgeEffectHidden: SettingsPane.Edges { arrangement == .oneColumn ? .all : [] }"),
     "M53 every edge without the sides": ("static let all: Edges = [.top, .leading, .bottom, .trailing]",
                                          "static let all: Edges = [.top, .bottom]"),
+    # The card a tapped badge opens.
+    "M54 a card on the other page of the fold": ("let page = there ? lower : page(macScroll), column = there ? device : mac",
+                                                 "let page = page(macScroll), column = mac"),
+    "M55 a card past the column's end": ("let x = min(max(badge.minX - 12, column.minX), column.maxX - room.width)", "let x = max(badge.minX - 12, column.minX)"),
+    "M56 a card before the column's start": ("let x = min(max(badge.minX - 12, column.minX), column.maxX - room.width)", "let x = min(badge.minX - 12, column.maxX - room.width)"),
+    "M57 a card always under its badge": ("y: under + tall <= end ? under : over >= top ? over : end - tall", "y: under"),
+    "M58 a card over the page's top": ("under : over >= top ? over : end - tall", "under : over"),
+    "M59 a card taller than its page": ("let tall = min(height(room), room.height)", "let tall = height(room)"),
+    "M60 a card on the home indicator": ("? SettingsPane.noteGap : max(bottom, SettingsPane.noteGap)))", "? SettingsPane.noteGap : SettingsPane.noteGap))"),
+    "M61 a card wider than its column": ("width: min(SettingsPane.noteWidest, column.width)", "width: SettingsPane.noteWidest"),
+    "M62 a card never over its badge": ("under : over >= top ? over : end - tall", "under : end - tall"),
     # Closing.
     "M27 the overlay puts the keyboard back":("var backToStream: Bool { self == .done || self == .harness }",
                                                "var backToStream: Bool { self == .done || self == .harness || self == .overlay }"),

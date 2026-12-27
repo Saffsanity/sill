@@ -26,6 +26,10 @@ enum NativeTouchPermission {
     static func explanation(accessibility: Bool) -> String { purpose + (accessibility ? kept : how) }
 
     static let title = "Native Touch"
+    /// The badge after it, on both rows, in the word the device says (TouchMode.experimental; Noah, 2026-12-27).
+    static let badge = "Experimental"
+    /// VoiceOver's, as the device says it.
+    static var spoken: String { title + ", " + badge }
     private static let purpose = "Lets apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. It needs Apple’s approval, which comes built into Sill, and Accessibility"
     private static let kept = ", which this Mac keeps under System & App Protection Override."
     private static let how = ". On this Mac it’s under System & App Protection Override: click +, choose Sill, then Override System Protections."
@@ -35,8 +39,11 @@ enum NativeTouchPermission {
 
     // Settings › Streaming
 
-    static let toggle = title
     static let footnote = "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s settings on the device. Needs macOS 27.3 or later."
+
+    /// After the footnote: the way out of the drag macOS can begin by itself after a tap at a window's top, which takes every touch
+    /// away until a mouse button goes down outside that app (docs/steps/2026-12-27-touch-experimental.md).
+    static let whenTouchesStop = "If your touches ever stop working, just switch Touch Mode to Trackpad on your iPhone or iPad, click once in this Mac’s menu bar, and then switch back."
 
     /// What the switch shows: off and dimmed where macOS is too old, whatever is saved, which counts once macOS is updated.
     static func switchOn(_ on: Bool, macOSTakesIt: Bool) -> Bool { on && macOSTakesIt }

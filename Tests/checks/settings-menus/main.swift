@@ -452,6 +452,25 @@ check("Stats for Nerds' switch, its .onChange and its footnote as the test build
       panel.contains("Toggle(isOn: $statsForNerds) {\n            RowName(StatsForNerds.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: statsForNerds) { _, _ in client.noteAction() }")
       && panel.contains("Footnote(text: StatsForNerds.Copy.footnote(device: device))"))
+check("Touch Mode: the chosen mode's badge after its title and no line under its choices; what to do when touches stop under its footnote, in every mode, with a Mac that offers Native Touch",
+      panel.contains("badge: TouchModeBadge(mode: touchMode, choices: TouchMode.choices(mac: client.hostNativeTouch), mac: mac))") && !panel.contains("TouchModeBadgeRow")
+      && panel.contains("                .opacity(choice == mode ? 1 : 0)\n")
+      && panel.contains("            if TouchMode.offersNative(client.hostNativeTouch) { Footnote(text: TouchMode.whenTouchesStop, top: 0) }\n")
+      && panel.contains("if choice == .direct { RecommendedBadge(text: choice.badge ?? \"\") } else { ExperimentalBadge(text: choice.badge ?? \"\") }"))
+check("the badge read with the title by VoiceOver, never cut by large text",
+      panel.contains(".accessibilityLabel([\"Touch Mode\", mode.badge].compactMap { $0 }.joined(separator: \", \"))\n        .accessibilityHint(TouchMode.whyHint)\n        .accessibilityFocused($heard)\n        .accessibilityHidden(mode.badge == nil)\n")
+      && panel.contains("RowTitle(title: title, since: since).accessibilityHidden(true)")
+      && panel.contains("                        HStack(spacing: 8) { name; badge }.fixedSize()\n                        VStack(alignment: .leading, spacing: 4) { name; badge }\n")
+      && panel.contains("                BadgedTitle(title: title, since: since, badge: badge, stacks: true)\n"))
+check("a tap on the badge opens why, for the mode chosen and this Mac, and Trackpad's empty place opens nothing",
+      panel.contains("        Button { open = true } label: {\n            ZStack(alignment: .leading) {\n                ForEach(choices.filter { $0.badge != nil }")
+      && panel.contains("guard open, let why = mode.why(mac: mac) else { return nil }") && panel.contains(".allowsHitTesting(mode.badge != nil)")
+      && panel.contains(".onChange(of: mode) { open = false }"))
+check("the card is the pane's own, over every row, never a system popover; it closes by its X, a tap beside it, Esc and VoiceOver's escape",
+      panel.contains(".overlayPreferenceValue(BadgeWhy.Key.self, alignment: .topLeading) { AnyView(BadgeCardPlace(why: $0, layout: layout)) }") && !panel.contains(".popover(")
+      && panel.contains(".noticeCard(largest: .accessibility3, ground: 1, close: why.close, label: TouchMode.whyClose)") && panel.contains(".onTapGesture(perform: why.close)")
+      && panel.contains(".background(EscapeKey(action: why.close))") && panel.contains(".accessibilityAction(.escape, why.close)"))
+check("the card is placed by the badge right to left too", panel.contains("badge: layout.onScreen(space[why.badge])"))
 check("Hide Aa When It Can’t Be Used: its switch, its words", panel.contains("@AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn")
       && panel.contains("Toggle(isOn: $hidesAa) {\n            RowName(AaButton.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains("Footnote(text: AaButton.Copy.footnote)"))
