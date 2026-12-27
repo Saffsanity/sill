@@ -126,6 +126,88 @@ lights as it arrives, and a line says which are still to press. System Settings 
 and its settings; nothing in it that lights as a button is pressed was found. Beside it `SillControllerLog` (docs/BUILD-AND-RUN.md)
 says what Sill handed macOS.
 
+## 3c. Steam read nothing of it, and the way out (2026-12-24, settled 2026-12-25)
+
+Noah, 2026-12-24, his first evening with §3b's controller: "The touch controller doesn't seem to be working at all"; "I want this
+to work with regular Mac [controller support] as we set it up, as well as steam input". Then, with Steam Input turned off for the
+game: "the controller works flawlessly". So macOS's half is right and stays as it is; the fault is in how Steam reads it.
+
+**The cause, in Steam's own library** (SDL 3; `SDL-release-3.4.0-2139-gc53ff74f2` in the Steam.app of 2026-12-21, its code read without
+running it, and that commit's public source):
+
+1. macOS shows the connection of every controller an app makes as "Virtual", whatever the app asked for (its registry, 27.3.1; §3b
+   thought the asking was enough).
+2. `src/hidapi/mac/hid.c`, `create_device_info_with_usage`: the bus is USB for exactly "USB", Bluetooth for a name that begins with
+   "Bluetooth", and for "Virtual" none. `SDL_hidapijoystick.c`, `HIDAPI_AddDevice`: `device->is_bluetooth = (info->bus_type ==
+   SDL_HID_API_BUS_BLUETOOTH)`, and the name it goes by says a cable (bus 03 in Steam's log).
+3. `SDL_hidapi_xboxone.c`, `HIDAPI_DriverXboxOne_UpdateDevice`: `else if (device->is_bluetooth || ctx->xbox_nano)` reads report 1, `else
+   HIDAPI_GIP_ProcessData(…)` reads a cable's packets. Report 1 is no packet it knows (command 1, "acknowledge"), so it says nothing: found,
+   opened, never a button. With the stick in some places it is even read as a packet of nonsense.
+
+**What others present.** Four that make a controller on a Mac, from their public sources:
+
+| Project | What it presents | Reaches |
+|---|---|---|
+| [InputConfig](https://github.com/ryleighnewman/InputConfig) (`VirtualGamepad.swift`, IOHIDUserDevice) | 045E:0B13 with the cable's states beside Bluetooth's; or 054C:0CE6, 054C:09CC, 057E:2009 as on a cable, up to 125 reports a second | macOS's framework, and "games and apps built on SDL 3" (its notes for 1.12) |
+| [JoyCon2Mac](https://github.com/OZORDI/JoyCon2Mac) (DriverKit, so its connection may say "USB") | 054C:0CE6 as on a cable, 64 bytes, features 9 and 0x20 answered | said to be meant for macOS's framework, SDL and Chrome; nothing says it was tried |
+| [Lumen](https://github.com/saxlamen/Lumen) (`hid_gamepad.m`, IOHIDUserDevice) | 045E:02FD, "Bluetooth" asked for | macOS's framework; by the cause above, not SDL 3 |
+| [Sunshine](https://github.com/LizardByte/Sunshine) | none on a Mac | – |
+
+None of them says it was tried in Steam itself. Apple's engineers: a made-up controller of a kind macOS knows "might technically" work, with
+no promise that it goes on doing so ([thread 812774](https://developer.apple.com/forums/thread/812774)).
+
+**The candidates.** macOS takes a made-up controller only of the products its list marks for it (`GCIOMatchVirtual`: the wireless
+Xbox ones, the DualShock 4's two, the DualSense's two, the Switch Pro), so a common wired pad with a published map is out, as is
+every wired Xbox product.
+
+| Key's value | macOS's reader | Steam's reader | Steam and games show | What it costs |
+|---|---|---|---|---|
+| `xbox` (the default until 2026-12-25) | yes | no: the above | – | Steam Input off for each game |
+| `xboxboth` (the net) | yes: report 1; 0x20 and 7 it drops | yes: 0x20 and 7; report 1 made one packet it passes over | an Xbox controller, A B X Y | the left stick up to 0.7 % off in macOS's report; two or three reports a state |
+| **`xboxbluetooth`** (what Sill makes) | as `xbox` | yes where macOS takes the connection when asked again after the controller exists: it did on Noah's Mac (InputConfig says it can be refused) | as `xbox` | rests on one property of macOS's; the log says at once |
+| `playstation` (the second) | yes: 64 bytes, connection not "Bluetooth"; asks a made-up one nothing | yes: a connection that is not Bluetooth is the cable, whose report this is; asks for 0x12 and 0x02, answered | a PS4 controller: ✕ ○ □ △ where Sill's pad has A B X Y | other symbols; Steam's own switch for PlayStation controllers; sticks in 255 steps; no Share |
+| DualSense | yes, after asks a made-up one has to answer | yes, by its size | a PS5 controller | as `playstation` with more to answer: not built |
+| Switch Pro | yes | only after a talk of commands and replies | a Switch controller | the most to imitate, A and B by Nintendo's places: not built |
+| `plain` | no (§3a) | by place, no map | an unknown joystick | macOS's half lost: not a way out |
+
+`xboxboth` rests on neither reader's view of the connection being changed: were it one day called Bluetooth, Steam would read report 1 and
+drop the rest.
+
+**What Noah found** (2026-12-25, his Mac, macOS 27.3.1, a test build of this branch, Steam Input on, Slay the Spire 2):
+
+- `xboxboth`: "the controller responded to all of them." The log: "connection Virtual".
+- `xboxbluetooth`: "Your Xbox Bluetooth profile Totally worked inside Slay the Spire. I assume that's the solution we're going to go with
+  then?", after the game was started again; in Steam's Big Picture too. The log: "player 1's is Sill controller (xboxbluetooth, 045e:0b13,
+  connection Bluetooth Low Energy)". So macOS does take the connection when it is asked again.
+
+**The default since: `xboxbluetooth`, with `xboxboth` as a net under it** (`PadChoice.sills`; with no key, and for a word the key does not
+know). It is that controller as it really is, one report a state and the left stick exact, and nothing in it is made for one library's
+way of reading. What it rests on, that macOS takes the connection, one Mac and one version of macOS have shown. So Sill reads the connection back right after
+asking (the same reading as the log's), and `PadChoice.instead` decides: a name that begins with "Bluetooth", which is what Steam's library goes by, and the
+controller stays; anything else, or nothing, and it is made as `xboxboth`, which Steam reads whatever the connection is called. The log then
+says so: "Controllers: macOS calls player 1's connection Virtual, not Bluetooth, though asked again; made as xboxboth instead, so that Steam reads it too."
+
+The two have different descriptors, and macOS takes a descriptor only as a controller is made. So the net is not the same controller
+sending something else: the first is let go before it has sent a report, and the other made. On such a Mac a controller may be seen to
+come and go once, for a moment, each time one is made. No controller changes its reports while a game holds it.
+
+A word set by hand is obeyed as it is, with no net: `xboxbluetooth` by hand stays that even where macOS says "Virtual".
+
+**The controller stays** (Noah: "First it says in Xbox one controller is connected, and then it says it's disconnected"). Each of the
+removals in his log came as the device's list no longer had its controller, never at a cover or a turn (those keep it, §10): Touch
+Controller turned off in Settings, which is the only way to touch the picture, and on again. The rule now: **a player stays while its
+device is connected**; one without a controller is let go, and is the same controller to the game when one comes back in its place, a
+real one after the touch one too. Such a player is its device's, not a connection's: a device whose two switches are off sends no list on
+the connection it moved or came back to, so the Mac keeps the player by the device's key alone (`GamepadHostPolicy.update(peers:)`); one
+with its controller still waits for its device's list there, as before. It goes 10 s after the device really does, when Use iPhone and iPad controllers goes off on the Mac, when
+the pairing goes, when another user is on the Mac's screen, and when a fifth controller wants its place. The cost: a game is not told that a
+controller was switched off or ran out of battery while its device is there.
+
+**Holds.** The one "heard nothing for 1 s" of that night (04:37:14) was not the device's silence (its beats go 4 times a second, and
+Home was held for 6.3 s without it) nor the link's: Sill on the Mac stood still for 1.2 s as the game started (its sound's clock, a
+picture 1.2 s old and its own once-a-second line, 1.5 s after the last, say the same). The watchdog woke first and took the time for silence.
+Now only silence the Mac listened to counts.
+
 ## 4. What only Noah can do
 
 1. **Ask Apple** for HID Virtual Device for `me.saffer.sill.mac` (Certificates, Identifiers & Profiles › Identifiers
@@ -133,7 +215,8 @@ says what Sill handed macOS.
    secret `SILL_PROVISION_PROFILE` replaced, and the entitlement added to the release entitlements.
 2. **E2, with the Xbox identity (§3b):** System Settings › Game Controllers lists "Sill controller"; `see.html` in Safari shows
    every button; then a game launcher's controller tester and a game. (The plain one: §3a.)
-3. **Latency:** film a button and the screen at 240 fps (the scoping's E4).
+3. **Steam (§3c):** with Steam Input on, done on 2026-12-25. Left: a game with Steam Input off, and that a game sees one controller, not two.
+4. **Latency:** film a button and the screen at 240 fps (the scoping's E4).
 
 ## 5. Open (V list of the scoping, still open)
 
@@ -177,14 +260,29 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   to the Mac by the same rule as a controller's (either switch on). No Layout row: one arrangement (below).
 - **It replaces touch (Noah, 2026-12-20:** "I don't want the trackpad to be underneath, this should completely replace
   it", the typical touch controls off "until they went to settings and toggled the regular touchscreen back"). While it
-  shows (its switch, a session, Sill in front, nothing over the stream) the picture takes **no** touch, upright or
-  sideways: no tap, drag, pinch, scroll, long press, Pencil or the Touch Mode's own gestures (`PictureTouchSink` over
-  the picture's input view and its Trackpad mode's view; `TouchPadLayout.Placement.pictureTakesTouches`). Only the
-  controller's controls answer. The bar and its buttons keep working (Settings is where it is turned off), and in Full
+  shows (its switch, a session, Sill in front, nothing over the stream) a picture under it takes **no** touch: no tap,
+  drag, pinch, scroll, long press, Pencil or the Touch Mode's own gestures (`PictureTouchSink` over the picture's input
+  view and its Trackpad mode's view). Only the controller's controls answer, and since 2026-12-25 the small trackpad in
+  its middle (below). The bar and its buttons keep working (Settings is where it is turned off), and in Full
   Screen so do the ways back to the bar (the swipe in from the left edge, on the window, and the shake); a finger that
   lands on a control is the control's, never the swipe's (`EdgeBandControl`), and the edge beside the controls is the
   swipe's. A hardware keyboard still types (the input view keeps first responder). Off gives
   every touch back at once, no reconnect.
+- **Clear of it, the picture keeps its touches** (2026-12-25; Noah: "when the Device is in portrait and the controls don't
+  overlap at all with the screen, I think the picture could be touchable same as when the controller is not active […] This
+  would obviously not be enabled if the user was using the Sill full screen functionality and then the controller"). Until
+  then it took none upright either.
+  - *The rule* (`TouchPadRoom.pictureTakesTouches`): the picture takes touches exactly as with the controller off (the same
+    views and settings) wherever the controller's place lies nowhere over the picture's. Both are the layout's own rectangles
+    (`Standing.rect`, `Standing.picture`), so no device is named: upright on an iPhone, the Duo's cover, the Duo open flat and in
+    its laptop pose, and an iPad, 90 points or more apart. On its side the controller lies over the picture: none. In Full
+    Screen the picture's place counts as the whole window, wherever in it the picture lies: none, in every pose.
+  - *No switch* (Noah: "Don't add a switch. I don't think it's necessary. The picture is very far away from the controller").
+    A real controller changes nothing about touches, as before.
+  - *A finger that slides:* a touch is whose it began as until it lifts. One that began on the picture and slides onto a control
+    presses nothing; one that began on a control or on the small trackpad never reaches the picture. A thumb on a stick and a
+    finger on the picture work at once, each counted by its own view.
+  - *Pinch to zoom:* the zoomed picture grows inside its pane and is cut off at its edges, so it never comes under the controls.
 - **Where:** sideways, over the picture's pane (open flat, the cover, the book pose: everything off the fold, View and
   Menu either side of it). Upright, **in the trackpad's place**: no trackpad drawn or reachable (`Placement.trackpadShown`).
   The halves (an iPad, the Duo open flat or in the laptop pose, below the fold) keep their key row, which holds their
@@ -216,7 +314,7 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   players already, an older Sill), one line stands in its middle (`TouchPadRoom.note`; none where there is no room, an
   iPhone SE upright) and under Touch Controller's row in Settings. It goes as soon as games have it. A Mac that cannot make
   one says so whatever its switch, so nobody is sent to turn on a switch that would do nothing.
-- **It stays plugged in on the Mac** (2026-12-21): from its first showing until its switch goes off, as a real controller
+- **It stays plugged in on the Mac** (2026-12-21): from its first showing until its switch goes off (since 2026-12-24 after that too, §3c), as a real controller
   does from its connecting. Settings, the Apps list, Control Center or a turn of the device takes its view away: everything
   on it is let go, and the list still has it, so the game keeps its player. Until then each of them unplugged it, and the
   game said its controller was disconnected.
@@ -245,10 +343,55 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   at the top either side of the middle or the fold. `TouchPadLayout.controls` takes the largest scale at which nothing
   overlaps, from full size (sticks of 62 points, a sideways phone's pane and larger) down to the least that keeps every
   control 44 points to the touch (sticks of 34, face buttons 42 across with a 52-point circle each), the margin 16 then
-  8 points. In the narrowest areas (an iPhone upright's key row and trackpad, under about 420 points across) View
-  and Menu move from the top to between the D-pad and the face buttons, level with them. Checked over every real area (the Duo's poses, iPhones from
+  8 points. In the narrowest areas (an iPhone SE upright's key row and trackpad) View
+  and Menu had no room at the top and stood between the D-pad and the face buttons; since the trackpad they stand between LB and RB. Checked over every real area (the Duo's poses, iPhones from
   the SE to the Pro Max, iPads) and every size from 375 by 220 points (350 by 260, 290 by 280) up: inside the area and its safe
   area, nothing within 8 points of anything else, every point of a control taking it.
+- **A trackpad in its middle** (2026-12-25; Noah: "can you add a touchpad in the center of the controller? that can be disabled
+  in settings with a toggle", "kind of like a PlayStation 4 or 5 controller shaped trapezoidal-ish thing", "I want the trackpad to
+  act the same way that the regular sill trackpad works. The trackpad is on by default with a switch in settings to turn it off").
+  - *Switch:* **Trackpad**, under Touch Controller while that is on (`Sill.touchControllerTrackpad`), **on**. Off: the controller
+    as it was before it, View and Menu too (below).
+  - *Shape:* `TouchPadTrackpad.shape`, one plain trapezoid flat at the top and the foot, a little narrower at the foot, its corners
+    round: the largest that fits in the middle of View and Menu, wholly above the sticks, 16 points from every button and 20 from a
+    stick, at most 400 by 170 points, left out under 100 by 52 (an iPad's Slide Over). An iPhone SE's stands beside that middle, whose
+    X button reaches further in than the D-pad. In the book pose it lies across the fold ("Let it go across the fold. That's fine").
+    Found once for each arrangement, in about 2 ms at the most.
+  - *Hidden until touched, where it is over the picture* (`TouchPadTrackpad.Pane` says when, `TouchPadPane` draws; Noah, 2026-12-25:
+    "generally hidden most of the time […] like a piece of glass getting hit by sunlight and appearing", "I think the glint should
+    come from where the finger touches it", "it should stay until the person lifts their finger. I would say, under half a second
+    is pretty good"). On its side and in Full Screen nothing of it is drawn until a finger is on it, and it takes touches all the
+    same. Under a finger it comes in 0.16 s, light spreads through it once from where that landed, a patch of light follows the
+    finger, and it is gone 0.4 s after the last one lifts. **Clear of the picture**, upright, it is there all the time ("You don't
+    need to hide the trackpad in portrait because it's not on top of the picture"): a still pane, lit by a finger the same way.
+    `TouchPadRoom.overPicture`, the same two rectangles that say whether the picture takes touches.
+  - *One glint as the controller appears* over the picture (turned on, back from Settings or another app), from the pad's middle,
+    0.6 s after, so people learn it is there; none when it is turned or laid out again. A default for Noah to confirm.
+  - *The glass is the system's* on iOS 26 and later: SwiftUI's `glassEffect(_:in:)` with the pad's path as its shape, in a view of
+    its own (UIKit's `UIGlassEffect` takes rounded rectangles alone); the clear variant over the picture, the regular one on Sill's dark ground.
+    Its `interactive()` answers only touches that begin on the glass, which are the trackpad's here, and scales what is touched,
+    so the light is Sill's: two gradients, there while it shows. Before iOS 26 the pane is drawn as the mockup has it, cool and pale.
+  - *Reduce Motion*: it comes and goes without the light spreading. *Reduce Transparency*: the system frosts its glass; the drawn
+    pane is dark. *Increase Contrast*: the system gives its glass a border, and over the picture a thin still line stays at rest.
+  - *Its cost:* none at rest over the picture (nothing to composite, no clock). While it shows, the system samples and blurs the
+    picture under it at every frame of the picture. Upright it lies on still ground, sampled again only when something under it changes.
+  - *Two controls make room, on two screens alone* (`TouchPadLayout.cleared`): on an iPhone SE upright View and Menu go from between
+    the D-pad and the face buttons up between LB and RB; in the Duo's laptop pose they go beside LB and RB, as on its side, and the
+    trackpad is about twice as tall. The same rule reaches the Duo's cover upright on an iOS that says nothing of its camera. Every other
+    control stands where it did: the check holds one number over the frames of 2,413 areas, taken from main's layout.
+  - *It is Sill's own trackpad:* `TouchPadView` lays a `TrackpadSurface` in the outline, handed everything the usual one gets
+    (`TrackpadView.hand`), so its clicks, scrolls, holds and drags, three-finger gestures, Pinch, Trackpad Speed, Reverse Scrolling,
+    Follow the Pointer and the key row's latched keys are the usual one's code. A finger's travel is measured as on the usual
+    trackpad of that place (`TouchPadRoom.Standing.travel`), not by the small one's width, which would throw the pointer
+    across the screen: on its side, by the whole picture, as in Trackpad mode. The Mac's pointer shows wherever it is, on its side
+    and in Full Screen too (`TouchMode.showsPointer`).
+  - *Whose a touch is* (`TouchPadLayout.taker`): what lands in the outline is the trackpad's until it lifts, everything else a
+    control's or nobody's. A thumb that slides off a stick over it still steers, a finger that slides off it presses nothing, and both
+    work at once.
+  - *The line that says why no game has the controller* stands in it, on a dark plate of its own while the pane hides, where it holds it (110 by 60
+    points inside); elsewhere Settings alone says it.
+  - *Nothing new goes to the Mac:* the same pointer, click and scroll messages as the usual trackpad's, so any Mac takes them.
+  `Scripts/trackpad-mockup/build.sh OUT.html` draws it on every iPhone, the Duo's poses and iPads, with its sizes.
 
 ## 11. Latency (2026-12-20, Noah: "Lowest latency highest performance possible!")
 
@@ -309,4 +452,36 @@ this Mac and Apple's pages:
   Control Center switch; it may not come on at all from the App Store while Sill's category is not Games, and whether
   App Review accepts the key in an app that is not a game is not known; (b) leave it out, as now: Game Mode stays off. Not added until he picks.
 
+## 13. Combine Controllers and Connected Controllers (2026-12-25)
 
+Noah, 2026-12-24: "With the double sending, won't some games detect 2 controllers or no?" … "What if virtual controller is enabled
+and a Bluetooth controller is also connected? Do they overlap or do you get 2 users?" … "Make it a toggle in controller settings off
+by default and show connected controllers in the controllers settings page."
+
+**The answer, as it is with the switch off:** two players. Each controller connected to the device, and the touch controller, is a slot
+of the device's four and a game controller of its own on the Mac, player 1 to 4 in the order they came. A game for one player usually
+listens to player 1 alone. (Steam's reports, §3c, are two forms of one controller's state, not two controllers.)
+
+**Combine Controllers** (Settings › Game Controllers, `Sill.combineControllers`, off): all of them are one player.
+- A button is held while any of them holds it. A trigger is pulled as far as the one pulled furthest.
+- **Two sticks pushed at once:** the one further from its centre counts, whole, never a sum or a mixture; the left and the right
+  stick each for itself. Pushed exactly alike, the controller that came first.
+- One of them unplugged, or the touch controller turned off, lets go of its own buttons alone; the player stays.
+- Turned on or off in a game, what is held goes on under the new players. On: the device's other players go at once, so that the game
+  is not left with a second controller nobody holds (a player is otherwise kept while its device is connected, §3c).
+
+**Where it is made: on the device** (`GamepadPolicy.Combiner`), before anything is sent. So it works with every Mac that takes
+controllers, and there is no Mac for which the switch has to be unavailable. The wire gets two optional fields in the list
+(type 2): `combined`, by which this Mac lets the other players go at once, and `parts`, the names for the Mac's Settings and log. A Mac
+before them skips both: it has one controller of the device's, by the name "Combined Controllers", and lets the other go because it left the list.
+
+**Connected Controllers**, on the same page, nothing when there is none: each controller iOS reports, whether Game Controller is on or
+not, with "Player 1" to "Player 4", "Player 1, combined" where others are the same one, or "Not in use" (its switch is off, or the Mac
+has none of it, the reason standing under the switch), and what it reads now, live. The touch controller while its switch is on; just
+turned on it "Joins when Settings closes.", since it has no slot before it shows. One Sill cannot read says so. The Mac's Settings ›
+Streaming names the same players: "Player 1: iPad (Touch Controller + Xbox Wireless Controller)."
+
+**The D-pad's light** (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the rectangles overlap, so make them
+smaller when selected, if that makes sense"): each arm lit from its end to the middle of the cross, so the two of a diagonal lay on one
+another there and that part was brighter. What is lit is now one shape, and no part of it is lit twice (`TouchPadLayout.dpadLight`).
+Nothing else of the layout moved.
