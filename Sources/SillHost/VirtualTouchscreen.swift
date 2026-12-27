@@ -146,9 +146,9 @@ final class VirtualTouchscreen: @unchecked Sendable {
             }
             print("Test touch: report [\(words.joined(separator: "; "))] \(bytes.count) bytes")
         case .real:
-            guard let device else { return }
+            guard let device else { LostInputs.count(.touchNoScreen); return }
             let result = bytes.withUnsafeBufferPointer { IOHIDUserDeviceHandleReportWithTimeStamp(device, mach_absolute_time(), $0.baseAddress!, $0.count) }
-            if result != kIOReturnSuccess { Stats.shared.bump("touch.reportFailed") }
+            if result != kIOReturnSuccess { LostInputs.count(.touchReportFailed) }
         }
     }
 
