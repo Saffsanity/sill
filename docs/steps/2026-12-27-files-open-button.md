@@ -42,3 +42,6 @@ And then you can use the word open. And if the word open doesn't fit, you can us
 - **Text size.** The notice stops growing at xxLarge (17 pt), as before; nothing is shrunk (the smallest text is iOS's own, 12 pt).
 - **Translations.** This branch has no catalog. "Preview" and "Open" are not in languages-2 yet; the words measured are
   Vorschau/Öffnen, Aperçu/Ouvrir, Previsualizar/Abrir, Pré-visualizar/Abrir, プレビュー/開く, 미리보기/열기, 预览/打开, 預覽/打開.
+- **Verified for this part.** `files` (997 checks), `hardware-keyboard` (115), `repo-rules` (13 of 13), the four changed files type-check
+  in Debug and Release, every mutant's pattern matches once (157), and the rows' layout drawn off screen on the Mac with
+  stand-in buttons. The mutants (5 more), the builds and the photos wait with the ones above.
