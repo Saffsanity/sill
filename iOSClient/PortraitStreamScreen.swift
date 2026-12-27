@@ -1416,7 +1416,7 @@ struct KeyRow: View {
         case .function(let function): functionCap(function)
         case .toggle(.sound): soundCap(share.sound ?? .off)
         case .toggle(let toggle): toggleCap(toggle)
-        case .own(let id): ownKey(id)
+        case .own: EmptyView()     // drawn by ownKey, which draws with this: neither type can hold the other
         }
     }
 

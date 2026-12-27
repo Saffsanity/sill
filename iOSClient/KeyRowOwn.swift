@@ -34,7 +34,7 @@ extension KeyRow {
                 ForEach(0..<4) { key(Self.key(.arrow($0))).frame(width: width, height: ownHeight) }
             }
         } else {
-            key(.own(item.entry.id)).frame(width: width, height: ownHeight)
+            ownKey(item.entry.id).frame(width: width, height: ownHeight)
         }
     }
 
