@@ -48,7 +48,8 @@ enum CameraCorner {
     /// The choice until one is made (Noah, 2026-12-26: "it should default to Mac battery"; Dots before), on the iPhone Duo and
     /// on an iPhone with a Dynamic Island alike.
     static let defaultStyle: Style = .macBattery
-    /// What shows while the choice is not offered: the Mac Battery, with a Mac that has none or does not say.
+    /// What shows while the choice is not offered: the Mac Battery, with a Mac that has none or does not say. Not round a Dynamic
+    /// Island while nobody chose (`shown(raw:battery:island:)`).
     static let fallback: Style = .dots
 
     /// The kept choice: the default for nothing kept or a value this build does not know.
@@ -74,6 +75,16 @@ enum CameraCorner {
     /// battery), until it is offered again. The choice itself stays kept.
     static func shown(_ chosen: Style, battery: MacBattery?) -> Style {
         offered(battery: battery).contains(chosen) ? chosen : fallback
+    }
+
+    /// What shows for what UserDefaults holds (`raw`; nil: nobody ever chose, for only a tap on a tile and a swipe write it).
+    /// `island`: round an iPhone's Dynamic Island, not on the Duo's cover. Nobody having chosen, and the Mac without a battery or
+    /// silent about it, nothing is drawn there: Dots would move for as long as a Mac streams, in a band that is unlit otherwise
+    /// (docs/steps/2026-12-26-island-default.md, with what each style draws). This only reads: a choice is never written over, and
+    /// Mac Battery shows as soon as a Mac says it has one.
+    static func shown(raw: String?, battery: MacBattery?, island: Bool) -> Style {
+        if island, raw == nil, !batteryShown(battery) { return .none }
+        return shown(stored(raw), battery: battery)
     }
 
     /// The style after a swipe of `by` (+1 the next, -1 the one before) from what shows, wrapping round. None stays

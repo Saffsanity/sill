@@ -45,6 +45,22 @@ check(C.shown(.macBattery, battery: none) == .dots && C.shown(.macBattery, batte
 check(C.shown(.macBattery, battery: some) == .macBattery, "…and the Mac Battery once it says one")
 for b in batteries { for s in [C.Style.none, .ripples, .dots, .sunRays] { check(C.shown(s, battery: b) == s, "\(s) shows as chosen") } }
 
+// Round a Dynamic Island, nobody having chosen (docs/steps/2026-12-26-island-default.md): nothing until a Mac says its battery.
+check(C.shown(raw: nil, battery: noBattery, island: true) == .none, "an island, nothing chosen, a Mac without a battery: None")
+check(C.shown(raw: nil, battery: none, island: true) == .none, "…and with a Mac that does not say (an older one, or its first list not here yet)")
+check(C.shown(raw: nil, battery: some, island: true) == .macBattery && C.shown(raw: nil, battery: charging, island: true) == .macBattery
+      && C.shown(raw: nil, battery: MacBattery(percent: 0), island: true) == .macBattery, "…the Mac Battery with a Mac that has one, at any level")
+for b in batteries {
+    check(!C.shown(raw: nil, battery: b, island: true).moves, "an island, nothing chosen: never a style that moves")
+    check(C.shown(raw: nil, battery: b, island: false) == (C.batteryShown(b) ? .macBattery : .dots), "the Duo with nothing chosen: as it was")
+    for style in C.Style.allCases {
+        for island in [true, false] {
+            check(C.shown(raw: style.rawValue, battery: b, island: island) == C.shown(style, battery: b), "a choice shows as it did, island \(island): \(style)")
+            if C.offered(battery: b).contains(style) { check(C.shown(raw: style.rawValue, battery: b, island: island) == style, "a choice offered shows itself: \(style)") }
+        }
+    }
+}
+
 // A swipe.
 check(C.step(.dots, by: 1, battery: some) == .sunRays && C.step(.sunRays, by: 1, battery: some) == .macBattery
       && C.step(.macBattery, by: 1, battery: some) == .ripples && C.step(.ripples, by: 1, battery: some) == .dots,

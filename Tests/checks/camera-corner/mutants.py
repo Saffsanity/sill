@@ -34,6 +34,16 @@ M = [
      "offered(battery: battery).contains(chosen) ? chosen : defaultStyle"),
     ("not offered shows None", C, "offered(battery: battery).contains(chosen) ? chosen : fallback",
      "offered(battery: battery).contains(chosen) ? chosen : .none"),
+    # Round a Dynamic Island, nobody having chosen.
+    ("start: Dots round an island", C, "        if island, raw == nil, !batteryShown(battery) { return .none }\n", ""),
+    ("start: None on the Duo too", C, "if island, raw == nil, !batteryShown(battery) { return .none }", "if raw == nil, !batteryShown(battery) { return .none }"),
+    ("start: a choice set aside with a Mac without a battery", C, "if island, raw == nil, !batteryShown(battery) { return .none }", "if island, !batteryShown(battery) { return .none }"),
+    ("start: None with a battery too", C, "if island, raw == nil, !batteryShown(battery) { return .none }", "if island, raw == nil { return .none }"),
+    ("start: Dots round an island with a Mac that does not say", C, "if island, raw == nil, !batteryShown(battery) { return .none }",
+     "if island, raw == nil, battery?.present == false { return .none }"),
+    ("start: only with a Mac that does not say", C, "if island, raw == nil, !batteryShown(battery) { return .none }", "if island, raw == nil, battery == nil { return .none }"),
+    ("start: another moving style there", C, "if island, raw == nil, !batteryShown(battery) { return .none }", "if island, raw == nil, !batteryShown(battery) { return .ripples }"),
+    ("start: what is kept not read", C, "        return shown(stored(raw), battery: battery)\n", "        return shown(defaultStyle, battery: battery)\n"),
     # A swipe.
     ("a swipe from the choice, not what shows", C, "let from = shown(chosen, battery: battery)", "let from = chosen"),
     ("None steps", C, "guard let at = order.firstIndex(of: from) else { return from }", "guard let at = order.firstIndex(of: from) ?? order.indices.first else { return from }"),

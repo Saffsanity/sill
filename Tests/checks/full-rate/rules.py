@@ -106,6 +106,17 @@ rule(len(re.findall(r"\.add\(", corner)) == 2 and "animation.preferredFrameRateR
      "CameraCornerView.swift: add an animation with run(_:duration:offset:on:_:) alone")
 rule("animation.beginTime = epoch" in corner and "ScreenPace.changed" in corner, "a style stays where it is as its pace changes", "CameraCornerView.swift: beginTime = epoch")
 rule(meter.count("preferredFrameRateRange = ScreenPace.range()") == 2, "the microphone's level goes along with the screen", "MicrophoneMeterView.swift")
+# Nobody having chosen, no style that moves all the time round a Dynamic Island: the views tell "never chosen" from a choice (an
+# optional, no default in its place), and write one at a swipe and at a tap on a tile alone.
+panel = files.get("HostSettingsPanel.swift", "")
+rule("@AppStorage(CameraCorner.key) private var storedRaw: String?\n" in corner and "@AppStorage(CameraCorner.key) private var cameraCornerRaw: String?\n" in panel
+     and "CameraCorner.shown(raw: storedRaw, battery: battery, island: posture.hinge == .unknown)" in corner
+     and "CameraCorner.shown(raw: stored, battery: battery, island: island)" in corner
+     and "CameraCornerPicker(battery: client.macBattery, island: duoEnvironment.hinge == .unknown, stored: $cameraCornerRaw)" in panel,
+     "the style round the camera knows a choice from none", "CameraCornerView.swift, HostSettingsPanel.swift: CameraCorner.shown(raw:battery:island:) on an optional")
+written = found(r"\bstoredRaw = |\bstored = style|\bcameraCornerRaw = |forKey: CameraCorner\.key")
+rule({n: len(l) for n, l in written.items()} == {"CameraCornerView.swift": 2} and "        storedRaw = now.rawValue\n        flashTask?.cancel()" in corner
+     and "        Button {\n            stored = style.rawValue\n" in corner, "a swipe and a tile alone write that choice", f"{said(written)}")
 implicit = {}
 for name, text in files.items():
     begun, still = len(re.findall(r"CATransaction\.begin\(\)", text)), len(re.findall(r"CATransaction\.setDisableActions\((?:true|seconds <= 0)\)", text))

@@ -234,7 +234,7 @@ struct HostSettingsPanel: View {
     /// The iPhone Duo's hinge (any other device: unknown): Around the Camera's row shows only on the Duo.
     @Environment(\.duoEnvironment) private var duoEnvironment
     /// Around the Camera (CameraCorner): the style around the Duo's cover camera or an iPhone's Dynamic Island, this device's own, never sent.
-    @AppStorage(CameraCorner.key) private var cameraCornerRaw = CameraCorner.defaultStyle.rawValue
+    @AppStorage(CameraCorner.key) private var cameraCornerRaw: String?
     @AppStorage(CoverTurning.key) private var hingeDownOnly = CoverTurning.defaultOn
     /// Hide Aa When It Can’t Be Used (AaButton): off unless turned on, this device's own, never sent.
     @AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn
@@ -1459,7 +1459,7 @@ struct HostSettingsPanel: View {
                 .padding(.top, 6)
                 .padding(.bottom, 6)
                 .accessibilityAddTraits(.isHeader)
-            Rows { CameraCornerPicker(battery: client.macBattery, stored: $cameraCornerRaw) }
+            Rows { CameraCornerPicker(battery: client.macBattery, island: duoEnvironment.hinge == .unknown, stored: $cameraCornerRaw) }
             Footnote(text: CameraCorner.Copy.footnote(mac: mac, batteryOffered: offered.contains(.macBattery),
                                                       island: duoEnvironment.hinge == .unknown))
         }

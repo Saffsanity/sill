@@ -2,7 +2,8 @@
 # agents' iPhone (iPhone 17), iOS 27.3. up- and side-: the fake screen with the island drawn in (MockHardware). real-: the
 # simulator's own screen, where the island is what iOS reports; each one's console says it (`island: …`, NAME.log).
 #   Scripts/harness-photos.sh Scripts/harness-photos/camera-island-iphone.cases --device iphone --sheet
-# Every style upright and sideways; the start (nothing chosen: the Mac Battery; Dots with a Mac that has none).
+# Every style upright and sideways; the start (nothing chosen: the Mac Battery; nothing with a Mac that has none).
+# A Mac Battery somebody chose shows Dots there, as on the Duo (up-chosen-nobattery); an older Mac says nothing (up-start-older).
 up-start              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop
 up-start-nobattery    -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillMockBattery none
 up-none               -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner none
@@ -12,6 +13,8 @@ up-sunrays            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardw
 up-macbattery         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner macBattery
 side-start            -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop
 side-start-nobattery  -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillMockBattery none
+up-start-older        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillMockBattery unknown
+up-chosen-nobattery   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner macBattery -SillMockBattery none
 side-none             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner none
 side-ripples          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner ripples
 side-dots             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots
@@ -31,6 +34,7 @@ side-noisland         -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHard
 up-full               -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots -SillFullScreen 1
 side-full             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillCameraCorner dots -SillFullScreen 1
 up-settings-look      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillSettings 1 -SillSettingsPage look -SillSettingsScroll cameracorner
+up-settings-nobattery -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillMockBattery none -SillSettings 1 -SillSettingsPage look -SillSettingsScroll cameracorner
 side-settings-look    -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill desktop -SillSettings 1 -SillSettingsPage look -SillSettingsScroll cameracorner
 up-settings-noisland  -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill desktop -SillIsland none -SillSettings 1 -SillSettingsPage look
 # The real screen, iOS's clock and signs beside it, and turned both ways; Settings' group there.
