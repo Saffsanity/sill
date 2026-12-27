@@ -212,6 +212,28 @@ struct CameraCornerLayer: View {
     }
 }
 
+/// The start on an iPhone Duo that showed Dots before the start became the Mac Battery: what it showed stays (CameraCorner.sawDots).
+@MainActor enum CameraCornerStart {
+    /// Read as the app starts, before anything of Sill's is stored (SillApp's own property), from Sill's own stored settings alone.
+    static let sawDots: Bool = {
+        let own = Bundle.main.bundleIdentifier.flatMap(UserDefaults.standard.persistentDomain(forName:)) ?? [:]
+        return CameraCorner.sawDots(raw: own[CameraCorner.key] as? String, settled: own[CameraCorner.settledKey] != nil,
+                                    savedMac: !SavedMacs.decode(own[SavedMacs.defaultsKey] as? String).isEmpty,
+                                    setUp: own["Sill.setup"] != nil)
+    }()
+
+    /// The hinge is known, so this is a Duo: once, and never over a choice.
+    static func settle() {
+        let defaults = UserDefaults.standard
+        #if DEBUG   // no harness photo and no gate stores anything
+        if defaults.volatileDomain(forName: UserDefaults.argumentDomain).keys.contains(where: { $0.hasPrefix("Sill") }) { return }
+        #endif
+        guard defaults.object(forKey: CameraCorner.settledKey) == nil else { return }
+        if sawDots, defaults.object(forKey: CameraCorner.key) == nil { defaults.set(CameraCorner.Style.dots.rawValue, forKey: CameraCorner.key) }
+        defaults.set(true, forKey: CameraCorner.settledKey)
+    }
+}
+
 /// Where the area takes a swipe (`Placement.swipes`; nil: all of it).
 private struct SwipeShape: Shape {
     let rects: [CGRect]?

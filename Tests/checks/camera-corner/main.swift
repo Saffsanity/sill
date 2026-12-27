@@ -619,6 +619,11 @@ for (what, regions, size) in [("nothing read", [], p17), ("the status bar alone"
                               ("no margins said: at the edge", [region(r(127, 0, 148, 62))], p17), ("no size", up17, .zero)] as [(String, [I.Region], CGSize)] {
     check(island(regions, size) == nil, "\(what): no island, nothing drawn")
 }
+// By its thickness and its shape alone: each of these is where an island is, clear of the edge and in its middle.
+for (what, w, h) in [("a line, too thin", 125, 20), ("a bar, too thick", 200, 60), ("a circle, a camera's", 37, 37), ("a square with round corners, nearly", 60, 36)] as [(String, CGFloat, CGFloat)] {
+    check(island([region(r((402 - w) / 2 - m, 0, w + 2 * m, 14 + h + m), 14, m, m, m)], p17) == nil, "\(what): no island upright")
+    check(island([region(r(0, (402 - w) / 2 - m, 14 + h + m, w + 2 * m), m, 14, m, m)], s17) == nil, "\(what): no island sideways")
+}
 check(!C.offers(duo: false, island: nil) && C.offers(duo: true, island: nil) && C.offers(duo: false, island: is17), "Settings' group: the Duo, and an iPhone with an island")
 // Every size of screen an iPhone with one has, and a smaller island than any so far known here.
 let phones: [(w: CGFloat, h: CGFloat, inset: CGFloat, length: CGFloat)] = [(393, 852, 59, long), (430, 932, 59, long), (402, 874, 62, long), (440, 956, 62, long),
@@ -697,6 +702,34 @@ check(C.placement(island: l17, screen: p17, safe: 62, foot: 21, pictureTop: nil,
 check(C.placement(island: is17, screen: p17, safe: 0, foot: 34, pictureTop: nil, fullScreen: false)?.area.height == 62 && C.placement(island: is17, screen: p17, safe: 0, foot: 34, pictureTop: 40, fullScreen: false) == nil,
       "upright without the picture's top: iOS's band; a picture over the island's foot: nothing")
 check(C.placement(island: nil, screen: p17, safe: 0, foot: 34, pictureTop: 70, fullScreen: false) == nil, "no island: nothing")
+// Who sees what (Noah, 2026-12-27: "if an iPhone has a dynamic island, it should default to using the Mac battery. If the Mac doesn't have
+// a battery, then it should default to Dots"; "a notch or something, then obviously that would be none"), as the screen asks it.
+func seen(_ raw: String?, _ battery: MacBattery?, island: CameraIsland?) -> C.Style? {
+    guard C.offers(duo: false, island: island),
+          C.placement(island: island, screen: p17, safe: 0, foot: 34, pictureTop: 70, fullScreen: false) != nil else { return nil }
+    return C.shown(C.stored(raw), battery: battery)
+}
+let notched = island([region(r(103, 0, 184, 45), 0, 11, 11, 11)], CGSize(width: 390, height: 844)), noIsland = island([], CGSize(width: 375, height: 667))
+check(seen(nil, some, island: is17) == .macBattery && seen(nil, charging, island: is17) == .macBattery && seen(nil, MacBattery(percent: 0), island: is17) == .macBattery,
+      "an island, never chose, a Mac with a battery: the Mac Battery")
+check(seen(nil, noBattery, island: is17) == .dots, "…a Mac without a battery: Dots")
+check(seen(nil, none, island: is17) == .dots, "…an older Mac, which does not say: Dots")
+for b in batteries {
+    for raw in [nil] + C.Style.allCases.map(\.rawValue) {
+        check(seen(raw, b, island: notched) == nil && seen(raw, b, island: noIsland) == nil, "a notch or no island: no style, whatever is kept (\(raw ?? "nothing"))")
+    }
+    for style in C.Style.allCases where C.offered(battery: b).contains(style) { check(seen(style.rawValue, b, island: is17) == style, "round an island a choice is kept: \(style)") }
+}
+check(seen("macBattery", noBattery, island: is17) == .dots && seen("macBattery", some, island: is17) == .macBattery, "the Mac Battery chosen, a Mac without one between: Dots there, then the choice again")
+// Whoever used it before sees what they saw. An iPhone Duo with nothing chosen showed Dots until the start changed; one that ran a build with the
+// new start (it holds the setup's word) showed the Mac Battery; a new one starts on it.
+check(C.settledKey == "SillCameraCornerSettled" && C.settledKey != C.key, "settled once, under its own key")
+check(C.sawDots(raw: nil, settled: false, savedMac: true, setUp: false), "a Duo that streamed before, nothing chosen: it saw Dots, and keeps them")
+check(!C.sawDots(raw: nil, settled: false, savedMac: false, setUp: false), "a new Duo: the Mac Battery")
+check(!C.sawDots(raw: nil, settled: false, savedMac: true, setUp: true), "one that showed the Mac Battery already: the Mac Battery")
+check(!C.sawDots(raw: nil, settled: true, savedMac: true, setUp: false), "settled before (a new one's next launch): the Mac Battery")
+for style in C.Style.allCases { check(!C.sawDots(raw: style.rawValue, settled: false, savedMac: true, setUp: false), "a choice is never written over: \(style)") }
+for b in batteries { check(C.shown(C.stored(C.Style.dots.rawValue), battery: b) == .dots, "Dots kept so shows with every Mac, as it did") }
 // With an app's thing on it iOS reports it larger: the style stays, a swipe is off, and it is over with the thing.
 let grownUp = [region(r(402 / 2 - 230 / 2 - m, 0, 230 + 2 * m, 62), 14, m, m, m)]
 let now1 = I.now(up17, size: p17, kept: nil, last: nil, lastSize: nil)

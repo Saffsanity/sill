@@ -164,5 +164,12 @@ counts = [("withAnimation", r"\bwithAnimation(?:\(|\s*\{)"), (".animation(_:valu
           ("phase animators", r"\.phaseAnimator\("), ("scroll views and lists", r"\b(?:ScrollView|List)(?:\(\.|\s*\{)"),
           ("gestures of Sill's", r"\bDragGesture\(|\b(?:UIPan|UIPinch|UILongPress|UIHover)GestureRecognizer\(target")]
 print(f"counted: {total(curves)} curves in {len(curves)} files; " + ", ".join(f"{total(found(p, skip=(OURS,)))} {n}" for n, p in counts))
+# The choice of a style: a swipe and a tile write it, and once Dots for a Duo that showed them before the start changed (CameraCornerStart),
+# read before anything of Sill's is stored.
+app, posture = files.get("SillApp.swift", ""), files.get("DuoPostureReader.swift", "")
+rule("    private let showedDots = CameraCornerStart.sawDots\n" in app and posture.count("if now != .unknown { CameraCornerStart.settle() }") == 1
+     and "if sawDots, defaults.object(forKey: CameraCorner.key) == nil { defaults.set(CameraCorner.Style.dots.rawValue, forKey: CameraCorner.key) }" in corner
+     and "guard defaults.object(forKey: CameraCorner.settledKey) == nil else { return }" in corner,
+     "a Duo that showed Dots keeps them, settled once, never over a choice", "CameraCornerView.swift, CameraCornerStart; SillApp.swift; DuoPostureReader.swift")
 print(f"full-rate rules: {passed} of {passed + failed} hold")
 sys.exit(1 if failed else 0)

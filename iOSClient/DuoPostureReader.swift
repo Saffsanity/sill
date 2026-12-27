@@ -155,6 +155,7 @@ private struct DuoPostureReader: ViewModifier {
                     #if DEBUG
                     print("duo: hinge \(now.rawValue)" + (new.hinge.map { String(format: " %.1f°", $0.angle.degrees) } ?? ""))
                     #endif
+                    if now != .unknown { CameraCornerStart.settle() }
                     hinge = now
                 }
         } else {
