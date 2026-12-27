@@ -22,10 +22,11 @@ device keeps working with Macs from the first public build on, or each says why
   host whose list says `gamepads` 1, type 4 host → device only to a device whose hello says `gamepads` 1, type 3 kept
   for rumble; type 1's binary layout and its 88-byte cap, the button bits, PadList's and PadStatus's fields and the
   states' words; PadList's `kind` `touch` and `has` `attached`, 2026-12-20, read as `other` and ignored by a host
-  before them), once a public build carries it; 57, native touch (NativeTouch.swift: JSON TouchFrame, device → host, `on`
-  only to a host whose list says `nativeTouch` at all, a stroke of `touches` begun only while it says 2; the words `up` and
-  `cancel`, numbers 1 to 10, the 0.1 s repeat a host's 0.7 s of patience rests on), once a public build with it turned on
-  carries it; 29 to 31, 33 and 35 to 42 stay
+  before them; PadList's `combined` and a pad's `parts`, 2026-12-25, left out unless the device combines its controllers and
+  skipped by a host before them, to which the device then has one controller), once a public build carries it; 57, native
+  touch (NativeTouch.swift: JSON TouchFrame, device → host, `on` only to a host whose list says `nativeTouch` at all, a
+  stroke of `touches` begun only while it says 2; the words `up` and `cancel`, numbers 1 to 10, the 0.1 s repeat a host's
+  0.7 s of patience rests on), once a public build with it turned on carries it; 29 to 31, 33 and 35 to 42 stay
   free, pull request #66's; 46, 48, 60 and 61 are held for work being built, as the
   list of held numbers in StreamMessage.swift says, where every new kind's number is claimed
   first; and 43 is the Mac's sound's, below), inside `sill/1` at both doors (19 and 20 on their own
@@ -142,7 +143,9 @@ device keeps working with Macs from the first public build on, or each says why
   as the same answer, which changes nothing, and keeps its own 5 s clock; a device of 2 says "still locked" only on
   the host's word. An older
   device never sends 51; an older host never says `unlockTyping`, so no device sends it 51, and one that came anyway
-  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off.
+  is skipped as `.unknown`. A host refuses 51 whatever it says once its switch is off. A locked list also leaves
+  `unlockTyping` out while no witness of the host's says the screen is locked (`LockPolicy.lockSeen`), and says it again
+  in a new list once one does: every device reads a missing one as no Unlock to offer, so nothing new is on the wire.
 - Kind 56 (DictatedBreaks.swift's `DictatedBreak`, Dictated Line Breaks across a chat box's lines), once
   a public build carries it: a device sends it only to a host whose window list says `dictatedBreaks` 1 or
   more, and a host sends it only in answer to one. `{"ask":n}` follows the kind 8 ⇧Return of a dictated
@@ -181,6 +184,9 @@ device keeps working with Macs from the first public build on, or each says why
   1970},"system":[…]}`, an app without a date left out, `system` (the apps that are part of macOS) with "updated" alone. A word a
   host does not know is answered nothing; a later generation says 2. An older device never asks; it skips `appDates`. The
   favorites themselves, the sort and Show Favorites are the device's own and never sent.
+- Settings' Favorites (2026-12-25, `SettingsFavorites`): which settings a device has in its list is that device's own, one list for
+  every Mac, kept there and never sent, so nothing of it depends on the Mac's version. Its names are for good on the device
+  (`SettingsMenus.Setting`): a later Sill never renames one, and keeps one it does not know.
 - The device's screen's own fastest rate (2026-12-23), once a public build carries it: kind 9's `screen.hz`, an optional whole
   number of 24 to 1000 (any other read as none, the rest of the screen taken, never a refusal), beside `fps`, which stays the
   rate asked for now. A host makes the Virtual Desktop, and a screenless Mac's display, at the fastest of its devices', 120 at
@@ -206,14 +212,21 @@ device keeps working with Macs from the first public build on, or each says why
   `{"stop":true}` (its switch off) and `{}` (on again), which a connection starts as; anything else, or past 4 KB, changes
   nothing. A later generation says 2 in both places.
 - Start on the Virtual Desktop (DesktopDisplays.swift; branch start-on-virtual), once a public build carries it: the hello's
-  `desktopStart` (1: the device's own switch is on as it connects; left out while it is off, and on a connection a running
-  session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when
+  `desktopStart` (1: the device's own switch is on as it connects, or a quick launch goes to the Virtual Desktop,
+  QuickOpenPolicy; left out otherwise, and on a connection a running session moves to) and the window list's `desktopStart` (1: this host starts such a device on the Virtual Desktop when
   nothing streams yet), in every list, a locked Mac's too. No kind of its own: the device asks for the Desktop as always
   (kind 6). A host before it skips the hello's key and starts the device on the main display; a device before it never
   sends it. A device whose Mac does not say it shows the switch dimmed. The device's button may count its stops from the
   Virtual Desktop: `desktopDisplay` and `desktopVirtual` keep their meaning and their order (the main display first, the
   Virtual Desktop last), and so does kind 47, whose cycle is one circle wherever a device starts to count. While nothing
   streams, `desktopDisplay` is the stop the Desktop comes back to or starts on, before its display is made too.
+- The Virtual Desktop by name (DesktopDisplays.swift; branch virtual-by-name), once a public build carries it: kind 47 with
+  `{"stop":"virtual"}` shows the Virtual Desktop from any stop and any window, waits for a change of the picture under way,
+  and does nothing where it shows; only to a host whose window list says `desktopByName` 1, in every list, a locked Mac's
+  too (the ask is refused while locked, as every kind 47). A host from before reads no payload and would step to the next
+  stop, so a device sends it the empty kind 47 alone, and repeats a step it was not shown. Empty, kind 47 is the next stop,
+  as ever; any other payload does nothing on a host that reads it. The hello's `desktopStart` 2: a quick launch that asks
+  for the Virtual Desktop starts there whatever stop still stands; a host before it reads it as 1.
 - Pairing as 1.0 does it (docs/home-pairing-plan.md §3): the Bonjour TXT keys `r` (the recognition
   tag) and `p` ("1" pairing required, "0" open, no `p` a plain door, any other value read as "1");
   a `sill-pair/1` connection is exactly one kind 19, with no hello (the device gate judges sessions
@@ -299,6 +312,11 @@ device keeps working with Macs from the first public build on, or each says why
   picked from and shows the Desktop. A pick of the Desktop (kind 6's `desktop`) never does: every device sends one by itself
   before a swipe made over a window. An older device skips the key, so its button picks the Desktop and leaves the Mac on the
   app, as before; with two stops or more its next press, a kind 47, goes back.
+- What kind of Mac it is (2026-12-25), once a public build carries it: `kind` in kind 18's `MacInfo`, one of MacKind's words
+  ("macmini", "macbookair", "macbookpro", "macbookneo", "macbook", "imac", "macstudio", "macpro", and for the shapes before Apple changed them "macbookairgen1", "macbookprogen1", "macminigen2"), left out by a Mac that
+  cannot tell. The words are never renamed; a kind of later years is a later word. An older device skips the key; an older
+  Mac says none, and a device then draws no particular Mac. A device keeps the word with a paired Mac under kind 18's own
+  rule (signed by the key of this very connection), only as 1 to 24 small letters and digits, known to it or not.
 - Fill the Picture (issue #518), once a public build carries it: `fillPicture` in kind 16's settings and in kind 17, a
   Bool, optional both ways: a host without it leaves it out, and a device then shows no row and never sends it; a host
   with it takes it from any device, home or away, for every device.
@@ -315,6 +333,10 @@ device keeps working with Macs from the first public build on, or each says why
   it saved, or is sent it by such a device, takes it as "off", so HDR is never on without somebody having chosen it; a device beside such a Mac that
   runs it shows its row as HDR, which its picture is, offers SDR and HDR alone, and sends "off" or "pq", which that Mac knows. Such a device beside a Mac of now
   shows the choices it is told, "off" and "pq", under its own names (one from before `choices` shows three, and its HLG comes back as SDR).
+- Larger icons for a device's widgets (2026-12-25), once a public build carries them: `sharpIcons` in a second's stats, the
+  bundle IDs of at most 16 apps whose icons came smaller than 160 pixels (SharpIcons), each in three reports at most. A Mac
+  sends those again as kind 4, 160 pixels square, once a connection, to a paired device alone and never while it is locked. An
+  older Mac skips the key, and the device keeps the small ones; an older device never asks, and gets what it got.
 - A device's app icon (issue #495), once a public build says it: `appIcon` in its hello and in each second's stats
   (kinds 23 and 12), the raw value of its choice in Settings (AppIconChoice: `original`, `community`, …), a string of
   1 to 40 ASCII letters and digits (`AppIconName`). Those names never change; a later icon is a later name, which a Mac
@@ -357,6 +379,18 @@ device keeps working with Macs from the first public build on, or each says why
   device never sends it, and its words may change with any version.
 - `SillProtocol.current` (1) rises only with a change an older peer cannot skip, and the floor
   rises with it.
+- The registry (`Tests/checks/wire-registry/registry.tsv`, 2026-12-26): every kind number, every field of every message, every
+  case of an enum a peer decodes, every generation number and every key the apps keep in UserDefaults has ONE line there, with
+  its owner, the release it first shipped in and what an older peer does with it (`floor`, `skipped`, `gated:` and the field a
+  peer says first, or `answer`). A number or a name is claimed there first, in the pull request that adds it (`claimed`, then
+  `main`), and its check fails the source that has one without its line, a second line for one number or name, a held number
+  made a case, a field retyped or renamed, a required field added to a message that shipped, a case added without its gate,
+  and anything that was on main and is gone: such a line says `never`, and its number or name is not used again. The numbers
+  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 59, 60 and 61); the list in
+  StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
+  with all of it is compiled, not only argued: `Tests/checks/wire-floor` keeps Sill 0.3.0's own readers (`floor.swift`, the
+  tag's types, never edited) and gives them each of that build's messages as this build writes it with every registered
+  field set at once: it must read each exactly as it reads one of its own time, and this build must read 0.3.0's.
 - Decided (Noah, 2026-09-25; the plan's open question 14): home pairing ships before 1.0, so the
   floor is the TLS home door with pairing, and no 1.0 device speaks plain TCP to Sill.app.
   Settled at the merge of main into `home-pairing` (2026-09-27, d11aa60; home pairing landed
