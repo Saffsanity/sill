@@ -59,6 +59,8 @@ enum QuickOpenPolicy {
         var virtual: Int?
         var returns = false
         var locked = false
+        /// The Mac takes the Virtual Desktop by its name (WindowList.desktopByName).
+        var byName = false
     }
 
     /// A quick launch under way. Times are seconds of the system's uptime.
@@ -75,6 +77,8 @@ enum QuickOpenPolicy {
         var steps = 0
         var expects: Int?
         var stepAt: Double = 0
+        /// How often the last step went out again, for a Mac that did not show it.
+        var again = 0
         var cameBack = false
     }
 
@@ -88,12 +92,22 @@ enum QuickOpenPolicy {
         case open(String)
         /// The Desktop button, as tapped while the Desktop streams.
         case step
+        /// The same step once more: the Mac did not show the last one.
+        case stepAgain
+        /// The Virtual Desktop, by its name.
+        case virtualDesktop
     }
 
     /// A tap that has not come to its Mac's Desktop by now is over, so nothing changes under the person later.
     static let lasts = 60.0
     /// A step the Mac has not shown by now is the last: the Mac refused it, or its display does not come.
     static let stepLasts = 6.0
+    /// A step not shown by now goes out again, `stepTries` times at most. A Mac from before `byName` drops one, without a word,
+    /// that comes while its picture changes, and just after its first start the Desktop starts once more at the display's own
+    /// rate: on 2026-12-27 a step from a 75 Hz display was lost each time, one from a 60 Hz display never.
+    static let stepAgain = 3.0, stepTries = 2
+    /// One onto the Virtual Desktop is given longer: the Mac may be making its display.
+    static let virtualAgain = 4.0
 
     /// A quick launch on the session there is already: nothing is asked of it before `answers`.
     static func here(_ target: QuickOpen.Target, macID: String, since: Double) -> Pending {
@@ -127,7 +141,7 @@ enum QuickOpenPolicy {
         guard !expired(pending, now: now) else { return (.none, nil) }
         guard pending.answers, list.showing != .nothing, !list.locked else { return (.none, pending) }
         let toDesktop: Action = list.showing == .desktop ? .none : .desktop
-        switch pending.target {
+        switch QuickOpen.opening(pending.target) {
         case .desktop:
             return (toDesktop, nil)
         case .lastWindow:
@@ -141,13 +155,19 @@ enum QuickOpenPolicy {
         }
     }
 
-    /// The Desktop button's steps to the Virtual Desktop, each after the Mac shows the one before. A Mac whose Virtual Desktop
+    /// Whether it waits for the Mac to show a step, so that it is looked at again without a new list: the Mac sends none for a
+    /// step it dropped.
+    static func waitsForStep(_ p: Pending) -> Bool { p.answers && p.expects != nil }
+
+    /// To the Virtual Desktop, whatever shows: by its name, in one ask, where the Mac takes that. Else by the Desktop button's
+    /// steps, each after the Mac shows the one before. A Mac whose Virtual Desktop
     /// this device starts on (its hello asked) shows it at the first list, and nothing is stepped.
     private static func toVirtual(_ pending: Pending, list: List, now: Double) -> (Action, Pending?) {
         var p = pending
         guard let stops = list.stops, stops >= 2, let virtual = list.virtual, (1...stops).contains(virtual) else {
             return (list.showing == .desktop ? .none : .desktop, nil)
         }
+        if list.byName { return (list.showing == .desktop && list.stop == virtual ? .none : .virtualDesktop, nil) }
         guard list.showing == .desktop else {
             // The Desktop once; a list still from before it changes nothing.
             if p.expects != nil { return (.none, now - p.stepAt > stepLasts ? nil : p) }
@@ -165,13 +185,75 @@ enum QuickOpenPolicy {
         }
         guard let stop = list.stop, (1...stops).contains(stop) else { return (.none, p) }
         if stop == virtual { return (.none, nil) }
-        if let expects = p.expects, expects != stop { return (.none, now - p.stepAt > stepLasts ? nil : p) }
+        if let expects = p.expects, expects != stop {
+            guard now - p.stepAt > (expects == virtual ? virtualAgain : stepAgain) else { return (.none, p) }
+            guard p.again < stepTries else { return (.none, nil) }
+            p.again += 1
+            p.expects = stop % stops + 1
+            p.stepAt = now
+            return (.stepAgain, p)
+        }
         guard p.steps < stops else { return (.none, nil) }
         p.steps += 1
+        p.again = 0
         p.expects = stop % stops + 1
         p.stepAt = now
         return (.step, p)
     }
+
+    // MARK: - What it says of itself
+
+    /// How a quick launch came to Sill.
+    enum Door: String { case link = "a widget's link", button = "the Control Center button", menu = "Sill's icon" }
+
+    /// Why a link was let be. Said in these words alone, never anything the link carried: any app can open one.
+    enum Refused: String {
+        case noGroup = "Sill has no App Group", noShelf = "there is no shelf", unreadable = "the shelf cannot be read yet"
+        case otherPass = "its pass is not this device's", notOurs = "it is not one Sill makes"
+    }
+
+    /// Of a link `QuickOpen.request` did not take, with the shelf's pass.
+    static func refused(_ url: URL, pass: String?) -> Refused {
+        guard let pass else { return .noShelf }
+        let given = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "pass" }?.value
+        return given.map { QuickOpen.same($0, pass) } == true ? .notOurs : .otherPass
+    }
+
+    /// The line for the Mac's log (StreamClient.noteForMac) and a development build's own record as one comes: how it came,
+    /// what kind of thing it asks for, and how it goes there. No app's name, no title, no Mac's: the Mac's own lines name the
+    /// app it is asked for.
+    static func came(_ door: Door, _ target: QuickOpen.Target, _ begin: Begin) -> String {
+        let what: String, how: String
+        switch target {
+        case .desktop: what = "the Desktop"
+        case .virtualDesktop: what = "the Virtual Desktop"
+        case .lastWindow: what = "the last window"
+        case .app: what = "an app"
+        }
+        switch begin {
+        case .nothing: how = "not taken: that Mac has to be paired again, or a pairing is under way"
+        case .here: how = "connected to that Mac already"
+        case .connect: how = "connecting to that Mac"
+        case .leaveFirst: how = "leaving another Mac first"
+        }
+        return "Quick launch: \(door.rawValue) asks for \(what); \(how)."
+    }
+
+    static func letBe(_ why: Refused) -> String { "Quick launch: a link did nothing: \(why.rawValue)." }
+
+    /// How one ended. Each way has its line: one that ended without a word could not be told from one that never came.
+    enum End: String {
+        case asked = "the Mac was asked for it", already = "it shows already, nothing was asked"
+        case person = "given up: something else was tapped or typed first", late = "given up: too late"
+    }
+
+    /// Of one that `decide` is done with.
+    static func end(_ pending: Pending, _ action: Action, now: Double) -> End {
+        if action != .none || pending.steps > 0 || pending.expects != nil || pending.cameBack { return .asked }
+        return expired(pending, now: now) ? .late : .already
+    }
+
+    static func ended(_ end: End) -> String { "Quick launch: \(end.rawValue)." }
 
     /// The app's window with that title, else its first; one in the Mac's Dock only when it has no other.
     static func window(of app: String, title: String?, in windows: [Window]) -> UInt32? {
@@ -196,7 +278,7 @@ enum QuickOpenPolicy {
     }
 
     static func watching(_ window: Recent, in memory: Memory) -> Memory {
-        guard QuickOpen.isAppID(window.app) else { return memory }
+        guard QuickOpen.isAppID(window.app), !QuickOpen.isSill(window.app) else { return memory }
         var next = memory
         next.recent = Array(([window] + memory.recent.filter { $0.app != window.app }).prefix(QuickOpen.appCap))
         return next
@@ -226,10 +308,21 @@ enum QuickOpenPolicy {
         return next
     }
 
-    /// A Mac's apps for the shelf: the favorites in the person's order, then the ones watched last. Without the titles.
-    static func apps(favorites: [String], memory: Memory) -> [QuickOpen.App] {
-        let chosen = favorites.compactMap { id in memory.names[id].map { QuickOpen.App(id: id, name: $0) } }
-        let rest = memory.recent.filter { !favorites.contains($0.app) }.map { QuickOpen.App(id: $0.app, name: $0.name) }
-        return Array((chosen + rest).prefix(QuickOpen.appCap))
+    /// A Mac's apps for the shelf, each list whole, for the person to choose between: the favorites in their own order (one
+    /// whose name is not known yet waits), and the ones watched last. Without the titles.
+    static func favorites(_ ids: [String], memory: Memory) -> [QuickOpen.App] {
+        Array(ids.filter { !QuickOpen.isSill($0) }.compactMap { id in memory.names[id].map { QuickOpen.App(id: id, name: $0) } }.prefix(QuickOpen.appCap))
+    }
+
+    static func recent(_ memory: Memory) -> [QuickOpen.App] {
+        memory.recent.filter { !QuickOpen.isSill($0.app) }.prefix(QuickOpen.appCap).map { QuickOpen.App(id: $0.app, name: $0.name) }
+    }
+
+    /// The icon an app keeps on the shelf: the one its Mac shows now, else the one it had there (that Mac is not connected,
+    /// or has not sent it yet).
+    static func icon(of app: String, on macID: String, now: String?, before: QuickOpen.Shelf?) -> String? {
+        if let now { return now }
+        guard let mac = before?.macs.first(where: { $0.id == macID }) else { return nil }
+        return (mac.favorites + mac.recent).first { $0.id == app && $0.icon != nil }?.icon
     }
 }

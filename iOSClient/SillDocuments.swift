@@ -87,6 +87,8 @@ enum SillDocuments {
     /// Where a development build keeps the videos of the keyboard's marks (KeyboardTrapClip: `keyboard-flash-….mp4`, the
     /// screen's last seconds at a mark, a few of them at most): beside the record. No released build has it.
     static var keyboardClips: URL { documents }
+    /// The same for quick launch (QuickOpenRecorder, StreamClient+QuickOpen.swift): what came of each widget's link.
+    static var quickOpenLog: URL { documents.appendingPathComponent("quick-open.log") }
     #endif
 
     /// Where files from a Mac are written until whole and checked (DeviceInbox).

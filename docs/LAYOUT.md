@@ -64,7 +64,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QualityPreset` (Low, Efficient, Balanced, High, Pro, Ultra, Extreme). `StreamRate.swift` — the rate a Mac
   streams at from every device's request and its own Frame Rate (`stream`), and the bits a rate costs (`bitrate`),
   which the coordinator runs by and a device words its warning from; pure, `Tests/checks/away-rate`. Remote access:
-  `MacKind.swift` (what kind of Mac a Mac is, as it says in kind 18: the words, how a Mac knows its own, what a device
+  `SharpIcons.swift` (larger icons of the few apps a paired device's widgets show: what it asks in its stats, what the Mac
+  sends; pure, `Tests/checks/quick-widget`), `MacKind.swift` (what kind of Mac a Mac is, as it says in kind 18: the words, how a Mac knows its own, what a device
   keeps; pure, `Tests/checks/mac-kind`), `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
   `SignedMacInfo`, `PairRequest` (with pairing at home's methods `ask` and
   `cancel`, `cable` and `v`), `PairResult` (its `method`, the ask's reasons
@@ -1933,12 +1934,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; its sections, its sort
   and this device's favorites are `AppsList`, `AppSort` and `FavoriteApps` (AppsList.swift, pure,
   `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; quick launch, for the widgets and the
-  Control Center button to come, is `QuickOpen` (QuickOpen.swift: the `sill://open` link with its pass, the shelf in the
-  App Group; Foundation alone, for an extension too), `QuickOpenPolicy` (pure: which Mac, what it asks there, what is
-  remembered; both `Tests/checks/quick-open`) and StreamClient+QuickOpen.swift, asleep without the App Group; the Macs iOS
+  Control Center button, is `QuickOpen` (QuickOpen.swift: the `sill://open` link with its pass, the shelf in the
+  App Group and its icons; Foundation alone, for the extension too), `QuickOpenPolicy` (pure: which Mac, what it asks there, what is
+  remembered; both `Tests/checks/quick-open`) and StreamClient+QuickOpen.swift (also what tells the widgets to draw again, as
+  Sill leaves the front and only when what they show changed), asleep without the App Group; the Macs iOS
   lists when Sill's Home Screen icon is held are `IconMenu` (IconMenu.swift: which, in which order, what a tap asks for;
   pure, `Tests/checks/icon-menu`; pbxproj A4D1/F4D1) and IconMenuDoor.swift (`SillSceneDelegate`, `IconMenuDoor` and the
-  client's side, `publishIconMenu` and `takeIconMenu`; A4D2/F4D2), which go through quick launch and need no App Group; layout
+  client's side, `publishIconMenu` and `takeIconMenu`; A4D2/F4D2), which go through quick launch and need no App Group. Compiled into the app and the
+  extension: `QuickWidget` (pure: which Mac and which apps each widget shows, what each tap opens; `Tests/checks/quick-widget`),
+  QuickWidgetViews.swift (how they are drawn, and `QuickWidgetGallery`, DEBUG), OpenMacIntent.swift (the button's action, run
+  inside Sill, and `QuickOpenDoor`, which hands it to the window used last). The extension alone, target SillWidgets
+  (`iOSClient/SillWidgets/`, me.saffer.sill.widgets, embedded in Sill.app): SillWidgets.swift (the bundle), Choices.swift (what
+  the forms offer), Widgets.swift (one Mac; a Mac and its apps; places first; several Macs), OpenMacControl.swift (iOS 18), its
+  Info.plist, privacy manifest and entitlements (the App Group alone, as Sill.entitlements); layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
   the idiom: which arrangement `.outerPortrait` draws; `DuoLayout.isPortrait`,
   the laptop layouts, where the trackpad's pointer shows), `PortraitStreamScreen`

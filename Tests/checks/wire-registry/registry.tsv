@@ -749,7 +749,7 @@ key	Sill.tourSkipped	TourOverlay.swift	0.4.0	main
 key	Sill.tourVersion	TourOverlay.swift	0.6.0	main	
 key	Sill.trackpadGestures	HostSettingsPanel.swift, StreamClient.swift	0.4.0	main	
 key	Sill.trackpadSpeed	PointerPresence.swift, TrackpadSpeedRow.swift	main	main	
-key	Sill.widgetsTold	StreamClient+QuickOpen.swift	claimed	#710 widgets-build, #725 live-activities	
+key	Sill.widgetsTold2	StreamClient+QuickOpen.swift	claimed	#710 widgets-build, #725 live-activities	
 key	Sill.windowOrder.	Names.swift, StreamClient.swift	0.3.0	main	
 key	Sill.windowOrder.id.	Names.swift	main	main	
 key	SillCameraCorner	CameraCornerView.swift, HostSettingsPanel.swift	main	main	
