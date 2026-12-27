@@ -135,8 +135,8 @@ final class TextFocusWatcher {
         // A lock between the coordinator's calls: read nothing, and keep the timer, since an unlock
         // that settles back before lockChanged runs may never call textFocusFollow again.
         guard mayRead(), let app = appToAsk() else { took(TextFocusLook(), app: nil, of: click, at: now); return }
-        let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, terminal: isTerminal(app),
-                                      secureInput: IsSecureEventInputEnabled(),
+        let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, ownKey: NSApp?.keyWindow != nil,
+                                      terminal: isTerminal(app), secureInput: IsSecureEventInputEnabled(),
                                       textCursor: click != nil && CursorShapeWatcher.showsTextCursor(), click: click)
         looking = true
         let epoch = epoch

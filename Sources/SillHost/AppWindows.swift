@@ -31,8 +31,7 @@ extension WindowSizer {
             return []
         }
         guard DesktopBring.onScreen(pid, in: list) else { return [] }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, Float(DesktopBring.lookTimeout))
+        guard let app = AppElement.of(pid, timeout: Float(DesktopBring.lookTimeout)) else { return [] }
         var value: CFTypeRef?
         let candidates = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success
             ? (value as? [AXUIElement] ?? []) : []
@@ -65,8 +64,7 @@ extension WindowSizer {
     /// main one if minimized, else the first Accessibility lists. True when one was asked to come back; it then appears on
     /// screen as macOS restores it, and is brought to the Desktop when it does.
     nonisolated static func unminimize(pid: pid_t) -> Bool {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return false }
         let minimized = minimizedWindows(of: app).filter { text($0, kAXSubroleAttribute) == kAXStandardWindowSubrole }
         guard let w = minimized.first(where: { flag($0, kAXMainAttribute) }) ?? minimized.first else { return false }
         return AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
@@ -197,8 +195,7 @@ enum AppReach {
     /// Its app shown if need be and made active, the window raised and made key.
     private static func forward(_ ask: Ask, _ element: AXUIElement, _ told: inout Told) {
         if ask.openedHidden { show(pid: ask.pid) }
-        let app = AXUIElementCreateApplication(ask.pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(ask.pid, timeout: 1.0) else { return }
         let front = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         told.refused = front != .success
         told.timedOut = front == .cannotComplete

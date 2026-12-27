@@ -164,15 +164,13 @@ final class FilePanels {
     }
 
     /// Sill the active app though no click led to it, which macOS may refuse an app that asks for itself: by Accessibility, as
-    /// the host activates a streamed window's app. Off the main thread, since the question comes back to it.
+    /// the host activates a streamed window's app. On the main thread: for its own process that call sends nothing, it runs
+    /// AppKit's code where it was made, which off the main thread can end Sill (2026-12-27, OwnApp).
     private static func activateSill() {
         guard AXIsProcessTrusted() else { return }
-        let pid = getpid()
-        DispatchQueue.global(qos: .userInitiated).async {
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 1)
-            AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-        }
+        let app = AXUIElementCreateApplication(getpid())
+        AXUIElementSetMessagingTimeout(app, 1)
+        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
     }
 
     // MARK: The panel
