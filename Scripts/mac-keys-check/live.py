@@ -111,7 +111,8 @@ def keys(out):
         verdict([got[n[a]].get("why") for a in ("open=file:///etc/passwd", "shortcut=--help", "fold")] == ["notThat", "notThat", "unknown"], "what is refused, and why")
         verdict(got[n["stayAwake?"]].get("on") is True and got[n["muteMic"]].get("on") is True, "the toggles say how they stand")
         said = [l for l in h.all(r"^Test key: would ") if "list the shortcuts" not in l]
-        verdict(len(said) == 15 and not any("passwd" in l or "--help" in l for l in said), "the stand-in was asked for each once, for a look for nothing", "\n     ".join(said))
+        # The fifteen of `asks` that reach it, and the one pressed after the junk.
+        verdict(len(said) == 16 and not any("passwd" in l or "--help" in l for l in said), "the stand-in was asked for each once, for a look for nothing", "\n     ".join(said))
         log = h.all(r"^Key from ")
         verdict(len(log) == len(asks) + 1 and not any(w in l for l in log for w in ("My Day", MADE, "getsill", "Downloads", "fold")), "a line in the log for each, with nothing of the person's",
                 "\n     ".join(log))
