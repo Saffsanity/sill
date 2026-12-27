@@ -8955,7 +8955,7 @@ package final class StreamCoordinator {
         gestureChords.forget()
         _ = WindowSizer.move(element, to: goal)
         guard var got = WindowSizer.frame(of: element) else { return MacKeyPolicy.No(.failed) }
-        if let area = WindowSizer.area(around: goal, in: areas), let corner = MacKeyPolicy.Windows.corner(after: got, asked: goal, area: area),
+        if let area = WindowSizer.area(around: goal, in: areas), let corner = MacKeyPolicy.Windows.corner(after: got, area: area),
            WindowSizer.set(element, position: corner) == .success { got = WindowSizer.frame(of: element) ?? got }
         rectCache = nil
         await catalog.refreshWindows()

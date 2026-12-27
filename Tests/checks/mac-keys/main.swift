@@ -150,12 +150,12 @@ for _ in 0..<4000 {
     }
 }
 let half = rect(756, 33, 757, 900)
-check(P.Windows.corner(after: half, asked: half, area: left) == nil, "taken as asked: left alone")
-check(P.Windows.corner(after: rect(756, 33, 1000, 900), asked: half, area: left) == CGPoint(x: 513, y: 33), "wider than a half: against the right edge")
-check(P.Windows.corner(after: rect(0, 33, 1000, 900), asked: rect(0, 33, 756, 900), area: left) == nil, "a left half wider: it is at its edge already")
-check(P.Windows.corner(after: rect(756, 33, 2000, 900), asked: half, area: left) == CGPoint(x: 0, y: 33), "wider than the display: its title bar's left end shows")
-check(P.Windows.corner(after: rect(0, 200, 756, 900), asked: rect(0, 33, 756, 900), area: left) == CGPoint(x: 0, y: 33), "off the bottom: back up")
-check(P.Windows.corner(after: rect(100, 100, 1200, 700), asked: left, area: left) == nil, "smaller than the whole: where the app put it")
+check(P.Windows.corner(after: half, area: left) == nil, "taken as asked: left alone")
+check(P.Windows.corner(after: rect(756, 33, 1000, 900), area: left) == CGPoint(x: 513, y: 33), "wider than a half: against the right edge")
+check(P.Windows.corner(after: rect(0, 33, 1000, 900), area: left) == nil, "a left half wider: it is at its edge already")
+check(P.Windows.corner(after: rect(756, 33, 2000, 900), area: left) == CGPoint(x: 0, y: 33), "wider than the display: its title bar's left end shows")
+check(P.Windows.corner(after: rect(0, 200, 756, 900), area: left) == CGPoint(x: 0, y: 33), "off the bottom: back up")
+check(P.Windows.corner(after: rect(100, 100, 1200, 700), area: left) == nil, "smaller than the whole: where the app put it")
 check(P.Windows.went(from: w, to: half, asked: half) && !P.Windows.went(from: w, to: w, asked: half) && P.Windows.went(from: half, to: half, asked: half)
       && P.Windows.went(from: w, to: rect(513, 33, 1000, 900), asked: half), "went: there, not stood still, there already, as far as the app lets it")
 
@@ -343,6 +343,8 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     x = await r.answer(r.ask("stayAwake")); check(x?.done == false && x?.why == "failed" && r.hub.awakeBy == nil, "macOS said no: not on")
     x = await r.answer(r.ask("muteMic")); check(x?.on == true && x?.say == P.stillHears(["Raw"]) && r.mac.did.last == "mute true", "muted, the one that cannot be named")
     x = await r.answer(r.ask("muteMic", on: false)); check(x?.on == false && x?.say == nil && r.mac.did.last == "mute false", "and back")
+    r.ask("muteMic", look: true, from: r.b); await r.settle()
+    x = await r.answer(r.ask("muteMic", on: true)); check(r.sent.contains { $0.to == r.b && $0.answer == MacKeyAnswer(key: "muteMic", on: true) }, "one that looked hears of a press")
     r.standing[r.b]?.locked = true; let heardB = r.sent.filter { $0.to == r.b }.count
     r.hub.left(r.b); r.standing[r.b]?.locked = false
     x = await r.answer(r.ask("muteMic")); check(r.sent.filter { $0.to == r.b }.count == heardB, "a device that left hears nothing more")
@@ -415,7 +417,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     await r.until { r.mac.did == ["sleep"] }; check(r.mac.did == ["sleep"], "then it sleeps")
     x = await r.answer(r.ask("sleep")); r.standing[r.a]?.paired = false; await r.settle(0.2); check(r.mac.did == ["sleep"], "not for a device removed meanwhile")
     r.standing[r.a]?.paired = true; r.mac.sleeps = false; x = await r.answer(r.ask("sleep")); check(x?.why == "failed", "a Mac that cannot sleep says so")
-    r.hub.quit(); r.ask("leftHalf"); await r.settle(); check(r.mac.did == ["sleep", "quit"], "Sill quits: nothing more")
+    r.hub.quit(); r.ask("leftHalf"); r.ask("shortcut", with: id); await r.settle(); check(r.mac.did == ["sleep", "quit"], "Sill quits: nothing more")
 
     // MARK: The device's side, joined to the hub by the bytes that go between them.
     r = Rig()
@@ -465,9 +467,9 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     async let b = runner.run("/bin/sleep", ["30"], within: 60)
     for _ in 0..<400 where runner.count < 2 { await r.settle(0.005) }
     check(runner.count == 2, "two at once")
-    runner.stopAll()
+    began = Date(); runner.stopAll()
     let ends = await [a.end, b.end]
-    check(ends == [.stopped, .stopped] && runner.count == 0, "Sill quits: none is left")
+    check(ends == [.stopped, .stopped] && runner.count == 0 && Date().timeIntervalSince(began) < 10, "Sill quits: none is left")
     out = await runner.run("/bin/echo", ["x"], within: 10); check(out.end == .noStart, "and none starts")
 }
 

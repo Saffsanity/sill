@@ -105,11 +105,10 @@ enum MacKeyPolicy {
         }
 
         /// The app took another size than asked (its own least size, a grid): where its corner goes so that the window is
-        /// all on the display `asked` is on, a right half against the right edge. Nil when it is well as it is.
-        static func corner(after got: CGRect, asked: CGRect, area: CGRect) -> CGPoint? {
-            let flushRight = abs(asked.maxX - area.maxX) <= tolerance && abs(asked.minX - area.minX) > tolerance
-            var x = flushRight ? area.maxX - got.width : got.minX
-            x = max(area.minX, min(x, area.maxX - got.width))
+        /// all on the display it was sent to; a right half that came out wider so stands against the right edge. Nil when it
+        /// is well as it is.
+        static func corner(after got: CGRect, area: CGRect) -> CGPoint? {
+            let x = max(area.minX, min(got.minX, area.maxX - got.width))
             let y = max(area.minY, min(got.minY, area.maxY - got.height))
             return abs(x - got.minX) > 1 || abs(y - got.minY) > 1 ? CGPoint(x: x, y: y) : nil
         }

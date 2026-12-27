@@ -66,8 +66,8 @@ M = [
     ("larger than the display", P, "width: min(window.width, to.width), height", "width: window.width, height"),
     ("always in the corner", P, "start + (room > 0 ? min(max(near / room, 0), 1) * left : 0)", "start"),
     ("off the display's edge", P, "min(max(near / room, 0), 1)", "(near / room)"),
-    ("a wide right half hangs off", P, "var x = flushRight ? area.maxX - got.width : got.minX", "var x = got.minX"),
-    ("the title bar out of reach", P, "x = max(area.minX, min(x, area.maxX - got.width))", "x = min(x, area.maxX - got.width)"),
+    ("a wide right half hangs off", P, "let x = max(area.minX, min(got.minX, area.maxX - got.width))", "let x = max(area.minX, got.minX)"),
+    ("the title bar out of reach", P, "let x = max(area.minX, min(got.minX, area.maxX - got.width))", "let x = min(got.minX, area.maxX - got.width)"),
     ("a window that stood still went", P, "near(got, asked) || !near(got, before) || near(before, asked)", "true"),
     # Sound and microphones
     ("Sill's own speaker chosen", P, "$0.plays && !$0.hidden && !$0.uid.hasPrefix(ours)", "$0.plays && !$0.hidden"),
