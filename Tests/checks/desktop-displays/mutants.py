@@ -40,7 +40,7 @@ HOLD_GUARD = "        guard tapSendsNext(desktopStreams: desktopStreams, display
 HOLD_NEXT = "        return StepHold(displays: displays, expected: current % displays + 1, names: names, virtual: virtual)\n"
 HOLD_TIME = "        if elapsed >= stepHoldSeconds || elapsed < 0 { return false }\n"
 HOLD_SHOWN = "        return current != hold.expected\n"
-START = "        asked && idle && virtualNumber(in: candidates) != nil && (chosen == nil || chosen == virtualDesktopChoice)\n"
+START = "        asked && idle && virtualNumber(in: candidates) != nil && (outright || chosen == nil || chosen == virtualDesktopChoice)\n"
 FIRST = "        on && startOffered(host: host) && virtual != nil\n"
 PLACE = "        return (n - virtual + count) % count + 1\n"
 PLACE_GUARD = "        guard virtualFirst, let virtual, count > 0, (1...count).contains(virtual), (1...count).contains(n) else { return n }\n"
@@ -50,10 +50,23 @@ MUTANTS = [
     # Start on the Virtual Desktop (Noah, 2026-12-22): which stop first
     ("S1 started there unasked", START, START.replace("asked && ", "")),
     ("S2 a stream another device shows moved", START, START.replace("idle && ", "")),
-    ("S3 a screen chosen within the 30 s left", START, START.replace(" && (chosen == nil || chosen == virtualDesktopChoice)", "")),
-    ("S4 back on it, not a start", START, START.replace("(chosen == nil || chosen == virtualDesktopChoice)", "chosen == nil")),
-    ("S5 only a choice of it is a start", START, START.replace("(chosen == nil || chosen == virtualDesktopChoice)", "chosen == virtualDesktopChoice")),
+    ("S3 a screen chosen within the 30 s left", START, START.replace(" && (outright || chosen == nil || chosen == virtualDesktopChoice)", "")),
+    ("S4 back on it, not a start", START, START.replace("chosen == nil || chosen == virtualDesktopChoice", "chosen == nil")),
+    ("S5 only a choice of it is a start", START, START.replace("chosen == nil || chosen == virtualDesktopChoice", "chosen == virtualDesktopChoice")),
     ("S6 started on a stop that is not there", START, START.replace("virtualNumber(in: candidates) != nil && ", "")),
+    ("S7 a quick launch held to the stop that stands", START, START.replace("outright || ", "")),
+    ("S8 a quick launch's word that of the switch", "public static let startOutright = 2", "public static let startOutright = 1"),
+    ("N1 an empty ask is no step", "guard !payload.isEmpty else { return .next }", "guard !payload.isEmpty else { return .unknown }"),
+    ("N2 what it does not know steps", "from: payload) else { return .unknown }", "from: payload) else { return .next }"),
+    ("N3 any name the Virtual Desktop's", "named.stop == virtualName ? .virtualDesktop : .unknown", ".virtualDesktop"),
+    ("N4 another word on the wire", 'private static let virtualName = "virtual"', 'private static let virtualName = "virtualDesktop"'),
+    ("N5 of any length", "guard payload.count <= 256, let named", "guard let named"),
+    ("N6 it steps where it shows", "number(of: id, in: candidates) == virtual ? .stays : .goes", "number(of: id, in: candidates) == virtual ? .goes : .goes"),
+    ("N7 only from the stop before it", "number(of: id, in: candidates) == virtual ? .stays : .goes", "number(of: id, in: candidates) != virtual - 1 ? .stays : .goes"),
+    ("N8 not from a window", "return desktop && number(of: id, in: candidates) == virtual", "return number(of: id, in: candidates) == virtual"),
+    ("N9 none to go to, a window kept", "else { return desktop ? .stays : .desktop }", "else { return .stays }"),
+    ("N10 none to go to, the Desktop started again", "else { return desktop ? .stays : .desktop }", "else { return .desktop }"),
+    ("N11 never waited for", "public static let askWaits: Double = 5", "public static let askWaits: Double = 0"),
     ("S7 on by default", "    public static let startDefaultOn = false\n", "    public static let startDefaultOn = true\n"),
     ("S8 offered by any Mac", "{ (host ?? 0) >= startGeneration }", "{ true }"),
     ("S9 the list says the main display while it is made", LISTED, LISTED.replace("guard idle, let", "guard false, let")),

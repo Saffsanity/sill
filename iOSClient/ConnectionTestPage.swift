@@ -10,11 +10,16 @@ struct ConnectionTestRows: View {
 
     let group: Group
     @ObservedObject var tester: ConnectionTester
-    /// "iPhone" or "iPad", and the Mac's name.
+    /// "iPhone" or "iPad", the Mac's name, and the symbol of its kind (MacIcon).
     let device: String
     let mac: String
+    let macSymbol: String
     /// Opens All Figures.
     let openFigures: () -> Void
+    /// All Figures is open: on two pages side by side it is beside this row, which is marked.
+    var figuresOpen = false
+    /// A test is about to start.
+    var starts: () -> Void = {}
 
     @State private var asksCellular = false
     @State private var copied = false
@@ -44,12 +49,18 @@ struct ConnectionTestRows: View {
 
     private func startButton(_ title: String) -> some View {
         TestButton(title: title, symbol: "gauge.with.dots.needle.33percent") {
-            if tester.cellular, tester.macTakesPart { asksCellular = true } else { copied = false; tester.start() }
+            if tester.cellular, tester.macTakesPart { asksCellular = true } else { start() }
         }
         .confirmationDialog(Words.cellularTitle, isPresented: $asksCellular, titleVisibility: .visible) {
-            Button(Words.cellularGo) { copied = false; tester.start() }
+            Button(Words.cellularGo) { start() }
             Button("Cancel", role: .cancel) {}
         } message: { Text(Words.cellularNote) }
+    }
+
+    private func start() {
+        copied = false
+        starts()
+        tester.start()
     }
 
     // MARK: While it runs
@@ -168,7 +179,7 @@ struct ConnectionTestRows: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted).accessibilityHidden(true)
+                        Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Palette.muted).accessibilityHidden(true)
                     }
                     .padding(.vertical, 8)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -177,6 +188,7 @@ struct ConnectionTestRows: View {
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
+                .modifier(OpenRow(open: figuresOpen))
             }
             .padding(.bottom, 12)
             TestCard {
@@ -205,7 +217,7 @@ struct ConnectionTestRows: View {
             .font(.title3.weight(.semibold))
             Text(Words.answer(r, viewer)).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
             if let way = Words.way(r) {
-                TestWay(way: way, device: viewer.device, mac: viewer.mac, deviceSymbol: device == "iPad" ? "ipad" : "iphone").padding(.top, 6)
+                TestWay(way: way, device: viewer.device, mac: viewer.mac, deviceSymbol: device == "iPad" ? "ipad" : "iphone", macSymbol: macSymbol).padding(.top, 6)
             }
         }
         .padding(14)
@@ -294,7 +306,7 @@ private struct TestVerdict: View {
 /// The device, the router or the internet, and the Mac, with a line for each leg.
 private struct TestWay: View {
     let way: ConnectionTest.Words.Way
-    let device: String, mac: String, deviceSymbol: String
+    let device: String, mac: String, deviceSymbol: String, macSymbol: String
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
@@ -305,7 +317,7 @@ private struct TestWay: View {
                     node(way.middle == .internet ? "globe" : "wifi.router.fill", way.middle == .internet ? String(localized: "Internet") : String(localized: "Router"))
                 }
             }
-            node("desktopcomputer", mac)
+            node(macSymbol, mac)
         }
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .accessibilityHidden(true)       // every word of it is in the parts under it

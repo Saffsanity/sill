@@ -141,6 +141,17 @@ extension StreamClient {
 
     func savedMac(_ macID: String) -> SavedMac? { savedMacs.first { $0.macID == macID } }
 
+    /// The symbol for the Mac a row or tile of the connect screen stands for (MacIcon): its saved Mac's kind, and no
+    /// particular Mac's for one this device has not paired with, which has not said.
+    func macSymbol(_ mac: FoundMac) -> String {
+        MacIcon.symbol(ConnectionList.tileMac(macID: mac.macID, savedByName: mac.savedByName).flatMap { savedMac($0) }?.kind)
+    }
+
+    /// The symbol for the Mac this session is with: as it says itself, else as its saved record has it.
+    var sessionMacSymbol: String {
+        MacIcon.symbol(MacKind.clean(macInfo?.kind) ?? session?.macID.flatMap { savedMac($0) }?.kind)
+    }
+
     /// An address typed onto a saved Mac's record (Add an Address… on its row): appended to its
     /// typed addresses without a code or a pairing, and dialed after the Mac's own list
     /// (RemoteDialPolicy.order reads `allAddresses`). Every dial stays pinned to the record's key,
@@ -212,10 +223,9 @@ extension StreamClient {
     private func storeNicknames(_ next: [String: String]) {
         guard next != macNicknames else { return }
         macNicknames = next
-        if !macNicknamesSeeded {
-            UserDefaults.standard.set(MacTitles.encode(macNicknames), forKey: MacTitles.nicknamesKey)
-        }
+        if !macNicknamesSeeded { SavedLists.nicknames.store(next, from: self) }
         retitleSession()
+        publishIconMenu()
     }
 
     /// Writes the list, except in a DEBUG run seeded with `-Sill.savedMacs` (for that run alone), and
@@ -226,15 +236,50 @@ extension StreamClient {
         updateDiscovery()
     }
 
-    /// Writes the list only (`recomputeMacs` itself writes what it learns of a Mac's door).
+    /// This window opens (`init`): its copies of the lists every window of Sill shares (SavedLists), as stored, but for those
+    /// a launch argument seeded for this run; and from here on what another window stores, as it stores it.
+    func joinSavedLists() {
+        if !savedMacsSeeded { savedMacs = SavedLists.macs.join(self) { [weak self] in self?.takeSavedMacs($0) } }
+        if !macGroupsSeeded { macGroups = SavedLists.groups.join(self) { [weak self] in self?.macGroups = $0 } }
+        if !macNicknamesSeeded {
+            macNicknames = SavedLists.nicknames.join(self) { [weak self] in
+                self?.macNicknames = $0
+                self?.retitleSession()
+            }
+        }
+        favoriteApps = SavedLists.favorites.join(self) { [weak self] in self?.favoriteApps = $0 }
+        directWirelessMacs = SavedLists.directWireless.join(self) { [weak self] in self?.directWirelessMacs = $0 }
+    }
+
+    /// Another window stored the saved Macs (paired, forgot, learned something of one): this window's copy from here on, its
+    /// rows a moment later, since the other window may be in the middle of its own. A Mac forgotten there is not waited for
+    /// or dialed again here, and its picture goes.
+    private func takeSavedMacs(_ list: [SavedMac]) {
+        let had = Set(savedMacs.map(\.macID)), kept = Set(list.map(\.macID))
+        savedMacs = list
+        for macID in had.subtracting(kept) { macPreviews.removeValue(forKey: macID) }
+        if let id = reconnect?.macID, had.contains(id), !kept.contains(id) {
+            reconnect = nil
+            if !connected, connection == nil { status = Self.lookingOnNetwork }
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.browsing else { return }
+            self.recomputeMacs()
+            self.updateDiscovery()
+        }
+    }
+
+    /// Writes the list only (`recomputeMacs` itself writes what it learns of a Mac's door), and every other window has it.
     func storeSavedMacs() {
-        if !savedMacsSeeded { UserDefaults.standard.set(SavedMacs.encode(savedMacs), forKey: SavedMacs.defaultsKey) }
+        if !savedMacsSeeded { SavedLists.macs.store(savedMacs, from: self) }
         pruneSavedPreviews()
         guard !savedMacsSeeded else { return }
         let kept = Set(savedMacs.map(\.macID))
         for macID in macGroups.keys where !kept.contains(macID) { setGroup(nil, for: macID) }
         storeNicknames(MacTitles.pruned(macNicknames, saved: kept))
         UnlockPasswordStore.keepOnly(savedMacs: kept)       // a Mac no longer saved keeps no password
+        publishQuickOpenShelf()
+        publishIconMenu()
     }
 
     /// Forget: the record only. The Mac lists this device until it is removed there, and the
@@ -272,9 +317,7 @@ extension StreamClient {
     private func storeGroups(_ next: [String: String]) {
         guard next != macGroups else { return }
         macGroups = next
-        if !macGroupsSeeded {
-            UserDefaults.standard.set(ConnectionList.encodeGroups(macGroups), forKey: ConnectionList.groupsKey)
-        }
+        if !macGroupsSeeded { SavedLists.groups.store(next, from: self) }
     }
 
     /// The connect screen's arrangement (`Sill.connectionStyle`, which ConnectScreen's switch and a saved
@@ -388,6 +431,7 @@ extension StreamClient {
             persistSavedMacs()
             print("remote: saved Macs and the device key forgotten")
         }
+        if UserDefaults.standard.bool(forKey: "SillSpoilQuantumKey") { DeviceQuantumIdentity.spoil() }
         if UserDefaults.standard.bool(forKey: "SillForgetHomeTLS") {
             savedMacs = SavedMacs.forgettingHomeTLS(savedMacs)
             persistSavedMacs()
@@ -398,6 +442,8 @@ extension StreamClient {
             savedMacs = []
             persistSavedMacs()
         }
+        publishQuickOpenShelf()     // for a device that paired before there was one
+        publishIconMenu()
         #if DEBUG
         let d = UserDefaults.standard
         if let url = d.string(forKey: "SillPairURL") {
@@ -421,6 +467,7 @@ extension StreamClient {
         guard pathMonitor == nil else { return }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
+            LastCloseKeeper.shared.network(path)
             let signature = Self.signature(of: path)
             DispatchQueue.main.async {
                 guard let self, signature != self.pathSignature else { return }
@@ -475,6 +522,7 @@ extension StreamClient {
         }
         hostName = name
         status = why == .automatic ? String(localized: "Reconnecting to \(name) remotely…") : String(localized: "Connecting to \(name) remotely…")
+        LastCloseKeeper.shared.dials(true)
         // The Mac's own list first, then the addresses typed on this device, then the VPN addresses
         // an earlier list of its had (its VPN was off while this device connected at home:
         // SavedMac.rememberedAddresses). Only the Mac's list speaks for the Mac: a handshake with
@@ -613,11 +661,14 @@ extension StreamClient {
     /// `report`: every address the dial tried and the way each went, for the line under those words (`noteDial`, #525).
     func remoteDialFailed(macID: String, why: DialReason, failure: RemoteDialPolicy.Failure, candidate: RemoteDialPolicy.Candidate?,
                           report: DialReport) {
+        LastCloseKeeper.shared.dials(false)
         let name = displayName(macID)
         // Every address the dial had, the remembered ones too: a VPN off on the Mac while this device
         // connected at home is still named ("…or Tailscale may be off on the Mac").
         let vpn = savedMac(macID).flatMap { RemoteCopy.vpnName($0.allAddresses + SavedMacs.remembered($0, now: Date().timeIntervalSince1970)) }
-        let words = RemoteCopy.dialFailure(failure, mac: name, candidate: candidate, vpnName: vpn, device: Self.deviceWord)
+        // The Mac's own list and the typed addresses: with no way in from the internet but IPv6, the words say what to do (#511).
+        let onlyIPv6 = savedMac(macID).map { RemoteCopy.onlyIPv6($0.allAddresses) } ?? false
+        let words = RemoteCopy.dialFailure(failure, mac: name, candidate: candidate, vpnName: vpn, device: Self.deviceWord, onlyIPv6: onlyIPv6)
         #if DEBUG
         print("remote: dial of \(name) failed: \(failure)\(candidate.map { " (\($0.key)\($0.remembered ? ", remembered" : ""))" } ?? ""): “\(words)”")
         #endif
@@ -684,6 +735,8 @@ extension StreamClient {
         let s = session
         let watched = active
         let goodbye = self.goodbye
+        LastCloseKeeper.shared.ended(goodbye.map { "the Mac said \($0.reason)" } ?? end.map { "\($0)" } ?? error.map { "\($0)" })
+        let ready = firstListDeadline != nil     // set at `.ready` over TLS, gone with the first window list
         firstListDeadline?.cancel()
         firstListDeadline = nil
         let saved = s?.macID.flatMap { savedMac($0) }
@@ -706,6 +759,8 @@ extension StreamClient {
         // At home over TLS: removed, pairing now required, or another key as the saved Mac
         // (StreamClient+Home). Every other end goes on below.
         if homeSessionEnded(s, error: error, goodbye: goodbye?.reason) { return }
+        // Perhaps removed all the same, the Mac's refusal lost in a reset: asked beside the reconnect below.
+        askWhyReset(s, error: error, goodbye: goodbye?.reason, ready: ready)
         // The automatic reconnect's own dial of a row ended before it connected, without a goodbye
         // (it waited 5 s, failed, or brought no window list): one dial of the listing that did not
         // connect, not a session's end. The reconnect keeps what it was (its loss, its remote dials'
@@ -762,6 +817,7 @@ extension StreamClient {
         #if DEBUG
         print("background: the session ends out of sight; its reconnect waits until this window is seen again")
         #endif
+        LastCloseKeeper.shared.ended("its time in the background was over")
         connection = nil        // its close, which its state handler reports, is a stale callback from here
         c.cancel()
         cancelRemoteDial()
@@ -982,6 +1038,7 @@ extension StreamClient {
     /// A tap on a saved Mac's network row menu: Connect Remotely, a remote dial at home, to test
     /// the VPN path.
     func connectRemotely(_ macID: String) {
+        endQuickOpen()
         reconnect = nil
         dialSaved(macID, why: .connectRemotely)
     }
@@ -1011,6 +1068,7 @@ extension StreamClient {
             return
         }
         macInfoSaved = true
+        let named = session?.macID == nil       // a session no row had named: this Mac is the one in use from now on
         session?.macID = info.macID
         // A remote session's newest verified kind 18: the move home's must be at least as new as it
         // was when the move started (DiscoveryPolicy.HomeMoveInfo). The first one lets the move home
@@ -1026,6 +1084,7 @@ extension StreamClient {
         // The Bonjour name of a network or Direct connection to it: how a host without the tag is
         // still recognised.
         if let bonjourName { mac.bonjourName = bonjourName }
+        if named { mac.lastConnectedAt = Date() }
         #if DEBUG
         if mac.rememberedAddresses != savedMacs[i].rememberedAddresses {
             let now = Date().timeIntervalSince1970
@@ -1074,6 +1133,7 @@ extension StreamClient {
         // says so (StreamClient+Files).
         if url.isFileURL { fileShared(url); return }
         guard url.scheme?.lowercased() == "sill" else { return }
+        if QuickOpen.isLink(url) { quickOpen(link: url); return }
         switch PairLink.parse(url.absoluteString) {
         case .success(let link):
             pendingLink = link
@@ -1340,6 +1400,7 @@ extension StreamClient {
         }
         savedMacs = SavedMacs.adding(mac, to: savedMacs)
         persistSavedMacs()
+        quantumPaired()
         pairing = .paired(displayName(macID))
         #if DEBUG
         print("remote: paired with \(name) (\(macID)), proof_M checked, pin saved\(overlay ? (sameMac ? "; this session's Mac" : "; not this session's Mac") : "")")
@@ -1376,4 +1437,24 @@ extension RemoteDialPolicy {
         if case .tls(let s) = error { return s == -9825 || s == -9829 }
         return false
     }
+}
+
+/// The lists of this device that Sill's windows each hold a copy of, and the one place that reads and writes them
+/// (StoredList), under the keys and in the forms they have always had.
+enum SavedLists {
+    static let macs = StoredList<[SavedMac]>(
+        read: { SavedMacs.decode(UserDefaults.standard.string(forKey: SavedMacs.defaultsKey)) },
+        write: { UserDefaults.standard.set(SavedMacs.encode($0), forKey: SavedMacs.defaultsKey) })
+    static let groups = StoredList<[String: String]>(
+        read: { ConnectionList.decodeGroups(UserDefaults.standard.string(forKey: ConnectionList.groupsKey)) },
+        write: { UserDefaults.standard.set(ConnectionList.encodeGroups($0), forKey: ConnectionList.groupsKey) })
+    static let nicknames = StoredList<[String: String]>(
+        read: { MacTitles.decode(UserDefaults.standard.string(forKey: MacTitles.nicknamesKey)) },
+        write: { UserDefaults.standard.set(MacTitles.encode($0), forKey: MacTitles.nicknamesKey) })
+    static let favorites = StoredList<[String: [String]]>(
+        read: { FavoriteApps.decode(UserDefaults.standard.dictionary(forKey: FavoriteApps.key)) },
+        write: { UserDefaults.standard.set($0, forKey: FavoriteApps.key) })
+    static let directWireless = StoredList<[String]>(
+        read: { UserDefaults.standard.stringArray(forKey: StreamClient.directWirelessMacsKey) ?? [] },
+        write: { UserDefaults.standard.set($0, forKey: StreamClient.directWirelessMacsKey) })
 }
