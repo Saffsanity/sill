@@ -1,4 +1,4 @@
-**The controls as a strip of icons in the iPhone Duo's crease over Laptop Keyboard (2026-12-27, branch `crease-strip`, stacked on `laptop-keyboard`, #597, at a45379562).**
+**The controls as a strip of icons in the iPhone Duo's crease over Laptop Keyboard (2026-12-27, branch `crease-strip`, #754, stacked on `laptop-keyboard`, #597, at a45379562).**
 Noah, 2026-12-27, about Laptop Keyboard: a switch, on by default, that "takes all of the important controls. So that's the app switcher, the apps button, the
 camera controls, the microphone controls, and the other key controls like menu and settings, and puts it as small icons in the crease. So sort of like how
 a touch bar works." Of the mockups' four places: "I'd try the crease one first." **Controls in the Crease** (Settings › Keyboard and Dictation › Keys, under
