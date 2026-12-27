@@ -1382,7 +1382,8 @@ in with one call, in order:
     and wider in the compact landscape bar, 632 in the regular one, 464 upright). A narrower window
     (a 320 pt Slide Over, a 460 pt landscape window) leaves it out: it pushed Settings, the keys and
     the trackpad off the window (the review's finding). There the iPad's own bar has the menus on
-    iPadOS 26; before 26 a window that narrow has none (Q2);
+    iPadOS 26; before 26 a window that narrow has none (Q2). Since 2026-12-24 every window has it: the
+    thumbnails give way first (`DuoPosture.barRoom`);
   - on a phone held upright (main's arrangement since PR #30, the Duo's outer display too): at the
     end of the thumbnails' row, under Settings and as wide (`PhonePortraitLayout.menus`), the strip
     ending 8 pt before it (`stripBesideMenus`, two whole thumbnails and more from 320 pt up). Row 1
@@ -2172,7 +2173,7 @@ The device, 9dfa45a:
    (`UIDeferredMenuElement.usingFocus`) is left for later: it cannot be seen headless.
 6. **The Menus button pushed the compact bars past narrow iPad windows** (320×700: Settings cut to
    "Set", shift, the keyboard cap and the trackpad cut; 460×400 the same). It shows only where the
-   bar holds it and still one whole thumbnail (`MacMenuButton.fits`).
+   bar holds it and still one whole thumbnail (`MacMenuButton.fits`; since 2026-12-24 everywhere, `DuoPosture.barRoom`).
 7. **On a phone held upright the strip kept less than one thumbnail** (the Duo's outer display cut
    the streamed window's). Main's phone arrangement (PR #30) gives the strip a row of its own; the
    button now ends that row, under Settings and as wide (`PhonePortraitLayout.menus`,

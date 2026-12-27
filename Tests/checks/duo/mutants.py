@@ -26,6 +26,16 @@ MUTANTS = {
     "SP11 the thumbnail's padding forgotten": ("width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16", "width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth"),
     "SP12 the thumbnail forgotten": ("width >= CGFloat(buttons) * (buttonWidth + gap) + thumbWidth + 16", "width >= CGFloat(buttons) * (buttonWidth + gap) + 16"),
     "SP13 the bar's buttons four": ("static let barButtons = 5", "static let barButtons = 4"),
+    # A bar too narrow for its usual sizes (2026-12-24).
+    "BR1 the buttons as they are, pushed off the row": ("let button = min(buttonWidth, max(leastBarButton, (width - thumbWidth - 16) / n - close))", "let button = buttonWidth"),
+    "BR2 the buttons at their narrowest at once": ("let button = min(buttonWidth, max(leastBarButton, (width - thumbWidth - 16) / n - close))", "let button = leastBarButton"),
+    "BR3 buttons as narrow as a whole thumbnail wants": ("min(buttonWidth, max(leastBarButton, (width - thumbWidth - 16) / n - close))", "min(buttonWidth, (width - thumbWidth - 16) / n - close)"),
+    "BR4 the gaps as they are": ("let close = min(gap, tightGap)", "let close = gap"),
+    "BR5 a sliver of thumbnails": ("guard strip < leastStrip else", "guard strip < 0 else"),
+    "BR6 no thumbnails in a tight bar": ("guard strip < leastStrip else", "guard strip < 1000 else"),
+    "BR7 tight wherever": ("            return BarRoom(buttonWidth: buttonWidth, gap: gap, strip: width - n * (buttonWidth + gap))\n", "            return BarRoom(buttonWidth: buttonWidth, gap: tightGap, strip: width - n * (buttonWidth + tightGap))\n"),
+    "BR8 a gap too many without thumbnails": ("(width - (n - 1) * close) / n), gap: close, strip: nil)", "(width - n * close) / n), gap: close, strip: nil)"),
+    "BR9 narrower buttons": ("static let leastBarButton: CGFloat = 52", "static let leastBarButton: CGFloat = 44"),
     # Where the fold lies, in the way or not (2026-12-20); the page reported open flat is DuoPane's (Tests/checks/duo-pane).
     "KF9 the fold band on the cover": ("        guard onInnerDisplay, let fold else { return nil }", "        guard let fold else { return nil }"),
     "KF10 the fold band unclipped": ("        return onScreen.isNull || onScreen.isEmpty ? nil : onScreen", "        return fold"),
