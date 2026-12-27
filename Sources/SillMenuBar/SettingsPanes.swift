@@ -670,8 +670,8 @@ private struct StreamingPane: View {
             // (Q8 as Noah revised it on 2026-10-27).
             Section {
                 Toggle("Send audio (beta)", isOn: $settings.config.sendAudio)
-                if settings.config.sendAudio, let problem = model.coordinator?.status.snapshot.audio?.problem {
-                    Warning("Sill \(problem). The picture is unaffected.")
+                if settings.config.sendAudio, let sound = model.coordinator?.status.snapshot.audio, let problem = sound.problem {
+                    Warning("Sill \(problem)." + (sound.leftOff ? "" : " The picture is unaffected."))
                 }
             } footer: {
                 Footnote("Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded.")
@@ -786,6 +786,10 @@ private struct VirtualDisplayPane: View {
                     Text(FillPictureWords.macSwitch)
                     Text(FillPictureWords.macNote)
                 }
+                Toggle(isOn: $settings.config.followsFullScreenApps) {
+                    Text(FullScreenPick.Handover.macSwitch)
+                    Text(FullScreenPick.Handover.macNote)
+                }
             } footer: {
                 Footnote("Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill.")
             }
@@ -823,11 +827,11 @@ private struct VirtualDisplayPane: View {
             // by default): a desktop of Sill's own after this Mac's screens, its size and rate by default the device's (Noah,
             // 2026-11-18), which the person may choose instead ("allow the user to select resolution"); its status.
             VirtualDesktopSection(on: $settings.config.virtualDesktop,
-                                  wait: $settings.config.virtualDesktopWait,
+                                  onlyShown: $settings.config.virtualDesktopOnlyWhileShown, wait: $settings.config.virtualDesktopWait,
                                   size: $settings.config.virtualDesktopSize, hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
                                   accessibility: model.permissions.accessibility,
                                   tryAgain: model.coordinator.map { c in { c.tryDisplaysAgain() } },
-                                  known: settings.knownDevices)
+                                  known: settings.knownDevices, hdr: $settings.config.hdr)
             // A Mac with no working screen (PR #200, #61, #298): Sill's own display, on by default (Noah on #61), with a
             // switch of its own (Noah, 2026-11-18: "Anything that it would make sense to add a toggle to you should add a
             // toggle"), apart from "Stream from a virtual display", which is the windows'. A row while the display exists.
@@ -876,11 +880,14 @@ private struct VirtualDisplayPane: View {
 /// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`). Open apps on the Virtual
 /// Desktop's row (HostConfig.virtualDesktopApps, 2026-11-29) is gone: a device's own Bring Windows to the Desktop took its
 /// place (Noah, 2026-12-15), and the footnote after the section's own says it (DesktopPick.macFootnote); the setting stays,
-/// unseen, for devices on Sill 0.7.x. Under the switch, Keep it after no device shows it (HostConfig
-/// .virtualDesktopWait: 5 seconds by default, or 30; Noah, 2026-11-29), in the form of Settings › Devices' Stay dark after
-/// the last device leaves, disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen.
+/// unseen, for devices on Sill 0.7.x. Under the switch, Remove it when no device shows it (HostConfig
+/// .virtualDesktopOnlyWhileShown, off by default: it stays while its device is connected; Noah, 2026-12-24) and the wait,
+/// Keep it after your device disconnects, or with that switch on after no device shows it (.virtualDesktopWait: 30 seconds
+/// by default, or 5; Noah, 2026-11-29 and 2026-12-26), in the form of Settings › Devices' Stay dark after the last device leaves, both
+/// disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen and what it counts from.
 struct VirtualDesktopSection: View {
     @Binding var on: Bool
+    @Binding var onlyShown: Bool
     @Binding var wait: HostConfig.VirtualDesktopWait
     @Binding var size: String
     @Binding var hz: Int
@@ -890,6 +897,8 @@ struct VirtualDesktopSection: View {
     let tryAgain: (() -> Void)?
     /// The devices this Mac knows (HostSettings.knownDevices), for Custom…'s ceiling and lines.
     var known: [VirtualDesktopBudget.Device] = []
+    /// Color, HDR's choice (HostConfig.hdr): its row only on a Mac that can stream it (`snapshot.hdrAvailable`).
+    var hdr: Binding<HDRChoice>?
 
     /// Custom…'s fields: what is typed, before Use This Size takes it.
     @State private var customOpen: Bool
@@ -903,11 +912,12 @@ struct VirtualDesktopSection: View {
 
     /// `draft`: Custom…'s fields as given (the previews: width, height, Retina, rate; "" for one not typed); nil: from the
     /// size in use when it is one typed, else empty.
-    init(on: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
+    init(on: Binding<Bool>, onlyShown: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
          snapshot: HostStatusSnapshot, accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
-         draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
-        _on = on; _wait = wait; _size = size; _hz = hz
+         hdr: Binding<HDRChoice>? = nil, draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
+        _on = on; _onlyShown = onlyShown; _wait = wait; _size = size; _hz = hz
         self.snapshot = snapshot; self.accessibility = accessibility; self.tryAgain = tryAgain; self.known = known
+        self.hdr = hdr
         let typed = Self.isCustom(size.wrappedValue) ? VirtualDesktopBudget.fields(size.wrappedValue) : nil
         _customOpen = State(initialValue: draft != nil || typed != nil)
         _widthText = State(initialValue: draft?.width ?? typed.map { String($0.width) } ?? "")
@@ -919,7 +929,12 @@ struct VirtualDesktopSection: View {
     var body: some View {
         Section {
             Toggle(VirtualDesktopWords.macSwitch, isOn: $on)
-            Picker(VirtualDesktopWords.waitMacPicker, selection: $wait) {
+            Toggle(isOn: $onlyShown) {
+                Text(VirtualDesktopWords.onlyShownMacSwitch)
+                Text(VirtualDesktopWords.onlyShownMacNote)
+            }
+            .disabled(!on)
+            Picker(VirtualDesktopWords.waitMacPicker(onlyShown: onlyShown), selection: $wait) {
                 ForEach(HostConfig.VirtualDesktopWait.allCases, id: \.self) { choice in
                     Text(VirtualDesktopWords.waitChoice(seconds: choice.rawValue)).tag(choice)
                 }
@@ -940,6 +955,10 @@ struct VirtualDesktopSection: View {
                     }
                 }
             }
+            if snapshot.hdrAvailable, let hdr {
+                // The Virtual Desktop's or not: the Mac's own HDR screens follow it too.
+                LabeledContent(HDRWords.row) { ColorSegments(choice: hdr, choices: HDRChoice.offered) }
+            }
             LabeledContent("Status") {
                 HStack(spacing: 8) {
                     Text(statusText).multilineTextAlignment(.trailing)
@@ -954,9 +973,10 @@ struct VirtualDesktopSection: View {
             Text(VirtualDesktopWords.name)
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue))
+                Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue, onlyShown: onlyShown))
                 Footnote(DesktopPick.macFootnote)
                 Footnote(VirtualDesktopWords.pickersFootnote)
+                if snapshot.hdrAvailable, hdr != nil { Footnote(HDRWords.macFootnote) }
                 if !customOpen, Self.wide(size) { Footnote(VirtualDesktopWords.wideFootnote) }
             }
         }
@@ -1086,7 +1106,8 @@ struct VirtualDesktopSection: View {
         if let note = vd.note { return note }
         if let d = snapshot.sillDisplay, d.virtualDesktop {
             return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown,
-                                              seconds: wait.rawValue)
+                                              seconds: wait.rawValue, onlyShown: onlyShown)
+                + (vd.shown && snapshot.hdr.runs.isOn ? HDRWords.macStatus : "")
         }
         if !accessibility { return VirtualDesktopWords.withoutAccessibility }
         return VirtualDesktopWords.available
@@ -1113,9 +1134,7 @@ private struct PermissionsPane: View {
                               button: model.settings.askedScreenRecording ? "Open System Settings…" : "Allow…") {
                     permissions.requestScreenRecording()
                 }
-                PermissionRow(title: "Accessibility", allowed: permissions.accessibility,
-                              explanation: "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back.",
-                              button: model.settings.askedAccessibility ? "Open System Settings…" : "Allow…") {
+                AccessibilityRow(allowed: permissions.accessibility, asked: model.settings.askedAccessibility) {
                     permissions.requestAccessibility()
                 }
                 // Run 9 of PR #400 (AGENT-RULES rule 16): Silence this Mac's speakers too's, where it is offered (14.2 on).
@@ -1145,6 +1164,13 @@ private struct PermissionsPane: View {
                 // AGENT-RULES rule 16: Game Controllers, Apple's approval for devices' controllers (PadHub).
                 ControllersRow(canMake: PadEntitlement.present()) {
                     if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }
+                }
+                // AGENT-RULES rule 16: Native Touch, while its hidden switch is on (NativeTouchPolicy).
+                if NativeTouchSettings.on {
+                    NativeTouchRow(status: NativeTouchPermission.status(canMake: PadEntitlement.present(), macOSTakesIt: NativeTouchSettings.macOSTakesIt,
+                                                                        accessibility: permissions.accessibility)) {
+                        permissions.openPrivacyPane("Privacy_Accessibility")
+                    }
                 }
                 // AGENT-RULES rule 16: Sill Camera's approval and Sill's camera access (docs/camera-plan.md), as Settings ›
                 // Streaming offers Use iPhone and iPad cameras: every Sill for Mac with it.
@@ -1221,6 +1247,23 @@ struct PermissionRow: View {
     }
 }
 
+/// Accessibility's row (Settings › Permissions): while it is not allowed, where macOS keeps it if not under that name
+/// (AccessibilityPlace). DebugHooks draws it on each macOS.
+struct AccessibilityRow: View {
+    let allowed: Bool
+    let asked: Bool
+    var place = AccessibilityPlace.current
+    let action: () -> Void
+
+    private static let explanation = "Lets your iPhone or iPad click, scroll and type on this Mac, and lets Sill move and size the window it streams, and move windows off the Virtual Desktop and back."
+
+    var body: some View {
+        PermissionRow(title: "Accessibility", allowed: allowed,
+                      explanation: [Self.explanation, allowed ? nil : place.rowHint].compactMap { $0 }.joined(separator: " "),
+                      button: asked ? "Open System Settings…" : "Allow…", action: action)
+    }
+}
+
 /// Game Controllers' row (Settings › Permissions; AGENT-RULES rule 16) in the form of PermissionRow: "Allowed" for a
 /// version of Sill that carries Apple's approval, else plain words; the button opens System Settings › Game
 /// Controllers either way (ControllerPermission). DebugHooks draws it in each state.
@@ -1244,6 +1287,31 @@ struct ControllersRow: View {
         } label: {
             Text(ControllerPermission.title)
             Text(ControllerPermission.explanation)
+        }
+    }
+}
+
+/// Native Touch's row (Settings › Permissions; AGENT-RULES rule 16) in the form of Game Controllers' (NativeTouchPermission).
+struct NativeTouchRow: View {
+    let status: NativeTouchPermission.Status
+    let open: () -> Void
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                switch status {
+                case .allowed:
+                    Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                case .words(let words):
+                    Text(words)
+                        .foregroundStyle(.secondary)
+                }
+                Button(NativeTouchPermission.openSettings, action: open)
+            }
+        } label: {
+            Text(NativeTouchPermission.title)
+            Text(NativeTouchPermission.explanation)
         }
     }
 }

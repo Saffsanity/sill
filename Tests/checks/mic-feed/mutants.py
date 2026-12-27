@@ -22,6 +22,12 @@ M = [
     ("the last stop not kept", F, "        lastStop = now\n", ""),
     ("standing still started again for good", F, "        return now - lastStood < 60 ? rest() : .restart", "        return .restart"),
     ("standing still never forgotten", F, "        defer { lastStood = now }\n", "        defer { lastStood = 1e9 }\n"),
+    # An output that did not start (2026-12-25).
+    ("never tried again", F, "        func due(at now: Double) -> Bool { next.map { now >= $0 } ?? false }", "        func due(at now: Double) -> Bool { false }"),
+    ("tried again with nothing failed", F, "{ next.map { now >= $0 } ?? false }", "{ next.map { now >= $0 } ?? true }"),
+    ("tried every second", F, "            tries += 1\n", ""),
+    ("given up after a minute", F, "now + Self.waits[min(tries, Self.waits.count - 1)]", "tries < Self.waits.count ? now + Self.waits[tries] : .infinity"),
+    ("the tries never over", F, "        mutating func over() { self = StartAgain() }", "        mutating func over() { next = nil }"),
     # The log's line.
     ("the sound said each second", W, "        soundSaid = true\n", ""),
     ("the sound said at its first second", W, "    static let soundAfter = 2", "    static let soundAfter = 1"),

@@ -593,10 +593,12 @@ a size chosen in Settings › Displays, or one typed there (Custom…: pixels,
 Retina, 24 to 120 Hz, up to the largest budget of the devices this Mac knows,
 twice a device's screen each way at 120 Hz; a device with a smaller budget gets
 the picture scaled, and a picture wider than this Mac's encoder takes is scaled
-to fit it) (taken the next time it is made); kept while a device shows it and
-5 s after (Settings › Displays' Keep it after no device shows it: 5 or 30 seconds,
-5 by default; the CLI's --virtual-desktop-wait=5|30), while locked until the
-unlock; removed at once off console or when turned off; at most one make or
+to fit it) (taken as a device shows it anew); kept while a device that has shown it is
+connected, whatever that device shows now, and 30 s after (Settings › Displays'
+Keep it after your device disconnects: 5 or 30 seconds, 30 by default; the CLI's
+--virtual-desktop-wait=5|30, 5 by default), or, with Remove it when no device shows it on (off
+by default; --virtual-desktop-only-while-shown), only while a device shows it and
+that wait after; while locked until the unlock; removed at once off console or when turned off; at most one make or
 removal every 3 s and ten a minute; never the main display beside a real
 screen. The windows on it move to the main display as it goes and come back as
 it returns (Accessibility; memory only), and Quit moves them first. It follows
@@ -621,7 +623,7 @@ mini turned; followed in place in 650 ms: 800×1218 pt @2× at 120 Hz." (with a
 detail line of its steps before it), "…showed its controls; …", "Virtual
 Desktop: iPhone shows it now; …", "…; not followed in place: macOS
 refused the switch to its 2x mode (complete 1001); back at 1218×800 pt @2× in
-980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: no device has shown it for 5 s; moved 3
+980 ms; the next one is made at 800×1218 pt.", "Virtual Desktop: the devices that showed it have been gone for 30 s; moved 3
 windows to Built-in Retina Display and removed it.", "Virtual Desktop: 2 of 3
 windows back in their places (1 was moved on the Mac).", "Virtual Desktop: kept
 while this Mac is locked; …", "Virtual Desktop: waited 2.1 s before making it (3
@@ -821,6 +823,12 @@ the package reference. Nothing else. A new source file needs its four
   the `SillHost` command-line tool does not carry over. Screen Recording takes
   effect after a relaunch (macOS offers Quit & Reopen; the pane has Relaunch
   Sill); Accessibility works at once.
+- System Settings › Privacy & Security keeps Accessibility under another name on
+  macOS 27: Device Control and Data Access on 27.0 to 27.2, System & App
+  Protection Override from 27.3, where an app is added with + and Override
+  System Protections. The Accessibility list there is only for assistive apps.
+  Sill's words follow the Mac's version (`AccessibilityPlace`); the link and the
+  `tccutil` service are the same.
 - Keep one copy, in /Applications, and launch it from Finder, `open` or the
   login item. Running `Sill.app/Contents/MacOS/Sill` from Terminal makes
   Terminal the responsible process, with Terminal's permissions.
@@ -900,7 +908,8 @@ has the design.
 On the device, the Settings panel's Mute switch (right under Send Audio, off by default, for every
 Mac with sound, Send Audio on or off; no bar has a Sound button since
 2026-10-27) mutes it on that device alone, remembered across launches
-(`Sill.soundMuted`); the Mac keeps sending. It plays mixed with the device's own
+(`Sill.soundMuted`); the Mac sends it no sound then, and stops capturing
+the sound once no connected device has heard it for 5 s. It plays mixed with the device's own
 audio, on silent too, as a video app does, and never in the background but
 in Picture in Picture.
 Headphones taken out mute it and say so. The device keeps it a little behind
@@ -1066,7 +1075,20 @@ device then sees the window's part of its display, with its app's windows alone
 (in full screen the toolbar is one of its own) and the menu bar while macOS
 shows it: "Full screen: Keynote is in the Mac's full screen; it streams as it
 is, from (0,0,1512×982)."; with another Space over it, the window alone, as it
-last drew itself. The toolbar's window is no thumbnail: "Catalog: leaving out
+last drew itself.
+
+When that app brings another app's window forward, in full screen on the same
+display, at most 4 s after a device's own tap, key or controller button, the
+stream goes to that window (`FullScreenPick.Handover`; Noah, 2026-12-25), with
+nothing raised by Sill: "Full screen: Slay the Spire 2 came forward in full
+screen over Steam Helper, 1.5 s after Noah’s iPhone Duo's input; it streams
+now.", then the lines of a pick. Otherwise the device stays on what it picked,
+with one line that says why: "…, which streams on: no device sent a tap, a key
+or a button." (or how long ago the last was, or that the switch is off). The
+switch is "Follow apps in full screen" in Settings › Displays, on by default.
+Moves, scrolls and a controller's sticks are no such input.
+
+The toolbar's window is no thumbnail: "Catalog: leaving out
 Google Chrome's window 8173, untitled, 1512×158 at 1512,0: the toolbar of its
 window in full screen, not a window." `SillHost --print-windows` prints what the
 list makes of this Mac's windows and Spaces, read only and without titles.
@@ -1278,7 +1300,9 @@ Mac's trackpad does with Natural Scrolling on. Reverse Scrolling, in the
 Settings panel's This iPad group (This iPhone on a phone; issue #143), turns
 both around, the coast after a flick too: a drag down then moves the content
 up. It is off unless turned on (`Sill.reverseScroll`), the device's own, never
-sent to the Mac, so it works with every Sill for Mac. A trackpad or mouse
+sent to the Mac, so it works with every Sill for Mac (a scroll it turned around
+says so, `reversed`, so that a swipe across a message in Mail still goes the way
+the fingers go, #334). A trackpad or mouse
 connected to the iPad (below) is left alone: its scroll events come already
 turned the way iPadOS's own Natural Scrolling setting says (with the
 trackpad's and the mouse's settings, under Settings › General), and turning
@@ -2211,7 +2235,7 @@ Sill.app ignores each with a line):
 - `SILL_TEST_LOCKED=1`: the screen locked for the run.
 - `SILL_TEST_LOCKED_FILE=<path>`: read at each look, once a second while a
   device is connected: `1` the screen locked, `2` switched to another user,
-  anything else nothing. `echo 1 > $F`, `echo 2 > $F`, `echo 0 > $F` lock,
+  `3` macOS not answering (with `SILL_TEST_LOCK_IGNORE_MAC`), anything else nothing. `echo 1 > $F`, `echo 2 > $F`, `echo 0 > $F` lock,
   switch and unlock a running host.
 - `SILL_TEST_LOCK_NOTIFY=<name>`: the screen's lock state from a notify name of
   your own, under `me.saffer.sill.test.`; set it with `notify_set_state` and
@@ -2503,7 +2527,13 @@ If it doesn't connect:
   for a Mac that should stay reachable, prevent automatic sleeping in System
   Settings › Energy (or Battery).
 - "Tailscale looks off on this iPad or on ‹Mac›": turn it on for both; the device
-  can't tell which end is off (#309).
+  can't tell which end is off (#309). The line under it says which way Sill's
+  connection went: "over cellular, not through your VPN" is this end's (iOS sent it
+  around the VPN), "through your VPN" the Mac's. Copy beside it takes
+  every address tried, for a bug report, with no name or address in it (#525).
+- "This iPad has no address for ‹Mac› away from home": the Mac was paired at
+  home while its Remote Access was off, and tells a device its addresses only
+  while that is on. Turn it on, then connect once at home.
 - Tailscale's Shields Up on the Mac blocks every incoming connection, and a
   tailnet ACL must let the device reach the Mac on port 7455.
 - Testing a port forward from inside your home network can fail on routers
@@ -2595,7 +2625,8 @@ checks that each check fails when its file is changed in one place (well over
 an hour). Each check says what it checks in its own folder's `README.md`, and
 `Tests/checks/list.sh` prints them all: no list of them is kept by hand, here or
 anywhere (`Tests/checks/README.md` says how to add one). CI
-(`.github/workflows/ci.yml`) runs them on every pull request and push to
+(`.github/workflows/ci.yml`) runs them on every push to a pull request that is not a draft, on a
+draft only when asked (docs/release-checklist.md, "A draft is checked only when asked"), and on
 `main`, with `swift build -c release` and the iOS app's build for the simulator;
 its mutants run, by hand, reads the checks with mutants from the folders.
 
@@ -3320,10 +3351,18 @@ AirDrop, Sidecar and Universal Control can hold AWDL on too.
 - Connections that never finish their TLS handshake (issue #314,
   docs/stalled-handshake-plan.md): "Home door: 5 connections in the last minute
   never finished their TLS handshake (4 timed out, 1 closed by the other end
-  after waiting), so no key was checked and none counts as a refusal. A firewall
-  or a content filter on this Mac may be holding them." ("Remote access: …" at
-  the remote door), at most once a minute, and `door.stalled` in the `[1s]`
-  lines. Something accepted the connection and held it before Sill saw a TLS
+  after waiting), so no key was checked and none counts as a refusal. They came
+  from 192.168.1.30 on en0. A firewall or a content filter on this Mac may be
+  holding them." ("Remote access: …" at the remote door), at most once a minute,
+  and `door.stalled` in the `[1s]` lines. Three in a row from devices on this
+  Mac's own networks, with none through since, also put "Devices Can’t Finish
+  Connecting" in Sill.app's menu (a click opens System Settings › Network), until
+  one gets in or ten minutes pass without another, and at the home door the
+  listener is replaced once on its own port: "Home door: 3 connections in a row
+  never finished their TLS handshake, from …. Replacing the listener once, on its
+  own port.", then "…: a device got in again, 14 s after the listener was
+  replaced, so that may have helped." or "…: 3 more connections never finished
+  after the listener was replaced, so that didn’t help." Something accepted the connection and held it before Sill saw a TLS
   hello: a macOS 27.3 beta's firewall did, with Sill allowed in its rules, every
   connection over the Mac's LAN address stalling 4 s and then reset, and
   `openssl s_client -connect <the Mac's LAN address>:<port> -brief` from the Mac
@@ -3514,14 +3553,17 @@ and refuses to start unless origin has the tag and it names HEAD (gh would
 otherwise make the tag from the default branch); a `SILL_RELEASE_REPO` other
 than Saffsanity/sill gets a warning, since no Sill.app offers a release
 published there. It needs
-`SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)'` and
+`SILL_CAMERA_EXTENSION=1`, `SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)'` and
 `SILL_NOTARY_PROFILE` (a profile saved with `xcrun notarytool
 store-credentials sill-notary`), and refuses to start without them. Give
 both on the release command itself, never in your shell profile: `make-app.sh`
 signs every build with `SILL_SIGN_IDENTITY` when it is set, `--install`
 included. `--dry-run` needs only the identity, makes the zip and a disk image
 signed with it, and stops before anything goes to Apple; it builds any
-commit, and only warns that HEAD lacks the tag.
+commit, and only warns that HEAD lacks the tag. A release and a nightly also
+stop before anything goes to Apple when Sill Camera isn't inside the app or the
+app lacks the entitlements to install it, feed it or make game controllers (the
+profile's: docs/release-checklist.md, part 1 §5); a dry run warns.
 `Scripts/make-dmg.sh --sign - .build/Sill.app /tmp/Sill.dmg` makes an ad hoc
 image of any build, to look at its window. The window is 660 x 432 points: its
 picture (`design/DMGBackground.svg`, 660 x 400, white to every edge) and
@@ -3565,7 +3607,8 @@ part 1 §7); its public key goes into `UpdateManifest.releaseKeys`.
 Developer ID provisioning profile, git-ignored) and signs with
 `Packaging/SillRelease.entitlements`, so Sill keeps its key and paired devices
 in the data-protection keychain, as 0.4.0 and later do; without the profile it
-builds on the login keychain and says so, and a Mac updating from 0.4.0 or
+builds on the login keychain and says so, a build for trying out only:
+`release.sh` refuses to release one, since a Mac updating from 0.4.0 or
 later would get a new key and pair every device again
 (docs/release-checklist.md, Part 1 §5).
 The release workflow (`.github/workflows/release.yml`) runs on a pushed tag
@@ -3632,7 +3675,8 @@ Nightlies (`.github/workflows/nightly.yml`; docs/release-checklist.md,
 `SILL_NIGHTLY` is `true`) and by hand, from main only: both builds run in the
 environment `nightly`, which holds the nine secrets. `Scripts/release.sh
 --nightly --publish` builds main's head as a release, universal as releases
-are since 0.6.0 (`SILL_UNIVERSAL=1`; make-app.sh takes `SILL_RELEASE_NIGHTLY=1`
+are since 0.6.0 (`SILL_UNIVERSAL=1`) and with Sill Camera inside
+(`SILL_CAMERA_EXTENSION=1`, as release.yml's; make-app.sh takes `SILL_RELEASE_NIGHTLY=1`
 for an untagged HEAD), as `Sill-nightly-<yyyymmdd>-<sha7>.dmg` and `.zip` on the
 rolling pre-release `nightly` (the seven newest kept, never "latest");
 `release-ios.sh --build-number <commit count>` uploads the iOS build, and

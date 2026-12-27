@@ -251,12 +251,36 @@ func spot(_ w: CGFloat, _ fold: FoldInfo, regular: Bool = true, desktop: Bool = 
             : DuoPosture.spotlightPlace(desktop: desktop, menus: menus, textSize: aa, width: w, fold: fold, padding: 14, gap: 12,
                                         buttonWidth: 64, compactButtonWidth: 64, thumbWidth: 92)
 }
-// The bar's room for its buttons and a thumbnail: MacMenuButton.fits's own sum, at its edge.
+// The bar's room for its buttons and a thumbnail, at its edge.
 check(DuoPosture.barHolds(width: 640, buttons: 7, buttonWidth: 64, gap: 12, thumbWidth: 92)
       && !DuoPosture.barHolds(width: 639.5, buttons: 7, buttonWidth: 64, gap: 12, thumbWidth: 92), "7 compact buttons and a thumbnail in 640")
 check(DuoPosture.barHolds(width: 564, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92)
       && !DuoPosture.barHolds(width: 563, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92), "6 compact buttons and a thumbnail in 564")
 check(DuoPosture.barButtons == 5, "Apps, Aa, Keyboard, Desktop and Settings")
+// A row too narrow for them (barRoom): no button goes, the thumbnails give way first.
+typealias Room = DuoPosture.BarRoom
+func upright(_ window: CGFloat, _ buttons: Int) -> Room {      // an iPad's window upright: the compact halves under 600 pt, else the regular
+    window < 600 ? DuoPosture.barRoom(width: window - 28, buttons: buttons, buttonWidth: 56, gap: 12, thumbWidth: 80)
+                 : DuoPosture.barRoom(width: window - 28, buttons: buttons, buttonWidth: 64, gap: 12, thumbWidth: 92)
+}
+check(upright(669, 5) == Room(buttonWidth: 64, gap: 12, strip: 261) && upright(669, 4) == Room(buttonWidth: 64, gap: 12, strip: 337), "the Duo's inner display upright: the bar as it was")
+check(DuoPosture.barRoom(width: 566, buttons: 6, buttonWidth: 64, gap: 12, thumbWidth: 92) == Room(buttonWidth: 64, gap: 12, strip: 110), "the Duo's cover on its side: as it was")
+check(upright(561, 5) == Room(buttonWidth: 56, gap: 12, strip: 193), "iPad mini's half window: as it was")
+check(upright(375, 5) == Room(buttonWidth: 52, gap: 8, strip: 47), "375 with Menus and Aa: all five, a part of a thumbnail: \(upright(375, 5))")
+check(upright(375, 4) == Room(buttonWidth: 54.75, gap: 8, strip: 96), "375 without Aa: all four and a whole thumbnail: \(upright(375, 4))")
+check(upright(320, 5) == Room(buttonWidth: 52, gap: 8, strip: nil), "320: all five, no thumbnail: \(upright(320, 5))")
+check(upright(464, 5) == Room(buttonWidth: 56, gap: 12, strip: 96) && upright(463, 5).gap == 8, "the edge: a whole thumbnail at the usual sizes")
+check([DuoPosture.tightGap, DuoPosture.leastBarButton, DuoPosture.leastStrip] == [8, 52, 44], "how tight a bar gets")
+for (button, thumb) in [(CGFloat(56), CGFloat(80)), (64, 92), (66, 104)] { for buttons in 3...7 { for w in stride(from: CGFloat(292), through: 1_400, by: 0.5) {
+    let r = DuoPosture.barRoom(width: w, buttons: buttons, buttonWidth: button, gap: 12, thumbWidth: thumb), n = CGFloat(buttons), at = "\(buttons) of \(button) in \(w): \(r)"
+    let used = n * r.buttonWidth + (r.strip.map { $0 + n * r.gap } ?? (n - 1) * r.gap)
+    var ok = abs(used - w) < 1e-6                                                                       // the row filled, nothing pushed off it
+    if DuoPosture.barHolds(width: w, buttons: buttons, buttonWidth: button, gap: 12, thumbWidth: thumb) { ok = ok && r.buttonWidth == button && r.gap == 12 && r.strip != nil }
+    else if let strip = r.strip { ok = ok && r.gap == 8 && strip >= 44 && r.buttonWidth >= 52 && r.buttonWidth <= button && (strip >= thumb + 16 - 1e-6 || r.buttonWidth == 52) }
+    else { ok = ok && r.gap == 8 && w - n * 60 < 44 }                                                   // none only where even the narrowest buttons leave it no touch target
+    if !ok { check(false, "a bar's room: \(at)") }
+    checks += 1
+} } }
 // Only while the Desktop streams, as upright.
 for (w, fold, regular) in [(CGFloat(951), FoldInfo.known(nil), true), (951, .known(bookFold), true), (594, .known(nil), false),
                            (1194, .inferred, true), (400, .inferred, false)] {

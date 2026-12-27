@@ -1,0 +1,87 @@
+# The screens a person sees most, and those the tree of 2026-12-24 changed, on the agents' iPad Pro 11-inch (M5), iOS 27.3;
+# docs/steps/2026-12-24-sim-273.md says what would be a fault in each. up-: the simulator's own screen, upright, with
+# its status bar and safe area. side-: 1210x834, drawn a quarter turn round, its photo turned back; half- and over-:
+# half of a Split View on its side and a Slide Over's width. Those have the safe area given here, not one read from iOS.
+#   Scripts/harness-photos.sh Scripts/harness-photos/main-ipad-pro.cases --device ipad-pro --sheet
+# The connect screen: Macs by every method, Add a Mac, the Mac that says to update.
+up-connect                   -SillLayout device -SillConnectCase methods
+side-connect                 -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillConnectCase methods
+side-connect-add             -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillConnectCase addmac
+up-connect-update            -SillLayout device -SillConnectCase update -SillAppStoreURL https://apps.apple.com/app/id000000000
+# The stream: a window, then the Virtual Desktop shaped to the picture's room (upright the halves with their key row).
+up-stream                    -SillLayout device -SillPictureFill 1
+side-stream                  -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillPictureFill 1
+up-desktop                   -SillLayout device -SillMockVirtualDesktop 1 -SillPictureFill desktop
+side-desktop                 -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillMockVirtualDesktop 1 -SillPictureFill desktop
+side-lights                  -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillWindowMenu 2
+side-menus                   -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillMenusOpen 1 --wait=7
+# The key row, the halves' alone: Mic, Camera and Flip at rest, its end, F1 to F12, with a software keyboard.
+up-keys-mic-camera           -SillLayout device -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -SillActive desktop
+up-keys-end                  -SillLayout device -SillMicCase waiting -SillCameraCase idle -SillActive desktop -SillKeyScroll end
+up-keys-functions            -SillLayout device -SillMicCase waiting -SillCameraCase idle -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll functions
+up-keys-functions-alone      -SillLayout device -Sill.functionKeys 1
+up-keyboard                  -SillLayout device -SillHardwareKeyboard 0 -SillKeyboardToggle 2 -SillMicCase waiting -SillCameraCase idle --wait=7
+# Settings' first screen, and every menu's page; on its side those the tree changed.
+up-settings                  -SillLayout device -SillSettings 1
+side-settings                -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSettings 1
+side-settings-end            -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsEnd 1
+up-settings-picture          -SillLayout device -SillSettings 1 -SillSettingsPage picture -SillSettingsCase vdeskon
+up-settings-sound            -SillLayout device -SillSettings 1 -SillSettingsPage sound -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1
+up-settings-touch            -SillLayout device -SillSettings 1 -SillSettingsPage touch
+up-settings-keyboard         -SillLayout device -SillSettings 1 -SillSettingsPage keyboard
+up-settings-controllers      -SillLayout device -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1
+up-settings-pencil           -SillLayout device -SillSettings 1 -SillSettingsPage pencil -Sill.pencilPressure 1
+up-settings-files            -SillLayout device -SillSettings 1 -SillSettingsPage files -SillFilesHost gives -SillSyncHost on -Sill.syncFolder 1
+up-settings-recording        -SillLayout device -SillSettings 1 -SillSettingsPage recording
+up-settings-connection       -SillLayout device -SillSettings 1 -SillSettingsPage connection
+up-settings-look             -SillLayout device -SillSettings 1 -SillSettingsPage look
+up-settings-about            -SillLayout device -SillSettings 1 -SillSettingsPage about
+side-settings-picture        -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage picture -SillSettingsCase vdeskon
+side-settings-stats          -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll stats
+side-settings-controllers    -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1
+side-settings-files          -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage files -SillFilesHost gives -SillSyncHost on -Sill.syncFolder 1
+up-settings-largest          -SillLayout device -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+side-settings-touch-largest  -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+# The Connection Test's result, and all its figures.
+up-test-good                 -SillLayout device -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good
+side-test-weak               -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak
+up-test-figures              -SillLayout device -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good
+# Apps with three favorites; the sort's menu.
+up-apps                      -SillLayout device -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}'
+side-apps                    -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}'
+up-apps-menu                 -SillLayout device -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}' -SillAppsMenu 1 --wait=6
+# The Touch Controller, and it over Full Screen.
+up-touchpad                  -SillLayout device -SillTouchPad 1 -SillPictureFill 1
+side-touchpad                -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillTouchPad 1 -SillPictureFill 1
+side-touchpad-full           -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillFullScreen 1 -SillTouchPad 1 -SillPictureFill 1
+up-full                      -SillLayout device -SillFullScreen 1 -SillPictureFill 1
+# Stats for Nerds, small and full.
+up-stats                     -SillLayout device -SillStats compact -SillPictureFill 1
+up-stats-full                -SillLayout device -SillStats full -SillPictureFill 1
+side-stats                   -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillStats compact -SillPictureFill 1
+side-stats-full              -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillStats full -SillPictureFill 1
+# The notices: the link that can't keep up (the stream's line, Settings' callout), a file kept twice, a locked Mac.
+up-behind                    -SillLayout device -SillLinkLine behind -SillPictureFill 1
+side-behind                  -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillLinkLine behind -SillPictureFill 1
+up-settings-behind           -SillLayout device -SillSettings 1 -SillSettingsCase linkbehind
+side-sync-notice             -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillSyncNotice both -SillPictureFill 1
+side-locked                  -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillMacLocked 1
+up-locked                    -SillLayout device -SillMacLocked 1
+# The tour's card for the bar.
+side-tour-bar                -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillTourState fresh -SillTour bar --wait=7
+up-tour-bar                  -SillLayout device -SillTourState fresh -SillTour bar --wait=7
+# Half of a Split View, then a Slide Over.
+half-connect                 -SillLayout 600x834 -SillSafeArea 24,0,20,0 -SillConnectCase methods
+half-stream                  -SillLayout 600x834 -SillSafeArea 24,0,20,0 -SillMicCase waiting -SillCameraCase idle -SillPictureFill 1
+half-functions               -SillLayout 600x834 -SillSafeArea 24,0,20,0 -SillMicCase waiting -SillCameraCase idle -Sill.functionKeys 1 -SillKeyScroll functions
+half-settings                -SillLayout 600x834 -SillSafeArea 24,0,20,0 -SillSettings 1
+half-apps                    -SillLayout 600x834 -SillSafeArea 24,0,20,0 -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}'
+half-touchpad                -SillLayout 600x834 -SillSafeArea 24,0,20,0 -SillTouchPad 1
+over-connect                 -SillLayout 375x834 -SillSafeArea 24,0,20,0 -SillConnectCase methods
+over-stream                  -SillLayout 375x834 -SillSafeArea 24,0,20,0 -SillMicCase waiting -SillCameraCase idle -SillPictureFill 1
+over-settings                -SillLayout 375x834 -SillSafeArea 24,0,20,0 -SillSettings 1
+over-settings-picture        -SillLayout 375x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage picture -SillSettingsCase vdeskon
+over-test-weak               -SillLayout 375x834 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak
+over-apps                    -SillLayout 375x834 -SillSafeArea 24,0,20,0 -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}'
+over-touchpad                -SillLayout 375x834 -SillSafeArea 24,0,20,0 -SillTouchPad 1
+over-stats-full              -SillLayout 375x834 -SillSafeArea 24,0,20,0 -SillStats full
