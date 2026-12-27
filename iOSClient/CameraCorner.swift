@@ -51,6 +51,16 @@ enum CameraCorner {
     /// What shows while the choice is not offered: the Mac Battery, with a Mac that has none or does not say.
     static let fallback: Style = .dots
 
+    /// Kept once an iPhone Duo's start is settled, so that it is settled once (UserDefaults; CameraCornerStart).
+    static let settledKey = "SillCameraCornerSettled"
+    /// Whether this device's cover showed Dots until now with nothing chosen, the start before it became the Mac Battery: then Dots
+    /// is kept as its choice (Noah, 2026-12-27: who "never touched the setting" and saw Dots "should still see" it). `savedMac`: it
+    /// streamed before this launch, for the style shows beside a Mac's picture alone. `setUp`: it holds the first-time setup's word,
+    /// so it ran a build whose start was the Mac Battery already. On the Duo alone: an iPhone's island had no style before.
+    static func sawDots(raw: String?, settled: Bool, savedMac: Bool, setUp: Bool) -> Bool {
+        raw == nil && !settled && savedMac && !setUp
+    }
+
     /// The kept choice: the default for nothing kept or a value this build does not know.
     static func stored(_ raw: String?) -> Style {
         raw.flatMap(Style.init(rawValue:)) ?? defaultStyle

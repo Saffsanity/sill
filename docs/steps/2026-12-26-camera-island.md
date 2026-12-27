@@ -41,3 +41,42 @@ Photographed for the first time on 2026-12-26 (fd9762bce, 36 on the iPhone, 28 o
 its side as the mockup, on the simulator's own screen too. iOS's word as it turns: top, for a moment nothing, then leading or trailing, the
 same island turned (14.0 from the edge, 125.3×36.7, depth 62), so the rules' guess holds. One fault: Settings' row showed four of its
 five styles on an iPhone held upright, and the one in use, the Mac Battery, is the fifth. The row starts with the one in use in sight now.
+
+**Who sees what (2026-12-27).** Noah: "if an iPhone has a dynamic island, it should default to using the Mac battery. If the Mac doesn't
+have a battery, then it should default to Dots", "if the phone doesn't support the Mac battery, like it's got a notch or something, then
+obviously that would be none", and "A tester who never touched the setting has been seeing Mac battery or dots should still see Mac
+battery or dots or anything else they had selected already."
+
+| | Nothing chosen | Something chosen |
+| --- | --- | --- |
+| Dynamic Island, a Mac with a battery | Mac Battery | that |
+| Dynamic Island, a Mac without one, or an older Mac that does not say | Dots | that (Dots for a chosen Mac Battery) |
+| A notch, no island, an iPad, iOS before 27.1 | no style, no group in Settings, no page in the setup | the same |
+| iPhone Duo, new | as with an island | that |
+| iPhone Duo that streamed before this version | Dots, as it showed | that |
+
+- **The last line is new.** Main's start on the Duo is Dots, so a Duo whose owner never chose would have changed to Mac Battery with the update.
+  Now Dots is kept there as its choice, once, when the hinge is first known (`CameraCorner.sawDots`, `CameraCornerStart`,
+  `SillCameraCornerSettled`). "Streamed before" is a saved Mac at launch, read before anything of Sill's is stored. A Duo that ran a
+  test build with the new start showed Mac Battery and keeps it: it holds the first-time setup's key (`Sill.setup`, #724), which every
+  test build with this branch had. An iPhone's island had no style before, so nothing is kept for it.
+- **Two mutants the check had missed** ("island: any thickness", "island: a circle taken for one"): everything it refused was at the edge or out of
+  range by its gap as well. Now a line, a thick bar, a circle and a nearly square one stand exactly where an island is.
+- None until somebody chooses (draft #749, closed) was tried between and is out. Kept of it: the counts below, and two photo cases
+  (`up-start-older`, `up-chosen-nobattery`).
+
+**What each moving style draws**, counted on 2026-12-26 from the app's own layers (CornerLayersView, cut from CameraCornerView.swift), drawn
+off screen on a Mac by Core Animation's own renderer (CARenderer) 30 times a second for 10 s at the screen's 3 pixels a point, an
+iPhone 17's island. Every one of the 300 moments differed from the one before, in each moving style; in the same style held still, none.
+
+| Style | Animations at once, upright / sideways | Frames a second alone | Drawn again each frame, of its area | Pixels that change, of its area |
+| --- | --- | --- | --- | --- |
+| Dots | 8 / 17 | 30 | 89% / 54% | 11% / 6% |
+| Ripples | 6 / 10 | 30 | 100% / 96% | 25% / 13% |
+| Sun Rays | 40 / 40 | 30 | 93% / 90% | 0.4% / 2% |
+| Mac Battery | 0 | 0; once at each new percent | | |
+| None | 0 | 0 | | |
+
+Its area is 165×70 pt upright, 3.3% of the screen, and 62×402 pt sideways, 7.1%. The app asks iOS for 30 a second, 20 at the least
+(`CameraCorner.rest`), and goes along at up to 120 while the screen does so for something else, and a second after. **Not known:** power,
+which only an iPhone says.

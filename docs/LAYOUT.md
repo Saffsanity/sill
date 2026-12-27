@@ -1910,7 +1910,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   its layouts as `\.duoFold` (and where the fold lies, in the way or not, as `\.duoFoldBand`, for the keyboard's
   rule alone) and hides the status bar with `duoStatusBar`;
   AB02/FB02), `CameraCorner` (2026-12-20, docs/steps/2026-12-20-duo-corner.md: the style
-  around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, the Mac Battery the start and Dots with a Mac that has none, kept under
+  around the Duo's cover camera, closed: None, Ripples, Dots, Sun Rays, Mac Battery, the Mac Battery the start and Dots with a Mac that has none
+  (a Duo that showed Dots before the start changed keeps them: `sawDots`, `CameraCornerStart`), kept under
   `SillCameraCorner`; which are offered (the Mac Battery while the Mac says a battery), what shows, a swipe's step,
   when they move; the camera iOS reports and what of its column is kept, from the lens (`Camera`, `camera`, `kept`:
   on its side the lens and 8 pt round it, upright the box and the pill iOS draws, docs/steps/2026-12-20-duo-real.md),

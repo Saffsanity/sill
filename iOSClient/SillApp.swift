@@ -4,6 +4,8 @@ import SwiftUI
 struct SillApp: App {
     /// The Mac's menus in the iPad's menu bar on iPadOS 26, and which ways up Sill takes (SillAppDelegate).
     @UIApplicationDelegateAdaptor(SillAppDelegate.self) var appDelegate
+    /// Whether an iPhone Duo showed Dots round its camera until now (CameraCornerStart): a property, so read before init stores anything.
+    private let showedDots = CameraCornerStart.sawDots
 
     init() {
         // Share Camera starts off at every launch: the camera runs only after the person turned it on since Sill
