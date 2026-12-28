@@ -58,7 +58,7 @@ final class FilePanels {
         case .refuse: coordinator?.refuseFilesPick(device: id, transfer: transfer); return
         }
         let panel = Self.panel(title: FilesMenu.panelTitle(device: name),
-                               message: FilesMenu.pickMessage(device: name) + " " + FilesMenu.panelNote)
+                               message: FilesMenu.pickMessage(device: name) + sentenceGap + FilesMenu.panelNote)
         Self.aboveAll(panel)
         open[key] = panel
         DeviceKeyGuard.picks.add(panel)         // the devices see this one, and type in it

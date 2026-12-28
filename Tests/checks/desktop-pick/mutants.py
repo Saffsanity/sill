@@ -31,10 +31,10 @@ MUTANTS = [
     ("D10 seeded on whatever the Mac said", "pick", "        return macApps\n", "        return true\n"),
     ("D11 the keys shared", "pick", "    public static let fillKey = \"bringWindowsFill\"", "    public static let fillKey = \"bringWindowsToDesktop\""),
     # The words
-    ("W1 the row's name", "pick", "    public static let row = \"Bring Windows to the Desktop\"", "    public static let row = \"Bring Windows Here\""),
-    ("W2 the footnotes swapped", "pick", "        return fill ? \"A window", "        return !fill ? \"A window"),
+    ("W1 the row's name", "pick", "    public static let row = String(localized: \"Bring Windows to the Desktop\")", "    public static let row = \"Bring Windows Here\""),
+    ("W2 the footnotes swapped", "pick", '        return fill ? String(localized: "A window', '        return !fill ? String(localized: "A window'),
     ("W3 off's footnote without the way on", "pick", " Turn this on to bring it to the Desktop you’re showing instead.\"", "\""),
-    ("W4 an older Mac's line without its name", "pick", "on \\(mac.isEmpty ? \"the Mac\" : mac).\"", "on the Mac.\""),
+    ("W4 an older Mac's line without its name", "pick", "on \\(mac.isEmpty ? String(localized: \"the Mac\") : mac).\"", "on the Mac.\""),
     ("W5 the Mac's footnote without the way back", "pick", " One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes.\"", "\""),
     # Which window
     ("Q1 an app in full screen on that display filled there", "bring", "return windows.contains { $0.id == w && $0.fullScreen } ? .fullScreen(w) : .there(w)", "return .there(w)"),

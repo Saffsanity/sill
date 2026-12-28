@@ -355,13 +355,13 @@ enum LiveActivities {
     // MARK: Words in Settings
 
     enum Copy {
-        static let title = "Live Activities"
+        static let title = String(localized: "Live Activities")
 
         static func name(_ kind: Kind) -> String {
             switch kind {
-            case .files: return "Files on Their Way"
-            case .microphone: return "Your Microphone"
-            case .wayBack: return "The Way Back"
+            case .files: return String(localized: "Files on Their Way")
+            case .microphone: return String(localized: "Your Microphone")
+            case .wayBack: return String(localized: "The Way Back")
             }
         }
 
@@ -369,34 +369,34 @@ enum LiveActivities {
         static func line(_ kind: Kind, mac: String, device: String, stays: Bool) -> String {
             switch kind {
             case .files:
-                return "Files and photos you send or get go on to the end after you leave Sill, and you see how far they are."
+                return String(localized: "Files and photos you send or get go on to the end after you leave Sill, and you see how far they are.")
             case .microphone:
-                return "While an app on \(mac) listens, this \(device)’s microphone and the sound from \(mac) go on after you leave Sill. Your microphone is only heard if you turn on Share Microphone."
+                return String(localized: "While an app on \(mac) listens, this \(device)’s microphone and the sound from \(mac) go on after you leave Sill. Your microphone is only heard if you turn on Share Microphone.")
             case .wayBack:
-                return stays ? "While your session waits, about 30 seconds, you see the time left. One tap brings you back."
-                    : "Turn on Stay Connected in the Background to use this."
+                return stays ? String(localized: "While your session waits, about 30 seconds, you see the time left. One tap brings you back.")
+                    : String(localized: "Turn on Stay Connected in the Background to use this.")
             }
         }
 
         /// Under the card. On: what they are, and what they cost. Off: what happens without them.
         static func footnote(on: Bool, device: String, kinds: [Kind]) -> String {
-            guard on else { return "Turned off, \(without(kinds))." }
-            let place = device == "iPhone" ? "See on your Lock Screen, and in the Dynamic Island if your iPhone has one," : "See on your Lock Screen"
-            return "\(place) what goes on after you leave Sill. Each one uses battery only while it goes on."
-        }
-
-        private static func without(_ kinds: [Kind]) -> String {
-            kinds.contains(.files) ? "files stop about 30 seconds after you leave Sill, and your microphone stops at once"
-                : "your microphone stops as you leave Sill"
+            guard on else {
+                return kinds.contains(.files) ? String(localized: "Turned off, files stop about 30 seconds after you leave Sill, and your microphone stops at once.")
+                    : String(localized: "Turned off, your microphone stops as you leave Sill.")
+            }
+            return device == "iPhone"
+                ? String(localized: "See on your Lock Screen, and in the Dynamic Island if your iPhone has one, what goes on after you leave Sill. Each one uses battery only while it goes on.")
+                : String(localized: "See on your Lock Screen what goes on after you leave Sill. Each one uses battery only while it goes on.")
         }
 
         /// iOS's own switch for Sill is off: before the footnote, with a button to it.
         static func blocked(device: String) -> String {
-            "Live Activities are off for Sill in \(device == "iPad" ? "iPadOS" : "iOS")’s Settings, so your microphone stops when you leave Sill."
+            let system = device == "iPad" ? "iPadOS" : "iOS"
+            return String(localized: "Live Activities are off for Sill in \(system)’s Settings, so your microphone stops when you leave Sill.")
         }
-        static let openSettings = "Open Settings"
+        static let openSettings = String(localized: "Open Settings")
 
         /// What VoiceOver says of a kind's row after its name and sentence.
-        static func spoken(ticked: Bool) -> String { ticked ? "On" : "Off" }
+        static func spoken(ticked: Bool) -> String { ticked ? String(localized: "On") : String(localized: "Off") }
     }
 }

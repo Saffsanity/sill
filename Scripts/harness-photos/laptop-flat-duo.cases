@@ -1,0 +1,53 @@
+# Use When Open Flat (LaptopFlat) on the agents' Duo (iOS 27.1): Laptop Keyboard's layout with the Duo open flat and upright.
+#   Scripts/harness-photos.sh Scripts/harness-photos/laptop-flat-duo.cases --baseline origin/laptop-keyboard --sheet
+# Each pair flat-X and bent-X is to be the same picture, pixel for pixel; every case without the switch the same as the baseline's.
+flat-on           -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0
+bent-on           -SillLayout 669x951 -SillHinge half --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0
+flat-off          -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
+bent-off          -SillLayout 669x951 -SillHinge half --pose=flat-portrait -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
+# On without Laptop Keyboard is off.
+flat-alone        -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0
+flat-plain        -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillHardwareKeyboard 0
+# A hardware keyboard, the touch controller, the Apps list, the tour, Full Screen.
+flat-hardware     -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 1
+bent-hardware     -SillLayout 669x951 -SillHinge half --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 1
+flat-controller   -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillTouchPad 1
+bent-controller   -SillLayout 669x951 -SillHinge half --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillTouchPad 1
+flat-apps         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillDrawer 1
+bent-apps         -SillLayout 669x951 -SillHinge half --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillDrawer 1
+flat-tour         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillTour laptop
+bent-tour         -SillLayout 669x951 -SillHinge half --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillTour laptop
+flat-full         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillFullScreen 1 -SillPictureFill desktop
+bent-full         -SillLayout 669x951 -SillHinge half --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillFullScreen 1 -SillPictureFill desktop
+# The swipe in from Full Screen, caught on its way: the controls come in as the laptop pose's.
+flat-reveal       -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillFullScreen 1 -SillFullScreenReveal 0.6 -SillPictureFill desktop
+bent-reveal       -SillLayout 669x951 -SillHinge half --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillFullScreen 1 -SillFullScreenReveal 0.6 -SillPictureFill desktop
+# With a Mac's desktop of the picture's own size: open flat, really bent, sideways.
+flat-picture      -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop -SillVideoSize 1306x878
+bent-picture      -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop -SillVideoSize 1306x878
+side-picture      -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop -SillVideoSize 1902x1200
+# A tap in a text field on the Mac with Keyboard for Text Fields on: Laptop Keyboard stays, as half folded.
+flat-field        -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -Sill.textFieldKeyboard 1 -SillTextField tap@2 --wait=6
+# iOS's own keyboard, as the hold on the Keyboard key brings it: the key row between the fold and it.
+flat-system       -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillKeyboardToggle 1.5 --wait=6 --log
+bent-system       -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillKeyboardToggle 1.5 --wait=6 --log
+# Sideways and closed: nothing of it.
+side-on           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0
+book-on           -SillLayout 951x669 -SillHinge half --pose=flat-landscape -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0
+closed-on         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0
+# The simulator's own hinge, the switch on: open flat (.1), bent (.2), open again; the same with iOS's keyboard up; through Full
+# Screen, bent there; and turned sideways (.2) and back,
+# then the turns without the switch. The consoles' `viewport:` lines say what the Mac is told: 935×567 sideways, 653×439 in the laptop layout.
+bends             -SillLayout device --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 --then=3:photo --then=1:laptop --then=2:photo --then=1:flat-portrait --log
+system-bends      -SillLayout device --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 --then=3:do=keyboard --then=3:photo --then=1:laptop --then=3:photo --then=1:flat-portrait --log
+full-bends        -SillLayout device --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --then=3:do=fullscreen --then=2:photo --then=1:laptop --then=2:photo --then=1:flat-portrait --then=1:do=swipe --log
+turns             -SillLayout device --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --then=3:photo --then=1:flat-landscape --then=2:photo --then=1:flat-portrait --log
+side-start        -SillLayout device --pose=flat-landscape -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --log
+turn-bent         -SillLayout device --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --then=3:book --then=3:laptop --log
+turn-plain        -SillLayout device --pose=flat-portrait -SillHardwareKeyboard 0 -SillPictureFill desktop --then=3:flat-landscape --then=3:flat-portrait --log
+# Its row: on, off, and not there with Laptop Keyboard off; Settings open flat stays one list; the two other switches' lines.
+settings-on       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 --wait=5
+settings-off      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 --wait=5
+settings-without  -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys --wait=5
+settings-flat     -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 --wait=5
+settings-fields   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage keyboard -Sill.textFieldKeyboard 1 -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 --wait=5

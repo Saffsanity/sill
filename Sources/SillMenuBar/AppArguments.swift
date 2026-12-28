@@ -2,7 +2,8 @@ import SillHostCore
 
 /// Every argument with two dashes that Sill.app's own program takes, all of them for Terminal and the tests: the table its
 /// parsing and its `--help` read (CommandLineArguments.swift; `Tests/checks/cli-arguments`). macOS starts Sill with none:
-/// Finder, `open`, the login item, an update and Sill's own reopening pass nothing. What macOS and Xcode may add has one
+/// Finder, `open`, the login item, an update and Sill's own reopening pass nothing; the run a crash starts ends before this
+/// table is read (AfterCrash). What macOS and Xcode may add has one
 /// dash (`-psn_…`, `-NSDocumentRevisionsDebugMode YES`, `-AppleLanguages`), as a saved setting for one run has
 /// (`-requirePairing NO`, `-SillLogFile PATH`): those, and the words after them, are left alone. An unknown one with two
 /// dashes was ignored until 2026-12-26, so `Sill --help` started a second Sill.

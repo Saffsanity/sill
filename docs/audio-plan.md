@@ -83,6 +83,10 @@ is the **Mute** switch right under Send Audio (off by default). The last section
 Settings panel", has the changes and their checks; the sections above keep the design as it was,
 each marked where it changed.
 
+**The Sound key (2026-12-27).** Noah: "For the sound key, your pick of C. I think we should go with C." The key
+row has Sound beside Mic and Camera: Q10's "no bar has a Sound button" holds for the bar with Apps and
+Settings alone since. The section "The Sound key", the last one, says how it works.
+
 ---
 
 ## Decision
@@ -321,7 +325,7 @@ the device's own delays.
   (2026-10-20):** no Sound button in Larger Picture's row 1, which stays main's (Apps, Menus while
   the Mac sent its menus, Aa, Keyboard, Desktop, Settings); there, as in a Slide Over, the panel's
   switch is the only Sound control (Q10, as the beta took it; §7.6). **Since 2026-10-27 (Noah): no
-  Sound button in any bar.** The device's own control is the **Mute** switch right under Send Audio in the
+  Sound button in any bar** (since 2026-12-27 the key row has a Sound key: the last section). The device's own control is the **Mute** switch right under Send Audio in the
   Settings panel (on mutes; off by default), for every Mac with sound, Send Audio on or off (the last section).
 
 ### Not in this step
@@ -1114,7 +1118,8 @@ switch is **Mute** (on mutes: `soundMuted`, remembered, never sent), right under
 for every Mac with sound whether Send Audio is on or off (`macHasSound`: its kind 16 carries
 `sendAudio`), so a device keeps itself silent before any device turns the sound on; VoiceOver's
 label "Mute sound from ‹Mac›"; the footnote "Silences ‹Mac›’s sound on this ‹device› alone; ‹Mac›
-keeps sending it and playing it." Headphones taken out still mute, and the switch shows it. What
+keeps sending it and playing it." (Since 2026-12-27 "Mute silences just this ‹device›. Everything else keeps
+playing.", which stays true of a Mac that stops sending what nobody hears.) Headphones taken out still mute, and the switch shows it. What
 follows is the design as it was built.
 
 Only while `soundAvailable`; at each layout's button size, one button's width taken from the
@@ -2516,3 +2521,33 @@ While every device was muted or away the Mac went on capturing its sound, 50 buf
   for a recording begun while muted. And it is one more start of the sound for each longer mute, so one more chance of a start that
   macOS never answers (#706).
 - While it rests, the Mac's menu does not say "sound" and no problem of the sound is shown, as with no device that plays it.
+
+### The Sound key (2026-12-27)
+
+Noah asked for the sound in the key row beside Mic and Camera, saw three ways drawn, and chose the third: "For the sound
+key, your pick of C. I think we should go with C." (`SoundKey`, `KeyRow.soundCap`, `ShareKeys`; checked by `Tests/checks/sound-key`
+and `phone-key-row`.) Send Audio and Mute stay in Settings as they were, and the key and the switches always agree.
+
+| The key | When | A tap |
+|---|---|---|
+| Blue, "Sound" | This device plays the Mac's sound | Mutes this device |
+| Grey with a slash, "Muted" | Send Audio is on and this device is muted, by the key, in Settings or as its headphones came out | Brings the sound back here |
+| Grey with a slash, "Sound" | Send Audio is off, whatever this device's Mute says | Send Audio on for every device, and this one unmuted |
+| Orange, "Sound" | Send Audio is on and the Mac says why no sound comes (kind 16's `audioNote`) | Settings at Send Audio, where the reason is |
+| None | A Mac without sound (`sendAudio` nil), or Sound Key off | |
+
+- **Press and hold** opens iOS's own menu: Mute This ‹device›, and Send Audio "On every connected device", each with its check mark.
+  VoiceOver has Send Audio as an action of the key.
+- **The orange key never asks the Mac again by itself.** A start of the sound that macOS leaves unanswered can hold up the
+  picture's start (#706). Trying again is Send Audio off and on, by hand. The key goes by the note's being there, never by its words, so
+  it is orange too for a capture that failed with an answer, which the Mac tries again by itself; the key turns blue when that works.
+- **The other devices** say "Sound is off for every device" over the picture for four seconds when Send Audio goes off and it was
+  not they who asked (`SoundKey.tellsOff`). A device is not told who did it, so the line names nobody.
+- **The wire: nothing new.** Send Audio goes as Settings sends it (kind 17, from any device, paired or not, home or away:
+  `DeviceSettings.accepted`), and comes back in kind 16. Mute is this device's own; the Mac hears only that no sound is taken (kind 65).
+  A Mac of the beta (2026-10-20 to 27) refuses a device's Send Audio, and the key goes back by itself. A Mac before kind 65 goes on
+  sending to a muted device, as with the Mute switch.
+- **Sound Key**, Settings › Keyboard and Dictation › Keys: the key itself, on unless turned off. It turns no sound on or off.
+- **The row.** Mic, Sound, Camera, Flip, right after shift. With Sound in it a phone's caps stand closer than 8 pt, 5 at the
+  least, where one more then fits at 44 pt (`PhoneKeyRow.gap`), and the inner display's go down to 38 pt so that no arrow leaves the
+  first view (`narrowest`). A row that holds all of its caps stands still (`Strip.still`).
