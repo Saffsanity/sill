@@ -1260,8 +1260,6 @@ comparison with another commit pixel for pixel (`--baseline`).
 - A device of the list with no simulator (the small and the largest iPhone, the 13-inch iPad) is drawn at its own size and
   safe area on the nearest one, and taken on its own from the day that exists: `Scripts/agent-simulators.sh create-sweep`,
   on Noah's word only.
-- A device drawn on its side can show its list blurred towards one end: iOS's scroll edge effect, which the harness's turned
-  drawing alone brings on (docs/steps/2026-11-18-settings-pane.md). No device shows it.
 - Sill is dark whatever the device's appearance; only the few screens with a light look (`{look}` in the matrix) are taken in both.
 
 **What counts as a change.** The pictures are kept at 1.5 pixels a point. A pixel changed when nothing within one pixel of it

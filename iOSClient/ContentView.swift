@@ -1072,6 +1072,7 @@ struct LayoutHarness: View {
                     .modifier(MockHardware.Clip())
                     .padding(1)
                     .background(Color(hex: 0x333333))
+                    .modifier(NoScrollEdge(on: fit.turned))
                     .rotationEffect(.degrees(fit.turned ? 90 : 0))
                     // Only the drawing shrinks: the stream screen still lays out at the fake size.
                     .scaleEffect(fit.scale)
@@ -1096,6 +1097,15 @@ struct LayoutHarness: View {
                 live.startRemote()
                 live.connectFromLaunchArgument()
             }
+        }
+    }
+
+    /// iOS 26's scroll edge effect goes by the window, not by the turned drawing, and there blurs most of a list as no device
+    /// does (docs/steps/2026-11-18-settings-pane.md): left out where the fake screen is turned.
+    private struct NoScrollEdge: ViewModifier {
+        let on: Bool
+        @ViewBuilder func body(content: Content) -> some View {
+            if #available(iOS 26.0, *), on { content.scrollEdgeEffectHidden(true, for: .all) } else { content }
         }
     }
 
