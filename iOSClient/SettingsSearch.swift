@@ -232,7 +232,7 @@ struct SettingsSearch {
         .connectionTest: "speed wifi network latency ping lag slow", .directWireless: "awdl airdrop wifi network",
         .pairDevice: "remote code vpn internet", .highFrameRateAway: "fps 120 cellular data remote", .name: "device rename",
         .keepInBackground: "battery disconnect app switch", .unlock: "password lock fingerprint face security login",
-        .appIcon: "logo home screen", .cameraCorner: "cover ring dots animation", .hingeDown: "rotate rotation landscape",
+        .appIcon: "logo home screen", .cameraCorner: "cover ring dots animation dynamic island", .hingeDown: "rotate rotation landscape",
         .hideAa: "text size font", .tour: "help how tutorial guide", .whatsNew: "help changes update release",
         .thanks: "thanks credits donate",
     ]

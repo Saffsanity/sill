@@ -753,6 +753,7 @@ key	Sill.widgetsTold2	StreamClient+QuickOpen.swift	claimed	#710 widgets-build, #
 key	Sill.windowOrder.	Names.swift, StreamClient.swift	0.3.0	main	
 key	Sill.windowOrder.id.	Names.swift	main	main	
 key	SillCameraCorner	CameraCornerView.swift, HostSettingsPanel.swift	main	main	
+key	SillCameraCornerSettled	CameraCornerView.swift	claimed	#719 camera-island	
 key	SillIslandAtRest	DuoPostureReader.swift	claimed	#719 camera-island, #727 first-run-island	
 key	bringWindowsFill	HostSettingsPanel.swift	main	main	
 key	bringWindowsToDesktop	HostSettingsPanel.swift, StreamClient.swift	main	main	

@@ -62,7 +62,7 @@ all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWir
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
-all.appIcon = true; all.duo = true; all.fastScreen = true
+all.appIcon = true; all.duo = true; all.aroundCamera = true; all.fastScreen = true
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
 all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true
@@ -91,7 +91,8 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("the folder's notices", without { $0.syncNotices = false }, [.syncNotices, .syncOwnNotices]),
     ("this device's own among them", without { $0.syncOwnNotices = false }, [.syncOwnNotices]),
     ("paired", without { $0.pairsHere = false }, [.pairDevice]),
-    ("another device than the Duo", without { $0.duo = false }, [.cameraCorner, .hingeDown]),
+    ("another device than the Duo, no Dynamic Island", without { $0.duo = false; $0.aroundCamera = false }, [.cameraCorner, .hingeDown]),
+    ("an iPhone with a Dynamic Island", without { $0.duo = false }, [.hingeDown]),
 ]
 for (what, went, expected) in goes { check("\(what): \(expected.map(\.rawValue).sorted().joined(separator: ", ")) alone go", went == expected) }
 var older = M.Here(); older.macSettings = false

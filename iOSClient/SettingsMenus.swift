@@ -294,8 +294,10 @@ enum SettingsMenus {
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
-        /// An iPhone Duo (Around the Camera, Hinge Down When Sideways).
+        /// An iPhone Duo (Hinge Down When Sideways).
         var duo = false
+        /// Around the Camera: an iPhone Duo, or an iPhone whose Dynamic Island iOS reports (CameraCorner.offers).
+        var aroundCamera = false
         // The rows in a group that hang on the Mac, or on another switch among them (`shows(_ setting:)`).
         /// Fill the Picture under Virtual Display; Open Apps on the Virtual Desktop under it, from an older Mac; Fill the Desktop
         /// under Bring Windows to the Desktop.
@@ -345,7 +347,8 @@ enum SettingsMenus {
         case .camera: return h.camera
         case .unlock: return h.unlock
         case .appIcon: return h.appIcon
-        case .cameraCorner, .hingeDown: return h.duo
+        case .cameraCorner: return h.aroundCamera
+        case .hingeDown: return h.duo
         }
     }
 
@@ -469,7 +472,7 @@ enum SettingsMenus {
             add("Unlock", h.unlock)
         case .look:
             add("App Icon", h.appIcon)
-            add("Around the Camera", h.duo)
+            add("Around the Camera", h.aroundCamera)
             add("turning sideways", h.duo)
             add("the Aa button")
         case .about:
