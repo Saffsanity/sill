@@ -36,7 +36,7 @@ RULES = [
     ("Back without a name", "TourOverlay.swift", "        .accessibilityLabel(TourPolicy.backTitle)\n", ""),
     ("Laptop Keyboard gone from its own card", W, "tour: TourPolicy.clearsLaptopKeyboard(tour)", "tour: tour != nil"),
     ("two rows lit where one is out of sight", P, ".tourTarget(laptopKeyboard.shows ? nil : .keys)", ".tourTarget(.keys)"),
-    ("Laptop Keyboard not lit", P, "                        .frame(height: LaptopKeyboard.height)\n                        .tourTarget(.keys)\n", ""),
+    ("Laptop Keyboard not lit", P, "                        .frame(height: LaptopKeyboard.height(keys: key))\n                        .tourTarget(.keys)\n", ""),
     ("a sentence without its Japanese", L, "\"Sillの新機能\"", "\"\""),
     ("a mark lost in a translation", L, "\"**ウィジェット**なら、", "\"ウィジェットなら、"),
     ("a control by another name than its row's", L, "\"**Stumm**: Der Ton", "\"**Lautlos**: Der Ton"),

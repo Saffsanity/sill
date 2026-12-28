@@ -74,7 +74,7 @@ rule("        if !SetupHarness.mock { SettingsTourStore.keep(skipped: run.skippe
 # Take the Tour: Back on every card, and the keys' card with the keyboard that is there.
 rule(".accessibilityLabel(TourPolicy.backTitle)" in tour and "back: tourBack, skip: tourSkip" in stream, "Back beside Next", "TourOverlay.footer")
 rule("tour: TourPolicy.clearsLaptopKeyboard(tour), tourReads: tour != nil" in stream and "TourKeyRow(laptop: laptopKeyboard(tour: false).shows)" in portrait
-     and ".tourTarget(laptopKeyboard.shows ? nil : .keys)" in portrait and "                        .frame(height: LaptopKeyboard.height)\n                        .tourTarget(.keys)\n" in portrait,
+     and ".tourTarget(laptopKeyboard.shows ? nil : .keys)" in portrait and "                        .frame(height: LaptopKeyboard.height(keys: key))\n                        .tourTarget(.keys)\n" in portrait,
      "Laptop Keyboard is there for its own card, and lit", "PortraitStreamScreen.controls")
 
 # The tables: every sentence of the two tours in every language, its marks in pairs, and the names in it those Settings has.

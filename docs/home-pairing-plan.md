@@ -1777,6 +1777,40 @@ Commit messages end with the session's attribution lines.
 - The remote plan's M5 note ("it probably puts the home network behind the same pairing") is done
   here. What remains for M5 is exchanging the keys through CloudKit.
 
+### 15. Over the cable, asked on the Mac (2026-12-27)
+
+Noah, 2026-12-27: "Work on a draft of pairing over the cable with accept or deny and automatically connecting off by
+default and ensuring that the current behavior works if that switch is turned on." What §4.2's step 2 did for everyone is
+now what the switch does, unchanged; without it the Mac asks.
+
+- **The switch:** Pair over the USB cable without asking, in Settings › Devices under Require pairing, off unless turned
+  on, greyed out while Require pairing is off. Kept in the identity store with it (`cable-pairing`), on only with the
+  Mac's own signature (CableAsk.Record). On, `DoorPolicy.ask` decides every tapped ask as before (its rule and its check
+  are untouched), and the Mac's record, its answers and the notice are as they were.
+- **The question** (CableAsk, CableQuestions, CableAskWindow): "Allow “Den” to pair with this Mac?", in a window of
+  Sill's own, in front without the keyboard, neither button the default. iPhone or iPad is what the cable says. Allow
+  pairs that key as §4.6 did, with no notice after it. Closing the window is Don't Allow. It waits as long as it has to
+  and nothing is paired meanwhile; the menu says "Click to answer." under "“Den” Wants to Pair", with the dot on the icon.
+  One question a device, two devices one after the other, one line in the log each.
+- **What takes it away unanswered:** the device unplugged (a look at the registry every 2 s while a question waits, and
+  only then; two misses), its own Cancel (kind 19 `cancel`), or its pairing with a code meanwhile.
+- **Locked:** nothing shows; the question comes up at the unlock if the device is still plugged in. One already up waits
+  behind the lock screen, and is answered only once the Mac is unlocked.
+- **Don't Allow** lasts until the next plug-in of that iPhone or iPad (its `cableDevice` ID and the plug-in's number, in
+  memory), whatever key asks; three in ten minutes, ten minutes more. It also quiets the device's asks for a code for ten
+  minutes, as cancelling a code does (`AskLimits`).
+- **A key already paired** is answered at once, as before, and never asked about. **Another key of the same device**,
+  paired or being asked about, gets the code, as before.
+- **The device** (CableAskPolicy): with a Mac whose record says `c`, it asks once by itself each time it is plugged in
+  with Sill open on the connect screen, over the cable alone, and says "Click Allow on Mac mini to pair this iPad." (or
+  "Unlock Mac mini to pair this iPad."). Allowed with no tap, it says "Paired with Mac mini over the cable. Tap it to
+  connect."; a tap on the row, before or while the Mac asks, connects right after Allow. Choosing another Mac withdraws
+  the question. It keeps the connection open for the answer rather than asking again and again. If Sill goes to the
+  background or the device locks meanwhile, the question stays on the Mac, and the device asks again when Sill is back,
+  which also hears of an Allow clicked meanwhile.
+- **SillHost** has nothing to ask with: a device on the cable gets its code, or pairs by itself with `--pair-cable`.
+- **On the wire:** docs/COMPATIBILITY.md, "Pairing over the USB cable with a question on the Mac".
+
 ---
 
 ## Open questions for Noah (the implementer uses the default unless Noah says otherwise)

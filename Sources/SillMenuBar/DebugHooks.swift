@@ -31,11 +31,12 @@ import StreamProtocol
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
-///                                              requirePairing=0|1). Saved like any change
-///                                              (requirePairing in the identity store: memory, or
+///                                              requirePairing=0|1, pairOverCable=0|1). Saved like any change
+///                                              (requirePairing and pairOverCable in the identity store: memory, or
 ///                                              SILL_TEST_REMOTE_DIR)
 ///     -requirePairing YES|NO                   Require pairing at launch, saved in the identity
 ///                                              store as the Devices pane saves it
+///     -pairOverCable YES|NO                    Pair over the USB cable without asking, the same way
 ///     -SillPairAfter <s>                       open a pairing window (Pair iPhone or iPad…) s
 ///                                              seconds after launch. With --synthetic and
 ///                                              SILL_TEST_REMOTE_DIR the link and the code are
@@ -106,7 +107,7 @@ import StreamProtocol
 ///
 /// These are the bare SillMenuBar binary's (defaults domain "SillMenuBar"; delete it after). Sill.app
 /// itself (`AppModel.bundled`: Sill's own code wherever it runs from, AppIdentity) ignores every
-/// `-Sill…After` hook and `-requirePairing`, each with one line (docs/home-pairing-plan.md §6.6):
+/// `-Sill…After` hook, `-requirePairing` and `-pairOverCable`, each with one line (docs/home-pairing-plan.md §6.6):
 /// they open, answer or remove pairings, or change what the doors admit, and any process of this
 /// user can start Sill.app, or a copy of it, with arguments, which then runs with Sill's Screen
 /// Recording and Accessibility grants. `-SillTestScreenHeight` and
@@ -210,6 +211,7 @@ enum DebugHooks {
                     var config = model.settings.config
                     var addressName: String?
                     var requirePairing: Bool?
+                    var pairOverCable: Bool?
                     var updateCheck: Bool?
                     var pairingSharing: Bool?
                     var terminalPairing: Bool?
@@ -217,6 +219,7 @@ enum DebugHooks {
                     for change in changes {
                         // The Mac's name for Sill (docs/names-plan.md, H2): `macName=Kitchen`, `macName=` for none.
                         if change.hasPrefix("macName=") { macName = String(change.dropFirst("macName=".count)); continue }
+                        if change.hasPrefix("pairOverCable=") { pairOverCable = change.hasSuffix("=1"); continue }
                         apply(change, to: &config, addressName: &addressName, requirePairing: &requirePairing, updateCheck: &updateCheck,
                               pairingSharing: &pairingSharing, terminalPairing: &terminalPairing)
                     }
@@ -229,6 +232,7 @@ enum DebugHooks {
                     if let terminalPairing { model.settings.terminalPairing = terminalPairing }
                     // Through the identity store first, as the Devices pane's switch goes.
                     if let requirePairing { model.setRequirePairing(requirePairing) }
+                    if let pairOverCable { model.setCablePairing(pairOverCable) }
                 }
             }
         }
@@ -478,6 +482,7 @@ enum DebugHooks {
         }
         for sample in devicesPaneSamples() {
             let pane = DevicesPane(status: sample.status, requirePairing: .constant(sample.requirePairing),
+                                   cablePairsByItself: .constant(sample.cablePairsByItself),
                                    showPairingWindowToScreenSharing: .constant(sample.showPairingWindowToScreenSharing),
                                    terminalPairing: .constant(sample.terminalPairing),
                                    offConsoleView: .constant(sample.offConsoleView),
@@ -695,6 +700,17 @@ enum DebugHooks {
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-volumes-\(state)-\(name).png"))
             }
         }
+        // AGENT-RULES rule 16: the Open key's folders' row (pane-permissions-folders-<state>): none opened yet, one of each,
+        // all three opened, and while macOS asks.
+        for (state, seen, busy) in [("new", [:], false), ("mixed", ["documents": "opened", "desktop": "failed"], false),
+                                    ("opened", ["documents": "opened", "desktop": "opened", "downloads": "opened"], false),
+                                    ("asking", ["documents": "opened"], true)] as [(String, [String: String], Bool)] {
+            for (name, appearance) in appearances {
+                render(Form { OpenFoldersRow(folders: MacFolders(kept: seen), busy: busy, allow: { _ in }) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-folders-\(state)-\(name).png"))
+            }
+        }
         // AGENT-RULES rule 16: Game Controllers' row in each state (pane-permissions-controllers-<state>), and Settings ›
         // Streaming's section: off, on in a version without Apple's approval, on with two players.
         for (state, canMake) in [("allowed", true), ("notapproved", false)] {
@@ -822,6 +838,18 @@ enum DebugHooks {
                 .background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(view, appearance: appearance, to: out.appendingPathComponent("pairing-\(sample.name)-\(name).png"))
+            }
+        }
+        // The question about a device on the USB cable (CableAsk): a name of its own, none, and a pairing not saved.
+        let asks: [(String, CableAskView)] = [
+            ("ask", CableAskView(question: .init(id: 1, asker: "“Noah’s iPad”", kind: "iPad"))),
+            ("ask-noname", CableAskView(question: .init(id: 1, asker: nil, kind: "iPhone"))),
+            ("ask-notsaved", CableAskView(question: .init(id: 1, asker: "“Noah’s iPad”", kind: "iPad"), problem: keychainProblem)),
+        ]
+        for (kind, view) in asks {
+            for (name, appearance) in appearances {
+                render(view.background(Color(nsColor: .windowBackgroundColor)), appearance: appearance,
+                       to: out.appendingPathComponent("cable-\(kind)-\(name).png"))
             }
         }
         let notice = CableNoticeView(name: "iPad (iPad14,1)", actions: CableNoticeView.Actions(), still: true)
@@ -1075,6 +1103,9 @@ enum DebugHooks {
         }))
         list.append(Sample(name: "wants-to-pair-locked", snapshot: home {
             $0.pairingRequest = RemoteStatus.PairingRequest(name: "iPad (iPad14,1)", at: asked, reason: "locked")
+        }))
+        list.append(Sample(name: "wants-to-pair-cable", snapshot: home {
+            $0.cableQuestion = RemoteStatus.CableQuestion(id: 1, asker: "“Noah’s iPad”", kind: "iPad")
         }))
         list.append(Sample(name: "older-device", snapshot: home { $0.olderDeviceAt = previewNow.addingTimeInterval(-90) }))
         var closed = HostStatusSnapshot()
@@ -1584,6 +1615,7 @@ extension DebugHooks {
         var name: String
         var status: RemoteStatus
         var requirePairing = true
+        var cablePairsByItself = false
         var showPairingWindowToScreenSharing = false
         var terminalPairing = true
         var offConsoleView = false
@@ -1692,6 +1724,7 @@ extension DebugHooks {
                                       pairedAt: now.addingTimeInterval(-3_600), method: PairRequest.code)
         return [
             DevicesPaneSample(name: "required", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired)),
+            DevicesPaneSample(name: "cable-by-itself", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired), cablePairsByItself: true),
             DevicesPaneSample(name: "off", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .open), requirePairing: false),
             // Two connected, one quantum-safe and one with an older iOS; then a Mac that is itself the older one.
             DevicesPaneSample(name: "quantumsafe", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired),

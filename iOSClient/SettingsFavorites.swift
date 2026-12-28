@@ -31,8 +31,8 @@ extension SettingsMenus {
         case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, holdToLock
         case hideAa, thumbnailHold, hideThumbnails
         // Keyboard and Dictation.
-        case textFields, clipboard, pasteRightAway, clipboardImages, paste
-        case laptopKeyboard, laptopFlat, creaseStrip, swipeToType
+        case textFields, suggestions, clipboard, pasteRightAway, clipboardImages, paste
+        case laptopKeyboard, laptopFlat, creaseStrip, swipeToType, wordSuggestions
         case appsKeyboard, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
         // Game Controllers, Apple Pencil.
         case gameController, touchController, controllerTrackpad, combineControllers
@@ -76,11 +76,12 @@ extension SettingsMenus {
             case .gestures: return .gestures
             case .pinch, .rotate: return .pinch
             case .textFields: return .textFields
+            case .suggestions: return .suggestions
             case .hideThumbnails: return .hideThumbnails
             case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
             case .keyRow: return .keyRow
             case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .rowKeys
-            case .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType: return .laptopKeys
+            case .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions: return .laptopKeys
             case .appsKeyboard, .dictatedLineBreaks, .macKeyCommands, .optionAsCommand, .capsLock: return .keys
             case .gameController, .touchController, .controllerTrackpad, .combineControllers: return .gameController
             case .pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return .pencil
@@ -131,8 +132,8 @@ extension SettingsMenus {
         case .rotate: return h.rotate
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
         case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
-        case .laptopKeyboard: return h.duo
-        case .laptopFlat, .creaseStrip, .swipeToType: return h.duo && h.laptopKeyboardRowsUnder
+        case .laptopFlat: return h.duo && h.laptopKeyboardRowsUnder
+        case .creaseStrip, .swipeToType, .wordSuggestions: return h.laptopKeyboardRowsUnder
         case .arrowKeys: return h.arrowKeys
         case .standardFunctionKeys: return h.standardFunctionKeys
         case .macKeyCommands: return h.macKeyCommands

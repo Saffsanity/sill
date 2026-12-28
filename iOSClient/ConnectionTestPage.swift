@@ -244,6 +244,7 @@ struct ConnectionTestRows: View {
                         } trailing: { Text(row.value).monospacedDigit().foregroundStyle(Palette.text) }
                             .font(.subheadline)
                             .padding(.vertical, 6)
+                            .modifier(FoldMark(.line))
                             .accessibilityElement(children: .combine)
                     }
                 }
@@ -368,12 +369,13 @@ private struct TestCard<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content() }
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.control))
+            .modifier(FoldMark(.row))
     }
 }
 
 private struct TestDivider: View {
     var leading: CGFloat = 14
-    var body: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, leading) }
+    var body: some View { Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, leading).modifier(FoldMark(.line)) }
 }
 
 private struct TestHeading: View {
@@ -392,6 +394,7 @@ private struct TestNote: View {
         Text(text).font(.footnote).foregroundStyle(Palette.muted)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .modifier(FoldMark(.row))
             .padding(.horizontal, 14).padding(.top, top).padding(.bottom, 12)
     }
 }

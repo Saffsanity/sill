@@ -252,11 +252,13 @@ if arguments.has(.remote) {
 }
 
 // `SillHost --pairing`: the home door speaks TLS 1.3 with both keys pinned and pairing required
-// (docs/home-pairing-plan.md §5), as Sill.app's does: a device pairs once, over the USB cable by
-// itself or with the code or link printed here. A throwaway identity (the one --remote uses when
+// (docs/home-pairing-plan.md §5), as Sill.app's does: a device pairs once, with the code or link printed
+// here, or over the USB cable by itself with `--pair-cable` (Sill.app's Pair over the USB cable without
+// asking; without it nothing here can ask, so a device on the cable gets the code). A throwaway identity (the one --remote uses when
 // both are given); a pairing window is always open, and its code goes to this process's stdout
 // only. Without it the home door stays plain and open, as it always was: a development host.
 let pairingFlag = arguments.has(.pairing)
+if arguments.has(.pairCable) { config.cablePairsByItself = true }
 /// `--name=NAME`: this Mac's name for Sill for this run (docs/names-plan.md), as Settings › General's Name sets it in
 /// Sill.app: kinds 2, 18 and 20, the pairing link, and the Bonjour name (a test registration's too, under
 /// SILL_TEST_SERVICE_TYPE). Without it, the computer name, as before.
@@ -384,6 +386,18 @@ func makeRemoteAccess() -> RemoteAccess {
     remote.reopensPairing = true
     remote.logsPairingWindows = false
     remote.userWindowsOpenRemoteDoor = config.remoteAccess
+    // TEST ONLY: this host's stand-in for the question's window (CableAsk.testAnswer).
+    if let answer = CableAsk.testAnswer(synthetic: synthetic, environment: ProcessInfo.processInfo.environment) {
+        remote.onCableQuestion = { [weak remote] question in
+            guard let question else { print("Cable question: gone (test)."); return }
+            print("Cable question: \(CableAsk.Words.question(asker: question.asker, kind: question.kind)) (test)")
+            guard case .answer(let allow, let after) = answer else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(after))
+                _ = remote?.answerCableQuestion(question.id, allow: allow)
+            }
+        }
+    }
     var first = true
     // The home door's own line: Require pairing is off only under SILL_TEST_REQUIRE_PAIRING=0.
     let homeDoor = config.requirePairing ? "Pairing required for this run (TLS on the home door)."

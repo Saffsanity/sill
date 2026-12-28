@@ -910,9 +910,15 @@ private struct KeyChoices: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !title.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.subheadline.weight(.semibold))
-                        if !does.isEmpty { Text(does).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    // Under the rows' own words, not under their check marks: the same unseen mark and gap in front (Noah, 2026-12-28:
+                    // the name and its line stood "too off to the left compared to the rest of the elements in the menu").
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "checkmark").font(.footnote.weight(.semibold)).opacity(0).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(title).font(.subheadline.weight(.semibold))
+                            if !does.isEmpty { Text(does).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                        }
+                        Spacer(minLength: 0)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 14)
@@ -975,6 +981,7 @@ private struct KeyRowSetUp: View {
     /// The Mac's shortcuts; nil while they come.
     @State private var list: MacKeyAnswer?
     @State private var failed: String?
+    @ObservedObject private var ownFields = OwnFieldBoard.shared
     struct Picked: Equatable { let id: String; let name: String }
 
     init(key: KeyRowKey, own: KeyRowLayout.Own?, mac: MacKeyLink, apps: [AppInfo], save: @escaping (KeyRowLayout.Own) -> Void) {
@@ -1033,6 +1040,7 @@ private struct KeyRowSetUp: View {
                     }
                     Section {
                         TextField(KeyRowCopy.thisKey, text: $typed)
+                            .typedOnLaptopKeyboard()
                             .textInputAutocapitalization(.characters)
                             .autocorrectionDisabled()
                             .onChange(of: typed) { _, now in take(now) }
@@ -1055,6 +1063,7 @@ private struct KeyRowSetUp: View {
                     if place {
                         Section {
                             TextField(KeyRowCopy.placeExample, text: $typedPlace)
+                                .typedOnLaptopKeyboard()
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                                 .keyboardType(.URL)
@@ -1065,11 +1074,14 @@ private struct KeyRowSetUp: View {
                 } else {
                     Section(KeyRowCopy.whatItTypes) {
                         TextField(KeyRowCopy.snippetExample, text: $text)
+                            .typedOnLaptopKeyboard()
                             .onChange(of: text) { _, now in if now.count > KeyRowKeys.mostText { text = String(now.prefix(KeyRowKeys.mostText)) } }
                     }
                 }
                 if !runs, !opens { nameSection }
             }
+            // iOS ends a sheet's rows over its own keyboard alone.
+            .modifier(ClearOfKeyboard(top: ownFields.top))
             .onAppear { if runs, list == nil { read() } }
             .navigationTitle(key.name)
             .navigationBarTitleDisplayMode(.inline)
@@ -1090,6 +1102,7 @@ private struct KeyRowSetUp: View {
     private var nameSection: some View {
         Section(KeyRowCopy.nameOnKey) {
             TextField(ready ? unnamed : key.word(nil) ?? key.name, text: $name)
+                .typedOnLaptopKeyboard()
                 .onChange(of: name) { _, now in if now.count > KeyRowKeys.mostName { name = String(now.prefix(KeyRowKeys.mostName)) } }
         }
     }
@@ -1120,7 +1133,7 @@ private struct KeyRowSetUp: View {
     @ViewBuilder private func choices(_ all: [Picked], find: String) -> some View {
         let words = search.trimmingCharacters(in: .whitespaces), found = words.isEmpty ? all : all.filter { $0.name.localizedStandardContains(words) }
         if all.count > 8 {
-            TextField(find, text: $search).autocorrectionDisabled().textInputAutocapitalization(.never)
+            TextField(find, text: $search).typedOnLaptopKeyboard().autocorrectionDisabled().textInputAutocapitalization(.never)
         }
         if found.isEmpty, runs { Text(KeyRowCopy.noneFound).foregroundStyle(.secondary) }
         ForEach(found, id: \.id) { one in

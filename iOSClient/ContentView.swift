@@ -192,10 +192,17 @@ struct ContentView: View {
 ///   `-SillLaptopKeys '<what>[,<what>…]'` its keys as fingers leave them for a photo: `fn` and `caps` tapped, any other by
 ///   what stands on it (`g`, `esc`, `space`) held down, nothing sent (LaptopTyping.pose). `-Sill.creaseStrip 0` its Controls
 ///   in the Crease off, `-Sill.creaseStripTrial down4,low8` that strip and its icons moved, kept until `drawn` (CreaseStrip.Trial).
+/// * `-SillOwnFieldType '<s> <what>[; …]'` — with Laptop Keyboard over a text field of Sill's own (OwnFieldBoard): its keys pressed s seconds after
+///   they came, with no hand: letters (`saf`), `<return>`, `<delete>`, `<left>`, `<all>` (⌘A), `<iphone>` (the Keyboard key held, for iOS's own),
+///   `<keyboard>` (tapped, which leaves the field); the console says what the field has then. `-SillOwnFieldFocus <s>` gives the first text field
+///   on the screen the cursor s seconds after it shows, as a tap does (a card's address or code, which nothing else in the harness taps).
 /// * `-Sill.swipeToType 1` — Swipe to Type on for one run (SwipeToType), in the normal app too, on Laptop Keyboard;
 ///   `-SillSwipe '<word>[,<word>…]'` for a photo: the first word swiped straight from key to key, the line still there, and all of
 ///   them its choices, nothing sent (SwipeDesk.pose); `-SillSwipeHunt 1` asks iOS's spelling checker for the words anew, with no
 ///   rests, and prints every one ("swipe: …"; SwipeWordBook).
+/// * `-Sill.tapSuggestions 1` or `0` — Word Suggestions on or off for one run (TapSuggestions; unset it goes with Swipe to Type), in
+///   the normal app too, on Laptop Keyboard; `-SillTapped '<word>[,<word>…]'` for a photo: these words over the keys, faded as
+///   between two words where the first is `-` (SwipeDesk.poseTapped).
 /// * `-SillTallKeyboard N` — a band N pt tall over the software keyboard (the stream's input view's input
 ///   accessory view, labelled a stand-in), so UIKit's keyboard is N pt taller and says so, as a third-party
 ///   keyboard with a bar of its own would be: a simulator installs none. With `-SillKeyboardToggle` on the
@@ -1685,6 +1692,7 @@ struct ConnectScreen: View {
             .duoCoverLog(DuoPosture.coverReport(geo, posture), screen: "connect screen", known: posture.hinge != .unknown)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .modifier(ConnectFields())
         // After a session ended while this window recorded (#284): where the movie went, for a moment.
         .overlay(alignment: .top) {
             if let note = client.recordingNote {
@@ -2076,7 +2084,7 @@ struct ConnectScreen: View {
 
     /// The row or tile a tap's ask is waiting on.
     private func asking(_ mac: FoundMac) -> Bool {
-        client.homeAsk.map { $0.phase == .asking && $0.target.row == mac.id } ?? false
+        client.homeAsk.map { ($0.isWaiting || $0.phase == .asking && !$0.plugged) && $0.target.row == mac.id } ?? false
     }
 
     /// A row's or tile's title (MacTitles.row): this device's name for the saved Mac on a row that is proven to
@@ -2096,6 +2104,7 @@ struct ConnectScreen: View {
 
     private func rowHint(_ mac: FoundMac) -> String {
         mac.route == .remote ? String(localized: "Connects through your VPN or the internet.")
+            : mac.homeWord == .pairsOverCable && mac.cableAsks ? CableAskPolicy.Copy.hint(mac: mac.name)
             : mac.homeWord.hint(name: mac.name, device: device, direct: mac.direct)
     }
 

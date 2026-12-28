@@ -89,7 +89,7 @@ for pattern, what in [(r"SwiftUI(?:Core)?\.withAnimation|SwiftUI(?:Core)?\.Anima
 rule(re.search(r"ContentView\(\)(?:\s*\.\w+\(\))*\s*\.runsAtFullRate\(\)", files.get("SillApp.swift", "")), "the window's whole content runs at the full rate",
      "SillApp.swift: ContentView() … .runsAtFullRate()")
 only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"FilesOverStream.swift": 1, "HostSettingsPanel.swift": 2,
-     "KeyRowEditor.swift": 2, "KeyRowOwn.swift": 1, "TouchPadPane.swift": 1},
+     "KeyRowEditor.swift": 2, "KeyRowOwn.swift": 1, "OwnFieldKeyboard.swift": 1, "TouchPadPane.swift": 1},
      "the sheets and hosting controllers are the ones known, nothing of Sill's animated in them but the trackpad's glass",
      "round what it shows with .runsAtFullRate() if anything in it is animated, then count it here")
 # The folder a file arrived in (Open): the sheet holds iOS's own file browser, and nothing of Sill's is animated in it.
@@ -112,6 +112,12 @@ rule("FastClock(runs: model.moves > 0)" in pane and "            glass.moves += 
 
 # 3. UIKit's own, Core Animation's and display links: each known, and at the full rate by its own hand.
 places = found(r"\bUIView\.(?:animate|transition|perform)\b|\bUIViewPropertyAnimator\b|\bUIDynamicAnimator\b|animated:\s*true")
+# Laptop Keyboard over a field of Sill's own (OwnFieldKeyboard): its window and an alert's box are UIKit's, and so are the rows it
+# scrolls. Two places, each telling Moves.moved() as it begins; the longest is a quarter second, and one word keeps the rate for half.
+own = files.get("OwnFieldKeyboard.swift", "")
+if len(places.get("OwnFieldKeyboard.swift", [])) == 2 and "        Moves.moved()\n        UIView.animate(withDuration: seconds, animations: change)" in own \
+        and "        Moves.moved()\n        rows.setContentOffset(" in own and max(map(float, re.findall(r"\bmove\(([\d.]+)\)", own)), default=9) <= 0.4 and "OwnFieldKeysView(board: self, typing: keys).runsAtFullRate()" in own:
+    places.pop("OwnFieldKeyboard.swift")
 rule(not places, "nothing is animated by UIKit's hand", f"{said(places)}: animate it with SwiftUI, or tell Moves.moved() as it moves")
 only(r"\bCA(?:Basic|Keyframe|Spring)Animation\(|\bCATransition\(|\bCAAnimationGroup\(|\bCAEmitterLayer\(|\bCAReplicatorLayer\(",
      {"CameraCornerView.swift": 11, "MicrophoneMeterView.swift": 2, "TouchPadPane.swift": 1, "SetupPicture.swift": 2},

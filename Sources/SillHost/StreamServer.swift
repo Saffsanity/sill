@@ -234,6 +234,8 @@ final class StreamServer {
         var pictureBackAt = -Double.infinity
         var lastTakesPrint = 0.0  // CFAbsoluteTime of the last line that says so, to rate-limit the log
         var textFocusOn = false
+        /// It asked for the kind of place too (TextFocusAsk.places); one that did not is sent none.
+        var textFocusPlaces = false
         var lastTextFocus: TextFocus?
         /// Connection Test (kind 62): its hello said it takes the kind; and its frames wait while a speed is measured.
         var takesTest = false
@@ -859,10 +861,13 @@ final class StreamServer {
     }
 
     /// TEST ONLY (SILL_TEST_LOOPBACK): `params` accept only on the loopback interface, bound to
-    /// 127.0.0.1 on `port` (any when nil). Both doors' listeners.
+    /// 127.0.0.1 on `port` (any when nil), or, while lo0 stands in for the USB cable (SILL_TEST_CABLE_INTERFACE=lo0,
+    /// CableLink), to lo0's own link-local address: this Mac alone either way. Both doors' listeners.
     static func bindToLoopback(_ params: NWParameters, port: NWEndpoint.Port?) {
         params.requiredInterfaceType = .loopback
-        params.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: port ?? .any)
+        var host = NWEndpoint.Host.ipv4(.loopback)
+        if ProcessInfo.processInfo.environment["SILL_TEST_CABLE_INTERFACE"] == "lo0", let a = IPv6Address("fe80::1%lo0") { host = .ipv6(a) }
+        params.requiredLocalEndpoint = .hostPort(host: host, port: port ?? .any)
     }
 
     /// The listener's handlers. Each first checks that `l` is still the listener, so the callbacks
@@ -2111,14 +2116,16 @@ final class StreamServer {
 
     /// A device that takes kind 64 wants it from now on (its hello, or its own switch on again) or no longer (off): the
     /// coordinator looks at the Mac's focus only while one does, and tells it what is so now. On the network queue.
-    var onTextFocusWanted: ((NWConnection, Bool) -> Void)?
+    /// `places`: and the kind of place, only while that device's own switch asks (TextPlacePolicy).
+    var onTextFocusWanted: ((NWConnection, _ on: Bool, _ places: Bool) -> Void)?
 
     /// On `queue`.
-    private func textFocusAsked(_ on: Bool, by client: Client) {
-        guard client.takesTextFocus, on != client.textFocusOn else { return }
+    private func textFocusAsked(_ on: Bool, places: Bool = false, by client: Client) {
+        guard client.takesTextFocus, on != client.textFocusOn || places != client.textFocusPlaces else { return }
         client.textFocusOn = on
+        client.textFocusPlaces = places
         client.lastTextFocus = nil
-        onTextFocusWanted?(client.connection, on)
+        onTextFocusWanted?(client.connection, on, places)
     }
 
     /// A stable focus change, the current state for a connection that wants it from now on, or a tap for the one that
@@ -2128,8 +2135,7 @@ final class StreamServer {
     /// `why` and `joined`: for the log (TextFocusWhy, TextFocusLines).
     func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil, why: String?, joined: Bool = false) {
         let target = connection.map(ObjectIdentifier.init)
-        let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
-                                 isKeyframe: false, payload: Wire.encode(focus)).serialized()
+        let now = Date().timeIntervalSince1970
         queue.async { [self] in
             guard !lockGate.withholds(.textFocus) else {
                 for client in clients.values { client.lastTextFocus = nil }
@@ -2138,10 +2144,11 @@ final class StreamServer {
             }
             var sent = false
             for (id, client) in clients where target == nil || target == id {
+                let focus = client.textFocusPlaces ? focus : focus.withoutPlace
                 guard client.textFocusOn, !client.revoked, !client.evicted, client.connection.state == .ready,
                       focus.tap == true || client.lastTextFocus != focus else { continue }
                 client.lastTextFocus = focus.state
-                send(data, to: client)
+                send(StreamMessage(kind: .textFocus, timestamp: now, isKeyframe: false, payload: Wire.encode(focus)).serialized(), to: client)
                 sent = true
             }
             // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
@@ -2523,7 +2530,7 @@ final class StreamServer {
                 } else if header.kind == .textFocus {
                     // Text focus: the device's own switch, from one whose hello said it takes the kind (`textFocusAsked`);
                     // anything else changes nothing. Read here, never by the coordinator.
-                    if let on = TextFocusAsk.wants(payload) { self.textFocusAsked(on, by: client) }
+                    if let on = TextFocusAsk.wants(payload) { self.textFocusAsked(on, places: TextFocusAsk.wantsPlaces(payload), by: client) }
                 } else if header.kind == .connectionTest {
                     // Connection Test: a device's step or its padding, from one whose hello said it takes the kind.
                     if client.takesTest { self.testMessage(payload, from: client) }

@@ -789,7 +789,7 @@ enum MockCatalog {
         client.hostDesktopPick = c == .legacy || c == .bringold ? nil : DesktopPick.generation
         // …and says where taps land in text fields (`WindowList.textFocus` 1, kind 64): Keyboard for Text Fields, which
         // `legacy` dims.
-        client.hostTextFocus = c == .legacy ? nil : TextFocus.generation
+        client.hostTextFocus = c == .legacy ? nil : TextFocus.placesGeneration
         // …and starts a device on the Virtual Desktop (`WindowList.desktopStart` 1): Start on the Virtual Desktop, dimmed by
         // `bringold` and while the case's Virtual Desktop is off. `-startOnVirtualDesktop 1` (a launch argument, never saved)
         // shows it on, and the Desktop button counting from the Virtual Desktop.
@@ -992,6 +992,11 @@ enum MockCatalog {
         case homeopenonmac   // the Mac showed no code by itself: "…choose Pair iPhone or iPad… in the Sill menu…"
         case homerevoked     // the Mac removed this device: its row reads Not paired
         case homecabledone   // paired over the cable, the session on its way: "Paired with Mac mini over the cable."
+        case cableallow      // plugged into a Mac that asks its person: "Click Allow on Mac mini to pair this iPad.", the row lit
+        case cableunlock     // the same while that Mac is locked: "Unlock Mac mini to pair this iPad."
+        case cabledeclined   // Don't Allow: "Mac mini didn’t allow this iPad. …"
+        case cablepaired     // allowed with no tap here: "…Tap it to connect."
+        case cablecode       // the typed path of a Mac that asks over the cable: its line for a Mac nobody can see
         case homeolder       // a tap on an Update Sill row: "Mac mini runs an older Sill…"
         case pairingrequired // Require pairing turned on while this device was connected without pairing
         case asleep          // the automatic reconnect's dials of a listed row not answered: "Mac mini isn’t answering. It may be asleep…" (issue #69)
@@ -1008,7 +1013,7 @@ enum MockCatalog {
         case .addmac, .pairing: return (true, false, .placeholder, nil)
         case .addcode, .addcodeerror: return (true, true, .placeholder, nil)
         case .camera: return (true, false, .denied, nil)
-        case .homecode, .homecodeerror: return (false, true, .placeholder, nil)
+        case .homecode, .homecodeerror, .cablecode: return (false, true, .placeholder, nil)
         case .addaddress: return (false, false, .placeholder, "A3C5HR4RBV67YR21")
         default: return (false, false, .placeholder, nil)
         }
@@ -1171,6 +1176,25 @@ enum MockCatalog {
         case .homecabledone:
             client.macs = [home("Mac mini", .wired, saved: true, homeTLS: true), studio]
             client.status = Copy.pairedOverCable(mac: "Mac mini")
+        case .cableallow, .cableunlock:
+            let mini = home("Mac mini", .wired, cable: true), locked = c == .cableunlock
+            client.macs = [mini, studio]
+            var a = ask(mini, shown: false)
+            a.phase = .waiting(locked: locked)
+            client.homeAsk = a
+            client.setStatus(CableAskPolicy.Copy.waiting(mac: mini.name, device: device, locked: locked), kind: .homeAsk)
+        case .cabledeclined:
+            client.macs = [home("Mac mini", .wired, cable: true), studio]
+            client.status = CableAskPolicy.Copy.declined(mac: "Mac mini", device: device, later: false)
+        case .cablepaired:
+            client.macs = [home("Mac mini", .wired, saved: true, homeTLS: true), studio]
+            client.status = CableAskPolicy.Copy.paired(mac: "Mac mini")
+        case .cablecode:
+            let mini = home("Mac mini", .wifi)
+            client.macs = [FoundMac(name: mini.name, endpoint: mini.endpoint, route: .network, method: .wifi, door: mini.door,
+                                    homeWord: mini.homeWord, cableAsks: true), studio]
+            client.homeAsk = ask(mini, shown: true)
+            client.setStatus(Copy.showing(mac: mini.name, device: device), kind: .homeAsk)
         case .homeolder:
             client.macs = [home("Mac mini", .wifi, door: .plain, saved: true, homeTLS: true), studio]
             client.status = DiscoveryPolicy.updateSillStatus(mac: "Mac mini")

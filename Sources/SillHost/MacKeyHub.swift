@@ -25,8 +25,13 @@ protocol MacKeyDoing: AnyObject {
     func pickColor() async -> Result<String, No>
     func canSleep() async -> Bool
     func sleep()
+    /// Whether this macOS has the call that switches between light and dark, and the switch: nil once the Mac looks so.
+    var switchesAppearance: Bool { get }
+    func switchAppearance() async -> No?
     /// Opened; the process that shows it, when it is known.
     func open(_ place: MacPlace) async -> Result<Int32?, No>
+    /// How Documents, Desktop and Downloads went last (MacFolders).
+    var folders: MacFolderMemory { get }
     /// Sill quits.
     func quit()
 }
@@ -38,7 +43,7 @@ struct MacMics: Equatable, Sendable {
 
 /// The keys of the devices' key rows that this Mac does itself (kind 67): takes each ask, judges it (MacKeyPolicy.refusal,
 /// when it comes and again when its turn does), has it done and answers that device. Main actor, the coordinator's. What
-/// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `pressHotKey`, `opened`).
+/// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `pressHotKey`, `openPanel`, `opened`).
 ///
 /// A press is a line in the log when it is taken and one when it ends, so that whatever stands still names its key. One that
 /// the Mac has not done within the key's time (MacKeyPolicy.within) is answered as that; it goes on, is not begun a second time
@@ -64,11 +69,16 @@ final class MacKeyHub {
     var moveWindow: (MacKey) async -> No? = { _ in No(.unknown) }
     /// These two with the device's name, for the log's line of what streams then.
     var switchApp: (String) async -> No? = { _ in No(.unknown) }
-    /// Stage Manager, Quick Note, Notification Center, Control Center.
+    /// Stage Manager, Quick Note.
     var pressHotKey: (MacKey) -> No? = { _ in No(.unknown) }
+    /// MacPanel's keys, for the device of this name: done once the Mac shows it, with what there is to say of where.
+    var openPanel: (MacKey, String) async -> Result<String?, No> = { _, _ in .failure(No(.unknown)) }
     var opened: (Int32?, String) async -> Void = { _, _ in }
     /// Stay Awake turned on from a device (its name) or off (nil), for the Mac's menu.
     var onStayAwake: (String?) -> Void = { _ in }
+    /// A folder is being opened, or none is: until then no other is begun (Settings › Permissions' buttons).
+    var onFolderOut: (Bool) -> Void = { _ in }
+    private var folderOut = false
     var say: (String) -> Void = { print($0) }
 
     /// How long until a device hears that its shortcut runs, and from the answer to Sleep until the Mac sleeps. Checks say less.
@@ -88,13 +98,23 @@ final class MacKeyHub {
     private var listing: Task<Result<[MacKeyAnswer.Item], No>, Never>?
     private var picking = false
     private let errands = MacKeyErrands()
+    var switchesAppearance: Bool { doer.switchesAppearance }
     /// What the Mac still owes an end, by name.
     var out: Set<String> { errands.out }
     private var quitting = false
     /// The quick keys, one after the other in the order they came.
     private var turn: Task<Void, Never>?
 
-    init(doer: MacKeyDoing) { self.doer = doer }
+    init(doer: MacKeyDoing) {
+        self.doer = doer
+        errands.changed = { [weak self] in
+            guard let self, self.folderOut != self.errands.out.contains(MacOpening.folderErrand) else { return }
+            self.folderOut.toggle()
+            self.onFolderOut(self.folderOut)
+        }
+    }
+
+    var folders: MacFolderMemory { doer.folders }
 
     // MARK: Asks
 
@@ -116,7 +136,7 @@ final class MacKeyHub {
         switch key {
         // Slow ones, each by itself: nothing else waits for them.
         case .shortcut where ask.look != true: run(ask, by: id, name: name)
-        case .shortcut, .pickColor, .ejectDisks, .open:
+        case .shortcut, .pickColor, .ejectDisks, .open, .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri:
             Task { await self.answer(ask, key, by: id, name: name) }
         default:
             let before = turn
@@ -149,6 +169,19 @@ final class MacKeyHub {
             if case .back(let went) = await errands.run(MacKey.stayAwake.rawValue, within: within(.stayAwake), { await self.doer.stayAwake(false) },
                                                         late: { went, _ in off(went) }) { off(went) }
         }
+    }
+
+    /// Settings › Permissions' Allow… and Try Again: one of the three folders opened as the Open key opens it, for macOS to ask
+    /// while the person is at the Mac. Its lines in the log are the key's.
+    func openHere(_ folder: MacFolders.Folder) async {
+        guard !quitting else { return }
+        let me = "this Mac's Settings", ask = MacKeyAsk(key: MacKey.open.rawValue, n: 0)
+        say(MacKeyPolicy.taken(.open, device: me))
+        let end = await inTime(.open, MacOpening.folderErrand, for: me) { await self.doer.open(folder.place) }
+        guard !quitting else { return }
+        var answer = MacKeyAnswer(key: ask.key, done: true)
+        if case .failure(let why) = end { answer = no(ask, why) }
+        say(MacKeyPolicy.line(ask, answer, device: me))
     }
 
     func quit() {
@@ -285,7 +318,14 @@ final class MacKeyHub {
         case .switchApp: failed = await inTime(key, for: name) { await self.switchApp(name) }
         // One name for the four: two at once would move one window to two places.
         case .leftHalf, .rightHalf, .fill, .nextDisplay: failed = await inTime(key, "move a window", for: name) { await self.moveWindow(key) }
-        case .stageManager, .quickNote, .notificationCenter, .controlCenter: failed = pressHotKey(key)
+        case .stageManager, .quickNote: failed = pressHotKey(key)
+        case .darkMode: failed = await inTime(key, for: name) { await self.doer.switchAppearance() }
+        // One name for the five: a second one while the first is looked for would take the first one's window for its own.
+        case .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri:
+            switch await inTime(key, "open something of macOS's", for: name, { await self.openPanel(key, name) }) {
+            case .success(let words): a.say = words
+            case .failure(let why): failed = why
+            }
         case .open:
             guard let place = MacPlace.read(ask.with) else { failed = No(.notThat); break }
             switch await inTime(key, MacOpening.errand(place), for: name, { await self.doer.open(place) }) {

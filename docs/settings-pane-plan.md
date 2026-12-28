@@ -391,7 +391,8 @@ the menu opens). Before: "a section under full screen that holds favorites"; no 
   closes it. Not a system sheet, for the reasons the pane is none.
 - **The search**: every word typed must begin a word of the setting: of its name; else of its choices and everyday words (mouse,
   webcam, volume); else of its menu's name; else, from three letters on, of a note under it, whose sentence is then shown. Names
-  first. The Mac's own name counts for nothing.
+  first. The Mac's own name counts for nothing: in the words the search is given it stands between two marks (`SettingsSearch.naming`),
+  so a Mac called "Desktop" hides nothing of Virtual Desktop.
 - **The keyboard** lies over the pane, which is laid out as though there were none. While favorites are added the first page's rows
   end where it begins, and follow the newest. Only a keyboard that stands at the screen's foot ends them: an iPad's floating one
   lies over a corner and the rows go on under it (`SettingsFavorites.keyboardTop`).
@@ -419,7 +420,8 @@ the mockup's, and his to confirm.
 - **A row stays while its switch is turned**, though its note, by which it was found, may read otherwise then: what is found changes
   only with what is typed and with which settings there are.
 - **Nothing found**: "No settings match “…”." Cleared, by its button or by Esc, the list is back. Scrolling puts the keyboard away,
-  and so does opening a menu.
+  and so does opening a menu. A turn or a fold does not (`SettingsSearch.Keyboard`); from two pages to one list it goes to the first
+  page, so that a menu open beside the search does not lie over it.
 
 ## The offer of the Settings Tour (2026-12-28, branch `tour-080`)
 

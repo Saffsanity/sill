@@ -51,7 +51,8 @@ for head in ("func disconnect()", "func select(_ source", "func tapDesktop()", "
     rule("endQuickOpen()" in body(client, head), f"the person's own tap ends a quick launch: {head}")
 byname = body(client, "func showVirtualDesktop()")
 rule("sendAfterInput(.nextDisplay, DesktopDisplays.virtualDesktopAsk)" in byname and client.count("virtualDesktopAsk") == 1 and wiring.count("showVirtualDesktop()") == 1
-     and "byName: (hostDesktopByName ?? 0) >= DesktopDisplays.byNameGeneration)" in wiring, "the Virtual Desktop's name goes only to a Mac that says it takes it")
+     and "byName: (hostDesktopByName ?? 0) >= DesktopDisplays.byNameGeneration," in wiring, "the Virtual Desktop's name goes only to a Mac that says it takes it")
+rule("startsOnVirtual: Self.startsOnVirtualDesktop && DesktopDisplays.startOffered(host: hostDesktopStart))" in wiring, "Start on the Virtual Desktop counts only with a Mac that takes it")
 rule("self.hostDesktopByName = list.desktopByName\n" in client and "        hostDesktopByName = nil\n" in client, "said by the session's own Mac, and forgotten with it")
 rule("if starts, virtual { hello.desktopStart = DesktopDisplays.startOutright } else if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }" in client,
      "a connection a quick launch makes for it starts there outright")

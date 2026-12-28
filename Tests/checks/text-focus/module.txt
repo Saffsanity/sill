@@ -1,7 +1,9 @@
 Sources/StreamProtocol/Compatibility.swift
 Sources/StreamProtocol/TextFocus.swift
 Sources/StreamProtocol/Input.swift
+Sources/StreamProtocol/DictatedBreaks.swift
 Sources/SillHost/TextFocusPolicy.swift
+Sources/SillHost/TextPlacePolicy.swift
 Sources/SillHost/TextFocusTestHook.swift
 Sources/SillHost/TextFocusWhy.swift
 Sources/SillHost/LineBudget.swift

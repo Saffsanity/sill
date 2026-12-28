@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 // Use When Open Flat (iOSClient/LaptopFlat.swift; Noah, 2026-12-27): the iPhone Duo's laptop layout with the Duo open flat and
-// held upright. The stream screen's posture is rebuilt here as the screen builds it (`Screen`), in every state there is, beside
+// held upright; and Laptop Keyboard on a screen without a fold that is as large (LaptopScreen; Noah, 2026-12-28). The stream screen's posture is rebuilt here as the screen builds it (`Screen`), in every state there is, beside
 // a table written down by hand; then what follows from it is compared with the Duo half folded, number by number; then the
 // wiring, as text (SILL_CHECK_SOURCES: another folder of sources, for the mutants).
 
@@ -23,16 +23,19 @@ struct Screen {
     var read: DuoPosture
     var size: CGSize
     var laptopKeyboard = true, whenFlat = true, hidden = false
+    var hardware = false, controller = false, tour = false, system = false, away = false
 
     var posed: DuoPosture { read.asLaptop(LaptopFlat.on(laptopKeyboard: laptopKeyboard, whenFlat: whenFlat), in: size) }
     var posture: DuoPosture { posed.forLayout(controlsHidden: hidden) }
     var split: DuoPosture.PortraitSplit { DuoPosture.portraitSplit(size, posture.info(in: size), aspect: 16.0 / 9.0, controls: 180) }
     var keyboard: LaptopKeyboard.Situation {
-        LaptopKeyboard.Situation(switchOn: laptopKeyboard, folded: posture.info(in: size).horizontalBand != nil, controlsHidden: hidden)
+        LaptopKeyboard.Situation(switchOn: laptopKeyboard, folded: !hidden && LaptopScreen.place(size, fold: posture.info(in: size)) != nil, controlsHidden: hidden,
+                                 systemKeyboard: system, hardwareKeyboard: hardware, controller: controller, tour: tour, away: away)
     }
     /// LaptopKeyboardPlace's.
     var place: LaptopKeyboard.Situation {
-        LaptopKeyboard.Situation(switchOn: laptopKeyboard, folded: size.height > size.width && posed.info(in: size).horizontalBand != nil, controlsHidden: hidden)
+        LaptopKeyboard.Situation(switchOn: laptopKeyboard, folded: size.height > size.width && LaptopScreen.place(size, fold: posed.info(in: size)) != nil, controlsHidden: hidden,
+                                 systemKeyboard: system, hardwareKeyboard: hardware, controller: controller, tour: tour, away: away)
     }
 }
 
@@ -83,6 +86,8 @@ for (hinge, size, fold, shown, full, both) in table {
         check(s.posed.openFlat == changes, "\(name): marked as open flat, there alone")
         if !changes { check(s.posture == s.read.forLayout(controlsHidden: s.hidden), "\(name): as without this switch") }
         // Sill's keyboard: with its switch, where the layout is the laptop's.
+        // (A screen of the Duo's size of which no hinge is said has it by its size alone: LaptopScreen, below.)
+        if hinge == .unknown { continue }
         check(s.keyboard.shows == (s.laptopKeyboard && want == .laptop), "\(name): Laptop Keyboard shows \(s.keyboard.shows)")
         // The place says so in Full Screen too, as for the real pose, so nothing of iOS's comes back as it ends.
         check(s.place.takesPlace == (s.laptopKeyboard && both == .laptop && (hinge == .partiallyOpen || on)), "\(name): the keyboard of the place \(s.place.takesPlace)")
@@ -137,6 +142,64 @@ do {
     check(folded == [true, true, true], "bent and opened: no fold begins")
     let off = bends.map { Screen(read: DuoPosture(hinge: $0, fold: across), size: upright, whenFlat: false).keyboard.folded }
     check(off == [false, true, false], "without the switch one does")
+}
+
+// MARK: A screen without a fold (LaptopScreen; Noah, 2026-12-28: "any device that's duo-sized or larger")
+
+// Every device upright, its stream screen under the status bar (on its side the two change places), and whether it has the layout.
+let devices: [(String, CGFloat, CGFloat, Bool)] = [
+    ("iPhone 17 Pro Max", 440, 956 - 62, false), ("iPhone 17", 402, 874 - 62, false), ("an iPhone SE's Display Zoom", 320, 568 - 20, false),
+    ("iPad mini", 744, 1133 - 24, true), ("iPad 10.2", 810, 1080 - 20, true), ("iPad 11-inch", 820, 1180 - 24, true), ("iPad Pro 11-inch", 834, 1194 - 24, true),
+    ("iPad Pro 11-inch, M4", 834, 1210 - 24, true), ("iPad 13-inch", 1024, 1366 - 24, true), ("iPad Pro 13-inch, M4", 1032, 1376 - 24, true),
+    ("Slide Over", 375, 1000, false), ("a half of an iPad on its side", 507, 1000, false), ("half of a 13-inch one", 683, 1032 - 24, true),
+    ("the Duo's inner screen itself", 669, 951, true), ("a point narrower", 668, 951, false), ("a point shorter", 669, 950, false),
+    ("a square window", 1000, 1000, false),
+]
+check(LaptopScreen.least == upright && LaptopScreen.crease == across.height, "the least is the Duo's inner screen, the crease as much room as its fold")
+for (name, width, height, has) in devices {
+    let up = CGSize(width: width, height: height), side = CGSize(width: height, height: width)
+    for bits in 0..<128 {
+        func bit(_ n: Int) -> Bool { bits & (1 << n) != 0 }
+        var s = Screen(read: .unknown, size: up, laptopKeyboard: bit(0), whenFlat: bit(1), hidden: bit(2))
+        s.hardware = bit(3); s.controller = bit(4); s.tour = bit(5); s.system = bit(6)
+        let at = "\(name), switches \(s.laptopKeyboard) \(s.whenFlat), Full Screen \(s.hidden), hardware \(s.hardware), controller \(s.controller), tour \(s.tour), iOS's keyboard \(s.system)"
+        check(s.keyboard.shows == (has && s.laptopKeyboard && !s.hidden && !s.hardware && !s.controller && !s.tour && !s.system), "\(at): shows \(s.keyboard.shows)")
+        check(s.place.takesPlace == (has && s.laptopKeyboard && !s.hardware && !s.controller), "\(at): the keyboard of the place \(s.place.takesPlace)")
+        s.away = true
+        check(!s.keyboard.shows, "\(at): put away")
+        // Nothing else of the screen hears of it: no fold, no hinge, whatever is switched on, so Full Screen, the tour, iOS's
+        // keyboard, the status bar and the picture's half are the iPad's own.
+        check(s.posed == .unknown && s.posture == .unknown && s.posture.info(in: up) == .inferred && s.posture.bentInfo(in: up) == .inferred, "\(at): the posture unknown")
+        check(!DuoPosture.hidesStatusBar(s.posture.pose(up)) && s.posture.foldBand(in: up) == nil, "\(at): the status bar stays")
+        s.away = false; s.size = side
+        check(!s.keyboard.shows && !s.place.takesPlace, "\(at): on its side nothing")
+    }
+    check(LaptopScreen.holds(up) == has && !LaptopScreen.holds(side), "\(name): \(LaptopScreen.holds(up))")
+    guard let place = LaptopScreen.place(up, fold: .inferred) else { check(!has, "\(name): no place"); continue }
+    // The picture's half, so what the Mac is told, is the one it has without this; the keyboard is under it by the crease's room.
+    check(place.minY == DuoPosture.portraitSplit(up, .inferred, aspect: 1.6, controls: 180).picture, "\(name): the picture keeps its half")
+    check(place == rect(0, (height / 2).rounded(), width, 40), "\(name): the crease at \(place)")
+}
+// A window as the person resizes it, every width and height an iPad's can have: the rule and nothing else, and always room for
+// the Duo's keys over a trackpad of 170 points.
+for width in stride(from: CGFloat(320), through: 1400, by: 1) {
+    for height in stride(from: CGFloat(500), through: 1376, by: 73) {
+        let size = CGSize(width: width, height: height), want = height > width && width >= 669 && height >= 951
+        let place = LaptopScreen.place(size, fold: .inferred)
+        check((place != nil) == want, "a window \(Int(width))×\(Int(height)): \(place != nil)")
+        guard let place else { continue }
+        let room = height - place.maxY - 39, key = LaptopKeyboard.keyHeight(width: width - 28, room: room)
+        check(key >= LaptopKeyboard.keyHeight && room - LaptopKeyboard.height(keys: key) >= 170, "a window \(Int(width))×\(Int(height)): keys \(key), the trackpad \(room - LaptopKeyboard.height(keys: key))")
+    }
+}
+// Where a device says what its fold does, that alone counts: the Duo open flat without Use When Open Flat has the size and not the layout.
+check(LaptopScreen.place(upright, fold: .known(nil)) == nil && LaptopScreen.place(CGSize(width: 1032, height: 1352), fold: .known(nil)) == nil, "open flat, the Duo's own switch decides")
+check(LaptopScreen.place(upright, fold: .known(across)) == across && LaptopScreen.place(CGSize(width: 669, height: 869), fold: .known(rect(0, 373.5, 669, 40)))?.minY == 373.5, "half folded, the fold")
+check(LaptopScreen.place(sideways, fold: .known(down)) == nil, "the book pose has none")
+// Settings has the row on the Duo and on every iPad, not on an iPhone, nor for the iPad app on a Mac.
+for bits in 0..<8 {
+    let duo = bits & 1 != 0, pad = bits & 2 != 0, mac = bits & 4 != 0
+    check(LaptopScreen.offered(foldable: duo, iPad: pad, onAMac: mac) == (duo || (pad && !mac)), "the row: Duo \(duo), iPad \(pad), on a Mac \(mac)")
 }
 
 // MARK: The size the Mac is told, through a turn (the photos of 2026-12-27: 653 × 420 told, for a picture of 935 × 567)
@@ -216,7 +279,7 @@ check(screen.contains("""
 check(screen.contains("@AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn")
       && screen.contains("@AppStorage(LaptopFlat.switchKey) private var laptopFlatOn = LaptopFlat.defaultOn"), "by the two switches")
 check(screen.contains("touchPadPlace(geo, posture: posed,") && screen.contains("revealPreview(progress, size: geo.size, posture: posed,")
-      && screen.contains("posed.forLayout(controlsHidden: true).info(in: geo.size)") && screen.contains("layout == .portrait && posed.info(in: geo.size).horizontalBand != nil"),
+      && screen.contains("posed.forLayout(controlsHidden: true).info(in: geo.size)") && screen.contains("layout == .portrait && LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) != nil"),
       "the touch controller, the swipe in, the room Full Screen has and Laptop Keyboard's place go by it too")
 check(screen.contains(".environment(\\.duoFold, posture.bentInfo(in: geo.size))"), "Settings by the display")
 check(screen.contains(".environment(\\.duoBentFold, posture.bentInfo(in: size))"), "and the swipe in's keyboard")
@@ -231,16 +294,28 @@ for line in halves.components(separatedBy: "\n") where line.contains("duoFoldBan
 check(halves.contains("openFlat: duoBentFold.horizontalBand == nil)") && halves.contains(".onChange(of: duoBentFold) { _, _ in if !preview { KeyboardFrameMonitor.shared.poseChanged() } }")
       && halves.contains("return duoBentFold.horizontalBand != nil\n"), "so do its readings")
 check(halves.contains("DuoPosture.portraitSplit(size, duoFold,") && halves.contains("DuoPosture.keyboardStandIn(size: size, fold: duoFold,")
-      && halves.contains("folded: !metrics.phone && duoFold.horizontalBand != nil"), "the halves, the row over the keyboard and Laptop Keyboard by the layout's")
+      && halves.contains("folded: !metrics.phone && laptopPlace != nil,"), "the halves, the row over the keyboard and Laptop Keyboard by the layout's")
+check(screen.contains("laptopPlace: hidden ? nil : LaptopScreen.place(size, fold: posture.info(in: size)))") && screen.contains("tourReads: tour != nil, laptopPlace: laptopPlace,\n"),
+      "the upright half is told where the crease is, by its own size, the swipe in's too")
+check(halves.contains("{ duoFold.horizontalBand == nil ? laptopPlace?.height ?? 0 : 0 }") && halves.contains("laptop ? keysTop ?? creaseOver + LaptopKeyboard.top : metrics.padTop\n")
+      && halves.contains(".padding(.top, top)\n"), "without a fold the keyboard leaves the crease's room itself, and only while it shows")
+check(halves.contains("LaptopKeyboard.keyHeight(width: row, room: height - top - metrics.rowGap - metrics.padBottom)")
+      && halves.contains(".frame(height: laptop ? LaptopKeyboard.height(keys: key) : nil, alignment: .top)") && halves.contains("width: width, keyHeight: keyHeight,"), "keys as large as the screen has room for")
+// Whatever is drawn in the crease is told where it is, never asks the fold: an iPad has none (Controls in the Crease, #754).
+check(!halves.contains("let band = duoFold.horizontalBand"), "what stands in the crease goes by laptopPlace")
 check(panel.contains("""
                 if laptopKeyboard {
-                    RowDivider()
-                    one(.laptopFlat)
+                    if folds {
+                        RowDivider()
+                        one(.laptopFlat)
+                    }
                     RowDivider()
                     one(.creaseStrip)
 """) && panel.contains("        Toggle(isOn: $laptopFlat) {\n            RowName(LaptopFlat.Copy.title)")
-      && panel.contains("            Footnote(text: LaptopKeyboard.Copy.footnote)\n            if laptopKeyboard {\n                Footnote(text: LaptopFlat.Copy.footnote)\n"),
-      "its row right under Laptop Keyboard, there only while that is on")
+      && panel.contains("            Footnote(text: folds ? LaptopKeyboard.Copy.footnote : LaptopKeyboard.Copy.footnoteIPad)\n            if laptopKeyboard {\n                if folds { Footnote(text: LaptopFlat.Copy.footnote) }\n"),
+      "its row right under Laptop Keyboard, there only while that is on, and only on a Duo")
+check(panel.contains("LaptopScreen.offered(foldable: folds, iPad: !DuoLayout.phoneArrangement, onAMac: Self.onAMac)") && panel.contains("        if offersLaptopKeyboard {\n            keysHeading\n            Rows {\n                one(.laptopKeyboard)")
+      && panel.contains("private var folds: Bool { duoEnvironment.hinge != .unknown }") && panel.contains("h.laptopKeyboard = offersLaptopKeyboard"), "Laptop Keyboard's own row where it is offered")
 
 print("laptop-flat: \(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

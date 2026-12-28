@@ -2,7 +2,7 @@ import StreamProtocol
 import SwiftUI
 import UIKit
 
-// Sill's own keyboard in the iPhone Duo's laptop pose (issue #403): its caps, drawn as the key row's are, and the one surface
+// Sill's own keyboard in the iPhone Duo's laptop pose and on an iPad held upright (issue #403, LaptopScreen): its caps, drawn as the key row's are, and the one surface
 // over them that hears the fingers. The rules are LaptopKeyboard.swift's (what stands where), LaptopKeys.swift's (what a finger
 // does) and TypingPalms.swift's (the hands on the trackpad under it); PortraitStreamScreen says when it shows.
 
@@ -27,10 +27,25 @@ final class LaptopTyping: ObservableObject {
         /// Swipe to Type's: its switch, and the Mac's last word on its text field (StreamClient.textField).
         var swipes: () -> Bool = { false }
         var field: () -> TextFocus = { TextFocus(editable: false) }
+        /// Word Suggestions' switch (TapSuggestions.on).
+        var suggests: () -> Bool = { false }
+        /// Whether the Mac looks before it puts a word there (TapSuggestions.macLooks), and the one checked edit it does so for.
+        var looks: () -> Bool = { false }
+        var check: (DictatedBreak) -> Void = { _ in }
         /// A line for the Mac's log (StreamClient.noteForMac).
         var note: (String) -> Void = { _ in }
     }
     var link = Link()
+    /// `link`, with everything this keyboard sends marked as its own (`caretMayMove`).
+    func marking(_ link: Link) -> Link {
+        var marked = link
+        marked.send = { [weak self] event in
+            self?.sending = true
+            link.send(event)
+            self?.sending = false
+        }
+        return marked
+    }
 
     /// A key's tick, the trackpad's own (`TrackpadSurface.clickHaptic`), lighter: many come a second.
     private lazy var haptic = UIImpactFeedbackGenerator(style: .rigid)
@@ -48,13 +63,18 @@ final class LaptopTyping: ObservableObject {
     func down(_ touch: Int, on key: LaptopKeyboard.Key, at time: Double, place: CGPoint? = nil, board: LaptopKeyboard.Board? = nil) {
         // A key that types: the hands on the trackpad are at rest. With ⌃, ⌥ or ⌘ it is a shortcut, and they are not.
         if case .key = key.code, keys.held.union(link.latch().latched).isDisjoint(with: .shortcutMakers) { hands.key(at: time) }
+        let rules = link.rules()
         let first = swipe.landed(touch, on: key, at: time, place: place, board: board, keys: keys, latched: link.latch().latched,
-                                 legends: link.rules().legends, refusal: swipeRefusal)
-        if !first.typed.isEmpty { link.send(.text(first.typed)) }
+                                 legends: rules.legends, refusal: swipeRefusal, suggests: suggests, capsLockSwitches: rules.capsLockSwitches)
+        put(first)
         if first.key { apply { $0.down(touch, on: key, at: time, $1) } } else { apply { keys, _ in keys.silent(touch, on: key, at: time) } }
     }
-    func up(_ touch: Int, at time: Double) { apply { $0.up(touch, at: time, $1) } }
+    func up(_ touch: Int, at time: Double) {
+        swipe.up(touch, at: time)
+        apply { $0.up(touch, at: time, $1) }
+    }
     func slid(_ touch: Int) {
+        swipe.up(touch, at: ProcessInfo.processInfo.systemUptime)
         swipe.slid(touch)
         apply { keys, _ in keys.slid(touch) }
     }
@@ -64,14 +84,26 @@ final class LaptopTyping: ObservableObject {
     func up(missed: () -> [String]) { if link.swipes() { swipe.up(field: link.field(), missed: missed) } }
     /// The finger that swiped lifted: its word goes to the Mac, if the cursor still stands in a text field there.
     func swiped(_ touch: Int, to place: CGPoint, at time: Double) {
-        let word = swipe.lifted(touch, at: place, time: time, refusal: swipeRefusal)
-        if !word.typed.isEmpty { link.send(.text(word.typed)) }
+        put(swipe.lifted(touch, at: place, time: time, refusal: swipeRefusal))
     }
-    /// Another of the three words is tapped.
+    /// Another of the three words is tapped, or one of Word Suggestions'.
     func choose(_ place: Int) {
-        let word = swipe.choose(place)
-        if !word.typed.isEmpty { link.send(.text(word.typed)) }
+        put(swipe.choose(place, suggests: suggests))
     }
+    /// What goes to the Mac before a key or in its place: a suggestion and what follows it to be checked there, by a Mac that can.
+    private func put(_ out: SwipeTyping.Out) {
+        if link.looks(), let edit = TapSuggestions.looked(out) { link.check(edit) } else if !out.typed.isEmpty { link.send(.text(out.typed)) }
+    }
+    /// The Mac put nothing there, as something else stands before its cursor: the words are gone, the letters as they were, and the
+    /// hand feels that it did not take.
+    func refused() { if swipe.refused() { warning.notificationOccurred(.warning) } }
+    private lazy var warning = UINotificationFeedbackGenerator()
+    private var suggests: Bool { TapSuggestions.allows(switchOn: link.suggests(), field: link.field()) }
+
+    /// Anything of this device's may have moved the Mac's cursor (StreamClient.onCaretMayMove). This keyboard's own keys say so
+    /// too, while they are being sent: what they do to the word is known here already.
+    func caretMayMove() { if !sending { swipe.moved() } }
+    private var sending = false
 
     /// A whole press at once: an assistive technology's. The Keyboard key's is `up` alone, a tap.
     func press(_ key: LaptopKeyboard.Key) {
@@ -150,6 +182,8 @@ final class LaptopTyping: ObservableObject {
 struct LaptopKeyboardView: View {
     @ObservedObject var typing: LaptopTyping
     let width: CGFloat
+    /// A key's height (LaptopKeyboard.keyHeight(width:room:)): the Duo's, or a larger screen's.
+    var keyHeight = LaptopKeyboard.keyHeight
     let latched: KeyModifiers
     let locked: KeyModifiers
     let legends: LaptopKeyboard.Legends
@@ -159,15 +193,18 @@ struct LaptopKeyboardView: View {
     /// How far over the board a finger is still for its nearest key: to the fold, or half way to the strip in the crease.
     var above = LaptopKeyboard.top
     var live = true
+    /// No cap says that a finger is on it: over a password of Sill's own (OwnField), as on a recording of the screen it could be read.
+    var hidesTouches = false
 
     var body: some View {
-        let board = LaptopKeyboard.Board(width: width), keys = typing.keys, reach = EdgeInsets(top: above, leading: 14, bottom: 5, trailing: 14)
-        let active = latched.union(keys.held), pressed = keys.pressed
+        let board = LaptopKeyboard.Board(width: width, keyHeight: keyHeight), keys = typing.keys, reach = EdgeInsets(top: above, leading: 14, bottom: 5, trailing: 14)
+        let active = latched.union(keys.held), pressed = hidesTouches ? [] : keys.pressed
         let look = LaptopKeyboard.Look(shift: active.contains(.shift), capitals: keys.capitals, fn: keys.functionShown, legends: legends)
         ZStack(alignment: .topLeading) {
             ForEach(LaptopKeyboard.keys) { key in
                 let frame = board.frames[key.id]
                 LaptopCap(key: key, face: LaptopKeyboard.face(key, look), lit: lit(key, active: active, keys: keys),
+                          scale: keyHeight / LaptopKeyboard.keyHeight,
                           locked: isLocked(key, keys: keys), pressed: pressed.contains(key.id),
                           dimmed: look.fn && !LaptopKeyboard.fnChanges(key), functionTap: functionTap)
                     .equatable()
@@ -177,7 +214,7 @@ struct LaptopKeyboardView: View {
                     .accessibilityAddTraits(.isKeyboardKey)
                     .accessibilityAction { typing.press(key) }
                     .accessibilityActions {
-                        if key.code == .keyboard { Button(LaptopKeyboard.Copy.systemKeyboard) { link.step(.systemKeyboard) } }
+                        if key.code == .keyboard { Button(DuoLayout.phoneArrangement ? LaptopKeyboard.Copy.systemKeyboard : LaptopKeyboard.Copy.systemKeyboardIPad) { link.step(.systemKeyboard) } }
                     }
                     .offset(x: frame.minX, y: frame.minY)
             }
@@ -185,20 +222,21 @@ struct LaptopKeyboardView: View {
                 // Past the board's edges to the fold, the screen's sides and half way to the trackpad: a finger there is for the
                 // nearest key (LaptopKeyboard.Board.key).
                 LaptopKeySurface(typing: typing, board: board, inset: reach)
-                    .frame(width: width + reach.leading + reach.trailing, height: LaptopKeyboard.height + reach.top + reach.bottom)
+                    .frame(width: width + reach.leading + reach.trailing, height: board.height + reach.top + reach.bottom)
                     .offset(x: -reach.leading, y: -reach.top)
                     .accessibilityHidden(true)
             }
         }
-        .frame(width: width, height: LaptopKeyboard.height, alignment: .topLeading)
+        .frame(width: width, height: board.height, alignment: .topLeading)
         .onAppear {
             guard live else { return }
-            typing.link = link
+            typing.link = typing.marking(link)
             typing.swipe.tell = link.note
             typing.prepare()
             #if DEBUG
             if let spec = UserDefaults.standard.string(forKey: "SillLaptopKeys") { typing.pose(spec) }
             if let spec = UserDefaults.standard.string(forKey: "SillSwipe") { typing.swipe.pose(spec, board: board, legends: legends) }
+            if let spec = UserDefaults.standard.string(forKey: "SillTapped") { typing.swipe.poseTapped(spec) }
             #endif
         }
         .onDisappear { if live { typing.gone() } }
@@ -240,13 +278,15 @@ private struct LaptopCap: View, Equatable {
     let key: LaptopKeyboard.Key
     let face: LaptopKeyboard.Face
     let lit: Bool
+    /// How much larger than the Duo's the keys are, and what stands on them with them.
+    let scale: CGFloat
     let locked: Bool
     let pressed: Bool
     let dimmed: Bool
     let functionTap: FunctionKey.Press
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: LaptopKeyboard.radius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: LaptopKeyboard.radius * scale, style: .continuous)
         ZStack {
             shape.fill(lit ? Palette.controlOpen : Palette.control)
             if pressed { shape.fill(Color.white.opacity(0.16)) }
@@ -259,14 +299,14 @@ private struct LaptopCap: View, Equatable {
     @ViewBuilder private var legend: some View {
         switch face {
         case .letter(let s):
-            Text(s).font(.system(size: s.first?.isLetter == true ? 19 : 17)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(s).font(.system(size: (s.first?.isLetter == true ? 19 : 17) * scale)).lineLimit(1).minimumScaleFactor(0.6)
         case .two(let upper, let lower, let shifted):
             ZStack {
-                Text(upper).font(.system(size: 11)).foregroundStyle(shifted ? Palette.text : Palette.muted).offset(y: -8)
-                Text(lower).font(.system(size: 15)).foregroundStyle(shifted ? Palette.muted : Palette.text).offset(y: 7)
+                Text(upper).font(.system(size: 11 * scale)).foregroundStyle(shifted ? Palette.text : Palette.muted).offset(y: -8 * scale)
+                Text(lower).font(.system(size: 15 * scale)).foregroundStyle(shifted ? Palette.muted : Palette.text).offset(y: 7 * scale)
             }
         case .name(let s):
-            Text(s).font(.system(size: s.count > 4 && key.units <= 1 ? 11 : 13, weight: .medium)).lineLimit(1)
+            Text(s).font(.system(size: (s.count > 4 && key.units <= 1 ? 11 : 13) * scale, weight: .medium)).lineLimit(1)
                 .overlay(alignment: .topTrailing) {
                     if locked {
                         Image(systemName: "lock.fill").font(.system(size: 8, weight: .bold)).offset(x: 9, y: -6)
@@ -274,7 +314,7 @@ private struct LaptopCap: View, Equatable {
                 }
         case .symbol(let s):
             Image(systemName: s)
-                .font(.system(size: s.hasPrefix("chevron") ? 15 : s == "keyboard" ? 20 : 18, weight: s.hasPrefix("chevron") ? .semibold : .regular))
+                .font(.system(size: (s.hasPrefix("chevron") ? 15 : s == "keyboard" ? 20 : 18) * scale, weight: s.hasPrefix("chevron") ? .semibold : .regular))
         case .function(let function):
             FunctionCapFace(key: function, tap: functionTap, lit: lit)
         case .blank:
@@ -407,12 +447,17 @@ struct LaptopKeyboardPlace: ViewModifier {
     /// A line for the Mac's log (StreamClient.noteForMac).
     let note: (String) -> Void
     @AppStorage(LaptopKeyboard.switchKey) private var switchOn = LaptopKeyboard.defaultOn
-    @AppStorage(SwipeToType.switchKey) private var swipeOn = SwipeToType.defaultOn
+    @AppStorage(SwipeToType.switchKey) private var swipeSwitch = SwipeToType.defaultOn
+    /// Watched, so that its change is seen; what it says is TapSuggestions.on's.
+    @AppStorage(TapSuggestions.switchKey) private var tapsSwitch: Bool?
     @ObservedObject private var hardware = HardwareKeyboardMonitor.shared
 
     func body(content: Content) -> some View {
         let now = LaptopKeyboard.Situation(switchOn: switchOn, folded: folded, controlsHidden: controlsHidden,
                                            hardwareKeyboard: hardware.attached, controller: controller)
+        // Either of the two wants the Mac's word of its text fields, and the words.
+        let _ = tapsSwitch
+        let swipeOn = swipeSwitch || TapSuggestions.on(stored: UserDefaults.standard.object(forKey: TapSuggestions.switchKey), swipe: swipeSwitch)
         content
             .onAppear { SwipeWordBook.shared.tell = note }
             .onChange(of: now.takesPlace, initial: true) { _, takes in overlay.textFields.ownKeyboard = takes }
