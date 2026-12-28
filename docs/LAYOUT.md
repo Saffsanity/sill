@@ -712,9 +712,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Refit`; the roles changing hands with the headless display; a real screen the main display beside it: while a device shows it
   it is never removed for that, the main place is given back, `handBack`, `handsBackAtMake`, `staysInstead`, #576, #535;
   its grace Settings' wait, HostConfig.virtualDesktopWait (5 or 30 s; Sill.app's 30, the CLI's 5), set again when it changes;
-  Color changed while a device shows it, 2026-12-25: another display in its place, `swap`, `swapEnd`, made beside it by
+  Color changed, 2026-12-25: in place, `inPlace` (`VirtualDesktopColor`); where that cannot be, while a device shows it, another display in its place, `swap`, `swapEnd`, made beside it by
   `SillDisplays.makeInPlace`, the main display never shown;
   pure; its make's line, a test host's grace and the TEST ONLY hook SILL_TEST_VIRTUAL_DESKTOP),
+  `VirtualDesktopColor` (2026-12-25: SDR or HDR changed on the live display, step by step: the plain change, another size and back only when Sill's
+  own process was not told of it, as the apps that are open are not, and when to give up for another display; which sizes land at once; the lines; TEST ONLY
+  `TestTold`, what macOS tells those apps; the coordinator drives it, `driveColor`; pure, `Tests/checks/virtual-desktop`),
   `MainDisplay` (#576, #535, 2026-12-21: why macOS makes Sill's display the main one, from WindowServer's log; `plan`,
   the Mac's screens back where they were before the make and Sill's display beside them, kept by macOS only when that is
   what the person had; the lines; TEST ONLY `TestMac`, macOS's side for SILL_TEST_VD_STEPS' `main`, `main-kept`, `main-follow`; the
@@ -1634,7 +1637,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   with two devices, one that drops and comes back or falls silent, a rate and a size that wait for a device to show it, an
   app whose window comes once the device looks elsewhere, and the switch back to the rule before, which the other gates here
   run with; it imports live.py's host and client.
-  `Scripts/desktop-check/hdr.py OUT` (TEST ONLY; HDR, 2026-12-23) runs it on five test hosts
+  `Scripts/desktop-check/hdr.py OUT` (TEST ONLY; HDR, 2026-12-23) runs it on eight test hosts
   with `SILL_TEST_HDR`, their test pattern in 10 bits: the choice changed, an HDR screen beside an ordinary one, a device without HDR joining and leaving, one
   alone, a Mac that can't. `Scripts/hdr-screen.swift` is for a person at a Mac with an HDR screen: what macOS says of it and
   where a capture of it puts white.

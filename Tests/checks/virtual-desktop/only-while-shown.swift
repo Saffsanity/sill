@@ -22,6 +22,7 @@ struct LifeBefore: Equatable {
         var realScreens = 1
         var shares = false
         var remakes = false
+        var inPlace = false
     }
     enum Role: Equatable { case headless, virtualDesktop }
     enum Why: Equatable {
@@ -36,6 +37,7 @@ struct LifeBefore: Equatable {
         case make
         case remove(Why)
         case swap(Why)
+        case inPlace(Why)
     }
     enum Decision: Equatable {
         case idle
@@ -45,6 +47,7 @@ struct LifeBefore: Equatable {
         case handBack
         case remove(Why)
         case swap(Why)
+        case inPlace(Why)
         case spaced(Change, until: Double)
     }
     private(set) var role: Role?
@@ -100,6 +103,7 @@ struct LifeBefore: Equatable {
         }
         if s.locked { return .keep(until: nil) }
         if !s.switchOn { return spaced(.remove(.switchedOff), now: now) }
+        if s.remakes, s.inPlace, s.available { return spaced(.inPlace(.hdr), now: now) }
         if s.remakes { return spaced(s.shown && s.available && !s.guardHolds ? .swap(.hdr) : .remove(.hdr), now: now) }
         if s.shares { return spaced(.remove(.shares), now: now) }
         if s.shown { return .keep(until: nil) }
@@ -140,6 +144,7 @@ struct LifeBefore: Equatable {
     }
     /// Another took its place (2026-12-25): the old one's going, a change of its own.
     mutating func swapped(at now: Double) { record(now) }
+    mutating func changedInPlace(at now: Double) { record(now) }
 
     private func spaced(_ c: Change, now: Double) -> Decision {
         let next = nextAllowed
@@ -148,6 +153,7 @@ struct LifeBefore: Equatable {
         case .make: return .make
         case .remove(let why): return .remove(why)
         case .swap(let why): return .swap(why)
+        case .inPlace(let why): return .inPlace(why)
         }
     }
     private mutating func record(_ t: Double) {
