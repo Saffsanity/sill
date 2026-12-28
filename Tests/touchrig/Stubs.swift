@@ -54,7 +54,19 @@ enum StreamClient {
 /// rig has no Mac to say where a tap landed, so nothing comes up or goes by itself.
 final class TextFieldKeyboardLink {
     let rule = TextFieldKeyboard()
+    let ownKeyboard = false
     init(_ proxy: InputOverlayProxy) {}
     func keyboard(up: Bool, by cause: TextFieldKeyboard.Cause) {}
+}
+#endif
+
+#if SUGGESTIONS
+/// The app's SystemSuggestionsLink (Autocorrect and Suggestions), as InputOverlay.swift asks it: off, as on a fresh install.
+final class SystemSuggestionsLink {
+    let wanted = SystemSuggestions.Traits.bare
+    let empty = false
+    init(_ proxy: InputOverlayProxy) {}
+    func typed() {}
+    func follow() {}
 }
 #endif

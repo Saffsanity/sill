@@ -197,6 +197,8 @@ struct Mac {
             judge("after text")
         case .inputSource: break                                     // not a key (Tests/checks/hardware-keys)
         case .specialKey: break                                      // macOS's own keys (Tests/checks/special-keys)
+        // By its character: the keys an older Mac is sent for it (which key a layout has it on: Tests/checks/combination-keys).
+        case .combination(let named, let held): for e in KeyChord.usPress(named, with: KeyModifiers(rawValue: held)) { input(e, from: c) }
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate:
             log.append(.pointer(table))
             let stray = table & (modifierBits | fn) & ~accounted
@@ -801,6 +803,8 @@ struct Glue {
         case .text: log.append("text")
         case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append("scroll")
         case .specialKey: log.append("special key")
+        // By its character: the keys an older Mac is sent for it (which key a layout has it on: Tests/checks/combination-keys).
+        case .combination(let named, let held): for e in KeyChord.usPress(named, with: KeyModifiers(rawValue: held)) { input(e, placed: placed, from: c) }
         }
     }
     mutating func send(_ events: [InputEvent], placed: Bool, from c: Conn) { for e in events { input(e, placed: placed, from: c) } }
@@ -944,6 +948,8 @@ struct Board {
             posted.append(Posted(what: "text", device: d, up: false, thing: "text"))
         case .scroll, .scrollGesture, .magnify, .rotate, .inputSource: posted.append(Posted(what: "scroll", device: d, up: false, thing: "scroll"))
         case .specialKey: posted.append(Posted(what: "special key", device: d, up: false, thing: "special key"))
+        // By its character: the keys an older Mac is sent for it (which key a layout has it on: Tests/checks/combination-keys).
+        case .combination(let named, let held): for e in KeyChord.usPress(named, with: KeyModifiers(rawValue: held)) { apply(e, from: d, placed: placed) }
         }
     }
     /// A gesture's shortcut (InputInjector.chord): none of a device's keys, down and up at once.
@@ -1739,6 +1745,8 @@ struct OldMac {
         case .text: log.append(.text); table = 0
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate, .inputSource: log.append(.pointer(table))
         case .specialKey: break         // no Mac from before the fix hears of one
+        // By its character: the keys an older Mac is sent for it (which key a layout has it on: Tests/checks/combination-keys).
+        case .combination(let named, let held): for e in KeyChord.usPress(named, with: KeyModifiers(rawValue: held)) { input(e) }
         }
     }
     mutating func send(_ events: [InputEvent]) { for e in events { input(e) } }
@@ -1758,8 +1766,9 @@ check(KeyChord.spotlight == [key(uLCmd, true, command), key(uSpace, true, comman
 do {
     let uV: UInt16 = 0x19, kV: UInt16 = 9
     check(ClipboardPolicy.pasteKey == uV && KeyStrokes.virtualKeys[uV] == kV, "⌘V's key is V, the Mac's virtual key 9")
-    check(KeyChord.paste == [key(uLCmd, true, command), key(uV, true, command), key(uV, false, command), key(uLCmd, false, 0)],
-          "Paste right away sends \(KeyChord.paste)")
+    check(KeyChord.paste == [.combination(character: "v", modifiers: command)], "Paste right away sends \(KeyChord.paste)")
+    check(KeyChord.usPress("v", with: .command) == [key(uLCmd, true, command), key(uV, true, command), key(uV, false, command), key(uLCmd, false, 0)],
+          "…and to a Mac from before combinations by their character \(KeyChord.usPress("v", with: .command))")
     var mac = Mac(); let a = Conn()
     mac.send(KeyChord.paste + tap, from: a)
     check(Array(mac.log.prefix(4)) == [.key(kCmd, true, command), .key(kV, true, command), .key(kV, false, command), .key(kCmd, false, 0)]
@@ -1782,6 +1791,17 @@ check(KeyChord.modifiersDown([.command, .shift]) == [key(uLShift, true, shift), 
       && KeyChord.modifiersUp([.command, .shift]) == [key(uLCmd, false, shift), key(uLShift, false, 0)],
       "the trackpad's ⌘⇧ around a click, as before")
 check(KeyChord.modifiersDown([]).isEmpty && KeyChord.modifiersUp([]).isEmpty, "nothing latched: no modifier keys")
+// The latched ones pressed around a click while fingers hold others down on Sill's own keyboard (LaptopKeys, #403): each says
+// those too, all the while, and one a finger holds stays said when its latched twin comes up.
+check(KeyChord.modifiersDown([.shift, .command], over: .option) == [
+        .key(hidUsage: 0xE1, down: true, modifiers: KeyModifiers([.option, .shift]).rawValue),
+        .key(hidUsage: 0xE3, down: true, modifiers: KeyModifiers([.option, .shift, .command]).rawValue)], "⇧⌘ pressed over a held ⌥")
+check(KeyChord.modifiersUp([.shift, .command], over: .option) == [
+        .key(hidUsage: 0xE3, down: false, modifiers: KeyModifiers([.option, .shift]).rawValue),
+        .key(hidUsage: 0xE1, down: false, modifiers: KeyModifiers.option.rawValue)], "and let go over it")
+check(KeyChord.modifiersUp(.command, over: .command) == [.key(hidUsage: 0xE3, down: false, modifiers: KeyModifiers.command.rawValue)],
+      "⌘ let go while a finger holds the other ⌘")
+check(KeyChord.modifiersDown(.shift) == KeyChord.modifiersDown(.shift, over: []) && KeyChord.modifiersUp(.shift) == KeyChord.modifiersUp(.shift, over: []), "nothing held, as ever")
 check([(uLCtrl, KeyModifiers.control), (uLShift, .shift), (uLOpt, .option), (uLCmd, .command),
        (uRCtrl, .control), (uRShift, .shift), (uROpt, .option), (uRCmd, .command)].allSatisfy { KeyModifiers.flag(forKey: $0.0) == $0.1 }
       && KeyModifiers.flag(forKey: uSpace) == nil && KeyModifiers.flag(forKey: 0x39) == nil,

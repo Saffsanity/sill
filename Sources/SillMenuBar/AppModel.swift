@@ -50,6 +50,9 @@ final class AppModel {
         var reason: String
     }
 
+    /// The same for Pair over the USB cable without asking.
+    private(set) var cablePairingProblem: RequirePairingProblem?
+
     /// What this process is, read once at launch: its signing identifier as the kernel holds it, how
     /// it is signed, its bundle's identifier and folder (AppIdentity).
     nonisolated static let launchIdentity = AppIdentity.Facts.current()
@@ -79,6 +82,9 @@ final class AppModel {
     @ObservationIgnored var closePairingWindow: (() -> Bool)?
     /// The notice for a device that paired by itself over the USB cable (its paired name and key).
     @ObservationIgnored var showCableNotice: ((CableNotice) -> Void)?
+    /// The question about a device on the USB cable (CableAsk) on screen, or away (nil); and forward, from the menu.
+    @ObservationIgnored var showCableQuestion: ((RemoteStatus.CableQuestion?) -> Void)?
+    @ObservationIgnored var bringCableQuestionForward: (() -> Void)?
     /// TEST ONLY (-SillSettingsAfter): the Settings window's controller, once it has been made.
     @ObservationIgnored var settingsWindowForTests: (() -> SettingsWindowController?)?
 
@@ -184,6 +190,7 @@ final class AppModel {
                 // unavailable, not the app (docs/home-pairing-plan.md §6.1).
                 let remote = makeRemoteAccess()
                 settings.config.requirePairing = launchRequirePairing(remote)
+                settings.config.cablePairsByItself = launchCablePairing(remote)
                 // The window lists carry this Sill's version, when it has one (the bare binary's
                 // "dev" does not parse): later devices can tell which Mac to update.
                 // Sill.app keeps the guard for #380 (DisplayMakeGuard: Application Support and its defaults); the bare
@@ -349,6 +356,8 @@ final class AppModel {
         remote.onPairingOffer = { [weak self] offer in self?.pairingOffered(offer) }
         // A device paired by itself over the USB cable: the notice, once per pairing.
         remote.onCablePaired = { [weak self] name, fingerprint in self?.showCableNotice?(CableNotice(name: name, fingerprint: fingerprint)) }
+        // Asked on this Mac before a device on the cable is paired (Pair over the USB cable without asking off).
+        remote.onCableQuestion = { [weak self] question in self?.showCableQuestion?(question) }
         return remote
     }
 
@@ -431,6 +440,41 @@ final class AppModel {
             requirePairingProblem = nil
         }
         settings.config.requirePairing = on
+    }
+
+    /// Pair over the USB cable without asking at launch, as Require pairing: from the identity store, off when it was never
+    /// saved; the bare binary also takes `-pairOverCable YES|NO`, which Sill.app ignores with a line.
+    private func launchCablePairing(_ remote: RemoteAccess) -> Bool {
+        let stored = remote.storedCablePairing()
+        let defaults = UserDefaults.standard
+        guard defaults.object(forKey: "pairOverCable") != nil else { return stored }
+        if Self.bundled {
+            print("pairOverCable ignored: Sill.app keeps Pair over the USB cable without asking with its paired devices, never in its defaults or arguments; change it in Settings › Devices.")
+            return stored
+        }
+        let wanted = defaults.bool(forKey: "pairOverCable")
+        // On only once saved; off in any case.
+        if remote.saveCablePairing(wanted) != nil, wanted { return stored }
+        return wanted
+    }
+
+    /// Settings › Devices' Pair over the USB cable without asking (and -SillSetAfter): saved with the trust list first. On
+    /// takes effect only once saved; off always does, for this run at least.
+    func setCablePairing(_ byItself: Bool) {
+        guard byItself != settings.config.cablePairsByItself else { cablePairingProblem = nil; return }
+        guard let remote else { return }
+        if let problem = remote.saveCablePairing(byItself) {
+            cablePairingProblem = RequirePairingProblem(wanted: byItself, reason: problem)
+            guard !byItself else { return }
+        } else {
+            cablePairingProblem = nil
+        }
+        settings.config.cablePairsByItself = byItself
+    }
+
+    /// Allow or Don't Allow in the question's window. Nil when done; otherwise why the device was not saved.
+    func answerCableQuestion(_ id: Int, allow: Bool) -> String? {
+        remote?.answerCableQuestion(id, allow: allow)
     }
 
     /// The host's remote access, once the coordinator is up.

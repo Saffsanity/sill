@@ -59,6 +59,10 @@ private struct DuoFoldBandKey: EnvironmentKey {
     static let defaultValue: CGRect? = nil
 }
 
+private struct DuoBentFoldKey: EnvironmentKey {
+    static let defaultValue: FoldInfo = .inferred
+}
+
 extension EnvironmentValues {
     /// The hinge, from the app's root (`readsDuoPosture`) or the harness.
     var duoEnvironment: DuoEnvironment {
@@ -78,6 +82,13 @@ extension EnvironmentValues {
     var duoFoldBand: CGRect? {
         get { self[DuoFoldBandKey.self] }
         set { self[DuoFoldBandKey.self] = newValue }
+    }
+
+    /// `duoFold`, but for the Duo open flat and laid out as half folded like a laptop (LaptopFlat): there no fold is in the
+    /// way (DuoPosture.bentInfo). What iOS says of its own keyboard goes by the display itself, so its rule reads this one.
+    var duoBentFold: FoldInfo {
+        get { self[DuoBentFoldKey.self] }
+        set { self[DuoBentFoldKey.self] = newValue }
     }
 }
 
@@ -100,7 +111,7 @@ extension View {
     /// The stream screen's fold for everything under it, and, in DEBUG, one console line each time
     /// the posture changes ("duo: stream screen: book, the fold x 455.5–495.5 in the way, 951×669").
     func duoFold(_ posture: DuoPosture, size: CGSize, screen: String) -> some View {
-        modifier(DuoFoldSetter(fold: posture.info(in: size), band: posture.foldBand(in: size), line: posture.describe(size),
+        modifier(DuoFoldSetter(fold: posture.info(in: size), bent: posture.bentInfo(in: size), band: posture.foldBand(in: size), line: posture.describe(size),
                                screen: screen, known: posture.hinge != .unknown))
     }
 
@@ -282,6 +293,7 @@ extension DuoPosture {
 
 private struct DuoFoldSetter: ViewModifier {
     let fold: FoldInfo
+    let bent: FoldInfo
     let band: CGRect?
     let line: String
     let screen: String
@@ -290,6 +302,7 @@ private struct DuoFoldSetter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.duoFold, fold)
+            .environment(\.duoBentFold, bent)
             .environment(\.duoFoldBand, band)
             .modifier(DuoLogger(line: line, screen: screen, known: known))
     }
@@ -334,9 +347,12 @@ extension BarMetrics {
     }
 
     /// This bar in a row `width` wide less its padding, with `buttons` buttons (DuoPosture.barRoom): itself where it holds them
-    /// and a whole thumbnail, else its buttons and gaps as they fit, and whether it has thumbnails at all.
-    func holding(buttons: Int, width: CGFloat) -> (bar: BarMetrics, thumbnails: Bool) {
-        let room = DuoPosture.barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+    /// and a whole thumbnail, else its buttons and gaps as they fit, and whether it has thumbnails at all. `aaLeft`: Aa is not in
+    /// the bar and nothing has its place, so the others stay as they stand beside it (`barRoom(withoutAa:)`).
+    func holding(buttons: Int, width: CGFloat, aaLeft: Bool = false) -> (bar: BarMetrics, thumbnails: Bool) {
+        let room = aaLeft
+            ? DuoPosture.barRoom(withoutAa: buttons, width: width, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
+            : DuoPosture.barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)
         guard room.buttonWidth != buttonWidth || room.gap != gap else { return (self, room.strip != nil) }
         let bar = BarMetrics(height: height, padding: padding, gap: room.gap,
                              buttonWidth: room.buttonWidth, buttonHeight: buttonHeight, buttonSpacing: buttonSpacing,

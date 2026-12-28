@@ -2,15 +2,14 @@ import QuartzCore
 import UIKit
 import os
 
-/// The screen's clock beside the picture (docs/frame-pace-plan.md): while the picture or the person's hand moves
-/// (FramePace.Motion) it asks the screen for the slowest rate that shows the stream evenly (FramePace.ask: 60 for a stream of 60,
-/// 120 for one of 120), never less than 60 while the hand moves (FramePace.Hand), and it keeps the running second's count of
-/// what became of the frames (FramePace.Counts), ticking at each of the screen's refreshes to know which frames a newer
-/// one overtook. One per HEVCDisplayView.
+/// The screen's clock beside the picture (docs/frame-pace-plan.md): it asks the screen for the rate of the pictures that arrive
+/// (FramePace.Follow: 80 for a stream of 80, 30 while a film of 30 plays in it, nothing at rest), for its full rate while the person's
+/// hand is at it, and it keeps the running second's count of what became of the frames (FramePace.Counts), ticking at each of the
+/// screen's refreshes to know which frames a newer one overtook. One per HEVCDisplayView.
 ///
-/// Two things follow from the ask on an iPhone, which iOS holds to 60 Hz for whatever does not ask, for a stream of more than
-/// 60: the picture is shown at up to 120, each frame at the next of twice as many refreshes; and UIKit hands touches over once
-/// a refresh, so a scroll or a drag reaches the Mac 120 times a second instead of 60, and each of its steps sooner.
+/// Two things follow from the ask on an iPhone, which iOS holds to 60 Hz for whatever does not ask: a picture of more than 60 is
+/// shown at its own rate; and UIKit hands touches over once a refresh, so a scroll or a drag reaches the Mac 120 times a second
+/// instead of 60, and each of its steps sooner.
 ///
 /// It never holds a frame: each goes to its layer the moment it comes, and the clock only hears of it. With Even Motion on
 /// (EvenMotion, a switch in Settings, on unless turned off) it also says for which refresh the layer keeps it (`turn`,
@@ -24,7 +23,7 @@ final class FrameClock {
     private let lock = NSLock()
     // Under `lock`:
     private var counts = FramePace.Counts()
-    private var motion = FramePace.Motion()
+    private var follows = FramePace.Follow()
     /// There is a display link for this screen and stream (`follow`), and whether it ticks now.
     private var hasLink = false
     private var ticking = false
@@ -46,10 +45,13 @@ final class FrameClock {
     private var underway: [(arrived: Double, stamp: Double, held: Bool)] = []
     // Main thread:
     private var link: CADisplayLink?
-    /// What the screen is asked for at rest, and while the hand moves; which of the two now.
+    /// What the stream asks of this screen (FramePace.ask), and what the link asks for now (FramePace.Follow.ask).
     private var ask: FramePace.Ask?
-    private var handAsk: FramePace.Ask?
-    private var hand = FramePace.Hand()
+    private var asked: FramePace.Ask?
+    /// How many steps a second a scroll coasts in over this stream.
+    private var coast = FramePace.unasked
+    /// Stats for Nerds shows: the link goes on at rest too, to count the refreshes.
+    private var counting = false
     private weak var screen: UIScreen?
 
     private var warmth: NSObjectProtocol?
@@ -71,8 +73,8 @@ final class FrameClock {
     /// Each window's clock (HEVCDisplayView.followScreen), for the views over its picture.
     private static let clocks = NSMapTable<UIWindow, FrameClock>.weakToWeakObjects()
 
-    /// How many steps a second a scroll coasts in over the picture in `window` (FramePace.steps). Main thread.
-    static func steps(in window: UIWindow?) -> Int { FramePace.steps(window.flatMap { clocks.object(forKey: $0) }?.handAsk) }
+    /// How many steps a second a scroll coasts in over the picture in `window` (FramePace.coast). Main thread.
+    static func steps(in window: UIWindow?) -> Int { window.flatMap { clocks.object(forKey: $0) }?.coast ?? FramePace.unasked }
 
     /// This is the clock of the picture in `window`. Main thread.
     func register(in window: UIWindow?) { if let window { Self.clocks.setObject(self, forKey: window) } }
@@ -102,9 +104,8 @@ final class FrameClock {
     var paces: Bool { ask != nil }
 
     #if DEBUG
-    /// The frame test's: this rate asked for in place of the rule's (`askN`); and the screen's fastest while the hand moves (`full`).
+    /// The frame test's: this rate asked for in place of the rule's (`askN`).
     var askRate: Int?
-    var handFull = false
     #endif
 
     // MARK: From main
@@ -116,15 +117,16 @@ final class FrameClock {
     func follow(_ scene: UIWindowScene?, stream: Int?, counting: Bool, asks: Bool = FrameClock.asks) {
         let on = scene?.screen
         let fastest = on.map { StreamClient.screenMaximumFPS($0) } ?? 0
-        var ask = asks ? FramePace.ask(stream: stream, screen: fastest) : nil
-        var handAsk = asks ? FramePace.ask(stream: stream, screen: fastest, hand: true) : nil
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        var ask = asks ? FramePace.ask(stream: stream, screen: fastest, phone: phone) : nil
+        var itself = true
         #if DEBUG
         if let rate = askRate, ask != nil {
-            ask = rate < fastest ? .init(minimum: rate, maximum: rate, preferred: rate) : FramePace.ask(stream: fastest, screen: fastest)
-            handAsk = ask
+            ask = rate < fastest ? .only(rate) : FramePace.full(screen: fastest)
+            itself = false
         }
-        if handFull, ask != nil { handAsk = FramePace.ask(stream: fastest, screen: fastest) }
         #endif
+        coast = FramePace.coast(stream: asks ? stream : nil, screen: fastest, phone: phone)
         // Counting alone never raises a screen's rate: only where the screen has no faster one to raise it to.
         let wanted = on != nil && (ask != nil || (counting && fastest <= FramePace.unasked))
         let now = CACurrentMediaTime()
@@ -132,11 +134,11 @@ final class FrameClock {
         let stopped = ticking && now - tickedAt > 1 && scene?.activationState != .background
         period = stream.flatMap { $0 > 0 ? 1 / Double($0) : nil }
         lock.unlock()
-        guard wanted != (link != nil) || (wanted && (on !== screen || ask != self.ask || handAsk != self.handAsk || stopped)) else { return }
+        guard wanted != (link != nil) || (wanted && (on !== screen || ask != self.ask || counting != self.counting || stopped)) else { return }
         link?.invalidate()
         link = nil
         self.ask = ask
-        self.handAsk = handAsk
+        self.counting = counting
         screen = on
         if wanted, let scene, let on {
             let ticker = Ticker(self)
@@ -145,49 +147,50 @@ final class FrameClock {
             } else {
                 link = on.displayLink(withTarget: ticker, selector: #selector(Ticker.tick(_:)))
             }
-            applyAsk()
         }
         lock.lock()
         hasLink = link != nil
         asking = self.ask != nil
-        ticking = hasLink && motion.moves(at: now)
+        follows.runs(top: ask, screen: fastest, phone: phone, follows: itself)
         tickedAt = now
         grid = nil              // another screen's, or none: known again at its first tick
-        let tick = ticking
         lock.unlock()
-        link?.isPaused = !tick
+        asked = nil
+        link?.isPaused = true
         link?.add(to: .main, forMode: .common)
-        say()
+        apply()
         #if DEBUG
-        let asked = ask.map { "asks for \($0.preferred) Hz (\($0.minimum) to \($0.maximum)) while anything moves"
-            + (handAsk.flatMap { $0 == ask ? nil : ", \($0.preferred) while the hand does" } ?? "") } ?? "counts only"
+        let asked = ask.map { "asks for \($0.preferred) Hz (\($0.minimum) to \($0.maximum)) for this stream, less for fewer frames, the most while the hand moves" } ?? "counts only"
         let of = stream.map { "\($0) fps" } ?? "unknown"
         print("screen clock: \(link == nil ? "off" : asked) (the stream \(of), the screen \(fastest) Hz at most)\(stopped ? "; made again, it had stopped" : "")")
         #endif
     }
 
-    /// The running link asks for the hand's rate or the one at rest. Main thread.
-    private func applyAsk() {
-        guard let ask = hand.on ? handAsk : ask else { return }
-        link?.preferredFrameRateRange = CAFrameRateRange(minimum: Float(ask.minimum), maximum: Float(ask.maximum), preferred: Float(ask.preferred))
+    /// The link asks for what the pictures and the hand want now, and stands still where that is nothing. Main thread.
+    private func apply() {
+        guard let link else { ScreenPace.runs(self, at: nil); return }
+        let now = CACurrentMediaTime()
+        lock.lock()
+        let ask = follows.ask(at: now, watched: counting), runs = follows.moves || ask != nil
+        if runs, !ticking { tickedAt = now }
+        ticking = runs
+        lock.unlock()
+        if let ask, ask != asked { link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(ask.minimum), maximum: Float(ask.maximum), preferred: Float(ask.preferred)) }
+        asked = ask
+        if link.isPaused == runs { link.isPaused = !runs }
+        // A film's 24 or 30 is no rate for what of Sill's goes along with the screen (ScreenPace).
+        ScreenPace.runs(self, at: ask.flatMap { $0.minimum >= FramePace.unasked ? $0 : nil })
     }
 
-    /// The person touched, moved, scrolled or typed: from here on the touches come at the hand's rate, before the
-    /// first frame they cause is back. Main thread.
+    /// The person touched, moved, scrolled or typed: from here on the screen's full rate, and the touches come at it, before
+    /// the first frame they cause is back. Main thread.
     func used() {
         guard link != nil else { return }
-        let now = CACurrentMediaTime()
-        if hand.used(at: now), handAsk != ask { applyAsk() }
         lock.lock()
-        motion.input(at: now)
-        let starts = !ticking
-        if starts { ticking = true; tickedAt = now }
+        let changed = follows.used(at: CACurrentMediaTime())
         lock.unlock()
-        if starts { link?.isPaused = false; say() }
+        if changed { apply() }
     }
-
-    /// Whether the screen runs at its full rate for the picture now (ScreenPace). Main thread.
-    private func say() { ScreenPace.runs(self, at: link?.isPaused == false ? ask : nil) }
 
     // MARK: The frames, from any queue
 
@@ -195,12 +198,11 @@ final class FrameClock {
     /// `stamp`: when the Mac made it; `turn`: what `turn` said of it.
     func came(at t: Double, own: Bool, stamp: Double = .nan, turn: FramePace.Cushion.Turn? = nil) {
         lock.lock()
-        motion.frame(at: t)
-        let starts = hasLink && !ticking && motion.moves(at: t)
-        if starts { ticking = true; tickedAt = t }
+        let rises = follows.frame(at: t) && hasLink
+        if rises, !ticking { ticking = true; tickedAt = t }
         // Counted against the refresh it can be decoded for.
         let ready = t + (pace.decode ?? FramePace.ready)
-        counts.came(at: ready, own: own, clocked: ticking && turn == nil)
+        counts.came(at: ready, own: own, clocked: ticking && follows.moves && turn == nil)
         if let grid = running(at: t) {
             if own, Self.saysShown {
                 underway.append((t, stamp, turn?.held ?? false))      // placed when the screen says when it was shown
@@ -211,7 +213,7 @@ final class FrameClock {
             }
         }
         lock.unlock()
-        if starts { DispatchQueue.main.async { [weak self] in self?.link?.isPaused = false; self?.say() } }
+        if rises { DispatchQueue.main.async { [weak self] in self?.apply() } }
     }
 
     /// With Even Motion on, the refresh the frame that arrived at `t` is for and when to show it; nil, at once: the switch off,
@@ -261,9 +263,10 @@ final class FrameClock {
         #endif
     }
 
-    /// The refreshes, while they are known: a tick in the last quarter of a second. Under `lock`.
+    /// The refreshes, while they are known: a tick in the last quarter of a second. None at rest, where the link only watches: no
+    /// frame waits for a refresh of its. Under `lock`.
     private func running(at t: Double) -> FramePace.Grid? {
-        guard ticking, let grid, t - grid.tick < 0.25 else { return nil }
+        guard ticking, follows.moves, let grid, t - grid.tick < 0.25 else { return nil }
         return grid
     }
 
@@ -316,17 +319,16 @@ final class FrameClock {
     /// A refresh began. Main thread.
     private func ticked(_ link: CADisplayLink) {
         let now = CACurrentMediaTime()
-        let asked = ask == nil ? nil : (hand.on ? handAsk : ask)?.preferred      // what this refresh was asked at
-        if hand.refreshed(at: now), handAsk != ask { applyAsk() }
+        // What this refresh was asked at, by this clock or by what of Sill's moves (FullRate), whichever is more.
+        let asked = self.asked.map { max($0.preferred, ScreenPace.most(but: self) ?? 0) }
         lock.lock()
         tickedAt = now
         if link.targetTimestamp > link.timestamp { grid = .init(tick: link.timestamp, interval: link.targetTimestamp - link.timestamp) }
-        counts.refreshed(at: link.timestamp, next: link.targetTimestamp, asked: asked)
-        let moves = motion.moves(at: now)
-        if !moves { ticking = false }
+        counts.refreshed(at: link.timestamp, next: link.targetTimestamp, asked: asked, raised: (asked ?? 0) > (ask?.preferred ?? .max))
+        let changed = follows.refreshed(at: now), rests = !follows.moves
         lock.unlock()
-        // A frame that comes from here on finds the clock stopped and starts it again (`came`), after this returns.
-        if !moves { link.isPaused = true; say() }
+        // A frame that comes from here on finds the clock at rest and starts it again (`came`), after this returns.
+        if changed || rests { apply() }
     }
 
     /// The link's target, which it holds: the clock itself goes with its view.

@@ -52,10 +52,7 @@ enum HIDKey {
 
 enum RowTyping {
     /// The characters a US keyboard types with Shift held, by the key's own character.
-    static let shifted: [Character: Character] = [
-        "~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0",
-        "_": "-", "+": "=", "{": "[", "}": "]", "|": "\\", ":": ";", "\"": "'", "<": ",", ">": ".", "?": "/",
-    ]
+    static let shifted = KeyCombination.usShifted
 
     /// The key, and the modifiers it carries, that one character typed on the device goes to the Mac as while `row`
     /// is latched on the key row; nil: it goes as text. With ⌘, ⌃ or ⌥ every character a US keyboard has is its key,
@@ -73,6 +70,13 @@ enum RowTyping {
         guard row.contains(.shift), !character.isLetter, !character.isNewline, character != "\t", character != "\u{8}",
               let usage = HIDKey.usage(for: character) else { return nil }
         return (usage, row)
+    }
+
+    /// The events of `chord`, as they go to the Mac: with ⌘, ⌃ or ⌥ by the character itself, so the Mac presses the key its
+    /// own layout has it on (KeyChord.combination).
+    static func events(for text: String, row: KeyModifiers) -> [InputEvent]? {
+        guard let chord = chord(for: text, row: row), let character = text.first else { return nil }
+        return KeyChord.combination(typed: character, with: row) ?? KeyChord.press(chord.usage, with: chord.modifiers)
     }
 
     /// What the row's shift makes of text that goes as text.
