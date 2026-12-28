@@ -176,6 +176,8 @@ struct PortraitStreamScreen: View {
     /// sit on and nothing of the picture's place (RevealCut.halves, RevealCut.phone), its trackpad only the well,
     /// no viewport and no console lines.
     var preview = false
+    /// The tour points at the window bar and the key row, so Sill's own keyboard never stands in their place meanwhile.
+    var tour = false
     /// How the controls go and come as the interface hides and shows (StreamScreen's `chromeTransition`).
     var chromeTransition: AnyTransition = .identity
     /// The hidden picture's Show Controls (HiddenPictureElement).
@@ -192,12 +194,24 @@ struct PortraitStreamScreen: View {
     @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
     /// Hide Thumbnails While Typing (PhoneKeyboardLift.switchKey): off unless turned on, never sent.
     @AppStorage(PhoneKeyboardLift.switchKey) private var hideThumbnailsWhileTyping = PhoneKeyboardLift.defaultOn
+    /// Touch Controller's switch: the halves of an iPad's small window split for it (TouchPadRoom.halves).
+    @AppStorage(GamepadPolicy.touchSwitchKey) private var touchControllerOn = false
     /// Share Microphone's switch, Sill's one: the key row's Mic lights with it (ShareKeys).
     @ObservedObject private var microphoneSwitch = MicrophoneSwitch.shared
     /// Settings opened at a row (StreamScreen): where Mic or Camera was tapped and iOS refuses it.
     var openSettingsAt: (SettingsMenus.Row) -> Void = { _ in }
     /// The screen's pixels a point: Follow the Pointer finds the picture where PictureFit draws it (#408's one for one).
     @Environment(\.displayScale) private var displayScale
+    /// Laptop Keyboard (LaptopKeyboard.switchKey, issue #403): off unless turned on, never sent. With it on, Sill's own keyboard
+    /// stands over the trackpad in the laptop pose, but while the person put it away (until the next fold).
+    @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn
+    @State private var laptopKeyboardAway = false
+    /// Controls in the Crease (CreaseStrip.switchKey): on unless turned off, never sent. With it on, the bar's and the key row's
+    /// controls are a strip of icons under the bend while that keyboard stands in their place.
+    @AppStorage(CreaseStrip.switchKey) private var creaseStripOn = CreaseStrip.defaultOn
+    /// Its fingers, and the trackpad under it (held, not watched: a key redraws the keyboard alone).
+    @State private var typing = LaptopTyping()
+    @ObservedObject private var hardwareKeyboards = HardwareKeyboardMonitor.shared
 
     var body: some View {
         GeometryReader { geo in
@@ -230,8 +244,12 @@ struct PortraitStreamScreen: View {
     private func halves(_ size: CGSize, origin: CGPoint) -> some View {
         // At the middle, as before; on the Duo (iOS 27.1) at the fold's real band half-folded, and
         // open flat at the picture's own shape (docs/iphone-duo-plan.md, (b1) and (b2)).
-        let natural = DuoPosture.portraitSplit(size, duoFold, aspect: client.duoPaneAspect(textScale: textScale),
+        var natural = DuoPosture.portraitSplit(size, duoFold, aspect: client.duoPaneAspect(textScale: textScale),
                                                controls: metrics.controlsHeight)
+        // An iPad's small window with Touch Controller on: the picture gives the controller the room it needs.
+        if TouchPadDebug.shows(touchControllerOn) {
+            natural = TouchPadRoom.halves(natural, size: size, fold: duoFold, controls: metrics.controlsHeight, side: metrics.padSide)
+        }
         #if DEBUG
         let split = SmallTrackpadMock.upright(natural, size: size, metrics: metrics, fold: duoFold)
         #else
@@ -242,6 +260,7 @@ struct PortraitStreamScreen: View {
         // above the keyboard's glass, or for a keyboard that leaves it no room (or whose glass Sill cannot
         // know) the Keyboard toggle on the picture's corner (#215).
         let standIn = keyboardStandIn(size, origin: origin, split: split)
+        let crease = creasePlace(size, split: split)
         // What the picture's input view carries of the key row's modifiers: nothing while no key row is on
         // screen to show them (full screen; the toggle, or nothing yet, in the row's place), #268.
         let keys = ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: standIn.map { $0.row == nil } ?? false)
@@ -266,7 +285,8 @@ struct PortraitStreamScreen: View {
                 // touch and VoiceOver, and come back as they were with the keyboard. Hidden from VoiceOver
                 // only then: on an iPad, an iPhone and with the keyboard down the controls are exactly main's.
                 if !hidden {
-                    controls(width: size.width, height: size.height - split.controls, hidden: standIn != nil)
+                    controls(width: size.width, height: size.height - split.controls, hidden: standIn != nil,
+                             keysTop: crease.map { $0.keysTop - split.controls })
                         #if DEBUG
                         .modifier(SmallTrackpadUpright(controls: SmallTrackpadControls(client: client, latched: $latched, locked: $locked,
                                                                                        windowMenu: $windowMenu, keyboardShown: keyboardShown,
@@ -286,6 +306,22 @@ struct PortraitStreamScreen: View {
                     .placed(row, in: size)
                     .transition(.opacity.lettingGo)
             }
+
+            // Swipe to Type's three words over the lower edge of the picture, just above the keys, while there are any.
+            SwipeWordsOver(desk: typing.swipe,
+                           place: SwipeToType.Place(width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset,
+                                                    keys: split.controls),
+                           size: size, choose: { typing.choose($0) }) { EmptyView() }
+            // Sill's own keyboard's controls, under the bend (CreaseStrip): over everything of the halves, so that all of its
+            // room is its own.
+            ZStack(alignment: .topLeading) {
+                if let crease {
+                    creaseStrip(crease)
+                        .placed(crease.touch, in: size)
+                        .transition(.opacity.lettingGo)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: crease == nil)
 
             // Over the picture (above the input overlay, so a tap on it never reaches the Mac), right
             // after it for VoiceOver.
@@ -307,10 +343,23 @@ struct PortraitStreamScreen: View {
                     .frame(width: min(380, size.width - 44))
                     .frame(maxHeight: .infinity)
                     .padding(.leading, 22)
-                    // Hangs from just under the window bar, so the button that opened it stays visible.
-                    .padding(.top, split.controls + metrics.padTop + metrics.barHeight + 8)
-                    .padding(.bottom, metrics.padBottom)
+                    // Hangs from just under the window bar, so the button that opened it stays visible. From the strip in the
+                    // crease it opens over the bend, where iOS's keyboard, asked for at its search box, covers none of it.
+                    .padding(.top, crease == nil ? split.controls + metrics.padTop + metrics.barHeight + 8 : 2 * DuoPosture.paneInset)
+                    .padding(.bottom, crease == nil ? metrics.padBottom : size.height - split.picture + 2 * DuoPosture.paneInset)
                     .transition(.opacity.lettingGo)
+            }
+        }
+        // The card of a window held in the crease, over the bend, by the icon it is held on.
+        .overlayPreferenceValue(CreaseHeldKey.self) { anchor in
+            if let crease, let anchor, !preview, let id = windowMenu, let window = client.windows.first(where: { $0.id == id }) {
+                GeometryReader { proxy in
+                    CreaseWindowCard(window: window, picture: client.thumbnails[id],
+                                     place: CreaseStrip.card(over: proxy[anchor].midX, width: size.width, pictureFoot: crease.touch.minY),
+                                     command: { action in client.command(action, window: id); windowMenu = nil },
+                                     dismiss: { windowMenu = nil })
+                }
+                .transition(.opacity.lettingGo)
             }
         }
         // The laptop pose with the person's keyboard up: KeyboardFrameMonitor reads where its glass is after
@@ -322,6 +371,11 @@ struct PortraitStreamScreen: View {
         .onChange(of: DuoPane.flatHeight(here(keyboardFrame.frame, origin: origin), size: size, fold: duoFold, band: duoFoldBand),
                   initial: true) { _, height in
             if !preview, let height { KeyboardFrameMonitor.shared.lastFlat = height }
+        }
+        // What the person's keyboard is taken for here should iOS report it with no place (DuoPane.unplaced).
+        .onChange(of: DuoPane.unplacedFrame(size: size, fold: duoFold, band: duoFoldBand, lastFlat: keyboardFrame.lastFlat)?
+                    .offsetBy(dx: origin.x, dy: origin.y), initial: true) { _, frame in
+            if !preview { KeyboardFrameMonitor.shared.unplaced = frame }
         }
         .onChange(of: duoFold) { _, _ in if !preview { KeyboardFrameMonitor.shared.poseChanged() } }
         .onDisappear { if !preview { KeyboardFrameMonitor.shared.setWantsReadings(false, controlsTop: 0) } }
@@ -389,7 +443,14 @@ struct PortraitStreamScreen: View {
                keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
+               showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt),
+               mac: client.macKeys, tell: { client.tell($0) },
+               launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
+               pictureNow: { client.pictureNow($0) })
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt))
+            #if DEBUG
+            .keyboardTrapProbe("the key row alone over the keyboard")       // for the keyboard trap's record (KeyboardTrap)
+            #endif
     }
 
     /// The Keyboard toggle (Noah, 2026-11-10): the bar's look, lit, the key row's Keyboard symbol; a tap puts
@@ -397,12 +458,15 @@ struct PortraitStreamScreen: View {
     /// it large, as a phone's bar buttons do.
     private var keyboardToggle: some View {
         BarButton(open: true, width: DuoPosture.keyboardToggleSize, height: DuoPosture.keyboardToggleSize, radius: 11,
-                  accessibilityLabel: "Hide the keyboard", action: { overlay.toggleKeyboard() }) {
+                  accessibilityLabel: String(localized: "Hide the keyboard"), action: { overlay.toggleKeyboard() }) {
             Image(systemName: "keyboard")
                 .font(.system(size: 20))
                 .foregroundStyle(Palette.accent)
         }
         .accessibilityShowsLargeContentViewer { Label("Keyboard", systemImage: "keyboard") }
+        #if DEBUG
+        .keyboardTrapProbe("the Keyboard toggle")
+        #endif
     }
 
     #if DEBUG
@@ -439,27 +503,108 @@ struct PortraitStreamScreen: View {
 
     /// `height`: theirs, the trackpad's what the rows leave of it. `hidden`: the key row alone or the toggle above the
     /// software keyboard stands in for them (#215).
-    private func controls(width: CGFloat, height: CGFloat, hidden: Bool = false) -> some View {
-        let pad = CGSize(width: width - 2 * metrics.padSide, height: height - metrics.controlsHeight)
+    /// `keysTop`: where Sill's own keyboard begins under them while the strip in the crease is over it; nil, at the fold's edge.
+    private func controls(width: CGFloat, height: CGFloat, hidden: Bool = false, keysTop: CGFloat? = nil) -> some View {
+        let laptop = laptopKeyboard.shows, row = width - 2 * metrics.padSide
+        let pad = CGSize(width: row, height: height - metrics.controlsHeight)
         return VStack(spacing: metrics.rowGap) {
-            windowBar(width: width - 2 * metrics.padSide)
-            // The key row stays: it holds the halves' Keyboard key.
-            keyRow(.full, hidden: hidden)
+            ZStack(alignment: .top) {
+                // Where they are while Sill's own keyboard stands in their place, out of sight, touch and VoiceOver, so the
+                // thumbnails' scroll is as it was when they come back.
+                VStack(spacing: metrics.rowGap) {
+                    windowBar(width: row)
+                    // The key row stays: it holds the halves' Keyboard key.
+                    keyRow(.full, hidden: hidden || laptop)
+                }
+                .opacity(laptop ? 0 : 1)
+                .allowsHitTesting(!laptop)
+                .accessibilityHidden(while: laptop)
+                if laptop { laptopKeys(width: row, crease: keysTop != nil).transition(.opacity.lettingGo) }
+            }
+            .frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)
             // The touch controller, while it is on, in the trackpad's place, which stays empty here (StreamScreen draws it
             // there, in Full Screen too: TouchPadRoom.standing): no trackpad drawn or reachable
             // (TouchPadLayout.Placement.trackpadShown).
             if TouchPadLayout.Placement.trackpadShown(controllerOn: touchPadOn) {
                 // The pad's own height, or a tall picture's shape (PhonePortraitLayout.tallPictureSpan), or on the Duo's
-                // flat pad any picture's (DuoPane.padSpan).
-                trackpad(verticalSpan: PhonePortraitLayout.tallPictureSpan(padWidth: pad.width, video: client.videoSize)
-                            ?? DuoPane.padSpan(pad: pad, video: client.videoSize, fold: duoFold))
+                // flat pad any picture's (DuoPane.padSpan); under Sill's own keyboard, where the pad is much wider than tall,
+                // the picture's (LaptopKeyboard.padSpan).
+                trackpad(verticalSpan: laptop ? LaptopKeyboard.padSpan(width: row, video: client.videoSize)
+                             : PhonePortraitLayout.tallPictureSpan(padWidth: pad.width, video: client.videoSize)
+                                ?? DuoPane.padSpan(pad: pad, video: client.videoSize, fold: duoFold),
+                         hands: laptop ? typing.hands : nil)
             } else {
                 Color.clear
             }
         }
-        .padding(.top, metrics.padTop)
+        .padding(.top, laptop ? keysTop ?? LaptopKeyboard.top : metrics.padTop)
         .padding(.horizontal, metrics.padSide)
         .padding(.bottom, metrics.padBottom)
+        .animation(.easeOut(duration: 0.2), value: laptop)
+        // Every fold into the pose starts with the keyboard, and so does its switch; a thumbnail's lights hang from the bar,
+        // which goes, and a card in the crease from the strip, which goes with the keyboard.
+        .onChange(of: [laptopKeyboard.folded, laptopKeyboardOn]) { _, now in if now == [true, true] { laptopKeyboardAway = false } }
+        .onChange(of: laptop) { _, _ in if windowMenu != nil { windowMenu = nil } }
+    }
+
+    // MARK: Sill's own keyboard in the laptop pose (issue #403)
+
+    /// Whether it shows, and whether the key row's Keyboard cap is its (LaptopKeyboard.Situation).
+    private var laptopKeyboard: LaptopKeyboard.Situation {
+        LaptopKeyboard.Situation(switchOn: laptopKeyboardOn, folded: !metrics.phone && duoFold.horizontalBand != nil, controlsHidden: hidden,
+                                 systemKeyboard: keyboardShown, hardwareKeyboard: hardwareKeyboards.attached, controller: touchPadOn,
+                                 tour: tour, away: laptopKeyboardAway)
+    }
+
+    /// Where the strip in the crease is (CreaseStrip.Place), hung from the middle of the fold; nil while it does not show.
+    private func creasePlace(_ size: CGSize, split: DuoPosture.PortraitSplit) -> CreaseStrip.Place? {
+        guard let band = duoFold.horizontalBand, CreaseStrip.shows(switchOn: creaseStripOn, keyboard: laptopKeyboard) else { return nil }
+        return CreaseStrip.Place(line: band.midY, width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset, trial: .now)
+    }
+
+    private func creaseStrip(_ place: CreaseStrip.Place) -> some View {
+        CreaseStripView(client: client, place: place, share: ShareKeys(client, openSettingsAt: openSettingsAt), aaInBar: aaInBar,
+                        drawerOpen: drawerOpen, settingsOpen: settingsOpen, textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
+                        // The Apps button's own way, so its list opens without iOS's keyboard here (AppsKeyboard.opensReady).
+                        openApps: { toggleDrawer() }, openSettings: { setSettings(!settingsOpen, true) },
+                        menusOpened: menusOpened, menusClosed: menusClosed, live: !preview)
+    }
+
+    private func laptopKeys(width: CGFloat, crease: Bool) -> some View {
+        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys)
+        let standard = UserDefaults.standard.bool(forKey: FunctionKey.standardKey)
+        let legends = LaptopKeyboard.Legends(mac: client.hostKeyLegends)
+        return LaptopKeyboardView(typing: typing, width: width, latched: latched, locked: locked, legends: legends,
+                                  functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
+                                  link: laptopLink, above: crease ? CreaseStrip.toKeys / 2 : LaptopKeyboard.top, live: !preview)
+                                  link: laptopLink, live: !preview)
+            .onAppear { if !preview { overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() } } }
+    }
+
+    /// What the keyboard needs of this screen, asked at each touch: what it sends goes as the key row's does, the latch is the
+    /// key row's and the trackpad's.
+    private var laptopLink: LaptopTyping.Link {
+        LaptopTyping.Link(
+            send: { client.sendFromKeyRow($0) },
+            latch: { (latched, locked) },
+            setLatch: { latched = $0; locked = $1 },
+            rules: {
+                let defaults = UserDefaults.standard, mac = client.macSwitching
+                return LaptopKeys.Rules(holdToLock: defaults.bool(forKey: ModifierLock.switchKey),
+                                        macTakesSpecialKeys: SpecialKey.macTakes(client.hostSpecialKeys),
+                                        standardFunctionKeys: defaults.bool(forKey: FunctionKey.standardKey),
+                                        capsLockSwitches: mac.takesInputSource && mac.capsLockSwitches,
+                                        legends: LaptopKeyboard.Legends(mac: client.hostKeyLegends))
+            },
+            step: { step in
+                switch step {
+                case .putAway: laptopKeyboardAway = true
+                case .systemKeyboard: overlay.toggleKeyboard()
+                }
+            },
+            swipes: { UserDefaults.standard.bool(forKey: SwipeToType.switchKey) },
+            field: { client.textField },
+            note: { client.noteForMac($0) })
     }
 
     /// The same Apps button and thumbnails as landscape, at the board's tighter size, with no
@@ -467,9 +612,11 @@ struct PortraitStreamScreen: View {
     /// it; the strip's end and the Desktop button fade while it is open. `width`: the bar's row.
     private func windowBar(width: CGFloat) -> some View {
         // Apps, Menus while the Mac sent some, Aa (AaButton), Desktop, Settings, and the strip, which gives way first in a
-        // narrow window (DuoPosture.barRoom).
-        let bar = DuoPosture.barRoom(width: width, buttons: 3 + (client.menus.hasMenus ? 1 : 0) + (aaInBar ? 1 : 0),
-                                     buttonWidth: metrics.buttonWidth, gap: 12, thumbWidth: metrics.thumbWidth)
+        // narrow window (DuoPosture.barRoom). Without Aa the others stand as beside it.
+        let others = 3 + (client.menus.hasMenus ? 1 : 0)
+        let bar = aaInBar
+            ? DuoPosture.barRoom(width: width, buttons: others + 1, buttonWidth: metrics.buttonWidth, gap: 12, thumbWidth: metrics.thumbWidth)
+            : DuoPosture.barRoom(withoutAa: others, width: width, buttonWidth: metrics.buttonWidth, gap: 12, thumbWidth: metrics.thumbWidth)
         return HStack(spacing: bar.gap) {
             appsButton(width: bar.buttonWidth)
 
@@ -551,6 +698,15 @@ struct PortraitStreamScreen: View {
             // at the picture's shape, which would hold a window at the shape it has); full screen, the room.
             // Never the lifted room: the Mac resizes nothing for a keyboard.
             .onChange(of: hidden ? room.size : layout.picture.size, initial: true) { _, size in onPanelSize(size) }
+            // As the halves say it: the last keyboard's height here, and what one iOS reports with no place is taken for, so that
+            // it covers no key (DuoPane.unplaced).
+            .onChange(of: DuoPane.phoneHeight(here(keyboardFrame.frame, origin: origin), size: layout.size), initial: true) { _, height in
+                if !preview, let height { KeyboardFrameMonitor.shared.lastPhone = height }
+            }
+            .onChange(of: DuoPane.unplacedPhoneFrame(size: layout.size, fold: duoFold, last: keyboardFrame.lastPhone)?
+                        .offsetBy(dx: origin.x, dy: origin.y), initial: true) { _, frame in
+                if !preview { KeyboardFrameMonitor.shared.unplaced = frame }
+            }
             // A thumbnail's lights hang from the strip: as it tucks away they close, rather than wait unseen.
             .onChange(of: lift.tucked) { _, tucked in if tucked, windowMenu != nil { windowMenu = nil } }
             #if DEBUG
@@ -670,8 +826,8 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity.lettingGo)
             }
 
-            barButton(open: keyboardShown, symbol: "keyboard", label: "Keyboard", width: width,
-                      accessibilityLabel: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
+            barButton(open: keyboardShown, symbol: "keyboard", label: String(localized: "Keyboard"), width: width,
+                      accessibilityLabel: keyboardShown ? String(localized: "Hide the keyboard") : String(localized: "Show the keyboard"),
                       action: {
                           setSettings(false, false)
                           overlay.toggleKeyboard()
@@ -690,6 +846,9 @@ struct PortraitStreamScreen: View {
         .animation(.easeOut(duration: 0.18), value: aaInBar)
         .animation(.easeOut(duration: 0.16), value: scaleOpen)
         .animation(.easeOut(duration: 0.18), value: menus)
+        #if DEBUG
+        .keyboardTrapProbe("row 1")
+        #endif
     }
 
     /// Row 2: the thumbnails, and at the row's end, under Settings, the Menus button while the Mac
@@ -793,7 +952,7 @@ struct PortraitStreamScreen: View {
         .overlay { RecordingLight(client: client, linkLineShown: linkLine != nil) }
         .overlay(alignment: .top) { LinkLineView(text: linkLine, lines: linkLineLines) }
         // Full screen: the picture as one element for VoiceOver, Switch Control and Voice Control.
-        .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? "The Mac" : client.macName, show: showChrome) }
+        .overlay { HiddenPictureElement(hidden: hidden, mac: client.macName.isEmpty ? String(localized: "The Mac") : client.macName, show: showChrome) }
         .clipShape(streamShape)
         .overlay(streamShape.strokeBorder(Color.white.opacity(hidden ? 0 : 0.09), lineWidth: 1))
         .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { if measured { onPanelSize($0) } })
@@ -804,32 +963,42 @@ struct PortraitStreamScreen: View {
         WindowStrip(client: client, width: metrics.thumbWidth, height: metrics.thumbHeight,
                     radius: metrics.thumbRadius, spacing: metrics.thumbSpacing,
                     pad: metrics.thumbPad, fade: metrics.thumbFade, badge: metrics.badge,
-                    menuFor: $windowMenu)
+                    // While the strip in the crease has the windows, their card is its own (CreaseWindowCard).
+                    menuFor: laptopKeyboard.shows ? .constant(nil) : $windowMenu)
             .tourTarget(.strip, inset: WindowStrip.tourBand(pad: metrics.thumbPad))
     }
 
-    /// A key row key keeps what the sprite shows (StreamClient.sendFromKeyRow).
+    /// A key row key keeps what the sprite shows (StreamClient.sendFromKeyRow). Its Keyboard cap brings Sill's own keyboard
+    /// back where that was put away (LaptopKeyboard.Situation.bringsBack), else iOS's.
     private func keyRow(_ keys: KeyRow.Keys, hidden: Bool = false) -> some View {
         KeyRow(metrics: metrics, keys: keys, latched: $latched, locked: $locked, keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
+               showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden,
+               mac: client.macKeys, tell: { client.tell($0) },
+               launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
+               pictureNow: { client.pictureNow($0) })
+               toggleKeyboard: { if laptopKeyboard.bringsBack { laptopKeyboardAway = false } else { overlay.toggleKeyboard() } },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden)
             .tourTarget(.keys)
+            #if DEBUG
+            .keyboardTrapProbe("the key row")
+            #endif
     }
 
     @ViewBuilder
-    private func trackpad(verticalSpan: CGFloat?) -> some View {
+    private func trackpad(verticalSpan: CGFloat?, hands: TypingHands? = nil) -> some View {
         if preview {
             // The swipe in's preview: the well as it looks, no surface (its recognizers, the pointer's feed).
             RoundedRectangle(cornerRadius: 22, style: .continuous)
                 .fill(Palette.trackpad)
                 .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
         } else {
-            liveTrackpad(verticalSpan: verticalSpan)
+            liveTrackpad(verticalSpan: verticalSpan, hands: hands)
         }
     }
 
-    private func liveTrackpad(verticalSpan: CGFloat?) -> some View {
+    private func liveTrackpad(verticalSpan: CGFloat?, hands: TypingHands?) -> some View {
         Trackpad(send: { client.sendInput($0) },
                  setPointer: { client.setOwnPointer($0, from: .trackpad) },
                  feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
@@ -839,7 +1008,8 @@ struct PortraitStreamScreen: View {
                  locked: locked,
                  verticalSpan: verticalSpan,
                  sendGesture: { client.sendGesture($0, fingers: $1) },
-                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
+                 fingersSilent: { client.fingersSilent(strokeBeganAt: $0) },
+                 hands: hands)
             .tourTarget(.trackpad)
     }
 
@@ -858,12 +1028,14 @@ struct PortraitStreamScreen: View {
     }
 
     private func appsButton(width: CGFloat? = nil) -> some View {
-        barButton(open: drawerOpen, symbol: "magnifyingglass", label: "Apps", width: width,
-                  accessibilityLabel: drawerOpen ? "Close the app list" : "Open the app list",
-                  action: {
-                      setSettings(false, false)
-                      withAnimation(.easeOut(duration: 0.18)) { drawerOpen.toggle() }
-                  })
+        barButton(open: drawerOpen, symbol: "magnifyingglass", label: String(localized: "Apps"), width: width,
+                  accessibilityLabel: drawerOpen ? String(localized: "Close the app list") : String(localized: "Open the app list"),
+                  action: { toggleDrawer() })
+    }
+
+    private func toggleDrawer() {
+        setSettings(false, false)
+        withAnimation(.easeOut(duration: 0.18)) { drawerOpen.toggle() }
     }
 
     /// The Desktop on the Mac's stop it shows, and with two stops or more the next at a tap
@@ -880,8 +1052,9 @@ struct PortraitStreamScreen: View {
 
     /// Leave's old slot: Disconnect is the Settings panel's pinned last row now.
     private func settingsButton(width: CGFloat? = nil) -> some View {
-        barButton(open: settingsOpen, symbol: "gearshape", label: "Settings", width: width,
-                  accessibilityLabel: settingsOpen ? "Close settings" : "Settings for \(client.macName.isEmpty ? "the Mac" : client.macName)",
+        barButton(open: settingsOpen, symbol: "gearshape", label: String(localized: "Settings"), width: width,
+                  accessibilityLabel: settingsOpen ? String(localized: "Close settings")
+                      : client.macName.isEmpty ? String(localized: "Settings for the Mac") : String(localized: "Settings for \(client.macName)"),
                   action: { setSettings(!settingsOpen, true) })
             .tourTarget(.settings)
     }
@@ -906,7 +1079,7 @@ struct PortraitStreamScreen: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(open ? Palette.accent : Palette.barLabel)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(BarMetrics.labelShrink)
                 }
             }
             .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
@@ -923,7 +1096,7 @@ struct PortraitStreamScreen: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(open ? Palette.accent : Palette.barLabel)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
+                        .minimumScaleFactor(BarMetrics.labelShrink)
                         .padding(.horizontal, 2)
                 }
             }
@@ -1090,7 +1263,7 @@ private struct HeldCapStyle: ButtonStyle {
 }
 
 /// One cap in the key row, as data, so each layout can pick its own set and fold it.
-private enum Key {
+enum KeyRowCap {
     /// A key that types itself: the cap's text, its HID usage, its accessibility label.
     case press(String, UInt16, String)
     /// An arrow: SF Symbol, HID usage, label.
@@ -1103,15 +1276,17 @@ private enum Key {
     case spotlight
     /// F1 to F12, with the icon an Apple keyboard has on it (FunctionKeys.swift).
     case function(FunctionKey)
-    /// Mic, Camera or Flip: this device's Share Microphone, its Share Camera, and which camera that is (ShareKeys).
+    /// Mic, Sound, Camera or Flip: this device's Share Microphone, the Mac's sound here, its Share Camera, and which camera that is (ShareKeys).
     case toggle(PhoneKeyRow.Toggle)
+    /// A key of a row of one's own (KeyRow.ownKey), by its number there.
+    case own(Int)
 
     #if DEBUG
     /// What the cap says, for `-SillInputTest` to find it by.
     var title: String? {
         switch self {
         case .press(let title, _, _), .modifier(let title, _, _): return title
-        case .arrow, .keyboard, .spotlight, .function, .toggle: return nil
+        case .arrow, .keyboard, .spotlight, .function, .toggle, .own: return nil
         }
     }
     #endif
@@ -1124,11 +1299,11 @@ private enum Key {
 /// (`.phone`): escape, tab and the four modifiers, six caps across the row; with Arrow Keys on
 /// (Settings › This iPhone › Keys, off unless turned on; PhoneKeyRow, #287) the four arrows after shift
 /// too, and with Function Keys on F1 to F12 (#297), in one row that slides sideways as the thumbnails above it do
-/// and rests only with whole caps, as many as fit at 44 pt or wider, a dot for each place it rests at under it
+/// and moves by whole pages of as many caps as fit at 44 pt or wider, a dot for each page under it
 /// (`PhoneKeyStrip`). The halves' row with Function Keys on has F1 to F12 as a second page (`KeyPages`),
 /// Keyboard last on it too. Mic and Camera (ShareKeys), each while the Mac takes it from this device: right after shift everywhere, before the arrows; the
 /// halves' one line then slides as the phone's does, its Keyboard cap standing still at the end (`PhoneKeyRow.Pinned`). Flip
-/// beside Camera, grey while that is off.
+/// beside Camera, grey while that is off. Sound between Mic and Camera, for every Mac with sound, unless Sound Key is off (SoundKey).
 /// The Keyboard button is in row 1, and Spotlight is cmd then space on the keyboard (a latched ⌘ turns
 /// a typed space into ⌘Space). Escape, tab and the arrows are down on the
 /// Mac while a finger holds them, so the Mac repeats them (HeldCap, #162), but for the phone's at the
@@ -1147,14 +1322,14 @@ struct KeyRow: View {
     /// Spotlight's panel is its own Mac window, so it only shows up in the stream while the whole
     /// desktop is the source. Anywhere else the key would be a cap that does something invisible.
     let showSpotlight: Bool
-    /// Mic, Camera and Flip: which are in the row, which are on, and what a tap does (none in the mockups' rows).
+    /// Mic, Sound, Camera and Flip: which are in the row, which are on, and what a tap does (none in the mockups' rows).
     var share = ShareKeys()
     /// Out of sight and touch under another row (the halves' key row while the laptop pose's key row
     /// stands alone above the software keyboard, #215): a cap held as that happens comes up at once, as
     /// it would leaving the screen, not when the finger that held it lifts.
     var hidden: Bool = false
     /// Escape, tab or an arrow held down (HeldCap): its key is down on the Mac until the finger leaves.
-    @State private var heldCap = HeldCap()
+    @State var heldCap = HeldCap()
     /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): off unless turned on.
     /// Off, the modifiers' caps act on their tap alone, as before the lock, and VoiceOver offers no lock.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
@@ -1168,7 +1343,7 @@ struct KeyRow: View {
     /// Whether escape, tab and the arrows are held from the touch to the release: everywhere but where a
     /// long press shows a cap large (the phone's caps at the accessibility text sizes), so that long press
     /// stays a look, a tap at its release as before, and never a key held down and repeating on the Mac.
-    private var capsHold: Bool { !(keys == .phone && dynamicTypeSize.isAccessibilitySize) }
+    var capsHold: Bool { !(keys == .phone && dynamicTypeSize.isAccessibilitySize) }
     /// Arrow Keys (Settings › This iPhone › Keys; PhoneKeyRow.arrowKeysKey): off unless turned on. On, a
     /// phone's row adds the four arrows and scrolls; an iPad's rows (`.full`) have them either way.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
@@ -1183,30 +1358,67 @@ struct KeyRow: View {
     @State private var functionTimers: [FunctionKey: Task<Void, Never>] = [:]
     @State private var functionsHeld: Set<FunctionKey> = []
 
+    /// The rows this person made (KeyRowStore), and this one's: nil is the row as Sill draws it, below.
+    @ObservedObject var kept = KeyRowStore.shared
+    var slot: KeyRowLayout.Slot { keys == .phone ? .phone : .halves }
+    var own: KeyRowLayout? {
+        #if DEBUG
+        if metrics.keyColumns != nil { return nil }
+        #endif
+        return kept.layouts[slot]
+    }
+    /// Switch App held (AppSwitchHold), its timer, and the second step of a key that has two.
+    @State var switching = AppSwitchHold()
+    @State var switchTimer: Task<Void, Never>?
+    @State var secondStep: Task<Void, Never>?
+    /// The keys the Mac does itself (kind 67, MacKeyLink): which it does now, how its toggles stand; none in the mockups' rows. A
+    /// Mac's list that changes them lays a row of one's own out afresh.
+    @ObservedObject var mac = MacKeyLink.none
+    /// Says over the picture what one of them has to say (StreamClient.tell).
+    var tell: (KeyRowMac.Notice) -> Void = { _ in }
+    /// Those pressed whose answer has not come, and those that worked a moment ago, by their number in the layout; Sleep under a finger.
+    @State var macAsked: Set<Int> = []
+    @State var macDid: Set<Int> = []
+    @State var sleepHold = ModifierHold()
+    @State var sleepTimer: Task<Void, Never>?
+    /// Brings an app of the Mac forward (StreamClient.launch): Hidden Files' and AirDrop's, Finder; nil in the mockups' rows.
+    var launch: ((String) -> Void)? = nil
+    /// Saves the picture to Photos (StreamClient.savePicture), and the word its key has meanwhile; nil in the mockups' rows.
+    var savePicture: ((@escaping (StreamClient.SavedPicture) -> Void) -> Void)? = nil
+    @State var saveWord: String?
+    /// The picture held still, for Copy Text (StreamClient.pictureNow), and whether its page shows.
+    var pictureNow: ((@escaping (CGImage?) -> Void) -> Void)? = nil
+    @State var copyingText = false
+
+    /// Sound Key (Settings › Bar and Keys › Keys; SoundKey.switchKey): on unless turned off.
+    @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn
+    /// The toggles in the row: what the Mac takes or has, Sound with its switch on.
+    var toggles: [PhoneKeyRow.Toggle] { soundKey ? share.shown : share.shown.filter { $0 != .sound } }
+
     private static let all: [Key] = [
-        .press("esc", HIDKey.escape, "Escape"),
-        .press("tab", HIDKey.tab, "Tab"),
-        .modifier("ctrl", .control, "Control"),
-        .modifier("opt", .option, "Option"),
-        .modifier("cmd", .command, "Command"),
-        .modifier("shift", .shift, "Shift"),
-        .arrow("chevron.left", HIDKey.leftArrow, "Left arrow"),
-        .arrow("chevron.down", HIDKey.downArrow, "Down arrow"),
-        .arrow("chevron.up", HIDKey.upArrow, "Up arrow"),
-        .arrow("chevron.right", HIDKey.rightArrow, "Right arrow"),
+        .press("esc", HIDKey.escape, String(localized: "Escape")),
+        .press("tab", HIDKey.tab, String(localized: "Tab")),
+        .modifier("ctrl", .control, String(localized: "Control")),
+        .modifier("opt", .option, String(localized: "Option")),
+        .modifier("cmd", .command, String(localized: "Command")),
+        .modifier("shift", .shift, String(localized: "Shift")),
+        .arrow("chevron.left", HIDKey.leftArrow, String(localized: "Left arrow")),
+        .arrow("chevron.down", HIDKey.downArrow, String(localized: "Down arrow")),
+        .arrow("chevron.up", HIDKey.upArrow, String(localized: "Up arrow")),
+        .arrow("chevron.right", HIDKey.rightArrow, String(localized: "Right arrow")),
     ]
 
     /// The groups of a phone's row (PhoneKeyRow.groups), never Keyboard or Spotlight, which a phone has elsewhere; or of the
     /// halves' own caps, Mic and Camera not among them.
     private var groups: [PhoneKeyRow.Group] {
-        keys == .phone ? PhoneKeyRow.groups(toggles: share.shown, arrowKeys: arrowKeys, functionKeys: functionKeys)
+        keys == .phone ? PhoneKeyRow.groups(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys)
             : PhoneKeyRow.own(spotlight: showSpotlight)
     }
 
-    private var shown: [Key] { groups.flatMap(\.list).map(Self.key) }
+    private var shown: [KeyRowCap] { groups.flatMap(\.list).map(Self.key) }
 
     /// What a cap of the row is.
-    private static func key(_ cap: PhoneKeyRow.Cap) -> Key {
+    static func key(_ cap: PhoneKeyRow.Cap) -> KeyRowCap {
         switch cap {
         case .named(let i): return all[i]
         case .arrow(let i): return all[PhoneKeyRow.named + i]
@@ -1214,17 +1426,18 @@ struct KeyRow: View {
         case .keyboard: return .keyboard
         case .spotlight: return .spotlight
         case .function(let i): return functions[i]
+        case .own(let id): return .own(id)
         }
     }
 
-    private static let functions: [Key] = FunctionKey.allCases.map(Key.function)
+    private static let functions: [KeyRowCap] = FunctionKey.allCases.map(KeyRowCap.function)
 
     /// One row, or the compact halves' split: the six that name a key, then the four arrows, Spotlight
     /// and the keyboard. The break falls where the row changes job, not merely where it runs
     /// out of width.
-    private var rows: [[Key]] { split(shown) }
+    private var rows: [[KeyRowCap]] { split(shown) }
 
-    private func split(_ keys: [Key]) -> [[Key]] {
+    private func split(_ keys: [KeyRowCap]) -> [[KeyRowCap]] {
         #if DEBUG
         if let n = metrics.keyColumns { return stride(from: 0, to: keys.count, by: n).map { Array(keys[$0..<min($0 + n, keys.count)]) } }
         #endif
@@ -1234,11 +1447,14 @@ struct KeyRow: View {
 
     var body: some View {
         Group {
-            if keys == .phone && PhoneKeyRow.scrolls(toggles: share.shown, arrowKeys: arrowKeys, functionKeys: functionKeys) {
+            if let own {
+                // A row of one's own (KeyRowLayout): nothing below is asked. Without one, every line below is as it was.
+                ownRow(own)
+            } else if keys == .phone && PhoneKeyRow.scrolls(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys) {
                 strip(groups)
-            } else if keys == .full, !share.shown.isEmpty, !metrics.splitKeys {
+            } else if keys == .full, !toggles.isEmpty, !metrics.splitKeys {
                 // The halves' one line with Mic or Camera: a phone's row, sliding, and Keyboard beside it, which stands still.
-                pinned(PhoneKeyRow.halves(toggles: share.shown, spotlight: showSpotlight, functionKeys: functionKeys))
+                pinned(PhoneKeyRow.halves(toggles: toggles, spotlight: showSpotlight, functionKeys: functionKeys))
             } else if functionKeys {
                 // The halves: the row as it is without, and F1 to F12 as a second page of it.
                 KeyPages(gap: metrics.keyGap, height: metrics.keyBlockHeight, under: metrics.underKeys ?? metrics.rowGap) { turn in
@@ -1253,27 +1469,43 @@ struct KeyRow: View {
         // A switch of the row's turned on or off with a cap held (another finger in Settings): the row it was in has
         // gone, and no release comes from it, so it comes up here.
         .onChange(of: [arrowKeys, functionKeys, standardFunctionKeys, macTakesSpecialKeys]) { _, _ in heldCap.releaseAll().forEach(send); stopFunctions() }
-        // The same as Mic or Camera comes or goes (the Mac's switch), which may lay the row out afresh; a modifier's hold too.
-        .onChange(of: share.shown) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
+        // The same as Mic, Sound or Camera comes or goes (the Mac's switch, Sound Key), which may lay the row out afresh; a modifier's hold too.
+        .onChange(of: toggles) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
+        // The Mac does other keys now (it was locked, a switch there), which come or go in a row of one's own.
+        .onChange(of: mac.offered) { _, _ in if own != nil { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() } }
+        // The row changed in Settings, or another key's place taken: the same.
+        .onChange(of: own) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
         .frame(height: metrics.keyBlockHeight)
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
         // comes up here, and a modifier's hold under way locks nothing; and hidden under the key row
         // alone, whose caps are now the ones to touch.
-        .onDisappear { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
-        .onChange(of: hidden) { _, now in if now { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() } }
+        .onDisappear { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
+        .onChange(of: hidden) { _, now in if now { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() } }
         #if DEBUG
+        .onAppear(perform: showPreset)
         .onAppear(perform: runInputTest)
         #endif
     }
 
     /// The caps of `groups` in one line that slides where they do not all fit (PhoneKeyRow.Strip).
     private func strip(_ groups: [PhoneKeyRow.Group]) -> some View {
-        GeometryReader { geo in slides(PhoneKeyRow.Strip(rowWidth: geo.size.width, gap: metrics.keyGap, groups: groups)) }
+        GeometryReader { geo in
+            let gap = PhoneKeyRow.gap(rowWidth: geo.size.width, gap: metrics.keyGap, groups: groups)
+            slides(PhoneKeyRow.Strip(rowWidth: geo.size.width, gap: gap, groups: groups))
+        }
             .frame(height: metrics.capHeight)
     }
 
-    private func slides(_ strip: PhoneKeyRow.Strip, dotsShift: CGFloat = 0) -> some View {
-        PhoneKeyStrip(strip: strip, height: metrics.capHeight, under: metrics.underKeys ?? metrics.rowGap, dotsShift: dotsShift) { key(Self.key($0)) }
+    /// `strip`; where every cap is in view it stands still, no scroll view around it, so a cap's press begins as the finger lands,
+    /// as in the row without a toggle (PhoneKeyRow.Strip.still).
+    @ViewBuilder private func slides(_ strip: PhoneKeyRow.Strip, dotsShift: CGFloat = 0) -> some View {
+        if strip.still {
+            HStack(spacing: strip.gap) {
+                ForEach(strip.caps, id: \.self) { key(Self.key($0)).frame(width: strip.capWidth, height: metrics.capHeight) }
+            }
+        } else {
+            PhoneKeyStrip(strip: strip, height: metrics.capHeight, under: metrics.underKeys ?? metrics.rowGap, dotsShift: dotsShift) { key(Self.key($0)) }
+        }
     }
 
     /// The halves' line that slides, and Keyboard after it, always there (PhoneKeyRow.Pinned).
@@ -1292,9 +1524,9 @@ struct KeyRow: View {
     /// The row's own caps; in the split row (an iPad window narrower than 600 pt) Mic and Camera right after shift, in its
     /// first line, which slides by itself where they do not fit beside the six (Slide Over).
     @ViewBuilder private func ownRows(action: (name: String, perform: () -> Void)? = nil) -> some View {
-        if metrics.splitKeys, !share.shown.isEmpty, let second = rows.dropFirst().first {
+        if metrics.splitKeys, !toggles.isEmpty, let second = rows.dropFirst().first {
             VStack(spacing: metrics.keyRowGap) {
-                strip([.modifiers, .toggles(share.shown)])
+                strip([.modifiers, .toggles(toggles)])
                 capRows([second], action: action)
             }
         } else {
@@ -1303,7 +1535,7 @@ struct KeyRow: View {
     }
 
     /// Rows of equal caps. `action`: VoiceOver's on every one of them, to the row's other page.
-    private func capRows(_ rows: [[Key]], action: (name: String, perform: () -> Void)? = nil) -> some View {
+    private func capRows(_ rows: [[KeyRowCap]], action: (name: String, perform: () -> Void)? = nil) -> some View {
         VStack(spacing: metrics.keyRowGap) {
             ForEach(rows.indices, id: \.self) { row in
                 HStack(spacing: metrics.keyGap) {
@@ -1335,7 +1567,7 @@ struct KeyRow: View {
         }
     }
 
-    @ViewBuilder private func key(_ key: Key) -> some View {
+    @ViewBuilder func key(_ key: KeyRowCap) -> some View {
         switch key {
         case .press(let title, let usage, let label):
             cap(open: false, label: label, largeContent: title, held: capsHold ? { touch(usage, down: $0) } : nil,
@@ -1350,20 +1582,22 @@ struct KeyRow: View {
             latchKey(key, title, flag, label: label)
         case .keyboard:
             cap(open: keyboardShown,
-                label: keyboardShown ? "Hide the keyboard" : "Show the keyboard",
+                label: keyboardShown ? String(localized: "Hide the keyboard") : String(localized: "Show the keyboard"),
                 action: { tap(key) }) {
                 Image(systemName: "keyboard")
                     .font(.system(size: 20))
                     .foregroundStyle(keyboardShown ? Palette.accent : Palette.text)
             }
         case .spotlight:
-            cap(open: false, label: "Open Spotlight on the Mac", action: { tap(key) }) {
+            cap(open: false, label: String(localized: "Open Spotlight on the Mac"), action: { tap(key) }) {
                 Image(systemName: Spotlight.symbol)
                     .font(.system(size: 19))
                     .foregroundStyle(Palette.text)
             }
         case .function(let function): functionCap(function)
+        case .toggle(.sound): soundCap(share.sound ?? .off)
         case .toggle(let toggle): toggleCap(toggle)
+        case .own: EmptyView()     // drawn by ownKey, which draws with this: neither type can hold the other
         }
     }
 
@@ -1374,26 +1608,67 @@ struct KeyRow: View {
     private func toggleCap(_ toggle: PhoneKeyRow.Toggle) -> some View {
         let on = share.on.contains(toggle), live = share.live(toggle)
         return cap(open: on, label: share.label(toggle), largeContent: PhoneKeyRow.Copy.word(toggle), action: { share.tap(toggle) }) {
-            ZStack {
-                Image(systemName: ShareKeys.symbol(toggle, on: on))
-                    .font(.system(size: 16, weight: .medium))
-                    .foregroundStyle(on ? Palette.accent : Palette.text)
-                    .offset(y: -6.5)
-                Text(PhoneKeyRow.Copy.word(toggle))
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(on ? Palette.accent : Palette.muted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(PhoneKeyRow.wordShrink)
-                    .padding(.horizontal, PhoneKeyRow.wordAir)     // never from edge to edge of a narrow cap
-                    .offset(y: 12)
-            }
-            .opacity(live ? 1 : TextScaleControl.unavailableOpacity)     // as Aa while nothing streams that it could size
+            toggleFace(ShareKeys.symbol(toggle, on: on), PhoneKeyRow.Copy.word(toggle), tint: on ? Palette.accent : nil)
+                .opacity(live ? 1 : TextScaleControl.unavailableOpacity)     // as Aa while nothing streams that it could size
         }
         .disabled(!live)     // VoiceOver: "dimmed"
         .accessibilityHint(live ? "" : PhoneKeyRow.Copy.flipWaits)
         .accessibilityAddTraits(toggle == .flip ? [] : .isToggle)
         .accessibilityValue(share.value(toggle))
         .accessibilityInputLabels([share.label(toggle), PhoneKeyRow.Copy.word(toggle)])
+    }
+
+    /// A toggle's symbol over its word: `tint` both, or the row's own text and grey.
+    func toggleFace(_ symbol: String, _ word: String, tint: Color?) -> some View {
+        ZStack {
+            Image(systemName: symbol)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(tint ?? Palette.text)
+                .offset(y: -6.5)
+            Text(word)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(tint ?? Palette.muted)
+                .lineLimit(1)
+                .minimumScaleFactor(PhoneKeyRow.wordShrink)
+                .padding(.horizontal, PhoneKeyRow.wordAir)     // never from edge to edge of a narrow cap
+                .offset(y: 12)
+        }
+    }
+
+    /// Sound (SoundKey): a tap mutes this device, or brings the sound back; press and hold opens iOS's own menu with this device's
+    /// Mute and Send Audio, the Mac's for every connected device. The menu and the tap are one control's, so the finger that
+    /// opened the menu taps nothing as it lifts, and a slide of the row opens none. No large look on a long press at the
+    /// accessibility text sizes, as the row's other caps have: the menu is what a hold shows, in the person's own text size.
+    private func soundCap(_ state: SoundKey.State) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), look = SoundKey.look(state)
+        return Menu {
+            Toggle(isOn: Binding(get: { share.muted }, set: { share.mute($0) })) {
+                Label(SoundKey.Copy.mute(device: ShareKeys.device), systemImage: SoundKey.muteSymbol)
+            }
+            Toggle(isOn: Binding(get: { share.sendsSound }, set: { share.sendSound($0) })) {
+                Text(SoundKey.Copy.send)
+                Text(SoundKey.Copy.sendUnder)
+                Image(systemName: SoundKey.sendSymbol)
+            }
+        } label: {
+            toggleFace(SoundKey.symbol(state), SoundKey.Copy.word(state),
+                       tint: look == .lit ? Palette.accent : look == .warning ? .orange : nil)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(shape.fill(look == .lit ? Palette.controlOpen : Palette.control))
+                .contentShape(shape)
+        } primaryAction: {
+            share.tap(.sound)
+        }
+        .menuOrder(.fixed)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel(share.label(.sound))
+        .accessibilityValue(share.value(.sound))
+        .accessibilityAddTraits(state == .failed ? [] : .isToggle)
+        .accessibilityInputLabels([share.label(.sound), PhoneKeyRow.Copy.word(.sound), SoundKey.Copy.word(state)])
+        .accessibilityActions {
+            Button(SoundKey.Copy.sendAction(on: share.sendsSound)) { share.sendSound(!share.sendsSound) }
+        }
     }
 
     // MARK: F1 to F12
@@ -1464,7 +1739,7 @@ struct KeyRow: View {
 
     /// A finger landed on escape, tab or an arrow, or left it (HeldCap): its key down with what is
     /// latched, which is spent, or its key up.
-    private func touch(_ usage: UInt16, down: Bool) {
+    func touch(_ usage: UInt16, down: Bool) {
         let now = ProcessInfo.processInfo.systemUptime
         guard down else {
             let ups = heldCap.touchUp(usage, at: now)
@@ -1482,7 +1757,7 @@ struct KeyRow: View {
     /// with it; or its up, if the press's end was not told yet); from a quick tap in a row that slides, whose
     /// press is told after it (`HeldCap.latePress`), from VoiceOver, Switch Control, Voice Control or a
     /// keyboard, or where the caps do not hold (`capsHold`), the whole press, as `tap`.
-    private func activate(_ usage: UInt16) {
+    func activate(_ usage: UInt16) {
         let events = heldCap.activated(usage, latched: latched, at: ProcessInfo.processInfo.systemUptime)
         note("key \(usage)'s action", events)
         events.forEach(send)
@@ -1491,13 +1766,14 @@ struct KeyRow: View {
 
     /// DEBUG `-SillKeyRowLog 1`: a console line for each thing a held cap is told (its press begun, its press ended, its
     /// action), in the order told, with what is latched and locked then and what the cap sends for it.
-    private func note(_ told: @autoclosure () -> String, _ events: [InputEvent] = []) {
+    func note(_ told: @autoclosure () -> String, _ events: [InputEvent] = []) {
         #if DEBUG
         guard UserDefaults.standard.bool(forKey: "SillKeyRowLog") else { return }
         let sent = events.map { event -> String in
             switch event {
             case .key(let usage, let down, let modifiers): return "\(usage)\(down ? "↓" : "↑")/\(modifiers)"
             case .specialKey(let name, let modifiers): return "\(name)/\(modifiers)"
+            case .combination(let character, let modifiers): return "\(character)/\(modifiers)"
             default: return "?"
             }
         }
@@ -1508,7 +1784,7 @@ struct KeyRow: View {
 
     /// What a tap on each cap does (escape, tab and the arrows: a whole press at once, as an assistive
     /// technology's activation sends it).
-    private func tap(_ key: Key) {
+    private func tap(_ key: KeyRowCap) {
         switch key {
         case .press(_, let usage, _), .arrow(_, let usage, _):
             press(usage)
@@ -1528,6 +1804,7 @@ struct KeyRow: View {
             functionActivated(function, FunctionKey.presses(macTakes: macTakesSpecialKeys, standard: standardFunctionKeys))
         case .toggle(let toggle):
             share.tap(toggle)
+        case .own: break     // its own cap acts (ownKey)
         }
     }
 
@@ -1537,7 +1814,7 @@ struct KeyRow: View {
     /// large on a long press at the accessibility text sizes. `held`: told when a finger's press on the
     /// cap begins and ends (escape, tab and the arrows: HeldCap); the other caps act on their tap alone.
     @ViewBuilder
-    private func cap<Content: View>(open: Bool, label: String, largeContent: String? = nil, lit: Bool = false,
+    func cap<Content: View>(open: Bool, label: String, largeContent: String? = nil, lit: Bool = false,
                                     held: ((Bool) -> Void)? = nil,
                                     action: @escaping () -> Void,
                                     @ViewBuilder content: () -> Content) -> some View {
@@ -1563,7 +1840,7 @@ struct KeyRow: View {
         }
     }
 
-    private func text(_ title: String) -> some View {
+    func text(_ title: String) -> some View {
         Text(title)
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(Palette.text)
@@ -1574,7 +1851,7 @@ struct KeyRow: View {
     /// the cap) and stays lit through every use until it is tapped (#268). Where a long press shows the
     /// cap large (`capsHold`) the hold is that look's; the lock is then the accessibility action, as it is
     /// for anyone who cannot hold a cap. With the switch off the cap is a tap alone, as before the lock.
-    private func latchKey(_ key: Key, _ title: String, _ flag: KeyModifiers, label: String) -> some View {
+    private func latchKey(_ key: KeyRowCap, _ title: String, _ flag: KeyModifiers, label: String) -> some View {
         let isLocked = locked.contains(flag)
         let on = latched.contains(flag)
         return cap(open: on,
@@ -1621,7 +1898,7 @@ struct KeyRow: View {
 
     /// Every hold under way stopped (the row gone from the screen, or hidden under the row alone): none
     /// locks, and a finger still on a cap there is no longer one this row hears lift.
-    private func stopHolds() {
+    func stopHolds() {
         lockTimers.values.forEach { $0.cancel() }
         lockTimers = [:]
         modifierHold = ModifierHold()
@@ -1642,7 +1919,7 @@ struct KeyRow: View {
     }
 
     /// A key has used what is latched: a tapped modifier is gone, a locked one stays (ModifierLock).
-    private func spendLatch() { latched = ModifierLock.spent(locked: locked) }
+    func spendLatch() { latched = ModifierLock.spent(locked: locked) }
 
     #if DEBUG
     /// DEBUG `-SillInputTest 1` (ContentView's contract), the key row's half: once per launch, taps
@@ -1679,13 +1956,13 @@ private struct KeyboardToggleFrame: View {
 
 /// The phone's key row with Arrow Keys (#287, PR #315 by oyyblin) or Function Keys (#297) on: every cap in one row that
 /// slides sideways, as the thumbnails above it do, laid out by `PhoneKeyRow.Strip`: as many whole caps as fit at 44 pt or
-/// wider, and never a cut one at rest (`SlidingKeys`). Its room is the row's 44 pt as before, so nothing else on the screen
-/// moves (PhonePortraitLayout's `keys`). A cap goes down only once the scroll view has let the touch be a press, so a slide
-/// that starts on a cap should slide and send nothing; a quick tap has lifted by then, so its action is told before its
+/// wider are a page, but no page ends among the four arrows, and it moves by whole pages (`SlidingKeys`). Its room is the row's 44 pt as before, so nothing else on
+/// the screen moves (PhonePortraitLayout's `keys`). A cap goes down only once the scroll view has let the touch be a press, so
+/// a slide that starts on a cap should slide and send nothing; a quick tap has lifted by then, so its action is told before its
 /// press, and is one press all the same (HeldCap's `latePress`). VoiceOver:
 /// every cap's actions ("Show the arrow keys") take the row to each of its other groups, and VoiceOver to its first cap
 /// (#293's action). The halves' one line with Mic or Camera is the same strip. DEBUG: `-SillKeyScroll
-/// toggles|arrows|functions|end` starts it there.
+/// toggles|arrows|functions|end|<page, from 1>` starts it there.
 private struct PhoneKeyStrip<Cap: View>: View {
     let strip: PhoneKeyRow.Strip
     let height: CGFloat
@@ -1699,18 +1976,19 @@ private struct PhoneKeyStrip<Cap: View>: View {
 
     var body: some View {
         let caps = strip.caps
-        SlidingKeys(rests: strip.rests, height: height, under: under, dotsShift: dotsShift, start: Self.start(strip).map { caps[$0] }) { proxy, stop in
-            let offered = strip.offered(scrolled: strip.rests[min(stop, strip.rests.count - 1)])
+        SlidingKeys(rests: strip.rests, firsts: strip.firsts, content: strip.content, rowWidth: strip.rowWidth, height: height,
+                    under: under, dotsShift: dotsShift, start: Self.start(strip), holds: { strip.page(keeping: $0) }) { page, turn in
+            let offered = strip.offered(page: page)
             HStack(spacing: strip.gap) {
-                ForEach(caps, id: \.self) { one in
+                ForEach(Array(caps.enumerated()), id: \.element) { index, one in
                     cap(one)
-                        .frame(width: strip.capWidth, height: height)
+                        .frame(width: strip.width(at: index), height: height)
                         .accessibilityFocused($focus, equals: one)
                         .accessibilityActions {
                             ForEach(offered, id: \.self) { group in
                                 Button(PhoneKeyRow.Copy.show(group)) {
-                                    guard let reach = strip.reach(group) else { return }
-                                    proxy.scrollTo(caps[reach.stop], anchor: .leading)
+                                    guard let reach = strip.reach(group, from: page) else { return }
+                                    turn(reach.page)
                                     focus = caps[reach.cap]
                                 }
                             }
@@ -1718,26 +1996,22 @@ private struct PhoneKeyStrip<Cap: View>: View {
                         .id(one)
                 }
             }
-            // Caps come or gone under it (never by a tap in the row: Mic, or Camera and Flip, as the Mac's own switch turns): the
-            // rest nearest to where it stood.
-            .onChange(of: strip) { was, now in
-                guard was.groups != now.groups else { return }
-                let stood = was.rests[min(stop, was.rests.count - 1)]
-                let to = now.caps[now.stops[PhoneKeyRow.stop(scrolled: stood, rests: now.rests)]]
-                DispatchQueue.main.async { proxy.scrollTo(to, anchor: .leading) }
-            }
+            // The last page as wide as the others, whatever it holds, so that it too begins at the row's leading edge.
+            .frame(width: strip.content, alignment: .leading)
         }
         .frame(height: height)
     }
 
     private static func start(_ strip: PhoneKeyRow.Strip) -> Int? {
         #if DEBUG
-        switch UserDefaults.standard.string(forKey: "SillKeyScroll") {
-        case "arrows"?: return strip.reach(.arrows)?.stop
-        case "functions"?: return strip.reach(.functions)?.stop
-        case "toggles"?: return strip.groups.first { if case .toggles = $0 { return true } else { return false } }.flatMap(strip.reach)?.stop
-        case "end"?: return strip.stops.last
-        default: return nil
+        let word = UserDefaults.standard.string(forKey: "SillKeyScroll")
+        switch word {
+        case "arrows"?: return strip.reach(.arrows, from: 0)?.page
+        case "functions"?: return strip.reach(.functions, from: 0)?.page
+        case "toggles"?:
+            return strip.groups.first { if case .toggles = $0 { return true } else { return false } }.flatMap { strip.reach($0, from: 0)?.page }
+        case "end"?: return strip.stops.count - 1
+        default: return word.flatMap(Int.init).map { min(max(1, $0), strip.stops.count) - 1 }
         }
         #else
         return nil
@@ -1747,7 +2021,7 @@ private struct PhoneKeyStrip<Cap: View>: View {
 
 /// The halves' key row with Function Keys on (#297): the row as it is without, and F1 to F12 as a second page as wide
 /// (PhoneKeyRow.Pages), in as many rows (an iPad window's split row has two of six). `first` and `functions` are handed the
-/// step to the other page, for VoiceOver's action on their caps. DEBUG: `-SillKeyScroll functions|end` starts it there.
+/// step to the other page, for VoiceOver's action on their caps. DEBUG: `-SillKeyScroll functions|end|2` starts it there.
 private struct KeyPages<First: View, Functions: View>: View {
     let gap: CGFloat
     let height: CGFloat
@@ -1757,11 +2031,12 @@ private struct KeyPages<First: View, Functions: View>: View {
 
     var body: some View {
         GeometryReader { geo in
-            let pages = PhoneKeyRow.Pages(rowWidth: geo.size.width, gap: gap)
-            SlidingKeys(rests: pages.rests, height: height, under: under, start: Self.start) { proxy, _ in
+            let pages = PhoneKeyRow.Pages(rowWidth: geo.size.width, gap: gap), firsts = PhoneKeyRow.Pages.firsts
+            SlidingKeys(rests: pages.rests, firsts: firsts, content: 2 * geo.size.width + gap, rowWidth: geo.size.width, height: height,
+                        under: under, start: Self.start, holds: PhoneKeyRow.Pages.page(of:)) { _, turn in
                 HStack(spacing: gap) {
-                    first { proxy.scrollTo(1, anchor: .leading) }.frame(width: geo.size.width, height: height).id(0)
-                    functions { proxy.scrollTo(0, anchor: .leading) }.frame(width: geo.size.width, height: height).id(1)
+                    first { turn(1) }.frame(width: geo.size.width, height: height).id(firsts[0])
+                    functions { turn(0) }.frame(width: geo.size.width, height: height).id(firsts[1])
                 }
             }
         }
@@ -1770,83 +2045,180 @@ private struct KeyPages<First: View, Functions: View>: View {
 
     private static var start: Int? {
         #if DEBUG
-        return ["functions", "end"].contains(UserDefaults.standard.string(forKey: "SillKeyScroll") ?? "") ? 1 : nil
+        return ["functions", "end", "2"].contains(UserDefaults.standard.string(forKey: "SillKeyScroll") ?? "") ? 1 : nil
         #else
         return nil
         #endif
     }
 }
 
-/// A key row that slides sideways and rests only at `rests`, where every cap in view is whole (PhoneKeyRow.rest): one of them
-/// a slide. The caps cut at its edges fade while it moves (PhoneKeyRow.moving), and a dot for each of `rests` stands in the
-/// room under it, the one it rests at lit. `content` is handed the reader to take it to one of its views by id, and which of
-/// `rests` it stands at.
-private struct SlidingKeys<ID: Hashable, Content: View>: View {
+/// The key first on the key row's page, kept while the stream screen is up (StreamScreen): a turn of the device or a fold of
+/// the iPhone Duo makes another row, and that one starts on the page with this key. Read and written on the main thread;
+/// nothing is drawn from it.
+final class KeyRowPlace {
+    var key: PhoneKeyRow.Cap?
+}
+
+private struct KeyRowPlaceKey: EnvironmentKey { static let defaultValue: KeyRowPlace? = nil }
+
+extension EnvironmentValues {
+    var keyRowPlace: KeyRowPlace? {
+        get { self[KeyRowPlaceKey.self] }
+        set { self[KeyRowPlaceKey.self] = newValue }
+    }
+}
+
+/// A key row that slides sideways and rests only at `rests`, a page each, where every cap in view is whole: one of them a
+/// slide (PhoneKeyRow.turned). The caps cut at its edges fade while it moves (PhoneKeyRow.moving), and a dot for each page
+/// stands in the room under it, the one it is on or going to lit (PhoneKeyRow.Paging). After a change of its width or its
+/// caps it is on the page with the cap that was first when a person last turned it (`holds`). With Reduce Motion a page
+/// changes at once. `keys` is handed the page and the step to another.
+struct SlidingKeys<Content: View>: View {
     let rests: [CGFloat]
+    /// Each page's first cap, which is the id of a view of `keys` that begins there.
+    let firsts: [PhoneKeyRow.Cap]
+    /// How wide `keys` are, all pages of them, and the row they slide under.
+    let content: CGFloat
+    let rowWidth: CGFloat
     let height: CGFloat
     let under: CGFloat
     /// How far right of its own middle the dots stand: 0 where this is the whole row, and half of what stands still beside
     /// it where a cap does (the halves' Keyboard, PhoneKeyRow.Pinned.dotsShift), so they are under the row's middle.
     var dotsShift: CGFloat = 0
-    /// The view it starts at, for a photo; nil for the row's start.
-    let start: ID?
-    @ViewBuilder let content: (ScrollViewProxy, Int) -> Content
+    /// The page it starts on, for a photo; nil for the one the person left (KeyRowPlace), else the first.
+    let start: Int?
+    /// The page a cap is on, or the one next to it in the order where the row has not that cap.
+    let holds: (PhoneKeyRow.Cap) -> Int
+    @ViewBuilder let keys: (_ page: Int, _ turn: @escaping (Int) -> Void) -> Content
 
-    private struct Place: Equatable {
-        var stop = 0
-        /// In twentieths, so a slide redraws the row only near a stop.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.keyRowPlace) private var place
+
+    /// Where the row is, told by the scroll view as it slides; the main thread's alone. Not state: it changes with every
+    /// frame of a slide, and only `Look` is drawn from.
+    final class Slide {
+        var paging = PhoneKeyRow.Paging()
+        /// The first cap of the page a person last turned to: a new width or other caps move the row to its page and leave
+        /// it as it is, so a fold there and back ends where it began.
+        var key: PhoneKeyRow.Cap?
+        /// The pages' places it was last taken to one of: while they are others, the row is being laid out afresh and no
+        /// finger's slide ends.
+        var rests: [CGFloat] = []
+    }
+    private struct Look: Equatable {
+        var dot = 0
+        /// In twentieths, so a slide redraws the row only near a rest.
         var fade: CGFloat = 0
     }
-    @State private var place = Place()
+    /// What a change of the row is: its pages' places, or their caps.
+    private struct Shape: Equatable {
+        let rests: [CGFloat], firsts: [PhoneKeyRow.Cap]
+    }
+    @State private var slide = Slide()
+    @State private var look = Look()
+
+    private var rightToLeft: Bool { layoutDirection == .rightToLeft }
+    /// How far the row has slid from its start, for its caps' left edge `x` left of the row's, and back.
+    private func mirrored(_ x: CGFloat) -> CGFloat {
+        PhoneKeyRow.mirrored(x, content: content, rowWidth: rowWidth, rightToLeft: rightToLeft)
+    }
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                content(proxy, place.stop)
-                    .onGeometryChange(for: Place.self, of: { [rests] caps in
-                        let scrolled = -caps.frame(in: .named("keyRow")).minX
-                        return Place(stop: PhoneKeyRow.stop(scrolled: scrolled, rests: rests),
-                                     fade: (PhoneKeyRow.moving(scrolled: scrolled, rests: rests) * 20).rounded() / 20)
-                    }, action: { place = $0 })
+                keys(min(look.dot, rests.count - 1)) { page in
+                    turned(to: page)
+                    show(page, proxy)
+                }
+                .onGeometryChange(for: CGFloat.self, of: { -$0.frame(in: .named("keyRow")).minX }, action: { x in
+                    slide.paging.moved(mirrored(x), rests: rests)
+                    redraw()
+                })
             }
             .coordinateSpace(name: "keyRow")          // the scroll view's own, which the caps' place is read in
-            .scrollTargetBehavior(KeyRowSnap(rests: rests))
+            .scrollTargetBehavior(KeyRowSnap(slide: slide, rests: rests, reduceMotion: reduceMotion, mirrored: mirrored) { page in
+                turned(to: page)
+                if reduceMotion { DispatchQueue.main.async { show(page, proxy) } }
+            })
             .mask { edges }
-            #if DEBUG
             .onAppear {
-                guard let start else { return }
-                DispatchQueue.main.async { proxy.scrollTo(start, anchor: .leading) }
+                if slide.key == nil { slide.key = place?.key }
+                slide.rests = rests
+                guard let page = slide.key.map(holds) ?? start, page > 0 else { return }
+                DispatchQueue.main.async { show(page, proxy) }
             }
-            #endif
+            // Another width (a turn, a fold, an iPad's window), or caps come or gone (a switch in Settings; Mic, or Camera and
+            // Flip, as the Mac's own switch turns; never a tap in the row): the page with the cap that was first.
+            .onChange(of: Shape(rests: rests, firsts: firsts)) { _, _ in
+                let page = slide.key.map(holds) ?? start ?? 0
+                slide.paging.go(page, rests: rests)
+                redraw()
+                DispatchQueue.main.async { show(page, proxy) }
+            }
         }
         .frame(height: height)
         .overlay(alignment: .bottom) {
-            KeyRowDots(count: rests.count, lit: place.stop).offset(x: dotsShift, y: (under + KeyRowDots.dot) / 2)
+            KeyRowDots(count: rests.count, lit: look.dot)
+                .offset(x: rightToLeft ? -dotsShift : dotsShift, y: (under + KeyRowDots.dot) / 2)
         }
+    }
+
+    /// A person turned the row to `page`: its first cap is the one to keep in view from now on.
+    private func turned(to page: Int) {
+        guard firsts.indices.contains(page) else { return }
+        slide.key = firsts[page]
+        place?.key = firsts[page]
+    }
+
+    private func show(_ page: Int, _ proxy: ScrollViewProxy) {
+        guard firsts.indices.contains(page) else { return }
+        slide.rests = rests
+        slide.paging.go(page, rests: rests)
+        proxy.scrollTo(firsts[page], anchor: .leading)
+        redraw()
+    }
+
+    private func redraw() {
+        let now = Look(dot: slide.paging.dot, fade: (PhoneKeyRow.moving(scrolled: slide.paging.scrolled, rests: rests) * 20).rounded() / 20)
+        if now != look { look = now }
     }
 
     /// Clear at both edges while the row moves, over the caps cut there; at rest nothing is.
     private var edges: some View {
-        let cut = Color.black.opacity(1 - place.fade)
+        let cut = Color.black.opacity(1 - look.fade)
         return HStack(spacing: 0) {
             LinearGradient(colors: [cut, .black], startPoint: .leading, endPoint: .trailing).frame(width: PhoneKeyRow.fadeWidth)
             Color.black
             LinearGradient(colors: [.black, cut], startPoint: .leading, endPoint: .trailing).frame(width: PhoneKeyRow.fadeWidth)
         }
     }
-}
 
-/// A slide of the key row ends at the next place it rests, or back where it was (PhoneKeyRow.rest); after a change of its
-/// size it stands at the nearest.
-private struct KeyRowSnap: ScrollTargetBehavior {
-    let rests: [CGFloat]
+    /// A slide of the key row ends on the next page, or back on the one it was on (PhoneKeyRow.turned). With Reduce Motion it
+    /// ends where the finger left it, and `lifted` shows the page at once.
+    private struct KeyRowSnap: ScrollTargetBehavior {
+        let slide: Slide
+        let rests: [CGFloat]
+        let reduceMotion: Bool
+        let mirrored: (CGFloat) -> CGFloat
+        let lifted: (Int) -> Void
 
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        target.rect.origin.x = PhoneKeyRow.rest(from: context.originalTarget.rect.minX, to: target.rect.minX, rests: rests)
+        func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+            // No slide, the scroll view asking after a change of its size: the page stays (`Shape`'s change shows it).
+            guard slide.rests == rests, abs(target.rect.minX - context.originalTarget.rect.minX) > 0.01 else {
+                if rests.indices.contains(slide.paging.page) { target.rect.origin.x = mirrored(rests[slide.paging.page]) }
+                return
+            }
+            let stood = slide.paging.scrolled
+            slide.paging.lifted(from: mirrored(context.originalTarget.rect.minX), to: mirrored(target.rect.minX), rests: rests)
+            guard rests.indices.contains(slide.paging.page) else { return }
+            target.rect.origin.x = mirrored(reduceMotion ? stood : rests[slide.paging.page])
+            lifted(slide.paging.page)
+        }
     }
 }
 
-/// A dot for each place the key row rests at, the one it stands at lit, as the Desktop button's dots (DesktopStopDots).
+/// A dot for each page of the key row, the one it is on, or going to, lit, as the Desktop button's dots (DesktopStopDots).
 private struct KeyRowDots: View {
     static let dot: CGFloat = 3
     let count: Int
@@ -1864,7 +2236,7 @@ private struct KeyRowDots: View {
 }
 
 /// VoiceOver's action on a cap, where there is one.
-private struct NamedAction: ViewModifier {
+struct NamedAction: ViewModifier {
     let action: (name: String, perform: () -> Void)?
 
     @ViewBuilder func body(content: Content) -> some View {

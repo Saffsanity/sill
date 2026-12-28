@@ -328,14 +328,21 @@ let sections = S.sections(f)
 check(sections.map(\.title) == ["Picture", "Network", "Mac", "This iPhone", "Sound"], "the sections: \(sections.map(\.title))")
 func rows(_ title: String, _ s: [S.Section] = sections) -> [String] { s.first { $0.title == title }?.rows.map(\.text) ?? [] }
 var glowing = f
-glowing.room = "Screen up to 2.4× white now, 8× at most"
-check(rows("Picture", S.sections(glowing)) == [rows("Picture")[0], "Screen up to 2.4× white now, 8× at most"] + rows("Picture").dropFirst(), "HDR: how bright the screen goes, under the codec")
-check(S.sections(glowing)[0].rows[1].spoken == "Screen up to 2.4 times white now, 8 times at most", "and its × spoken")
+glowing.room = "This iPhone’s screen up to 2.4× white now, 8× at most"
+check(rows("Picture", S.sections(glowing)) == [rows("Picture")[0], "This iPhone’s screen up to 2.4× white now, 8× at most"] + rows("Picture").dropFirst(), "HDR: how bright the screen goes, under the codec")
+check(S.sections(glowing)[0].rows[1].spoken == "This iPhone’s screen up to 2.4 times white now, 8 times at most", "and its × spoken")
 check(rows("Picture") == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 120",
                           "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 2 waited for a keyframe · 3 keyframes",
                           "Keyframes asked for: 1"], "Picture: \(rows("Picture"))")
 check(sections[0].graphAfter == 2, "the graph after the second row")
 check(rows("Network") == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 · jitter 2 ms", "Received 412.3 MB"], "Network: \(rows("Network"))")
+var keyed = f; keyed.keyExchange = "Key exchange X25519MLKEM768 \u{00B7} quantum-safe"; keyed.keyMark = .safe
+check(rows("Network", S.sections(keyed)) == ["Wi\u{2011}Fi", "Round trip 7 ms, worst 31 \u{00B7} jitter 2 ms", "Key exchange X25519MLKEM768 \u{00B7} quantum-safe", "Received 412.3 MB"],
+      "the key exchange, after the round trip: \(rows("Network", S.sections(keyed)))")
+check(S.sections(keyed)[1].rows[2].spoken == "Key exchange X25519MLKEM768, quantum-safe" && S.copied(keyed, at: Date(timeIntervalSince1970: 0)).contains("Key exchange X25519MLKEM768"),
+      "\u{2026}spoken without its dot, and in the copy: it names nobody")
+check(S.sections(keyed).flatMap(\.rows).filter { $0.mark != nil }.map(\.text) == [keyed.keyExchange!] && S.sections(keyed)[1].rows[2].mark == .safe,
+      "\u{2026}with its mark in front, and no other row has one")
 check(rows("Mac") == ["Noah’s MacBook Pro", "Mac16,10 · macOS 27.2.1 · Sill 0.7.1", "Virtual Desktop 979×594 @2× · 120 Hz",
                       "Encoder hardware · 4.1 ms a frame, worst 9.3", "Frames a second: captured 118 · encoded 117 · skipped 1 (encoder busy)"], "Mac: \(rows("Mac"))")
 check(rows("This iPhone") == ["iPhone (iPhone18,9) · iOS 27.3 · Sill 0.7.1 (4)", "Thermal nominal · Low Power Mode off · battery 64%"],
@@ -372,18 +379,39 @@ paced.macRate = 60; paced.rateReason = .setting; paced.screenRate = 120; paced.o
 paced.toShown = .init(typical: 6.1, worst: 14); paced.decode = .init(typical: 2.4, worst: 5)
 let pacedRows = rows("Picture", S.sections(paced))
 check(pacedRows == ["1958×1188 · HEVC · scale 1×", "116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)",
-                    "Screen 120 Hz · arriving to shown 6.1 ms, worst 14 · decoding 2.4 ms",
+                    "This iPhone’s screen at 120 Hz · arriving to shown 6.1 ms, worst 14 · decoding 2.4 ms",
                     "18.4 Mbps · target 30 · age 4 ms, worst 11", "Last minute: 1 dropped · 14 overtaken · 2 waited for a keyframe · 3 keyframes",
                     "Keyframes asked for: 1"], "Picture with the screen's part: \(pacedRows)")
 check(S.sections(paced)[0].graphAfter == 2, "the graph still after the rate's row")
 let pacedSpoken = S.sections(paced)[0].rows.map(\.spoken)
 check(pacedSpoken[1] == "116 frames a second arriving, 115 shown, the Mac streams at 60: its Frame Rate setting"
-      && pacedSpoken[2] == "Screen 120 hertz, arriving to shown 6.1 milliseconds, worst 14, decoding 2.4 milliseconds", "spoken: \(pacedSpoken)")
+      && pacedSpoken[2] == "This iPhone’s screen at 120 hertz, arriving to shown 6.1 milliseconds, worst 14, decoding 2.4 milliseconds", "spoken: \(pacedSpoken)")
 check(copiedLines(paced).contains("116 fps arriving · 115 shown · Mac at 60 (its Frame Rate setting)"), "and in the copy")
 paced.screenRate = 60; paced.screenAsked = 60; paced.toShown = nil; paced.decode = nil
-check(S.sections(paced)[0].rows[2].text == "Screen 60 Hz (asked for 60)" && S.sections(paced)[0].rows[2].spoken == "Screen 60 hertz (asked for 60)", "what the screen was asked for: \(S.sections(paced)[0].rows[2])")
+check(S.sections(paced)[0].rows[2].text == "This iPhone’s screen at 60 Hz (asked for 60)" && S.sections(paced)[0].rows[2].spoken == "This iPhone’s screen at 60 hertz (asked for 60)", "what the screen was asked for: \(S.sections(paced)[0].rows[2])")
 paced.screenRate = 80; paced.screenAsked = 120
-check(copiedLines(paced).contains("Screen 80 Hz (asked for 120)"), "and where iOS gives another")
+check(copiedLines(paced).contains("This iPhone’s screen at 80 Hz (asked for 120)"), "and where iOS gives another")
+// Noah, 2026-12-27, of "Mac at 90 (its Frame Rate setting)" over "Screen 120 Hz (asked for 120)", the Duo's own: "why was the virtual screen at
+// 120Hz?" Each screen is named as whose it is, the Mac's beside its rate where the Mac says it.
+var ninety = f
+ninety.arriving = 17; ninety.shown = 13; ninety.macRate = 90; ninety.rateReason = .setting; ninety.macDisplay = 90; ninety.screenRate = 120; ninety.screenAsked = 120
+let ninetyRows = S.sections(ninety)[0].rows
+check(ninetyRows[1].text == "17 fps arriving · 13 shown · Mac at 90 (its Frame Rate setting), its display at 90 Hz"
+      && ninetyRows[2].text == "This iPhone’s screen at 120 Hz (asked for 120)", "whose screen each rate is: \(ninetyRows[1].text) / \(ninetyRows[2].text)")
+check(ninetyRows[1].spoken == "17 frames a second arriving, 13 shown, the Mac streams at 90: its Frame Rate setting, its display at 90 hertz"
+      && ninetyRows[2].spoken == "This iPhone’s screen at 120 hertz (asked for 120)", "and spoken: \(ninetyRows[1].spoken)")
+// 2026-12-27: the screen follows the pictures, and is at its full rate for a touch: the row says why it was asked for more.
+ninety.macRate = 80; ninety.macDisplay = 80; ninety.screenRaised = true
+check(S.sections(ninety)[0].rows[2].text == "This iPhone’s screen at 120 Hz (asked for 120, for a touch or Sill’s own movement)", "while a finger is down: \(S.sections(ninety)[0].rows[2].text)")
+ninety.screenRaised = false; ninety.screenRate = 80; ninety.screenAsked = 80
+check(S.sections(ninety)[0].rows[2].text == "This iPhone’s screen at 80 Hz (asked for 80)", "and the picture's own again: \(S.sections(ninety)[0].rows[2].text)")
+ninety.screenRate = 120; ninety.screenAsked = 120
+ninety.deviceKind = "iPad"; ninety.rateReason = nil; ninety.macDisplay = 120; ninety.macRate = 120
+check(S.sections(ninety)[0].rows[1].text == "17 fps arriving · 13 shown · Mac at 120, its display at 120 Hz"
+      && S.sections(ninety)[0].rows[2].text == "This iPad’s screen at 120 Hz (asked for 120)", "an iPad's, and no reason: \(S.sections(ninety)[0].rows[1].text)")
+check(S.sections(ninety).flatMap(\.rows).allSatisfy { !$0.text.hasPrefix("Screen ") }, "no row begins with a screen that is nobody's")
+ninety.macRate = nil
+check(S.sections(ninety)[0].rows[1].text == "17 fps arriving · 13 shown", "nothing of the Mac's display without its rate")
 var timeOnly = f; timeOnly.toShown = .init(typical: 8, worst: 9.5)
 check(rows("Picture", S.sections(timeOnly))[2] == "Arriving to shown 8 ms, worst 9.5", "a row starts with a capital: \(rows("Picture", S.sections(timeOnly)))")
 var evenly = paced
@@ -483,7 +511,9 @@ check(olderMac == ["Studio", "Sill 0.7.0", "The Desktop", S.Copy.olderMac], "an 
 let olderText = olderSections.flatMap { $0.rows.map(\.text) }.joined(separator: "\n")
 check(!olderText.lowercased().contains("unknown") && !olderText.contains("Encoder") && !olderText.contains("captured"),
       "an older Mac: no row it cannot fill")
+check(rows("This iPad", olderSections) == ["iPad (iPad16,6) · iPadOS 27.1"], "an iPad's system is iPadOS: \(rows("This iPad", olderSections))")
 check(olderSections.map(\.title) == ["Picture", "Network", "Mac", "This iPad"], "an older Mac on an iPad: \(olderSections.map(\.title))")
+check(rows("This iPad", olderSections).first == "iPad (iPad16,6) · iPadOS 27.1", "an iPad's system is iPadOS: \(rows("This iPad", olderSections))")
 check(!rows("Picture", olderSections).contains { $0.contains("shown") || $0.contains("dropped") || $0.contains("target") || $0.contains("age") },
       "what is not known is left out of a row, never 0: \(rows("Picture", olderSections))")
 check(S.copied(older, at: Date(timeIntervalSince1970: 0), timeZone: TimeZone(identifier: "UTC")!).contains(S.Copy.olderMac), "the copy says it too")

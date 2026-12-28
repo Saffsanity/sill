@@ -372,8 +372,9 @@ if let path = env["SILL_CHECK_ROOT"] {
     let catching = source("Sources/SillHost/CrashCatch.swift")
     let handler = part(catching, from: "    private static let caught:", to: "\n    }\n}").split(separator: "\n").filter { !$0.drop(while: { $0 == " " }).hasPrefix("//") }.joined(separator: "\n")
     check(catching.contains("        sigaltstack(&stack, nil)\n") && catching.contains("            a.sa_flags = SA_SIGINFO | SA_ONSTACK\n") && catching.contains("            sigfillset(&a.sa_mask)\n"), "a stack of its own for the main thread's overflow, and no signal inside the handler")
-    check(inOrder(main, ["\nTerminalPairingLink.runIfAsked()\n", "\nAfterCrash.runIfAsked()\n", "\nHostLog.shared.configure(", "\nAfterCrash.arm()\n", "\nlet app = NSApplication.shared\n"]),
-          "the run after a crash ends before the app and its log; the watch is set before the app runs")
+    let reader = main.range(of: "AppArgument.read("), short = main.range(of: "\nAfterCrash.runIfAsked()\n")
+    check(reader != nil && short != nil && short!.upperBound <= reader!.lowerBound && inOrder(main, ["\nAfterCrash.runIfAsked()\n", "\nHostLog.shared.configure(", "\nAfterCrash.arm()\n", "\nlet app = NSApplication.shared\n"]),
+          "the run after a crash ends before the arguments are read, which would refuse it, and before the app and its log; the watch is set before the app runs")
     check(after.contains("        guard AppModel.bundled else { exit(2) }\n") && after.contains("        if AppModel.bundled { Reopener.armForCrash() }\n"), "Sill.app only")
     check(after.contains("updating: { UpdateInstaller.readNote(AppUpdater.pendingNote) != nil }"), "an update's watcher asked, as for a stuck Sill")
     check(after.contains("excluding: getpid())\n                .contains { $0.uid == getuid() && ProcessLife.parent(of: $0.pid) == 1 }"), "another Sill: this account's, and one macOS opened")

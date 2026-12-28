@@ -406,6 +406,7 @@ New:
 - `iOSClient/FilePickers.swift`: the Files picker (`UIDocumentPickerViewController(forOpeningContentTypes:
   [.item], asCopy: false)`, several), the Photos picker (`PHPickerViewController`, `.current` representation so
   originals come as they are, HEIC and HEVC included), Quick Look for Show.
+- `iOSClient/FilesOverStream.swift`: Preview's Quick Look and Open's folder over the stream (§8.4, "Open").
 - `iOSClient/PictureDrop.swift`: a `UIDropInteraction` on `InputOverlayView`.
 - `iOSClient/FileChip.swift`: the chip (sending, receiving, an offer to accept, the result).
 - `iOSClient/PhotoSaver.swift`: add-only access, `PHAssetCreationRequest` from a file.
@@ -449,9 +450,27 @@ chip waits while a file's shows), `InputOverlay.swift` (the drop's mapping throu
 - Into `Documents/From ‹Mac›/` (`UIFileSharingEnabled`, so On My iPad › Sill shows in the Files app: the same
   change #284's recordings need), staged in `Library/Application Support/Sill/Incoming` (same volume), complete file
   protection once kept, as the tiles' pictures have.
-- The chip: "‹name› from ‹Mac› is in Files › Sill." with Show (Quick Look, which carries the system's Share) and,
-  for a photo or a video, Save to Photos. With Save Photos and Videos to Photos on, those go to Photos (add-only
+- The chip: "‹name› from ‹Mac› is in Files › Sill." with Preview (Show until 2026-12-27; Quick Look, which carries the system's Share), Open
+  (below) and, for a photo or a video, Save to Photos. With Save Photos and Videos to Photos on, those go to Photos (add-only
   access asked when the switch goes on) and leave Files once Photos has them.
+- Open (Noah, 2026-12-27: "There should be another button called open, which would open the file folder in files"): the
+  folder From ‹Mac› in the system's document picker, started there by `directoryURL`: Files' own browser, inside Sill. A
+  file tapped there opens in Quick Look. Not the Files app itself, because Apple documents no way to open that at a folder
+  (read 2026-12-27): `shareddocuments:` with the folder's path is what other apps use, and an engineer of Apple's calls it
+  undocumented and says not to build on it (developer.apple.com/forums/thread/781930; 761314 adds App Review's 2.5.1);
+  `UIDocumentBrowserViewController`, which can reveal a file, must be an app's root and is unsupported in a modal
+  presentation, where its documentation names the picker instead (documentation/uikit/adding-a-document-browser-to-your-app);
+  `directoryURL` is documented, as where the picker tries to start (documentation/uikit/uidocumentpickerviewcontroller/directoryurl).
+  The picker cannot be told to select a file. No folder a person chose and no iCloud Drive is involved: files from a Mac
+  always go to Sill's own Documents.
+- Preview, Open and the folder icon (Noah, 2026-12-27: "show should move to preview. And then you can use the word open. And if
+  the word open doesn't fit, you can use a files icon"): `DeviceFilesCopy.receivedRows` is the order tried, the first that fits
+  showing: every button on one row with the word Open; the same with a folder icon for it; then Save to Photos on a row of its
+  own, with the word, and with the icon. Preview and Open always share a row
+  and no text shrinks; Save to Photos on its own row may take two lines (French at 320 points). VoiceOver says "Open the
+  folder" for both. Where each shows, by language and text size: the step file 2026-12-27-files-open-button.md.
+- Preview and Open are there while a kept file is still where it was saved (`DeviceFilesCopy.receivedButtons`). While either is
+  up the notice waits, and a hardware keyboard's keys do not go to the Mac.
 - No disk-space query: a full device ends the transfer with "There isn’t enough room on this ‹iPad› for
   ‹name›." (the write's ENOSPC), so the privacy manifest gains nothing (§17, Q12).
 
@@ -462,7 +481,8 @@ chip waits while a file's shows), `InputOverlay.swift` (the drop's mapping throu
   what was partial.
 - Sill leaving the screen: a background task while a transfer runs; when iOS ends it, the transfer is cancelled
   (`background`) and the chip says so when Sill comes back. With Picture in Picture showing, the app runs and the
-  transfer goes on.
+  transfer goes on. From iOS 26, with Live Activities › Files on Their Way ticked (the default), iOS carries a transfer the
+  person began to its end instead, with a card of its own (docs/live-activities-plan.md).
 - The device's auto-lock stays off while a transfer runs (DeviceIdlePolicy's new input), as while a window streams
   and the person uses it.
 
@@ -508,7 +528,7 @@ while locked (the panel's header already says why).
 - "‹Mac› wants to send you ‹name› (‹size›)." with Accept and Decline · "‹n› files (‹size›)"
 - Get Files, waiting: "Choose files on ‹Mac›"; once the panel is in the picture, "Choose the files on ‹Mac›’s picture".
 - "Receiving ‹name› from ‹Mac›" with "42%" and Cancel
-- "‹name› from ‹Mac› is in Files › Sill." with Show, and Save to Photos for a photo or video · "Saved to Photos."
+- "‹name› from ‹Mac› is in Files › Sill." with Preview, Open (VoiceOver: "Open the folder"; a folder icon where the word has no room), and Save to Photos for a photo or video · "Saved to Photos."
 - "Send ‹name› to ‹Mac›?" with Send and Cancel · "Connect to a Mac to send ‹name›."
 - Announced to VoiceOver: the start, the end, a failure; the chip's value is the percentage.
 
