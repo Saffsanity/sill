@@ -101,6 +101,13 @@ check(F.moved("b", up: true, in: before, shown: before) == ["b", "a", "c", "d"] 
 check(F.moved("a", up: true, in: before, shown: before) == nil && F.moved("d", up: false, in: before, shown: before) == nil && F.moved("x", up: true, in: before, shown: before) == nil,
       "nothing past the ends, nor for one that is none")
 check(F.moved("d", up: true, in: before, shown: ["a", "d"]) == ["d", "a", "b", "c"] && F.moved("a", up: false, in: before, shown: ["a", "d"]) == ["b", "c", "d", "a"], "past the ones not shown")
+// Sill for Mac itself, which a Mac from before lists among its apps: never offered, starred or not (2026-12-27).
+let withSill = [AppInfo(name: "Sill", bundleID: "me.saffer.sill.mac"), AppInfo(name: "Notes", bundleID: "notes")]
+for starred in [[], ["me.saffer.sill.mac", "notes"]] {
+    let s = AppsList.sections(apps: withSill, open: [], favorites: starred, showsFavorites: true, sort: .aToZ, dates: nil)
+    check((s.favorites + s.all).map(\.bundleID) == ["notes"], "Sill itself offered as an app to open")
+}
+
 var random = SystemRandomNumberGenerator()
 for _ in 0..<2000 {
     let list = Array("abcdefgh").map(String.init).shuffled(using: &random)
