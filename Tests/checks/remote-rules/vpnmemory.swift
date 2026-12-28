@@ -275,7 +275,7 @@ func vpnMemory() {
     }
     check("failed: the first attempt that ended with the worst failure names the address; none counted: the first dialed",
           R.failed([(.noAnswer, listedC), (.noAnswer, remembered)], candidates: [remembered]).candidate == listedC
-          && R.failed([], candidates: [rememberedName, remembered]).candidate == rememberedName && R.failed([], candidates: []).failure == .noAnswer
+          && R.failed([], candidates: [rememberedName, remembered]).candidate == rememberedName && R.failed([], candidates: []).failure == .noAddress
           && R.failed([(.noAnswer, listedC), (.vpnOff, remembered)], candidates: [listedC]).failure == .vpnOff)
     check("the hint's VPN: the first address with a service name, typed or remembered", RemoteCopy.vpnName([wifi, router, wg, ts4]) == "Tailscale"
           && RemoteCopy.vpnName([wifi]) == nil && RemoteCopy.vpnName([wifi, MacAddress(host: "10.8.0.6", kind: MacAddress.vpn, via: "Home WireGuard"), ts4]) == "Home WireGuard")

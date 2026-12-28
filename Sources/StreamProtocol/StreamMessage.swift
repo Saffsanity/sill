@@ -152,7 +152,7 @@ public enum StreamMessageKind: UInt8 {
     //   29–31, 33, 35–42  pull request #66 (Sill Viewer, with #72 and #73). #158 writes 33 too
     //                     (`editableFocus`): for #158 and #66 to settle
     //   52, 53    pull request #486 (the Mac's menu bar items)
-    //   57        free (51: unlockTyping, above; 54: bringToDesktop, 55: gamepad and 56: dictatedBreak, below)
+    //   57        native touch (`touches`, a case below; 51: unlockTyping, above; 54: bringToDesktop, 55: gamepad and 56: dictatedBreak, below)
     //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
     //   59        free
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
@@ -214,6 +214,12 @@ public enum StreamMessageKind: UInt8 {
     case deviceTakes = 65    // device → host: JSON DeviceTakes — no sound while it is muted, no picture while nobody can see
                              // it (`{"sound":false}`, `{"picture":false}`), `{}` everything again. Only to a host whose
                              // window list says `deviceTakes` 1 or more. Never a person (DisplayWake)
+    // Native touch (NativeTouch.swift; docs/steps/2026-12-25-native-touch.md), on the number kept for it since 2026-12-21.
+    // Older hosts map it to `.unknown` and skip it.
+    case touches = 57        // device → host: JSON TouchFrame — its Touch Mode is Native Touch or no longer (`on`), and every
+                             // finger on the picture as a finger (`touches`), for the touchscreen the Mac makes. `on` only to a
+                             // host whose window list says `nativeTouch`, a stroke of `touches` only while it says 2. A person at
+                             // the device, as kind 8 is; moves no pointer
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

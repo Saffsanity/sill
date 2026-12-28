@@ -210,11 +210,14 @@ enum RemoteDialPolicy {
     /// Why a dial failed, for the status line (§7.8), most telling first in `priority`.
     enum Failure: String, CaseIterable, Equatable {
         case wrongMac, revoked, remoteOff, busy, refused, vpnOff, nameNotFound, localNetwork, notSill, noAnswer
+        /// Nothing was dialed: this device has no address of the Mac's (`failed`; SavedMacs.hasAddress).
+        case noAddress
     }
 
     /// Wrong Mac first (the pin failed: acting on anything else would be wrong), then the Mac's own
-    /// answers, then what this device can fix, then silence.
-    static let priority: [Failure] = [.wrongMac, .revoked, .remoteOff, .busy, .refused, .vpnOff, .nameNotFound, .localNetwork, .notSill, .noAnswer]
+    /// answers, then what this device can fix, then silence. A dial with no address has no other failure.
+    static let priority: [Failure] = [.wrongMac, .revoked, .remoteOff, .busy, .refused, .vpnOff, .nameNotFound, .localNetwork, .notSill, .noAnswer,
+                                      .noAddress]
 
     static func worst(_ failures: [Failure]) -> Failure? {
         priority.first { failures.contains($0) }
@@ -222,8 +225,11 @@ enum RemoteDialPolicy {
 
     /// A dial every attempt of which failed (RemoteConnector): its most telling failure, no answer
     /// when none counted, and the address that failure came from (the first attempt that ended so;
-    /// with none, the first address dialed), for the status line (RemoteCopy.dialFailure).
+    /// with none, the first address dialed), for the status line (RemoteCopy.dialFailure). A dial with
+    /// nothing to dial never asked the Mac anything, so it must not say that the Mac didn't answer: a Mac
+    /// paired at home while its Remote Access was off has given this device no address (2026-12-21).
     static func failed(_ results: [(Failure, Candidate)], candidates: [Candidate]) -> (failure: Failure, candidate: Candidate?) {
+        guard !candidates.isEmpty else { return (.noAddress, nil) }
         let failure = Self.worst(results.map(\.0)) ?? .noAnswer
         return (failure, results.first { $0.0 == failure }?.1 ?? candidates.first)
     }
@@ -342,6 +348,9 @@ enum RemoteCopy {
                 return "\(mac) didn’t answer at \(at). If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac."
             }
             return vpnName.map { "\(mac) didn’t answer. It may be asleep, or \($0) may be off on the Mac." } ?? "\(mac) didn’t answer. It may be asleep."
+        case .noAddress:
+            // The Mac tells a device its addresses while Remote Access is on, over any connection at home (kind 18).
+            return "This \(device) has no address for \(mac) away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."
         }
     }
 
