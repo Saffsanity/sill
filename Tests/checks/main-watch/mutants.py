@@ -19,8 +19,23 @@ INPUT = "Sources/SillHost/InputInjector.swift"
 PLOCK = "Sources/SillHost/PrivacyLock.swift"
 KEYS = "Sources/SillHost/KeychainIdentityStore.swift"
 PERMS = "Sources/SillMenuBar/Permissions.swift"
-READ = [P, R, A, SINK, LOCK, MODEL, COORD, HOOKS, DOG, OPEN, INPUT, PLOCK, KEYS, PERMS]
+PADS = "Sources/SillHost/PadHub.swift"
+FEED = "Sources/SillHost/SillMicrophoneFeed.swift"
+DEVICE = "Sources/SillHost/SillMicrophoneDevice.swift"
+READ = [P, R, A, SINK, LOCK, MODEL, COORD, HOOKS, DOG, OPEN, INPUT, PLOCK, KEYS, PERMS, PADS, FEED, DEVICE]
 M = [
+    # No wait of the main thread's without a bound (2026-12-25), read as text.
+    ("an unlock waits for good", LOCK, "        guard done.wait(timeout: .now() + Self.upNowWait) == .success, let up", "        done.wait()\n        guard let up"),
+    ("an unlock waits half a minute", LOCK, "private static let upNowWait = 0.5\n", "private static let upNowWait = 30.0\n"),
+    ("no answer taken for a lock screen", LOCK, "so nothing is typed.\")\n            return false\n", "so nothing is typed.\")\n            return true\n"),
+    ("the follow-up holds the main thread", COORD, "                let up = await SessionLock.shared.lockScreenUp()        //", "                let up = SessionLock.shared.lockScreenUpNow()        //"),
+    ("Quit waits for the controllers for good", PADS, "        _ = done.wait(timeout: .now() + 1)\n", "        done.wait()\n"),
+    ("the sound service asked at launch", FEED, "        state = SillMicrophoneDevice.stateByFiles(app: app)\n", "        state = SillMicrophoneDevice.read(app: app).state\n"),
+    ("the microphone's first reading never made", FEED, "        reread()        // the first reading", "        // the first reading"),
+    ("the files' state asks the sound service", DEVICE, "feedFound: false)\n    }", "feedFound: device(uid: MicrophoneSetup.feedUID) != nil)\n    }"),
+    ("every permission read at each change of the status", MODEL, "                self?.permissions.refreshStatus()\n", "                self?.permissions.refresh()\n"),
+    ("the camera's read with the status", PERMS, "    private func readStatus() {\n", "    private func readStatus() {\n        camera = Self.cameraAccess()\n"),
+    ("a whole look without the two", PERMS, "began(\"a look at Sill's permissions\")\n        readStatus()\n", "began(\"a look at Sill's permissions\")\n"),
     # The asks.
     ("said at 30 s", P, "    static let limit: Double = 60\n", "    static let limit: Double = 30\n"),
     ("asked every minute", P, "    static let tick: Double = 20\n", "    static let tick: Double = 60\n"),

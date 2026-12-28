@@ -32,5 +32,15 @@ Kinds 52 and 53, and main merged (2026-12-28, main at e20a92cb): written with 48
 microphone and files, so the request moved to 52 and the reply to 53, the numbers Noah gave on the pull request on
 2026-12-15. No public build carried the old numbers. With them moved: the held-numbers list in StreamMessage.swift; the
 `protocol`, `pointer-control`, `compatibility` and `gamepad-wire` checks; `display-wake` (52 is a person at the device, as
-a menu item chosen, kind 25, is; its mutant M82); `mac-trust` (52 goes to any Mac and 53 is heard from any, as kinds 25 and
+a menu item chosen, kind 25, is; its mutant M88); `mac-trust` (52 goes to any Mac and 53 is heard from any, as kinds 25 and
 24 are); docs/COMPATIBILITY.md and docs/LAYOUT.md. Not run again on a device since the merge.
+
+The wire's registry (2026-12-28, main merged again at f75680af): `Tests/checks/wire-registry/registry.tsv` has this branch's
+lines, all `claimed` with #486 as owner: kind 52 (gated: list.menuBarExtras) and kind 53 (answer) in place of the two
+numbers held for it, the 13 fields of MenuBarExtra, MenuBarExtraCommand, MenuBarExtraRequest, MenuBarExtraReply and
+WindowList.menuBarExtras, and the 11 cases of the request's and the reply's enums. docs/COMPATIBILITY.md no longer lists 52
+and 53 among the held numbers. Once this is on main, `claimed` becomes `main` in those lines.
+
+Verified at that merge (one Mac): both builds (the iOS app for the Simulator); 206 of the 208 pure checks. The other two,
+`device-files` and `device-keys`, fail on this Mac on main without this branch too. The mutants of `wire-registry` (25),
+`wire-floor` (6) and `display-wake` (105) are all caught. Not run again on a device.
