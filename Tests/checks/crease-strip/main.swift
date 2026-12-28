@@ -205,7 +205,10 @@ check(screen.contains("above: crease ? CreaseStrip.toKeys / 2 : LaptopKeyboard.t
 check(screen.contains("openApps: { toggleDrawer() }") && screen.components(separatedBy: "drawerOpen.toggle()").count == 2 && !view.contains("toggleKeyboard"),
       "Apps goes the Apps button's way, which asks AppsKeyboard, and nothing here asks for iOS's keyboard")
 check(view.contains("lit: settingsOpen, room,") && !view.contains("Full Screen\""), "Settings is a tap alone")
-check(panel.contains("if laptopKeyboard { Footnote(text: CreaseStrip.Copy.footnote) }") && panel.contains("Toggle(isOn: $creaseStrip)"), "the switch under Laptop Keyboard, while that is on")
+check(inOrder(panel, ["one(.laptopKeyboard)", "if laptopKeyboard {", "one(.creaseStrip)", "if laptopKeyboard {", "Footnote(text: CreaseStrip.Copy.footnote)"]) && panel.contains("Toggle(isOn: $creaseStrip)"), "the switch under Laptop Keyboard, while that is on")
+
+check(view.contains("toggles: soundKey ? share.shown : share.shown.filter { $0 != .sound }") && inOrder(view, ["case .toggle(.sound):", "sound(room, share.sound ?? .off)", "SoundMenu(share: share)", "share.tap(.sound)"]),
+      "Sound as in the key row: with Sound Key alone, its tap, and its menu at a hold")
 
 print("crease-strip: \(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

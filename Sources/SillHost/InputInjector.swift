@@ -145,6 +145,8 @@ final class InputInjector {
             switchInputSource(language)
         case .specialKey(let name, let modifiers):
             specialKey(name, modifiers: modifiers, from: device)
+        case .combination(let character, let modifiers):
+            combination(character, modifiers: modifiers, from: device)
         }
     }
 
@@ -843,6 +845,26 @@ final class InputInjector {
             return
         }
         post(strokes, by: device)
+    }
+
+    /// A combination a device names by its character (`InputEvent.combination`): the key that has it on this Mac's layout, down
+    /// and up with its modifiers' own keys around it, as a device's own keys go (CombinationKeys says which). One of macOS's own
+    /// two goes as a gesture's shortcut does. None at a locked Mac, whose lists offer none: a device sends it plain keys.
+    private func combination(_ text: String, modifiers: UInt64, from device: KeyStrokes.Device) {
+        if lockReading?().locked == true { Stats.shared.bump("in.locked"); return }
+        let macOS = dryRun ? [:] : SymbolicHotKeys.read(CombinationKeys.macOS.keys.sorted()) ?? [:]
+        guard let character = KeyCombination.read(text),
+              let press = CombinationKeys.press(character, modifiers: modifiers, layout: layout.whole(), hotKeys: macOS) else {
+            Stats.shared.bump("in.unknownKey")
+            return
+        }
+        switch press {
+        case .macOS(let keyCode, let flags): chord(keyCode: keyCode, flags: flags)
+        case .key(let usage, let all):
+            for step in CombinationKeys.strokes(usage: usage, modifiers: all) {
+                key(hidUsage: step.usage, down: step.down, modifiers: step.modifiers, from: device)
+            }
+        }
     }
 
     /// What each keyboard event carries beside its modifiers, as a keyboard's does: a key's own fn and numeric pad,

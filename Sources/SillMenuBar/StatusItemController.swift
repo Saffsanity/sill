@@ -18,6 +18,8 @@ struct MenuEntry: Equatable {
         case setVirtualDesktop(Bool)
         case setDirectWireless(Bool)
         case setSendAudio(Bool)
+        /// Stay Awake, which a device turned on: off.
+        case endStayAwake
         case setMaxFPS(Int), setBitrate(Int), setCaptureScale(CGFloat)
         case toggleLaunchAtLogin
         case showLog, showSettings, quit
@@ -144,6 +146,13 @@ enum MenuBuilder {
         }
         if !filesGroup.isEmpty {
             menu += filesGroup
+            menu.append(.separator)
+        }
+
+        // Stay Awake, only while a device's key keeps this Mac awake (MacKeyHub): what does it, and the way to end it here.
+        if let device = p.stayAwake {
+            menu.append(MenuEntry(kind: .item, title: MacKeyWords.stayAwake, subtitle: MacKeyWords.stayAwakeNote(device), checked: true,
+                                  action: .endStayAwake))
             menu.append(.separator)
         }
 
@@ -447,6 +456,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .setVirtualDesktop(let on): model.settings.config.virtualDesktop = on
         case .setDirectWireless(let on): model.settings.config.directWireless = on
         case .setSendAudio(let on): model.settings.config.sendAudio = on
+        case .endStayAwake: model.coordinator?.endStayAwake()
         case .setMaxFPS(let fps): model.settings.config.maxFPS = fps
         case .setBitrate(let bitrate): model.settings.config.bitrate = bitrate
         case .setCaptureScale(let scale): model.settings.config.captureScale = scale

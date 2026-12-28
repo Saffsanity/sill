@@ -94,30 +94,37 @@ enum SoundKey {
 
     enum Copy {
         /// The switch in Settings, and the line under it.
-        static let title = "Sound Key"
+        static let title = String(localized: "Sound Key")
         static func footnote(device: String) -> String {
-            "Tap Sound to mute just this \(device). Hold it to turn Send Audio on or off for every device."
+            String(localized: "Tap Sound to mute just this \(device). Hold it to turn Send Audio on or off for every device.")
         }
         /// The word on the key.
-        static func word(_ state: State) -> String { state == .muted ? "Muted" : "Sound" }
+        static func word(_ state: State) -> String { state == .muted ? String(localized: "Muted") : String(localized: "Sound") }
         /// The menu: this device's, then the Mac's.
-        static func mute(device: String) -> String { "Mute This \(device)" }
-        static let send = "Send Audio"
-        static let sendUnder = "On every connected device"
+        static func mute(device: String) -> String { String(localized: "Mute This \(device)") }
+        static let send = String(localized: "Send Audio")
+        static let sendUnder = String(localized: "On every connected device")
         /// On the other devices, over the picture.
-        static let offForAll = "Sound is off for every device"
+        static let offForAll = String(localized: "Sound is off for every device")
 
         /// VoiceOver: the key's name, its state, and its action for Send Audio.
-        static func label(mac: String) -> String { "Sound from \(mac)" }
+        static func label(mac: String) -> String { String(localized: "Sound from \(mac)") }
         /// `note`: the Mac's own sentence, said whole, since other things than macOS's silence can keep the sound away.
         static func spoken(_ state: State, note: String?, device: String) -> String {
             switch state {
-            case .on: return "On"
-            case .muted: return "Muted on this \(device)"
-            case .off: return "Off for every device"
-            case .failed: return "No sound. " + (note ?? "")
+            case .on: return String(localized: "On")
+            case .muted: return String(localized: "Muted on this \(device)")
+            case .off: return String(localized: "Off for every device")
+            case .failed: return String(localized: "No sound.") + sentenceGap + (note ?? "")
             }
         }
-        static func sendAction(on: Bool) -> String { "Turn \(on ? "off" : "on") Send Audio for every device" }
+        static func sendAction(on: Bool) -> String {
+            on ? String(localized: "Turn off Send Audio for every device") : String(localized: "Turn on Send Audio for every device")
+        }
     }
+}
+
+/// Between two sentences joined into one: a space in English; nothing in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

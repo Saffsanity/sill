@@ -316,6 +316,12 @@ package struct HostConfig: Equatable, Sendable {
     /// DeviceSettings, so no device changes it. Read at each look: a change restarts nothing. Set after `init`, as
     /// `fillPicture` is.
     package var followsFullScreenApps = true
+    /// Devices Can Run Your Shortcuts (Settings › Devices; kind 67's `shortcut`, MacKeyHub): a paired device's key row lists
+    /// the shortcuts of this Mac's Shortcuts app and runs one. On in both `standard` and `app`: whoever holds a paired device
+    /// can open the Shortcuts app through it anyway. The Mac's alone, as `unlockByDevices`: no device turns it on. Applied at
+    /// once (`StreamCoordinator.setTarget`): off, the lists leave `shortcut` out and an ask for one is refused. Not a parameter
+    /// of `init`: set after it.
+    package var shortcutsByDevices = true
 
     /// HDR (HDRPolicy): today's 8-bit picture, or a 10-bit one in PQ, while every connected
     /// device's screen shows HDR; HLG, which is not offered, is SDR (`HDRChoice.asOffered`), whoever sets it. Off in
@@ -570,6 +576,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
         if syncFolder != new.syncFolder { parts.append("sync the Sill Folder \(onOff(syncFolder)) → \(onOff(new.syncFolder))") }
+        if shortcutsByDevices != new.shortcutsByDevices {
+            parts.append("devices can run your shortcuts \(onOff(shortcutsByDevices)) → \(onOff(new.shortcutsByDevices))")
+        }
         if unlockByDevices != new.unlockByDevices {
             parts.append("let devices unlock this Mac \(onOff(unlockByDevices)) → \(onOff(new.unlockByDevices))")
         }

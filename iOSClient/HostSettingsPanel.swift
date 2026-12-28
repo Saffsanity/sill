@@ -696,7 +696,7 @@ struct HostSettingsPanel: View {
     private func pageOver(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page) -> AnyView {
         if page == .bar {
             // Bar and Keys, with the key row's editor over it (KeyRowEditor), which moves by itself: a key glides to where it goes.
-            let editor = keyRowShown ? AnyView(KeyRowEditor(client: client, fold: duoFold, bottomInset: bottomInset, lead: -l.span.x,
+            let editor = keyRowShown ? AnyView(KeyRowEditor(client: client, mac: client.macKeys, fold: duoFold, bottomInset: bottomInset, lead: -l.span.x,
                                                             trail: l.span.width + l.span.x - l.size.width, back: goBack, close: close)) : nil
             return AnyView(SettingsPager(page: keyRowShown ? AnyHashable(KeyRowCopy.title) : nil, first: AnyView(spanned(l, page)), over: editor,
                                          width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, nests: true))

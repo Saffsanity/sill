@@ -328,9 +328,9 @@ enum PhoneKeyRow {
     }
 
     /// The least air at each side of a word on a cap (Mic, Sound, Camera, Flip), and how small the word gets to keep it: Camera is
-    /// 38.3 pt wide, and a cap of the halves' row down to 38.
+    /// 39.7 pt wide, 32.5 at 0.8 and 30.6 at 0.75 (letters stand wider apart as they get smaller), and a cap of the halves' row down to 38.
     static let wordAir: CGFloat = 3
-    static let wordShrink: CGFloat = 0.8
+    static let wordShrink: CGFloat = 0.75
 
     // MARK: Where it rests
 

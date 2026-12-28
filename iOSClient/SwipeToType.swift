@@ -83,20 +83,24 @@ enum SwipeToType {
     }
 
     enum Copy {
-        static let title = "Swipe to Type"
-        static let badge = "Experimental"
-        static let footnote = "Swipe across the keys to type a whole word, the same way you can on the iOS keyboard. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back."
-        static let gettingReady = "Getting the words ready. This takes a few seconds."
-        static func usable(percent: Int) -> String { "You can swipe now. The word list is \(percent)% done, so less common words may still be missing." }
+        static let title = String(localized: "Swipe to Type")
+        static let badge = String(localized: "Experimental")
+        static let footnote = String(localized: "Swipe across the keys to type a whole word, the same way you can on the iOS keyboard. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back.")
+        static let gettingReady = String(localized: "Getting the words ready. This takes a few seconds.")
+        static func usable(percent: Int) -> String {
+            // As a word of its own, by the language's rules: in the key a bare % before a letter would be read as a format.
+            let share = (Double(percent) / 100).formatted(.percent.precision(.fractionLength(0)))
+            return String(localized: "You can swipe now. The word list is \(share) done, so less common words may still be missing.")
+        }
         /// Where the three words would be, after a swipe before there are any.
-        static let waiting = "Still getting the words ready"
-        static let ready = "The word list is ready."
-        static let noEnglish = "This iPhone has no English dictionary yet, so there are no words to swipe."
+        static let waiting = String(localized: "Still getting the words ready")
+        static let ready = String(localized: "The word list is ready.")
+        static let noEnglish = String(localized: "This iPhone has no English dictionary yet, so there are no words to swipe.")
         /// A Debug build's alone.
         static let recorded = "This test build saves the shape of your swipes on this iPhone so they can be measured. Nothing gets sent anywhere."
-        static func olderMac(mac: String) -> String { "Update Sill on \(mac) to use this." }
+        static func olderMac(mac: String) -> String { String(localized: "Update Sill on \(mac) to use this.") }
         /// VoiceOver's.
-        static func choice(_ word: String, chosen: Bool) -> String { chosen ? "\(word), typed" : "\(word) instead" }
+        static func choice(_ word: String, chosen: Bool) -> String { chosen ? String(localized: "\(word), typed") : String(localized: "\(word) instead") }
     }
 }
 

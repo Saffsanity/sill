@@ -182,6 +182,7 @@ M = [
     ("list: windows kept while locked", F, "        l.windows = []\n", ""),
     ("list: a locked list keeps the input source", F, "        l.inputSource = nil\n", ""),
     ("list: a locked list keeps Caps Lock's switch", F, "        l.capsLockSwitches = nil\n", ""),
+    ("list: a locked list takes combinations by their character", F, "        l.combinations = nil\n", ""),
     ("list: a locked list keeps the function row's icons", F, "        l.specialKeys = nil\n", ""),
     ("list: a locked list keeps the layout's legends", F, "        l.keyLegends = nil\n", ""),
     ("list: clipboard kept while locked", F, "        l.clipboard = nil\n", ""),
@@ -362,6 +363,9 @@ M = [
     ("decide: a device's microphone taken while locked", F, "        case .microphone: return .refuse(.microphone)", "        case .microphone: return .take"),
     ("list: a locked list keeps the microphone", F, "        l.microphone = nil\n", ""),
     # The camera (kind 46, docs/camera-plan.md §6.3): refused at any lock, left out of a locked list, no demand sent.
+    ("decide: a key the Mac does itself taken while locked", F, "        case .macKey: return .refuse(.macKey)", "        case .macKey: return .take"),
+    ("decide: such a key taken at a locked screen from a paired device", F, "        case .macKey: return .refuse(.macKey)", "        case .macKey: return paired && r == .screenLocked ? .take : .refuse(.macKey)"),
+    ("list: a locked list names the Mac's keys", F, "        l.macKeys = nil\n", ""),
     ("decide: the camera taken while locked", F, "        case .camera: return .refuse(.camera)", "        case .camera: return .take"),
     ("decide: the camera taken at a locked screen", F, "        case .camera: return .refuse(.camera)", "        case .camera: return r == .offConsole ? .refuse(.camera) : .take"),
     ("list: a locked list keeps the camera", F, "        l.camera = nil\n", ""),

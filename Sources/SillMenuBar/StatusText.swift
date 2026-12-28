@@ -71,6 +71,8 @@ struct StatusPresentation: Equatable {
     var fileStops: [FileStop] = []
     /// Show in Finder under the card: the files from devices the card says were received.
     var fileReveal: [URL] = []
+    /// The device whose key keeps this Mac awake (HostStatusSnapshot.stayAwake), for the menu's Stay Awake line.
+    var stayAwake: String?
 
     struct FileStop: Equatable {
         var id: ObjectIdentifier
@@ -193,7 +195,8 @@ enum StatusText {
                                   advertisedName: name, remoteAccessNote: remoteAccessNote(s.remote),
                                   canPair: s.remote.map { $0.identityProblem == nil } ?? false, away: s.away,
                                   fileTargets: s.fileTargets.map { .init(id: $0.id, key: $0.key, name: shortName($0.name)) },
-                                  files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s))
+                                  files: fileRows(s), fileStops: fileStops(s), fileReveal: fileReveal(s),
+                                  stayAwake: s.stayAwake.map { shortName($0) })
     }
 
     /// The transfers as the menu says them, each device by its short name.

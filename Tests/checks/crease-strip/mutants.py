@@ -67,7 +67,7 @@ M = [
     ("the knob from 1×", F, "CGFloat((value - from) / 0.25) * step }", "CGFloat((value - 1) / 0.25) * step }"),
     # iOS's keyboard, and the words
     ("Apps brings iOS's keyboard over the keys", H, "switchOn && !ownKeyboard || attached", "switchOn || attached"),
-    ("the switch renamed", F, 'static let title = "Controls in the Crease"', 'static let title = "Crease Strip"'),
+    ("the switch renamed", F, 'static let title = String(localized: "Controls in the Crease")', 'static let title = "Crease Strip"'),
     ("the line cut", F, ", so you don’t have to put the keyboard away to get to them.", "."),
     ("Mic called Microphone", F, "case .toggle(let toggle): return PhoneKeyRow.Copy.word(toggle)", 'case .toggle: return "Microphone"'),
 ]

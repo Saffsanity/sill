@@ -25,4 +25,4 @@ trial-b           -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptop
 trial-c           -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.creaseStripTrial down4
 # Off: Laptop Keyboard as it is without it. And its switch.
 off               -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.creaseStrip 0
-settings          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 --wait=5
+settings          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 --wait=5

@@ -680,7 +680,7 @@ check(view.contains("SwipeToType.asks(switchOn: swipeOn, laptopKeyboard: now.tak
       "while the Duo is folded like a laptop")
 check(link.components(separatedBy: "caretMoved()").count == 4 && portrait.contains("overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() }"), "a click, Spotlight and leaving the field end the word")
 check(view.contains("swipe.gone()\n        keys.releaseAll()") && glue.contains("over(.keysGone)\n        show(SwipeShelf())"), "and so does the keyboard going")
-check(panel.contains("if laptopKeyboard { SwipeToTypeRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }") && panel.contains("        #if DEBUG\n        if on { Footnote(text: SwipeToType.Copy.recorded) }\n        #endif"),
+check(panel.contains("Rows { one(.swipeToType) }.padding(.top, 10)\n                SwipeToTypeNotes(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac)") && panel.contains("        #if DEBUG\n        if on { Footnote(text: SwipeToType.Copy.recorded) }\n        #endif"),
       "its row under Laptop Keyboard, and a test build says that it records")
 check(glue.contains("actions = [\"path\": NSNull()") && portrait.contains(".frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)") && portrait.contains("return LaptopKeyboardView(typing: typing"),
       "the keys and the trackpad are where they are without it")

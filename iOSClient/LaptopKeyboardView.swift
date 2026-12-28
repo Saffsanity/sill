@@ -229,7 +229,7 @@ struct LaptopKeyboardView: View {
             let flag = LaptopKeyboard.flag(usage)
             return ModifierLock.Copy.capLabel(name, latched: active.isSuperset(of: flag), locked: locked.isSuperset(of: flag))
         case .fn: return ModifierLock.Copy.capLabel(name, latched: typing.keys.functionOn, locked: typing.keys.function == .locked)
-        case .capsLock: return look.capitals ? "\(name), on" : name
+        case .capsLock: return look.capitals ? String(localized: "\(name), on") : name
         default: return name
         }
     }
@@ -335,7 +335,7 @@ private struct LaptopKeySurface: UIViewRepresentable {
                 guard let key = LaptopKeyboard.keys.first(where: { SwipeToType.letter($0, LaptopKeyboard.Legends()) == letter }) else { return nil }
                 let cap = board.frames[key.id]
                 let hit = window.hitTest(convert(CGPoint(x: cap.midX + origin.x, y: cap.midY + origin.y), to: window), with: nil)
-                return hit === self ? nil : letter + " " + (hit.map { String(describing: type(of: $0)) } ?? "nothing")
+                return hit === self ? nil : "\(letter) \(hit.map { String(describing: type(of: $0)) } ?? "nothing")"
             }
         }
 
