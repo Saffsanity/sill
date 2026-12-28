@@ -845,7 +845,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Sill.app's own executable; pure, `Tests/checks/door-policy`), `CableLink`
   (whether a connection came over the USB cable to an iPhone or iPad, from
   InterfaceSnapshot's IOKit reading, the device's ID and the cable's speed; pure,
-  `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `SessionLock`
+  `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `TestLink`
+  (TEST ONLY, SILL_TEST_LINK, a synthetic host on loopback alone: a slow, late and
+  lossy link each device's bytes cross inside the host, both ways: `TestLinkShape`
+  what it is and who may have it, `TestLinkModel` one TCP connection over it in
+  virtual time, pure, `TestLink` NWConnection's `send` and `receive` through it;
+  `Tests/checks/test-link`), `SessionLock`
   (this Mac's console, docs/locked-mac-plan.md: the witnesses on its own queue
   `sill.lock`, never the main actor: the console's user in the dynamic store and
   notify(3)'s screen state, both watched (a lock and an unlock each by the name
@@ -1817,9 +1822,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frames by `main.swift` (no encoder: a binary that links a media framework is
   refused; on cue, new sizes, a still window or a restart; its own `hx.ask` and
   `hx.key` statistics, the keyframes asked for and made); `run.sh [--full |
-  --home | --icons] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
+  --home | --icons | --weak | --below-low] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
   runs each case on both, host → `bottleneck.py` (a downlink rate on a virtual
-  clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py` →
+  clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py`, or for the
+  weak-link cases (`--weak`, `--below-low`; this tree alone) no relay but the server's own
+  TestLink (`--link`; RELAY=none) →
   `device.py` (the device's reader, pings, stats and liveness;
   `--liveness-bytes` for MessageReader's rule), several at once for a case
   that asks (`run.py`'s DEVICES, five connections from one device) or one
