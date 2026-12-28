@@ -52,6 +52,15 @@ enum DeviceTLS {
         let params = RemoteTLS.parameters(tls: options(identity: identity, alpn: alpn, pin: pin, queue: queue, onPinRefused: onPinRefused),
                                           tcp: tcp, peerToPeer: peerToPeer)
         if ipv6Only, let ip = params.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options { ip.version = .v6 }
+        return observe(params, route: "home")
+    }
+
+    /// The observer below TLS (TLSGroupObserver; docs/post-quantum-plan.md, step 1): one line in this
+    /// device's log per connection saying which key-exchange group its TLS and the Mac's agreed on,
+    /// what this device offered, and the hellos' sizes. It reads the two hellos in plain and steps
+    /// aside; it never refuses a connection. `route`: "home" or "remote", the line's first word.
+    static func observe(_ params: NWParameters, route: String) -> NWParameters {
+        TLSGroupObserver.add(to: params) { o, _ in print("\(route): \(TLSHello.logLine(o))") }
         return params
     }
 
@@ -351,9 +360,12 @@ extension StreamClient {
         print("home: connected to \(hostName) over TLS, \(s.macID != nil ? "a saved Mac" : "an open door")")
         #endif
         markConnected(endpoint: s.endpoint, name: hostName)
-        if let id = s.macID, let next = SavedMacs.seenOverTLS([id], in: savedMacs) {
-            savedMacs = next
-            persistSavedMacs()
+        if let id = s.macID {
+            let seen = SavedMacs.seenOverTLS([id], in: savedMacs) ?? savedMacs
+            if let next = SavedMacs.used(id, at: Date(), in: seen) {
+                savedMacs = next
+                persistSavedMacs()
+            }
         }
         #if DEBUG
         // `-SillOverlayCode <digits>`: Pair This iPad… as the overlay runs it, once, on this session
@@ -407,7 +419,7 @@ extension StreamClient {
                 savedMacs = next
                 persistSavedMacs()
             }
-            endAtHome(DiscoveryPolicy.HomeCopy.removed(mac: name, device: Self.deviceWord))
+            endAtHome(self.goodbye.flatMap(GoodbyePolicy.message) ?? DiscoveryPolicy.HomeCopy.removed(mac: name, device: Self.deviceWord))
         case .pairingRequired:
             endAtHome(DiscoveryPolicy.HomeCopy.pairingRequired(mac: name, device: Self.deviceWord))
         case .otherKey:
@@ -448,6 +460,71 @@ extension StreamClient {
         return true
     }
 
+    /// A saved Mac's connection was reset before the Mac said a word (DiscoveryPolicy.mayBeRefusal): one more, pinned to the same
+    /// key, on which this device says nothing, so that a refusal of its key arrives whole. Refused, the Mac removed this device: it is
+    /// revoked and the words are said as for any other (`homeSessionEnded`), whatever the reconnect was doing meanwhile. Anything
+    /// else (a byte of the Mac's, no answer, another error) changes nothing, and the reconnect goes on. Main thread.
+    func askWhyReset(_ s: Session?, error: NWError?, goodbye: String?, ready: Bool) {
+        var posix: Int32?
+        if case .posix(let code)? = error { posix = code.rawValue }
+        let now = ProcessInfo.processInfo.systemUptime
+        guard let s, !s.route.isRemote, refusalAsk == nil, let endpoint = s.endpoint, let trust = s.home, let id = s.macID,
+              DiscoveryPolicy.mayBeRefusal(trust: trust, goodbye: goodbye, posix: posix, ready: ready, listed: connected,
+                                           sinceAsked: refusalAskedAt.map { now - $0 }),
+              let params = sessionParameters(trust, peerToPeer: s.route == .direct) else { return }
+        #if DEBUG
+        print("home: reset before a word; asking \(hostName) why, silently")
+        #endif
+        let c = NWConnection(to: endpoint, using: params)
+        refusalAsk = c
+        refusalAskedAt = now
+        let end: (NWError?) -> Void = { [weak self] error in
+            DispatchQueue.main.async {
+                guard let self, self.refusalAsk === c else { return }
+                self.refusalAsk = nil
+                c.stateUpdateHandler = nil
+                c.cancel()
+                guard DiscoveryPolicy.homeEnd(trust: trust, goodbye: nil, tls: error.flatMap { RemoteTLS.status(of: $0) }) == .removed
+                else { return }
+                self.removedWhileAway(id, trust: trust)
+            }
+        }
+        var answered = false      // on `queue`; before the Mac's key has answered, no refusal is the Mac's
+        c.stateUpdateHandler = { [weak self] state in
+            switch state {
+            case .ready:
+                answered = true
+                c.receive(minimumIncompleteLength: 1, maximumLength: 1) { _, _, _, error in end(error) }
+                self?.queue.asyncAfter(deadline: .now() + DiscoveryPolicy.refusalAskWait) { end(nil) }
+            case .waiting(let error), .failed(let error): end(answered ? error : nil)
+            case .cancelled: end(nil)
+            default: break
+            }
+        }
+        c.start(queue: queue)
+        // Never ready (the Mac gone meanwhile): let go, as the reconnect's own dials are.
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.reconnectDialWait) { end(nil) }
+    }
+
+    /// The Mac `id` refused this device's key on the silent connection: revoked, unless it was paired again meanwhile. The session
+    /// or the reconnect that is that Mac's ends with the words; another Mac's is left alone. Main thread.
+    private func removedWhileAway(_ id: String, trust: DiscoveryPolicy.HomeTrust) {
+        guard let mac = savedMac(id), DiscoveryPolicy.removalRevokes(remote: false, trust: trust, savedKey: mac.fingerprintData),
+              let next = SavedMacs.revoking(id, in: savedMacs) else { return }
+        #if DEBUG
+        print("home: \(id) refused this device's key; the reset had hidden it")
+        #endif
+        savedMacs = next
+        persistSavedMacs()
+        guard !connected, session.map({ $0.macID == id }) ?? (reconnect?.macID == id) else { updateDiscovery(); return }
+        let words = DiscoveryPolicy.HomeCopy.removed(mac: displayName(id), device: Self.deviceWord)
+        let dial = connection
+        connection = nil          // its close is a stale callback from here
+        dial?.cancel()
+        cancelRemoteDial()
+        endAtHome(words)
+    }
+
     /// SavedMac.newKey on `id`, written, the rows read again.
     func markNewKey(_ id: String) {
         #if DEBUG
@@ -459,7 +536,7 @@ extension StreamClient {
         }
     }
 
-    private func endAtHome(_ words: String) {
+    func endAtHome(_ words: String) {
         reconnect = nil
         tearDown(status: words)
         updateDiscovery()
@@ -1027,6 +1104,7 @@ extension StreamClient {
             if savedMac(old) == nil { carryGroup(from: old, to: macID) }
         }
         persistSavedMacs()
+        quantumPaired()
         return macID
     }
 

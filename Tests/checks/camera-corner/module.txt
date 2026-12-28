@@ -4,4 +4,5 @@
 flags: -package-name sill
 Sources/StreamProtocol/*.swift
 iOSClient/CameraCorner.swift
+iOSClient/CameraIsland.swift
 Sources/SillHost/MacBatteryWatch.swift

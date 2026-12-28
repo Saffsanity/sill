@@ -12,6 +12,18 @@ M = [
     ("every lock said as an unanswered read", F, "        case .screenLocked where unanswered:\n", "        case .screenLocked where true:\n"),
     ("a lock another witness saw said as an unanswered read", F, "{ w.session == .unanswered && wantsSessionRead(w) }", "{ w.session == .unanswered }"),
     ("any reading of the dictionary said as an unanswered one", F, "{ w.session == .unanswered && wantsSessionRead(w) }", "{ wantsSessionRead(w) }"),
+    # The Unlock a device offers only at a lock a witness says (Noah, 2026-12-26).
+    ("Unlock offered when macOS only did not answer", F, "{ reading(w) == .screenLocked && !onlyUnanswered(w) }", "{ reading(w) == .screenLocked }"),
+    ("Unlock offered in the settle", F, "{ reading(w) == .screenLocked && !onlyUnanswered(w) }", "{ !onlyUnanswered(w) }"),
+    ("Unlock never offered", F, "{ reading(w) == .screenLocked && !onlyUnanswered(w) }", "{ false }"),
+    ("the list ignores whether the lock is seen", F, "        if r == .screenLocked, !lockSeen { l.unlockTyping = nil }\n", ""),
+    ("the list's Unlock left out at a lock seen", F, "        if r == .screenLocked, !lockSeen { l.unlockTyping = nil }", "        if r == .screenLocked { l.unlockTyping = nil }"),
+    ("the list's Unlock left out off console", F, "        if r == .screenLocked, !lockSeen { l.unlockTyping = nil }", "        if !lockSeen { l.unlockTyping = nil }"),
+    ("a lock nothing says keeps the windows", F, "        l.windows = []\n        if r == .screenLocked, !lockSeen { l.unlockTyping = nil }",
+     "        if r == .offConsole || lockSeen { l.windows = [] }\n        if r == .screenLocked, !lockSeen { l.unlockTyping = nil }"),
+    ("the gate: lockSeen's change not said", F, "let changed = s.lockSeen != seen; s.lockSeen = seen; return changed", "s.lockSeen = seen; return false"),
+    ("the gate: lockSeen not kept", F, "let changed = s.lockSeen != seen; s.lockSeen = seen; return changed", "return s.lockSeen != seen"),
+    ("the file: 1 read as unanswered", F, 'contents?.trimmingCharacters(in: .whitespacesAndNewlines) == "3"', 'contents?.trimmingCharacters(in: .whitespacesAndNewlines) != "0"'),
     # The one display Sill makes while locked (PR #200, #298).
     ("Sill's Desktop display made off console", F, "static func makesDesktopDisplay(_ r: Reading) -> Bool { r != .offConsole }",
      "static func makesDesktopDisplay(_ r: Reading) -> Bool { true }"),
@@ -188,6 +200,11 @@ M = [
      "            case .display: return false\n            case .nothing, .placeholder: return false"),
     ("reconciles: the placeholder after an unlock left", F, "        return streams == .placeholder || lockedListSent", "        return lockedListSent"),
     ("reconciles: a locked list sent left", F, "        return streams == .placeholder || lockedListSent", "        return streams == .placeholder"),
+    # The picture before the sound (#706).
+    ("pictureFirst: never", F, "        !now.locked && was?.locked == true", "        false"),
+    ("pictureFirst: at any look while unlocked", F, "        !now.locked && was?.locked == true", "        !now.locked"),
+    ("pictureFirst: a start on an unlocked Mac waits", F, "        !now.locked && was?.locked == true", "        !now.locked && was?.locked != false"),
+    ("pictureFirst: from one lock to another", F, "        !now.locked && was?.locked == true", "        was?.locked == true"),
     # The Restore.
     ("lockBegan: nothing remembered", F, "            if case .window(let id) = active { comesBack = id }\n", ""),
     ("lockBegan: the Desktop forgets the window", F, "            if case .window(let id) = active { comesBack = id }",
@@ -216,8 +233,8 @@ M = [
     # The TEST ONLY hooks.
     ("the file: 2 is the screen", F, '        case "2": return .offConsole', '        case "2": return .screenLocked'),
     ("the file: white space not trimmed", F, "        switch contents?.trimmingCharacters(in: .whitespacesAndNewlines) {", "        switch contents {"),
-    ("the file: any text locks", F, "        default: return nil\n        }\n    }\n\n    /// SILL_TEST_LOCK_NOTIFY",
-     "        default: return contents == nil ? nil : .screenLocked\n        }\n    }\n\n    /// SILL_TEST_LOCK_NOTIFY"),
+    ("the file: any text locks", F, "        default: return nil\n        }\n    }\n\n    /// The same file holding \"3\"",
+     "        default: return contents == nil ? nil : .screenLocked\n        }\n    }\n\n    /// The same file holding \"3\""),
     ("the notify name: any prefix", F, "guard let raw, raw.hasPrefix(testNotifyPrefix), raw.count > testNotifyPrefix.count, raw.count <= 128 else { return nil }",
      "guard let raw, raw.count > testNotifyPrefix.count, raw.count <= 128 else { return nil }"),
     ("the notes: a bad part kept", F, "            guard words.count == 2, let at = Double(words[0]), at >= 0, at.isFinite, let name = noteName(String(words[1])) else { return nil }",

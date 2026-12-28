@@ -27,6 +27,15 @@ final class PadHub: @unchecked Sendable {
     private var watch = PadWatch()
     private var watching = false
     private var watchLookedAt = -Double.infinity
+    /// The players as `onPlayers` last had them, in Settings' words.
+    private var playersSaid: [String] = []
+    /// When the identity's defaults key was last looked at (VirtualPads.outdated).
+    private var identityLookedAt = -Double.infinity
+    /// What each player's controller read last, and when a button of each connected device was last pressed, by
+    /// ProcessInfo's uptime (`lastPress`; written on `queue`, read from the main actor).
+    private var read: [Int: PadState] = [:]
+    private let pressLock = NSLock()
+    private var pressedAt: [ObjectIdentifier: Double] = [:]
     /// The players as one line for Sill's Settings and log ("1 iPad (Xbox Wireless Controller)"), at each change.
     var onPlayers: (([GamepadHostPolicy.Player]) -> Void)?
     /// The switch as a test host's SILL_TEST_PADS sets it (`off` turns it off), else nil: the Mac's own.
@@ -39,6 +48,12 @@ final class PadHub: @unchecked Sendable {
     }
 
     var canMake: Bool { pads.canMake }
+
+    /// When a button of a controller of the device connected as `id` was last pressed. From any thread.
+    func lastPress(from id: ObjectIdentifier) -> Double? {
+        pressLock.lock(); defer { pressLock.unlock() }
+        return pressedAt[id]
+    }
 
     /// TEST ONLY lines for a test host's start, and the hook's value: SILL_TEST_PADS=log (no device; each report
     /// printed), off (the same with the switch off), cannot (a build that can't). Honoured only on a synthetic host;
@@ -65,6 +80,7 @@ final class PadHub: @unchecked Sendable {
         queue.async { [self] in
             connections = peers.mapValues { $0.1 }
             for id in statusSent.keys where peers[id] == nil { statusSent[id] = nil }
+            pressLock.lock(); pressedAt = pressedAt.filter { peers[$0.key] != nil }; pressLock.unlock()
             let p = peers.mapValues { $0.0 }
             guard p != policy.peers else { return }
             apply(policy.update(peers: p, now: now))
@@ -85,6 +101,11 @@ final class PadHub: @unchecked Sendable {
             case .states(let s):
                 Stats.shared.bump("pad.states")
                 apply(policy.took(s, from: id, now: now))
+                // One more than the players there are: the policy turns it away, and tells the device alone.
+                if policy.players.count >= Gamepad.maxPads, policy.refusal(id) == nil, let key = policy.peers[id]?.key,
+                   s.pads.contains(where: { pad in !policy.players.contains { $0.key == key && $0.slot == pad.slot } }) {
+                    LostInputs.count(.padTooMany, from: id)
+                }
             case .list(let l):
                 Stats.shared.bump("pad.lists")
                 apply(policy.took(l, from: id, now: now))
@@ -94,13 +115,17 @@ final class PadHub: @unchecked Sendable {
         }
     }
 
-    /// Sill quits: every controller removed.
+    /// Sill quits: every controller removed. Waits a second at most (as FileHub.quit), so a call of IOKit's that does not
+    /// come back never holds the quit; macOS takes the controllers away with the process all the same.
     func quit() {
-        queue.sync {
+        let done = DispatchSemaphore(value: 0)
+        queue.async { [self] in
             apply(policy.removeAll())
             pads.removeAll()
             timer?.cancel(); timer = nil
+            done.signal()
         }
+        _ = done.wait(timeout: .now() + 1)
     }
 
     // MARK: On `sill.pad`
@@ -112,11 +137,9 @@ final class PadHub: @unchecked Sendable {
     }
 
     private func apply(_ effects: [GamepadHostPolicy.Effect]) {
-        var playersChanged = false
         for e in effects {
             switch e {
             case .make(let n):
-                playersChanged = true
                 if let why = pads.make(n) {
                     print(PadCopy.couldNotMakeLine(code: why))
                     // A build that cannot make one says so from here on: every player goes, every device hears notReady.
@@ -126,13 +149,19 @@ final class PadHub: @unchecked Sendable {
             case .report(let n, let state):
                 pads.report(n, state)
                 said(n, state)
-            case .remove(let n): playersChanged = true; pads.remove(n); watch.forget(n)
+                if GamepadHostPolicy.presses(state, after: read[n] ?? .neutral(slot: state.slot)),
+                   let session = policy.players.first(where: { $0.number == n })?.session {
+                    pressLock.lock(); pressedAt[session] = now; pressLock.unlock()
+                }
+                read[n] = state
+            case .remove(let n): pads.remove(n); watch.forget(n); read[n] = nil
             case .line(let l): print(l)
             case .refused(let why): Stats.shared.bump("pad.refused.\(why.rawValue)")
             case .rateDropped: Stats.shared.bump("pad.rate")
             }
         }
-        if playersChanged { onPlayers?(policy.players) }
+        let words = policy.playing.map(PadCopy.playerWords)
+        if words != playersSaid { playersSaid = words; onPlayers?(policy.playing) }
         tell()
         updateTimer()
     }
@@ -158,6 +187,19 @@ final class PadHub: @unchecked Sendable {
         }
     }
 
+    /// The defaults key names another controller than the players have (PadIdentity): each made again as that one, holding what
+    /// its device holds. Looked at once a second.
+    private func remakeIfAsked() {
+        let t = now
+        guard t - identityLookedAt >= 1 else { return }
+        identityLookedAt = t
+        for n in pads.outdated() {
+            guard let p = policy.players.first(where: { $0.number == n }) else { continue }
+            pads.remove(n)
+            apply([.make(n), .report(n, p.state)])
+        }
+    }
+
     /// The watchdog's and the grace's clock: a tenth of a second while any player exists.
     private func updateTimer() {
         if policy.players.isEmpty { timer?.cancel(); timer = nil; return }
@@ -166,6 +208,7 @@ final class PadHub: @unchecked Sendable {
         t.schedule(deadline: .now() + 0.1, repeating: 0.1, leeway: .milliseconds(20))
         t.setEventHandler { [weak self] in
             guard let self else { return }
+            self.remakeIfAsked()
             let effects = self.policy.tick(now: self.now)
             if !effects.isEmpty { self.apply(effects) } else if self.policy.players.isEmpty { self.updateTimer() }
         }
