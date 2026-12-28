@@ -946,10 +946,10 @@ Pencil Lines' feel, and the brush outline's switch.
 Reported: pressure works in Photoshop and CLIP STUDIO PAINT and does nothing in Corel Painter 2023, not even in its Brush
 Tracking window (macOS 26.7.5, Sill for Mac 0.7.1). Nobody here has Painter, so **the cause is not known**. What is known:
 
-| Field | Sill, as reported | Sidecar (recorded, §13) | What other open-source Mac tablet drivers post (read in their code) |
+| Field | Sill, as reported | Sidecar (recorded, §13) | What three open-source Mac tablet drivers post (read in their code) |
 |---|---|---|---|
-| Enter and leave, `tabletProximity` | Yes | Yes | Yes |
-| The same as a mouse move of subtype 2 | No | Yes, with the enter | Two of three |
+| Enter and leave, `tabletProximity` | Yes | Yes | Yes, one only the enter |
+| The same as a mouse move of subtype 2 | No | Yes, with the enter | Yes, all three |
 | Kind of pen (`VendorPointerType`) | **0** | Not recorded | 0x0802, a general stylus, in all |
 | Unique ID | The device ID, no kind in it | Not recorded | The kind above the serial number in one, 0 or unset in the others |
 | Vendor and tablet ID | 0 | Not recorded | Set in two, one of them with a made-up number |
@@ -957,7 +957,7 @@ Tracking window (macOS 26.7.5, Sill for Mac 0.7.1). Nobody here has Painter, so 
 | Point: subtype 1 on down, drag, up, move | Yes | Yes | Yes |
 | Point: pressure in the tablet field | Yes, 16 bits | Yes, in 8-bit steps | Yes |
 | Point: pressure in the mouse event's own field | **0** (§13, H0) | The same value | The same value in all |
-| Point: tilt, device ID, the tip's button | Yes | Yes, and rotation | Yes |
+| Point: tilt and device ID | Yes | Yes, and rotation | Yes |
 | Point: place in tablet units | 0, and the mask does not claim it | The mask claims it | Set in two of three |
 
 Corel says Painter takes an Apple Pencil's pressure and tilt, and names Sidecar for the tilt, so Painter does take a posted
