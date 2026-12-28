@@ -41,6 +41,19 @@ struct TextFocusLook: Equatable, Sendable {
     var under: Under = .unknown
     /// The Mac shows its text cursor (the I-beam) where the pointer is.
     var textCursor = false
+
+    /// What the kind of place is told from (TextPlacePolicy): read only while a device asks for it, nil otherwise.
+    struct Details: Equatable, Sendable {
+        /// The bundle identifier of the app the element is in: the one in front, or Spotlight over it.
+        var app: String?
+        /// The app says where its cursor is, so what stands before it can be read.
+        var caretReadable = false
+        /// The field holds no character.
+        var empty = false
+        /// The element is part of a page.
+        var inPage = false
+    }
+    var details: Details?
 }
 
 /// Accessibility's text-entry rules, without AppKit or AX, so the wire decision is checked alone.
@@ -211,6 +224,8 @@ struct TextFocusTracker<Device: Hashable> {
 
     /// What the devices were last told.
     private(set) var current = TextFocus(editable: false)
+    /// A person's own word on apps, for the kind of place (TextPlacePolicy).
+    var lists = TextPlacePolicy.Lists()
     /// The last look ended a click on text that says it takes none (TextFocusPolicy.missed), for the log.
     private(set) var missed: String?
     private var debounce = TextFocusDebouncer()
@@ -241,8 +256,9 @@ struct TextFocusTracker<Device: Hashable> {
             // An app known to say nothing will say no more at a later look.
             let last = assumed != nil || now - c.at >= TextFocusPolicy.looks[TextFocusPolicy.looks.count - 1] - 0.001
             switch TextFocusPolicy.tap(look, at: c.place, last: last) {
-            case .inField(let focus):
+            case .inField(let found):
                 click = nil
+                let focus = TextPlacePolicy.placed(found, look, lists)
                 if look.focus == .unnamed, !look.terminal { assumed = app }
                 // The click settled it: every device is told at once, and this one that it was its own.
                 let news = debounce.settle(focus)
@@ -256,7 +272,8 @@ struct TextFocusTracker<Device: Hashable> {
                 missed = TextFocusPolicy.missed(look)
             }
         }
-        guard let state = TextFocusPolicy.state(look, assumed: assumed != nil), let settled = debounce.sample(state, at: now) else { return [] }
+        guard let state = TextFocusPolicy.state(look, assumed: assumed != nil),
+              let settled = debounce.sample(TextPlacePolicy.placed(state, look, lists), at: now) else { return [] }
         current = settled
         return [.state(settled)]
     }
@@ -269,7 +286,9 @@ struct TextFocusTracker<Device: Hashable> {
 
     /// Another source, or nothing to look at any more: what was found is forgotten, and a fresh state settles first.
     mutating func reset() {
+        let kept = lists
         self = Self()
+        lists = kept
     }
 }
 

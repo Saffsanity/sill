@@ -638,6 +638,8 @@ package final class StreamCoordinator {
     /// TextFocusWatcher; pull request #500), for the devices that want it (`textFocusWanted`).
     private let textFocus = TextFocusWatcher()
     private var textFocusTakers: Set<ObjectIdentifier> = []
+    /// Those of them that ask for the kind of place (TextPlacePolicy).
+    private var textPlaceTakers: Set<ObjectIdentifier> = []
     /// The Mac's own name everywhere it goes (docs/names-plan.md): its name for Sill (Settings › General's Name,
     /// `setMacName`) else the computer name, cleaned and at most 63 bytes (NameRules.macName): the Bonjour name,
     /// kinds 2, 18 and 20, the pairing link and the goodbyes.
@@ -1281,7 +1283,7 @@ package final class StreamCoordinator {
                 if self.flipWait == id { self.flipWait = nil }
                 self.menus.clientLeft(connection)
                 self.clipboard.clientLeft(connection)
-                self.textFocusWanted(by: connection, false)
+                self.textFocusWanted(by: connection, false, places: false)
                 self.camera?.left(connection)
                 self.cameraStates[id] = nil
                 self.files.stop(connection: id, .lost, tellPeer: false)     // its partial files deleted
@@ -1371,7 +1373,9 @@ package final class StreamCoordinator {
                 if let connection = self?.connections[device] { self?.server.sendTextFocus(focus.tapped, to: connection) }
             }
         }
-        server.onTextFocusWanted = { [weak self] connection, on in Task { @MainActor in self?.textFocusWanted(by: connection, on) } }
+        server.onTextFocusWanted = { [weak self] connection, on, places in
+            Task { @MainActor in self?.textFocusWanted(by: connection, on, places: places) }
+        }
         cursorShapes.onChange = { [weak self] blob, standard in
             // Whether it is a standard cursor goes first (kind 50), so a device applies both together.
             let now = Date().timeIntervalSince1970
@@ -3112,6 +3116,7 @@ package final class StreamCoordinator {
     /// none of it, and the device is told so (`dropped`), which forgets what it typed.
     private func dictatedBreak(_ b: DictatedBreak, from connection: NWConnection) {
         let holding = !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil
+        if b.isChecked { return checkedCorrection(b, holding: holding, from: connection) }
         let read = synthetic || holding ? nil : focusedField.read()
         let reply: DictatedBreak
         if let ask = b.ask {
@@ -3129,6 +3134,43 @@ package final class StreamCoordinator {
         }
         server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                   payload: Wire.encode(reply)), to: connection)
+    }
+
+    /// A checked correction (`DictatedBreak.after`): the device's own keyboard mended a word it typed. What stands before the
+    /// cursor is looked at off this actor (TextFocusWatcher.check), while all other input waits behind it as for an
+    /// activation (`heldInput`), so nothing the person types next goes in between. Typed only where it matches; else what
+    /// they pressed with it goes alone, and the device is told. Input already held, or nowhere to land: not looked at, dropped.
+    private func checkedCorrection(_ b: DictatedBreak, holding: Bool, from connection: NWConnection) {
+        let device = ObjectIdentifier(connection)
+        guard !holding, let rect = currentSourceRect() else {
+            if let rect = currentSourceRect() { for event in b.checkedEvents(matches: false) { deliver(event, in: rect, from: device) } }
+            return dropChecked(connection)
+        }
+        let until = CFAbsoluteTimeGetCurrent() + CaretCheck.hold, release = heldReleases
+        holdUntil = until
+        textFocus.check(after: b.after ?? "") { [weak self] matches in
+            guard let self else { return }
+            // What waited behind it went meanwhile (an activation let it go, another source came): it may have moved the
+            // cursor, so this goes nowhere.
+            guard self.heldReleases == release else { return self.dropChecked(connection) }
+            guard !self.lockReading.locked, !self.gone(device) else {
+                self.releaseHeldInput()
+                return self.dropChecked(connection)
+            }
+            for event in b.checkedEvents(matches: matches) {
+                self.injector.apply(event, in: rect, from: device)
+                self.textFocusInput(event, in: rect, from: device)
+            }
+            // A longer hold came meanwhile (an activation): it lets go of the rest itself.
+            if self.holdUntil <= until { self.releaseHeldInput() }
+            if !matches { self.dropChecked(connection) }
+        }
+    }
+
+    private func dropChecked(_ connection: NWConnection) {
+        Stats.shared.bump("in.correction.dropped")
+        server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                  payload: Wire.encode(DictatedBreak(dropped: DictatedBreak.checkedDropped))), to: connection)
     }
 
     /// A device's session connected, or it sent a message: DisplayWake says whether someone is using
@@ -3456,7 +3498,8 @@ package final class StreamCoordinator {
             if let r = Wire.decode(PressMenuItem.self, from: message.payload) { menus.refuse(r, from: connection, note: LockPolicy.menuNote) }
         case .dictatedBreak:
             // A guarded edit refused: the device forgets what it typed, as for one the field no longer takes.
-            if let b = Wire.decode(DictatedBreak.self, from: message.payload), b.ask == nil, let field = b.field {
+            if let b = Wire.decode(DictatedBreak.self, from: message.payload), b.ask == nil,
+               let field = b.field ?? (b.isChecked ? DictatedBreak.checkedDropped : nil) {
                 server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                           payload: Wire.encode(DictatedBreak(dropped: field))), to: connection)
             }
@@ -4124,7 +4167,7 @@ package final class StreamCoordinator {
         // holds down itself (RevokedInput), and none of its gestures; so does an unpaired one while this
         // Mac is locked, and nobody's gesture goes then (LockPolicy).
         let dropped = heldInput
-        heldInput = []; holdUntil = 0
+        heldInput = []; holdUntil = 0; heldReleases += 1
         for item in dropped {
             switch item {
             case .input(let event, _, let device):
@@ -4971,6 +5014,8 @@ package final class StreamCoordinator {
     }
     private var heldInput: [Held] = []
     private var holdUntil: CFAbsoluteTime = 0
+    /// How often held input was let go or dropped: a checked correction waiting meanwhile is void (`checkedCorrection`).
+    private var heldReleases = 0
     /// Devices that left while input was held: their keys go up after it (`releaseKeys`), and the
     /// buttons of one the Mac no longer served (`revoked`).
     private var leftWhileHeld: [(device: KeyStrokes.Device, revoked: Bool)] = []
@@ -4994,6 +5039,7 @@ package final class StreamCoordinator {
     /// `nowhere`: the window it was for did not come to a screen (`comesBack`), so only what lets go of something goes.
     private func releaseHeldInput(nowhere: Bool = false) {
         holdUntil = 0
+        heldReleases += 1
         let held = heldInput
         heldInput = []
         for item in held {
@@ -5561,16 +5607,19 @@ package final class StreamCoordinator {
 
     /// A device that takes kind 64 wants it from now on, or no longer (its switch off, or it left): the Mac's focus is
     /// looked at only while one does, and a device that begins hears what is so now.
-    private func textFocusWanted(by connection: NWConnection, _ on: Bool) {
+    private func textFocusWanted(by connection: NWConnection, _ on: Bool, places: Bool) {
         let id = ObjectIdentifier(connection)
         if on { textFocusTakers.insert(id) } else { textFocusTakers.remove(id); textFocus.left(id) }
+        if on, places { textPlaceTakers.insert(id) } else { textPlaceTakers.remove(id) }
         textFocusFollow()
+        textFocus.places = !textPlaceTakers.isEmpty
         if on { sendTextFocus(to: connection) }
     }
 
     /// A device's input on its way to the Mac: a click of one that wants the text focus is judged where it lands.
     private func textFocusInput(_ event: InputEvent, in rect: CGRect, from device: ObjectIdentifier) {
         let wanted = textFocusTakers.contains(device)
+        if textFocus.isTest, case .text(let typed) = event { textFocus.typed(typed) }
         guard wanted || textFocus.isTest, case .pointer(let action, let x, let y) = event, action != .move else { return }
         textFocus.input(event, at: InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale), by: device, wanted: wanted)
     }
@@ -8938,10 +8987,12 @@ package final class StreamCoordinator {
         list.desktopStart = DesktopDisplays.startGeneration
         // This host answers kind 56 (DictatedBreaks.swift, LineBreakField), so a device's dictation may correct
         // words across a dictated line break in a chat box.
-        list.dictatedBreaks = DictatedBreak.generation
+        // Also a checked correction from its own keyboard (CaretCheck).
+        list.dictatedBreaks = DictatedBreak.checkedGeneration
         // This host says where a device's taps land in text fields and reads its switch (kind 64, TextFocus.swift), in
         // every list (a locked Mac's too: LockPolicy.list keeps it, and nothing of it is sent while locked).
-        list.textFocus = TextFocus.generation
+        // Also the kind of place, to a device that asks (TextPlacePolicy).
+        list.textFocus = TextFocus.placesGeneration
         // This host says when its apps were last used and updated (kind 63, AppDatesHub); none while locked (LockPolicy.list).
         list.appDates = AppDates.generation
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and

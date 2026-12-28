@@ -726,7 +726,7 @@ enum MockCatalog {
         client.hostDesktopPick = c == .legacy || c == .bringold ? nil : DesktopPick.generation
         // …and says where taps land in text fields (`WindowList.textFocus` 1, kind 64): Keyboard for Text Fields, which
         // `legacy` dims.
-        client.hostTextFocus = c == .legacy ? nil : TextFocus.generation
+        client.hostTextFocus = c == .legacy ? nil : TextFocus.placesGeneration
         // …and starts a device on the Virtual Desktop (`WindowList.desktopStart` 1): Start on the Virtual Desktop, dimmed by
         // `bringold` and while the case's Virtual Desktop is off. `-startOnVirtualDesktop 1` (a launch argument, never saved)
         // shows it on, and the Desktop button counting from the Virtual Desktop.

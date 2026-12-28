@@ -330,7 +330,9 @@ extension DuoPosture {
     /// coming back to the front).
     enum KeyboardCause: Equatable { case show, modeChange, sameMode, other }
 
-    static func keyboardHintKey(mode: String?, width: CGFloat) -> String { "\(mode ?? "")@\(Int(width.rounded()))" }
+    /// `height`: with iOS's suggestions over it, or its password keyboard, a mode's keyboard is another height
+    /// (SystemSuggestions.Traits.height); "" is Sill's own, whose readings from before are kept.
+    static func keyboardHintKey(mode: String?, width: CGFloat, height: String = "") -> String { "\(mode ?? "")@\(Int(width.rounded()))\(height)" }
     static func keyboardWidthKey(_ width: CGFloat) -> String { "@\(Int(width.rounded()))" }
 
     /// Two keyboard heights are the same keyboard within 1.5 pt (a look puts the emoji keyboard at 444 where

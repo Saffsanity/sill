@@ -107,6 +107,8 @@ enum SettingsMenus {
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
+        /// Autocorrect and Suggestions (SystemSuggestions).
+        case suggestions
         /// The Keys group: Arrow Keys, Function Keys, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated
         /// Line Breaks and its record, Send ⌘ Shortcuts.
         case hideThumbnails, clipboard, keys
@@ -178,7 +180,7 @@ enum SettingsMenus {
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
         case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
-        case .keyboard: return [.textFields, .hideThumbnails, .clipboard, .keys]
+        case .keyboard: return [.textFields, .suggestions, .hideThumbnails, .clipboard, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
@@ -260,7 +262,7 @@ enum SettingsMenus {
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
         case .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
-             .pinch, .textFields, .keys, .gameController, .recording,
+             .pinch, .textFields, .suggestions, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:
             return true
         case .evenMotion: return h.fastScreen
@@ -368,6 +370,7 @@ enum SettingsMenus {
             add("pinch")
         case .keyboard:
             add("text fields")
+            add("autocorrect")
             add("the clipboard", h.clipboard)
             add("Laptop Keyboard", h.duo)
             add("arrow keys", h.arrowKeys)
@@ -436,6 +439,7 @@ enum SettingsMenus {
         case "commands": return .keys
         case "hold": return .thumbnailHold
         case "textfields": return .textFields
+        case "suggestions": return .suggestions
         case "typing": return .hideThumbnails
         case "clipboard", "clipboardgroup": return .clipboard
         case "pinch": return .pinch

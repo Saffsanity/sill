@@ -88,6 +88,10 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      without --hello) says textFocus 1. Each kind 64 received prints its time and JSON; the summary's
                      TEXTFOCUS line gives them all. Each window list prints textFocus= when it says it. Clicks: --tap=X,Y@T
   --text-focus-off@T a kind 64 {"stop":true} T seconds in (the switch turned off): no more after it
+  --text-places@T    a kind 64 {"places":true} T seconds in (Autocorrect and Suggestions on): each kind 64 after it also says
+                     the kind of place
+  --correct=JSON@T   a kind 56 JSON T seconds in (DictatedBreak: a device's checked correction, {"after":" teh","backspaces":2,
+                     "text":"he ","otherwise":" "}); each kind 56 the host answers is printed
   --text-focus-on@T  a kind 64 {} T seconds in (the switch turned on again; without --text-focus a host sends none)
   --gesture=NAME[,FINGERS]@T  send a trackpad gesture (kind 28) T seconds in: swipeUp, swipeDown,
                      swipeLeft, swipeRight, pinch or spread, and 3 or 4 fingers (3 when left out)
@@ -380,7 +384,7 @@ TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after"
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
          "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
          "camera-claim", "camera-stop", "camera-pause", "raw46",
-         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "app-dates")
+         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "text-places", "correct", "app-dates")
 # A device's microphone (kind 48): the flags that send it, only to a --synthetic host on this Mac.
 MIC_SENDS = ("mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
 INPUT = ("move", "tap", "key", "input")
@@ -790,14 +794,14 @@ try:
     port = number(pos[0], "PORT"); dur = number(pos[1], "seconds", float) if len(pos) > 1 else 12
     sel = source(pos[2] if len(pos) > 2 else "desktop")
     for i, a in enumerate(flags):
-        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on|text-focus-off|text-focus-on)@([^=]*)", a)     # timed flags without a value
+        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on|text-focus-off|text-focus-on|text-places)@([^=]*)", a)     # timed flags without a value
         name, _, body = (bare.group(1), "", "@" + bare.group(2)) if bare else a[2:].partition("=")
         if name in TIMED:
             text, at, t = body.rpartition("@")
             if not at: raise ValueError(f"--{name}: no @T (seconds in) in {a!r}")
             if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display", "recording", "recording-off", "cancel-files", "pick-files",
                         "cancel-receive", "mic-claim", "mic-end", "mic-flood", "camera-claim", "camera-stop",
-                        "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on") and text:
+                        "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "text-places") and text:
                 raise ValueError(f"--{name}@T takes no value")
             if name == "camera-pause" and text not in CAMERA_PAUSES: raise ValueError(f"--camera-pause: one of {', '.join(CAMERA_PAUSES)}")
             if name == "raw46":
@@ -1680,6 +1684,10 @@ def fire(e, now):
     elif name in ("text-focus-off", "text-focus-on"):
         s.sendall(msg(64, b'{"stop":true}' if name == "text-focus-off" else b"{}"))
         print(f"  sent text focus {'stop' if name == 'text-focus-off' else 'on'} at {at}")
+    elif name == "text-places":
+        s.sendall(msg(64, b'{"places":true}')); print(f"  asked for the kind of place at {at}")
+    elif name == "correct":
+        s.sendall(msg(56, json.dumps(json.loads(text)).encode())); print(f"  sent kind 56 ({text}) at {at}")
     elif name in ("nerd-stats-off", "nerd-stats-on"):
         s.sendall(msg(58, b'{"stop":true}' if name == "nerd-stats-off" else b"{}"))
         print(f"  sent stats {'stop' if name == 'nerd-stats-off' else 'ask'} at {at}")
@@ -1955,6 +1963,9 @@ while time.time() - t0 < dur:
             # Whether the cursor on the Mac stands in a text field, and whether this client's click was in it (TextFocus).
             focus_heard.append([round(now - t0, 2), json.loads(payload)])
             print(f"  textFocus at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
+        elif kind == 56:
+            # The answer to a dictated line break's ask, or a correction not typed (DictatedBreak).
+            print(f"  kind 56 at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
         elif kind == 63:
             # When the Mac's apps were last used or updated (AppDates).
             d = json.loads(payload)
