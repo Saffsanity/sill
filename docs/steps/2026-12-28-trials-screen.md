@@ -14,8 +14,9 @@ these suggestions." This is one of them. The mockup and this draft were made tog
   It counts as sent when the Mac says it kept it, so a stop on the way sends it again the next time. Without a Mac that takes
   files the answers stay, and the page says so; Copy Answers puts them on the clipboard as text.
 - **Where they land.** Sill's folder for files on the Mac: the one chosen in its Settings, else Downloads/Sill. On Noah's Mac
-  that is also the folder of the repository's clone, Downloads/sill: the disk takes both names for one. So each file shows
-  there as untracked. `Scripts/trials.py read` prints them.
+  that is also the folder of the repository's clone, Downloads/sill: the disk takes both names for one. That clone ignores
+  "Sill Trials *.json" for itself alone (its .git/info/exclude, 2026-12-28), so no answer shows as untracked there or gets into
+  a commit. `git clean -x` would still delete them. `Scripts/trials.py read` prints them.
 - **Where the list comes from.** `Scripts/trials.py make --tree DIR`, after the tree is assembled and before the app is built:
   the steps for Noah in the description of every open pull request whose head is in the tree. Or a hand-back's `noahSteps`,
   a TRIAL.md, VERIFY.md. What failure looks like is taken from the step's own words and never made up: a step without it is
