@@ -70,7 +70,9 @@ jobs:
     # 60 since set B (2026-12-08): the pure checks alone took 21 minutes on main and over 26 with set B's,
     # so the 30 this had cancelled the job before the iOS build. 90 since 0.7.1's tested build (2026-12-21): the
     # checks took 50 minutes with its 136, the whole job 57, before the iOS app's Release build came on top.
-    timeout-minutes: 150
+    # 150 since the app bundle's build (2026-12-24). 240 since 0.8's last wave (2026-12-28): its checks took 121 minutes
+    # (74 to 87 in the four waves before it), and the 150 cancelled the job in the iOS app's Release build, nothing failed.
+    timeout-minutes: 240
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
