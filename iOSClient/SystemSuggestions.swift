@@ -170,11 +170,10 @@ extension SystemSuggestions {
             let old = String(onMac.suffix(known))
             let before = String(onMac.dropLast(known))
             onMac = String((before + new).suffix(Self.keep))
-            guard deleted > 0 else { return .text(new) }
             guard !new.isEmpty else { return .backspaces(deleted) }     // the person's own
             let same = zip(old, new).prefix { $0 == $1 }.count
             let gone = deleted - same, text = String(new.dropFirst(same))
-            guard gone > 0 else { return .text(text) }
+            guard gone > 0 else { return .text(text) }      // typed, or a word finished
             // The keyboard corrects only what it was told of (TextComposition), all of it typed here.
             guard deleted == known else { return .rewrite(backspaces: gone, text: text) }
             let pressed = (Self.ending(old).isEmpty ? Self.ending(mended) : "") + typed
