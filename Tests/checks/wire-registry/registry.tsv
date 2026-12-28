@@ -372,7 +372,7 @@ field	HostSettingsChange.virtualDesktopApps	Bool?	0.7.0	main	skipped
 field	HostSettingsChange.virtualDisplay	Bool?	0.3.0	main	floor
 field	HostSettingsState.answering	Int?	0.3.0	main	floor
 field	HostSettingsState.audioNote	String?	0.6.0	main	skipped
-field	HostSettingsState.autoFrameRate	Bool?	claimed	#0 auto-rate-mac	skipped
+field	HostSettingsState.autoFrameRate	Bool?	claimed	#812 auto-rate-mac	skipped
 field	HostSettingsState.away	AwayQuality?	0.5.1	main	skipped
 field	HostSettingsState.cameInOn	String?	main	main	skipped
 field	HostSettingsState.camera	CameraState?	main	main	skipped
@@ -574,7 +574,7 @@ field	UnlockAnswer.result	String	main	main	skipped
 field	UnlockAnswer.token	Int	main	main	skipped
 field	UnlockRequest.password	String	main	main	skipped
 field	UnlockRequest.token	Int	main	main	skipped
-field	Viewport.autoFrameRate	Bool?	claimed	#0 auto-rate-mac	skipped
+field	Viewport.autoFrameRate	Bool?	claimed	#812 auto-rate-mac	skipped
 field	Viewport.fps	Int?	0.3.0	main	floor
 field	Viewport.height	Double	0.3.0	main	floor
 field	Viewport.localCursor	Bool?	0.3.0	main	floor
