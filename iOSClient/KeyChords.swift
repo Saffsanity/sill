@@ -130,21 +130,21 @@ enum ModifierLock {
     /// The words: Settings › This iPad › Keys, and the caps' for VoiceOver.
     enum Copy {
         /// The group's heading, under This iPad.
-        static let group = "Keys"
-        static let title = "Hold to Lock Modifiers"
+        static let group = String(localized: "Keys")
+        static let title = String(localized: "Hold to Lock Modifiers")
         /// Under the switch ("for a second": `holdSeconds`).
-        static let footnote = "Touch and hold ctrl, opt, cmd or shift for a second to keep it on for every key and click, until you tap it again. A locked key shows a lock."
+        static let footnote = String(localized: "Touch and hold ctrl, opt, cmd or shift for a second to keep it on for every key and click, until you tap it again. A locked key shows a lock.")
         /// A modifier's cap's accessibility action, with the switch on, while it is not locked: the lock
         /// for anyone who cannot hold a cap (VoiceOver, Switch Control, Voice Control), and at the
         /// accessibility text sizes on a phone, where a long press shows the cap large instead.
-        static let lockAction = "Lock until released"
+        static let lockAction = String(localized: "Lock until released")
 
         /// A modifier's cap as VoiceOver reads it, by its name ("Command"): locked, latched for its one use
         /// (never "held", which is the gesture that locks), or neither.
         static func capLabel(_ name: String, latched: Bool, locked: Bool) -> String {
-            if locked { return "\(name), locked. Tap to release." }
-            if latched { return "\(name), on for the next key." }
-            return "\(name), hold for the next key"
+            if locked { return String(localized: "\(name), locked. Tap to release.") }
+            if latched { return String(localized: "\(name), on for the next key.") }
+            return String(localized: "\(name), hold for the next key")
         }
     }
 }
@@ -224,9 +224,9 @@ enum KeyChord {
 
     /// Each of `modifiers`' own keys going down, in `KeyModifiers.keys`' order, each carrying the
     /// flags in force once it is down: what a shortcut and the trackpad's modified click or drag
-    /// press first.
-    static func modifiersDown(_ modifiers: KeyModifiers) -> [InputEvent] {
-        var held: KeyModifiers = []
+    /// press first. `others`: what fingers hold down already (LaptopKeys), in force all along.
+    static func modifiersDown(_ modifiers: KeyModifiers, over others: KeyModifiers = []) -> [InputEvent] {
+        var held = others
         return modifiers.keys.map { key in
             held.insert(key.flag)
             return .key(hidUsage: key.usage, down: true, modifiers: held.rawValue)
@@ -235,10 +235,10 @@ enum KeyChord {
 
     /// The same keys going up in the reverse order, each carrying the flags still in force after it:
     /// what the shortcut and the click or the drag release after.
-    static func modifiersUp(_ modifiers: KeyModifiers) -> [InputEvent] {
-        var held = modifiers
+    static func modifiersUp(_ modifiers: KeyModifiers, over others: KeyModifiers = []) -> [InputEvent] {
+        var held = modifiers.union(others)
         return modifiers.keys.reversed().map { key in
-            held.remove(key.flag)
+            if !others.contains(key.flag) { held.remove(key.flag) }
             return .key(hidUsage: key.usage, down: false, modifiers: held.rawValue)
         }
     }

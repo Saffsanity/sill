@@ -66,6 +66,8 @@ Sill has layouts of its own.
 - Your Mac and your device on the same network, joined by a USB cable, or near
   each other with Direct Wireless Connection on. Away from home, your own VPN,
   such as Tailscale, with Remote Access on.
+- Both apps are in English and partly in Japanese, following each device's
+  language; what isn't translated yet shows the English.
 
 ## How it works
 
@@ -101,7 +103,13 @@ Sill has layouts of its own.
   shows the whole picture again. Touch Mode, in Settings, makes the
   whole picture your Mac's trackpad instead: drag to move the pointer, tap to
   click, tap with two fingers to right-click, and drag two fingers to scroll;
-  Apple Pencil still clicks where it touches. Pinch, in Settings, can send a
+  Apple Pencil still clicks where it touches. Native Touch (experimental), under
+  Touch Mode too, hands your fingers to the apps on your Mac as touches, so you
+  can pinch inside of apps. It needs macOS 27.3 or later on your Mac, and some
+  apps don't act on touches. If your touches ever stop working, switch Touch
+  Mode to Trackpad, click once in your Mac's menu bar (tap Desktop to see it),
+  and then switch back.
+  Pinch, in Settings, can send a
   pinch to the app under your fingers on your Mac instead of zooming the
   picture. On iPad, with Pencil Pressure and Tilt on, Apple Pencil reaches your
   Mac as a tablet pen, with its pressure and tilt, for drawing apps that read
@@ -131,8 +139,8 @@ Sill has layouts of its own.
   your iPhone or iPad, turns it off and on. Sill for Mac captures the sound of
   the window's app, or of every app for the Desktop, and every connected device
   plays it a moment behind the picture, never ahead of it. Your Mac keeps
-  playing it too, and Mute in a device's Settings silences it on that
-  device alone.
+  playing it too. A tap on Sound in the key row, or Mute in a device's Settings,
+  silences it on that device alone.
 - **On iPhone Duo**, Sill follows the hinge: open it flat and your Mac fills
   the inner display; half open, the picture is above the fold with a trackpad
   and keys below; closed, Sill runs on the cover display. Nothing you touch
@@ -146,8 +154,9 @@ Sill has layouts of its own.
   Settings on a device you paired, then tap Desktop to step to it, or turn on
   Start on the Virtual Desktop there to connect straight to it. It takes
   your device's size and refreshes as fast as its screen (120 Hz or 60), follows
-  it as it turns, and goes 5
-  seconds after no device shows it. An app you open from Apps while you're
+  it as it turns, stays while your device is connected so the windows on it
+  don't move, and goes 30 seconds after it disconnects (or, with Remove it when
+  no device shows it, 30 seconds after you look at something else). An app you open from Apps while you're
   there opens on it, unless you turn off Open apps on the Virtual Desktop.
   A Mac with no working screen, such as a MacBook with its lid closed or a Mac
   mini with no monitor, gets a display of Sill's own when a device shows the
@@ -177,6 +186,12 @@ Sill has layouts of its own.
   with its screen as your last session with it ended. The picture stays on
   your device until you remove it or forget the Mac. The button beside
   "Connect to a Mac" lists them instead, and Sill remembers which you chose.
+- **The first time you open Sill** on an iPhone or iPad, a few pages ask how
+  you want to touch your Mac, when the keyboard comes up, whether its sound
+  plays on your device and which icon Sill has; on an iPhone Duo, also what is
+  drawn around the camera. Not Now on any of them leaves it as it is. If you
+  already use Sill, nothing asks and nothing changes; Set Up Sill Again, in
+  Settings › About and Help, asks again.
 - **A short tour** shows Sill's controls the first time your device shows a
   Mac's picture, one part of the screen at a time; after an update, What's New
   shows once what it adds and where to turn it on. Take the Tour and What's New,

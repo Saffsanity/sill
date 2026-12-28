@@ -117,7 +117,8 @@ extension HostSettingsChange {
 ///    still applies normally.
 /// 7. Reset on every tear-down, and never persisted: a Mac's settings are only ever the ones it
 ///    sent on this connection.
-/// 8. Nothing is sent on its own: only `pick`, called from a control's action, produces a change.
+/// 8. Nothing is sent on its own: only `pick`, called from a control's action, produces a change. What the first-time setup picked
+///    before any Mac goes past the ledger, once for each Mac (StreamClient+Setup): it is no pick of a control's.
 /// 9. A field this Mac did not report (nil in its state: an older host; Direct Wireless, Send
 ///    Audio, the Virtual Desktop, Open Apps on the Virtual Desktop, Fill the Picture and HDR) is never sent, so an older host
 ///    is never asked for what it cannot show. A property of the model, not of the view.
