@@ -306,6 +306,72 @@ check("#309: no answer over Tailscale: the Mac's end, as before",
       RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: vpnC, vpnName: "Tailscale", device: "iPhone")
         == "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac.")
 
+// #511, its second half: a Mac whose router did not say its internet address tells its own IPv6 address alone, which most
+// routers let nothing in to, while the port forward on the router's IPv4 address is never dialed. The words then say so,
+// and where that address goes. A Mac whose provider shares one address among homes tells the same alone, and its own
+// Settings say that no port forward can reach it: the words name the VPN too.
+let v6C = R.Candidate(host: "2a0a:ef40:1::7", port: 7455, kind: "internet", via: "IPv6")
+let v4C = R.Candidate(host: "203.0.113.9", port: 7455, kind: "internet", via: "Router")
+let v6A = a("2a0a:ef40:1::7", "internet", "IPv6"), v4A = a("203.0.113.9", "internet", "Router")
+let ifChanged = "If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac."
+check("#511: no answer at the Mac's IPv6 address, its only way in: the router, and where its address goes",
+      RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: v6C, vpnName: nil, device: "iPhone", onlyIPv6: true)
+        == "Mac mini didn’t answer at 2a0a:ef40:1::7. Most routers let nothing in to an address like this. In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once. If your provider shares that address among homes, use a VPN instead.")
+check("#511: with another way in from the internet beside it, the words as before",
+      RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: v6C, vpnName: nil, device: "iPhone", onlyIPv6: false) == "Mac mini didn’t answer at 2a0a:ef40:1::7. \(ifChanged)"
+      && RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: v6C, vpnName: nil, device: "iPhone") == "Mac mini didn’t answer at 2a0a:ef40:1::7. \(ifChanged)")
+check("#511: no answer at an IPv4 address: as before, whatever else the dial had",
+      RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: v4C, vpnName: nil, device: "iPhone", onlyIPv6: true) == "Mac mini didn’t answer at 203.0.113.9. \(ifChanged)")
+check("#511: a name, a VPN's address and another failure keep their own words",
+      RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: nameC, vpnName: nil, device: "iPhone", onlyIPv6: true) == "Mac mini didn’t answer. It may be asleep."
+      && RemoteCopy.dialFailure(.noAnswer, mac: "Mac mini", candidate: vpnC, vpnName: "Tailscale", device: "iPhone", onlyIPv6: true) == "Mac mini didn’t answer. It may be asleep, or Tailscale may be off on the Mac."
+      && RemoteCopy.dialFailure(.notSill, mac: "Mac mini", candidate: v6C, vpnName: nil, device: "iPhone", onlyIPv6: true) == "Something answered at 2a0a:ef40:1::7, but it isn’t Sill. Your home’s internet address may have changed.")
+check("#511: only IPv6: every way in from the internet the dial had is an IPv6 address",
+      RemoteCopy.onlyIPv6([v6A]) && RemoteCopy.onlyIPv6([v6A, a("2a0a:ef40:1::8", "internet", "IPv6")]))
+check("#511: the router's address, an address name or a typed address beside it: not",
+      !RemoteCopy.onlyIPv6([v6A, v4A]) && !RemoteCopy.onlyIPv6([a("home.example.net", "internet", "Address name"), v6A]) && !RemoteCopy.onlyIPv6([v6A, a("198.51.100.4", "internet", "")]))
+check("#511: no way in from the internet at all: not", !RemoteCopy.onlyIPv6([]) && !RemoteCopy.onlyIPv6([a("100.101.102.103", "vpn", "Tailscale"), a("192.168.1.10", "lan", "Wi‑Fi")]))
+check("#511: a VPN's and a home network's addresses are no way in from the internet, whatever they were saved as",
+      !RemoteCopy.onlyIPv6([a("fd7a:115c:a1e0::1", "internet", "")])
+      && RemoteCopy.onlyIPv6([v6A, a("100.101.102.103", "vpn", "Tailscale"), a("192.168.1.10", "lan", "Wi‑Fi"), a("fd7a:115c:a1e0::1", "vpn", "Tailscale")]))
+
+// A Mac paired at home while its Remote Access was off gives this device no address (kind 18 lists none then), so away from
+// home nothing is dialed, and until 2026-12-21 the device said "Mac mini didn't answer. It may be asleep.", which it had
+// never asked. Paired, away, home again with Remote Access on, away again:
+do {
+    let day = 86_400.0, t = 1_797_000_000.0
+    var mac = savedMac(9, paired: t)
+    mac.addresses = []; mac.typedAddresses = nil; mac.rememberedAddresses = nil; mac.infoIssuedAt = 0
+    let fp = mac.fingerprintData!
+    func info(_ list: [MacAddress], on: Bool, at: Double) -> MacInfo {
+        MacInfo(macID: mac.macID, name: "Mac mini", issuedAt: at, remoteAccess: on, remotePort: 7455, internet: false, addresses: list)
+    }
+    func dial(_ m: SavedMac, at now: Double) -> [R.Candidate] {
+        R.order(m.addresses, typed: m.typedAddresses ?? [], remembered: SavedMacs.remembered(m, now: now), remotePort: m.remotePort, lastWorked: m.lastWorked, localIPv4: [])
+    }
+    let words = "This iPhone has no address for Mac mini away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."
+    mac = SavedMacs.refreshed(mac, info: info([], on: false, at: t + 1), fingerprint: fp, allowLoopback: false, now: t + 1) ?? mac
+    check("no address: a Mac paired at home with Remote Access off leaves none", !SavedMacs.hasAddress(mac, now: t + 1) && dial(mac, at: t + 1).isEmpty)
+    let away = R.failed([], candidates: dial(mac, at: t + day))
+    check("no address: that is why the dial failed, not that the Mac didn't answer", away.failure == .noAddress && away.candidate == nil)
+    check("no address: the words say what is missing and what to do", RemoteCopy.dialFailure(away.failure, mac: "Mac mini", candidate: away.candidate, vpnName: nil, device: "iPhone") == words)
+    check("no address: they never say that it may be asleep", !words.contains("asleep") && !words.contains("didn’t answer"))
+    check("no address: with an address dialed, silence is silence still", R.failed([], candidates: [vpnC]).failure == .noAnswer)
+    check("no address: the last of every failure, since nothing else can come with it", R.priority.last == .noAddress && Set(R.priority) == Set(R.Failure.allCases) && R.priority.count == R.Failure.allCases.count)
+    // Home once with Remote Access on: the Mac lists its addresses, and away they are dialed.
+    let ts = MacAddress(host: "100.101.102.103", kind: MacAddress.vpn, via: "Tailscale")
+    let home = SavedMacs.refreshed(mac, info: info([ts], on: true, at: t + 2 * day), fingerprint: fp, allowLoopback: false, now: t + 2 * day) ?? mac
+    check("no address: connected once at home with Remote Access on, it has one", SavedMacs.hasAddress(home, now: t + 3 * day) && dial(home, at: t + 3 * day).map(\.host) == ["100.101.102.103"])
+    // Turned off again, the addresses stay (and a dial then says what the Mac's silence deserves).
+    let off = SavedMacs.refreshed(home, info: info([], on: false, at: t + 4 * day), fingerprint: fp, allowLoopback: false, now: t + 4 * day) ?? home
+    check("no address: Remote Access off again takes none away", SavedMacs.hasAddress(off, now: t + 5 * day))
+    // One typed here, or one an earlier list had, will do; one remembered too long will not.
+    var typed = mac; typed.typedAddresses = [MacAddress(host: "203.0.113.9", kind: MacAddress.internet, via: "")]
+    var kept = mac; kept.rememberedAddresses = [RememberedAddress(address: ts, listedAt: t)]
+    check("no address: a typed one is one", SavedMacs.hasAddress(typed, now: t))
+    check("no address: one remembered is one, for as long as it is dialed", SavedMacs.hasAddress(kept, now: t + SavedMacs.rememberFor) && !SavedMacs.hasAddress(kept, now: t + SavedMacs.rememberFor + 1))
+}
+
 // #140: the launch, a pairing, a SIGKILL and the next launch with each Keychain and UserDefaults fault, in launch.swift.
 launchModel()
 

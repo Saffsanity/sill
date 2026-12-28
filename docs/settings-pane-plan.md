@@ -32,9 +32,11 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
     SillHost note, Away from home; then Disconnect;
   - this device's: This iPad (This iPhone) and its switches, Take the Tour, the version.
 - **Arranged by the screen and the fold** (the rule is `SettingsPane.Layout`'s):
+  - *Two pages side by side* on a large screen on its side, since 2026-12-25: "Two pages" at the end of this plan.
+    What follows about an iPad on its side, the Duo open flat on its side and the book pose is what they had until then.
   - *One column* on every screen without a fold to keep to (Noah, 2026-11-23: "Settings should not be 2
     columns, please make it 1 column"): an iPhone upright and on its side, an iPad either way round and in
-    its narrow windows, the Duo's cover either way, and its inner display open flat either way. The header
+    its narrow windows, the Duo's cover either way, its inner display open flat either way, and since 2026-12-25 its laptop pose. The header
     pinned at the top, both parts in one scroll view (the Mac's, then this device's), Disconnect under them,
     as the panel had them. The column is at most 600 pt wide, centred, 16 pt from the safe area; the scroll
     view spans the whole screen with the column inside it, out to the screen's edges (on an iPhone on its
@@ -54,15 +56,17 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
     centred column everywhere but the book pose"). Whether the book pose should change too is open (decision
     7). A fold whose pages could not hold a column of 300 pt (no device has one: the Duo's hold 423.5) is not
     kept to.
-  - *The laptop pose* (upright, half-folded): two pages, the Mac's part above the fold (the header, its
-    groups and Disconnect at the page's foot) and this device's below it, each scrolling on its own, each
-    scroll view the screen's width with the column inside it; nothing on the band. A fold whose pages could
-    not hold a column (no device has one) is not kept to.
+  - *The laptop pose* (upright, half-folded): one column, as open flat upright, to the point: one list over the
+    whole screen, the rows running across the fold as they scroll, Disconnect at the screen's foot (Noah,
+    2026-12-25: "in laptop mode for some reason you have two lists, one on each half that is independently
+    scrollable instead of just one list that scrolls the entire screen"). Bending the display with Settings open
+    moves no row. Until that day it was two pages, by this plan's own rule that nothing lies on the fold: the
+    Mac's part above it with Disconnect at that page's foot, this device's below, each scrolling on its own.
   - Right to left (Arabic, Hebrew): the Mac's part is on the leading side, the right, Done on the left; a
     fold's pages are the right page and the left one.
 - **Disconnect** ends the Mac's part, as the panel had it: in one column after both parts, right under the
   rows while they all fit without scrolling and pinned under their scroll view where they do not; on the
-  book pose's leading page and the laptop pose's upper page the same way under the Mac's rows. In reach
+  book pose's leading page the same way under the Mac's rows. In reach
   either way.
 - **Scrolling**: the rows scroll (in one column both parts together; around the fold each part on its own)
   and bounce only when they do not fit. Each scroll view spans its page, the whole screen in one column, out
@@ -71,8 +75,7 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
   and the rows keep to their column inside it (`SettingsPane.Layout`'s `macScroll` and `deviceScroll`; the
   column is the scroll view's content margins, so the rows are laid out at its width as before), so a drag
   beside them scrolls them as a drag on them does; a tap there does nothing. Their edges fade over 12 pt
-  where rows go out of sight under the header, Disconnect or the fold (the panel cut them sharply, which at the
-  laptop pose's fold left a sliver of a line); the fade runs the scroll view's width, which holds nothing
+  where rows go out of sight under the header or Disconnect (the panel cut them sharply); the fade runs the scroll view's width, which holds nothing
   beside the column, so it reads as before, and it is their only edge: iOS 26's own scroll edge effect is
   off every edge of them (`SettingsPane.Layout.systemEdgeEffectHidden`; left on, it blurred all but the last
   rows of the 13-inch iPad's sideways harness photos, 2026-11-24). Full Screen's footnote breaks "them back."
@@ -108,7 +111,7 @@ panel's rows, the same views in one place (`HostSettingsPanel`), unchanged in me
   Mac's own Close Window.
 - VoiceOver: the pane is one modal element, as the panel was: its focus starts on the Mac's name, then the
   header's lines, Done, the Mac's part, and this device's part, with Disconnect last in one column, where it
-  ends both parts (the panel's order), and after the Mac's part on the book pose's and the laptop pose's
+  ends both parts (the panel's order), and after the Mac's part on the book pose's
   pages; a scroll view wider than its rows adds no element and moves none, and VoiceOver's three-finger
   scroll takes the whole page. The stream screen under it is hidden from VoiceOver (iOS 18 and later; before,
   the modal trait alone keeps VoiceOver in the pane, as it did in the panel) and takes no touch.
@@ -137,8 +140,7 @@ It keeps running, and nothing about it changes while the pane is up:
 ## The tour and Full Screen
 
 - The tour's settings card points at the gear, which has not moved; its words ("Disconnect is at the bottom
-  of Settings", "Take the Tour is there too") stay true (in the laptop pose Disconnect is at the foot of the
-  Mac's page). Take the Tour closes the pane, waits for its motion, then runs the tour of the layout on
+  of Settings", "Take the Tour is there too") stay true. Take the Tour closes the pane, waits for its motion, then runs the tour of the layout on
   screen, as before.
 - Full Screen and Shake to Show Controls stay after Frame Rate; Full Screen closes the pane, waits for its
   motion, and hides the controls, as before.
@@ -161,11 +163,12 @@ and their behaviour are untouched.
    display to scroll instead of anywhere on the screen". So one column stands on the iPad and the iPhone,
    both ways round, and each scroll view now spans its page (the whole screen in one column), the rows, the
    header and Disconnect keeping to their column inside it.
+   **The laptop pose too; Noah, 2026-12-25**, on his iPhone Duo: "just one list that scrolls the entire screen".
 
 ## Open decisions for Noah, and the default taken for each
 
-2. **Disconnect in the laptop pose**: at the foot of the Mac's page, above the fold (taken), with the Mac's
-   things and away from the palms on the lower page; or at the screen's bottom, under this device's part.
+2. **Disconnect in the laptop pose**: settled with the one list (Noah, 2026-12-25): at the screen's foot, as in
+   every other pose. Until then at the foot of the Mac's page, above the fold.
 3. **Large type to the third accessibility size** (taken) or kept at xxLarge as the panel was.
 4. **The motion**: up from the bottom edge (taken), as a full-screen page comes; or a fade.
 5. **The Mac's name as the page's title** (taken: 20 pt semibold, the panel's was 17) or as it was.
@@ -174,7 +177,9 @@ and their behaviour are untouched.
 7. **The book pose** after decision 1 (taken: as it was, a column on each page, the Mac's part on the leading
    page and this device's on the trailing one, each scrolling on its own across its page), or one column there
    too: both parts in one scroll view on the leading page, the trailing page empty. A column centred on the
-   screen would lie across the fold. The photos `book` and `book-end` show what is taken.
+   screen would lie across the fold. On 2026-12-25 Noah asked for one list in the laptop pose; this one was left
+   as it is and is asked again: there the fold runs down through every row, always, where across the laptop pose
+   a row on it scrolls off it. The photos `book` and `book-end` show what is taken.
 8. **A short iPhone held on its side** (taken: the header and Disconnect stay pinned, as the panel had them, so
    Done and Disconnect are always in reach). The header takes 63 pt and Disconnect with the room under it 70
    to 77, so the rows get what is left: three rows at a time on the smallest, an SE with Display Zoom (320 pt
@@ -209,7 +214,7 @@ app's own, then "settings looks good go for it".
   | Sound, Camera and Microphone | Send Audio with Mute; This iPad: Share Camera with Front or Back and Mirror Camera, Share Microphone |
   | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Hold to Show Window Controls, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
   | Keyboard and Dictation | Keyboard for Text Fields, Hide Thumbnails While Typing, the clipboard's rows, Keys (Arrow Keys, Keyboard When Apps Opens, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |
-  | Game Controllers | Game Controller, Touch Controller |
+  | Game Controllers | Game Controller, Touch Controller and, while it is on, its Trackpad |
   | Apple Pencil | Pencil Pressure and Tilt and the three under it (an iPad's) |
   | Files and Photos | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder |
   | Recording | Start Recording and Record Sound |
@@ -228,15 +233,19 @@ app's own, then "settings looks good go for it".
   presentation), sliding over the first screen from the trailing edge as iOS's own navigation does (a fade under Reduce
   Motion), with "‹ Settings" back to the first screen and Done, which closes Settings from anywhere, as Esc and ⌘. do, on
   one line, and the page's name under them. Back also by ⌘[, VoiceOver's escape gesture on a page, and a swipe in from the
-  leading edge, which the page follows (`SettingsBackSwipe`: full screen's `EdgeSwipe` decides the start, `EdgeReveal` the
-  finish). Settings opens on its first screen each time, where it was left while this device stays connected. VoiceOver goes
+  leading edge, which the page follows (`SettingsBackSwipe`; `SettingsBackDrag` decides: full screen's `EdgeSwipe` the start,
+  within 24 pt of the edge or the safe area there where wider, `EdgeReveal` the finish, a third of the width, 80 pt at most, or
+  a flick; under Reduce Motion the page does not follow and goes back at the lift). On the first screen it does nothing. It
+  meets no other swipe: full screen's listens only while the controls are hidden, and they come back whenever Settings is
+  open; the bars' are under the pane; every row's controls begin 30 pt in, past the band. Judged from the finger's own
+  landing since 2026-12-25, when Noah asked for the swipe main already had: it had never been tried with a real finger. Settings opens on its first screen each time, where it was left while this device stays connected. VoiceOver goes
   to the new page's title, and back to the menu it came from. Disconnect ends the first screen alone; a page ends with its
   rows. `-SillSettingsScroll <key>` opens its row's page and scrolls there; `-SillSettingsPage <page>` opens a page.
 - **Around the fold**: the first screen's two parts are the Mac's (the card and Full Screen) and the menus with the
-  version, so in the book pose the card is on the leading page and the menus on the trailing one, and in the laptop
-  pose the card above the fold with Disconnect and the menus below. A page's parts are its Mac rows and its device
+  version, so in the book pose the card is on the leading page and the menus on the trailing one (in the laptop
+  pose too, above the fold and below, until 2026-12-25: one list there now). A page's parts are its Mac rows and its device
   rows; a page of this device's rows alone is read as a book is, its first half (the odd one more) on the leading
-  (upper) page and the rest on the other, so neither page stands empty (photographed 2026-12-21: with all on the
+  page and the rest on the other, so neither page stands empty (photographed 2026-12-21: with all on the
   leading page, the trailing one stood empty beside a long Touch and Trackpad).
 - **The crash fix kept**: each group of rows is its own getter, drawn behind its own `AnyView` by `rowView`, so the
   type of no view grows with the rows (iOS 27.3 overflowed the main thread's stack in the type decoder under the old
@@ -306,3 +315,102 @@ grouped please, leaving the other section as Files and Photos".
   moving. While Settings covers the screen (`StreamClient.underSettings`) the pictures wait and are shown once it has gone; a window list
   publishes only what changed. The figures have an object of their own (`linkSecond`), which only what shows or counts them
   follows: Settings' header, the reports to the Mac, Stats for Nerds.
+
+## Two pages (2026-12-25, branch `settings-two-pages`)
+
+Noah, 2026-12-25: "I think settings folded could be improved. What I would do is have the important settings on the left and the
+settings menu on the right, the same way you'd have it now, but when you open a menu, that menu on the right side moves to the
+left and the new window opens on the right, and then when you go in reverse, it's vice versa." Then: "Disconnect should only live
+in the important settings menu. If you need to disconnect, you need to back out until the important settings menu slides in to the
+left side. Yes, iPads on their side and Duo open flat on its side should work the same way." Of the mockup he tapped through:
+"It's very close to perfect — the only problem is that there is a gray bar in the center of the screen, so when things transition
+you can see it … you should just remove it so that things just flow naturally through the screen". And: "2 pages only when the
+screen is wider than tall and at least 800 by 560 points."
+
+- **Where** (`SettingsPane.sideBySide`): Sill's whole area, its safe areas counted, wider than tall and at least 800 by 560 pt. The
+  Duo half open like a book and open flat on its side, every iPad on its side, an iPad's window that large. One list as before:
+  every device upright, an iPhone on its side, the Duo's cover, a smaller window. The laptop pose is taller than wide and not
+  touched here.
+- **The pages**: around the book pose's fold each keeps to its side of the band, 40 pt apart; elsewhere each is half the screen. A
+  column is its page less 16 pt each side, 600 at most and then centred: 423.5 pt in the book pose, 443.5 on the Duo open flat,
+  534.5 on an iPad mini, 600 from 1,264 pt across. A fold off the middle is not kept to (no device has one): a page would change
+  its width as it moves, and its words would wrap again.
+- **What stands where** (`SettingsMenus.leaves`): the important settings, the list of menus, the menu opened, what opened from
+  there, in a row; the screen shows the last two. A menu's page has all its rows, the Mac's and then this device's, as one list
+  has them. The row whose page is open beside it is marked (`OpenRow`, in the bars' colour of a button whose thing shows;
+  "selected" for VoiceOver): the menu, Connection Test, All Figures. Tapping another menu in the list changes the right page at
+  once. Disconnect is under the important settings alone.
+- **The slide** (`SettingsBook`): the whole row moves by a page, together, in the pane's own 0.45 s and curve
+  (`Animation.settingsMove`), with nothing over the middle. Each page is laid out at once where it comes to rest and drawn from
+  where it was (`Turned`), so its rows never move by themselves and take touches at once. Under Reduce Motion the pages change
+  and the one that comes fades in.
+- **Going back** is one page the other way: the way back at the top left, named for the page that comes in; ⌘[; VoiceOver's
+  escape; the swipe in from the leading edge, the pages under the finger. Done and the way back are pinned; each page's name is
+  over its own page. Done closes Settings from any page.
+- **Places**: a page keeps its scroll place while it is in the row, and a page opened anew begins at its top. A turn, a fold or a
+  window made smaller goes to one list, or back, with the same menu open and its rows where they were left.
+- **The list of menus begins at the important settings' height**, below the Mac's name and its lines, as before; moved to the left
+  it keeps that room under the way back.
+- **Recording's Stop** stands on the left page, whichever that is, so it is never slid away.
+- **Test Again** beside All Figures goes back a page as it starts: the figures are gone while a test runs.
+
+## Favorites (2026-12-25, branch `settings-favorites`)
+
+Noah, 2026-12-25: "What I want actually is a favorites list that starts empty with a button that says add a favorite. You click it,
+and then a search menu pops up. You search for the thing you want to favorite, you click it, and it gets added to the favorites
+list. While this menu is open, you can add as many favorites as you want. And next to the word favorites, there's a button that
+allows you to rearrange them and delete them. … Also, I want this list to be as long as the user wants." Of the mockup of it: "I'm
+very happy with this design. Favorites are this device's own. Yes, since the menu is used to search." (the keyboard comes up as
+the menu opens). Before: "a section under full screen that holds favorites"; no stars, nothing to touch and hold.
+
+- **What can be one** (`SettingsMenus.Setting`): every single row of a menu's, with a control or a value, that does something or
+  opens a page; so Mute without Send Audio, Include Images without Share Clipboard. Not the first screen's own four, which are in
+  view beside them, nor notes, nor Disconnect. App Icon and Around the Camera, whose pictures are too tall for a list, are rows that
+  say the one chosen and open their menu there, the setting lit for a moment.
+- **Its name for good**: the list is kept by a name of the setting's own, never its title, its place or its menu. A name is never
+  changed and never given again; one that goes is written down as gone (`Tests/checks/settings-favorites` has them all). A name this
+  Sill does not know, from a newer one, is kept and not shown.
+- **A new switch** is a `SettingsMenus.Setting` with a getter of its own (`…Control`) and its case in `control`, `title`, `state`,
+  `notes` and `choices`; its group draws it with `one(_:)`. Written straight into its group, as rows were until 2026-12-25, it would
+  show in its menu and be unknown to the search and to Favorites: `Tests/checks/settings-favorites/rules.py` fails on that.
+- **The list**: this device's own, one for every Mac, in the person's order, no limit, never sent. A favorite whose row is not there
+  now (the Mac does not have it, a switch it hangs under is off) is not shown and keeps its place.
+- **Where**: the first screen, under Full Screen, above Disconnect on two pages and above More Settings in one list. Empty, it is
+  the heading and Add a Favorite.
+- **A favorite is its menu's own row** (`HostSettingsPanel.control`), without the notes. Only where iOS refused what a switch asked
+  (the microphone, the camera, Photos) does the reason stand under it, since the switch went back off.
+- **Add Favorites**: over the right page of two, floating, the left page live and Edit waiting; up from the foot of the screen where
+  Settings is one list. Every setting under its menu's name with what it is set to; typing narrows it (`SettingsSearch`), and each
+  line then says its menu. A tap puts it in with a checkmark, a second takes it out. Done, Esc, ⌘., or a pull down by its title
+  closes it. Not a system sheet, for the reasons the pane is none.
+- **The search**: every word typed must begin a word of the setting: of its name; else of its choices and everyday words (mouse,
+  webcam, volume); else of its menu's name; else, from three letters on, of a note under it, whose sentence is then shown. Names
+  first. The Mac's own name counts for nothing.
+- **The keyboard** lies over the pane, which is laid out as though there were none. While favorites are added the first page's rows
+  end where it begins, and follow the newest. Only a keyboard that stands at the screen's foot ends them: an iPad's floating one
+  lies over a corner and the rows go on under it (`SettingsFavorites.keyboardTop`).
+- **Edit**: a minus, which asks with Delete before it deletes, and a handle. "Favorites" and Done stay at the page's top for as long
+  as any of the list is in view. The handle is UIKit's long press, begun as the finger lands, and not a `List`'s own reordering: a
+  List scrolls itself, so inside the pane's page it could neither scroll the page at its ends nor leave the heading in sight.
+  VoiceOver has Delete, Move Up and Move Down on each row. The row stays under the finger to the point, among the rows as they scroll.
+  The page goes along near its ends only for a finger that has gone on toward that end since it took the row, and only as far as the
+  row has places left: a row taken near an end does not set the page running (Noah, 2026-12-25: "it doesn't follow your finger").
+
+## The search (2026-12-25, branch `settings-search`)
+
+Noah, 2026-12-25: "can we also add a search bar that actually surfaces the toggle instead of just a link to the toggle?" Its place is
+the mockup's, and his to confirm.
+
+- **Where**: on two pages over the list of menus, on the right at the start; with a menu open it is on the left page with the list,
+  so another search is a tap away. Where Settings is one list, pinned under the header. Not on a menu's page.
+- **What it finds** stands where the list stood, in one list where the whole first screen did, Disconnect with it: the settings' own
+  rows (`HostSettingsPanel.control`), changed right there, under their menu's name; the first screen's own four under the Mac's.
+  App Icon and Around the Camera with their pictures, in one row that scrolls sideways. What was typed is marked in the names, and
+  where only a note matched, its sentence is under the row. The rule is Favorites' (`SettingsSearch`): one rule, two users. A menu
+  whose own name was typed is first, then the one with the best match.
+- **A menu's name** over them opens that menu at the first setting found in it, lit for a moment; what was found is still there when
+  one goes back. On two pages the name of the menu that is open is in the accent colour, as its row in the list is marked.
+- **A row stays while its switch is turned**, though its note, by which it was found, may read otherwise then: what is found changes
+  only with what is typed and with which settings there are.
+- **Nothing found**: "No settings match “…”." Cleared, by its button or by Esc, the list is back. Scrolling puts the keyboard away,
+  and so does opening a menu.
