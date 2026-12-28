@@ -206,6 +206,9 @@ struct PortraitStreamScreen: View {
     /// stands over the trackpad in the laptop pose, but while the person put it away (until the next fold).
     @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn
     @State private var laptopKeyboardAway = false
+    /// Controls in the Crease (CreaseStrip.switchKey): on unless turned off, never sent. With it on, the bar's and the key row's
+    /// controls are a strip of icons under the bend while that keyboard stands in their place.
+    @AppStorage(CreaseStrip.switchKey) private var creaseStripOn = CreaseStrip.defaultOn
     /// Its fingers, and the trackpad under it (held, not watched: a key redraws the keyboard alone).
     @State private var typing = LaptopTyping()
     @ObservedObject private var hardwareKeyboards = HardwareKeyboardMonitor.shared
@@ -257,6 +260,7 @@ struct PortraitStreamScreen: View {
         // above the keyboard's glass, or for a keyboard that leaves it no room (or whose glass Sill cannot
         // know) the Keyboard toggle on the picture's corner (#215).
         let standIn = keyboardStandIn(size, origin: origin, split: split)
+        let crease = creasePlace(size, split: split)
         // What the picture's input view carries of the key row's modifiers: nothing while no key row is on
         // screen to show them (full screen; the toggle, or nothing yet, in the row's place), #268.
         let keys = ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: standIn.map { $0.row == nil } ?? false)
@@ -281,7 +285,8 @@ struct PortraitStreamScreen: View {
                 // touch and VoiceOver, and come back as they were with the keyboard. Hidden from VoiceOver
                 // only then: on an iPad, an iPhone and with the keyboard down the controls are exactly main's.
                 if !hidden {
-                    controls(width: size.width, height: size.height - split.controls, hidden: standIn != nil)
+                    controls(width: size.width, height: size.height - split.controls, hidden: standIn != nil,
+                             keysTop: crease.map { $0.keysTop - split.controls })
                         #if DEBUG
                         .modifier(SmallTrackpadUpright(controls: SmallTrackpadControls(client: client, latched: $latched, locked: $locked,
                                                                                        windowMenu: $windowMenu, keyboardShown: keyboardShown,
@@ -301,6 +306,17 @@ struct PortraitStreamScreen: View {
                     .placed(row, in: size)
                     .transition(.opacity.lettingGo)
             }
+
+            // Sill's own keyboard's controls, under the bend (CreaseStrip): over everything of the halves, so that all of its
+            // room is its own.
+            ZStack(alignment: .topLeading) {
+                if let crease {
+                    creaseStrip(crease)
+                        .placed(crease.touch, in: size)
+                        .transition(.opacity.lettingGo)
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: crease == nil)
 
             // Over the picture (above the input overlay, so a tap on it never reaches the Mac), right
             // after it for VoiceOver.
@@ -322,10 +338,23 @@ struct PortraitStreamScreen: View {
                     .frame(width: min(380, size.width - 44))
                     .frame(maxHeight: .infinity)
                     .padding(.leading, 22)
-                    // Hangs from just under the window bar, so the button that opened it stays visible.
-                    .padding(.top, split.controls + metrics.padTop + metrics.barHeight + 8)
-                    .padding(.bottom, metrics.padBottom)
+                    // Hangs from just under the window bar, so the button that opened it stays visible. From the strip in the
+                    // crease it opens over the bend, where iOS's keyboard, asked for at its search box, covers none of it.
+                    .padding(.top, crease == nil ? split.controls + metrics.padTop + metrics.barHeight + 8 : 2 * DuoPosture.paneInset)
+                    .padding(.bottom, crease == nil ? metrics.padBottom : size.height - split.picture + 2 * DuoPosture.paneInset)
                     .transition(.opacity.lettingGo)
+            }
+        }
+        // The card of a window held in the crease, over the bend, by the icon it is held on.
+        .overlayPreferenceValue(CreaseHeldKey.self) { anchor in
+            if let crease, let anchor, !preview, let id = windowMenu, let window = client.windows.first(where: { $0.id == id }) {
+                GeometryReader { proxy in
+                    CreaseWindowCard(window: window, picture: client.thumbnails[id],
+                                     place: CreaseStrip.card(over: proxy[anchor].midX, width: size.width, pictureFoot: crease.touch.minY),
+                                     command: { action in client.command(action, window: id); windowMenu = nil },
+                                     dismiss: { windowMenu = nil })
+                }
+                .transition(.opacity.lettingGo)
             }
         }
         // The laptop pose with the person's keyboard up: KeyboardFrameMonitor reads where its glass is after
@@ -465,7 +494,8 @@ struct PortraitStreamScreen: View {
 
     /// `height`: theirs, the trackpad's what the rows leave of it. `hidden`: the key row alone or the toggle above the
     /// software keyboard stands in for them (#215).
-    private func controls(width: CGFloat, height: CGFloat, hidden: Bool = false) -> some View {
+    /// `keysTop`: where Sill's own keyboard begins under them while the strip in the crease is over it; nil, at the fold's edge.
+    private func controls(width: CGFloat, height: CGFloat, hidden: Bool = false, keysTop: CGFloat? = nil) -> some View {
         let laptop = laptopKeyboard.shows, row = width - 2 * metrics.padSide
         let pad = CGSize(width: row, height: height - metrics.controlsHeight)
         return VStack(spacing: metrics.rowGap) {
@@ -480,7 +510,7 @@ struct PortraitStreamScreen: View {
                 .opacity(laptop ? 0 : 1)
                 .allowsHitTesting(!laptop)
                 .accessibilityHidden(while: laptop)
-                if laptop { laptopKeys(width: row).transition(.opacity.lettingGo) }
+                if laptop { laptopKeys(width: row, crease: keysTop != nil).transition(.opacity.lettingGo) }
             }
             .frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)
             // The touch controller, while it is on, in the trackpad's place, which stays empty here (StreamScreen draws it
@@ -498,14 +528,14 @@ struct PortraitStreamScreen: View {
                 Color.clear
             }
         }
-        .padding(.top, laptop ? LaptopKeyboard.top : metrics.padTop)
+        .padding(.top, laptop ? keysTop ?? LaptopKeyboard.top : metrics.padTop)
         .padding(.horizontal, metrics.padSide)
         .padding(.bottom, metrics.padBottom)
         .animation(.easeOut(duration: 0.2), value: laptop)
         // Every fold into the pose starts with the keyboard, and so does its switch; a thumbnail's lights hang from the bar,
-        // which goes.
+        // which goes, and a card in the crease from the strip, which goes with the keyboard.
         .onChange(of: [laptopKeyboard.folded, laptopKeyboardOn]) { _, now in if now == [true, true] { laptopKeyboardAway = false } }
-        .onChange(of: laptop) { _, shows in if shows, windowMenu != nil { windowMenu = nil } }
+        .onChange(of: laptop) { _, _ in if windowMenu != nil { windowMenu = nil } }
     }
 
     // MARK: Sill's own keyboard in the laptop pose (issue #403)
@@ -517,13 +547,27 @@ struct PortraitStreamScreen: View {
                                  tour: tour, away: laptopKeyboardAway)
     }
 
-    private func laptopKeys(width: CGFloat) -> some View {
+    /// Where the strip in the crease is (CreaseStrip.Place), hung from the middle of the fold; nil while it does not show.
+    private func creasePlace(_ size: CGSize, split: DuoPosture.PortraitSplit) -> CreaseStrip.Place? {
+        guard let band = duoFold.horizontalBand, CreaseStrip.shows(switchOn: creaseStripOn, keyboard: laptopKeyboard) else { return nil }
+        return CreaseStrip.Place(line: band.midY, width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset, trial: .now)
+    }
+
+    private func creaseStrip(_ place: CreaseStrip.Place) -> some View {
+        CreaseStripView(client: client, place: place, share: ShareKeys(client, openSettingsAt: openSettingsAt), aaInBar: aaInBar,
+                        drawerOpen: drawerOpen, settingsOpen: settingsOpen, textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
+                        // The Apps button's own way, so its list opens without iOS's keyboard here (AppsKeyboard.opensReady).
+                        openApps: { toggleDrawer() }, openSettings: { setSettings(!settingsOpen, true) },
+                        menusOpened: menusOpened, menusClosed: menusClosed, live: !preview)
+    }
+
+    private func laptopKeys(width: CGFloat, crease: Bool) -> some View {
         let macTakes = SpecialKey.macTakes(client.hostSpecialKeys)
         let standard = UserDefaults.standard.bool(forKey: FunctionKey.standardKey)
         let legends = LaptopKeyboard.Legends(mac: client.hostKeyLegends)
         return LaptopKeyboardView(typing: typing, width: width, latched: latched, locked: locked, legends: legends,
                                   functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
-                                  link: laptopLink, live: !preview)
+                                  link: laptopLink, above: crease ? CreaseStrip.toKeys / 2 : LaptopKeyboard.top, live: !preview)
     }
 
     /// What the keyboard needs of this screen, asked at each touch: what it sends goes as the key row's does, the latch is the
@@ -903,7 +947,8 @@ struct PortraitStreamScreen: View {
         WindowStrip(client: client, width: metrics.thumbWidth, height: metrics.thumbHeight,
                     radius: metrics.thumbRadius, spacing: metrics.thumbSpacing,
                     pad: metrics.thumbPad, fade: metrics.thumbFade, badge: metrics.badge,
-                    menuFor: $windowMenu)
+                    // While the strip in the crease has the windows, their card is its own (CreaseWindowCard).
+                    menuFor: laptopKeyboard.shows ? .constant(nil) : $windowMenu)
             .tourTarget(.strip, inset: WindowStrip.tourBand(pad: metrics.thumbPad))
     }
 
@@ -964,10 +1009,12 @@ struct PortraitStreamScreen: View {
     private func appsButton(width: CGFloat? = nil) -> some View {
         barButton(open: drawerOpen, symbol: "magnifyingglass", label: String(localized: "Apps"), width: width,
                   accessibilityLabel: drawerOpen ? String(localized: "Close the app list") : String(localized: "Open the app list"),
-                  action: {
-                      setSettings(false, false)
-                      withAnimation(.easeOut(duration: 0.18)) { drawerOpen.toggle() }
-                  })
+                  action: { toggleDrawer() })
+    }
+
+    private func toggleDrawer() {
+        setSettings(false, false)
+        withAnimation(.easeOut(duration: 0.18)) { drawerOpen.toggle() }
     }
 
     /// The Desktop on the Mac's stop it shows, and with two stops or more the next at a tap

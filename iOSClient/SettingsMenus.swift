@@ -302,7 +302,7 @@ enum SettingsMenus {
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
-        /// An iPhone Duo (Hinge Down When Sideways, Laptop Keyboard).
+        /// An iPhone Duo (Hinge Down When Sideways, Laptop Keyboard and its Controls in the Crease).
         var duo = false
         /// Around the Camera: an iPhone Duo, or an iPhone whose Dynamic Island iOS reports (CameraCorner.offers).
         var aroundCamera = false
