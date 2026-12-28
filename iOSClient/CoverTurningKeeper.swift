@@ -21,6 +21,7 @@ enum CoverTurningKeeper {
         let ways = allowed(window)
         #if DEBUG
         log("asked", window: window, answer: ways)
+        KeyboardRecorder.saw(window)        // AVKit's Picture in Picture window is asked about here, and listed by no scene
         #endif
         return UIInterfaceOrientationMask(rawValue: ways.rawValue)
     }
