@@ -1769,7 +1769,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `run.sh` runs `gate.py`, one synthetic test host on loopback (under a minute) and four sillclient.py devices at once:
   one that says `stats` and asks gets kind 58 about once a second (software encoder, macOS, model, no capture counted,
   only MacStats' fields), one that stops gets none a second after, one that asks without saying it and one with no hello
-  get none. `Scripts/connection-check/` (docs/connection-test-plan.md): `run.sh` runs `gate.py`, two synthetic test hosts on loopback,
+  get none. `Scripts/speed-record/` (docs/steps/2026-12-28-speed-record.md): the nightly speed record on the software encoder.
+  `run.py` measures with a synthetic test host for each quality and sillclient.py; `record.py`, pure, is its rules: what the
+  output says, the table, when a number has changed, the page; `Tests/checks/speed-record`. `Scripts/connection-check/` (docs/connection-test-plan.md): `run.sh` runs `gate.py`, two synthetic test hosts on loopback,
   each under a minute, with a small device of its own: a whole Connection Test, then its rules (a device that never said it, padding
   nobody asked for or too much of it, a stop, another device). `Scripts/frame-check/` (docs/frame-pace-plan.md): `feed.swift`, a stand-in Mac on 127.0.0.1 that streams a
   moving picture at 60 or 120 frames a second, encoded once beforehand on the software encoder and played from memory (a
