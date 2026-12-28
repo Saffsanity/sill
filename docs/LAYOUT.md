@@ -2349,7 +2349,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Sill.keepInBackground`, on unless turned off since 2026-12-22, a choice made by hand kept; when iOS is asked for
   time as Sill leaves; how soon after it the picture stops, `settle`; the row's words; pure, `Tests/checks/background-stay`; pbxproj A941/F941), `PhoneKeyRow` (a phone's key row upright and its two switches, both
   off unless turned on: Arrow Keys, `Sill.arrowKeys`, offered on an iPhone alone, issue #287, PR #315, and Function
-  Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Keyboard and Dictation › Keys; both off the six
+  Keys, `Sill.functionKeys`, on every device, issue #297: Settings › Bar and Keys › Keys; both off the six
   caps that name a key, as before; on the arrows, then F1 to F12 after shift in a row that slides by whole pages, `Strip`:
   as many caps as fit at 44 pt or wider and never fewer than six are a page, `stops` each page's first cap and the only
   places it rests, one page a slide, `turned`; no page ends among the four arrows, which begin the next one, and the caps
@@ -2363,7 +2363,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   follows; Sound between Mic and Camera (SoundKey), with which the caps stand closer where one more is then in view, `gap`,
   `narrowest`; a row that holds all of its caps stands still, `Strip.still`; `Tests/checks/phone-key-row` with PhonePortraitLayout's row; pbxproj A315/F315; KeyRow, `PhoneKeyStrip`, `KeyPages`,
   `SlidingKeys`, `KeyRowSnap` and the dots under the row, `KeyRowDots`, in PortraitStreamScreen.swift draw it, the Settings
-  panel's `keys` group has the switches), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
+  panel's `rowKeys` group has the switches), `KeyRowLayout` (a key row of one's own, Noah 2026-12-27, for each of a device's screens: its
+  keys in order, each Regular, Wide or Extra Wide, the pinned ones and their side; how it falls on a row of any width, `fit`: keys of
+  45 by 45 points, never closer than 4, never stretched, the pinned under half the row; every change of it; where a preset starts,
+  `start`; where a drop lands, `KeyRowAim`; the editor's hint, `KeyRowHint`; the mockup's rule and numbers; pbxproj A1227010/F1227010),
+  `KeyRowKeys` (every key a row can have, `KeyRowKey`: its face, its sentence, what a tap sends, what it needs, `Need`, where
+  `mac` is a key only Sill for Mac can do, hidden until a Mac says so; Switch App's hold, `AppSwitchHold`; the eleven presets,
+  `KeyRowPreset`; pbxproj A1227020/F1227020), `KeyRowStore` (what this device keeps, `Sill.keyRow.phone` and `Sill.keyRow.halves`, nothing until
+  something is changed, with Undo; pbxproj A1227030/F1227030), `KeyRowCopy` (the editor's words; pbxproj A1227040/F1227040), all pure,
+  `Tests/checks/key-row-layout`; `KeyRowOwn` (KeyRow draws such a row: `ownRow`, `KeyRowFace`; pbxproj A1227050/F1227050), `KeyRowEditor` (Settings ›
+  Bar and Keys › Key Row: presets, the pages, iOS's own drag, a key's choices, More Keys, the hint; pbxproj A1227060/F1227060), `KeyRowCopyText` (Copy Text: the picture held still, a box drawn on it, the words in it read by Vision on the device and copied; pbxproj A1227070/F1227070), `SoundKey` (the key row's Sound, Noah 2026-12-27: its state from Send Audio, this device's Mute and the
   Mac's note, what a tap does in each, its look and words, the line on the other devices when Send Audio goes off, `tellsOff`; Sound Key,
   `Sill.soundKey`, on unless turned off; pure, `Tests/checks/sound-key`; pbxproj AD27/FD27; ShareKeys reads and taps it, KeyRow's
   `soundCap` draws it with its menu, `SoundOffLine` in StreamScreen.swift the line), `VersionLabel` (this app's version and build as its bundle says
@@ -2532,7 +2541,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   12 pt fade (`ScrollEdgeFade`), iOS 26's scroll edge effect kept off them
   (`SystemEdgeEffect`; DEBUG `-SillSettingsSystemEdge 1` leaves it on); a feature's group
   goes into the part whose it is; since 2026-12-21 the first screen holds Quality, Resolution, Frame Rate and Full
-  Screen, then More Settings, a card of eleven menus, each opening its page in the pane with "‹ Settings" back,
+  Screen, then More Settings, a card of twelve menus, each opening its page in the pane with "‹ Settings" back,
   the version and Disconnect: what each screen holds is `SettingsMenus`', each group of rows its own getter behind
   its own `AnyView` (`rowView`), `SettingsBackSwipe` (a file of its own since 2026-12-25, with its pan, `SettingsBackPan`; pbxproj A7C7/F7C7) the swipe in
   from the leading edge back a page, `SettingsBackDrag` which stroke is one and when it goes back (pure, on

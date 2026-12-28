@@ -260,6 +260,7 @@ func drawn(_ s: Strip) -> [String] {
             case .keyboard: return "Keyboard"
             case .spotlight: return "Spotlight"
             case .function(let k): return "F\(k + 1)"
+            case .own: return "a key of a row of one's own, which none of these is"
             }
         }.joined(separator: " ") + String(format: ": %.1f", Double(s.width(at: page.lowerBound)))
     }
@@ -329,7 +330,7 @@ eq(R.turned(page: 7, scrolled: rests[2], to: rests[2], rests: rests), 2, "K5 a p
 
 // Noah's row (2026-12-25): the iPhone Duo's inner display upright, Mic, Camera, Flip, the Desktop streaming, Function Keys on. It
 // had three dots, for esc, tab and F1 at the leading edge, and a flick went from esc to tab.
-let his = R.Pinned(rowWidth: 641, gap: gap, groups: R.halves(toggles: R.Toggle.allCases, spotlight: true, functionKeys: true)).strip
+let his = R.Pinned(rowWidth: 641, gap: gap, groups: R.halves(toggles: three, spotlight: true, functionKeys: true)).strip
 eq([his.count, his.whole], [26, 13], "K5 the inner display: twenty-six caps that slide, thirteen a page, Keyboard beside them")
 eq(his.stops, [0, 13], "K5 two pages, two dots")
 eq(Array(his.caps[..<13]), (0..<6).map(R.Cap.named) + [.toggle(.microphone), .toggle(.camera), .toggle(.flip)] + (0..<4).map(R.Cap.arrow),
@@ -377,7 +378,7 @@ eq([at(rests[2] - 30), paging.page], [2, 0], "K6 taken two pages on by VoiceOver
 paging.lifted(from: rests[2], to: rests[2] - 900, rests: rests)
 eq(paging.page, 1, "K6 and a flick back from there: the page before that one")
 // The page with the cap that was first on screen, after a turn, a fold, another width, a switch in Settings.
-let cover = Strip(rowWidth: 438, gap: gap, groups: R.groups(toggles: R.Toggle.allCases, arrowKeys: true, functionKeys: true))
+let cover = Strip(rowWidth: 438, gap: gap, groups: R.groups(toggles: three, arrowKeys: true, functionKeys: true))
 func kept(_ key: R.Cap, _ s: Strip) -> [R.Cap] { Array(s.caps[pages(s)[s.page(keeping: key)]]) }
 eq(cover.stops, [0, 8, 16, 24], "K6 the cover with everything on: four pages of eight, F12 alone on the last")
 eq(his.page(keeping: cover.firsts[2]), 1, "K6 F4 first on the cover: F1 to F12's page on the inner display")
@@ -388,7 +389,7 @@ eq(Strip(rowWidth: 438, gap: gap, groups: [.modifiers, .arrows]).page(keeping: .
 eq(Strip(rowWidth: 347, gap: gap, groups: [.modifiers, .arrows, .functions]).page(keeping: .toggle(.microphone)), 1, "K6 Mic gone: the arrows' page")
 eq([R.Pages.page(of: .named(0)), R.Pages.page(of: .spotlight), R.Pages.page(of: .function(7))], [0, 0, 1], "K6 the halves' two pages the same")
 eq(R.Pages.firsts.map(R.Pages.page), [0, 1], "K6 each begins with its own first cap")
-eq(R.order.count, 26, "K6 the one order has every cap that slides")
+eq(R.order.count, 27, "K6 the one order has every cap that slides")
 for groups in combos + shared { for a: CGFloat in [292, 347, 374, 402, 438, 520] { for b: CGFloat in [292, 347, 374, 402, 438, 520] {
     let was = Strip(rowWidth: a, gap: gap, groups: groups), now = Strip(rowWidth: b, gap: gap, groups: groups)
     for first in was.firsts {
@@ -614,7 +615,9 @@ eq(R.gap(rowWidth: 0, gap: gap, groups: [.modifiers, .toggles([.sound])]), 8, "K
 let innerSound = pinned(641, four, spotlight: true, false)
 eq(innerSound.whole, 14, "K14 the inner display: esc to shift, the four, all four arrows, and Keyboard")
 near(innerSound.capWidth, 571.0 / 15, "K14 fifteen caps, 38.1 pt each")
-eq(innerSound.stops, [0, 1], "K14 Spotlight one slide on")
+eq(innerSound.stops, [0, 14], "K14 Spotlight first on the next page")
+eq(pinned(641, four, spotlight: true, true).stops, [0, 14], "K14 with F1 to F12 too: they and Spotlight on the second page")
+eq(phone(466, R.groups(toggles: four, arrowKeys: true, functionKeys: true)).stops, [0, 9, 18], "K14 the cover with everything on: nine a page, Flip and the arrows on the second")
 eq(pinned(641, [.sound], spotlight: true, false).still, true, "K14 Sound alone, as nearly everyone has it: all in view, standing still")
 near(pinned(641, [.sound], spotlight: true, false).capWidth, 44, "K14 44 pt each with Spotlight")
 near(pinned(641, [.sound], spotlight: false, false).capWidth, (641 - 11 * 8) / 12, "K14 46.1 without")

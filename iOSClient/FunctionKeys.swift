@@ -75,7 +75,7 @@ enum FunctionKey: Int, CaseIterable, Hashable {
         }
     }
 
-    /// Standard Function Keys, this device's switch (Settings › Keyboard and Dictation › Keys, under Function Keys): off
+    /// Standard Function Keys, this device's switch (Settings › Bar and Keys › Keys, under Function Keys): off
     /// unless turned on, never sent.
     static let standardKey = "Sill.standardFunctionKeys"
     static let standardDefault = false
@@ -180,7 +180,7 @@ struct FunctionCaps {
 }
 
 extension FunctionKey {
-    /// The words of Settings › Keyboard and Dictation › Keys.
+    /// The words of Settings › Bar and Keys › Keys.
     enum Copy {
         static let title = String(localized: "Function Keys")
         static let standardTitle = String(localized: "Standard Function Keys")
