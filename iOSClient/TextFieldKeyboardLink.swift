@@ -9,6 +9,10 @@ enum TextFieldEvent {
     case click(CGPoint?)
     /// The person pressed Spotlight here, which opens or closes it on the Mac (KeyChord.spotlight).
     case spotlight
+    /// The Mac's window list, or none: whether it says the kind of place (SystemSuggestions), and its last word on it.
+    case mac(saysPlaces: Bool, focus: TextFocus?)
+    /// Autocorrect and Suggestions was turned on or off.
+    case suggestionsSwitched
 }
 
 /// Keyboard for Text Fields on the stream screen (TextFieldKeyboard has the rule): the InputOverlayProxy's, so one per
@@ -45,8 +49,14 @@ final class TextFieldKeyboardLink: ObservableObject {
 
     func took(_ event: TextFieldEvent) {
         switch event {
-        case .focus(let focus):
-            if !focus.editable || focus.secure { caretMoved() }
+        case .mac(let says, let focus): proxy.suggestions.mac(says: says, focus: focus)
+        case .suggestionsSwitched: proxy.suggestions.follow()
+        case .focus(let said):
+            if !said.editable || said.secure { caretMoved() }
+            // The keyboard's traits first, so one that comes up now comes up right.
+            proxy.suggestions.took(said)
+            // With this switch off the Mac may look all the same, for the suggestions: a tap brings nothing up and moves nothing.
+            let focus = StreamClient.textFieldKeyboardOn ? said : said.state
             if focus.tap == true { tapped = clicked } else if !focus.editable, !rule.up { tapped = nil }
             act(rule.heard(inField: focus.editable, tap: focus.tap == true, at: Self.now, situation))
         case .click(let place):
@@ -96,8 +106,9 @@ final class TextFieldKeyboardLink: ObservableObject {
     #if DEBUG
     /// `-SillTextField '<event>@<s>[;…]'` (ContentView's contract): what a Mac and a hand would do, s seconds in, with
     /// neither: `tap` and `tap-low` (a tap in a text field in the middle or at the foot of the picture), `field` and
-    /// `leave` (the cursor comes to one, or leaves it, by itself), `spotlight` (its button) and `button` (the Keyboard
-    /// button). In the harness's mock and in a session.
+    /// `leave` (the cursor comes to one, or leaves it, by itself), `place-text`, `place-search`, `place-code`, `place-closed`
+    /// and `place-password` (a tap in that kind of place), `spotlight` (its button) and `button` (the Keyboard button). In the
+    /// harness's mock and in a session.
     func runLaunchArgument() {
         for part in (UserDefaults.standard.string(forKey: "SillTextField") ?? "").split(separator: ";") {
             let words = part.split(separator: "@")
@@ -109,6 +120,11 @@ final class TextFieldKeyboardLink: ObservableObject {
                 case "tap": self.took(.click(CGPoint(x: 0.5, y: 0.5))); self.took(.focus(TextFocus(editable: true, tap: true)))
                 case "tap-low": self.took(.click(CGPoint(x: 0.5, y: 0.94))); self.took(.focus(TextFocus(editable: true, tap: true)))
                 case "field": self.took(.focus(TextFocus(editable: true)))
+                case "place-text": self.took(.focus(TextFocus(editable: true, tap: true, place: TextPlace.text)))
+                case "place-search": self.took(.focus(TextFocus(editable: true, tap: true, place: TextPlace.search)))
+                case "place-code": self.took(.focus(TextFocus(editable: true, tap: true, place: TextPlace.code)))
+                case "place-closed": self.took(.focus(TextFocus(editable: true, tap: true, place: TextPlace.closed)))
+                case "place-password": self.took(.focus(TextFocus(editable: true, secure: true, tap: true)))
                 case "leave": self.took(.focus(TextFocus(editable: false)))
                 case "spotlight": self.took(.spotlight)
                 case "button": self.proxy.toggleKeyboard()
@@ -171,6 +187,8 @@ struct TextFieldInView: ViewModifier {
 extension StreamClient {
     /// This device's switch (`TextFieldKeyboard`): on unless turned off, never sent as such.
     static var textFieldKeyboardOn: Bool { TextFieldKeyboard.on(stored: UserDefaults.standard.object(forKey: TextFieldKeyboard.key)) }
+    /// Autocorrect and Suggestions (`SystemSuggestions`), read as it is needed: off unless turned on, never sent as such.
+    static var systemSuggestionsOn: Bool { SystemSuggestions.on(stored: UserDefaults.standard.object(forKey: SystemSuggestions.key)) }
 
     /// The Mac's window list came: whether it says where taps land.
     func hostTextFocusChanged(_ said: Int?) {
@@ -178,17 +196,22 @@ extension StreamClient {
         updateTextFocusAsk()
     }
 
-    /// Tells the Mac to stop looking at its text fields while the switch is off and Swipe to Type needs no word of them, and to go on once either does
-    /// (TextFieldKeyboard.ask): at each window list, at the switch, after a move. Main thread.
+    /// Tells the Mac to stop looking at its text fields while the switch is off and neither Swipe to Type nor Word Suggestions
+    /// needs word of them, and to go on once one does (TextFieldKeyboard.ask): at each window list, at the switch, after a
+    /// move. It looks for Autocorrect and Suggestions too, which also asks for the kind of place, of a Mac that can say it.
+    /// Main thread.
     func updateTextFocusAsk() {
-        let step = TextFieldKeyboard.ask(hostSays: TextFocus.hostSays(hostTextFocus), switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus,
+        let places = SystemSuggestions.asksPlaces(on: Self.systemSuggestionsOn, listTextFocus: hostTextFocus)
+        let step = TextFieldKeyboard.ask(hostSays: TextFocus.hostSays(hostTextFocus), switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus || places,
                                          stopped: textFocusStopped)
         textFocusStopped = step.stopped
-        guard let ask = step.send else { return }
+        guard step.send != nil || places != textFocusPlaces else { return }
+        textFocusPlaces = places
         textField = TextFocus(editable: false)      // until the Mac says it again
-        send(.textFocus, payload: Wire.encode(TextFocusAsk(stop: ask == .stop)))
+        let ask: TextFieldKeyboard.Ask = step.stopped ? .stop : .on
+        send(.textFocus, payload: Wire.encode(TextFocusAsk(stop: ask == .stop, places: places)))
         #if DEBUG
-        print("text field: told the Mac to " + (ask == .stop ? "stop looking" : "look again"))
+        print("text field: told the Mac to " + (ask == .stop ? "stop looking" : places ? "look, and say the kind of place" : "look again"))
         #endif
     }
 
@@ -200,6 +223,7 @@ extension StreamClient {
             // Nothing a replaced connection said describes this one's Mac.
             guard let self, self.connection === from else { return }
             self.textField = focus.state
+            self.macTextFocus = focus.state
             self.onTextField?(.focus(focus))
         }
     }

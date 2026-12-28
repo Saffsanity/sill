@@ -6,7 +6,9 @@ import Foundation
 /// as fractions of the picture ("field 0.1,0.2,0.4,0.05"), and moves of the cursor the app makes by itself, "@S N" (at S
 /// seconds from the start to the Nth field, 0 for none): `SILL_TEST_TEXT_FOCUS='field 0.1,0.1,0.4,0.05;password
 /// 0.1,0.3,0.4,0.05;@6 1'`. A click in a field moves the cursor there 0.1 s later, one anywhere else takes it away, as an
-/// app does; the rules, the server and the wire are the real ones (Scripts/focus-check/live.py). Pure.
+/// app does; the rules, the server and the wire are the real ones (Scripts/focus-check/live.py). What a device types goes
+/// into the field with the cursor `lag` later, as an app takes its keys, so a checked correction (CaretCheck) has a text to
+/// be compared with. Pure.
 struct TextFocusTestApp: Equatable {
     static let variable = "SILL_TEST_TEXT_FOCUS"
 
@@ -18,6 +20,9 @@ struct TextFocusTestApp: Equatable {
         case readonly
         /// An app that says nothing of its contents, and shows its text cursor there.
         case silent
+        /// A search field; a code editor's text; a field that turns "teh" into "the" by itself at the space after it, as a
+        /// Mac app that corrects does.
+        case search, code, mends
     }
 
     struct Field: Equatable {
@@ -37,6 +42,35 @@ struct TextFocusTestApp: Equatable {
     let picture: CGRect
     /// The clicks so far: where the cursor goes, and when.
     private var clicked: [Move] = []
+    /// What was typed, and when: a click forgets it (another place).
+    private var typed: [(at: Double, text: String)] = []
+    static let lag = 0.05
+
+    static func == (a: Self, b: Self) -> Bool {
+        a.fields == b.fields && a.moves == b.moves && a.picture == b.picture && a.clicked == b.clicked && a.text(at: .infinity) == b.text(at: .infinity)
+    }
+
+    mutating func type(_ text: String, at: Double) { typed.append((at, text)) }
+
+    /// What stands in the field with the cursor at `at`.
+    func text(at: Double) -> String {
+        let since = clicked.last?.at ?? 0
+        var out = ""
+        let mends = cursor(at: at).nonzero.map { fields[$0 - 1].kind == .mends } ?? false
+        for part in typed where part.at + Self.lag <= at && part.at >= since - 0.1 {
+            for c in part.text {
+                if c == "\u{8}" { if !out.isEmpty { out.removeLast() } } else { out.append(c) }
+                if mends, out.hasSuffix("teh ") { out = String(out.dropLast(4)) + "the " }
+            }
+        }
+        return out
+    }
+
+    /// The characters before the cursor, as TextFocusReader reads them.
+    func before(_ count: Int, at: Double) -> CaretCheck.Read {
+        guard let n = cursor(at: at).nonzero, ![.silent, .password, .readonly].contains(fields[n - 1].kind) else { return .unreadable }
+        return .text(String(text(at: at).suffix(count)))
+    }
 
     init?(_ raw: String, picture: CGRect) {
         var fields: [Field] = [], moves: [Move] = []
@@ -63,7 +97,7 @@ struct TextFocusTestApp: Equatable {
         guard let raw = environment[variable], !raw.isEmpty else { return (nil, nil) }
         guard synthetic else { return (nil, "\(variable) ignored: only a --synthetic host takes it.") }
         guard let app = TextFocusTestApp(raw, picture: picture) else {
-            return (nil, "\(variable)=\(raw.prefix(80)) ignored: fields (field, password, area, readonly or silent, then x,y,w,h) and moves (@S N), separated by \";\".")
+            return (nil, "\(variable)=\(raw.prefix(80)) ignored: fields (field, password, area, readonly, silent, search, code or mends, then x,y,w,h) and moves (@S N), separated by \";\".")
         }
         return (app, "Test text focus: \(app.fields.count) made-up field\(app.fields.count == 1 ? "" : "s") on the test pattern; nothing of this Mac's is read.")
     }
@@ -86,16 +120,24 @@ struct TextFocusTestApp: Equatable {
     }
 
     /// The look TextFocusReader would make then.
-    func look(at: Double, click: CGPoint?) -> TextFocusLook {
+    func look(at: Double, click: CGPoint?, places: Bool = false) -> TextFocusLook {
         let there = click.map(field(at:)) ?? 0
         let now = cursor(at: at)
         var look = TextFocusLook(textCursor: there > 0)
+        if places {
+            look.details = .init(app: now > 0 && fields[now - 1].kind == .code ? "com.apple.dt.Xcode" : "com.example.fields",
+                                 caretReadable: true, empty: text(at: at).isEmpty, inPage: false)
+        }
         guard now > 0, fields[now - 1].kind != .silent else { return look }
         let kind = fields[now - 1].kind
-        look.focus = .element(.init(role: kind == .field || kind == .password ? "AXTextField" : "AXTextArea",
-                                    subrole: kind == .password ? "AXSecureTextField" : nil,
+        look.focus = .element(.init(role: [.field, .password, .search, .mends].contains(kind) ? "AXTextField" : "AXTextArea",
+                                    subrole: kind == .password ? "AXSecureTextField" : kind == .search ? "AXSearchField" : nil,
                                     valueSettable: kind != .readonly, frame: frame(now)))
         if click != nil { look.under = there == now ? .field : .other }
         return look
     }
+}
+
+private extension Int {
+    var nonzero: Int? { self == 0 ? nil : self }
 }

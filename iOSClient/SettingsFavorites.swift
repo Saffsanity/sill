@@ -31,7 +31,7 @@ extension SettingsMenus {
         case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, holdToLock
         case hideAa, thumbnailHold, hideThumbnails
         // Keyboard and Dictation.
-        case textFields, clipboard, pasteRightAway, clipboardImages, paste
+        case textFields, suggestions, clipboard, pasteRightAway, clipboardImages, paste
         case laptopKeyboard, laptopFlat, creaseStrip, swipeToType, wordSuggestions
         case appsKeyboard, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
         // Game Controllers, Apple Pencil.
@@ -76,6 +76,7 @@ extension SettingsMenus {
             case .gestures: return .gestures
             case .pinch, .rotate: return .pinch
             case .textFields: return .textFields
+            case .suggestions: return .suggestions
             case .hideThumbnails: return .hideThumbnails
             case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
             case .keyRow: return .keyRow

@@ -168,6 +168,8 @@ enum SettingsMenus {
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
+        /// Autocorrect and Suggestions (SystemSuggestions).
+        case suggestions
         case clipboard
         /// Laptop Keyboard and, while it is on, Controls in the Crease and Swipe to Type under it (an iPhone Duo's): the keyboard's, not
         /// the bar's, so they stay here in a section of their own.
@@ -248,7 +250,7 @@ enum SettingsMenus {
         // The keys, then the bar's buttons and thumbnails. Start in Full Screen and Shake to Show Controls stay on Picture and
         // Display, where they were (Noah, 2026-12-27).
         case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails]
-        case .keyboard: return [.textFields, .clipboard, .laptopKeys, .keys]
+        case .keyboard: return [.textFields, .suggestions, .clipboard, .laptopKeys, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
@@ -356,7 +358,7 @@ enum SettingsMenus {
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
         case .favorites, .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
-             .pinch, .textFields, .keyRow, .rowKeys, .keys, .gameController, .recording,
+             .pinch, .textFields, .suggestions, .keyRow, .rowKeys, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:
             return true
         case .evenMotion: return h.fastScreen
@@ -479,6 +481,7 @@ enum SettingsMenus {
             add(String(localized: "thumbnails", comment: "In the line under Bar and Keys: Hold to Show Window Controls, Hide Thumbnails While Typing"))
         case .keyboard:
             add(String(localized: "text fields"))
+            add(String(localized: "autocorrect"))
             add(String(localized: "the clipboard"), h.clipboard)
             add(String(localized: "Laptop Keyboard"), h.duo)
             add(String(localized: "the Apps list"))
@@ -546,6 +549,7 @@ enum SettingsMenus {
         case "commands", "dictation": return .keys
         case "hold": return .thumbnailHold
         case "textfields": return .textFields
+        case "suggestions": return .suggestions
         case "typing": return .hideThumbnails
         case "clipboard", "clipboardgroup": return .clipboard
         case "pinch": return .pinch

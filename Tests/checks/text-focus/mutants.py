@@ -3,6 +3,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 p = "Sources/SillHost/TextFocusPolicy.swift"
 h = "Sources/SillHost/TextFocusTestHook.swift"
+q = "Sources/SillHost/TextPlacePolicy.swift"
+w = "Sources/StreamProtocol/TextFocus.swift"
+b = "Sources/StreamProtocol/DictatedBreaks.swift"
 mutants = [
     ("other app leaks", p, "guard belongsToSource else", "guard true else"),
     ("settable alone", p, "valueSettable && axEditable == true", "valueSettable"),
@@ -56,6 +59,44 @@ mutants = [
     ("a device that left is told a tap", p, "    mutating func left(_ device: Device) { if click?.device == device { click = nil } }", "    mutating func left(_ device: Device) {}"),
     ("another source keeps the last one's", p, "        self = Self()\n", "        click = nil\n"),
     ("the log told again and again", p, "        missed = nil\n        if look.focus", "        if look.focus"),
+    # The kind of place.
+    ("an editor's text is writing", q, "|| editors.contains(app) ", ""),
+    ("a family of editors missed", q, " || app.hasPrefix(editorFamily)", ""),
+    ("a terminal is writing", q, "return TextFocusPolicy.terminals.contains(app) || editors", "return editors"),
+    ("the watcher's terminal ignored", q, "(look.terminal || isCode(app))", "isCode(app)"),
+    ("a person's on list ignored", q, "(choice == nil && (look.terminal", "((look.terminal"),
+    ("a person's off list ignored", q, "if choice == false || (choice", "if (choice"),
+    ("on wins over off", q, "return off.contains(app) ? false : on.contains(app) ? true : nil", "return on.contains(app) ? true : off.contains(app) ? false : nil"),
+    ("a search box is writing", q, 'app == spotlight || e.subrole == "AXSearchField" || ', "app == spotlight || "),
+    ("Spotlight is writing", q, "if app == spotlight || ", "if "),
+    ("a box with a list is writing", q, ' || e.role == "AXComboBox"', ""),
+    ("the address bar is writing", q, 'if let app, browsers.contains(app), e.role == "AXTextField", !details.inPage { return TextPlace.search }\n', ""),
+    ("a page's fields are the address bar", q, ", !details.inPage {", " {"),
+    ("a page's hidden text area is writing", q, "frame.width < TextFocusPolicy.least.width || frame.height < TextFocusPolicy.least.height {", "false {"),
+    ("a place that cannot be read is writing", q, "return details.caretReadable ? TextPlace.text : TextPlace.closed", "return TextPlace.text"),
+    ("the kind said to nobody who asked", q, "guard look.details != nil, focus.editable", "guard focus.editable"),
+    ("a tap lost with the kind", q, "tap: focus.tap == true, place", "tap: false, place"),
+    ("an empty field not said", q, "empty: look.details?.empty == true)", "empty: false)"),
+    ("a person's lists forgotten with the source", p, "        lists = kept\n", "        _ = kept\n"),
+    ("a tap without the kind", p, "let focus = TextPlacePolicy.placed(found, look, lists)", "let focus = found"),
+    ("the state without the kind", p, "debounce.sample(TextPlacePolicy.placed(state, look, lists), at: now)", "debounce.sample(state, at: now)"),
+    ("a password's kind said", w, "self.place = editable && !secure ? place : nil", "self.place = editable ? place : nil"),
+    # A checked correction.
+    ("anything there matches", q, "return ends(text, with: after) ? .matches", "return text.count >= after.count ? .matches"),
+    ("no second look", q, "? .matches : last ? .no : .wait", "? .matches : .no"),
+    ("looked at for ever", q, "? .matches : last ? .no : .wait", "? .matches : .wait"),
+    ("a selection waits for ever", q, "case .selection: return last ? .no : .wait", "case .selection: return .wait"),
+    ("an app that does not say is trusted", q, "case .unreadable: return .no", "case .unreadable: return .matches"),
+    ("the Mac's quotes are others", q, "String(text.map(plain)).hasSuffix(String(after.map(plain)))", "text.hasSuffix(after)"),
+    ("nothing to compare matches", q, "!after.isEmpty && ", ""),
+    ("input goes on before the last look", q, "static let hold = 0.3", "static let hold = 0.2"),
+    ("more taken back than compared", b, "count >= 1 && count <= after.count && after.count", "count >= 1 && after.count"),
+    ("nothing taken back a correction", b, "count >= 1 && count <= after.count", "count <= after.count"),
+    ("compared without a limit", b, " && after.count <= Self.maxAfter\n", "\n"),
+    ("a guarded edit is one", b, "guard let after, field == nil, ask == nil,", "guard let after, ask == nil,"),
+    ("a dropped one goes all the same", b, "let typed = (matches ? text : otherwise) ?? \"\"", "let typed = text ?? \"\""),
+    ("a dropped one takes back", b, "count: matches ? backspaces ?? 0 : 0)", "count: backspaces ?? 0)"),
+    ("what was pressed lost", b, "let typed = (matches ? text : otherwise) ?? \"\"", "let typed = (matches ? text : nil) ?? \"\""),
     # The hook.
     ("the hook on a real host", h, "guard synthetic else { return (nil,", "guard true else { return (nil,"),
 ]

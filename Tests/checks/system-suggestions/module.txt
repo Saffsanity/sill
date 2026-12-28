@@ -1,0 +1,5 @@
+# Compiled as one module by ../module.py with main.swift; -package-name for StreamProtocol's `package` access.
+flags: -package-name sill
+Sources/StreamProtocol/*.swift
+iOSClient/TextComposition.swift
+iOSClient/SystemSuggestions.swift
