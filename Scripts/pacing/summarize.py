@@ -406,6 +406,44 @@ if icons:
           "\n  of n thumbnails in all; behind: the median frame age over the run's last 30 s; w.icons, most: the median and the"
           "\n  largest second's median frame age from the first picture to the last icon.")
 
+# A weak link (run.sh --weak and --below-low): when the first picture came, whether and when the Mac dropped the device,
+# and how far behind the picture was.
+def sessions(name):
+    """Each of the device's connections: (when it connected, its first picture's seconds or None, how it closed)."""
+    out, t = [], None
+    for l in read(name, "device.txt"):
+        m = re.match(r"(\d\d:\d\d:\d\d\.\d+) \S+: (.*)", l)
+        if not m: continue
+        if m.group(2) == "connected": t = secs(m.group(1)); picture = None
+        elif m.group(2).startswith("catalog {"): picture = json.loads(m.group(2)[8:]).get("frame")
+        elif m.group(2).startswith("closed (") and t is not None: out.append((t, picture, m.group(2)[8:-1])); t = None
+    return out
+def dropped(name, began):
+    """The host's first line that dropped a device: (seconds after that connection began, its words)."""
+    for l in read(name, "host.log"):
+        m = re.match(r"\S+ (\d\d:\d\d:\d\d\.\d+) (Client .*), dropping: ", l)
+        if m:
+            at = secs(m.group(1))
+            return at - max((b for b in began if b <= at), default=began[0]), m.group(2)
+    return None
+weak = [(n, r) for n, r in runs.items() if n.startswith("weak")]
+if weak:
+    print("\nA weak link (TestLink; seconds from the device's connection, how far behind in seconds):")
+    print(f"{'run':24} {'picture':>7} {'then':>12} {'fps':>5} {'behind':>6} {'late':>6} {'most':>6} {'conns':>5}  dropped by the Mac")
+    for name, r in weak:
+        ss = sessions(name)
+        d = dropped(name, [b for b, _, _ in ss]) if ss else None
+        ages = [(int(a.split("/")[0]), int(a.split("/")[1])) for m in map(DEV.match, read(name, "device.txt")) if m for a in [m.group(3)] if a != "–"]
+        late = ages[len(ages) // 2:]
+        s = lambda v: "–" if v is None else f"{v / 1000:.1f}"
+        mid = lambda xs: statistics.median(xs) if xs else None
+        print(f"{name:24} {f(ss[0][1] if ss else None, '.1f'):>7} {' '.join(f(p, '.1f') for _, p, _ in ss[1:3]) or '–':>12} {r['fps']:5.1f} "
+              f"{s(mid([a for a, _ in ages])):>6} {s(mid([a for a, _ in late])):>6} {s(max((b for _, b in ages), default=None)):>6} {len(ss):5d}  "
+              + (f"{d[0]:.1f} s after connecting: {d[1]}" if d else "no") + ("" if all(w != "liveness" for _, _, w in ss) else "; the device gave up on a silent Mac"))
+    print("  picture: the first keyframe, whole, of the first connection (– none before it ended); then: of the next two; behind: the"
+          "\n  median of each second's median frame age; late: the same over the run's second half; most: the worst frame; conns: how"
+          "\n  many times it connected.")
+
 # The link (docs/remote-bundle-plan.md §6, H11): the new build's Link lines, and each case's gate.
 def after(r, t):
     return [(u, st) for u, st, reset, _ in r["links"] if t is not None and u > t and not reset]

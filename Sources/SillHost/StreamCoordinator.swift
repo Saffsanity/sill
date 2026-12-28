@@ -1088,6 +1088,10 @@ package final class StreamCoordinator {
         server = try StreamServer(advertise: !synthetic, home: home, testHooks: testHooks)
         server.macName = macName                           // the update goodbye names this Mac (DeviceGate)
         server.testCableMbps = cable.mbps                  // TEST ONLY: SILL_TEST_CABLE_MBPS
+        // TEST ONLY: SILL_TEST_LINK, a slow, late and lossy link for every device of a host on loopback alone.
+        let weak = TestLinkShape.read(testHost: server.isTestHost, loopback: server.loopbackOnly, environment: env)
+        server.weakLink = weak.shape
+        if let line = weak.line { print(line) }
         TestHooks.reportIgnored(testHost: server.isTestHost)
         // A host that does not advertise, `--synthetic` in the CLI and in the app alike (as
         // `injector.dryRun` below), not `server.isTestHost`, which also leaves out Sill.app's own
