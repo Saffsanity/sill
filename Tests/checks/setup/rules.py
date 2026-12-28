@@ -114,7 +114,8 @@ rule("static func dismantleUIView(_ view: SetupPictureView, coordinator: ()) { v
 
 # From Settings, over the stream.
 rule("tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)" in panel
-     and -1 < panel.find("action: whatsNew)") < panel.find("action: setUpAgain)") < panel.find("whatsNewHint, action: whatsNew)") + 400, "Set Up Sill Again under What's New, in the tour's group", "HostSettingsPanel.tour")
+     and -1 < panel.find("action: whatsNew)") < panel.find("action: setUpAgain)") < panel.find("whatsNewHint, action: whatsNew)") + 400
+     and "            one(.whatsNew)\n            if !Self.onAMac {\n                RowDivider()\n                one(.setUpAgain)\n" in panel, "Set Up Sill Again under What's New, in the tour's group", "HostSettingsPanel.tour")
 rule(stream.count(".allowsHitTesting(!overlayShown && tour == nil && !settingsOpen && !setupAgain)") == 2 and "client.inputPaused = on || tourCard != nil" in stream
      and "client.inputPaused = card != nil || setupAgain" in stream and "if tour != nil || setupAgain { takers.insert(.tour) }" in stream, "nothing it takes reaches the Mac", "StreamScreen")
 rule("SetupScreen(client: client, again: true, bottomInset: bottomInset)" in stream and "showSetup(false)\n        openSettings(at: .tour)" in stream, "and it ends back in Settings", "StreamScreen.setupOver")

@@ -3,3 +3,5 @@ Sources/StreamProtocol/TextFocus.swift
 Sources/StreamProtocol/Input.swift
 Sources/SillHost/TextFocusPolicy.swift
 Sources/SillHost/TextFocusTestHook.swift
+Sources/SillHost/TextFocusWhy.swift
+Sources/SillHost/LineBudget.swift

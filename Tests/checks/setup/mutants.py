@@ -49,7 +49,7 @@ RULES = [
     ("the words asked without their room", S, "ProposedViewSize(width: width, height: max(0, room - wordsFrom))", "ProposedViewSize(width: width, height: nil)"),
     ("a picture without end", "SetupPicture.swift", "Float(max(1, times))", ".infinity"),
     ("moving under Reduce Motion", S, "{ !reduceMotion && !lowPower }", "{ !lowPower }"),
-    ("the row left out of Settings", H, "                tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)\n", ""),
+    ("the row left out of Settings", H, "                one(.setUpAgain)\n", ""),
     ("the stream takes its touches", W, " && !settingsOpen && !setupAgain)", " && !settingsOpen)"),
     ("keys go to the Mac under it", W, "client.inputPaused = on || tourCard != nil", "client.inputPaused = tourCard != nil"),
     ("its buttons ten points lower over the stream", W, "setupLayer(bottomInset: insets.bottom)", "setupLayer(bottomInset: 0)"),

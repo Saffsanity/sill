@@ -19,6 +19,7 @@ without a window, one 1 s after it is asked; Keynote, whose window refuses to mo
   window comes there in the middle at its own size, never filling it, and picked again stays there. Safari, running without
   a window, is asked for one, never said to come back from the Dock.
 - Both leave: the Virtual Desktop goes after its grace, Mail and Notes back where they were (the DELL).
+- itself: Sill for Mac asked for by its own name: refused, the Desktop shown where nothing did (2026-12-27).
 
     Scripts/desktop-check/bring.py OUT
 
@@ -77,6 +78,22 @@ def taps(out):
     verdict(ra.get("exit") == 0, "the iPhone's session ends cleanly")
 
 
+def itself(out):
+    """Sill for Mac asked for by its own name (2026-12-27: it moved a window of its own and crashed)."""
+    h = Host(out, "itself", ENV, args=["--virtual-desktop"])
+    ask = '--raw54={"app":"me.saffer.sill.mac","fill":true}@'
+    try:
+        a, ra = client(h, out, "itself-a", 7, ["none", *IPAD, "--device=iPhone", "--desktop-pick", ask + "2", ask + "4", "--next-display@5"], 1.0)
+        a.join()
+    finally:
+        h.stop()
+    refused = h.all(r"^Sill itself was asked for by iPhone: not opened and not moved\.")
+    verdict(len(refused) == 2 and not h.all(r"^Desktop: (opening|Sill|.* runs without a window)"), f"itself: refused each time, nothing opened or looked for: {[l for _, l in refused]}")
+    starts = [t for t, _ in h.all(r"^Streaming a synthetic test pattern of display")]
+    verdict(ra.get("exit") == 0 and not [t for t in starts if t < 2.9] and len([t for t in starts if 2.9 <= t < 4.9]) >= 1 and not [t for t in starts if 4.9 <= t < 5.9]
+            and [t for t in starts if t >= 5.9], f"itself: the Desktop where nothing showed, no change where it did, and the next tap is served: {[round(t, 2) for t in starts]}")
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     h = Host(out, "bring", ENV, args=["--virtual-desktop"])
@@ -129,6 +146,7 @@ def main(out):
     verdict(rb.get("exit") == 0, "the older iPad's session ends cleanly")
     verdict(not h.all(r"Launch failed|CGWarp|warp", 0, 1e9), "nothing launched or warped")
     taps(out)
+    itself(out)
     failed = [w for ok, w in live.verdicts if not ok]
     print(f"{len(live.verdicts) - len(failed)} of {len(live.verdicts)} verdicts held")
     return 0 if not failed else 1
