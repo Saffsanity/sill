@@ -3651,6 +3651,64 @@
         }
       }
     },
+    "%@, for %@, until its devices have been gone for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, für %2$@, bis seine Geräte %3$@ lang weg sind"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, for %2$@, until its devices have been gone for %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, para %2$@, hasta que sus dispositivos lleven %3$@ sin estar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, pour %2$@, jusqu’à ce que ses appareils soient partis depuis %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@、%2$@用。デバイスがなくなってから%3$@後まで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, %2$@용, 기기의 연결이 해제되고 %3$@ 지날 때까지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, para %2$@, até que os dispositivos dela estejam fora há %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，用于 %2$@，直到它的设备离开满 %3$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，用於 %2$@，直到它的裝置離開滿 %3$@"
+          }
+        }
+      }
+    },
     "%@, for %@, until no device has shown it for %@" : {
       "localizations" : {
         "de" : {
@@ -3761,6 +3819,64 @@
         }
       }
     },
+    "%@, until its devices have been gone for %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, bis seine Geräte %2$@ lang weg sind"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, until its devices have been gone for %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, hasta que sus dispositivos lleven %2$@ sin estar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, jusqu’à ce que ses appareils soient partis depuis %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@。デバイスがなくなってから%2$@後まで"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, 기기의 연결이 해제되고 %2$@ 지날 때까지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@, até que os dispositivos dela estejam fora há %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，直到它的设备离开满 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@，直到它的裝置離開滿 %2$@"
+          }
+        }
+      }
+    },
     "%@, until no device has shown it for %@" : {
       "localizations" : {
         "de" : {
@@ -3861,6 +3977,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%@。Sill 正在重試。"
+          }
+        }
+      }
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
           }
         }
       }
@@ -6310,54 +6436,54 @@
         }
       }
     },
-    "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad." : {
+    "A new size applies the next time a device steps to the Virtual Desktop. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop, except at 80 fps: there it refreshes at 80 Hz too, so the frames stay even, unless a faster device is connected. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 80 fps needs a ProMotion iPhone, 120 fps a ProMotion iPhone or iPad." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Eine neue Größe gilt, wenn der Virtuelle Schreibtisch das nächste Mal erstellt wird. Eine höhere Bildwiederholrate erstellt ihn neu, was einige Sekunden dauert. „Automatisch“ ist die deines Geräts: 120 Hz bei einem iPhone oder iPad mit ProMotion, 60 Hz bei jedem anderen, und die schnellere, wenn zwei verbunden sind. Deine maximale Bildrate begrenzt, was Sill sendet, nicht den Virtuellen Schreibtisch. Größere Größen und 120 fps halten nicht auf jedem Mac ihre volle Bildrate: Sill lässt lieber Bilder aus, als das Bild zurückfallen zu lassen. 120 fps brauchen ein iPhone oder iPad mit ProMotion."
+            "value" : "Eine neue Größe gilt, wenn ein Gerät das nächste Mal zum Virtuellen Schreibtisch wechselt. Eine höhere Bildwiederholrate erstellt ihn neu, was einige Sekunden dauert. „Automatisch“ ist die deines Geräts: 120 Hz bei einem iPhone oder iPad mit ProMotion, 60 Hz bei jedem anderen, und die schnellere, wenn zwei verbunden sind. Deine maximale Bildrate begrenzt, was Sill sendet, nicht den Virtuellen Schreibtisch, außer bei 80 fps: Dann läuft auch er mit 80 Hz, damit die Bilder gleichmäßig bleiben, es sei denn, ein schnelleres Gerät ist verbunden. Größere Größen und 120 fps halten nicht auf jedem Mac ihre volle Bildrate: Sill lässt lieber Bilder aus, als das Bild zurückfallen zu lassen. 80 fps brauchen ein iPhone mit ProMotion, 120 fps ein iPhone oder iPad mit ProMotion."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Un tamaño nuevo se aplica la próxima vez que se crea el Escritorio virtual. Una frecuencia de actualización mayor lo vuelve a crear, lo que tarda unos segundos. Automática es la de tu dispositivo: 120 Hz con un iPhone o iPad con ProMotion, 60 Hz con cualquier otro, y la más rápida cuando hay dos conectados. Tu límite de fotogramas por segundo acota lo que envía Sill, no el Escritorio virtual. Los tamaños mayores y los 120 fps no siempre mantienen toda su frecuencia en todos los Mac: Sill descarta fotogramas antes que dejar que la imagen se retrase. 120 fps necesita un iPhone o iPad con ProMotion."
+            "value" : "Un tamaño nuevo se aplica la próxima vez que un dispositivo pasa al Escritorio virtual. Una frecuencia de actualización mayor lo vuelve a crear, lo que tarda unos segundos. Automática es la de tu dispositivo: 120 Hz con un iPhone o iPad con ProMotion, 60 Hz con cualquier otro, y la más rápida cuando hay dos conectados. Tu límite de fotogramas por segundo acota lo que envía Sill, no el Escritorio virtual, salvo a 80 fps: entonces también él se actualiza a 80 Hz para que los fotogramas sean regulares, a menos que haya conectado un dispositivo más rápido. Los tamaños mayores y los 120 fps no siempre mantienen toda su frecuencia en todos los Mac: Sill descarta fotogramas antes que dejar que la imagen se retrase. 80 fps necesita un iPhone con ProMotion; 120 fps, un iPhone o iPad con ProMotion."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Une nouvelle taille s’applique à la prochaine création du Bureau virtuel. Une fréquence de rafraîchissement plus élevée le recrée, ce qui prend quelques secondes. Automatique est celle de votre appareil : 120 Hz avec un iPhone ou iPad ProMotion, 60 Hz avec tout autre, et la plus rapide quand deux sont connectés. Votre limite de fréquence d’images borne ce que Sill envoie, pas le Bureau virtuel. Les grandes tailles et 120 i/s ne tiennent pas toujours leur pleine fréquence sur tous les Mac : Sill abandonne des images plutôt que de laisser l’image prendre du retard. 120 i/s nécessite un iPhone ou iPad ProMotion."
+            "value" : "Une nouvelle taille s’applique la prochaine fois qu’un appareil passe au Bureau virtuel. Une fréquence de rafraîchissement plus élevée le recrée, ce qui prend quelques secondes. Automatique est celle de votre appareil : 120 Hz avec un iPhone ou iPad ProMotion, 60 Hz avec tout autre, et la plus rapide quand deux sont connectés. Votre limite de fréquence d’images borne ce que Sill envoie, pas le Bureau virtuel, sauf à 80 i/s : il se rafraîchit alors lui aussi à 80 Hz, pour que les images restent régulières, sauf si un appareil plus rapide est connecté. Les grandes tailles et 120 i/s ne tiennent pas toujours leur pleine fréquence sur tous les Mac : Sill abandonne des images plutôt que de laisser l’image prendre du retard. 80 i/s nécessite un iPhone ProMotion, 120 i/s un iPhone ou iPad ProMotion."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "新しいサイズは、次に仮想デスクトップが作られるときに適用されます。リフレッシュレートを上げると作り直され、数秒かかります。「自動」はデバイス自体のレートです：ProMotion搭載のiPhoneやiPadでは120 Hz、それ以外では60 Hz、2台接続しているときは速いほうになります。フレームレートの上限が制限するのはSillが送る映像で、仮想デスクトップではありません。大きなサイズや120 fpsでは、Macによっては最大のフレームレートを保てないことがあります：Sillは映像を遅らせる代わりにフレームを落とします。120 fpsにはProMotion搭載のiPhoneまたはiPadが必要です。"
+            "value" : "新しいサイズは、次にデバイスが仮想デスクトップに移動するときに適用されます。リフレッシュレートを上げると作り直され、数秒かかります。「自動」はデバイス自体のレートです：ProMotion搭載のiPhoneやiPadでは120 Hz、それ以外では60 Hz、2台接続しているときは速いほうになります。フレームレートの上限が制限するのはSillが送る映像で、仮想デスクトップではありません。ただし80 fpsでは、フレームの間隔を均一に保つため、より速いデバイスが接続されていないかぎり、仮想デスクトップも80 Hzになります。大きなサイズや120 fpsでは、Macによっては最大のフレームレートを保てないことがあります：Sillは映像を遅らせる代わりにフレームを落とします。80 fpsにはProMotion搭載のiPhone、120 fpsにはProMotion搭載のiPhoneまたはiPadが必要です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "새로운 크기는 다음에 가상 데스크탑을 만들 때 적용됩니다. 주사율을 높이면 다시 만들어지며 몇 초가 걸립니다. ‘자동’은 기기 자체의 주사율입니다. ProMotion iPhone 또는 iPad에서는 120Hz, 그 밖의 기기에서는 60Hz이며, 두 대가 연결되어 있으면 더 빠른 쪽을 따릅니다. 프레임률 제한은 가상 데스크탑이 아니라 Sill이 보내는 화면을 제한합니다. 큰 크기와 120 fps는 일부 Mac에서 최대 프레임률을 유지하지 못할 수 있습니다. Sill은 화면이 뒤처지게 두는 대신 프레임을 버립니다. 120 fps에는 ProMotion iPhone 또는 iPad가 필요합니다."
+            "value" : "새로운 크기는 다음에 기기가 가상 데스크탑으로 이동할 때 적용됩니다. 주사율을 높이면 다시 만들어지며 몇 초가 걸립니다. ‘자동’은 기기 자체의 주사율입니다. ProMotion iPhone 또는 iPad에서는 120Hz, 그 밖의 기기에서는 60Hz이며, 두 대가 연결되어 있으면 더 빠른 쪽을 따릅니다. 프레임률 제한은 가상 데스크탑이 아니라 Sill이 보내는 화면을 제한합니다. 단, 80 fps에서는 프레임 간격이 고르게 유지되도록 더 빠른 기기가 연결되어 있지 않은 한 가상 데스크탑도 80Hz로 동작합니다. 큰 크기와 120 fps는 일부 Mac에서 최대 프레임률을 유지하지 못할 수 있습니다. Sill은 화면이 뒤처지게 두는 대신 프레임을 버립니다. 80 fps에는 ProMotion iPhone이, 120 fps에는 ProMotion iPhone 또는 iPad가 필요합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Um tamanho novo vale na próxima vez que a Mesa Virtual for criada. Uma taxa de atualização maior a recria, o que leva alguns segundos. Automática é a do seu dispositivo: 120 Hz com um iPhone ou iPad com ProMotion, 60 Hz com qualquer outro, e a mais rápida quando dois estão conectados. O seu limite de taxa de quadros restringe o que o Sill envia, não a Mesa Virtual. Tamanhos maiores e 120 fps podem não manter a taxa de quadros cheia em todos os Macs: o Sill descarta quadros em vez de deixar a imagem atrasar. 120 fps precisa de um iPhone ou iPad com ProMotion."
+            "value" : "Um tamanho novo vale na próxima vez que um dispositivo for até a Mesa Virtual. Uma taxa de atualização maior a recria, o que leva alguns segundos. Automática é a do seu dispositivo: 120 Hz com um iPhone ou iPad com ProMotion, 60 Hz com qualquer outro, e a mais rápida quando dois estão conectados. O seu limite de taxa de quadros restringe o que o Sill envia, não a Mesa Virtual, exceto a 80 fps: nesse caso ela também atualiza a 80 Hz, para os quadros ficarem uniformes, a menos que um dispositivo mais rápido esteja conectado. Tamanhos maiores e 120 fps podem não manter a taxa de quadros cheia em todos os Macs: o Sill descarta quadros em vez de deixar a imagem atrasar. 80 fps precisa de um iPhone com ProMotion, e 120 fps, de um iPhone ou iPad com ProMotion."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "新的大小会在下次创建虚拟桌面时生效。提高刷新率会重新创建它，需要几秒钟。“自动”采用你设备自己的刷新率：ProMotion 的 iPhone 或 iPad 为 120 Hz，其他设备为 60 Hz，连接两台时取较快的一个。帧率上限限制的是 Sill 发送的内容，而不是虚拟桌面。较大的尺寸和 120 fps 并非在每台 Mac 上都能保持满帧率：Sill 宁可丢帧，也不让画面落后。120 fps 需要 ProMotion 的 iPhone 或 iPad。"
+            "value" : "新的大小会在设备下次切换到虚拟桌面时生效。提高刷新率会重新创建它，需要几秒钟。“自动”采用你设备自己的刷新率：ProMotion 的 iPhone 或 iPad 为 120 Hz，其他设备为 60 Hz，连接两台时取较快的一个。帧率上限限制的是 Sill 发送的内容，而不是虚拟桌面，但 80 fps 除外：此时虚拟桌面也以 80 Hz 刷新，让每一帧保持均匀，除非连接了更快的设备。较大的尺寸和 120 fps 并非在每台 Mac 上都能保持满帧率：Sill 宁可丢帧，也不让画面落后。80 fps 需要 ProMotion 的 iPhone，120 fps 需要 ProMotion 的 iPhone 或 iPad。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "新的大小會在下次建立虛擬桌面時生效。提高更新頻率會重新建立它，需要幾秒鐘。「自動」採用你裝置自己的更新頻率：ProMotion 的 iPhone 或 iPad 為 120 Hz，其他裝置為 60 Hz，連線兩台時取較快的一個。影格率上限限制的是 Sill 傳送的內容，而不是虛擬桌面。較大的尺寸和 120 fps 並非在每部 Mac 上都能保持滿影格率：Sill 寧可丟棄影格，也不讓畫面落後。120 fps 需要 ProMotion 的 iPhone 或 iPad。"
+            "value" : "新的大小會在裝置下次切換到虛擬桌面時生效。提高更新頻率會重新建立它，需要幾秒鐘。「自動」採用你裝置自己的更新頻率：ProMotion 的 iPhone 或 iPad 為 120 Hz，其他裝置為 60 Hz，連線兩台時取較快的一個。影格率上限限制的是 Sill 傳送的內容，而不是虛擬桌面，但 80 fps 除外：此時虛擬桌面也以 80 Hz 更新，讓每一格保持均勻，除非連接了更快的裝置。較大的尺寸和 120 fps 並非在每部 Mac 上都能保持滿影格率：Sill 寧可丟棄影格，也不讓畫面落後。80 fps 需要 ProMotion 的 iPhone，120 fps 需要 ProMotion 的 iPhone 或 iPad。"
           }
         }
       }
@@ -9345,6 +9471,58 @@
         }
       }
     },
+    "Apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. Some apps don’t act on touches: for those, choose Direct Touch under Touch Mode in Sill’s settings on the device. Needs macOS 27.3 or later." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apps auf diesem Mac spüren deine Finger auf einem iPhone oder iPad als Berührungen, nicht als Maus. Manche Apps reagieren nicht auf Berührungen: Wähle für sie auf dem Gerät in den Einstellungen von Sill unter „Touch-Modus“ „Direkte Berührung“. Benötigt macOS 27.3 oder neuer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Las apps de este Mac sienten tus dedos en un iPhone o iPad como toques, no como un ratón. Algunas apps no responden a los toques: para ellas, elige “Toque directo” en “Modo táctil”, en los ajustes de Sill del dispositivo. Requiere macOS 27.3 o posterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les apps de ce Mac sentent vos doigts sur un iPhone ou un iPad comme des touchers, et non comme une souris. Certaines apps ne réagissent pas aux touchers : pour elles, choisissez « Toucher direct » sous « Mode tactile » dans les réglages de Sill sur l’appareil. Nécessite macOS 27.3 ou version ultérieure."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPad上の指の動きが、マウスとしてではなくタッチとして、このMacのAppに伝わります。タッチに反応しないAppもあります：その場合は、デバイスのSillの設定の「タッチモード」で「ダイレクトタッチ」を選んでください。macOS 27.3以降が必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac의 앱이 iPhone 또는 iPad에서의 손가락 움직임을 마우스가 아닌 터치로 인식합니다. 일부 앱은 터치에 반응하지 않습니다. 이런 앱에는 기기의 Sill 설정에서 ‘터치 모드’ 아래의 ‘직접 터치’를 선택하십시오. macOS 27.3 이상이 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Os apps deste Mac sentem seus dedos em um iPhone ou iPad como toques, não como um mouse. Alguns apps não reagem a toques: para eles, escolha “Toque Direto” em “Modo de Toque”, nos Ajustes do Sill no dispositivo. Requer o macOS 27.3 ou posterior."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 上的 App 会把你在 iPhone 或 iPad 上的手指识别为触控，而不是鼠标。有些 App 不响应触控：对于它们，请在设备上 Sill 的设置中，在“触控模式”下选取“直接触控”。需要 macOS 27.3 或更高版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 上的 App 會把你在 iPhone 或 iPad 上的手指識別為觸控，而不是滑鼠。有些 App 不會回應觸控：對於它們，請在裝置上 Sill 的設定中，在「觸控模式」下選擇「直接觸控」。需要 macOS 27.3 或以上版本。"
+          }
+        }
+      }
+    },
     "Apps on this Mac, such as FaceTime and Zoom, can choose “Sill Camera” to use the camera of a connected iPhone or iPad that has Share Camera on. Its camera turns on only while an app here uses it. Sill installs Sill Camera once, and an administrator allows it in System Settings." : {
       "localizations" : {
         "de" : {
@@ -11557,6 +11735,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "行動網路"
+          }
+        }
+      }
+    },
+    "Change It in Language & Region…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In „Sprache & Region“ ändern …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cambiarlo en Idioma y región…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Modifier dans Langue et région…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「言語と地域」で変更…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "언어 및 지역에서 변경…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Alterar em Idioma e Região…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在“语言与地区”中更改…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在「語言與地區」中更改⋯"
           }
         }
       }
@@ -14596,6 +14826,58 @@
         }
       }
     },
+    "Devices Can Run Your Shortcuts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Geräte dürfen deine Kurzbefehle ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Los dispositivos pueden ejecutar tus atajos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les appareils peuvent exécuter vos raccourcis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスからショートカットを実行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기에서 단축어 실행 허용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dispositivos Podem Executar Seus Atalhos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "设备可运行你的快捷指令"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "裝置可執行你的捷徑"
+          }
+        }
+      }
+    },
     "Devices Can’t Connect" : {
       "localizations" : {
         "de" : {
@@ -16399,6 +16681,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "離開全螢幕"
+          }
+        }
+      }
+    },
+    "Experimental" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Experimentell"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Experimental"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Expérimental"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "試験的"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "실험적"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Experimental"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "实验性"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "實驗性"
           }
         }
       }
@@ -18747,6 +19081,58 @@
         }
       }
     },
+    "HDR at 80 fps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR mit 80 fps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR a 80 fps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR à 80 i/s"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR、80 fps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR, 80 fps"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR a 80 fps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR，80 fps"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR，80 fps"
+          }
+        }
+      }
+    },
     "HDR can’t keep up at %lld fps" : {
       "localizations" : {
         "de" : {
@@ -19634,6 +20020,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果路由器有動態 DNS 名稱，請在此輸入，網際網路位址變更時裝置仍能找到這部 Mac。如果路由器轉送的是另一個外部連接埠，請在後面加上「:連接埠」。"
+          }
+        }
+      }
+    },
+    "If your touches ever stop working, just switch Touch Mode to Trackpad on your iPhone or iPad, click once in this Mac’s menu bar, and then switch back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wenn deine Berührungen einmal nicht mehr ankommen, stelle „Touch-Modus“ auf deinem iPhone oder iPad auf „Trackpad“, klicke einmal in die Menüleiste dieses Mac und wechsle dann zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si alguna vez tus toques dejan de funcionar, cambia Modo táctil a Trackpad en tu iPhone o iPad, haz clic una vez en la barra de menús de este Mac y vuelve a cambiarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si vos touchers ne répondent plus, passez Mode tactile sur Trackpad sur votre iPhone ou iPad, cliquez une fois dans la barre des menus de ce Mac, puis revenez au mode précédent."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "タッチが効かなくなったときは、iPhoneまたはiPadで「タッチモード」を「トラックパッド」に切り替え、このMacのメニューバーを1回クリックしてから、元に戻してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "터치가 작동하지 않으면 iPhone 또는 iPad에서 ‘터치 모드’를 ‘트랙패드’로 바꾸고, 이 Mac의 메뉴 막대를 한 번 클릭한 다음 다시 원래대로 바꾸십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se os seus toques pararem de funcionar, mude o Modo de Toque para Trackpad no seu iPhone ou iPad, clique uma vez na barra de menus deste Mac e depois mude de volta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "如果触控失灵，只需在 iPhone 或 iPad 上将“触控模式”切换为“触控板”，在这台 Mac 的菜单栏上点按一次，然后再切换回来。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "如果觸控失靈，只要在 iPhone 或 iPad 上將「觸控模式」切換為「觸控式軌跡板」，在這部 Mac 的選單列上按一下，然後再切換回來。"
           }
         }
       }
@@ -21528,6 +21966,58 @@
         }
       }
     },
+    "Keep it after your device disconnects" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Behalten, nachdem dein Gerät getrennt ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Conservarlo cuando tu dispositivo se desconecte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le conserver après la déconnexion de votre appareil"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスの接続が切れたあとも残す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기 연결이 해제된 후 유지할 시간"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mantê-la depois que o seu dispositivo desconectar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "设备断开连接后仍保留"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "裝置中斷連線後仍保留"
+          }
+        }
+      }
+    },
     "Keeps Files › Sill › Sill Folder the same as the Sill Folder on %@ while connected." : {
       "localizations" : {
         "de" : {
@@ -21686,6 +22176,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "已在 %2$@ 中保留 %1$lld 個檔案的兩個版本。"
+          }
+        }
+      }
+    },
+    "Language" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sprache"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Langue"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "言語"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "언어"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Idioma"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "语言"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "語言"
           }
         }
       }
@@ -22314,54 +22856,106 @@
         }
       }
     },
-    "Lets apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. It needs Apple’s approval, which comes built into Sill, and Accessibility." : {
+    "Lets apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. It needs Apple’s approval, which comes built into Sill, and Accessibility, which this Mac keeps under System & App Protection Override." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Lässt Apps auf diesem Mac deine Finger auf einem iPhone oder iPad als Berührungen spüren, nicht als Maus. Dazu sind eine Genehmigung von Apple, die in Sill eingebaut ist, und „Bedienungshilfen“ nötig."
+            "value" : "Lässt Apps auf diesem Mac deine Finger auf einem iPhone oder iPad als Berührungen spüren, nicht als Maus. Dazu sind eine Genehmigung von Apple, die in Sill eingebaut ist, und „Bedienungshilfen“ nötig; die führt dieser Mac unter „Umgehen von Schutzfunktionen für System und Apps“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permite que las apps de este Mac sientan tus dedos en un iPhone o iPad como toques, no como un ratón. Necesita la aprobación de Apple, que viene integrada en Sill, y Accesibilidad."
+            "value" : "Permite que las apps de este Mac sientan tus dedos en un iPhone o iPad como toques, no como un ratón. Necesita la aprobación de Apple, que viene integrada en Sill, y Accesibilidad, que este Mac guarda en “Anulación de las protecciones del sistema y las apps”."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permet aux apps de ce Mac de sentir vos doigts sur un iPhone ou un iPad comme des touchers, et non comme une souris. Cela requiert une approbation d’Apple, intégrée à Sill, et Accessibilité."
+            "value" : "Permet aux apps de ce Mac de sentir vos doigts sur un iPhone ou un iPad comme des touchers, et non comme une souris. Cela requiert une approbation d’Apple, intégrée à Sill, et Accessibilité, que ce Mac range sous « Ignorer les protections du système et des apps »."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iPhoneやiPad上の指の動きを、マウスとしてではなくタッチとして、このMacのAppに伝えます。Sillに組み込まれているAppleの承認と、アクセシビリティが必要です。"
+            "value" : "iPhoneやiPad上の指の動きを、マウスとしてではなくタッチとして、このMacのAppに伝えます。Sillに組み込まれているAppleの承認と、アクセシビリティが必要です。アクセシビリティは、このMacでは「システムとアプリの保護の上書き」にあります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "iPhone 또는 iPad에서의 손가락 움직임을 이 Mac의 앱이 마우스가 아닌 터치로 인식하게 합니다. Sill에 내장되어 제공되는 Apple의 승인과 손쉬운 사용 권한이 필요합니다."
+            "value" : "iPhone 또는 iPad에서의 손가락 움직임을 이 Mac의 앱이 마우스가 아닌 터치로 인식하게 합니다. Sill에 내장되어 제공되는 Apple의 승인과 손쉬운 사용 권한이 필요하며, 이 Mac에서는 이 권한이 ‘시스템 및 앱 보호 기능 오버라이드’에 있습니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Permite que os apps deste Mac sintam seus dedos em um iPhone ou iPad como toques, não como um mouse. Precisa da aprovação da Apple, que já vem no Sill, e de Acessibilidade."
+            "value" : "Permite que os apps deste Mac sintam seus dedos em um iPhone ou iPad como toques, não como um mouse. Precisa da aprovação da Apple, que já vem no Sill, e de Acessibilidade, que este Mac guarda em “Ignorar Proteção do Sistema e dos Apps”."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "让这台 Mac 上的 App 把你在 iPhone 或 iPad 上的手指识别为触控，而不是鼠标。这需要 Apple 的批准（已内建在 Sill 中）和辅助功能权限。"
+            "value" : "让这台 Mac 上的 App 把你在 iPhone 或 iPad 上的手指识别为触控，而不是鼠标。这需要 Apple 的批准（已内建在 Sill 中）和辅助功能权限，这台 Mac 将后者放在“系统与App保护覆盖”下。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "讓這部 Mac 上的 App 把你在 iPhone 或 iPad 上的手指識別為觸控，而不是滑鼠。這需要 Apple 的核准（已內建在 Sill 中）和「輔助使用」權限。"
+            "value" : "讓這部 Mac 上的 App 把你在 iPhone 或 iPad 上的手指識別為觸控，而不是滑鼠。這需要 Apple 的核准（已內建在 Sill 中）和「輔助使用」權限，這部 Mac 將後者放在「覆蓋系統與App防護」下。"
+          }
+        }
+      }
+    },
+    "Lets apps on this Mac feel your fingers on an iPhone or iPad as touches, not as a mouse. It needs Apple’s approval, which comes built into Sill, and Accessibility. On this Mac it’s under System & App Protection Override: click +, choose Sill, then Override System Protections." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lässt Apps auf diesem Mac deine Finger auf einem iPhone oder iPad als Berührungen spüren, nicht als Maus. Dazu sind eine Genehmigung von Apple, die in Sill eingebaut ist, und „Bedienungshilfen“ nötig. Auf diesem Mac findest du sie unter „Umgehen von Schutzfunktionen für System und Apps“: Klicke auf +, wähle Sill und dann „Schutzfunktionen des Systems umgehen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permite que las apps de este Mac sientan tus dedos en un iPhone o iPad como toques, no como un ratón. Necesita la aprobación de Apple, que viene integrada en Sill, y Accesibilidad. En este Mac está en “Anulación de las protecciones del sistema y las apps”: haz clic en +, elige Sill y después “Anular protecciones del sistema”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permet aux apps de ce Mac de sentir vos doigts sur un iPhone ou un iPad comme des touchers, et non comme une souris. Cela requiert une approbation d’Apple, intégrée à Sill, et Accessibilité. Sur ce Mac, elle se trouve sous « Ignorer les protections du système et des apps » : cliquez sur +, choisissez Sill, puis « Ignorer les protections système »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPad上の指の動きを、マウスとしてではなくタッチとして、このMacのAppに伝えます。Sillに組み込まれているAppleの承認と、アクセシビリティが必要です。このMacでは「システムとアプリの保護の上書き」にあります：＋をクリックしてSillを選び、「システム保護を上書き」を選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhone 또는 iPad에서의 손가락 움직임을 이 Mac의 앱이 마우스가 아닌 터치로 인식하게 합니다. Sill에 내장되어 제공되는 Apple의 승인과 손쉬운 사용 권한이 필요합니다. 이 Mac에서는 ‘시스템 및 앱 보호 기능 오버라이드’에 있습니다. +를 클릭하고 Sill을 선택한 다음 ‘시스템 보호 기능 오버라이드’를 선택하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permite que os apps deste Mac sintam seus dedos em um iPhone ou iPad como toques, não como um mouse. Precisa da aprovação da Apple, que já vem no Sill, e de Acessibilidade. Neste Mac, fica em “Ignorar Proteção do Sistema e dos Apps”: clique em +, escolha o Sill e depois “Ignorar Proteções do Sistema”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "让这台 Mac 上的 App 把你在 iPhone 或 iPad 上的手指识别为触控，而不是鼠标。这需要 Apple 的批准（已内建在 Sill 中）和辅助功能权限。在这台 Mac 上，它位于“系统与App保护覆盖”下：点按 +，选取 Sill，然后选取“覆盖系统保护”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "讓這部 Mac 上的 App 把你在 iPhone 或 iPad 上的手指識別為觸控，而不是滑鼠。這需要 Apple 的核准（已內建在 Sill 中）和「輔助使用」權限。在這部 Mac 上，它位於「覆蓋系統與App防護」下：按一下 +，選擇 Sill，然後選擇「覆蓋系統防護」。"
           }
         }
       }
@@ -23785,6 +24379,58 @@
         }
       }
     },
+    "Native Touch needs Accessibility (Settings › Permissions). Until then devices use Direct Touch." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "„Native Berührung“ braucht „Bedienungshilfen“ (Einstellungen › Berechtigungen). Bis dahin verwenden Geräte „Direkte Berührung“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“Toque nativo” necesita Accesibilidad (Ajustes › Permisos). Hasta entonces, los dispositivos usan “Toque directo”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "« Toucher natif » nécessite Accessibilité (Réglages › Autorisations). D’ici là, les appareils utilisent « Toucher direct »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ネイティブタッチにはアクセシビリティが必要です（設定 › アクセス権）。それまで、デバイスはダイレクトタッチを使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "‘네이티브 터치’에는 손쉬운 사용 권한이 필요합니다(설정 › 권한). 그때까지 기기는 ‘직접 터치’를 사용합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O “Toque Nativo” precisa de Acessibilidade (Ajustes › Permissões). Até lá, os dispositivos usam “Toque Direto”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“原生触控”需要辅助功能权限（设置 › 权限）。在此之前，设备使用“直接触控”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「原生觸控」需要「輔助使用」權限（設定 › 權限）。在此之前，裝置使用「直接觸控」。"
+          }
+        }
+      }
+    },
     "Needed to show your windows on your devices." : {
       "localizations" : {
         "de" : {
@@ -24041,58 +24687,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "需要 %@ 上有更新的 Mac 版 Sill。"
-          }
-        }
-      }
-    },
-    "Needs a newer macOS" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Braucht ein neueres macOS"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Necesita un macOS más reciente"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nécessite un macOS plus récent"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "より新しいmacOSが必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "더 새로운 macOS 필요"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Precisa de um macOS mais recente"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "需要更新版本的 macOS"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "需要較新版本的 macOS"
           }
         }
       }
@@ -25625,6 +26219,58 @@
         }
       }
     },
+    "Not shown now: tap Desktop on your device to go back to it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jetzt nicht gezeigt: Tippe auf deinem Gerät auf „Schreibtisch“, um zurückzukehren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ahora no se muestra: toca Escritorio en tu dispositivo para volver a él"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Non affiché actuellement : touchez Bureau sur votre appareil pour y revenir"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "今は表示されていません：戻るにはデバイスで「デスクトップ」をタップします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "지금은 표시되지 않음: 돌아가려면 기기에서 ‘데스크탑’을 탭하십시오"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não está sendo mostrada agora: toque em Mesa no seu dispositivo para voltar a ela"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "当前未显示：在设备上轻点“桌面”即可返回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "目前未顯示：在裝置上點一下「桌面」即可返回"
+          }
+        }
+      }
+    },
     "Not visible (the listener failed)" : {
       "localizations" : {
         "de" : {
@@ -26363,6 +27009,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "本次執行期間已關閉：%@"
+          }
+        }
+      }
+    },
+    "Off, it stays while your device is connected, so windows on it don’t move to this Mac’s screens when you look at something else." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ist dies aus, bleibt er, solange dein Gerät verbunden ist. So wandern Fenster darauf nicht auf die Bildschirme dieses Mac, wenn du etwas anderes ansiehst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si está desactivado, se conserva mientras tu dispositivo está conectado, de modo que sus ventanas no pasan a las pantallas de este Mac cuando miras otra cosa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si cette option est désactivée, il reste tant que votre appareil est connecté : ses fenêtres ne passent donc pas sur les écrans de ce Mac quand vous regardez autre chose."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "オフのときは、デバイスが接続されているあいだ残るため、ほかのものを表示しても、そこにあるウインドウがこのMacの画面に移りません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "끄면 기기가 연결되어 있는 동안 유지되므로, 다른 것을 볼 때 그곳의 윈도우가 이 Mac의 화면으로 이동하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Com isto desativado, ela permanece enquanto o seu dispositivo está conectado, então as janelas nela não vão para as telas deste Mac quando você olha outra coisa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "关闭时，只要你的设备保持连接，它就会保留，因此你查看其他内容时，它上面的窗口不会移到这台 Mac 的屏幕上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "關閉時，只要你的裝置保持連線，它就會保留，因此你查看其他內容時，它上面的視窗不會移到這部 Mac 的螢幕上。"
           }
         }
       }
@@ -31855,6 +32553,58 @@
         }
       }
     },
+    "Remove it when no device shows it" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Entfernen, wenn kein Gerät ihn zeigt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Eliminarlo cuando ningún dispositivo lo muestre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le supprimer quand aucun appareil ne l’affiche"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "どのデバイスにも表示されなくなったら取り除く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기가 표시하지 않으면 제거"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Removê-la quando nenhum dispositivo a mostrar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "没有设备显示它时将其移除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "沒有裝置顯示它時將其移除"
+          }
+        }
+      }
+    },
     "Remove the part after %: it only works on this network." : {
       "localizations" : {
         "de" : {
@@ -36001,6 +36751,58 @@
         }
       }
     },
+    "Sill %@ isn’t signed with Sill’s post-quantum update key yet, so it can’t be installed from here. Try again later, or open its release page." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill %@ ist noch nicht mit dem Post-Quanten-Update-Schlüssel von Sill signiert und lässt sich daher nicht von hier installieren. Versuche es später erneut oder öffne die Release-Seite."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill %@ aún no está firmado con la clave de actualización poscuántica de Sill, así que no se puede instalar desde aquí. Inténtalo más tarde, o abre la página de la versión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill %@ n’est pas encore signé avec la clé de mise à jour post-quantique de Sill : il ne peut donc pas être installé d’ici. Réessayez plus tard, ou ouvrez la page de la version."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill %@はまだSillのポスト量子アップデート鍵で署名されていないため、ここからはインストールできません。しばらくしてからもう一度試すか、リリースページを開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill %@은(는) 아직 Sill의 양자 내성 업데이트 키로 서명되지 않아 여기에서 설치할 수 없습니다. 나중에 다시 시도하거나 릴리즈 페이지를 여십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill %@ ainda não está assinado com a chave de atualização pós-quântica do Sill, então não pode ser instalado daqui. Tente de novo mais tarde, ou abra a página da versão."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill %@ 尚未用 Sill 的后量子更新密钥签名，因此无法从这里安装。请稍后再试，或打开它的发布页面。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill %@ 尚未用 Sill 的後量子更新金鑰簽名，因此無法從這裡安裝。請稍後再試，或打開它的發行頁面。"
+          }
+        }
+      }
+    },
     "Sill %@ isn’t signed with Sill’s update key yet, so it can’t be installed from here. Try again later, or open its release page." : {
       "localizations" : {
         "de" : {
@@ -37609,6 +38411,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Sill 在啟動後磁碟上的檔案發生了變化。請結束 Sill 後重新打開，然後再更新。"
+          }
+        }
+      }
+    },
+    "Sill couldn’t get the sound: macOS didn’t answer. It’s off until a device connects again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill konnte den Ton nicht abrufen: macOS hat nicht geantwortet. Er ist aus, bis sich wieder ein Gerät verbindet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill no ha podido obtener el sonido: macOS no ha respondido. Está desactivado hasta que un dispositivo vuelva a conectarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill n’a pas pu obtenir le son : macOS n’a pas répondu. Il est désactivé jusqu’à ce qu’un appareil se reconnecte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "サウンドを取得できませんでした：macOSが応答しませんでした。デバイスがもう一度接続するまでオフになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 사운드를 가져올 수 없습니다. macOS가 응답하지 않았습니다. 기기가 다시 연결될 때까지 꺼져 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill não conseguiu obter o som: o macOS não respondeu. Ele fica desativado até um dispositivo se conectar de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 无法获取声音：macOS 没有应答。在设备再次连接之前，声音会保持关闭。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 無法取得聲音：macOS 沒有回應。在裝置再次連線之前，聲音會保持關閉。"
           }
         }
       }
@@ -40839,6 +41693,7 @@
         }
       }
     },
+    "Standard resolution" : {},
     "Start Test" : {
       "localizations" : {
         "de" : {
@@ -41147,6 +42002,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "狀態"
+          }
+        }
+      }
+    },
+    "Stay Awake" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wach halten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mantener activo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Garder activé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "スリープさせない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "깨어 있게 유지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Manter Desperto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "保持唤醒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "保持喚醒"
           }
         }
       }
@@ -42457,54 +43364,54 @@
         }
       }
     },
-    "Tap Desktop to step to it. It is here only while a device shows it." : {
+    "Tap Desktop to step to it. It goes away once your devices no longer need it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Tippe auf „Schreibtisch“, um dorthin zu wechseln. Er ist nur da, solange ein Gerät ihn zeigt."
+            "value" : "Tippe auf „Schreibtisch“, um dorthin zu wechseln. Er verschwindet, sobald deine Geräte ihn nicht mehr brauchen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Toca Escritorio para pasar a él. Solo existe mientras un dispositivo lo muestra."
+            "value" : "Toca Escritorio para pasar a él. Desaparece cuando tus dispositivos ya no lo necesitan."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Touchez Bureau pour y passer. Il n’existe que lorsqu’un appareil l’affiche."
+            "value" : "Touchez Bureau pour y passer. Il disparaît quand vos appareils n’en ont plus besoin."
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "「デスクトップ」をタップすると移動します。デバイスが表示しているあいだだけ存在します。"
+            "state" : "needs_review",
+            "value" : "「デスクトップ」をタップすると移動します。デバイスで必要なくなると取り除かれます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "‘데스크탑’을 탭하면 이동합니다. 기기가 표시하는 동안에만 존재합니다."
+            "value" : "‘데스크탑’을 탭하면 이동합니다. 기기에 더 이상 필요하지 않으면 사라집니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Toque em Mesa para ir até ela. Ela só existe enquanto um dispositivo a mostra."
+            "value" : "Toque em Mesa para ir até ela. Ela some quando os seus dispositivos não precisam mais dela."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "轻点“桌面”即可切换到它。只有设备显示它时它才存在。"
+            "value" : "轻点“桌面”即可切换到它。你的设备不再需要它时，它就会消失。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "點一下「桌面」即可切換到它。只有裝置顯示它時它才存在。"
+            "value" : "點一下「桌面」即可切換到它。你的裝置不再需要它時，它就會消失。"
           }
         }
       }
@@ -46853,6 +47760,58 @@
         }
       }
     },
+    "This Mac’s macOS is too old for it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das macOS dieses Mac ist dafür zu alt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El macOS de este Mac es demasiado antiguo para esto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La version de macOS de ce Mac est trop ancienne."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのmacOSは古いため、使えません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac의 macOS가 너무 오래되어 사용할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O macOS deste Mac é antigo demais para isso."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 的 macOS 版本太旧，无法使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 的 macOS 版本太舊，無法使用。"
+          }
+        }
+      }
+    },
     "This Mac’s screen comes back within %@." : {
       "localizations" : {
         "de" : {
@@ -47577,6 +48536,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "本次執行檢查的是測試來源，因此不會自行更新。"
+          }
+        }
+      }
+    },
+    "This version of Sill can’t make a touchscreen: it needs Apple’s approval (Settings › Permissions)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Diese Version von Sill kann keinen Touchscreen erstellen: Dazu ist eine Genehmigung von Apple nötig (Einstellungen › Berechtigungen)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esta versión de Sill no puede crear una pantalla táctil: necesita la aprobación de Apple (Ajustes › Permisos)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cette version de Sill ne peut pas créer d’écran tactile : il lui faut l’approbation d’Apple (Réglages › Autorisations)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このバージョンのSillではタッチスクリーンを作れません：Appleの承認が必要です（設定 › アクセス権）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 버전의 Sill은 터치스크린을 만들 수 없습니다. Apple의 승인이 필요합니다(설정 › 권한)."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esta versão do Sill não pode criar uma tela sensível ao toque: precisa da aprovação da Apple (Ajustes › Permissões)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此版本的 Sill 无法创建触控屏：需要 Apple 的批准（设置 › 权限）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此版本的 Sill 無法建立觸控螢幕：需要 Apple 的核准（設定 › 權限）。"
           }
         }
       }
@@ -48635,6 +49646,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "開啟此選項，即可在 %2$@ 上使用這台 %1$@ 的麥克風：在那裡通話、錄音或聽寫時選擇 Sill Microphone。Sill 關閉或連接到另一部 Mac 時，此選項會關閉。"
+          }
+        }
+      }
+    },
+    "Turned on from %@. Click to let your Mac sleep again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Eingeschaltet von %@ aus. Klicke, damit dein Mac wieder in den Ruhezustand gehen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Activado desde %@. Haz clic para que tu Mac pueda volver a entrar en reposo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Activé depuis %@. Cliquez pour que votre Mac puisse de nouveau se mettre en veille."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@からオンにされました。クリックすると、Macが再びスリープできるようになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@에서 켰습니다. Mac이 다시 잠자기 상태로 전환될 수 있게 하려면 클릭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ativado em %@. Clique para o seu Mac poder entrar em repouso de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "从 %@ 打开。点按即可让你的 Mac 重新可以进入睡眠。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "從 %@ 開啟。按一下即可讓你的 Mac 重新可以進入睡眠。"
           }
         }
       }
@@ -52355,6 +53418,58 @@
         }
       }
     },
+    "Your devices can’t see your shortcuts or run them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deine Geräte können deine Kurzbefehle weder sehen noch ausführen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tus dispositivos no pueden ver tus atajos ni ejecutarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vos appareils ne peuvent ni voir ni exécuter vos raccourcis."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスからショートカットを見たり実行したりすることはできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기에서 단축어를 보거나 실행할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Os seus dispositivos não podem ver nem executar os seus atalhos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的设备无法查看或运行你的快捷指令。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的裝置無法查看或執行你的捷徑。"
+          }
+        }
+      }
+    },
     "Your devices learn these when they pair and keep them current whenever they connect." : {
       "localizations" : {
         "de" : {
@@ -52459,6 +53574,58 @@
         }
       }
     },
+    "Your iPhone or iPad can run the shortcuts you made on this Mac, as long as it’s paired and your Mac is unlocked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein iPhone oder iPad kann die Kurzbefehle ausführen, die du auf diesem Mac erstellt hast, solange es gekoppelt und dein Mac entsperrt ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu iPhone o iPad puede ejecutar los atajos que has creado en este Mac, siempre que esté enlazado y tu Mac esté desbloqueado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre iPhone ou iPad peut exécuter les raccourcis que vous avez créés sur ce Mac, tant qu’il est jumelé et que votre Mac est déverrouillé."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneまたはiPadから、このMacで作成したショートカットを実行できます。ペアリング済みで、Macのロックが解除されている必要があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhone 또는 iPad가 페어링되어 있고 Mac이 잠금 해제되어 있으면 이 Mac에서 만든 단축어를 실행할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O seu iPhone ou iPad pode executar os atalhos que você criou neste Mac, desde que esteja emparelhado e o seu Mac esteja desbloqueado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只要你的 iPhone 或 iPad 已配对且你的 Mac 已解锁，它就可以运行你在这台 Mac 上创建的快捷指令。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只要你的 iPhone 或 iPad 已配對且你的 Mac 已解鎖，它就可以執行你在這部 Mac 上製作的捷徑。"
+          }
+        }
+      }
+    },
     "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen %@ after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
       "localizations" : {
         "de" : {
@@ -52507,6 +53674,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你的 iPhone 或 iPad 會得到一個專屬桌面，排在這部 Mac 的螢幕之後：在裝置上點一下「桌面」即可切換到它。除非你另選大小，它與顯示它的裝置一樣大，並且只有裝置顯示它時才存在。你留在上面的視窗，會在沒有裝置顯示它 %@後移到主顯示器，它回來時再移回去。你的裝置也可以在它們的設定中開啟它。"
+          }
+        }
+      }
+    },
+    "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and stays until that device disconnects. Windows you leave on it move to your main screen %@ after that, and go back when it returns. Your devices can turn it on from their Settings too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein iPhone oder iPad erhält einen eigenen Schreibtisch nach den Bildschirmen dieses Mac: Tippe auf dem Gerät auf „Schreibtisch“, um dorthin zu wechseln. Er hat die Größe des Geräts, das ihn zeigt, sofern du keine andere wählst, und bleibt, bis dieses Gerät getrennt wird. Fenster, die du darauf lässt, wandern %@ danach auf deinen Hauptbildschirm und kehren zurück, wenn er wiederkommt. Deine Geräte können ihn auch in ihren Einstellungen einschalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu iPhone o iPad recibe un escritorio propio después de las pantallas de este Mac: toca Escritorio en el dispositivo para pasar a él. Tiene el tamaño del dispositivo que lo muestra, salvo que elijas otro, y se conserva hasta que ese dispositivo se desconecta. Las ventanas que dejas en él pasan a tu pantalla principal %@ después, y vuelven cuando regresa. Tus dispositivos también pueden activarlo desde sus ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre iPhone ou iPad obtient un bureau à lui après les écrans de ce Mac : touchez Bureau sur l’appareil pour y passer. Il a la taille de l’appareil qui l’affiche, sauf si vous en choisissez une autre, et reste jusqu’à la déconnexion de cet appareil. Les fenêtres que vous y laissez passent sur votre écran principal %@ après, et y retournent quand il revient. Vos appareils peuvent aussi l’activer depuis leurs réglages."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPadに、このMacの画面の後ろに専用のデスクトップができます：デバイスで「デスクトップ」をタップすると移動します。サイズは、別のサイズを選ばない限り表示しているデバイスと同じで、そのデバイスの接続が切れるまで残ります。そこに残したウインドウは、その%@後にメインの画面へ移り、デバイスが再び接続すると戻ります。デバイスの設定からもオンにできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhone 또는 iPad에 이 Mac의 화면 다음에 오는 전용 데스크탑이 생깁니다. 기기에서 ‘데스크탑’을 탭하면 이동합니다. 다른 크기를 선택하지 않으면 표시하는 기기와 같은 크기이며, 그 기기의 연결이 해제될 때까지 유지됩니다. 그곳에 남겨 둔 윈도우는 그로부터 %@ 후에 주 화면으로 이동하며, 다시 돌아오면 함께 돌아갑니다. 기기의 설정에서도 켤 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O seu iPhone ou iPad ganha uma mesa própria depois das telas deste Mac: toque em Mesa no dispositivo para ir até ela. Ela tem o tamanho do dispositivo que a mostra, a menos que você escolha outro, e permanece até esse dispositivo desconectar. As janelas que você deixa nela vão para a sua tela principal %@ depois disso, e voltam quando ela retorna. Os seus dispositivos também podem ativá-la nos Ajustes deles."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的 iPhone 或 iPad 会得到一个专属桌面，排在这台 Mac 的屏幕之后：在设备上轻点“桌面”即可切换到它。除非你另选大小，它与显示它的设备一样大，并会保留到该设备断开连接。你留在上面的窗口，会在此后 %@移到主显示器，它回来时再移回去。你的设备也可以在它们的设置中打开它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的 iPhone 或 iPad 會得到一個專屬桌面，排在這部 Mac 的螢幕之後：在裝置上點一下「桌面」即可切換到它。除非你另選大小，它與顯示它的裝置一樣大，並會保留到該裝置中斷連線。你留在上面的視窗，會在此後 %@移到主顯示器，它回來時再移回去。你的裝置也可以在它們的設定中開啟它。"
           }
         }
       }
@@ -52663,6 +53882,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等 Sill 能再次使用金鑰，已配對的裝置就會顯示在這裡。"
+          }
+        }
+      }
+    },
+    "Your router didn’t say its internet address, so your devices can’t learn it. Enter it here as the router’s settings show it, or the router’s dynamic DNS name. Add :port if the router forwards a different outside port." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Router hat seine Internetadresse nicht genannt, daher können deine Geräte sie nicht erfahren. Gib sie hier so ein, wie die Einstellungen des Routers sie zeigen, oder den dynamischen DNS-Namen des Routers. Hänge :Port an, wenn der Router einen anderen äußeren Port weiterleitet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu router no ha dicho su dirección de internet, así que tus dispositivos no pueden conocerla. Escríbela aquí tal como aparece en los ajustes del router, o el nombre de DNS dinámico del router. Añade :puerto si el router redirige un puerto exterior distinto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre routeur n’a pas indiqué son adresse Internet : vos appareils ne peuvent donc pas la connaître. Saisissez-la ici telle que l’affichent les réglages du routeur, ou le nom DNS dynamique du routeur. Ajoutez :port si le routeur redirige un port externe différent."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ルーターがインターネットアドレスを知らせなかったため、デバイスはそれを知ることができません。ルーターの設定に表示されているアドレスか、ルーターのダイナミックDNS名をここに入力してください。ルーターが別の外部ポートを転送している場合は、:ポート番号を付けてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "라우터가 인터넷 주소를 알려 주지 않아 기기가 주소를 알 수 없습니다. 라우터 설정에 표시된 주소 또는 라우터의 동적 DNS 이름을 여기에 입력하십시오. 라우터가 다른 외부 포트를 포워딩하면 :포트를 덧붙이십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O seu roteador não informou o endereço de internet dele, então os seus dispositivos não têm como sabê-lo. Digite-o aqui como os ajustes do roteador o mostram, ou o nome de DNS dinâmico do roteador. Acrescente :porta se o roteador encaminhar uma porta externa diferente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的路由器没有告知它的互联网地址，因此你的设备无法得知。请在此输入路由器设置中显示的地址，或路由器的动态 DNS 域名。如果路由器转发的外部端口不同，请加上“:端口”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的路由器沒有告知它的網際網路位址，因此你的裝置無法得知。請在此輸入路由器設定中顯示的位址，或路由器的動態 DNS 名稱。如果路由器轉送的是另一個外部連接埠，請在後面加上「:連接埠」。"
           }
         }
       }
@@ -53561,6 +54832,7 @@
         }
       }
     },
+    "choose %lld fps" : {},
     "choose 60 fps" : {},
     "choose Standard resolution" : {},
     "directly" : {
@@ -54866,6 +56138,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "macOS 一再停止擷取。請在裝置上選擇一個視窗重試。"
+          }
+        }
+      }
+    },
+    "macOS keeps this under Applications in Language & Region: click +, then choose Sill and a language. Sill changes the next time it opens." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOS führt dies unter „Apps“ in „Sprache & Region“: Klicke auf + und wähle Sill und eine Sprache. Sill wechselt beim nächsten Öffnen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOS lo guarda en Aplicaciones, dentro de Idioma y región: haz clic en + y elige Sill y un idioma. Sill cambia la próxima vez que se abre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOS range ce réglage sous Applications dans Langue et région : cliquez sur +, puis choisissez Sill et une langue. Sill change à la prochaine ouverture."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOSでは「言語と地域」の「アプリケーション」にあります：＋をクリックして、Sillと言語を選んでください。次にSillを開いたときに変わります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOS에서는 언어 및 지역의 응용 프로그램에 있습니다. +를 클릭한 다음 Sill과 언어를 선택하십시오. 다음에 Sill을 열 때 변경됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O macOS guarda isto em Aplicativos, em Idioma e Região: clique em + e escolha o Sill e um idioma. O Sill muda na próxima vez que for aberto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOS 将此设置放在“语言与地区”的“应用程序”下：点按 +，然后选取 Sill 和一种语言。Sill 下次打开时会更改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "macOS 將此設定放在「語言與地區」的「應用程式」下：按一下 +，然後選擇 Sill 和一種語言。Sill 下次打開時會更改。"
           }
         }
       }
@@ -58201,6 +59525,58 @@
         }
       }
     },
+    "the release is signed with a post-quantum update key this Sill doesn’t know" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "das Release ist mit einem Post-Quanten-Update-Schlüssel signiert, den dieses Sill nicht kennt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "la versión está firmada con una clave de actualización poscuántica que este Sill no conoce"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "la version est signée avec une clé de mise à jour post-quantique que ce Sill ne connaît pas"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "リリースは、このSillが知らないポスト量子アップデート鍵で署名されています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "릴리즈가 이 Sill이 알지 못하는 양자 내성 업데이트 키로 서명됨"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "a versão está assinada com uma chave de atualização pós-quântica que este Sill não conhece"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这个发布版本是用这个 Sill 不认识的后量子更新密钥签名的"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個發行版本是用這個 Sill 不認識的後量子更新金鑰簽名的"
+          }
+        }
+      }
+    },
     "the release is signed with an update key this Sill doesn’t know" : {
       "localizations" : {
         "de" : {
@@ -58353,6 +59729,110 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "GitHub 上的發行版本不是用 Sill 更新金鑰簽名的那一個"
+          }
+        }
+      }
+    },
+    "the release’s signature with Sill’s post-quantum update key can’t be read" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "die Signatur des Release mit dem Post-Quanten-Update-Schlüssel von Sill lässt sich nicht lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "no se puede leer la firma de la versión con la clave de actualización poscuántica de Sill"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "la signature de la version avec la clé de mise à jour post-quantique de Sill est illisible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillのポスト量子アップデート鍵によるリリースの署名を読み込めません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill의 양자 내성 업데이트 키로 된 릴리즈의 서명을 읽을 수 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "a assinatura da versão com a chave de atualização pós-quântica do Sill não pode ser lida"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "无法读取这个发布版本用 Sill 后量子更新密钥所做的签名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "無法讀取這個發行版本用 Sill 後量子更新金鑰所做的簽名"
+          }
+        }
+      }
+    },
+    "the release’s signature with Sill’s post-quantum update key isn’t valid" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "die Signatur des Release mit dem Post-Quanten-Update-Schlüssel von Sill ist ungültig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "la firma de la versión con la clave de actualización poscuántica de Sill no es válida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "la signature de la version avec la clé de mise à jour post-quantique de Sill n’est pas valide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillのポスト量子アップデート鍵によるリリースの署名が無効です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill의 양자 내성 업데이트 키로 된 릴리즈의 서명이 유효하지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "a assinatura da versão com a chave de atualização pós-quântica do Sill não é válida"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这个发布版本用 Sill 后量子更新密钥所做的签名无效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個發行版本用 Sill 後量子更新金鑰所做的簽名無效"
           }
         }
       }
@@ -59100,6 +60580,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "這個 Sill 沒有可用的每夜建置金鑰"
+          }
+        }
+      }
+    },
+    "this Sill has no usable post-quantum update key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "dieses Sill hat keinen brauchbaren Post-Quanten-Update-Schlüssel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este Sill no tiene una clave de actualización poscuántica utilizable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ce Sill n’a pas de clé de mise à jour post-quantique utilisable"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このSillには使用できるポスト量子アップデート鍵がありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Sill에 사용할 수 있는 양자 내성 업데이트 키가 없음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "este Sill não tem uma chave de atualização pós-quântica utilizável"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这个 Sill 没有可用的后量子更新密钥"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這個 Sill 沒有可用的後量子更新金鑰"
           }
         }
       }
@@ -60113,9 +61645,51 @@
     "×" : {},
     "“%@”" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "„%@“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“%@”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "« %@ »"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "「%@」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "‘%@’"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“%@”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "「%@」"
           }
         }

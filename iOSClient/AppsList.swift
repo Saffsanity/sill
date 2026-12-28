@@ -70,7 +70,7 @@ enum AppsList {
     /// does not list (its disk is away) is not shown, and is kept. `showsFavorites` off: favorites are in All apps.
     static func sections(apps: [AppInfo], open: Set<String>, favorites: [String], showsFavorites: Bool,
                          sort: AppSort, dates: AppDates?) -> Sections {
-        let closed = apps.filter { !open.contains($0.bundleID) }
+        let closed = apps.filter { !open.contains($0.bundleID) }.filter { !SillItself.isIt($0.bundleID) }     // an older Mac lists itself
         let byID = Dictionary(closed.map { ($0.bundleID, $0) }, uniquingKeysWith: { first, _ in first })
         let chosen = showsFavorites ? favorites.compactMap { byID[$0] } : []
         let taken = Set(chosen.map(\.bundleID))

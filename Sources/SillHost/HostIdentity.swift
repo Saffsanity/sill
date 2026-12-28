@@ -31,6 +31,11 @@ package struct PairedDevice: Codable, Hashable, Sendable {
     /// a session of this key: shown while the Mac's person has not renamed it, and named in the pane's detail
     /// line when they have. Nil while it gave none. Left out of the JSON when nil.
     package var ownName: String?
+    /// The pin of its post-quantum key (docs/post-quantum-plan.md, step 3; QuantumIdentity): base64url of the SHA-256 of its
+    /// ML-DSA-65 public key, from its first good proof on a session of this record's P-256 key. From then on a wrong proof ends
+    /// its session. Every accepted pairing makes a record without one, so a device whose key was lost pairs again and proves
+    /// its new one. Nil for a device that has proved none; left out of the JSON when nil, and an older Sill drops it.
+    package var quantumPin: String?
 
     package init(fingerprint: String, name: String, model: String?, pairedAt: Double, method: String, cableDevice: String? = nil,
                  renamed: Bool? = nil, ownName: String? = nil) {
@@ -140,6 +145,15 @@ package protocol IdentityStore: AnyObject {
     /// it damaged and lose its identity.
     func loadRequirePairing() throws -> Data?
     func saveRequirePairing(_ record: Data) throws
+    /// The Mac's ML-DSA-65 key as QuantumKeys keeps it (its seed, or the Secure Enclave's sealed form), beside the P-256 key
+    /// and under the same protection; nil when none was ever saved. A read that fails throws, as the key's does.
+    func loadQuantumKey() throws -> Data?
+    func saveQuantumKey(_ record: Data) throws
+    /// The note that this Mac has had one (QuantumKeys.Store): the fingerprint of the P-256 key it was made beside.
+    func loadQuantumNote() throws -> Data?
+    func saveQuantumNote(_ note: Data) throws
+    /// Whether what it keeps never leaves this Mac, so that a key only this Mac's Secure Enclave can use may be kept in it.
+    var staysOnThisMac: Bool { get }
     /// TEST ONLY: a directory where a test hook may leave the current pairing link and code (the
     /// file store's own, 0700); nil for every other store.
     var testDirectory: URL? { get }
@@ -182,6 +196,13 @@ package final class MemoryIdentityStore: IdentityStore {
     package func loadRequirePairing() throws -> Data? { requirePairing }
     package func saveRequirePairing(_ record: Data) throws { requirePairing = record }
 
+    private var quantumKey: Data?, quantumNote: Data?
+    package func loadQuantumKey() throws -> Data? { quantumKey }
+    package func saveQuantumKey(_ record: Data) throws { quantumKey = record }
+    package func loadQuantumNote() throws -> Data? { quantumNote }
+    package func saveQuantumNote(_ note: Data) throws { quantumNote = note }
+    package var staysOnThisMac: Bool { false }
+
     static func randomBytes(_ n: Int) throws -> Data {
         var b = [UInt8](repeating: 0, count: n)
         guard SecRandomCopyBytes(kSecRandomDefault, n, &b) == errSecSuccess else { throw IdentityStoreError("the random source failed") }
@@ -193,7 +214,7 @@ package final class MemoryIdentityStore: IdentityStore {
 /// identity and trust list in a directory of mode 0700, each file 0600, so a test can pair, restart
 /// the host and find the same Mac ID and pairings, without the login keychain.
 /// Files: `host-key` (the private key, X9.63), `recognition-key` (32 bytes), `paired.json`,
-/// `require-pairing` (RequirePairingValue's record; no file reads as on), and `.lock`, which one
+/// `require-pairing` (RequirePairingValue's record; no file reads as on), `quantum-key` (QuantumKeys' record) and `quantum-note` (that there was one), and `.lock`, which one
 /// host holds for as long as it uses the directory: two hosts sharing it would each save their own
 /// list over the other's.
 package final class FileIdentityStore: IdentityStore {
@@ -276,6 +297,24 @@ package final class FileIdentityStore: IdentityStore {
     package func saveRequirePairing(_ record: Data) throws {
         try Self.writePrivate(record, to: directory.appendingPathComponent("require-pairing"))
     }
+
+    package func loadQuantumKey() throws -> Data? {
+        try Self.read(directory.appendingPathComponent("quantum-key"))
+    }
+
+    package func saveQuantumKey(_ record: Data) throws {
+        try Self.writePrivate(record, to: directory.appendingPathComponent("quantum-key"))
+    }
+
+    package func loadQuantumNote() throws -> Data? {
+        try Self.read(directory.appendingPathComponent("quantum-note"))
+    }
+
+    package func saveQuantumNote(_ note: Data) throws {
+        try Self.writePrivate(note, to: directory.appendingPathComponent("quantum-note"))
+    }
+
+    package var staysOnThisMac: Bool { false }
 
     /// Writes `data` with mode 0600 from its creation, replacing the file atomically. Also the
     /// app's -SillPairAfter hook, for the pairing link and code a test reads (never printed).

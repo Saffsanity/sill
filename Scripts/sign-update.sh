@@ -7,6 +7,9 @@
 #                                                  three files it is built from and the trust it records
 #   Scripts/sign-update.sh --new-key               make the update key (once; prints its public key)
 #   Scripts/sign-update.sh --public-key            the stored key's public key and key ID
+#   Scripts/sign-update.sh --new-pq-key            make the post-quantum update key (once, macOS 26 or later; prints
+#                                                  its public key; docs/release-checklist.md)
+#   Scripts/sign-update.sh --pq-public-key         its public key and key ID
 #   Scripts/sign-update.sh v0.6.2                  check the published release, sign it, ask, upload
 #   Scripts/sign-update.sh v0.6.2 --run 123456     the same for a release the release workflow built in run 123456
 #   Scripts/sign-update.sh --audit [--notify]      every release on GitHub, drafts and pre-releases included,
@@ -45,6 +48,12 @@
 # person first (Touch ID or his password, the prompt naming the tag, the size and the whole SHA-256), read
 # back with the recorded keys, shown, and uploaded as Sill.zip.manifest once the answer is yes.
 #
+# The post-quantum key (ML-DSA-65; docs/post-quantum-plan.md, step 5): once the trust recorded with the signer has
+# one (releaseQuantumKeys), every Sill with that key refuses a release without Sill.zip.manifest-pq, so this
+# script signs and uploads that too, under the same confirmation in person, the post-quantum file first, so that
+# no Sill ever finds the manifest without it; and it signs nothing at all without that key. While there is none it
+# does exactly what it did before.
+#
 # Every manifest it signs goes in the signing record (signed.txt beside the signer: the time, the tag, the
 # manifest's SHA-256 and the zip's). `--audit` reads the Sill.zip.manifest of every release on GitHub that
 # carries one, drafts and pre-releases too (the third security pass's AU1: one turned into either around the
@@ -57,7 +66,8 @@
 # and the audit guard against a key that leaked off this Mac, not against someone in control of this Mac or
 # of Noah's account here, who also controls signed.txt, this script and the LaunchAgent.
 #
-# Options: --zip PATH, --run ID, --key-file PATH (a key in a file of mode 0600 instead of the login keychain:
+# Options: --zip PATH, --run ID, --pq-key-file PATH (the post-quantum key's, with --key-file),
+# --key-file PATH (a key in a file of mode 0600 instead of the login keychain:
 # no in-person prompt, for tests and the rehearsal), --repo OWNER/NAME (default Saffsanity/sill), --source DIR
 # (the checkout whose tag is read and whose files the signer is built from; by default this script's own),
 # --yes (no question before building the signer or the upload; the updater's changes are asked about anyway),
@@ -69,12 +79,15 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
-repo="Saffsanity/sill" tag="" keyfile="" yes=0 replace=0 mode="sign" zip="" run_id="" source="$root" notify=0
+repo="Saffsanity/sill" tag="" keyfile="" pqkeyfile="" yes=0 replace=0 mode="sign" zip="" run_id="" source="$root" notify=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --install-signer) mode="install-signer" ;;
         --new-key) mode="new-key" ;;
         --public-key) mode="public-key" ;;
+        --new-pq-key) mode="new-pq-key" ;;
+        --pq-public-key) mode="pq-public-key" ;;
+        --pq-key-file) pqkeyfile="$2"; shift ;;
         --audit) mode="audit" ;;
         --pulled) mode="pulled" ;;
         --notify) notify=1 ;;
@@ -114,6 +127,7 @@ signer="$signer_dir/update-manifest"
 anchors_file="$signer_dir/trust.txt"
 record="$signer_dir/signed.txt"
 keyargs=(); [ -n "$keyfile" ] && keyargs=(--key-file "$keyfile")
+pqkeyargs=(); [ -n "$pqkeyfile" ] && pqkeyargs=(--key-file "$pqkeyfile")
 
 # SILL_SIGNER_DIR is the tests' (with a key in a file): never the keychain's key.
 if [ -n "${SILL_SIGNER_DIR:-}" ] && [ -z "$keyfile" ] && [ "$mode" != install-signer ] && [ "$mode" != audit ] && [ "$mode" != pulled ]; then
@@ -145,7 +159,7 @@ trust() {
         man="$(cat "$1/Sources/SillMenuBar/UpdateManifest.swift")" || return 1
         pol="$(cat "$1/Sources/SillMenuBar/UpdateInstallPolicy.swift")" || return 1
     fi
-    keys="$(printf '%s\n' "$man" | grep -E '^[[:space:]]*[^/[:space:]].*releaseKeys' || true)"
+    keys="$(printf '%s\n' "$man" | grep -E '^[[:space:]]*[^/[:space:]].*release(Quantum)?Keys' || true)"
     req="$(printf '%s\n' "$pol" | grep -E '^[[:space:]]*[^/[:space:]].*pinnedRequirement' || true)"
     blocks="$(printf '%s\n' "$pol" | awk '/^extension UpdateInstallPolicy\.(Trust|Endpoints) \{/ { on = 1 } on { print } on && /^\}/ { on = 0 }' \
         | grep -vE '^[[:space:]]*//' || true)"
@@ -155,6 +169,8 @@ trust() {
 }
 # The update keys a trust record lists: the base64 strings of its releaseKeys line.
 trusted_keys() { grep -m1 'static let releaseKeys' | grep -oE '"[A-Za-z0-9+/=]+"' | tr -d '"' || true; }
+# Its post-quantum keys: the same of its releaseQuantumKeys line (none in a trust from before there was one).
+trusted_quantum_keys() { { grep -m1 'static let releaseQuantumKeys' || true; } | grep -oE '"[A-Za-z0-9+/=]+"' | tr -d '"' || true; }
 # 64 hex digits in groups of eight, as the signer's prompt shows them.
 grouped() { sed -E 's/(.{8})/\1 /g; s/ $//' <<<"$1"; }
 
@@ -216,6 +232,8 @@ grep -q 'flags=.*runtime' <<< "$flags" || die "the installed signer has no harde
 case "$mode" in
     new-key) exec "$signer" new-key ${keyargs[@]+"${keyargs[@]}"} ;;
     public-key) exec "$signer" public-key ${keyargs[@]+"${keyargs[@]}"} ;;
+    new-pq-key) exec "$signer" new-pq-key ${pqkeyargs[@]+"${pqkeyargs[@]}"} ;;
+    pq-public-key) exec "$signer" pq-public-key ${pqkeyargs[@]+"${pqkeyargs[@]}"} ;;
 esac
 
 # The test-only SILL_SIGN_TEST_BUILT_FROM goes with the tests' key alone, which anyone can make and no Sill trusts
@@ -359,6 +377,15 @@ fi
 keys=()
 for k in $(trusted_keys < "$anchors_file"); do keys+=(--key "$k"); done
 [ "${#keys[@]}" -gt 0 ] || die "$tag's Sill carries no update key, so no Sill would accept this"
+# With a post-quantum key in the trust, a release needs that signature too, or every Sill that has the key refuses it.
+pqkeys=()
+for k in $(trusted_quantum_keys < "$anchors_file"); do pqkeys+=(--key "$k"); done
+if [ "${#pqkeys[@]}" -gt 0 ]; then
+    pq_pub="$("$signer" pq-public-key ${pqkeyargs[@]+"${pqkeyargs[@]}"} | sed -n 's/^public key \([A-Za-z0-9+\/=]*\) .*/\1/p')" || pq_pub=""
+    [ -n "$pq_pub" ] || die "$tag's Sill has a post-quantum update key, and this Mac's keychain (or --pq-key-file) doesn't: nothing signed, for every Sill with that key would refuse the release"
+    case " ${pqkeys[*]} " in *" $pq_pub "*) ;; *) die "this Mac's post-quantum key isn't one $tag's Sill has: nothing signed" ;; esac
+    echo "  with a post-quantum key: this release is signed with that one too"
+fi
 echo "  the recorded trust: ${#keys[@]} update key(s), the pinned requirement, Trust.release and Endpoints.github"
 
 # R1: your tag's commit, and GitHub's tag naming the same one (a moved tag there is never signed).
@@ -481,22 +508,37 @@ echo "  ${cdargs[*]}"
 
 echo "== signing"
 [ -n "$keyfile" ] || echo "  Touch ID or your password next: allow only if the prompt's SHA-256 is the one above, which must be the one release.sh (or the approved run) printed."
+pqsign=()
+if [ "${#pqkeys[@]}" -gt 0 ]; then
+    pqsign=(--pq-out "$dir/Sill.zip.manifest-pq")
+    [ -z "$pqkeyfile" ] || pqsign+=(--pq-key-file "$pqkeyfile")
+fi
 "$signer" sign --tag "$tag" --build "$build" --asset Sill.zip --size "$size" --sha256 "$sha" "${cdargs[@]}" \
-    --out "$dir/Sill.zip.manifest" ${keyargs[@]+"${keyargs[@]}"}
+    --out "$dir/Sill.zip.manifest" ${keyargs[@]+"${keyargs[@]}"} ${pqsign[@]+"${pqsign[@]}"}
 # The signing record (A1), before anything is uploaded: --audit compares GitHub's manifests with it.
 printf '%s %s %s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tag" "$(shasum -a 256 "$dir/Sill.zip.manifest" | cut -d' ' -f1)" "$sha" >> "$record"
 # Read back with the recorded keys: the keys the tag's Sill carries, and so the keys of every Sill that will
 # install it unless this release brings a new one (a rotation: sign with the old key, part 1 §7).
 "$signer" verify "$dir/Sill.zip.manifest" "${keys[@]}" | sed 's/^/  /'
 sed 's/^/  | /' "$dir/Sill.zip.manifest"
+if [ "${#pqkeys[@]}" -gt 0 ]; then
+    "$signer" verify-pq "$dir/Sill.zip.manifest-pq" --manifest "$dir/Sill.zip.manifest" "${pqkeys[@]}" | sed 's/^/  /'
+fi
 
 if [ "$yes" = 0 ]; then
     read -r -p "Upload Sill.zip.manifest to $tag in $repo? [y/N] " answer
     [ "$answer" = y ] || [ "$answer" = Y ] || die "not uploaded"
 fi
 clobber=(); [ "$replace" = 1 ] && clobber=(--clobber)
-gh release upload "$tag" "$dir/Sill.zip.manifest" --repo "$repo" ${clobber[@]+"${clobber[@]}"}
 mkdir "$dir/back"
+# The post-quantum signature first: a Sill that finds the manifest finds this beside it.
+if [ "${#pqkeys[@]}" -gt 0 ]; then
+    # Over one left by a signing that stopped between the two: alone it does nothing, and a manifest there was asked about above.
+    gh release upload "$tag" "$dir/Sill.zip.manifest-pq" --repo "$repo" --clobber
+    gh release download "$tag" --repo "$repo" --pattern Sill.zip.manifest-pq --dir "$dir/back"
+    cmp -s "$dir/Sill.zip.manifest-pq" "$dir/back/Sill.zip.manifest-pq" || die "the uploaded post-quantum signature is not the one made"
+fi
+gh release upload "$tag" "$dir/Sill.zip.manifest" --repo "$repo" ${clobber[@]+"${clobber[@]}"}
 gh release download "$tag" --repo "$repo" --pattern Sill.zip.manifest --dir "$dir/back"
 cmp -s "$dir/Sill.zip.manifest" "$dir/back/Sill.zip.manifest" || die "the uploaded manifest is not the one signed"
 echo "Uploaded and read back: $tag is signed for Update Now."

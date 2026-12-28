@@ -110,6 +110,8 @@ check(DB.choose(7, in: [w(8, onMain, main: true), w(7, onMain)], target: monD, a
 check(DB.choose(nil, in: [w(1, onMain), w(2, onMain, main: true)], target: monD, among: screens) == .move(2), "an app: its main window")
 check(DB.choose(nil, in: [w(1, onMain), w(2, onMon)], target: monD, among: screens) == .there(2), "an app: one there already first")
 check(DB.choose(nil, in: [w(1, onMain, main: true, full: true)], target: monD, among: screens) == .fullScreen(1), "an app in full screen only: by itself")
+check(DB.choose(nil, in: [w(1, onMon, main: true, full: true)], target: monD, among: screens) == .fullScreen(1), "an app in full screen on that display: by itself, never filled")
+check(DB.choose(nil, in: [w(2, onMon), w(1, onMon, main: true, full: true)], target: monD, among: screens) == .there(2), "an ordinary window of its in front there: forward")
 check(DB.choose(nil, in: [w(1, onMain, standard: false)], target: monD, among: screens) == .none, "an app with a panel alone: none (opened, waited for)")
 check(DB.choose(nil, in: [], target: vdD, among: screens) == .none, "an app with no window: none")
 check(DB.choose(nil, in: [w(1, onVD)], target: vdD, among: screens) == .there(1) && DB.choose(nil, in: [w(1, onVD)], target: mainD, among: screens) == .move(1),
@@ -174,6 +176,7 @@ struct Mac: DesktopWindowLedger.Access {
     }
     func name(_ w: CGWindowID) -> String { "window \(w)" }
     mutating func leaveFullScreen(_ w: CGWindowID) -> Bool { fullScreen.remove(w); return true }
+    mutating func goFullScreen(_ w: CGWindowID) -> Bool { fullScreen.insert(w); return true }
 }
 
 func bring(_ mac: inout Mac, _ id: CGWindowID, to t: CGRect, fill: Bool, home: Bool, homes: inout VA.Homes) -> DB.Brought {
