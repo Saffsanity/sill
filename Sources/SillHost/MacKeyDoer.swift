@@ -6,7 +6,8 @@ import os
 import StreamProtocol
 
 /// The keys the Mac does itself, done, each with Apple's public frameworks: the Shortcuts app's own command and `open`
-/// (CommandRun), Core Audio (MacSound), a power assertion and IOKit's sleep, FileManager's unmount and NSColorSampler. None
+/// (CommandRun), Core Audio (MacSound), a power assertion and IOKit's sleep, FileManager's unmount and NSColorSampler; but Dark
+/// Mode, by a private one (MacAppearance). None
 /// needs a permission of macOS's but Open, for a folder in Documents, Desktop or Downloads, about which macOS asks the person
 /// once. Never made by a test host (RecordedMacKeys).
 ///
@@ -21,10 +22,32 @@ final class SystemMacKeys: MacKeyDoing {
     private let sound = MacSound()
     private var assertion: IOPMAssertionID?
     private var sampler: NSColorSampler?
+    /// How the three folders macOS asks about went last, for Settings › Permissions.
+    static let foldersKey = "openKeyFolders"
+    let folders: MacFolderMemory
 
     init(defaults: UserDefaults?) {
         self.defaults = defaults
         kept = defaults?.dictionary(forKey: Self.levelsKey) as? MacKeyPolicy.Mics.Kept ?? [:]
+        folders = MacFolderMemory(kept: defaults?.dictionary(forKey: Self.foldersKey)) { defaults?.set($0, forKey: Self.foldersKey) }
+    }
+
+    // MARK: Dark Mode
+
+    /// Looked up once, by its name, and never called but by a press (MacAppearance; docs/PRIVATE-CALLS.md).
+    private let appearanceCall: (@convention(c) (Bool) -> Void)? = {
+        guard let sky = dlopen(MacAppearance.library, RTLD_NOW), let call = dlsym(sky, MacAppearance.name) else { return nil }
+        return unsafeBitCast(call, to: (@convention(c) (Bool) -> Void).self)
+    }()
+    var switchesAppearance: Bool { appearanceCall != nil }
+
+    func switchAppearance() async -> No? {
+        guard let call = appearanceCall else { return No(.unknown) }
+        let appearance = MacAppearance(isDark: { NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua },
+                                       set: { dark in await MacKeyAway.run { Calls.appearance(call, dark) } })
+        let end = await appearance.flip()
+        print(end.line)
+        return end.no
     }
 
     // MARK: Shortcut
@@ -128,7 +151,7 @@ final class SystemMacKeys: MacKeyDoing {
                                      command: { await CommandRun.shared.run(MacOpening.path, $0, within: $1, most: 0).end },
                                      shower: { Calls.shower($0) })
 
-    func open(_ place: MacPlace) async -> Result<Int32?, No> { await opening.open(place) }
+    func open(_ place: MacPlace) async -> Result<Int32?, No> { await opening.open(place) { folders.saw($0, $1) } }
 
     /// Never waits: macOS lets go of the power assertion by itself as Sill ends.
     func quit() { CommandRun.shared.stopAll() }
@@ -137,6 +160,7 @@ final class SystemMacKeys: MacKeyDoing {
 
     /// Each comes back when what it asks has answered. Only ever through MacKeyAway.run.
     private enum Calls {
+        static func appearance(_ call: @convention(c) (Bool) -> Void, _ dark: Bool) { call(dark) }
         static func keepAwake() -> IOPMAssertionID? {
             var id = IOPMAssertionID(kIOPMNullAssertionID)
             guard IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
@@ -252,6 +276,7 @@ final class RecordedMacKeys: MacKeyDoing {
     static let made = [MacKeyAnswer.Item(id: "11111111-2222-3333-4444-555555555555", name: "My Day"),
                        MacKeyAnswer.Item(id: "66666666-7777-8888-9999-AAAAAAAAAAAA", name: "Lights Off (All)")]
     static let speakers = ["MacBook Pro Speakers", "Studio Display"]
+    let folders = MacFolderMemory()
     private var speaker = 0
     private var muted = false
 
@@ -276,6 +301,8 @@ final class RecordedMacKeys: MacKeyDoing {
     func pickColor() async -> Result<String, No> { said("show the color picker"); return .success("#3366FF") }
     func canSleep() async -> Bool { true }
     func sleep() { said("put the Mac to sleep") }
+    let switchesAppearance = true
+    func switchAppearance() async -> No? { said("switch between light and dark"); return nil }
     func open(_ place: MacPlace) async -> Result<Int32?, No> {
         switch place {
         case .web(let url): said("open the address \(url.absoluteString)")
@@ -283,6 +310,7 @@ final class RecordedMacKeys: MacKeyDoing {
             said("open the folder \(path)")
             let holds = holds
             if holds > 0 { await MacKeyAway.run { Self.hold(holds) } }
+            folders.saw(MacOpening.full(path), .exited(0))
         }
         return .success(nil)
     }

@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var logWindow: LogWindowController?
     private var pairingWindow: PairDeviceWindowController?
     private var cableNotice: CableNoticeWindowController?
+    private var cableAsk: CableAskWindowController?
     private var terminating = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -67,6 +68,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return true
         }
         model.showCableNotice = { [weak self] notice in self?.showCableNotice(notice) }
+        model.showCableQuestion = { [weak self] question in self?.showCableQuestion(question) }
+        model.bringCableQuestionForward = { [weak self] in self?.cableAsk?.bringForward() }
         // Settings › Devices' "Show the pairing window to screen sharing": a pairing window already
         // made follows a change at once, on screen or not (one made later reads it as it is made).
         model.settings.onPairingWindowSharingChange = { [weak self] in self?.pairingWindow?.applySharing() }
@@ -179,5 +182,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let controller = cableNotice ?? CableNoticeWindowController(model: model)
         cableNotice = controller
         controller.show(notice)
+    }
+
+    /// The question about a device on the USB cable, or its window away (nil).
+    func showCableQuestion(_ question: RemoteStatus.CableQuestion?) {
+        guard question != nil || cableAsk != nil else { return }
+        let controller = cableAsk ?? CableAskWindowController(model: model)
+        cableAsk = controller
+        controller.show(question)
     }
 }

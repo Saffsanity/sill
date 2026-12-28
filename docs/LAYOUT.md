@@ -68,8 +68,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sends; pure, `Tests/checks/quick-widget`), `MacKind.swift` (what kind of Mac a Mac is, as it says in kind 18: the words, how a Mac knows its own, what a device
   keeps; pure, `Tests/checks/mac-kind`), `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
   `SignedMacInfo`, `PairRequest` (with pairing at home's methods `ask` and
-  `cancel`, `cable` and `v`), `PairResult` (its `method`, the ask's reasons
-  `shown`, `openOnMac` and `locked`, and `message`), `Goodbye` (with
+  `cancel`, `cable`, `waits`, `plugged` and `v`), `PairResult` (its `method`, the ask's reasons
+  `shown`, `openOnMac` and `locked`, the cable's `asking` and `declined`, `message` and `waiting`), `Goodbye` (with
   `pairingRequired`)), `RemoteTLS.swift` (the one TLS 1.3 builder for both
   doors' ends and the tests; `serverALPNs`, the two a host offers for good),
   `RemoteIdentity.swift` (SPKI fingerprints, the Mac ID, the hand-built
@@ -89,7 +89,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QuantumKeys.swift` (the ML-DSA-65 key, in the Secure Enclave or software, used only once the store gives it back; `QuantumKeyPolicy`: a
   connection makes one only where there never was one, and one that cannot be used is replaced only as a person pairs), both checked by `quantum-identity`, `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
-  `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
+  `p`, and `CableTXT`, `c`: this Mac asks before it pairs over the cable), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
   0.7.1"; pure, `Tests/checks/version-txt`), `EthernetTXT.swift` (where the Mac's Ethernet answers, in its TXT
   record, `e`, sealed for the devices paired with it; pure, `Tests/checks/mac-ethernet`), `AddressParser.swift`, `SafeText.swift` (one clean line of
@@ -104,7 +104,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   gives its app icon, `appIcon`: ASCII letters and digits, 40 at most; issue #495);
   `TextFocus.swift` (kind 64, pull request #500's: `TextFocus`, whether the cursor on the Mac
   stands in a text field, a password's or not, and `tap`, that this device's own click was in it; `TextFocusAsk`, the
-  device's switch off and on; `Hello.textFocus`, `WindowList.textFocus`); `Goodbye` (Remote.swift) carries `message`,
+  device's switch off and on; `TextPlace`, the four words for the kind of place, to a device that asks with `places`;
+  `Hello.textFocus`, `WindowList.textFocus`); `Goodbye` (Remote.swift) carries `message`,
   `minimumVersion` and `reconnect` too, and `WindowList` the host's
   `hostVersion` and `protocol`. `MacMenu.swift` — the Mac's menus (kinds 24,
   25 and 27): `MacMenu` (a top level, or the answer to one fetch or press),
@@ -252,7 +253,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   field when ⇧Return is a new line there, and a correction across such a break,
   `events` typing its backspaces then its text with line breaks as ⇧Return, which
   the Mac types only while that field has the keyboard, else `dropped`), sent
-  only to a host whose `WindowList.dictatedBreaks` is 1 or more; checked in
+  only to a host whose `WindowList.dictatedBreaks` is 1 or more, and, to one of 2, a checked correction of
+  the device's own keyboard (`after`, `otherwise`, `checkedEvents`), and to one of 3 a word picked on the device (`blind`); checked in
   `Tests/checks/line-break-field` and `Tests/checks/soft-newlines`.
   `Pen.swift` — `PenInput` and
   `PenSample` (kind 45, device → host: an Apple Pencil on the stream as a pen,
@@ -443,12 +445,17 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/app-dates-check`), the keys the Mac does itself (kind 67): `MacKeyPolicy`
   (whose press counts, where a window goes, the next speaker, what mutes a
   microphone, which disks, which of macOS's own shortcuts is Stage Manager's, Quick
-  Note's, Notification Center's and Control Center's, `HotKeys`, the words and the log's line; pure), `MacKeyHub`
+  Note's, Notification Center's, Control Center's, Game Overlay's and Ask Siri's, `HotKeys`, the words and the log's line; pure), `MacKeyHub`
   (each ask judged, done in turn and answered, or said to be waited for),
   `MacKeyAway` (what can wait on macOS, a disk or a person, off the main thread
-  and with an end to the wait; Open's steps; pure), `MacKeyDoer` (`SystemMacKeys`
+  and with an end to the wait; Open's steps; pure), `MacFolders` (Documents,
+  Desktop and Downloads, about which macOS asks: what Sill saw the last time each
+  was opened, kept, and the words of their row in Settings › Permissions; pure), `MacKeyDoer` (`SystemMacKeys`
   with Apple's frameworks; `MacKeyWindows`, the window keys' talk with an app; `RecordedMacKeys`, every test host's, which does
-  nothing), `MacSound` (Core Audio on its own queue, with an end to every wait),
+  nothing), `MacPanel` (whether Force Quit's window, Notification Center, Control Center, Game Overlay or Siri's
+  selection came, by the windows on screen, what the device hears of it and the log's line; the looks around a press,
+  `MacPanelWatch`; pure) and `MacPanelCalls` (the window list, and Force Quit chosen in the Apple menu), `MacAppearance` (Dark Mode's
+  steps around a private call, docs/PRIVATE-CALLS.md, `Tests/checks/private-calls`; pure), `MacSound` (Core Audio on its own queue, with an end to every wait),
   `CommandRun` (Apple's `shortcuts` command run to its end or stopped);
   `Tests/checks/mac-keys`, `Scripts/mac-keys-check`), `InstalledApps`
   (where those are found: each applications folder and the folders inside it,
@@ -539,6 +546,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `TextFocusTracker`, what is said to whom, and `TextFocusDebouncer`, 120 ms; `Tests/checks/text-focus`),
   `TextFocusWhy` (why a device is told "none", "editable" or a tap, in the log's words: a role and macOS's answer, never a
   field's text; pure, `Tests/checks/log-lines`),
+  `TextPlacePolicy.swift` (pure: the kind of place, `TextFocus.place`, by the app and the element, a person's own two lists, and
+  `CaretCheck`, whether a device's correction or a word picked there still has its letters before the cursor, and whether what is
+  selected behind it is the field's own completion; the same check),
   `TextFocusTestHook` (TEST ONLY: a synthetic host's made-up text fields, `SILL_TEST_TEXT_FOCUS`), `StreamServer`
   (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again
@@ -878,7 +888,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Sill.app's own executable; pure, `Tests/checks/door-policy`), `CableLink`
   (whether a connection came over the USB cable to an iPhone or iPad, from
   InterfaceSnapshot's IOKit reading, the device's ID and the cable's speed; pure,
-  `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `SessionLock`
+  `Tests/checks/cable-link`), `CableAsk` (pairing over the cable asked on this Mac: the rule in front of the ask
+  rule, `CableQuestions`, the questions waiting and what was refused, the words, and the switch's stored record;
+  pure, `Tests/checks/cable-ask`, with the device's `CableAskPolicy`), `CableReport` (`--print-cable`), `SessionLock`
   (this Mac's console, docs/locked-mac-plan.md: the witnesses on its own queue
   `sill.lock`, never the main actor: the console's user in the dynamic store and
   notify(3)'s screen state, both watched (a lock and an unlock each by the name
@@ -1297,20 +1309,22 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Use iPhone and iPad controllers with its line; pure, `Tests/checks/permission-rows`; `ControllersRow` and
   `ControllersSection` in SettingsPanes.swift), `NativeTouchPermission` (Native Touch's row there, from
   macOS 27.3, and Settings › Streaming's Native Touch with its line; pure, the same check; `NativeTouchRow`,
-  `NativeTouchSection` and `NativeTouchName`, the name with its Experimental badge), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
+  `NativeTouchSection` and `NativeTouchName`, the name with its Experimental badge), `OpenFoldersRow` (the row of Documents, Desktop and Downloads there,
+  for a device's Open key: SillHostCore's `MacFolders`, never a look at a folder; `Tests/checks/mac-keys`), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
   Streaming's switch and setup after Send audio; `MicrophoneRow`, its row in Settings › Permissions;
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
   `LogWindow`, `MainMenu` (key
   equivalents), `DeviceKeyGuard` (NSEvent's local monitor that turns a device's keys away before Sill's own
   windows and menus get them, but for the Open panel of a device's Get Files, DeviceKeys; `Tests/checks/device-keys`), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane` (a device connected now says whether its connection is quantum-safe, a click opens the card in a popover), `ConnectionCard` (that line, `ConnectionLine`; the card, `ConnectionCard`; the seven points of a lattice or a lock, `LatticeMark`: one file for both apps, drawn once and still)
-  (Settings › Devices: Require pairing, Show the pairing window to screen
+  (Settings › Devices: Require pairing, Pair over the USB cable without asking, Show the pairing window to screen
   sharing, Pair from the terminal, Darken this Mac's screen with its two switches, Accessibility's
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock
   this Mac when the last device leaves with its two switches, the
   paired devices, their Rename…, Use “‹own›” and Remove, and the detail line's "Calls itself"), `RemoteAccessPane`
   (Settings › Remote Access), `PairDeviceWindow` (the QR code and the typed
-  code; the window a device's ask opens, and the cable notice),
+  code; the window a device's ask opens, and the cable notice), `CableAskWindow` (the question about a device on the
+  USB cable, Allow or Don't Allow; CableAsk),
   `Thanks` (issue #154: the people both apps thank, sponsors by the name they show on GitHub and their account,
   the private sponsors' count, the month, contributors with what each brought and its pull request, as
   `site/contribute.html` shows them, and the rules and words both pages use; Foundation only, compiled into the iOS
@@ -1693,7 +1707,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   read and removed). `Scripts/security-check/` (TEST ONLY; docs/steps/2026-12-21-security-fixes-071.md):
   `live.py OUT [unlock|size|listings|names|all]`, a hostile device of its own over TLS against synthetic test
   hosts on loopback: megabytes for a password, a camera format that lies, listings and names without end; its other
-  half, a hostile Mac, is `Tests/checks/mac-trust`. `Scripts/lock-check/` (TEST ONLY;
+  half, a hostile Mac, is `Tests/checks/mac-trust`. `Scripts/cable-ask-check/` (TEST ONLY; docs/home-pairing-plan.md §15):
+  `live.py OUT`, pairing over the cable against synthetic hosts on lo0, the switch on and off, each answer and none.
+  `Scripts/lock-check/` (TEST ONLY;
   docs/locked-mac-plan.md): `live.py OUT [poll|start|notify|paired|all]` runs
   synthetic test hosts on loopback (each under 60 s) through locks, a switch to
   another user, the unlock's settle, the flap and a start while locked, with the
@@ -1830,7 +1846,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
   typed as text with ⌥ held, a verdict for each as it would be posted, and the
   window lists' `keyRepeat` 2. `Scripts/focus-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-21-text-focus.md):
-  Keyboard for Text Fields' Mac side on one synthetic loopback host with made-up fields, four test clients.
+  Keyboard for Text Fields' Mac side on one synthetic loopback host with made-up fields, four test clients; and
+  checked edits: a correction's and a picked word's (docs/steps/2026-12-28-tap-suggestions-mac.md).
   `Scripts/typed-keys-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-15-typed-keys.md), and `row.py OUT` beside it (what the key row's modifiers make of typing; docs/steps/2026-12-22-typing-bugs.md)
   runs one synthetic test host on loopback (about 10 s) with the dry run's input log and sends typed text ("Hello,
   World! é 你好 😀 @#€", "WORD", a Return between capitals, "x" with ⌘ held): what each would post on this Mac's
@@ -2016,6 +2033,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `removalRevokes`; the TXT record each row is read with, its result's own or else the last one that
   result carried while the same browser lists it, forgotten once it leaves and when a browser is made
   again (`rowRecords`, `RowRecordKey`: the cable pulled, 2026-10-27); pure, checked with swiftc),
+  `CableAskPolicy` (a Mac that asks its person before it pairs over the cable: when this device asks by itself, once
+  each time it is plugged in, what it makes of each answer, and the words; pure, `Tests/checks/cable-ask`),
   `StreamScreen`
   (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; the drawer's Apps list, which on the Mac's Virtual
   Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; its sections, its sort
@@ -2223,6 +2242,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `KeyboardTrapClip`, the whole screen's last seconds at a mark by ScreenCaptureKit, iOS 27 on a device alone, with
   `-SillKeyboardTrapClip 1`. `Tests/checks/keyboard-trap`; pbxproj A9F3/F9F3 and A9F4/F9F4. `Scripts/keyboard-record.py`
   reads a record: each mark as a timeline, and what is worth a look),
+  `SystemSuggestions` (Autocorrect and Suggestions, Settings › Keyboard and Dictation, off unless turned on,
+  `Sill.systemSuggestions`: what iOS's keyboard is asked for in each kind of place, `traits`; `Turn`, one turn's edits as one
+  correction, checked by a Mac that can; `SentenceLead`, what iOS is told stands before what was typed, so it makes no capital in
+  the middle of a sentence; pure, `Tests/checks/system-suggestions`; pbxproj A5B1/F5B1) with its glue `SystemSuggestionsLink`
+  (the InputOverlayProxy's: the Mac's word on the place in, the traits out; pbxproj A5B2/F5B2),
   `DictatedLines` (with that switch on, each dictated line goes to the Mac once: iOS
   takes a finished phrase back whole and hands it over again, and of a text written on
   lines the Mac has for good only what follows them is typed, `rest`; what was taken
@@ -2426,20 +2450,26 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; its words can't be
   selected, which a Form's `LabeledContent` would allow on the Mac; pbxproj AD53/FD53),
   `LaptopKeyboard` (Sill's own keyboard over the trackpad in the iPhone
-  Duo's laptop pose, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`, and while the
+  Duo's laptop pose and on an iPad upright, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`, and while the
   keyboard of the place is its (`takesPlace`) nothing but the person's hold brings iOS's up;
-  the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, which one a finger is for; what stands on the caps, `Face`, by the
+  the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, how large on a larger screen, `keyHeight(width:room:)`, which one a finger is for; what stands on the caps, `Face`, by the
   Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F),
   `LaptopFlat` (Use When Open Flat under it, `Sill.laptopKeyboardFlat`, off unless turned on and nothing without Laptop Keyboard: the Duo open
   flat and upright takes the laptop pose's posture, `DuoPosture.asLaptop`, before any layout reads it, so both are one layout; iOS's own
-  keyboard and Settings go by the display itself, `bentInfo`, `\.duoBentFold`; `PanelSizes`, the size the Mac is told by the layout on screen and not one on its way out; pure, `Tests/checks/laptop-flat`; pbxproj A4071/F4071), `LaptopKeys` (its fingers, and
+  keyboard and Settings go by the display itself, `bentInfo`, `\.duoBentFold`; `PanelSizes`, the size the Mac is told by the layout on screen and not one on its way out;
+  `LaptopScreen`, in the same file: Laptop Keyboard on a screen without a fold, held upright and at least the Duo's inner one, 669 × 951: where its crease would be, `place`, and which devices have the switch, `offered`; pure, `Tests/checks/laptop-flat`; pbxproj A4071/F4071), `LaptopKeys` (its fingers, and
   what goes to the Mac: each key down and up with its finger, the modifiers held or latched, fn, caps, the holds;
   pure, `Tests/checks/laptop-keys`; A403B/F403E), `LaptopKeyboardView` (`LaptopTyping`, which runs them and sends, the
-  caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which
+  caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D),
+  `OwnFieldKeys` (Sill's own text fields typed on Laptop Keyboard, `OwnField`: when its keys stand over a field and when iOS's come, `Situation`; whose a key
+  is, the Mac's or the field's, `Route`; what each key does in a field, `Typing`; the cursor, `Caret`; where the keys stand, `Place`; pure,
+  `Tests/checks/own-field-keys`; A4090/F4090), `OwnFieldKeyboard` (its glue: `OwnFieldBoard`, the small window the keys stand in, over sheets and alerts
+  too, and what goes into the field; `OwnFieldPlace` and `ConnectFields`, by which a screen says where they go; `typedOnLaptopKeyboard()`, on every text
+  field of Sill's own; A4091/F4091), `TypingPalms` (hands at rest on the trackpad under it: which
   fingers there click, which only move the pointer, which do nothing; pure, `Tests/checks/typing-palms`; A403D/F403C;
   TrackpadView.swift's `TypingHands` links the two),
   `CreaseStrip` (Controls in the Crease, `Sill.creaseStrip`, on unless turned off: the strip of icons across the bend, from the
-  picture to the keys, while Laptop Keyboard shows; where it is, `Place`, moved for a try by `Trial`; what is on it and what a finger is for, `Layout`; Aa's `Ruler`; the
+  picture to the keys, while Laptop Keyboard shows, on an iPad too, which has no bend and calls it Controls Above the Keys; where it is, `Place`, moved for a try by `Trial`; what is on it and what a finger is for, `Layout`; Aa's `Ruler`; the
   words; pure, `Tests/checks/crease-strip`; pbxproj A4051/F4051), `CreaseStripFace` (its look, SwiftUI alone; A4052/F4052),
   `CreaseStripView` (its icons at work, the ground that takes every miss, a held window's card, which PortraitStreamScreen draws;
   A4053/F4053),
@@ -2451,6 +2481,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SwipeToTypeView` (the glue: `SwipeDesk`, `SwipeWordBook`, which asks iOS's checker once and keeps the list in the caches, the
   line under the finger and the three choices over the picture's foot, `SwipeWordsOver`; A4041/F4041) and `SwipeRecorder` (DEBUG alone: a person's swipes kept on the
   device to be measured; A4042/F4042); the pure ones in `Tests/checks/swipe-typing`,
+  `TapSuggestions` (Word Suggestions on Laptop Keyboard, `Sill.tapSuggestions`, as Swipe to Type until it is touched: the letters of the word being tapped
+  and what forgets them, `TapWord`; the three words as they show, `TapShelf`; both at work, `TapSession`; which words, `SwipeWords.suggestions`; the one checked edit a Mac that looks first is sent, `looked`; pure,
+  `Tests/checks/tap-suggestions`; its glue is `SwipeToTypeView`'s and `LaptopTyping`'s; A4045/F4045),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon
@@ -2622,7 +2655,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   on the book pose's fold, right to left mirrored, the room under Disconnect, the home
   indicator's (`footBottom`), iOS's own scroll edge effect off every edge of
   each scroll view (`systemEdgeEffectHidden`, `Edges`), where the card a tapped badge opens goes (`note`); and `Close`, what each way of closing it
-  brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `AwayCopy` (every
+  brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `SettingsFold` (since 2026-12-28, where Settings' one list comes
+  to rest with the half-open Duo's fold across it: between two rows, at most half a row further; pure,
+  `Tests/checks/settings-fold`; pbxproj A7D8/F7D8) and `SettingsFoldRest` (the scroll view's question as a finger lifts,
+  `FoldMark`, a row saying where it is, asked only with a fold across the list; pbxproj A7D9/F7D9), `AwayCopy` (every
   string of away from home and the link on the device, which callout shows (60 fps first where High Frame Rate
   Away made the stream fast),
   and `LinkLine`, the stream screen's line over time; pure,
@@ -2968,6 +3004,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   until 2026-11-12, in their old order, frozen. `Scripts/steps.sh` makes this branch's (`new`), lists
   the newest (`list`) and finds one (`find 349`); `Scripts/migrate-notes.py` moves the notes of a
   branch opened before then out of CLAUDE.md, the checks' table and ci.yml once it merges main.
+- `docs/PRIVATE-CALLS.md` — the calls of macOS's Apple does not publish that Sill for Mac looks up by name, and how to tell that one
+  broke (`Tests/checks/private-calls`).
 - `docs/DEVELOPMENT.md` — building, running and testing from source; the
   README's developer material until 2026-09-25, so a plan's "README" means a
   section there: the toolchain, make-app.sh, Sill.app's menu and Quality, the
@@ -2997,11 +3035,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pull requests and pushes to main that touch more than documents or the site
   (`design/` counts: `dmg-layout` reads its SVG), and by hand; a newer push to a pull request
   cancels its older commit's run, waiting or going, and nothing cancels a run of main
-  (`repo-rules` holds both); `swift build -c release`,
-  `Tests/checks/run-all.sh`, the iOS app for the generic simulator (Debug,
-  arm64, `CODE_SIGNING_ALLOWED=NO`; with Xcode 27.1, its beta while the image
-  has no 27.1 release), and the CLI's paths that exit before the
-  host starts (`--internet` alone, exit 2; `--print-reachability`); by hand
+  (`repo-rules` holds both); five Macs side by side since 2026-12-28 (`check-shards`): `mac` (`swift build -c release`,
+  the app bundle, and the CLI's paths that exit before the host starts: `--internet` alone, exit 2;
+  `--print-reachability`), `checks` (three, `Tests/checks/run-all.sh --shard I/3`) and `ios` (the iOS app
+  for the generic simulator, Debug and Release, arm64, `CODE_SIGNING_ALLOWED=NO`; with Xcode 27.1, its beta while
+  the image has no 27.1 release), then `build`, "Build and check", green only when all of them passed; by hand
   with "mutants", each check's mutants in a job of its own (up to 120 minutes), the checks read
   from the folders by `Tests/checks/mutant-checks.py`, which stops the run on a list that is empty
   or leaves one out. A draft pull request is checked only when asked (marked ready, by hand, or the
@@ -3067,7 +3105,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   signal), and at the next run any such folder whose process is gone; a check that writes files writes
   only there (file-store, file-hub, device-files). `list.sh` prints every check with what it checks (no table is kept by hand); `run-all.sh
   [--mutants] [-v] [name…]` runs them and exits with the number that failed (a folder whose `run.sh`
-  is not executable fails); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
+  is not executable fails), `--shard I/N` a part of them (`shards.py`, by the times in `shard-seconds.tsv`: a new check needs no line there); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
   checks with mutants, read from the folders; `repo-rules` fails a check folder without its
   README.md, a static mutants list in ci.yml, and a step entry written back into CLAUDE.md;
   `harness-lists` type-checks every harness outside this folder that compiles the apps' files from a

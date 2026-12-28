@@ -35,6 +35,7 @@ let new = TourMac(camera: true, microphone: true, getFiles: true, games: true, r
 func facts(duo: Bool = false, iPad: Bool = false, mac: TourMac = new, unlock: String? = nil, skipped: [SetupPage] = [], _ change: (inout F) -> Void = { _ in }) -> F {
     var f = F()
     f.here.duo = duo
+    f.here.laptopKeyboard = duo || iPad
     f.here.iPad = iPad
     f.here.aroundCamera = duo
     f.here.macHasSound = true

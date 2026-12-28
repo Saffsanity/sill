@@ -68,7 +68,7 @@ M = [
     # iOS's keyboard, and the words
     ("Apps brings iOS's keyboard over the keys", H, "switchOn && !ownKeyboard || attached", "switchOn || attached"),
     ("the switch renamed", F, 'static let title = String(localized: "Controls in the Crease")', 'static let title = "Crease Strip"'),
-    ("the line cut", F, ", so you don’t have to put the keyboard away to get to them.", "."),
+    ("the line cut", F, "right in the crease, so you don’t have to put the keyboard away to get to them.", "right in the crease."),
     ("Mic called Microphone", F, "case .toggle(let toggle): return PhoneKeyRow.Copy.word(toggle)", 'case .toggle: return "Microphone"'),
 ]
 sys.exit(0 if module.mutate("crease-strip", M, sys.argv[1]) else 1)

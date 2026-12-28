@@ -58,12 +58,18 @@ struct FoundMac: Identifiable, Hashable {
     /// The Mac's version of Sill from its TXT record (`v`, #496), shown beside how it is reached: "Wi‑Fi · 0.7.1". Nil
     /// for a Mac before 0.7.1, a Remote row (no Bonjour record) and a value not in VersionTXT's form.
     let version: String?
+    /// It is at the other end of a USB cable: a Wired row whose interface carries only link-local addresses.
+    let onCable: Bool
+    /// The Mac asks its person before it pairs over that cable (`c`, CableAskPolicy).
+    let cableAsks: Bool
 
     init(name: String, endpoint: NWEndpoint?, route: Route, macID: String? = nil, savedByName: String? = nil,
          carriesTag: Bool = false, method: DiscoveryPolicy.Method? = nil, wired: NWInterface? = nil, wifi: NWInterface? = nil,
          usb: Bool = true, ethernet: DiscoveryPolicy.EthernetDial? = nil, ethernetInterface: NWInterface? = nil,
-         door: DiscoveryPolicy.HomeDoor = .plain, homeWord: DiscoveryPolicy.RowWord? = nil, version: String? = nil) {
+         door: DiscoveryPolicy.HomeDoor = .plain, homeWord: DiscoveryPolicy.RowWord? = nil, version: String? = nil,
+         onCable: Bool = false, cableAsks: Bool = false) {
         self.version = version
+        self.onCable = onCable; self.cableAsks = cableAsks
         self.usb = usb; self.ethernet = ethernet; self.ethernetInterface = ethernetInterface
         self.name = name; self.endpoint = endpoint; self.route = route; self.macID = macID; self.savedByName = savedByName
         self.carriesTag = carriesTag
@@ -246,6 +252,10 @@ final class StreamClient: ObservableObject {
     /// The Cancel of an ask the Mac answered "shown", on its way to the Mac (`withdrawAsk`): kept
     /// here until it is done, beside whatever the next tap dials.
     var homeWithdrawal: HomeDialer?
+    /// The ask's connection while the Mac asks its person (`HomeAsk.Phase.waiting`), and which cables have had this device's
+    /// own ask (CableAskPolicy).
+    var cableWait: NWConnection?
+    var cablePlugIn = CableAskPolicy.PlugIn()
     /// Pair This iPad…'s ask over a session at home that speaks TLS (`askOverStream`): the line the
     /// overlay shows under its title, from what the Mac answered; nil over any other session, where
     /// kind 21 asks as before (a plain door always opens a window for it).
@@ -1225,12 +1235,23 @@ final class StreamClient: ObservableObject {
     /// Whether this session's Mac says where taps land in text fields (`WindowList.textFocus`, kind 64): 1 from a Mac that
     /// does, nil from one before it, whose Keyboard for Text Fields shows dimmed. Cleared with the session. And whether
     /// this connection's Mac was told to stop looking (TextFieldKeyboard.ask); each connection starts on.
-    @Published var hostTextFocus: Int?
+    @Published var hostTextFocus: Int? {
+        didSet {
+            guard hostTextFocus != oldValue else { return }
+            if hostTextFocus == nil { macTextFocus = nil }
+            onTextField?(textPlace)
+        }
+    }
+    /// The Mac's last word on its text fields (kind 64), for a stream screen that opens after it.
+    var macTextFocus: TextFocus?
+    var textPlace: TextFieldEvent { .mac(saysPlaces: TextFocus.hostSaysPlaces(hostTextFocus), focus: macTextFocus) }
     var textFocusStopped = false
     /// The Mac's last word of its cursor on this connection, for Swipe to Type; no field until it says one, nor once told to stop.
     var textField = TextFocus(editable: false)
     /// Swipe to Type wants that word, with Keyboard for Text Fields off too (LaptopKeyboardPlace).
     var swipeAsksTextFocus = false
+    /// And whether it was asked for the kind of place (SystemSuggestions.asksPlaces); each connection starts with none.
+    var textFocusPlaces = false
     var macStats: (figures: MacStats, at: TimeInterval)?
     var keyframeAsks = 0
     @Published var hostProtocol: Int?
@@ -1428,6 +1449,8 @@ final class StreamClient: ObservableObject {
     var photosSaveOwed = false
     /// This window's microphone has Sill's Live Activity (LiveActivityKeeper).
     var liveCard = false
+    /// The Mac's sound goes on with it (`liveSoundChanged`).
+    var liveSound = false
     /// Until when iOS lets this session wait in the background (`backgroundGrace`).
     private(set) var liveUntil: Date?
     /// What `liveKeeps` said last (`liveKeepChanged`).
@@ -2337,6 +2360,7 @@ final class StreamClient: ObservableObject {
     /// Main thread.
     private func becameActive() {
         guard browsing else { return }
+        askIfPluggedIn()
         let madeAtReturn = networkLife.madeAtReturn
         networkLife.madeAtReturn = false
         if networkLife.waitingSince != nil {
@@ -2487,6 +2511,7 @@ final class StreamClient: ObservableObject {
         followBestPath()
         moveHomeIfListed()
         continueQuickOpen()
+        askIfPluggedIn()
     }
 
     /// The rows, each with the endpoint of the browser that listed it: a network row always the
@@ -2590,9 +2615,10 @@ final class StreamClient: ObservableObject {
             let door = DiscoveryPolicy.rowDoor(read?.door ?? .plain, otherTagUnderSavedName: DiscoveryPolicy.otherTagUnderSavedName(
                 tagged: macID, carriesTag: carriesTag, name: row.name, saved: byName))
             let method = DiscoveryPolicy.method(direct: row.direct, interfaces: seen.policy)
+            let cable = wired.map { DiscoveryPolicy.carriesOnlyLinkLocal($0, own: own) } ?? false
             let word = DiscoveryPolicy.rowWord(door: door, saved: saved != nil, revoked: saved?.revoked == true,
                                                homeTLS: saved?.homeTLS == true, debug: Self.debugBuild, method: method,
-                                               cable: wired.map { DiscoveryPolicy.carriesOnlyLinkLocal($0, own: own) } ?? false,
+                                               cable: cable,
                                                newKey: saved?.newKey == true)
             // The Mac's own Ethernet, which only its record says, to the devices paired with it (EthernetTXT).
             let key = macID.flatMap { id in savedMacs.first { $0.macID == id }?.recognitionKeyData }
@@ -2610,7 +2636,8 @@ final class StreamClient: ObservableObject {
                             wifi: wifi.flatMap { name in seen.interfaces.first { $0.name == name } },
                             usb: wired.map { DiscoveryPolicy.isUSB($0, own: own) } ?? true,
                             ethernet: ethernet, ethernetInterface: ethernet.flatMap { e in seen.interfaces.first { $0.name == e.interface } },
-                            door: door, homeWord: word, version: read?.version)
+                            door: door, homeWord: word, version: read?.version,
+                            onCable: method == .wired && cable, cableAsks: read?.cableAsks == true)
         }
         for mac in next where mac.route == .network && paths.wifi[mac.name] != nil { lastWifiRow[mac.name] = mac }
         ethernets = DiscoveryPolicy.ethernetSightings(ethernets, rows: next.filter { $0.route == .network }.map { ($0.name, $0.ethernet) }, now: now)
@@ -2778,6 +2805,12 @@ final class StreamClient: ObservableObject {
             return
         }
         #endif
+        // Its Mac is asking already, since this device was plugged in: the tap connects after Allow.
+        if let ask = homeAsk, ask.isWaiting, ask.target.row == mac.id {
+            homeAsk?.plugged = false
+            hostName = ask.name
+            return
+        }
         reconnect = nil      // a tap starts afresh
         watchedAtLoss = nil
         cancelHomeAsk()      // …and so does an ask still under way
@@ -3940,8 +3973,10 @@ final class StreamClient: ObservableObject {
         // And what this device takes: the new connection starts with everything.
         takesSaid = .everything
         updateTakes()
-        // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
+        // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again; so is the ask
+        // for the kind of place.
         textField = TextFocus(editable: false)
+        textFocusPlaces = false
         textFocusStopped = false
         updateTextFocusAsk()
         // The Mac sends its menus only to a connection that asked, and answers a request on the
@@ -5027,6 +5062,7 @@ final class StreamClient: ObservableObject {
         hostTextFocus = nil
         textFocusStopped = false
         textField = TextFocus(editable: false)
+        textFocusPlaces = false
         macStats = nil
         keyframeAsks = 0
         hostPinch = nil
@@ -5474,7 +5510,7 @@ final class StreamClient: ObservableObject {
 
     /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
     private var takesNow: DeviceTakes {
-        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill)
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill, inCall: liveSound)
     }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format
@@ -5771,6 +5807,7 @@ final class StreamClient: ObservableObject {
     /// (kind 56): whether the Mac answers, a message behind the input on its way, and the Mac's answers.
     var dictatedBreakLink: DictatedBreakLink {
         DictatedBreakLink(macAnswers: { [weak self] in (self?.hostDictatedBreaks ?? 0) >= DictatedBreak.generation },
+                          macChecks: { [weak self] in SystemSuggestions.macChecks(self?.hostDictatedBreaks) },
                           send: { [weak self] in self?.sendAfterInput(.dictatedBreak, Wire.encode($0)) },
                           listen: { [weak self] in self?.dictatedBreakReceived = $0 })
     }
@@ -6351,7 +6388,10 @@ final class StreamClient: ObservableObject {
             // The Mac's answer to a dictated line break's ask, or a correction it dropped (DictatedBreaks.swift):
             // for the stream's input view.
             guard let message = Wire.decode(DictatedBreak.self, from: data) else { return }
-            DispatchQueue.main.async { [weak self] in self?.dictatedBreakReceived?(message) }
+            DispatchQueue.main.async { [weak self] in
+                self?.dictatedBreakReceived?(message)
+                if message.dropped == DictatedBreak.checkedDropped { self?.onTextField?(.refused) }
+            }
         case .cursorKind:
             // Kept until the kind 14 it comes before, so the shape and whether it is a standard cursor
             // change together (PointerPresence.cursorIsAppOwn).
@@ -6816,7 +6856,8 @@ extension StreamClient {
             if case .ask(let pinned) = decision {
                 startAsk(HomeAsk(target: HomeDialer.Target(endpoint: address, label: raw), name: raw, cableRow: false,
                                  savedID: pinned ? one?.macID : nil, tagNamed: true,
-                                 replaces: one?.newKey == true ? one?.macID : nil))
+                                 replaces: one?.newKey == true ? one?.macID : nil,
+                                 asks: UserDefaults.standard.bool(forKey: "SillCableAsks")))
                 return
             }
             guard let t = DiscoveryPolicy.sessionTrust(decision, savedPin: one?.fingerprintData) else { return }

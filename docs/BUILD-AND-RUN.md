@@ -22,6 +22,7 @@ arguments: it advertises itself on the local network and reads the Mac's windows
   --remote[=PORT]                 also take paired devices away from home, on PORT or any free one; the code prints here
   --internet                      with --remote: also from outside this Mac's networks and VPNs
   --pairing                       devices at home pair first; the code prints here
+  --pair-cable                    with --pairing: a device on the USB cable pairs by itself; without it, it gets the code
   --name=NAME                     this Mac's name for Sill
   --direct-wireless               also reach devices with no network in common, over peer-to-peer Wi-Fi
   --audio                         send the Mac's sound to devices that play it (a beta)
@@ -111,7 +112,7 @@ Scripts/audio/run.sh                        # the encoder-free sound harness and
 swift run -c release SillHost --remote      # the remote door for this run on any free port (--remote=PORT), a throwaway identity; the code and link print here
 swift run -c release SillHost --remote --internet   # also admit paired devices from outside this Mac's networks and VPNs
 swift run -c release SillHost --print-reachability  # the addresses a device would get away from home, then exit
-swift run -c release SillHost --pairing     # the home door speaks TLS, pairing required, a throwaway identity; the code and link print here (with --remote, one pairing for both doors)
+swift run -c release SillHost --pairing     # the home door speaks TLS, pairing required, a throwaway identity; the code and link print here (with --remote, one pairing for both doors); --pair-cable: a device on the USB cable pairs by itself (Sill.app's Pair over the USB cable without asking), else it gets the code
 swift run -c release SillHost --print-cable # what the cable rule reads on each interface, and whether the console is unlocked; read-only, then exit
 swift run -c release SillHost --print-windows # this Mac's windows and Spaces, and what the devices' list makes of each: listed, in full screen, or left out and why (#456, #457, #422); no title printed, nothing captured or moved, then exit
 swift run -c release SillHost --menu-selftest=TextEdit   # the menus a device would be sent for that app (a pid, or the start of its name), read once; read-only
@@ -156,9 +157,11 @@ Scripts/special-keys-check/live.py OUT # TEST ONLY: two synthetic hosts on loopb
 python3 Scripts/sillclient.py PORT 3 desktop --input='{"specialKey":{"name":"playPause","modifiers":0}}@1'   # one press of the function row as its icon says, to a --synthetic host on this Mac
 Scripts/laptop-keyboard-check/live.py OUT   # TEST ONLY: seven synthetic hosts on loopback, each told one of macOS's installed layouts to read (SILL_TEST_LAYOUT=com.apple.keylayout.French, never selected): what its window list says the keys type (keyLegends=, nothing for a US layout or while locked), then keys as Sill's own keyboard in the laptop pose sends them (#403), as they would be posted (needs .build/release/SillHost; ~1 min)
 Scripts/iso-keys-check/live.py OUT     # TEST ONLY: one synthetic host on loopback with the input log; ⌥º from a device of 0.6.2, ⌘ with it, ⌥ with Non-US #, and a backslash typed as text with ⌥ held, each as it would be posted (needs .build/release/SillHost; ~10 s)
-SILL_TEST_TEXT_FOCUS='field 0.1,0.1,0.4,0.05;password 0.1,0.3,0.4,0.05;@6 1' SILL_TEST_POINTER_PATH=$T/path SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 .build/release/SillHost --synthetic   # TEST ONLY: text fields made up on the test pattern, in place of this Mac's focus, which a test host never reads (kind 64, Keyboard for Text Fields): each a kind (field, password, area, readonly, silent) and its place as fractions of the picture, and "@S N", the cursor moved to the Nth by the app itself at S seconds (0: none); a click in one moves the cursor there 0.1 s later (the pointer path is what lets clicks land)
+SILL_TEST_TEXT_FOCUS='field 0.1,0.1,0.4,0.05;password 0.1,0.3,0.4,0.05;@6 1' SILL_TEST_POINTER_PATH=$T/path SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 .build/release/SillHost --synthetic   # TEST ONLY: text fields made up on the test pattern, in place of this Mac's focus, which a test host never reads (kind 64, Keyboard for Text Fields): each a kind (field, password, area, readonly, silent; search, code, mends, one that turns "teh " into "the " by itself, and completes, an address bar that finishes "hel" as hello.example and selects what it added) and its place as fractions of the picture, and "@S N", the cursor moved to the Nth by the app itself at S seconds (0: none), and "+S word", typed at the Mac itself then; a click in one moves the cursor there 0.1 s later (the pointer path is what lets clicks land)
 python3 Scripts/sillclient.py PORT 10 desktop --text-focus --tap=0.2,0.12@2 --text-focus-off@6   # Keyboard for Text Fields (kind 64) against a host as above: the hello says textFocus 1; each kind 64 printed ("tap":true for this client's own click in a field), the summary's TEXTFOCUS line all of them; the stop at 6 s, --text-focus-on@T the switch on again; the window list's textFocus=1
-Scripts/focus-check/live.py OUT        # TEST ONLY: Keyboard for Text Fields' Mac side on one synthetic loopback host and a locked one (~45 s), after swift build -c release, inside the heavy lock
+python3 Scripts/sillclient.py PORT 8 desktop --text-focus --text-places@1 --tap=0.2,0.12@2 --input='{"text":"I saw teh"}@3' --correct='{"after":" teh","backspaces":2,"text":"he ","otherwise":" "}@4'   # Autocorrect and Suggestions (docs/steps/2026-12-27-ios-suggestions.md): asks for the kind of place, then a checked correction (kind 56); typed only while the text before the cursor ends with "after", else "otherwise" alone and {"dropped":0} back; with "blind":true a word picked on the device (Word Suggestions), typed unchecked where the field cannot be read (silent)
+defaults write me.saffer.sill.mac SuggestionsOffApps -array-add com.example.editor   # an app whose text is code, for Autocorrect and Suggestions on every device (SuggestionsOnApps: one that is not, though Sill's list says so; bundle identifiers, TextPlacePolicy.Lists). Read as a device turns the switch on or connects
+Scripts/focus-check/live.py OUT        # TEST ONLY: Keyboard for Text Fields' and Autocorrect and Suggestions' Mac side on two synthetic loopback hosts and a locked one (~65 s), after swift build -c release, inside the heavy lock
 Scripts/typed-keys-check/live.py OUT   # TEST ONLY: one synthetic host on loopback with the input log; typed text ("Hello, World! é 你好 😀 @#€", "WORD", "A⏎b", "x" with ⌘ held) as it would be posted on this Mac's layout: each key down's string on a line before it ("Test input: typing "H""), Shift's own key around capitals, a verdict per rule, OUT/posted.txt (needs .build/release/SillHost; ~10 s)
 Scripts/typed-keys-check/row.py OUT    # TEST ONLY: one synthetic host on loopback with the input log; a scripted session with the key row's shift locked, tapped and let go and its ⌘ locked, made by the device's own rule (run Tests/checks/row-typing/run.sh first), a verdict per key as it would be posted (needs .build/release/SillHost, or SILL_KEYS_HOST=<another build's>; ~8 s)
 python3 Scripts/sillclient.py PORT 8 none --gesture=swipeUp@3 --gesture=swipeDown@4   # a synthetic host logs "Gesture from …: swipe up → Mission Control (shortcut 108: key 160, fn) (not posted: a test host)"
@@ -208,7 +211,7 @@ SILL_TEST_ETHERNET=none@0,127.0.0.1@10,none@20 SILL_TEST_SERVICE_TYPE=_silltest.
 Scripts/direct-check/live.py $T   # Direct Wireless Connection resting while a device is connected, on synthetic loopback hosts with no Bonjour service (never AWDL; a release SillHost first)
 Scripts/direct-check/hop.py $T [en0] [--dns-sd]   # NEVER for an agent: turns this Mac's AWDL on and pings the router for 95 s, to see its Wi-Fi pause while Direct is offered and stop while it rests
 Scripts/ethernet-check/live.py $T   # that record as a device's browser hears it, opened with a paired device's key, on three such hosts (`dns-sd -L` under the test type; a release SillHost first)
-.build/release/SillMenuBar -SillRenderPreviews $T/p   # the bare binary: pane-language-<en|ja>-* (General's Language row, which pane-general-* has too), card-ethernet-* (a device come in on this Mac's Ethernet), pane-microphone-<off|unavailable|missing|notLoaded|old|setUp|installing|failed>-*, pane-permissions-microphone-<state>-*, card-microphone-* (a device's microphone in the menu); -SillSetAfter '<s> deviceMicrophone=0|1' turns Use iPhone and iPad microphones off or on
+.build/release/SillMenuBar -SillRenderPreviews $T/p   # the bare binary: pane-language-<en|ja>-* (General's Language row, which pane-general-* has too), card-ethernet-* (a device come in on this Mac's Ethernet), pane-microphone-<off|unavailable|missing|notLoaded|old|setUp|installing|failed>-*, pane-permissions-microphone-<state>-*, pane-permissions-folders-<new|mixed|opened|asking>-* (the Open key's folders), card-microphone-* (a device's microphone in the menu); -SillSetAfter '<s> deviceMicrophone=0|1' turns Use iPhone and iPad microphones off or on
 SILL_TEST_FIREWALL=executable SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the macOS firewall's answers canned (executable|bundle|both|all|off|allowed|unreadable, or a file holding one, read at each check): "Firewall: the macOS firewall blocks Sill’s executable, …"
 /usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate; …/socketfilterfw --listapps; …/socketfilterfw --getappblocked PATH   # the firewall, read-only as any user; never --unblockapp, --add, --remove or --set* (they change it, with sudo)
 python3 Scripts/sillclient.py PORT 6 none --clipboard --copy=hello@2 --expect=clipboard=none   # subscribe, send text as a device's Paste does; each kind 32 printed
@@ -225,7 +228,8 @@ Scripts/camera-check/package.sh --universal $T/p1   # P1: that bundle, both slic
 Scripts/camera-check/encoder.sh $T/device.bin   # TEST ONLY, under heavy.sh: the device's camera stream (CameraStream, CameraEncoder, CameraPattern) on the Mac's VideoToolbox SOFTWARE encoder and decoder, judged frame by frame; epoch 0 written as a fixture sillclient.py's --camera takes (SILL_CAMERA_FIXTURE=$T/device.bin live.py OUT live: the real receiver decodes the device's own frames)
 SILL_TOUCHRIG_SIM='Sill touchrig' Tests/touchrig/run.sh new && Tests/touchrig/run.sh --rev origin/main base && Tests/touchrig/compare.py .build/touchrig/base.log .build/touchrig/new.log   # the surfaces under synthesized touches
 RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build/touchrig/pad.log   # Trackpad mode's pad over the picture at the left edge, full screen's swipe in listening and not (#178)
-Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; --mutants adds the mutants, well over an hour)
+Tests/checks/run-all.sh                 # every pure check (over an hour since late 2026; --mutants adds the mutants, many hours)
+Tests/checks/run-all.sh --shard 1/3     # a third of them, as each of CI's three Macs runs; with --list only their names; python3 Tests/checks/shards.py --plan 3 prints all three with their times
 Tests/checks/harness-lists/run.sh       # the harnesses' lists of files still build (type-checked, nothing run; ~2 min; or name some: audio pacing touchrig …)
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
 Scripts/sync-strings.sh                 # after changing words a person reads: the String Catalogs brought up to the source (~4 min, builds nothing; --drop-stale takes out what nobody says any more)
@@ -532,8 +536,14 @@ one on the cable to an "iPad" (serial TEST) and lets this Mac's own address
 there through, so a client at this Mac's link-local address on it
 (`sillclient.py --host=fe80::…%<if> --pair-ask=cable`) stands in for a device
 on the cable, and the simulator's `-SillCableTest 1` for the device's side
-(lo0's `fe80::1%lo0` keeps such a test on this Mac; it needs a listener there,
-which SILL_TEST_LOOPBACK's 127.0.0.1 alone is not); `SILL_TEST_LOCKED=1` makes
+(lo0's `fe80::1%lo0` keeps such a test on this Mac: with
+`SILL_TEST_CABLE_INTERFACE=lo0`, SILL_TEST_LOOPBACK's listeners are there
+instead of at 127.0.0.1); `SILL_TEST_CABLE_ANSWER=allow:<s>|deny:<s>|none` lets
+a `--synthetic` SillHost ask about a device on the cable as Sill.app does: the
+question is printed and answered so `s` seconds later, or never;
+`/usr/local/bin/python3 Scripts/cable-ask-check/live.py OUT` runs both states of
+the switch against such hosts (`sillclient.py`'s `--pair-waits=S` and
+`--pair-plugged` play the device); `SILL_TEST_LOCKED=1` makes
 this session's screen locked for the run, and `SILL_TEST_LOCKED_FILE=<path>`
 read at each look (once a second while a device is connected, and at an AI agent's steps): `1` the screen
 locked, `2` off console (another user), `3` macOS not answering whether it is locked
@@ -560,16 +570,17 @@ window is open, and lighting no menu item), so a test client on this Mac opens
 windows; `SILL_TEST_REQUIRE_PAIRING=0` (the CLI's) turns Require pairing off
 at `--pairing`'s door for the run, so an unpaired device's session can be
 tried (`sillclient.py --tls --identity=DIR --pin=none`). The bare app takes
-`-requirePairing NO`, `-SillSetAfter '<s> requirePairing=0|1'`,
+`-requirePairing NO`, `-pairOverCable YES` (Pair over the USB cable without
+asking), `-SillSetAfter '<s> requirePairing=0|1,pairOverCable=0|1'`,
 `-SillCancelPairingAfter '<s>[; <s> …]'` (the window closed as its Cancel
 does), `-SillCableNoticeAfter <s>` (the cable notice for a sample device) and
 `-SillMenuAfter '<s>[; <s> …]'` (the status menu in the
 log, line by line). Sill.app itself ignores every `-Sill…After` hook,
-`-requirePairing` and `SILL_TEST_REMOTE_DIR` with one line each (any process
+`-requirePairing`, `-pairOverCable` and `SILL_TEST_REMOTE_DIR` with one line each (any process
 can start it with arguments and its grants); `-SillRenderPreviews`,
 `-SillLogFile` and the encoder's variables still work there. Require pairing
 and the trust list live in the login keychain (service
-`me.saffer.sill.remote`, accounts `paired-devices`, `require-pairing` and, once a device that takes it has connected, `quantum-key` and `quantum-note`,
+`me.saffer.sill.remote`, accounts `paired-devices`, `require-pairing`, `cable-pairing` and, once a device that takes it has connected, `quantum-key` and `quantum-note`,
 beside the key "Sill Remote Access"), never in UserDefaults; Settings ›
 Devices' Remove forgets one device, and deleting those items makes this Mac
 new to every device. Two hosts under one Bonjour name (a Mac that took
@@ -803,7 +814,7 @@ the four looks of Settings' first screen for this run: SettingsLook; the look Si
 `-SillSettingsGo '<s> <step>[; …]'` (Settings' own moves, s seconds after the pane appears, each by the path a finger's
 takes, SettingsHarness: `open <page>`, `back`, `scroll <page>|<row>` that row to the middle, `swipe <0…1>` a finger
 holding the page drawn back that far (that share of the screen's width; two pages side by side go with the finger), `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `touch` says whose
-rows a finger in the middle would land on, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
+rows a finger in the middle would land on, `rest <pt>` those rows let go of to stop that far down (`SettingsFold`; the console says where they do), `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
 screen that size, folded or not, at the corner of this one; the search over the list of menus: `seek <words>` typed in it, `reach <setting>`
 the name over what it found tapped, so that setting's menu opens at it; Favorites' own: `add` Add a Favorite tapped, `type <words>` typed in
 its search, `pick <setting>` that line tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…), `shut` its Done, `edit` Edit and
@@ -821,7 +832,8 @@ under Settings, as before 2026-12-23), `-SillFullRateClock 0` (SwiftUI's own clo
 60, as before 2026-12-24), `-SillFullRateAgain 0` (that clock not started again where SwiftUI lost it), `-SillSettingsScrollTo 1` (Settings'
 rows scrolled to their place as it opens, and made twice to see whether they fit, as before 2026-12-24), `-SillSettingsPlain 1`, `-SillSettingsFade 0`, `-SillSettingsStill 0` and `-SillSettingsSpring 1` (Settings with
 plain cards for its rows, its rows' edges not masked, its insides animated by what moves them, or its motion until 2026-12-24) and `-SillSettingsNoise 1` (a window's
-picture four times a second, as while a Mac streams), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
+picture four times a second, as while a Mac streams), `-SillSettingsFoldLine 1` (the half-open Duo's fold drawn over Settings' one
+list), `-SillSettingsRulers 1` (each group of Settings' rows outlined, with where it stands and its
 size), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
 views outlined in orange: where a drag scrolls the rows, the whole screen in one column out
@@ -880,10 +892,15 @@ anything carry them: none on the device's side or in full screen), `-Sill.laptop
 Use When Open Flat on for one run: the same layout with `-SillHinge flat`, upright; the console's `duo: stream screen: laptop, …
 taken as in the way, open flat`), `-Sill.laptopKeyboard 1` (Laptop Keyboard
 on for one run, in the normal app too: Sill's own keyboard over the trackpad on an iPhone Duo half folded upright,
-`-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403; `-SillLaptopKeys fn,g`
+`-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403, and on an iPad upright,
+`-SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillHardwareKeyboard 0` on an iPad simulator, the cases in `laptop-ipad-mini.cases` and `laptop-ipad-pro.cases`; `-SillLaptopKeys fn,g`
 (DEBUG) with fn and caps tapped and any other key by what stands on it under a finger, nothing sent;
+`-SillOwnFieldType '1 saf; 2 <return>'` (DEBUG) its keys pressed over a text field of Sill's own, s seconds after they came there: letters,
+`<return>`, `<delete>`, `<left>`, `<all>`, `<iphone>` (iOS's keyboard, the hold) and `<keyboard>` (the field left); `-SillOwnFieldFocus 1` (DEBUG) the first text field on the screen given the cursor; `own field:` lines (DEBUG) say
+which keyboard types into a field and what it has;
 `-Sill.swipeToType 1` its Swipe to Type on, `-SillSwipe hello,hollow,hero` (DEBUG) a word swiped and its choices for a photo,
 `-SillSwipe waiting` a swipe before there are words, `swipe:` lines (DEBUG) what the Mac's log is told, among them whether a finger reaches the keys;
+`-Sill.tapSuggestions 1` or `0` its Word Suggestions on or off (unset, as Swipe to Type), `-SillTapped hello,help,helper` (DEBUG) three of them for a photo, faded with `-` first;
 `-SillSwipeHunt 1` (DEBUG) iOS's words asked for anew and printed; a person's swipes, which a Debug build keeps in
 `Library/Application Support/SwipeRecordings.jsonl` of its container, are measured with `Tests/checks/swipe-typing/run.sh
 --recording FILE LIST` and copied off a device only on its owner's word; a Debug
@@ -918,7 +935,7 @@ iPad…'s overlay; `-SillOverlayLine asking|shown|openonmac|locked|noanswer` the
 line its ask's answer sets; under `-SillLive 1` it opens over the live session
 and asks), pairing at home's connect cases `homerows|homeasking|homecard|homecode|
 homecodeerror|homelocked|homeopenonmac|homerevoked|homecabledone|homeolder|
-pairingrequired` and settings cases `paired|pairedoff|openpair`, the connect
+pairingrequired|cableallow|cableunlock|cabledeclined|cablepaired|cablecode` and settings cases `paired|pairedoff|openpair`, the connect
 case `asleep` (issue #69: a saved Mac's row listed, the reconnect's line after
 three dials of it that did not connect), `-SillBrowserFail N` (the normal app
 and `-SillLive 1`: each of the first N network browsers is reported failed with
@@ -999,7 +1016,8 @@ Info-Debug.plist declares it), `-SillHomeDoor paired|open|plain` (what a
 `-SillConnect` address counts as, since an address has no TXT record:
 `plain`, the default, dials it plainly as before; `paired` pins the one saved
 Mac, else asks; `open` an open door), `-SillCableTest 1` (this device's path
-counts as the cable), `-SillForgetHomeTLS 1` (forget which Macs were seen over
+counts as the cable), `-SillCableAsks 1` (a `-SillConnect` address's Mac asks
+its person before it pairs over the cable), `-SillForgetHomeTLS 1` (forget which Macs were seen over
 TLS, to dial another branch's older Sill.app plainly), `-SillTapRow <name
 prefix>` (tap that row once it is listed), `-SillHomeCode <digits>` and
 `-SillHomeLink <sill://pair…>` (the home card's code or scan once the Mac
@@ -1117,7 +1135,8 @@ nothing otherwise. Never run a debugger or `recordVideo` for it. To read a recor
 mock only lights the button), `-SillKeyboardToggle <s>[,<s>…]` toggles it at
 those seconds as the Keyboard button does, `-SillTextField '<event>@<s>[;…]'` makes a tap in a text field on the Mac at
 s seconds with no Mac to say so (`tap`, or `tap-low` at the picture's foot: Keyboard for Text Fields, off by default, brings the keyboard up with `-Sill.textFieldKeyboard 1`, in the mock too; `field` and
-`leave`: the cursor comes to a field, or leaves it, by itself; `spotlight` and `button`: those buttons), and in a live session (the normal
+`leave`: the cursor comes to a field, or leaves it, by itself; `place-text`, `place-search`, `place-code`, `place-closed`, `place-password`:
+a tap in that kind of place, for Autocorrect and Suggestions, off by default, on with `-Sill.systemSuggestions 1`; `spotlight` and `button`: those buttons), and in a live session (the normal
 app with `-SillConnect`, or `-SillLive 1`) `-SillDrawer 1`, `-SillSettings 1`
 and `-SillScaleOpen 1` open theirs 1.5 s after the stream starts
 (`-SillDrawerSearch <text>`: the open drawer searches with its field's keyboard

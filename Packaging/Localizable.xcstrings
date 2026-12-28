@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "%@ %@ asked to pair." : {
       "localizations" : {
         "de" : {
@@ -6436,7 +6447,58 @@
         }
       }
     },
-    "A new size applies the next time a device steps to the Virtual Desktop. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop, except at 80 fps: there it refreshes at 80 Hz too, so the frames stay even, unless a faster device is connected. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 80 fps needs a ProMotion iPhone, 120 fps a ProMotion iPhone or iPad." : {},
+    "A new size applies the next time a device steps to the Virtual Desktop. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop, except at 80 fps: there it refreshes at 80 Hz too, so the frames stay even, unless a faster device is connected. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 80 fps needs a ProMotion iPhone, 120 fps a ProMotion iPhone or iPad." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Eine neue Größe gilt, wenn ein Gerät das nächste Mal zum Virtuellen Schreibtisch wechselt. Eine höhere Bildwiederholrate erstellt ihn neu, was einige Sekunden dauert. „Automatisch“ ist die deines Geräts: 120 Hz bei einem iPhone oder iPad mit ProMotion, 60 Hz bei jedem anderen, und die schnellere, wenn zwei verbunden sind. Deine maximale Bildrate begrenzt, was Sill sendet, nicht den Virtuellen Schreibtisch, außer bei 80 fps: Dann läuft auch er mit 80 Hz, damit die Bilder gleichmäßig bleiben, es sei denn, ein schnelleres Gerät ist verbunden. Größere Größen und 120 fps halten nicht auf jedem Mac ihre volle Bildrate: Sill lässt lieber Bilder aus, als das Bild zurückfallen zu lassen. 80 fps brauchen ein iPhone mit ProMotion, 120 fps ein iPhone oder iPad mit ProMotion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un tamaño nuevo se aplica la próxima vez que un dispositivo pasa al Escritorio virtual. Una frecuencia de actualización mayor lo vuelve a crear, lo que tarda unos segundos. Automática es la de tu dispositivo: 120 Hz con un iPhone o iPad con ProMotion, 60 Hz con cualquier otro, y la más rápida cuando hay dos conectados. Tu límite de fotogramas por segundo acota lo que envía Sill, no el Escritorio virtual, salvo a 80 fps: entonces también él se actualiza a 80 Hz para que los fotogramas sean regulares, a menos que haya conectado un dispositivo más rápido. Los tamaños mayores y los 120 fps no siempre mantienen toda su frecuencia en todos los Mac: Sill descarta fotogramas antes que dejar que la imagen se retrase. 80 fps necesita un iPhone con ProMotion; 120 fps, un iPhone o iPad con ProMotion."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Une nouvelle taille s’applique la prochaine fois qu’un appareil passe au Bureau virtuel. Une fréquence de rafraîchissement plus élevée le recrée, ce qui prend quelques secondes. Automatique est celle de votre appareil : 120 Hz avec un iPhone ou iPad ProMotion, 60 Hz avec tout autre, et la plus rapide quand deux sont connectés. Votre limite de fréquence d’images borne ce que Sill envoie, pas le Bureau virtuel, sauf à 80 i/s : il se rafraîchit alors lui aussi à 80 Hz, pour que les images restent régulières, sauf si un appareil plus rapide est connecté. Les grandes tailles et 120 i/s ne tiennent pas toujours leur pleine fréquence sur tous les Mac : Sill abandonne des images plutôt que de laisser l’image prendre du retard. 80 i/s nécessite un iPhone ProMotion, 120 i/s un iPhone ou iPad ProMotion."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "新しいサイズは、次にデバイスが仮想デスクトップに移動するときに適用されます。リフレッシュレートを上げると作り直され、数秒かかります。「自動」はデバイス自体のレートです：ProMotion搭載のiPhoneやiPadでは120 Hz、それ以外では60 Hz、2台接続しているときは速いほうになります。フレームレートの上限が制限するのはSillが送る映像で、仮想デスクトップではありません。ただし80 fpsでは、フレームの間隔を均一に保つため、より速いデバイスが接続されていないかぎり、仮想デスクトップも80 Hzになります。大きなサイズや120 fpsでは、Macによっては最大のフレームレートを保てないことがあります：Sillは映像を遅らせる代わりにフレームを落とします。80 fpsにはProMotion搭載のiPhone、120 fpsにはProMotion搭載のiPhoneまたはiPadが必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "새로운 크기는 다음에 기기가 가상 데스크탑으로 이동할 때 적용됩니다. 주사율을 높이면 다시 만들어지며 몇 초가 걸립니다. ‘자동’은 기기 자체의 주사율입니다. ProMotion iPhone 또는 iPad에서는 120Hz, 그 밖의 기기에서는 60Hz이며, 두 대가 연결되어 있으면 더 빠른 쪽을 따릅니다. 프레임률 제한은 가상 데스크탑이 아니라 Sill이 보내는 화면을 제한합니다. 단, 80 fps에서는 프레임 간격이 고르게 유지되도록 더 빠른 기기가 연결되어 있지 않은 한 가상 데스크탑도 80Hz로 동작합니다. 큰 크기와 120 fps는 일부 Mac에서 최대 프레임률을 유지하지 못할 수 있습니다. Sill은 화면이 뒤처지게 두는 대신 프레임을 버립니다. 80 fps에는 ProMotion iPhone이, 120 fps에는 ProMotion iPhone 또는 iPad가 필요합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Um tamanho novo vale na próxima vez que um dispositivo for até a Mesa Virtual. Uma taxa de atualização maior a recria, o que leva alguns segundos. Automática é a do seu dispositivo: 120 Hz com um iPhone ou iPad com ProMotion, 60 Hz com qualquer outro, e a mais rápida quando dois estão conectados. O seu limite de taxa de quadros restringe o que o Sill envia, não a Mesa Virtual, exceto a 80 fps: nesse caso ela também atualiza a 80 Hz, para os quadros ficarem uniformes, a menos que um dispositivo mais rápido esteja conectado. Tamanhos maiores e 120 fps podem não manter a taxa de quadros cheia em todos os Macs: o Sill descarta quadros em vez de deixar a imagem atrasar. 80 fps precisa de um iPhone com ProMotion, e 120 fps, de um iPhone ou iPad com ProMotion."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "新的大小会在设备下次切换到虚拟桌面时生效。提高刷新率会重新创建它，需要几秒钟。“自动”采用你设备自己的刷新率：ProMotion 的 iPhone 或 iPad 为 120 Hz，其他设备为 60 Hz，连接两台时取较快的一个。帧率上限限制的是 Sill 发送的内容，而不是虚拟桌面，但 80 fps 除外：此时虚拟桌面也以 80 Hz 刷新，让每一帧保持均匀，除非连接了更快的设备。较大的尺寸和 120 fps 并非在每台 Mac 上都能保持满帧率：Sill 宁可丢帧，也不让画面落后。80 fps 需要 ProMotion 的 iPhone，120 fps 需要 ProMotion 的 iPhone 或 iPad。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "新的大小會在裝置下次切換到虛擬桌面時生效。提高更新頻率會重新建立它，需要幾秒鐘。「自動」採用你裝置自己的更新頻率：ProMotion 的 iPhone 或 iPad 為 120 Hz，其他裝置為 60 Hz，連線兩台時取較快的一個。影格率上限限制的是 Sill 傳送的內容，而不是虛擬桌面，但 80 fps 除外：此時虛擬桌面也以 80 Hz 更新，讓每一格保持均勻，除非連接了更快的裝置。較大的尺寸和 120 fps 並非在每部 Mac 上都能保持滿影格率：Sill 寧可丟棄影格，也不讓畫面落後。80 fps 需要 ProMotion 的 iPhone，120 fps 需要 ProMotion 的 iPhone 或 iPad。"
+          }
+        }
+      }
+    },
     "A newer Sill for Mac tests more here." : {
       "localizations" : {
         "de" : {
@@ -7853,6 +7915,110 @@
         }
       }
     },
+    "Allow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoriser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "허용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允许"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允許"
+          }
+        }
+      }
+    },
+    "Allow %@ to pair with this Mac?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ erlauben, sich mit diesem Mac zu koppeln?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿Permitir que %@ se enlace con este Mac?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoriser %@ à se jumeler avec ce Mac ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@にこのMacとのペアリングを許可しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@이(가) 이 Mac과 페어링하도록 허용하겠습니까?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir que %@ emparelhe com este Mac?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允许%@与这台 Mac 配对吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "要允許%@與這部 Mac 配對嗎？"
+          }
+        }
+      }
+    },
     "Allow Accessibility…" : {
       "localizations" : {
         "de" : {
@@ -8057,6 +8223,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在系統設定中允許⋯"
+          }
+        }
+      }
+    },
+    "Allow this %@ to pair with this Mac?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Diesem %@ erlauben, sich mit diesem Mac zu koppeln?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿Permitir que este %@ se enlace con este Mac?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autoriser cet %@ à se jumeler avec ce Mac ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@にこのMacとのペアリングを許可しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %@이(가) 이 Mac과 페어링하도록 허용하겠습니까?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permitir que este %@ emparelhe com este Mac?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "允许这台 %@ 与这台 Mac 配对吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "要允許這台 %@ 與這部 Mac 配對嗎？"
           }
         }
       }
@@ -12792,6 +13010,58 @@
         }
       }
     },
+    "Click to answer." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zum Antworten klicken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Haz clic para responder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cliquez pour répondre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "クリックして回答します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "클릭하여 응답하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clique para responder."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "点按以回答。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "按一下以回答。"
+          }
+        }
+      }
+    },
     "Click to show a code." : {
       "localizations" : {
         "de" : {
@@ -14775,7 +15045,58 @@
         }
       }
     },
-    "Devices Can Run Your Shortcuts" : {},
+    "Devices Can Run Your Shortcuts" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Geräte dürfen deine Kurzbefehle ausführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Los dispositivos pueden ejecutar tus atajos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les appareils peuvent exécuter vos raccourcis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスからショートカットを実行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기에서 단축어 실행 허용"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dispositivos Podem Executar Seus Atalhos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "设备可运行你的快捷指令"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "裝置可執行你的捷徑"
+          }
+        }
+      }
+    },
     "Devices Can’t Connect" : {
       "localizations" : {
         "de" : {
@@ -15144,6 +15465,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不是你要求的？請按一下「取消」。"
+          }
+        }
+      }
+    },
+    "Didn’t open last time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zuletzt nicht geöffnet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No se abrió la última vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ne s’est pas ouvert la dernière fois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "前回は開けませんでした"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "지난번에 열리지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não abriu da última vez"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "上次未能打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "上次未能打開"
           }
         }
       }
@@ -15849,6 +16222,110 @@
         }
       }
     },
+    "Documents" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dokumente"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Documentos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Documents"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "書類"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "문서"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Documentos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "文稿"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "文件"
+          }
+        }
+      }
+    },
+    "Documents, Desktop, and Downloads" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dokumente, Schreibtisch und Downloads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Documentos, Escritorio y Descargas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Documents, Bureau et Téléchargements"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "書類、デスクトップ、ダウンロード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "문서, 데스크탑 및 다운로드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Documentos, Mesa e Downloads"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "文稿、桌面和下载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "文件、桌面和下載項目"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "de" : {
@@ -15897,6 +16374,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Don’t Allow" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nicht erlauben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No permitir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ne pas autoriser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "許可しない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "허용 안 함"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não Permitir"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不允许"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不允許"
+          }
+        }
+      }
+    },
+    "Don’t know this %@? Click Don’t Allow." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du kennst dieses %@ nicht? Klicke auf „Nicht erlauben“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿No conoces este %@? Haz clic en “No permitir”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous ne connaissez pas cet %@ ? Cliquez sur « Ne pas autoriser »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@に心当たりがない場合は、「許可しない」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "모르는 %@입니까? ‘허용 안 함’을 클릭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não conhece este %@? Clique em “Não Permitir”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不认识这台 %@？请点按“不允许”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "不認得這台 %@？請按一下「不允許」。"
           }
         }
       }
@@ -16057,6 +16638,58 @@
         }
       }
     },
+    "Downloads" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Downloads"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Descargas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Téléchargements"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ダウンロード"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "다운로드"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Downloads"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "下载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "下載項目"
+          }
+        }
+      }
+    },
     "Downloads › Sill" : {
       "localizations" : {
         "de" : {
@@ -16209,6 +16842,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "每部 iPhone 或 iPad 只要配對一次：接上 USB 連接線會自動配對；用 Wi‑Fi 時，裝置提出要求後，輸入這部 Mac 顯示的配對碼。裝置收發的所有資料都會加密。"
+          }
+        }
+      }
+    },
+    "Each iPhone or iPad pairs once: over the USB cable when you click Allow on this Mac, or on Wi‑Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jedes iPhone oder iPad koppelt einmal: über das USB-Kabel, wenn du auf diesem Mac auf „Erlauben“ klickst, oder im WLAN mit einem Code, den dieser Mac zeigt, wenn das Gerät anfragt. Alles, was Geräte senden und empfangen, ist verschlüsselt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cada iPhone o iPad se enlaza una vez: por el cable USB cuando haces clic en “Permitir” en este Mac, o por Wi‑Fi con un código que este Mac muestra cuando el dispositivo lo pide. Todo lo que los dispositivos envían y reciben va cifrado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Chaque iPhone ou iPad se jumelle une fois : par le câble USB quand vous cliquez sur « Autoriser » sur ce Mac, ou en Wi‑Fi avec un code que ce Mac affiche quand l’appareil le demande. Tout ce que les appareils envoient et reçoivent est chiffré."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPadのペアリングは1回だけです：USBケーブルでは、このMacで「許可」をクリックすると、Wi‑Fiでは、デバイスが求めたときにこのMacが表示するコードで行います。デバイスが送受信するものはすべて暗号化されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "각 iPhone 또는 iPad는 한 번만 페어링합니다. USB 케이블로 연결했을 때는 이 Mac에서 ‘허용’을 클릭하면, Wi‑Fi에서는 기기가 요청할 때 이 Mac이 표시하는 코드로 페어링합니다. 기기가 주고받는 모든 것은 암호화됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cada iPhone ou iPad emparelha uma vez: pelo cabo USB, quando você clica em “Permitir” neste Mac, ou no Wi‑Fi com um código que este Mac mostra quando o dispositivo pede. Tudo o que os dispositivos enviam e recebem é criptografado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每台 iPhone 或 iPad 只需配对一次：通过 USB 线连接时，在这台 Mac 上点按“允许”；或在 Wi‑Fi 下由设备请求后输入这台 Mac 显示的配对码。设备收发的所有内容都经过加密。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每部 iPhone 或 iPad 只要配對一次：接上 USB 連接線時，在這部 Mac 上按一下「允許」；用 Wi‑Fi 時，裝置提出要求後，輸入這部 Mac 顯示的配對碼。裝置收發的所有資料都會加密。"
           }
         }
       }
@@ -17966,6 +18651,58 @@
         }
       }
     },
+    "Game Overlay only opens while you’re playing a game on your Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Spiel-Overlay öffnet sich nur, während du auf deinem Mac ein Spiel spielst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La superposición de juego solo se abre mientras juegas a un juego en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’incrustation dans les jeux ne s’ouvre que lorsque vous jouez à un jeu sur votre Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ゲームオーバーレイは、Macでゲームをプレイしているときだけ開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "게임 오버레이는 Mac에서 게임을 하는 동안에만 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A Sobreposição de Jogo só abre enquanto você joga no seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "游戏叠层仅在你用 Mac 玩游戏时才会打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「遊戲覆疊」只會在你用 Mac 玩遊戲時打開。"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "de" : {
@@ -18979,7 +19716,58 @@
         }
       }
     },
-    "HDR at 80 fps" : {},
+    "HDR at 80 fps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR mit 80 fps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR a 80 fps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR à 80 i/s"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR、80 fps"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR, 80 fps"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR a 80 fps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR，80 fps"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "HDR，80 fps"
+          }
+        }
+      }
+    },
     "HDR can’t keep up at %lld fps" : {
       "localizations" : {
         "de" : {
@@ -19715,6 +20503,58 @@
         }
       }
     },
+    "If one didn’t open, check that it’s on for Sill in %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wenn sich einer nicht geöffnet hat, prüfe, ob er für Sill unter „%@“ eingeschaltet ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si alguna no se abrió, comprueba que esté activada para Sill en “%@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si l’un d’eux ne s’est pas ouvert, vérifiez qu’il est activé pour Sill dans « %@ »."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "開けなかったフォルダがある場合は、「%@」でSillに対してオンになっているか確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "열리지 않은 폴더가 있으면 ‘%@’에서 Sill에 대해 켜져 있는지 확인하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se alguma não abriu, verifique se ela está ativada para o Sill em “%@”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "如果有文件夹未能打开，请在“%@”中检查是否已为 Sill 打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "如果有檔案夾未能打開，請在「%@」中檢查是否已為 Sill 開啟。"
+          }
+        }
+      }
+    },
     "If this folder is on an external drive, Sill can’t save files there. Allow Removable Volumes in Settings › Permissions." : {
       "localizations" : {
         "de" : {
@@ -19871,7 +20711,58 @@
         }
       }
     },
-    "If your touches ever stop working, just switch Touch Mode to Trackpad on your iPhone or iPad, click once in this Mac’s menu bar, and then switch back." : {},
+    "If your touches ever stop working, just switch Touch Mode to Trackpad on your iPhone or iPad, click once in this Mac’s menu bar, and then switch back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wenn deine Berührungen einmal nicht mehr ankommen, stelle „Touch-Modus“ auf deinem iPhone oder iPad auf „Trackpad“, klicke einmal in die Menüleiste dieses Mac und wechsle dann zurück."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si alguna vez tus toques dejan de funcionar, cambia Modo táctil a Trackpad en tu iPhone o iPad, haz clic una vez en la barra de menús de este Mac y vuelve a cambiarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si vos touchers ne répondent plus, passez Mode tactile sur Trackpad sur votre iPhone ou iPad, cliquez une fois dans la barre des menus de ce Mac, puis revenez au mode précédent."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "タッチが効かなくなったときは、iPhoneまたはiPadで「タッチモード」を「トラックパッド」に切り替え、このMacのメニューバーを1回クリックしてから、元に戻してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "터치가 작동하지 않으면 iPhone 또는 iPad에서 ‘터치 모드’를 ‘트랙패드’로 바꾸고, 이 Mac의 메뉴 막대를 한 번 클릭한 다음 다시 원래대로 바꾸십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se os seus toques pararem de funcionar, mude o Modo de Toque para Trackpad no seu iPhone ou iPad, clique uma vez na barra de menus deste Mac e depois mude de volta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "如果触控失灵，只需在 iPhone 或 iPad 上将“触控模式”切换为“触控板”，在这台 Mac 的菜单栏上点按一次，然后再切换回来。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "如果觸控失靈，只要在 iPhone 或 iPad 上將「觸控模式」切換為「觸控式軌跡板」，在這部 Mac 的選單列上按一下，然後再切換回來。"
+          }
+        }
+      }
+    },
     "Images copied here go to iPhones and iPads that take them, up to 8 MB each, or 2 MB away from home (a bigger one is made smaller), and an image a device sends with Paste becomes this Mac’s." : {
       "localizations" : {
         "de" : {
@@ -22856,6 +23747,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "讓這部 Mac 上的遊戲識別連接到你 iPhone 或 iPad 的控制器。這需要 Apple 的核准，核准已內建在 Sill 中；這裡沒有需要開啟的開關。"
+          }
+        }
+      }
+    },
+    "Lets the Open key on your iPhone or iPad open these folders on this Mac. macOS asks about each one the first time, and Allow… opens it now so you can answer while you’re here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Lässt die Taste „Öffnen“ auf deinem iPhone oder iPad diese Ordner auf diesem Mac öffnen. macOS fragt bei jedem beim ersten Mal, und „Erlauben …“ öffnet ihn jetzt, damit du antworten kannst, solange du hier bist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permite que la tecla Abrir de tu iPhone o iPad abra estas carpetas en este Mac. macOS pregunta por cada una la primera vez, y “Permitir…” la abre ahora para que puedas responder mientras estás aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permet à la touche Ouvrir de votre iPhone ou iPad d’ouvrir ces dossiers sur ce Mac. macOS pose la question pour chacun la première fois, et « Autoriser… » l’ouvre maintenant pour que vous puissiez répondre pendant que vous êtes là."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneやiPadの「開く」キーで、このMacのこれらのフォルダを開けるようにします。macOSはフォルダごとに初回だけ確認します。「許可…」を押すと今すぐ開くので、このMacの前にいるあいだに答えられます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhone 또는 iPad의 ‘열기’ 키로 이 Mac에서 이 폴더들을 열 수 있게 합니다. macOS는 폴더마다 처음 한 번 묻습니다. ‘허용…’을 클릭하면 지금 열리므로 이 Mac 앞에 있는 동안 답할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Permite que a tecla Abrir do seu iPhone ou iPad abra estas pastas neste Mac. O macOS pergunta sobre cada uma na primeira vez, e “Permitir…” a abre agora para que você possa responder enquanto está aqui."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "让 iPhone 或 iPad 上的“打开”按键在这台 Mac 上打开这些文件夹。每个文件夹第一次打开时，macOS 都会询问；点按“允许…”会立即打开它，让你趁在这台 Mac 旁边时回答。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "讓 iPhone 或 iPad 上的「打開」按鍵在這部 Mac 上打開這些檔案夾。每個檔案夾第一次打開時，macOS 都會詢問；按一下「允許⋯」會立即打開它，讓你趁在這部 Mac 旁邊時回答。"
           }
         }
       }
@@ -26015,6 +26958,58 @@
         }
       }
     },
+    "Not opened yet" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Noch nicht geöffnet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aún sin abrir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pas encore ouvert"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "まだ開いていません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "아직 열지 않음"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ainda não aberta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "尚未打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "尚未打開"
+          }
+        }
+      }
+    },
     "Not shown now: tap Desktop on your device to go back to it" : {
       "localizations" : {
         "de" : {
@@ -28225,6 +29220,58 @@
         }
       }
     },
+    "Opened last time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zuletzt geöffnet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se abrió la última vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "S’est ouvert la dernière fois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "前回は開けました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "지난번에 열림"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Abriu da última vez"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "上次已打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "上次已打開"
+          }
+        }
+      }
+    },
     "Original" : {
       "localizations" : {
         "de" : {
@@ -28481,6 +29528,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "配對 iPhone 或 iPad⋯"
+          }
+        }
+      }
+    },
+    "Pair over the USB Cable" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Über das USB-Kabel koppeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enlazar por el cable USB"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jumeler par le câble USB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USBケーブルでペアリング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USB 케이블로 페어링"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Emparelhar pelo Cabo USB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通过 USB 线配对"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "透過 USB 連接線配對"
+          }
+        }
+      }
+    },
+    "Pair over the USB cable without asking" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Über das USB-Kabel ohne Nachfrage koppeln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enlazar por el cable USB sin preguntar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jumeler par le câble USB sans demander"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USBケーブルでは確認せずにペアリング"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "USB 케이블로 묻지 않고 페어링"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Emparelhar pelo cabo USB sem perguntar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "通过 USB 线配对时不询问"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "透過 USB 連接線配對時不詢問"
           }
         }
       }
@@ -31032,6 +32183,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "優先考量編碼速度"
+          }
+        }
+      }
+    },
+    "Privacy & Security › Files & Folders" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Datenschutz & Sicherheit › Dateien & Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Privacidad y seguridad › Archivos y carpetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Confidentialité et sécurité › Fichiers et dossiers"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "プライバシーとセキュリティ › ファイルとフォルダ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "개인정보 보호 및 보안 › 파일 및 폴더"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Privacidade e Segurança › Arquivos e Pastas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隐私与安全性 › 文件与文件夹"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隱私權與安全性 › 檔案和檔案夾"
           }
         }
       }
@@ -40061,6 +41264,58 @@
         }
       }
     },
+    "Sill needs Accessibility on your Mac to open that. It’s in Sill’s settings, under Permissions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill braucht „Bedienungshilfen“ auf deinem Mac, um das zu öffnen. Du findest es in den Einstellungen von Sill unter „Berechtigungen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill necesita Accesibilidad en tu Mac para abrir eso. Está en los ajustes de Sill, en Permisos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill a besoin d’Accessibilité sur votre Mac pour ouvrir cela. C’est dans les réglages de Sill, sous Autorisations."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "これを開くには、Macでアクセシビリティの許可が必要です。Sillの設定の「アクセス権」にあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 항목을 열려면 Mac에서 Sill에 손쉬운 사용 권한이 필요합니다. Sill 설정의 ‘권한’에 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill precisa de Acessibilidade no seu Mac para abrir isso. Está nos ajustes do Sill, em Permissões."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 需要 Mac 的辅助功能权限才能打开它。可在 Sill 设置的“权限”中找到。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 需要 Mac 的「輔助使用」權限才能打開它。可在 Sill 設定的「權限」中找到。"
+          }
+        }
+      }
+    },
     "Sill needs Accessibility to notice a key pressed on this Mac; a click still locks it. Allow it in Settings › Permissions." : {
       "localizations" : {
         "de" : {
@@ -41073,6 +42328,110 @@
         }
       }
     },
+    "Siri didn’t open on your Mac. Make sure Siri AI is on in your Mac’s System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri wurde auf deinem Mac nicht geöffnet. Prüfe, ob Siri AI in den Systemeinstellungen deines Mac eingeschaltet ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri no se ha abierto en tu Mac. Comprueba que Siri AI esté activado en los Ajustes del Sistema de tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri ne s’est pas ouvert sur votre Mac. Vérifiez que Siri AI est activé dans les Réglages Système de votre Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "MacでSiriが開きませんでした。Macの「システム設定」でSiri AIがオンになっていることを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 Siri가 열리지 않았습니다. Mac의 시스템 설정에서 Siri AI가 켜져 있는지 확인하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A Siri não abriu no seu Mac. Verifique se a Siri AI está ativada nos Ajustes do Sistema do Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri 未能在 Mac 上打开。请确认 Mac 的“系统设置”中已打开 Siri AI。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri 未能在 Mac 上打開。請確認 Mac 的「系統設定」中已開啟 Siri AI。"
+          }
+        }
+      }
+    },
+    "Siri’s shortcut for your screen is off. You can turn it on, on your Mac, in System Settings › Keyboard › Keyboard Shortcuts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siris Kurzbefehl für deinen Bildschirm ist aus. Du kannst ihn auf deinem Mac unter „Systemeinstellungen“ › „Tastatur“ › „Tastaturkurzbefehle“ einschalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La función rápida de Siri para la pantalla está desactivada. Puedes activarla en tu Mac, en Ajustes del Sistema › Teclado › Funciones rápidas de teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le raccourci de Siri pour l’écran est désactivé. Vous pouvez l’activer sur votre Mac dans Réglages Système › Clavier › Raccourcis clavier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "画面についてSiriに質問するショートカットがオフになっています。Macの「システム設定」›「キーボード」›「キーボードショートカット」でオンにできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "화면에 관해 Siri에게 묻는 단축키가 꺼져 있습니다. Mac의 시스템 설정 › 키보드 › 키보드 단축키에서 켤 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O atalho da Siri para a tela está desativado. Você pode ativá-lo no seu Mac, em Ajustes do Sistema › Teclado › Atalhos de Teclado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri 的屏幕提问快捷键已关闭。你可以在 Mac 的“系统设置”›“键盘”›“键盘快捷键”中将其打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri 的螢幕提問快速鍵已關閉。你可以在 Mac 的「系統設定」›「鍵盤」›「鍵盤快速鍵」中開啟。"
+          }
+        }
+      }
+    },
     "Size" : {
       "localizations" : {
         "de" : {
@@ -41802,7 +43161,58 @@
         }
       }
     },
-    "Stay Awake" : {},
+    "Stay Awake" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wach halten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mantener activo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Garder activé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "スリープさせない"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "깨어 있게 유지"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Manter Desperto"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "保持唤醒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "保持喚醒"
+          }
+        }
+      }
+    },
     "Stay dark 30 seconds if a connection drops" : {
       "localizations" : {
         "de" : {
@@ -44170,6 +45580,58 @@
         }
       }
     },
+    "The Force Quit window" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Fenster „Sofort beenden“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La ventana Forzar salida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La fenêtre Forcer à quitter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "強制終了ウインドウ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "강제 종료 윈도우"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A janela Forçar Encerrar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“强制退出”窗口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「強制結束」視窗"
+          }
+        }
+      }
+    },
     "The Mac" : {
       "localizations" : {
         "de" : {
@@ -45522,6 +46984,58 @@
         }
       }
     },
+    "The shortcut for Game Overlay is off. You can turn it on, on your Mac, in System Settings › Keyboard › Keyboard Shortcuts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Kurzbefehl für das Spiel-Overlay ist aus. Du kannst ihn auf deinem Mac unter „Systemeinstellungen“ › „Tastatur“ › „Tastaturkurzbefehle“ einschalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La función rápida de la superposición de juego está desactivada. Puedes activarla en tu Mac, en Ajustes del Sistema › Teclado › Funciones rápidas de teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le raccourci de l’incrustation dans les jeux est désactivé. Vous pouvez l’activer sur votre Mac dans Réglages Système › Clavier › Raccourcis clavier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ゲームオーバーレイのショートカットがオフになっています。Macの「システム設定」›「キーボード」›「キーボードショートカット」でオンにできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "게임 오버레이의 단축키가 꺼져 있습니다. Mac의 시스템 설정 › 키보드 › 키보드 단축키에서 켤 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O atalho da Sobreposição de Jogo está desativado. Você pode ativá-lo no seu Mac, em Ajustes do Sistema › Teclado › Atalhos de Teclado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "游戏叠层的快捷键已关闭。你可以在 Mac 的“系统设置”›“键盘”›“键盘快捷键”中将其打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「遊戲覆疊」的快速鍵已關閉。你可以在 Mac 的「系統設定」›「鍵盤」›「鍵盤快速鍵」中開啟。"
+          }
+        }
+      }
+    },
     "The stream is being recorded." : {},
     "The streamed window is on the virtual display" : {
       "localizations" : {
@@ -46517,6 +48031,117 @@
         }
       }
     },
+    "This %@ is plugged in with a USB cable. Once paired, it can see and control this Mac, over Wi‑Fi and nearby from now on too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses %@ ist mit einem USB-Kabel angeschlossen. Einmal gekoppelt, kann es diesen Mac sehen und steuern, von da an auch im WLAN und in der Nähe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este %@ está conectado con un cable USB. Una vez enlazado, podrá ver y controlar este Mac, a partir de entonces también por Wi‑Fi y cerca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet %@ est branché avec un câble USB. Une fois jumelé, il pourra voir et contrôler ce Mac, désormais aussi en Wi‑Fi et à proximité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%@はUSBケーブルでつながっています。ペアリングすると、このMacを見て操作できるようになり、以後はWi‑Fiや近くからでも接続できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %@은(는) USB 케이블로 연결되어 있습니다. 페어링하면 이 Mac을 보고 제어할 수 있으며, 이후에는 Wi‑Fi와 근처에서도 가능합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este %@ está conectado com um cabo USB. Depois de emparelhado, ele pode ver e controlar este Mac, a partir daí também por Wi‑Fi e por perto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %@ 已通过 USB 线连接。配对后，它可以查看并控制这台 Mac，以后也可以通过 Wi‑Fi 或在附近进行。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %@ 已透過 USB 連接線連接。配對後，它可以看到並控制這部 Mac，之後透過 Wi‑Fi 或在附近也可以。"
+          }
+        }
+      }
+    },
+    "This %@ isn’t paired: Sill couldn’t update the keychain (%@). Try again." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses %1$@ ist nicht gekoppelt: Sill konnte den Schlüsselbund nicht aktualisieren (%2$@). Versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "This %1$@ isn’t paired: Sill couldn’t update the keychain (%2$@). Try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este %1$@ no está enlazado: Sill no ha podido actualizar el llavero (%2$@). Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet %1$@ n’est pas jumelé : Sill n’a pas pu mettre à jour le trousseau (%2$@). Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%1$@はペアリングされていません：Sillがキーチェーンを更新できませんでした（%2$@）。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %1$@은(는) 페어링되지 않았습니다. Sill이 키체인을 업데이트할 수 없습니다(%2$@). 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este %1$@ não está emparelhado: o Sill não conseguiu atualizar as Chaves (%2$@). Tente de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 %1$@ 未配对：Sill 无法更新钥匙串（%2$@）。请再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 %1$@ 未配對：Sill 無法更新鑰匙圈（%2$@）。請再試一次。"
+          }
+        }
+      }
+    },
     "This %@’s have its name in brackets." : {
       "localizations" : {
         "de" : {
@@ -46669,6 +48294,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "僅這部 Mac"
+          }
+        }
+      }
+    },
+    "This Mac asks until Sill quits: Sill couldn’t update the keychain (%@). Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieser Mac fragt, bis Sill beendet wird: Sill konnte den Schlüsselbund nicht aktualisieren (%@). Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac pregunta hasta que se cierre Sill: Sill no ha podido actualizar el llavero (%@). Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ce Mac demande jusqu’à ce que Sill soit quitté : Sill n’a pas pu mettre à jour le trousseau (%@). Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillを終了するまで、このMacは確認します：Sillがキーチェーンを更新できませんでした（%@）。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill을 종료할 때까지 이 Mac이 묻습니다. Sill이 키체인을 업데이트할 수 없습니다(%@). 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac pergunta até o Sill ser encerrado: o Sill não conseguiu atualizar as Chaves (%@). Tente de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Sill 退出之前，这台 Mac 会询问：Sill 无法更新钥匙串（%@）。请再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 Sill 結束之前，這部 Mac 會詢問：Sill 無法更新鑰匙圈（%@）。請再試一次。"
           }
         }
       }
@@ -47345,6 +49022,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "最後一台 iPhone 或 iPad 離開 %@後，這部 Mac 會鎖定（連線中斷後在這段時間內重新連上不會鎖定）。"
+          }
+        }
+      }
+    },
+    "This Mac still asks: Sill couldn’t update the keychain (%@). Try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieser Mac fragt weiterhin: Sill konnte den Schlüsselbund nicht aktualisieren (%@). Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac sigue preguntando: Sill no ha podido actualizar el llavero (%@). Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ce Mac demande toujours : Sill n’a pas pu mettre à jour le trousseau (%@). Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacは引き続き確認します：Sillがキーチェーンを更新できませんでした（%@）。もう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac은 계속 묻습니다. Sill이 키체인을 업데이트할 수 없습니다(%@). 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este Mac continua perguntando: o Sill não conseguiu atualizar as Chaves (%@). Tente de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 Mac 仍会询问：Sill 无法更新钥匙串（%@）。请再试一次。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 仍會詢問：Sill 無法更新鑰匙圈（%@）。請再試一次。"
           }
         }
       }
@@ -48441,6 +50170,58 @@
         }
       }
     },
+    "This version of macOS doesn’t let Sill switch between light and dark anymore." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In dieser macOS-Version kann Sill nicht mehr zwischen Hell und Dunkel wechseln."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esta versión de macOS ya no permite que Sill cambie entre claro y oscuro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cette version de macOS ne permet plus à Sill de passer du clair au sombre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このバージョンのmacOSでは、Sillからライトとダークを切り替えられなくなりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 버전의 macOS에서는 더 이상 Sill이 라이트와 다크를 전환할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esta versão do macOS não permite mais que o Sill alterne entre claro e escuro."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此版本的 macOS 不再允许 Sill 切换浅色和深色外观。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此版本的 macOS 不再允許 Sill 切換淺色和深色外觀。"
+          }
+        }
+      }
+    },
     "To test a device with this Mac, start on the device: Settings › Connection and Security › Connection Test." : {
       "localizations" : {
         "de" : {
@@ -49395,7 +51176,58 @@
         }
       }
     },
-    "Turned on from %@. Click to let your Mac sleep again." : {},
+    "Turned on from %@. Click to let your Mac sleep again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Eingeschaltet von %@ aus. Klicke, damit dein Mac wieder in den Ruhezustand gehen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Activado desde %@. Haz clic para que tu Mac pueda volver a entrar en reposo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Activé depuis %@. Cliquez pour que votre Mac puisse de nouveau se mettre en veille."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@からオンにされました。クリックすると、Macが再びスリープできるようになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@에서 켰습니다. Mac이 다시 잠자기 상태로 전환될 수 있게 하려면 클릭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ativado em %@. Clique para o seu Mac poder entrar em repouso de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "从 %@ 打开。点按即可让你的 Mac 重新可以进入睡眠。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "從 %@ 開啟。按一下即可讓你的 Mac 重新可以進入睡眠。"
+          }
+        }
+      }
+    },
     "USB cable" : {
       "localizations" : {
         "de" : {
@@ -51800,6 +53632,58 @@
         }
       }
     },
+    "When an iPhone or iPad with Sill open is plugged in, this Mac asks you before it pairs." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wird ein iPhone oder iPad mit geöffnetem Sill angeschlossen, fragt dieser Mac dich, bevor es gekoppelt wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cuando se conecta un iPhone o iPad con Sill abierto, este Mac te pregunta antes de enlazarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quand un iPhone ou iPad est branché avec Sill ouvert, ce Mac vous demande avant de le jumeler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillを開いたiPhoneやiPadをつなぐと、このMacはペアリングする前に確認します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill을 연 상태로 iPhone 또는 iPad를 연결하면, 이 Mac이 페어링하기 전에 먼저 묻습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quando um iPhone ou iPad com o Sill aberto é conectado, este Mac pergunta a você antes de emparelhar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接入打开了 Sill 的 iPhone 或 iPad 时，这台 Mac 会先询问你，再进行配对。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "接上已打開 Sill 的 iPhone 或 iPad 時，這部 Mac 會先詢問你，再進行配對。"
+          }
+        }
+      }
+    },
     "When this Mac has no working screen, such as a MacBook with its lid closed and nothing attached, Sill gives it a display of its own when a device shows the Desktop, the size of that device, so you can see the login screen and type your password. The display stays after the device disconnects, until a screen works again, you turn this off, or you quit Sill." : {
       "localizations" : {
         "de" : {
@@ -52056,6 +53940,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "有裝置連線時，在這部 Mac 上的按鍵和滑鼠點按仍會傳給它的 App，只是看不見。要在這裡使用它，請按 Control-Command-Q，然後解鎖。"
+          }
+        }
+      }
+    },
+    "While this Mac is unlocked, an iPhone or iPad that’s plugged in pairs by itself once this Mac is tapped in Sill on it, and can see and control this Mac from then on." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Solange dieser Mac entsperrt ist, koppelt sich ein angeschlossenes iPhone oder iPad von selbst, sobald darauf in Sill auf diesen Mac getippt wird, und kann ihn von da an sehen und steuern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mientras este Mac está desbloqueado, un iPhone o iPad conectado se enlaza por sí solo en cuanto se toca este Mac en Sill en él, y a partir de entonces puede ver y controlar este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tant que ce Mac est déverrouillé, un iPhone ou iPad branché se jumelle de lui-même dès que ce Mac est touché dans Sill sur l’appareil, et peut ensuite voir et contrôler ce Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このMacのロックが解除されている間、つながっているiPhoneやiPadのSillでこのMacがタップされると自動でペアリングし、以後このMacを見て操作できるようになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 Mac이 잠금 해제되어 있는 동안, 연결된 iPhone 또는 iPad의 Sill에서 이 Mac을 탭하면 자동으로 페어링되고 이후 이 Mac을 보고 제어할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enquanto este Mac está desbloqueado, um iPhone ou iPad conectado emparelha sozinho assim que este Mac é tocado no Sill dele, e a partir daí pode ver e controlar este Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "当这台 Mac 已解锁时，已连接的 iPhone 或 iPad 在其 Sill 中轻点这台 Mac 后会自动配对，此后可以查看并控制这台 Mac。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這部 Mac 解鎖時，已接上的 iPhone 或 iPad 在其 Sill 中點一下這部 Mac 就會自動配對，之後可以看到並控制這部 Mac。"
           }
         }
       }
@@ -53008,6 +54944,266 @@
         }
       }
     },
+    "Your Mac didn’t open Control Center. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac hat das Kontrollzentrum nicht geöffnet. Versuch es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no ha abierto el centro de control. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac n’a pas ouvert le centre de contrôle. Réessayez dans un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macでコントロールセンターが開きませんでした。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 제어 센터가 열리지 않았습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não abriu a Central de Controle. Tente de novo em instantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打开控制中心。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打開「控制中心」。請稍後再試一次。"
+          }
+        }
+      }
+    },
+    "Your Mac didn’t open Game Overlay. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac hat das Spiel-Overlay nicht geöffnet. Versuch es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no ha abierto la superposición de juego. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac n’a pas ouvert l’incrustation dans les jeux. Réessayez dans un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macでゲームオーバーレイが開きませんでした。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 게임 오버레이가 열리지 않았습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não abriu a Sobreposição de Jogo. Tente de novo em instantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打开游戏叠层。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打開「遊戲覆疊」。請稍後再試一次。"
+          }
+        }
+      }
+    },
+    "Your Mac didn’t open Notification Center. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac hat die Mitteilungszentrale nicht geöffnet. Versuch es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no ha abierto el centro de notificaciones. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac n’a pas ouvert le centre de notifications. Réessayez dans un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macで通知センターが開きませんでした。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 알림 센터가 열리지 않았습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não abriu a Central de Notificações. Tente de novo em instantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打开通知中心。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打開「通知中心」。請稍後再試一次。"
+          }
+        }
+      }
+    },
+    "Your Mac didn’t open the Force Quit window. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac hat das Fenster „Sofort beenden“ nicht geöffnet. Versuch es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no ha abierto la ventana Forzar salida. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac n’a pas ouvert la fenêtre Forcer à quitter. Réessayez dans un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macで強制終了ウインドウが開きませんでした。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 강제 종료 윈도우가 열리지 않았습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não abriu a janela Forçar Encerrar. Tente de novo em instantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打开“强制退出”窗口。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打開「強制結束」視窗。請稍後再試一次。"
+          }
+        }
+      }
+    },
+    "Your Mac says Siri isn’t available right now. It might still be getting ready, so try again in a few minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac sagt, dass Siri gerade nicht verfügbar ist. Vielleicht wird Siri noch vorbereitet, also versuch es in ein paar Minuten noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac dice que Siri no está disponible ahora mismo. Puede que aún se esté preparando, así que inténtalo de nuevo en unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac indique que Siri n’est pas disponible pour le moment. Siri est peut-être encore en préparation : réessayez dans quelques minutes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macによると、Siriは現在利用できません。まだ準備中の可能性があるので、数分後にもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "지금은 Mac에서 Siri를 사용할 수 없다고 합니다. 아직 준비 중일 수 있으니 몇 분 후에 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac diz que a Siri não está disponível agora. Ela pode ainda estar se preparando, então tente de novo em alguns minutos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 提示 Siri 目前不可用。它可能仍在准备，请过几分钟再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 表示 Siri 目前無法使用。它可能仍在準備中，請過幾分鐘再試一次。"
+          }
+        }
+      }
+    },
     "Your account’s own desktop, not this Mac’s screen. Taps and keys reach it once your account is back on the screen." : {
       "localizations" : {
         "de" : {
@@ -53112,7 +55308,58 @@
         }
       }
     },
-    "Your devices can’t see your shortcuts or run them." : {},
+    "Your devices can’t see your shortcuts or run them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deine Geräte können deine Kurzbefehle weder sehen noch ausführen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tus dispositivos no pueden ver tus atajos ni ejecutarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vos appareils ne peuvent ni voir ni exécuter vos raccourcis."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "デバイスからショートカットを見たり実行したりすることはできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "기기에서 단축어를 보거나 실행할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Os seus dispositivos não podem ver nem executar os seus atalhos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的设备无法查看或运行你的快捷指令。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你的裝置無法查看或執行你的捷徑。"
+          }
+        }
+      }
+    },
     "Your devices learn these when they pair and keep them current whenever they connect." : {
       "localizations" : {
         "de" : {
@@ -53217,7 +55464,58 @@
         }
       }
     },
-    "Your iPhone or iPad can run the shortcuts you made on this Mac, as long as it’s paired and your Mac is unlocked." : {},
+    "Your iPhone or iPad can run the shortcuts you made on this Mac, as long as it’s paired and your Mac is unlocked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein iPhone oder iPad kann die Kurzbefehle ausführen, die du auf diesem Mac erstellt hast, solange es gekoppelt und dein Mac entsperrt ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu iPhone o iPad puede ejecutar los atajos que has creado en este Mac, siempre que esté enlazado y tu Mac esté desbloqueado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre iPhone ou iPad peut exécuter les raccourcis que vous avez créés sur ce Mac, tant qu’il est jumelé et que votre Mac est déverrouillé."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhoneまたはiPadから、このMacで作成したショートカットを実行できます。ペアリング済みで、Macのロックが解除されている必要があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPhone 또는 iPad가 페어링되어 있고 Mac이 잠금 해제되어 있으면 이 Mac에서 만든 단축어를 실행할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O seu iPhone ou iPad pode executar os atalhos que você criou neste Mac, desde que esteja emparelhado e o seu Mac esteja desbloqueado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只要你的 iPhone 或 iPad 已配对且你的 Mac 已解锁，它就可以运行你在这台 Mac 上创建的快捷指令。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "只要你的 iPhone 或 iPad 已配對且你的 Mac 已解鎖，它就可以執行你在這部 Mac 上製作的捷徑。"
+          }
+        }
+      }
+    },
     "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen %@ after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too." : {
       "localizations" : {
         "de" : {
@@ -61237,9 +63535,51 @@
     "×" : {},
     "“%@”" : {
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "„%@“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“%@”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "« %@ »"
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
+            "value" : "「%@」"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "‘%@’"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“%@”"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
             "value" : "「%@」"
           }
         }

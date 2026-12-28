@@ -1107,6 +1107,20 @@ check(TextFocusAsk.wants(Data(#"{"later":3}"#.utf8)) == true && TextFocusAsk.wan
 func ask(weighing bytes: Int) -> Data { Data("{}".utf8) + Data(repeating: 0x20, count: bytes - 2) }
 check(TextFocusAsk.wants(ask(weighing: TextFocusAsk.maxPayload)) == true && TextFocusAsk.wants(ask(weighing: TextFocusAsk.maxPayload + 1)) == nil,
       "an ask of its most is read, a larger one dropped whole")
+// The kind of place (`place`, `empty`, 2026-12-27): only to a connection whose ask says `places`.
+let placed = TextFocus(editable: true, tap: true, place: TextPlace.text, empty: true)
+check(json(placed) == #"{"editable":true,"empty":true,"place":"text","secure":false,"tap":true}"# && Wire.decode(TextFocus.self, from: Wire.encode(placed)) == placed, "the kind's keys: \(json(placed))")
+check(json(placed.withoutPlace) == #"{"editable":true,"secure":false,"tap":true}"# && json(placed.state.withoutPlace) == json(TextFocus(editable: true)), "and nothing of them to a connection that did not ask")
+check(TextFocus(editable: true, secure: true, place: "text", empty: true) == TextFocus(editable: true, secure: true) && TextFocus(editable: false, place: "code") == TextFocus(editable: false)
+      && TextFocus(editable: true, place: "code", empty: true).empty == nil && TextFocus(editable: true, empty: true).empty == nil, "a password field has no kind, nor has no field; only writing is said to be empty")
+check(placed.state == TextFocus(editable: true, place: "text", empty: true) && placed.state.tapped == placed, "the state of a tap keeps them")
+check([TextPlace.text, TextPlace.search, TextPlace.code, TextPlace.closed] == ["text", "search", "code", "closed"], "the four words, for good")
+check(Wire.decode(TextFocus.self, from: Data(#"{"editable":true,"place":"poem","later":1}"#.utf8))?.place == "poem", "a later word is read as it is")
+check(Wire.decode(FocusOf500.self, from: Wire.encode(placed)) == FocusOf500(editable: true, secure: false), "a device from before reads the state")
+check(json(TextFocusAsk(places: true)) == #"{"places":true}"# && json(TextFocusAsk(places: false)) == "{}" && TextFocusAsk.wants(Wire.encode(TextFocusAsk(places: true))) == true, "the ask for it, which a host from before reads as on")
+check(TextFocusAsk.wantsPlaces(Data(#"{"places":true}"#.utf8)) && !TextFocusAsk.wantsPlaces(Data("{}".utf8)) && !TextFocusAsk.wantsPlaces(Data(#"{"stop":true,"places":true}"#.utf8))
+      && !TextFocusAsk.wantsPlaces(Data("no".utf8)) && !TextFocusAsk.wantsPlaces(Data(#"{"places":true}"#.utf8) + Data(repeating: 0x20, count: TextFocusAsk.maxPayload)), "asked for by that alone, never with a stop")
+check(TextFocus.placesGeneration == 2 && TextFocus.hostSaysPlaces(2) && TextFocus.hostSaysPlaces(3) && !TextFocus.hostSaysPlaces(1) && !TextFocus.hostSaysPlaces(nil) && TextFocus.hostSays(TextFocus.placesGeneration), "a host that says it says 2, which a device from before reads as 1")
 // The window list's `textFocus`: a device sends kind 64, and offers its switch, only where a host says it.
 var says = WindowList(macName: "Mac mini", windows: [], active: .none)
 check(!json(says).contains("textFocus") && !TextFocus.hostSays(says.textFocus), "a list without it says nothing")
@@ -1180,6 +1194,11 @@ check(DeviceTakes.now(muted: false, recording: false, left: false) == .everythin
       "a muted device takes no sound, unless it records")
 check([false, true].allSatisfy { m in [false, true].allSatisfy { DeviceTakes.now(muted: m, recording: $0, left: true) == DeviceTakes(picture: false, sound: false) } },
       "once its person has left Sill it takes nothing")
+check([false, true].allSatisfy { r in DeviceTakes.now(muted: false, recording: r, left: true, inCall: true) == DeviceTakes(picture: false, sound: true)
+          && DeviceTakes.now(muted: true, recording: r, left: true, inCall: true) == DeviceTakes(picture: false, sound: false) },
+      "but in a call that goes on through its microphone the sound, not muted, and no picture")
+check(DeviceTakes.now(muted: false, recording: false, left: false, inCall: true) == .everything && DeviceTakes.now(muted: true, recording: false, left: false, inCall: true) == quietOne
+      && DeviceTakes.now(muted: true, recording: true, left: false, inCall: true) == .everything, "in front a call changes nothing")
 // A sound that wakes a device's output (AudioRest): the hello's `soundRests`.
 var rests = Hello(appVersion: "0.7.1")
 check(!json(rests).contains("soundRests") && AudioRest.generation == 1, "a hello without it says nothing")

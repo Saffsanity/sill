@@ -481,8 +481,12 @@ check(overlay.contains("""
         KeyboardTrap.shared.asked("the input views reloaded, to read where the keyboard is")
         #endif
         holder.reloadInputViews()
-"""), "each ask of UIKit's is written before it is made: first responder taken and given up, the input views reloaded for a swap and for a reading")
-check(overlay.components(separatedBy: "reloadInputViews()").count == 3 && overlay.components(separatedBy: "super.becomeFirstResponder()").count == 2
+""") && overlay.contains("""
+        KeyboardTrap.shared.asked("the input views reloaded, for the kind of place")
+        #endif
+        view.reloadInputViews()
+"""), "each ask of UIKit's is written before it is made: first responder taken and given up, the input views reloaded for a swap, for the kind of place and for a reading")
+check(overlay.components(separatedBy: "reloadInputViews()").count == 4 && overlay.components(separatedBy: "super.becomeFirstResponder()").count == 2
       && overlay.components(separatedBy: "super.resignFirstResponder()").count == 2, "and there is no other such ask in the input view's file")
 check(overlay.contains("KeyboardTrap.shared.count(dictated ? \"dictated\" : \"typed\")") && overlay.contains("KeyboardTrap.shared.count(\"typed\")")
       && overlay.components(separatedBy: "KeyboardTrap.shared.count(\"the text system told that the document changed\")").count == 3

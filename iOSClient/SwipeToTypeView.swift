@@ -3,7 +3,8 @@ import SwiftUI
 import UIKit
 
 // Swipe to Type on Laptop Keyboard, the glue (SwipeToType has the rules): the finger's way, matched as it lifts; the words, asked
-// of iOS's spelling checker once; the three choices over the keys and the line under the finger.
+// of iOS's spelling checker once; the three choices over the keys and the line under the finger. And Word Suggestions' glue
+// (TapSuggestions has the rules): the same words for the letters tapped, in the same place.
 
 /// One per Laptop Keyboard (LaptopTyping): SwipeSession at work, with the words. The three choices' row alone watches it.
 @MainActor
@@ -12,6 +13,12 @@ final class SwipeDesk: ObservableObject {
     @Published private(set) var shelf = SwipeShelf()
     private var session = SwipeSession()
     private var timer: Task<Void, Never>?
+    /// Word Suggestions: the letters tapped so far, and the three words for them as they show.
+    @Published private(set) var taps = TapShelf()
+    private var tapped = TapSession()
+    private var tapsTimer: Task<Void, Never>?
+    /// The keys a finger hits beside each letter, on the board it was last on.
+    private var beside: (board: LaptopKeyboard.Board, legends: LaptopKeyboard.Legends, keys: [UInt32])?
     /// For the Mac's log: how the keys fare while they are up, said through `tell` (LaptopTyping's link).
     private var diary = SwipeDiary()
     var tell: (String) -> Void = { _ in }
@@ -59,9 +66,11 @@ final class SwipeDesk: ObservableObject {
         say(diary.shown(list: SwipeWordBook.shared.words?.count, field: field, missed: missed()))
     }
 
-    /// A key goes down under a finger: what goes to the Mac before it (SwipeSession.landed).
+    /// A key goes down under a finger: what goes to the Mac before it (SwipeSession.landed, TapWord.landed). `suggests`:
+    /// TapSuggestions.allows. `capsLockSwitches`: LaptopKeys.Rules has it.
     func landed(_ touch: Int, on key: LaptopKeyboard.Key, at time: Double, place: CGPoint?, board: LaptopKeyboard.Board?,
-                keys: LaptopKeys, latched: KeyModifiers, legends: LaptopKeyboard.Legends, refusal: SwipeWhy?) -> SwipeTyping.Out {
+                keys: LaptopKeys, latched: KeyModifiers, legends: LaptopKeyboard.Legends, refusal: SwipeWhy?,
+                suggests: Bool, capsLockSwitches: Bool) -> SwipeTyping.Out {
         SwipeWordBook.shared.typed(at: time)
         let out = step {
             $0.landed(touch, on: key, at: time, place: place, board: board, keys: keys, latched: latched, legends: legends,
@@ -70,14 +79,62 @@ final class SwipeDesk: ObservableObject {
         #if DEBUG
         if key.code == .key(0x2A), out.back > 0 { SwipeRecorder.shared.undone() }
         #endif
+        if let board, suggests, beside?.board != board || beside?.legends != legends {
+            beside = (board, legends, SwipeToType.centers(board, legends).map { TapSuggestions.beside($0, pitch: SwipeToType.pitch(board)) } ?? [])
+        }
+        let kind = TapWord.kind(key, active: latched.union(keys.held), fn: keys.functionOn, capitals: keys.capitals, switches: capsLockSwitches,
+                                legends: legends)
+        return tap {
+            $0.landed(touch, kind, capitals: keys.capitals, allowed: suggests, swiped: out, maySwipe: session.way != nil, at: time, suggestions)
+        }
+    }
+
+    // MARK: Word Suggestions
+
+    private func suggestions(_ letters: String, _ capitals: Bool) -> [String] {
+        SwipeWordBook.shared.words?.suggestions(for: letters, capitals: capitals, beside: beside?.keys ?? []) ?? []
+    }
+
+    /// One wait at a time, for the pause that brings the controls back, and none while no words show: nothing else runs between taps.
+    private func tap<T>(_ change: (inout TapSession) -> T) -> T {
+        let out = change(&tapped), next = tapped.shelf
+        guard next != taps else { return out }
+        if next.until != taps.until {
+            tapsTimer?.cancel()
+            tapsTimer = next.until.map { until in
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(max(0, until - ProcessInfo.processInfo.systemUptime)))
+                    guard !Task.isCancelled else { return }
+                    self?.tap { $0.due(at: max(until, ProcessInfo.processInfo.systemUptime)) }
+                }
+            }
+        }
+        taps = next
         return out
     }
+
+    /// The finger left its key, lifted or slid off.
+    func up(_ touch: Int, at time: Double) { tap { $0.lifted(touch, at: time) } }
+    /// The finger that might have swiped has lifted, or can swipe no more.
+    private func noSwipe() { if session.way == nil { tap { $0.noSwipe(at: ProcessInfo.processInfo.systemUptime, suggestions) } } }
+    /// The Mac put nothing there: something else stands before its cursor (TapSession.refused).
+    func refused() -> Bool { tap { $0.refused() } }
+    /// The X.
+    func putTapsAway() { tap { $0.putAway() } }
+    /// The person put the Mac's cursor somewhere else: a click, a window, a menu, a key that is not this keyboard's.
+    func moved() { tap { $0.moved() } }
 
     func follows(_ touch: Int) -> Bool { session.follows(touch) }
     func moved(_ touch: Int, to place: CGPoint, at time: Double) { step { $0.moved(touch, to: place, at: time) } }
     func slid(_ touch: Int) { step { $0.slid(touch) } }
-    func left(_ touch: Int) { step { $0.left(touch) } }
-    func taken(_ touch: Int) { step { $0.taken(touch) } }
+    func left(_ touch: Int) {
+        step { $0.left(touch) }
+        noSwipe()
+    }
+    func taken(_ touch: Int) {
+        step { $0.taken(touch) }
+        noSwipe()
+    }
 
     /// The finger lifted off the keys: its word, if it swiped one and one may be swiped still (`refusal`).
     func lifted(_ touch: Int, at place: CGPoint, time: Double, refusal: SwipeWhy?) -> SwipeTyping.Out {
@@ -87,10 +144,13 @@ final class SwipeDesk: ObservableObject {
         // Before there are words too: what was tried is what is to be measured.
         if refusal == nil || refusal == .noWords, let way = record.swiping(touch) { SwipeRecorder.shared.swiped(way.points, way.times, centers: way.centers) }
         #endif
-        return step { $0.lifted(touch, at: place, time: time, words: SwipeWordBook.shared.words, refusal: refusal) }
+        let out = step { $0.lifted(touch, at: place, time: time, words: SwipeWordBook.shared.words, refusal: refusal) }
+        if out != SwipeTyping.Out() { tap { $0.swiped() } }
+        return out
     }
 
-    func choose(_ place: Int) -> SwipeTyping.Out {
+    func choose(_ place: Int, suggests: Bool) -> SwipeTyping.Out {
+        if !shelf.shows { return tap { $0.choose(place, allowed: suggests, at: ProcessInfo.processInfo.systemUptime) } }
         guard shelf.live else { return SwipeTyping.Out() }
         let out = step { $0.typing.choose(place) }
         #if DEBUG
@@ -100,11 +160,15 @@ final class SwipeDesk: ObservableObject {
     }
 
     /// The cursor may be anywhere on the Mac.
-    func settled() { over(.cursorMoved) }
+    func settled() {
+        over(.cursorMoved)
+        tap { $0.settled() }
+    }
     /// The keyboard goes.
     func gone() {
         over(.keysGone)
         show(SwipeShelf())
+        tap { $0 = TapSession() }
         if let line = diary.gone() { say(line) }
     }
     private func over(_ why: SwipeWhy) {
@@ -134,6 +198,16 @@ final class SwipeDesk: ObservableObject {
         posed = key.map { centers[Int($0)] }
         _ = step { $0.typing.swiped(words, typed: "", capitals: false) }
         timer?.cancel()         // for as long as the photo takes
+    }
+    /// DEBUG `-SillTapped '<word>[,<word>…]'` (ContentView's contract), for photos: Word Suggestions' words, faded as between two words
+    /// where the first is "-". Nothing is sent.
+    func poseTapped(_ spec: String) {
+        let words = spec.split(separator: ",").map(String.init), faded = words.first == "-", now = ProcessInfo.processInfo.systemUptime
+        tap { session in
+            _ = session.landed(0, .letter("h"), capitals: false, allowed: true, maySwipe: false, at: now) { _, _ in words.filter { $0 != "-" } }
+            if faded { _ = session.landed(0, .space, capitals: false, allowed: true, maySwipe: false, at: now) { _, _ in [] } }
+        }
+        tapsTimer?.cancel()
     }
     #endif
 }
@@ -334,13 +408,19 @@ struct SwipeWordsOver<Under: View>: View {
     @ViewBuilder let under: Under
 
     var body: some View {
-        let shown = desk.shelf.shows
+        let shown = desk.shelf.shows || desk.taps.shows
         ZStack(alignment: .topLeading) {
             hidden(shown)
                 .opacity(shown ? 0 : 1)
                 .allowsHitTesting(!shown)
             if shown {
-                SwipeChoicesRow(shelf: desk.shelf, place: place, choose: choose)
+                Group {
+                    if desk.shelf.shows {
+                        SwipeChoicesRow(shelf: desk.shelf, place: place, choose: choose)
+                    } else {
+                        TapWordsRow(shelf: desk.taps, place: place, choose: choose, putAway: { desk.putTapsAway() })
+                    }
+                }
                     .frame(width: place.touch.width, height: place.touch.height)
                     .offset(x: place.touch.minX, y: place.touch.minY)
                     .transition(.opacity.lettingGo)
@@ -380,26 +460,66 @@ private struct SwipeChoicesRow: View {
             }
             ForEach(Array(shelf.words.enumerated()), id: \.offset) { n, word in
                 let chosen = n == shelf.chosen
-                Button { choose(n) } label: {
-                    Text(word)
-                        .font(.system(size: 15, weight: .medium))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .foregroundStyle(chosen ? Palette.accent : Palette.text)
-                        .padding(.horizontal, 8)
-                        .offset(y: place.low)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: place.row.height)
-                        .background(chosen ? Palette.controlOpen : Palette.control,
-                                    in: RoundedRectangle(cornerRadius: LaptopKeyboard.radius, style: .continuous))
-                        .padding(.horizontal, LaptopKeyboard.gap / 2)
-                        .padding(.top, place.row.minY - place.touch.minY)
-                        .frame(maxHeight: .infinity, alignment: .top)
-                        .contentShape(Rectangle())
-                }
+                Button { choose(n) } label: { WordCap(place: place, lit: chosen) { Text(word).minimumScaleFactor(0.6).foregroundStyle(chosen ? Palette.accent : Palette.text) } }
                 .buttonStyle(.plain)
                 .accessibilityLabel(SwipeToType.Copy.choice(word, chosen: chosen))
             }
+        }
+        .padding(.horizontal, place.row.minX - place.touch.minX - LaptopKeyboard.gap / 2)
+        // A finger that misses them all ends here, never on the Mac.
+        .background { Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0)) }
+    }
+}
+
+/// A word's cap over the keys, heard over its whole share of `place`.
+private struct WordCap<Face: View>: View {
+    let place: SwipeToType.Place
+    var lit = false
+    /// Its width; nil: a share of the row.
+    var width: CGFloat?
+    @ViewBuilder let face: Face
+
+    var body: some View {
+        face
+            .font(.system(size: 15, weight: .medium))
+            .lineLimit(1)
+            .padding(.horizontal, width == nil ? 8 : 0)
+            .offset(y: place.low)
+            .frame(maxWidth: width ?? .infinity)
+            .frame(height: place.row.height)
+            .background(lit ? Palette.controlOpen : Palette.control, in: RoundedRectangle(cornerRadius: LaptopKeyboard.radius, style: .continuous))
+            .padding(.horizontal, LaptopKeyboard.gap / 2)
+            .padding(.top, place.row.minY - place.touch.minY)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Word Suggestions' three, faded and deaf between two words, and the X that brings back what is under them.
+private struct TapWordsRow: View {
+    let shelf: TapShelf
+    let place: SwipeToType.Place
+    let choose: (Int) -> Void
+    let putAway: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(shelf.words.enumerated()), id: \.offset) { n, word in
+                Button { choose(n) } label: {
+                    WordCap(place: place) { Text(word).minimumScaleFactor(0.6).foregroundStyle(shelf.live ? Palette.text : Palette.muted) }
+                }
+                .buttonStyle(.plain)
+                .allowsHitTesting(shelf.live)
+                .accessibilityHidden(!shelf.live)
+                .accessibilityLabel(TapSuggestions.Copy.suggestion(word))
+            }
+            Button(action: putAway) {
+                // An arrow that turns back, not an X: it brings the controls back, it does not close anything (Noah, 2026-12-28: "almost like an
+                // undo button … that signals that you'll go back").
+                WordCap(place: place, width: 44) { Image(systemName: "arrow.uturn.backward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted) }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(TapSuggestions.Copy.hide)
         }
         .padding(.horizontal, place.row.minX - place.touch.minX - LaptopKeyboard.gap / 2)
         // A finger that misses them all ends here, never on the Mac.

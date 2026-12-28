@@ -341,7 +341,8 @@ the device's own delays.
 - Sound while the app is in the background (no `UIBackgroundModes`). Since Picture in Picture (#291,
   docs/picture-in-picture-plan.md) the Info.plist has the audio mode, which iOS needs for Picture in
   Picture: the sound plays with the app away only while that window plays the picture
-  (`PictureInPicturePolicy.soundHeard`), and never otherwise.
+  (`PictureInPicturePolicy.soundHeard`), or since 2026-12-28 while this device's microphone goes on under Sill's Live
+  Activity (`LiveActivities.hearsMac`: a call), and never otherwise.
 
 ---
 
@@ -1074,7 +1075,7 @@ and dropped, jumps.
   start, read the latencies again and reset.
 - **No `UIBackgroundModes`:** in the background the app is not heard. (Since #291 the audio mode is
   there for Picture in Picture: heard in the background only while its window plays the picture;
-  docs/picture-in-picture-plan.md.)
+  docs/picture-in-picture-plan.md. Since 2026-12-28 also in a call that goes on through the microphone.)
 - **DEBUG `-SillSoundSink manual`:** the engine in manual rendering mode
   (`enableManualRenderingMode(.offline, format:maximumFrameCount:)`): it never opens an output
   device and the session is never activated, so nothing can reach a speaker, the simulator's (the
