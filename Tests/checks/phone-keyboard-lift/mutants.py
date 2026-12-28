@@ -74,7 +74,7 @@ MUTANTS = {
     "S2 another key": ('static let switchKey = "Sill.hideThumbnailsWhileTyping"', 'static let switchKey = "Sill.hideThumbnails"'),
     "S3 offered on an iPad": ("static func offered(phoneArrangement: Bool) -> Bool { phoneArrangement }",
                               "static func offered(phoneArrangement: Bool) -> Bool { true }"),
-    "S4 the title": ('static let title = "Hide Thumbnails While Typing"', 'static let title = "Hide Thumbnails"'),
+    "S4 the title": ('"Hide Thumbnails While Typing"', '"Hide Thumbnails"'),
     "S5 the line with no keyboard": ('return "keys: no keyboard"', 'return "keys: none"'),
 }
 caught = 0

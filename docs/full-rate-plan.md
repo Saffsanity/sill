@@ -145,6 +145,7 @@ The rule built (`CameraCorner.pace`): **the full rate whenever the screen runs a
 a finger, any move of Sill's, so also while the style is changed) **and a second after; else 30 a second.** 30 and not 15, which
 showed. The change of rate does not move a style: each animation counts from when its layers were made. `alwaysFull = true` in
 CameraCorner.swift makes it the full rate always; Noah's to choose. Still with Reduce Motion and in Low Power Mode, as before.
+What each style draws a second round a Dynamic Island, counted: docs/steps/2026-12-26-camera-island.md.
 
 ## Adding one
 
@@ -155,7 +156,8 @@ it is animated: each is a SwiftUI graph of its own, which the window's beat does
 
 ## Reading it on a device
 
-A Debug build with Stats for Nerds on shows the latest three moves at the screen's foot, in orange: "open settings 120 · app
+A Debug build with Debug Mode on (Settings, Picture and Display, under Stats for Nerds; off unless turned on, and in no other build;
+until 2026-12-25 Stats for Nerds showed it) shows the latest three moves at the screen's foot, in orange: "open settings 120 · app
 drawer 119 · scrolled 118 a second", the last one last, named by the code that began them. The console has each move's whole line
 (MoveCount). A line of a move ends with why it is short of the screen's rate, if it is: main's work for a refresh, whichever turn did
 it (a refresh at 120 is 8.3 ms); the refreshes with nothing new; the steps SwiftUI's own time went on by; what SwiftUI asks its clock
