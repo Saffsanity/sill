@@ -49,7 +49,7 @@ struct AppIconPicker: View {
             ForEach(Array((oneRow ? [] : AppIconChoice.Category.allCases).enumerated()), id: \.element) { i, category in
                 if i > 0 {
                     // The rows' own divider (HostSettingsPanel's RowDivider): a hairline from the words' inset.
-                    Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 14)
+                    Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 14).modifier(FoldMark(.line))
                 }
                 shelf(category, current: current)
             }

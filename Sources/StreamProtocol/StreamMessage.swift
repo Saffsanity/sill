@@ -157,13 +157,14 @@ public enum StreamMessageKind: UInt8 {
     //   52, 53    pull request #486 (the Mac's menu bar items)
     //   57        native touch (`touches`, a case below; 51: unlockTyping, above; 54: bringToDesktop, 55: gamepad and 56: dictatedBreak, below)
     //   58        Stats for Nerds (`macStats`, a case above since branch stats-nerds)
-    //   59        held (Trackpad Only, pull request #558, which must move off 51; until Noah has answered it)
+    //   59        Trackpad Only (`trackpadOnly`, pull request #558, whose branch has it as 51; Noah, 2026-12-28)
     //   60, 61    pull request #195's relay (`relayInvite`, `relayJoin`)
     //   62        Connection Test (`connectionTest`, a case above since branch connection-test)
     //   63        the apps' dates (`appDates`, a case below)
     //   65        what a device takes of the stream now (`deviceTakes`, a case below)
     //   66        the post-quantum identity's proof (`identityProof`, a case below since branch pqc-identity)
-    //   67–249    free
+    //   67        the keys the Mac does itself (`macKey`, a case below)
+    //   68–249    free
     //   250–254   never a kind: kept for the checks' mutants to renumber kinds onto (docs/audio-plan.md §3.1)
     // The device's microphone as a microphone on the Mac (Microphone.swift, docs/microphone-plan.md; #191's
     // feature, redone, on the number the 2026-11-18 overview holds for it). Older hosts map it to `.unknown`
@@ -229,6 +230,12 @@ public enum StreamMessageKind: UInt8 {
     case identityProof = 66  // both ways, once a connection: JSON IdentityProof — the sender's ML-DSA-65 key and its signature
                              // over this TLS connection's own secret and both P-256 fingerprints. Only to a peer that said
                              // `pqIdentity` 1 or more (its hello, its window list), on a session of a paired key
+    // The keys of a device's key row that the Mac does itself (MacKeys.swift; docs/steps/2026-12-27-key-row-mac-keys.md), 67:
+    // the lowest number free after pull request #666's 66. Older readers map it to `.unknown` and skip it.
+    case macKey = 67         // both ways: device → host JSON MacKeyAsk — one named key pressed, or looked at (`look`), only
+                             // one that the Mac's window list names (`macKeys`); host → that device JSON MacKeyAnswer, one for
+                             // each ask, and a toggle it asked about that changed since. Only from a paired device; refused
+                             // while the Mac is locked. A press is a person at the device, a look is not (DisplayWake)
     case unknown = 255       // never sent: what parseHeader yields for a kind this build does not know
 }
 

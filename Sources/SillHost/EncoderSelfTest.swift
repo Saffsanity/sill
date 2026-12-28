@@ -14,7 +14,7 @@ package enum EncoderSelfTest {
             var out = 0, hung = false
             do {
                 let enc = try HEVCEncoder(width: 1512, height: 949, fps: 60, bitrate: 8_000_000, prioritizeSpeed: false, software: software)
-                enc.onEncoded = { _, _, _ in out += 1 }
+                enc.onEncoded = { _, _, _, _ in out += 1 }
                 enc.onHung = { hung = true; done.signal() }
                 var pool: CVPixelBufferPool?
                 let attrs: [CFString: Any] = [kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,

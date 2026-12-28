@@ -86,6 +86,12 @@ struct NativeTouchPolicy {
         var key: String { "\(displayID) \(uuid)" }
     }
 
+    /// The log's line as a device chooses Native Touch, comes back to the front with it, or stops asking for it: from there on
+    /// its fingers are touches, or Direct Touch's clicks (`in.pointer`).
+    static func asks(_ on: Bool, device: String) -> String {
+        "Native Touch: \(device) " + (on ? "asks for it." : "no longer asks for it: another Touch Mode, or its Sill is not in front.")
+    }
+
     /// Whether macOS lays a touchscreen over all a virtual display was made with, not over the part its current mode uses
     /// (another project's finding, not tried by us). The test app's five taps on the Virtual Desktop say which: "touches land
     /// where they are aimed" keeps this false; "OFF" by the ratio of the two sizes makes it true.
@@ -212,6 +218,16 @@ struct NativeTouchState {
 
     var why: NativeTouchPolicy.No? { NativeTouchPolicy.why(mac, shown: shown, target: target, refused: refused) }
     var isReady: Bool { if case .ready = screen { return true }; return false }
+    /// The log's line as the touchscreen has just been removed: why no finger is a touch from here on. Nil where another is being
+    /// made, whose own line follows, and where `why` has just been said.
+    var removedLine: String? {
+        guard screen == .none else { return nil }
+        switch why {
+        case nil: return "Native Touch: the touchscreen is gone: " + (asking.isEmpty ? "no device asks for it now." : "Sill quits.")
+        case .nothingShown?: return "Native Touch: the touchscreen is gone: " + NativeTouchPolicy.No.nothingShown.words
+        case .some: return nil
+        }
+    }
 
     /// What went nowhere since the hub last asked (`takeLost`), for the log.
     private var lost: [(why: LostInput, session: Session?)] = []
@@ -325,7 +341,7 @@ struct NativeTouchState {
             return []
         }
         heardAt = now
-        var next: [Report] = [], cancels = false, off = false
+        var next: [Report] = [], cancels = false, off = false, unknown = false
         var here: Set<Int> = []
         for f in fingers.sorted(by: { $0.id < $1.id }) {
             here.insert(f.id)
@@ -342,11 +358,14 @@ struct NativeTouchState {
                     outside.insert(f.id)
                     off = true
                 }
+            } else if !outside.contains(f.id) {
+                unknown = true          // it left, and never landed here: a whole tap may be gone with it
             }
             if f.end != nil { outside.remove(f.id) }
         }
         outside.formIntersection(here)
         if off { lose(.touchOutside, session) }
+        if unknown { lose(.touchNeverLanded, session) }
         // One the device no longer names, though it never said how it left: taken back.
         for (id, was) in down where !here.contains(id) {
             next.append(Report(id: id, x: was.x, y: was.y, state: .cancelled))
@@ -363,7 +382,7 @@ struct NativeTouchState {
         for r in next where r.state == .down { down[r.id] = r }
         owner = left ? nil : session
         guard !next.isEmpty, next != was.values.sorted(by: { $0.id < $1.id }) else {
-            if !off { lose(.touchSame, session) }
+            if !off, !unknown { lose(.touchSame, session) }
             return taken
         }
         return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : []) + taken

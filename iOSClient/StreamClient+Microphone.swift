@@ -499,13 +499,16 @@ extension StreamClient {
     /// The row as the rules word it, for the Settings panel: MicrophonePolicy's, a call it is being tried again after
     /// still said until the engine runs, and that this device stays awake while the Mac hears it
     /// (DeviceMicrophone.footnote). Main thread.
-    var microphoneRow: MicrophonePolicy.Row {
+    var microphoneRow: MicrophonePolicy.Row { microphoneRow(mac: macName) }
+
+    /// The same with the Mac called so: Settings' search asks with its name marked (SettingsSearch.naming).
+    func microphoneRow(mac macName: String) -> MicrophonePolicy.Row {
         let row = MicrophonePolicy.row(microphoneTold(starting: micRecording && !micRuns), hostVersion: hostVersion,
-                                       mac: macName.isEmpty ? "the Mac" : macName,
+                                       mac: macName.isEmpty ? String(localized: "the Mac") : macName,
                                        device: StreamClient.deviceWord, otherWindow: micOtherWindow)
         guard case .shown(let enabled, let words) = row else { return row }
         if enabled, sharesMicrophone, micHold.told(starting: micRecording && !micRuns) == .restless {
-            return .shown(enabled: true, footnote: DeviceMicrophone.restless(mac: macName.isEmpty ? "The Mac" : macName))
+            return .shown(enabled: true, footnote: DeviceMicrophone.restless(mac: macName.isEmpty ? String(localized: "The Mac") : macName))
         }
         return .shown(enabled: enabled, footnote: DeviceMicrophone.footnote(words, heard: microphoneHeard,
                                                                             device: StreamClient.deviceWord))
