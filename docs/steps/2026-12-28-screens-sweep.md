@@ -24,3 +24,18 @@ whatever the screen needed, and looked at each picture by eye, with nothing to s
   safe area there, and its own keyboard's height.
 - It never runs while a device streams from this Mac or it is on battery, and goes on where it stopped.
 
+**What the first real sweeps taught** (2026-12-28, this Mac at a load of 150 to 400 with other agents' work).
+- A photo costs 6 to 13 seconds there, a simulator's boot 2 to 26. `quick` is 70 photos on three simulators: 10 to 15 minutes and 30 MB.
+  `full` is 553: over an hour, about 250 MB; not run whole, but nearly every screen of it on one pose (80 photos, 36 MB).
+- The app's layout at rest is not the picture at rest: a photo is taken again until two in a row are the same.
+- The rules need to know which list a control is in: 330 findings, nearly all false, became 51 and then 25 once each element said its
+  scroll view, that one's own, and what shows of it there, and once what lies beside a modal screen was left out as VoiceOver leaves it.
+- iOS's scroll edge effect goes by the window and not by the harness's turned drawing, and blurred most of a list on a screen on its
+  side (known since 2026-11-18). The harness now leaves it out where it turns a screen.
+- A simulator draws the Dynamic Island in one photo and not in the next: it is left out of the comparison.
+- The same commit twice: 0 of 70 changed. A commit with ten points more under "More Settings": the ten Settings photos that show
+  the heading and the two that show it beside a page, and no other of the 70.
+
+**Not a fault of the sweep, found by it** (for whoever works there next): Done and the way back in Settings are 42.3 points high; Stats for
+Nerds' Copy is 27 and the pairing overlay's Cancel and Enter Code Instead are measured at 18 (their touch area may be larger); the key
+row's Keyboard on the Duo half folded is 41 wide. In Settings in one column, the first list stays among VoiceOver's elements under the page that is open.

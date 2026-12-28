@@ -44,7 +44,7 @@ MAC_LOG = os.path.expanduser(os.environ.get("SILL_SWEEP_LOG", "~/Library/Logs/Si
 PER_POINT = 1.5             # the pictures kept, in pixels a point: 13-point text still reads
 TOLERANCE = 24
 STREAMS = 75                # the exit status of a part that stopped because the Mac is in use
-SECONDS = {"photo": 4.0, "boot": 40}        # what one costs, for --list's estimate (measured: docs/steps/2026-12-28-screens-sweep.md)
+SECONDS = {"photo": 8.0, "boot": 15}        # what one costs, for --list's estimate (measured: docs/steps/2026-12-28-screens-sweep.md)
 
 
 def in_use(log=None, battery=None):
@@ -373,13 +373,14 @@ def sweep(argv):
         photos, left = plan.plan(devices, matrix, name, there, speaks, exist, (opts["--only"] or "").split(",") if opts["--only"] else ())
     except plan.Wrong as e:
         p.die(str(e), 2)
+    few = lambda names: ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")
     if not photos:
-        p.die("no photo is so named" + "".join(f"; {why}: {', '.join(names)}" for why, names in left.items()))
+        p.die("no photo is so named" + "".join(f"; {why}: {few(names)}" for why, names in left.items()))
     keys = list(dict.fromkeys(x["on"] for x in photos))
     minutes = (len(photos) * SECONDS["photo"] + len(keys) * SECONDS["boot"]) / 60
     p.say(f"sweep {name} of {sha[:12]}: {len(photos)} photos on {len(keys)} simulators, about {minutes:.0f} minutes and a build")
     for why, names in left.items():
-        p.say(f"left out, {why}: {', '.join(names)}")
+        p.say(f"left out, {why}: {few(names)}")
     if "--list" in flags:
         print("\n".join(x["name"] for x in photos))
         return 0
