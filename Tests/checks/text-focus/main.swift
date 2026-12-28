@@ -106,6 +106,8 @@ check(TextFocusPolicy.state(TextFocusLook(secureInput: true), assumed: false) ==
 check(TextFocusPolicy.state(TextFocusLook(terminal: true), assumed: false) == text, "a terminal that says nothing takes typing")
 check(TextFocusPolicy.state(TextFocusLook(focus: element("AXTextArea", settable: false), terminal: true), assumed: false) == text,
       "Terminal's text, which says its value cannot be set")
+check(TextFocusPolicy.state(TextFocusLook(focus: element("AXTextArea", settable: false), terminal: true, secureInput: true), assumed: false) == secure,
+      "a password there, while the terminal keeps what is typed from every other app")
 check(TextFocusPolicy.state(TextFocusLook(focus: element("AXButton", settable: false), terminal: true), assumed: false) == none, "not a button of a terminal's")
 check(TextFocusPolicy.state(TextFocusLook(focus: element("AXTextField"), terminal: true), assumed: false) == text, "its search field as anyone's")
 check(TextFocusPolicy.terminals.contains("com.apple.Terminal") && TextFocusPolicy.terminals.contains("com.googlecode.iterm2")

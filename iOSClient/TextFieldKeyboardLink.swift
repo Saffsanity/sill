@@ -30,13 +30,19 @@ final class TextFieldKeyboardLink: ObservableObject {
     private(set) var rule = TextFieldKeyboard()
     /// Full Screen has the controls hidden, and the keyboard with them (StreamScreen).
     var fullScreen = false
+    /// Laptop Keyboard is the keyboard here (LaptopKeyboardPlace).
+    var ownKeyboard = false
+    /// The cursor may be anywhere on the Mac now: a click, Spotlight, or it left the text fields (Swipe to Type's last word is over).
+    var caretMoved: () -> Void = {}
+    /// Something done on this device may have moved it, told before it goes to the Mac (StreamClient.onCaretMayMove; Word Suggestions).
+    var personMoves: () -> Void = {}
     private var due: DispatchWorkItem?
 
     init(_ proxy: InputOverlayProxy) { self.proxy = proxy }
 
     private var situation: TextFieldKeyboard.Situation {
         .init(switchOn: StreamClient.textFieldKeyboardOn, hardwareKeyboard: proxy.policy.attached,
-              open: !proxy.policy.takers.isEmpty, fullScreen: fullScreen)
+              open: !proxy.policy.takers.isEmpty, fullScreen: fullScreen, ownKeyboard: ownKeyboard)
     }
 
     private static var now: Double { ProcessInfo.processInfo.systemUptime }
@@ -46,6 +52,7 @@ final class TextFieldKeyboardLink: ObservableObject {
         case .mac(let says, let focus): proxy.suggestions.mac(says: says, focus: focus)
         case .suggestionsSwitched: proxy.suggestions.follow()
         case .focus(let said):
+            if !said.editable || said.secure { caretMoved() }
             // The keyboard's traits first, so one that comes up now comes up right.
             proxy.suggestions.took(said)
             // With this switch off the Mac may look all the same, for the suggestions: a tap brings nothing up and moves nothing.
@@ -53,9 +60,13 @@ final class TextFieldKeyboardLink: ObservableObject {
             if focus.tap == true { tapped = clicked } else if !focus.editable, !rule.up { tapped = nil }
             act(rule.heard(inField: focus.editable, tap: focus.tap == true, at: Self.now, situation))
         case .click(let place):
+            personMoves()       // a Pencil's and Native Touch's come this way alone
+            caretMoved()
             clicked = place.flatMap(down)
             rule.click()
-        case .spotlight: act(rule.spotlight(situation))
+        case .spotlight:
+            caretMoved()
+            act(rule.spotlight(situation))
         }
         wait()
     }
@@ -149,6 +160,9 @@ struct TextFieldInView: ViewModifier {
     @ObservedObject private var keyboard = KeyboardFrameMonitor.shared
     /// The pane on the screen: the moved picture's place without the move.
     @State private var pane = CGRect.zero
+    /// How far this pane is moved, for the views in it that take touches: they moved up with it, and take none in the rows
+    /// that left the pane (TextFieldLift.takesTouch).
+    @State private var moved = TextFieldLift.Moved()
 
     init(_ link: TextFieldKeyboardLink) { self.link = link }
 
@@ -158,9 +172,13 @@ struct TextFieldInView: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .environment(\.movedPane, moved)
+            .transformEnvironment(\.trackpadFollow) { $0.pane = moved }
             .offset(y: -lift)
             .animation(.easeOut(duration: 0.25), value: link.tapped)
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { pane = $0 }
+            // Where the moved views lie in the model, not where the motion has them: UIKit hit-tests by the first.
+            .onChange(of: lift, initial: true) { _, now in moved.up(by: now) }
     }
 }
 
@@ -178,16 +196,18 @@ extension StreamClient {
         updateTextFocusAsk()
     }
 
-    /// Tells the Mac to stop looking at its text fields while the switch is off, and to go on once it is on again
-    /// (TextFieldKeyboard.ask): at each window list, at the switch, after a move. It looks for Autocorrect and Suggestions
-    /// too, which also asks for the kind of place, of a Mac that can say it. Main thread.
+    /// Tells the Mac to stop looking at its text fields while the switch is off and neither Swipe to Type nor Word Suggestions
+    /// needs word of them, and to go on once one does (TextFieldKeyboard.ask): at each window list, at the switch, after a
+    /// move. It looks for Autocorrect and Suggestions too, which also asks for the kind of place, of a Mac that can say it.
+    /// Main thread.
     func updateTextFocusAsk() {
         let places = SystemSuggestions.asksPlaces(on: Self.systemSuggestionsOn, listTextFocus: hostTextFocus)
-        let step = TextFieldKeyboard.ask(hostSays: TextFocus.hostSays(hostTextFocus), switchOn: Self.textFieldKeyboardOn || places,
+        let step = TextFieldKeyboard.ask(hostSays: TextFocus.hostSays(hostTextFocus), switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus || places,
                                          stopped: textFocusStopped)
         textFocusStopped = step.stopped
         guard step.send != nil || places != textFocusPlaces else { return }
         textFocusPlaces = places
+        textField = TextFocus(editable: false)      // until the Mac says it again
         let ask: TextFieldKeyboard.Ask = step.stopped ? .stop : .on
         send(.textFocus, payload: Wire.encode(TextFocusAsk(stop: ask == .stop, places: places)))
         #if DEBUG
@@ -202,6 +222,7 @@ extension StreamClient {
         DispatchQueue.main.async { [weak self] in
             // Nothing a replaced connection said describes this one's Mac.
             guard let self, self.connection === from else { return }
+            self.textField = focus.state
             self.macTextFocus = focus.state
             self.onTextField?(.focus(focus))
         }

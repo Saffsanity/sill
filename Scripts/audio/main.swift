@@ -194,3 +194,6 @@ DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
 print("Harness: keyframe \(keyBytes) B, delta \(deltaBytes) B, \(fps) fps, gop \(gop) s, Send Audio \(sendAudio ? "on" : "off")")
 _ = (home, remote)
 dispatchMain()
+
+/// The host has no encoder here (HEVCEncoder.swift needs VideoToolbox): the note StreamServer takes with a frame, alone.
+enum HEVCEncoder { struct Note { let pts: Double; let leavable: Bool } }

@@ -29,7 +29,7 @@ git rev-parse --verify --quiet "$base^{commit}" > /dev/null || { echo "build.sh:
 # device's pen is PenTablet's; since #536 and #567 a listener tried again is ListenerRetry's and
 # ServiceRefresh's; and since fix-door the icons and thumbnails of a device away wait in CatalogHold.
 host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy DeviceGate DeviceNote DirectRest Door DoorPolicy HomePacing HostConfig
-            HostIdentity HostLog InterfaceSnapshot KeyStrokes LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet
+            HostIdentity HostLog InterfaceSnapshot KeyStrokes LineBudget LinkJudge ListenerRetry LockPolicy OriginPolicy PairingWindow PenTablet TextFocusWhy
             PointerControl PointerWatch PrivacyPolicy RefusalSummary ServiceRefresh StallRun Stats TestHooks VirtualDesktopSize)
 # The Mac's sound (docs/audio-plan.md H6): where a side has these, they are compiled in with SILL_AUDIO
 # defined, and main.swift's --audio runs the test tone through the real pipeline and send path. A side
@@ -38,9 +38,20 @@ host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy D
 audio_files=(AudioPipeline AudioPacketizer AudioEncoder SyntheticAudio TestTone)
 audio_files_lib=(AudioPipeline AudioSourceRule SyntheticAudio TestTone)
 # Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's; a side before it lacks the file.
-host_files+=(TextFocusPolicy)
+host_files+=(TextFocusPolicy TextPlacePolicy)
+# Whether any device hears the sound (StreamServer, 2026-12-26) is AudioIdle's; a side before it lacks the file.
+host_files+=(AudioIdle)
+# What a device's hello says of native touch (kind 57, #682: StreamServer) is NativeTouchPolicy's, with the two files it needs; a side before it lacks the file.
+host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
+# What macOS's network filter says as devices can't connect (#704: Door) is FilterLog's, by FilterSigns.
+host_files+=(FilterLog FilterSigns)
+# Why a device's input goes nowhere (#730) is LostInput's, which NativeTouchPolicy names.
+host_files+=(LostInput)
+host_files+=(DevicePace)
 # When silence rests (AudioPipeline and StreamServer, 2026-12-23) is AudioQuiet's; a side before it lacks the file.
 host_files+=(AudioQuiet)
+# How long a sound start is waited for (AudioPipeline's AudioStart, #706) is AnswerWithin's.
+host_files+=(AnswerWithin)
 
 # put DEST: stdin to DEST, only if it differs.
 put() {

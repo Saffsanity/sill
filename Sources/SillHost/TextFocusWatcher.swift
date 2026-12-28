@@ -11,18 +11,22 @@ import StreamProtocol
 /// another app comes to the front, every half second (dispatch timers also work under the CLI's dispatchMain, where the AX
 /// run-loop source may not be serviced), and a few times after a click (TextFocusPolicy.looks). Callbacks hop with Task,
 /// never assumeIsolated, because the CLI can drain the main queue on a worker thread. Only metadata is read, never the
-/// field's value; the log says "editable", "none", "a tap" and at most a role, no app's name. The one exception is a
-/// device's checked correction (`check`), for which what stands before the cursor is compared with what the device typed.
+/// field's value; the log says "editable", "none" or "a tap" and why (TextFocusWhy): at most a role, no app's name. The one
+/// exception is a device's checked correction (`check`), for which what stands before the cursor is compared with what the
+/// device typed.
 @MainActor
 final class TextFocusWatcher {
     typealias Tracker = TextFocusTracker<ObjectIdentifier>
-    /// The state for every device that takes it, or a tap for the one that made it.
-    var onSend: ((Tracker.Send) -> Void)?
+    /// The state for every device that takes it, or a tap for the one that made it; and why, for the log.
+    var onSend: ((Tracker.Send, TextFocusWhy?) -> Void)?
     var frontmostPID: () -> pid_t? = { NSWorkspace.shared.frontmostApplication?.processIdentifier }
     /// The coordinator's live lock gate, checked before every look and again when it comes back.
     var mayRead: () -> Bool = { false }
     /// What the devices were last told: a device that joins is told it too.
     var current: TextFocus { tracker.current }
+    var why: TextFocusWhy? { tracker.why }
+    /// Why it is about to stop looking, set before `running` goes false; for the log alone.
+    var stopped = TextFocusWhy.Stopped.nothingStreams
 
     var running = false {
         didSet {
@@ -125,7 +129,7 @@ final class TextFocusWatcher {
         reader.queue.async { [reader] in reader.observe(nil) }
         clicks = TextFocusClicks()
         forget()
-        onSend?(.state(TextFocus(editable: false))) // the network gate withholds this too while locked
+        onSend?(.state(TextFocus(editable: false)), TextFocusWhy(stopped: stopped)) // the network gate withholds this too while locked
     }
 
     private func forget() {
@@ -148,10 +152,13 @@ final class TextFocusWatcher {
         }
         // A lock between the coordinator's calls: read nothing, and keep the timer, since an unlock
         // that settles back before lockChanged runs may never call textFocusFollow again.
-        guard mayRead(), let app = appToAsk() else { took(TextFocusLook(), app: nil, of: click, at: now); return }
-        let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, terminal: isTerminal(app),
-                                      secureInput: IsSecureEventInputEnabled(),
-                                      textCursor: click != nil && CursorShapeWatcher.showsTextCursor(), click: click,
+        let app: pid_t
+        switch mayRead() ? appToAsk() : .no(.locked) {
+        case .app(let pid): app = pid
+        case .no(let why): took(TextFocusLook(notAsked: why), app: nil, of: click, at: now); return
+        }
+        let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, ownKey: NSApp?.keyWindow != nil,
+                                      terminal: isTerminal(app), secureInput: IsSecureEventInputEnabled(), click: click,
                                       places: places, bundle: places ? terminal?.bundle : nil)
         looking = true
         let epoch = epoch
@@ -162,7 +169,7 @@ final class TextFocusWatcher {
                 guard let self, self.epoch == epoch else { return }
                 self.looking = false
                 // The app may have lost the foreground, or the Mac been locked, while an answer was waited for.
-                if self.mayRead(), self.appToAsk() == app {
+                if self.mayRead(), self.appToAsk() == .app(app) {
                     self.took(look, app: app, of: click, at: now)
                 } else {
                     self.again = true
@@ -173,7 +180,7 @@ final class TextFocusWatcher {
     }
 
     private func took(_ look: TextFocusLook, app: pid_t?, of click: CGPoint?, at now: Double) {
-        for s in tracker.took(look, app: app, of: click, at: now) { onSend?(s) }
+        for s in tracker.took(look, app: app, of: click, at: now) { onSend?(s, tracker.why) }
         if let role = tracker.missed { HostLog.shared.append("Text focus: a tap on text that says it takes none (\(role))") }
         schedule()
     }
@@ -190,21 +197,27 @@ final class TextFocusWatcher {
     }
 
     /// The app whose focus is the source's: the one in front for the Desktop, a window's owner while it is in front.
-    /// Nil for none, and without the Accessibility permission.
-    private func appToAsk() -> pid_t? {
+    /// None without the Accessibility permission.
+    private func appToAsk() -> ToAsk {
         guard AXIsProcessTrusted() else {
             if !loggedUntrusted {
                 HostLog.shared.append("Text focus: Accessibility is not allowed")
                 loggedUntrusted = true
             }
-            return nil
+            return .no(.noPermission)
         }
         let front = frontmostPID()
         switch source {
-        case .none: return nil
-        case .desktop: return front
-        case .window: return windowPID == front ? windowPID : nil
+        case .none: return .no(.nothingStreams)
+        case .desktop: return front.map { .app($0) } ?? .no(.noAppInFront)
+        case .window:
+            guard let windowPID else { return .no(.unknownApp) }
+            return windowPID == front ? .app(windowPID) : .no(front == nil ? .noAppInFront : .anotherInFront)
         }
+    }
+
+    private enum ToAsk: Equatable {
+        case app(pid_t), no(TextFocusWhy.NotAsked)
     }
 
     private func isTerminal(_ pid: pid_t) -> Bool {
@@ -247,7 +260,7 @@ final class TextFocusWatcher {
 
     private func before(_ count: Int) async -> CaretCheck.Read {
         if let test { return test.before(count, at: Self.now - testBegan) }
-        guard running, mayRead(), let app = appToAsk() else { return .unreadable }
+        guard running, mayRead(), case .app(let app) = appToAsk() else { return .unreadable }
         return await withCheckedContinuation { [reader] waiting in
             reader.queue.async { waiting.resume(returning: reader.before(count, app: app)) }
         }

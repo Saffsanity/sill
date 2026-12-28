@@ -24,8 +24,8 @@ MUTANTS = [
     ("hidden told .readOnly: never left out", HIDDEN, "        case .hidden: .readOnly\n"),
     ("shown told .none: never shown", SHOWN, "        case .shown: .none\n"),
     # The menu's request note (#502, #515).
-    ("the request's note inverted", "switchOn ? nil : \"Hidden", "!switchOn ? nil : \"Hidden"),
-    ("the request's note never shown", "switchOn ? nil : \"Hidden from screen sharing.\"", "nil as String?"),
+    ("the request's note inverted", 'switchOn ? nil : String(localized: "Hidden', '!switchOn ? nil : String(localized: "Hidden'),
+    ("the request's note never shown", "switchOn ? nil : String(localized: \"Hidden from screen sharing.\")", "nil as String?"),
     # The notice in its place (#502, #515).
     ("the notice over a window that shows", "{ windowUp && sharing == .hidden }", "{ windowUp }"),
     ("the notice with no window up", "{ windowUp && sharing == .hidden }", "{ sharing == .hidden }"),

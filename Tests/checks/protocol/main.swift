@@ -383,8 +383,12 @@ check("kind 62 is the Connection Test's; 61 unknown (skipped); its JSON and a pi
       && StreamMessage.maxHostPayload(for: .connectionTest) >= ConnectionTest.Limits.piece
       && StreamMessage.maxClientPayload(for: .connectionTest, clipboardImages: false) >= ConnectionTest.Limits.piece
       && ConnectionTestWire.maxJSON < ConnectionTest.Limits.piece)
-check("kind 63 is the apps' dates (appDates), 65 what a device takes (deviceTakes); 66 unknown (skipped)",
-      header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes && header(66)?.kind == .unknown)
+check("kind 63 is the apps' dates (appDates), 65 what a device takes (deviceTakes), 66 the identity's proof (identityProof)",
+      header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes && header(66)?.kind == .identityProof)
+check("kind 67 is the keys the Mac does itself (macKey); 68 unknown (skipped); an ask and the longest answer within both caps",
+      header(67)?.kind == .macKey && header(68)?.kind == .unknown
+      && StreamMessage.maxClientPayload(for: .macKey, clipboardImages: false) >= MacKeyAsk.maxPayload
+      && StreamMessage.maxHostPayload(for: .macKey) >= MacKeyAnswer.maxPayload)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)
@@ -696,6 +700,15 @@ specialList.specialKeys = SpecialKey.generation
 check("specialKeys: a window list carries the generation, by this name",
       Wire.decode(WindowList.self, from: Wire.encode(specialList))?.specialKeys == 1
       && String(decoding: Wire.encode(specialList), as: UTF8.self).contains(#""specialKeys":1"#))
+
+// MARK: - What the Mac's layout types with each key (issue #403): WindowList.keyLegends, KeyLegends
+check("keyLegends: a list without them says nil (a US layout, or a host before them), and has no key for them",
+      specialList.keyLegends == nil && !String(decoding: Wire.encode(specialList), as: UTF8.self).contains("keyLegends"))
+specialList.keyLegends = KeyLegends(bare: ["q", "é"], shifted: ["Q", "2"])
+check("keyLegends: a list carries them, by these names",
+      Wire.decode(WindowList.self, from: Wire.encode(specialList))?.keyLegends == KeyLegends(bare: ["q", "é"], shifted: ["Q", "2"])
+      && Wire.decode(KeyLegends.self, from: Data(#"{"bare":["a"],"shifted":["A"],"later":1}"#.utf8)) == KeyLegends(bare: ["a"], shifted: ["A"])
+      && String(decoding: Wire.encode(specialList), as: UTF8.self).contains(#""keyLegends":{"#))
 
 // MARK: - Aa's detents (issue #179): Off is a detent of its own, and leaving it for a scale or back is a fit
 check("text scale: with Off offered the ruler is Off, 0.5, 0.75, 1, 1.25, 1.5", TextScale.detents(offered: true) == [0.25, 0.5, 0.75, 1.0, 1.25, 1.5])
