@@ -188,6 +188,11 @@ M = [
      "            case .display: return false\n            case .nothing, .placeholder: return false"),
     ("reconciles: the placeholder after an unlock left", F, "        return streams == .placeholder || lockedListSent", "        return lockedListSent"),
     ("reconciles: a locked list sent left", F, "        return streams == .placeholder || lockedListSent", "        return streams == .placeholder"),
+    # The picture before the sound (#706).
+    ("pictureFirst: never", F, "        !now.locked && was?.locked == true", "        false"),
+    ("pictureFirst: at any look while unlocked", F, "        !now.locked && was?.locked == true", "        !now.locked"),
+    ("pictureFirst: a start on an unlocked Mac waits", F, "        !now.locked && was?.locked == true", "        !now.locked && was?.locked != false"),
+    ("pictureFirst: from one lock to another", F, "        !now.locked && was?.locked == true", "        was?.locked == true"),
     # The Restore.
     ("lockBegan: nothing remembered", F, "            if case .window(let id) = active { comesBack = id }\n", ""),
     ("lockBegan: the Desktop forgets the window", F, "            if case .window(let id) = active { comesBack = id }",
