@@ -12,4 +12,6 @@ iOSClient/SwipeToType.swift
 iOSClient/TapSuggestions.swift
 Sources/SillHost/TextFocusPolicy.swift
 Sources/SillHost/TextPlacePolicy.swift
+Sources/SillHost/TextFocusWhy.swift
+Sources/SillHost/LineBudget.swift
 flags: -package-name sill

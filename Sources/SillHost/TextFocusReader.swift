@@ -4,10 +4,10 @@ import Carbon.HIToolbox
 
 /// Accessibility's reads for the text focus (TextFocusWatcher), each on `queue`: never on the main actor, where every
 /// device's input and the window list would wait behind an app that hangs. Roles, one flag, a frame and what lies under a
-/// click are read; never a value, a title or a selection, and nothing read is logged (TextFocusLook). While a device asks for
-/// the kind of place (`Ask.places`) also whether the field says where its cursor is and whether it is empty, two numbers;
-/// and for a device's checked correction or a word picked there (`before`), as many characters before the cursor as the device says it typed there,
-/// compared (CaretCheck) and let go: not kept, not logged, not sent.
+/// click are read; never a value, a title or a selection. The log is told a role, that flag and macOS's answer (TextFocusWhy).
+/// While a device asks for the kind of place (`Ask.places`) also whether the field says where its cursor is and whether it is
+/// empty, two numbers; and for a device's checked correction or a word picked there (`before`), as many characters before the
+/// cursor as the device says it typed there, compared (CaretCheck) and let go: not kept, not logged, not sent.
 ///
 /// A page in a browser, or in an app built on one, builds no accessibility until something asks what its view is. Current
 /// Chromium, and Electron with it, wakes it at that question, as for Voice Control (`-[RenderWidgetHostViewCocoa
@@ -26,9 +26,10 @@ final class TextFocusReader: @unchecked Sendable {
         var app: pid_t
         /// Whatever has the keyboard is meant, a panel over the app in front too (Spotlight's); else the app's own alone.
         var anyApp: Bool
+        /// A window of Sill's own has the keyboard: nobody is asked (OwnApp.asksFocus).
+        var ownKey: Bool
         var terminal: Bool
         var secureInput: Bool
-        var textCursor: Bool
         /// The click to judge, in global points.
         var click: CGPoint?
         /// A device asks for the kind of place, in this app.
@@ -51,16 +52,30 @@ final class TextFocusReader: @unchecked Sendable {
 
     func look(_ ask: Ask) -> TextFocusLook {
         dispatchPrecondition(condition: .onQueue(queue))
-        var look = TextFocusLook(terminal: ask.terminal, secureInput: ask.secureInput, textCursor: ask.textCursor)
-        let app = AXUIElementCreateApplication(ask.app)
-        AXUIElementSetMessagingTimeout(app, Self.timeout)
+        // The text cursor is asked for here and not by the watcher: on a Mac whose window server is slow to say, every
+        // click's looks would hold the devices' input (CursorShapeWatcher).
+        var look = TextFocusLook(terminal: ask.terminal, secureInput: ask.secureInput,
+                                 textCursor: ask.click != nil && CursorShapeWatcher.showsTextCursor())
+        guard OwnApp.asksFocus(front: ask.app, ownKey: ask.ownKey), let app = AppElement.of(ask.app, timeout: Self.timeout) else {
+            look.notAsked = .sillItself
+            return look
+        }
         var focused: AXUIElement?
-        switch keyboard(app, anyApp: ask.anyApp) {
+        switch element(app, kAXFocusedUIElementAttribute) {
         case .noAnswer:
             look.focus = .noAnswer
             return look
-        case .none: break
+        case .none(let answer): look.answer = answer
         case .some(let e): focused = e
+        }
+        if ask.anyApp {
+            // The system-wide element answers for whatever has the keyboard. No answer: this process has no connection to
+            // the window server (a host without AppKit), so the app in front speaks for itself.
+            switch element(system, kAXFocusedUIElementAttribute) {
+            case .noAnswer: break
+            case .none(let answer): (look.answer, look.appNamedOne, focused) = (answer, focused != nil, nil)
+            case .some(let e): focused = AppElement.isOwn(e) ? nil : e       // Sill took the keyboard as it was asked
+            }
         }
         // Asked at every look for a click, whatever has the keyboard: these questions wake a page's accessibility.
         var hit: AXUIElement?
@@ -71,7 +86,10 @@ final class TextFocusReader: @unchecked Sendable {
             hitRole = hit.flatMap { string($0, kAXRoleAttribute) }
         }
         if ask.places { look.details = TextFocusLook.Details(app: ask.bundle) }
-        guard let focused else { return look }
+        // A field of Sill's own (its Settings): out of the picture, and it takes no key from a device (DeviceKeys), so no
+        // device is told to bring its keyboard up for it.
+        var owner: pid_t = 0
+        guard let focused, AXUIElementGetPid(focused, &owner) != .success || owner != getpid() else { return look }
         var settable: DarwinBoolean = false
         AXUIElementIsAttributeSettable(focused, kAXValueAttribute as CFString, &settable)
         var e = TextFocusLook.Element(role: string(focused, kAXRoleAttribute), subrole: string(focused, kAXSubroleAttribute),
@@ -95,7 +113,8 @@ final class TextFocusReader: @unchecked Sendable {
         return look
     }
 
-    /// What has the keyboard: the app's own focus, or with `anyApp` whatever has it, a panel over the app in front too.
+    /// What has the keyboard, as `look` finds it: the app's own focus, or with `anyApp` whatever has it, a panel over the app in
+    /// front too.
     private func keyboard(_ app: AXUIElement, anyApp: Bool) -> Answer {
         let own = element(app, kAXFocusedUIElementAttribute)
         if case .noAnswer = own { return own }
@@ -113,13 +132,15 @@ final class TextFocusReader: @unchecked Sendable {
     func before(_ count: Int, app pid: pid_t, anyApp: Bool, bundle: String?) -> CaretCheck.Read {
         dispatchPrecondition(condition: .onQueue(queue))
         guard !IsSecureEventInputEnabled() else { return .unreadable }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, Self.timeout)
+        // Never Sill itself, nor a field of its own (OwnApp).
+        guard let app = AppElement.of(pid, timeout: Self.timeout) else { return .noAnswer }
         let focused: AXUIElement
         switch keyboard(app, anyApp: anyApp) {
         case .noAnswer: return .noAnswer
         case .none: return .unreadable
-        case .some(let e): focused = e
+        case .some(let e):
+            guard !AppElement.isOwn(e) else { return .noAnswer }
+            focused = e
         }
         guard string(focused, kAXSubroleAttribute) != "AXSecureTextField", let selected = selection(focused),
               !TextPlacePolicy.isHidden(frame(focused)) else { return .unreadable }
@@ -140,18 +161,26 @@ final class TextFocusReader: @unchecked Sendable {
         return selected.length > 0 ? .completed(text) : .text(text)
     }
 
-    /// What lies at `point`: the topmost app's element, or the app in front's where that is Sill's own (the black it lays
-    /// over a darkened screen).
+    /// What lies at `point`: the topmost app's element, or the app in front's where a window of Sill's own is (the black it
+    /// lays over a darkened screen): there macOS is not asked, for the question would come to Sill (OwnApp).
     private func under(_ point: CGPoint, app: AXUIElement) -> AXUIElement? {
-        for asked in [system, app] {
+        for asked in OwnApp.asksWhatLies(at: point, windows: Self.onScreen()) ? [system, app] : [app] {
             var e: AXUIElement?
             guard AXUIElementCopyElementAtPosition(asked, Float(point.x), Float(point.y), &e) == .success, let e else { continue }
-            var pid: pid_t = 0
-            if asked === system, AXUIElementGetPid(e, &pid) == .success, pid == getpid() { continue }
+            if AppElement.isOwn(e) { continue }
             AXUIElementSetMessagingTimeout(e, Self.timeout)
             return e
         }
         return nil
+    }
+
+    /// The windows on screen and whose they are: a click's look alone reads them.
+    private static func onScreen() -> [(pid: pid_t, frame: CGRect)] {
+        (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { info in
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, let b = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: b as CFDictionary) else { return nil }
+            return (pid, frame)
+        }
     }
 
     /// Whether `e` is `field` or inside it: a page's element names the field it is part of; elsewhere up its parents, a
@@ -176,15 +205,13 @@ final class TextFocusReader: @unchecked Sendable {
         guard pid != observed else { return }
         drop()
         observed = pid
-        guard let pid else { return }
+        guard let pid, let app = AppElement.of(pid, timeout: Self.timeout) else { return }      // Sill hears of no focus of its own
         var made: AXObserver?
         let result = AXObserverCreate(pid, { _, _, _, context in
             guard let context else { return }
             Unmanaged<TextFocusReader>.fromOpaque(context).takeUnretainedValue().onMoved?()
         }, &made)
         guard result == .success, let made else { return }       // the look every half second goes on
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, Self.timeout)
         let context = Unmanaged.passUnretained(self).toOpaque()
         AXObserverAddNotification(made, app, kAXFocusedUIElementChangedNotification as CFString, context)
         AXObserverAddNotification(made, app, kAXFocusedWindowChangedNotification as CFString, context)
@@ -203,21 +230,24 @@ final class TextFocusReader: @unchecked Sendable {
     // MARK: One question
 
     private enum Answer {
-        case some(AXUIElement), none, noAnswer
+        case some(AXUIElement), noAnswer
+        /// macOS's answer: an AXError, or success with something that is no element.
+        case none(Int32)
     }
 
     private func element(_ e: AXUIElement, _ name: String) -> Answer {
         var value: CFTypeRef?
-        switch AXUIElementCopyAttributeValue(e, name as CFString, &value) {
+        let answer = AXUIElementCopyAttributeValue(e, name as CFString, &value)
+        switch answer {
         case .success:
-            guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return .none }
+            guard let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return .none(answer.rawValue) }
             let found = value as! AXUIElement
             AXUIElementSetMessagingTimeout(found, Self.timeout)
             return .some(found)
         case .cannotComplete:
             return .noAnswer
         default:
-            return .none
+            return .none(answer.rawValue)
         }
     }
 

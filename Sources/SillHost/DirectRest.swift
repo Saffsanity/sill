@@ -126,20 +126,17 @@ package struct DirectUse: Equatable, Sendable {
 /// What Sill for Mac says of Direct Wireless Connection. Title case in the menu, sentences in Settings.
 package enum DirectWirelessWords {
     /// Under the switch in Settings › General: what it does, that it rests, what it costs, who can find this Mac.
-    package static let footnote = "Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi\u{2011}Fi network, the way AirDrop does. "
-        + "It rests while a device is connected another way, so it doesn’t slow your stream; no other device can connect directly until that one leaves. "
-        + "While no device is connected, this Mac’s Wi\u{2011}Fi pauses for a moment about twice a second. "
-        + "Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off."
+    package static let footnote = String(localized: "Lets your iPhone and iPad connect when they’re near this Mac, even without a shared Wi\u{2011}Fi network, the way AirDrop does. It rests while a device is connected another way, so it doesn’t slow your stream; no other device can connect directly until that one leaves. While no device is connected, this Mac’s Wi\u{2011}Fi pauses for a moment about twice a second. Anyone nearby with Sill can find this Mac; only devices you paired can connect, unless Require pairing is off.")
 
     /// Under the menu's item. One line: a menu's subtitle does not wrap.
     package static func menuSubtitle(resting: Bool) -> String {
-        resting ? "Resting while a device is connected another way" : "No shared network needed; can slow this Mac’s Wi\u{2011}Fi"
+        resting ? String(localized: "Resting while a device is connected another way") : String(localized: "No shared network needed; can slow this Mac’s Wi\u{2011}Fi")
     }
 
     // The hint.
-    package static let hintTitle = "Direct Wireless Connection Isn’t Used"
-    package static let hintSubtitle = "No device connected that way in the last two weeks"
-    package static let hint = "No device connected this way in the last two weeks. If you don’t need it, turn it off: this Mac’s Wi\u{2011}Fi then stays at full speed. You can turn it on again here."
-    package static let turnOff = "Turn Off"
-    package static let keepOn = "Keep On"
+    package static let hintTitle = String(localized: "Direct Wireless Connection Isn’t Used")
+    package static let hintSubtitle = String(localized: "No device connected that way in the last two weeks")
+    package static let hint = String(localized: "No device connected this way in the last two weeks. If you don’t need it, turn it off: this Mac’s Wi\u{2011}Fi then stays at full speed. You can turn it on again here.")
+    package static let turnOff = String(localized: "Turn Off")
+    package static let keepOn = String(localized: "Keep On")
 }

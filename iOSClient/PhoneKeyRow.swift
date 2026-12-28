@@ -5,15 +5,20 @@ import CoreGraphics
 ///
 /// - Both off, the default: the six caps that name a key, esc, tab, ctrl, opt, cmd and shift, equal across the row
 ///   (`PhonePortraitLayout.caps`), as in the phone layout Noah approved on 2026-09-27.
-/// - Arrow Keys on (Settings › Keyboard and Dictation › Keys): the four arrows after shift, ← ↓ ↑ →; Function Keys on: F1 to
+/// - Arrow Keys on (Settings › Bar and Keys › Keys): the four arrows after shift, ← ↓ ↑ →; Function Keys on: F1 to
 ///   F12 with a Mac keyboard's icons (FunctionKeys.swift) after those. One row then, which slides sideways as the window
-///   thumbnails above it do (`Strip`) and SNAPS (Noah, 2026-12-21: "add it the same way we add the arrow keys, with it being
-///   able to snap to the F1-# that fits on the screen"): it never rests with a cap cut in half. As many whole caps as fit
-///   at `minCapWidth` or wider fill the row, six at the least, and it rests at `stops` alone: esc at the leading edge; the
-///   arrows brought in beside shift; F1 at the leading edge, then the next whole group to F12. One slide goes one stop
-///   (`rest`). While it moves the cut caps fade at the edges (`moving`), and a dot for each stop under the row says that
-///   there is more, and where (KeyRowDots). VoiceOver's actions on every cap take the row to each other group
-///   (`Copy.show`), and to its first cap.
+///   thumbnails above it do (`Strip`) and moves by WHOLE SCREENFULS (Noah, 2026-12-25: "the first section should be the
+///   zeroeth element in the list to whatever end is that can fit on the screen and then the next snap should be N +1 to 2N").
+///   As many whole caps as fit at `minCapWidth` or wider fill the row, six at the least: that is a page, N caps. The next page
+///   begins with the first cap that did not fit, and so on; the last may hold fewer, with empty room after them, so a cap is on
+///   one page alone, always in the same place. The four arrows stay together (Noah, 2026-12-25: "I like your picks for keeping
+///   the arrows together"): where a page would end among them all four begin the next one, and the caps of the page they left
+///   widen to fill the row (`Strip.width`), so on a phone with Arrow Keys alone the first page is the six caps it has with it
+///   off. No other group is kept together. The row rests at a page's first cap and nowhere else (`stops`). One slide goes
+///   one page (`turned`). While it moves the cut caps fade at the edges (`moving`), and a dot for each page under the row says
+///   that there is more, and where (KeyRowDots, `Paging`). VoiceOver's actions on every cap take the row to each other group
+///   (`Copy.show`). Until then it rested group by group: the arrows, or Spotlight alone, brought in beside what stood before
+///   them, so on the iPhone Duo's inner display a flick went one cap (tab first) to bring in Spotlight.
 ///
 /// Mic and Camera (Noah, 2026-12-23: "a mic toggle to the command row … if Microphone is turned on, same with Sill Camera.
 /// Scrollable and snappable the same way the arrow keys and f1-f12 work"; "Put the icons right after shift"): Share Microphone
@@ -23,6 +28,11 @@ import CoreGraphics
 /// toggle and mic toggle") right beside Camera, wherever Camera is: Camera: Front | Back of Settings, the other one. While this
 /// device's Share Camera is off it is greyed out and takes no tap (`live`; Noah: "Instead of the flip toggle disappearing when
 /// camera is deactivated, just grey it out"), so no tap on a cap ever changes which caps the row has.
+///
+/// Sound (SoundKey; Noah, 2026-12-27) between Mic and Camera, for every Mac with sound, unless Sound Key is off in Settings. It is
+/// there for nearly everyone, so with it a phone's caps stand closer than 8 pt, `leastGap` at the least, where one more then fits
+/// (`gap`), and the halves' go down to 38 pt to keep the arrows in view (`narrowest`). Without it every row is as it was. A row that
+/// holds all of its caps does not slide (`still`).
 ///
 /// The halves' key row (an iPad's, the iPhone Duo's inner display upright, the laptop pose's row over the keyboard) has the
 /// arrows already; Function Keys adds F1 to F12 there as a second page of the same row, which snaps the same way (`Pages`),
@@ -38,7 +48,7 @@ import CoreGraphics
 /// screen moves. Pure (CoreGraphics only): checked with swiftc, against PhonePortraitLayout's row at every width, in
 /// Tests/checks/phone-key-row.
 enum PhoneKeyRow {
-    /// Arrow Keys, this device's switch (Settings › Keyboard and Dictation › Keys): off unless turned on, read by the
+    /// Arrow Keys, this device's switch (Settings › Bar and Keys › Keys): off unless turned on, read by the
     /// key row and the Settings panel. The device's own preference, never sent.
     static let arrowKeysKey = "Sill.arrowKeys"
     static let arrowKeysDefault = false
@@ -88,14 +98,20 @@ enum PhoneKeyRow {
     }
 
     /// One cap of the row, the same one wherever it stands: as Mic or Camera comes or goes with the Mac's switch, every other cap is still itself.
-    enum Cap: Hashable { case named(Int), toggle(Toggle), arrow(Int), keyboard, spotlight, function(Int) }
+    enum Cap: Hashable {
+        case named(Int), toggle(Toggle), arrow(Int), keyboard, spotlight, function(Int)
+        /// A key of a row of one's own, by its number there (KeyRowLayout.Entry.id); none of Sill's own rows has one.
+        case own(Int)
+    }
 
-    /// This device's share switches as caps of the row, Share Microphone and Share Camera, and which camera it shares.
-    enum Toggle: Hashable, CaseIterable { case microphone, camera, flip }
+    /// This device's switches as caps of the row: Share Microphone, the Mac's sound here (SoundKey), Share Camera, and which
+    /// camera it shares.
+    enum Toggle: Hashable, CaseIterable { case microphone, sound, camera, flip }
 
-    /// The toggles in the row, in their order: Mic and Camera each while this Mac takes it from this device; Flip beside Camera.
-    static func toggles(microphone: Bool, camera: Bool) -> [Toggle] {
-        (microphone ? [.microphone] : []) + (camera ? [.camera, .flip] : [])
+    /// The toggles in the row, in their order: Mic and Camera each while this Mac takes it from this device; Sound while the Mac
+    /// has sound and Sound Key is on; Flip beside Camera.
+    static func toggles(microphone: Bool, sound: Bool = false, camera: Bool) -> [Toggle] {
+        (microphone ? [.microphone] : []) + (sound ? [.sound] : []) + (camera ? [.camera, .flip] : [])
     }
 
     /// Whether a tap on `toggle` does something now: Flip only while this device shares its camera (`sharing`: Share Camera is on
@@ -116,6 +132,9 @@ enum PhoneKeyRow {
         groups(toggles: toggles, arrowKeys: true, functionKeys: false) + (spotlight ? [.spotlight] : []) + (functionKeys ? [.functions] : [])
     }
 
+    /// Every cap that slides, in the one order the rows keep: a phone's, and Spotlight in the halves'.
+    static let order: [Cap] = halves(toggles: Toggle.allCases, spotlight: true, functionKeys: true).flatMap(\.list)
+
     /// Whether the row slides (`Strip`): with either switch on, or a toggle in it. Else it is the six equal caps, as before.
     static func scrolls(toggles: [Toggle] = [], arrowKeys: Bool, functionKeys: Bool) -> Bool { arrowKeys || functionKeys || !toggles.isEmpty }
 
@@ -128,18 +147,32 @@ enum PhoneKeyRow {
     /// would not fit so (Display Zoom's 320 pt: 42 pt each, as with both switches off).
     static let minCapWidth: CGFloat = 44
 
+    /// How far apart the caps of a phone's row that slides stand: `gap`, or with Sound in it closer, `leastGap` at the least,
+    /// where one more cap is then in view, `minCapWidth` wide. On the iPhone Duo's cover Mic, Sound and Camera are then all in
+    /// view (44 pt each, 5.25 apart), and an iPhone 375 pt wide has Sound without a slide.
+    static func gap(rowWidth: CGFloat, gap: CGFloat, groups: [Group]) -> CGFloat {
+        guard groups.contains(where: { if case .toggles(let toggles) = $0 { return toggles.contains(.sound) } else { return false } }) else { return gap }
+        // The most caps at `least` apart, as far apart as they can be at `minCapWidth` each: `gap` where that many fit so anyway.
+        let least = min(gap, leastGap), fits = Int(((rowWidth + least + 0.01) / (minCapWidth + least)).rounded(.down))
+        let most = min(groups.reduce(0) { $0 + $1.caps }, fits)
+        guard most > 1 else { return gap }
+        return max(least, min(gap, (rowWidth - CGFloat(most) * minCapWidth) / CGFloat(most - 1)))
+    }
+
     /// The row that slides: `groups`' caps, `gap` apart, in a row `rowWidth` wide.
     struct Strip: Equatable {
         let rowWidth: CGFloat
         let gap: CGFloat
         let groups: [Group]
         let count: Int
-        /// The caps in view at rest, every one whole: the most that leave each at least `minCapWidth` wide, never fewer than
-        /// the six that name a key, all of them where they fit.
+        /// The caps of a page, every one whole: the most that leave each at least `minCapWidth` wide, never fewer than the six
+        /// that name a key, all of them where they fit. Fewer on the page the arrows left, and on the last.
         let whole: Int
-        /// Every cap's width: `whole` caps and the gaps between them fill the row.
+        /// A cap's width, `whole` of them and the gaps between them filling the row: every cap's but those of the page the arrows
+        /// left (`width`).
         let capWidth: CGFloat
-        /// The caps the row rests with at its leading edge, in order: 0 first, the last with F12 or → at the trailing edge.
+        /// The caps the row rests with at its leading edge, each page's first: 0, then `whole` on from the one before, or the
+        /// first arrow where a page that long would end among the arrows.
         let stops: [Int]
 
         /// Every cap, in the row's order.
@@ -159,62 +192,82 @@ enum PhoneKeyRow {
             stops = Self.stops(groups, count: count, whole: whole)
         }
 
+        /// Each page's first cap: `whole` caps a page, but none ends among the four arrows. (A page shorter than the arrows, which
+        /// no row has, would run on through them.)
         private static func stops(_ groups: [Group], count: Int, whole: Int) -> [Int] {
-            let last = max(0, count - whole)
-            // From the end: Mic and Camera, the arrows and Spotlight each brought in beside what stands before them, the last one
-            // at the trailing edge; no rest of their own where the next such one has all of them still in view.
-            var brought: [Int] = [], next: Int? = nil, end = count
-            for group in groups.reversed() {
-                let start = end - group.caps
-                switch group {
-                case .modifiers, .tools, .functions: next = nil
-                case .toggles, .arrows, .spotlight:
-                    if let next, next <= start { break }
-                    next = max(0, end - whole)
-                    brought.append(max(0, end - whole))
-                }
-                end = start
+            let arrow = groups.prefix { $0 != .arrows }.reduce(0) { $0 + $1.caps }     // the first one; `count` in a row without them
+            var stops = [0]
+            while let first = stops.last, first + whole < count {
+                let next = first + whole
+                let cut = arrow < next && next < arrow + PhoneKeyRow.arrows
+                stops.append(cut && arrow > first ? arrow : next)
             }
-            // F1 at the leading edge, then each next whole group; the last stands with F12 at the trailing edge.
-            let functions = groups.last == .functions ? stride(from: count - PhoneKeyRow.functions, to: count, by: whole).map { min($0, last) } : []
-            return ([0] + brought.reversed() + functions).reduce(into: []) { if $0.last != $1 { $0.append($1) } }
+            return stops
         }
 
-        /// How far the row has slid when it rests at each of `stops`.
-        var rests: [CGFloat] { stops.map { CGFloat($0) * (capWidth + gap) } }
-        /// The caps and the gaps between them, end to end.
-        var content: CGFloat { CGFloat(count) * capWidth + CGFloat(max(0, count - 1)) * gap }
-        /// How far the row slides from its start (0): to its end, the last cap's trailing edge at the row's.
+        /// The width of the cap at `index`: `capWidth`, or on the page the arrows left as much as fills the row with the caps that
+        /// stayed. The last page keeps its empty room, and `capWidth`.
+        func width(at index: Int) -> CGFloat {
+            let page = page(at: index)
+            guard stops.indices.contains(page + 1) else { return capWidth }
+            let caps = CGFloat(stops[page + 1] - stops[page])
+            return max(0, (rowWidth - (caps - 1) * gap) / caps)
+        }
+
+        /// How far the row has slid when it rests at each of `stops`: every page fills the row, but the last.
+        var rests: [CGFloat] { stops.indices.map { CGFloat($0) * (rowWidth + gap) } }
+        /// Every page end to end, the last as wide as the others whatever it holds: its empty room is part of what slides.
+        var content: CGFloat { CGFloat(stops.count) * (rowWidth + gap) - gap }
+        /// Every cap in view at rest, so there is one page: nothing to slide, and the row is drawn as one that does not. A key in a
+        /// line that slides goes down only once the line has let the touch be a press.
+        var still: Bool { stops.count == 1 }
+        /// How far the row slides from its start (0): to its last page.
         var maxScroll: CGFloat { max(0, content - rowWidth) }
+        /// Each page's first cap.
+        var firsts: [Cap] { let caps = caps; return stops.map { caps[$0] } }
 
-        /// The first cap of `group`, and the cap at the leading edge where the row rests with that group in view: where
-        /// VoiceOver's action takes the row, the first rest with all of it (F1 to F12: with F1 there). Nil for a group this
-        /// row does not have.
-        func reach(_ group: Group) -> (cap: Int, stop: Int)? {
-            guard let i = groups.firstIndex(of: group) else { return nil }
-            let cap = groups[..<i].reduce(0) { $0 + $1.caps }
-            let stop = group == .functions ? min(cap, max(0, count - whole))
-                : stops.first { $0 <= cap && cap + group.caps <= $0 + whole }
-            return (cap, stop ?? cap)
+        /// The page that has the cap at `index`.
+        func page(at index: Int) -> Int { stops.lastIndex { $0 <= index } ?? 0 }
+
+        /// The page with `key`, the cap that was first on screen, once the row is another: another width, other groups. With
+        /// `key` not in this row, the next cap after it in the one order (`order`) that is, else the last one before it.
+        func page(keeping key: Cap) -> Int {
+            let caps = caps, all = PhoneKeyRow.order
+            guard let old = all.firstIndex(of: key) else { return 0 }
+            for one in Array(all[old...]) + all[..<old].reversed() {
+                if let index = caps.firstIndex(of: one) { return page(at: index) }
+            }
+            return 0
         }
 
-        /// The groups VoiceOver's actions offer where the row stands, slid `scrolled` from its start: each one not all in view
-        /// there, but F1 to F12 where some of them are at the leading edge.
-        func offered(scrolled: CGFloat) -> [Group] {
-            let stop = stops[PhoneKeyRow.stop(scrolled: scrolled, rests: rests)]
+        /// Where VoiceOver's action for `group` goes from `page`: the page with its first cap, and that cap; with that one on
+        /// `page` already and the group running on, the next page and the first of its caps there. Nil for a group this row
+        /// does not have.
+        func reach(_ group: Group, from page: Int) -> (cap: Int, page: Int)? {
+            guard let i = groups.firstIndex(of: group) else { return nil }
+            let cap = groups[..<i].reduce(0) { $0 + $1.caps }, there = self.page(at: cap)
+            guard there == page, self.page(at: cap + group.caps - 1) > page else { return (cap, there) }
+            return (stops[page + 1], page + 1)
+        }
+
+        /// The groups VoiceOver's actions offer on `page`: each one not all in view there, but F1 to F12 where some of them are.
+        func offered(page: Int) -> [Group] {
+            var first = 0
             return groups.filter { group in
-                guard let reach = reach(group) else { return false }
-                if group == .functions { return stop < reach.stop }
-                return stop > reach.cap || reach.cap + group.caps > stop + whole
+                let from = self.page(at: first), to = self.page(at: first + group.caps - 1)
+                first += group.caps
+                return group == .functions ? page < from : from != page || to != page
             }
         }
     }
 
     /// The halves' row with a toggle in it: `strip`, which slides, and Keyboard after it, which does not, all as wide. A gap apart
     /// while each is `minCapWidth` wide, else closer, `leastGap` at the least. In view at rest: every cap but F1 to F12 where each
-    /// is `narrow` wide or wider so; else those to the last arrow, Spotlight one slide on; else twelve (an iPad window's narrowest).
-    /// On the Duo's inner display: esc to shift, Mic, Camera, Flip, the four arrows and Keyboard, 41.1 pt each, 5 apart. Twelve at
-    /// 44 pt would leave → alone out of sight.
+    /// is `narrow` wide or wider so; else those to the last arrow, down to `narrowest`, Spotlight first on the next page; else twelve (an iPad window's narrowest;
+    /// with all three toggles the twelfth is ↑, so the arrows begin the next page there, as on a phone, and the nine before them
+    /// widen beside Keyboard, which keeps its width).
+    /// On the Duo's inner display: esc to shift, Mic, Sound, Camera, Flip, the four arrows and Keyboard, 38.1 pt each, 5 apart
+    /// (41.1 without Sound). Twelve at 44 pt would leave three of the arrows out of sight.
     struct Pinned: Equatable {
         let strip: Strip
 
@@ -222,8 +275,9 @@ enum PhoneKeyRow {
             let count = groups.reduce(0) { $0 + $1.caps }
             let own = count - (groups.last == .functions ? PhoneKeyRow.functions : 0)
             let arrows = own - (groups.contains(.spotlight) ? 1 : 0)
-            func holds(_ caps: Int) -> Bool { rowWidth >= CGFloat(caps + 1) * PhoneKeyRow.narrow + CGFloat(caps) * PhoneKeyRow.leastGap }
-            let whole = min(count, max(PhoneKeyRow.functions, [own, arrows].first(where: holds) ?? 0)), gaps = CGFloat(whole)
+            func holds(_ caps: Int, _ least: CGFloat) -> Bool { rowWidth >= CGFloat(caps + 1) * least + CGFloat(caps) * PhoneKeyRow.leastGap }
+            let most = holds(own, PhoneKeyRow.narrow) ? own : holds(arrows, PhoneKeyRow.narrowest) ? arrows : 0
+            let whole = min(count, max(PhoneKeyRow.functions, most)), gaps = CGFloat(whole)
             let room = (rowWidth - (gaps + 1) * PhoneKeyRow.minCapWidth) / gaps
             let close = min(gap, max(room, PhoneKeyRow.leastGap))
             let cap = max(0, (rowWidth - gaps * close) / (gaps + 1))
@@ -236,9 +290,11 @@ enum PhoneKeyRow {
         var dotsShift: CGFloat { (strip.capWidth + strip.gap) / 2 }
     }
 
-    /// The closest two caps of the halves' row stand, and the narrowest a cap gets there so that one more is in view (`Pinned`).
+    /// The closest two caps stand, and the narrowest a cap of the halves' row gets so that Spotlight is in view too, and so that the
+    /// last arrow is (`Pinned`).
     static let leastGap: CGFloat = 5
     static let narrow: CGFloat = 40
+    static let narrowest: CGFloat = 38
 
     /// The halves' row with Function Keys on: its own caps, as they are without, then F1 to F12, each a page as wide as the
     /// row, `gap` apart, so both rest whole.
@@ -246,6 +302,9 @@ enum PhoneKeyRow {
         let rowWidth: CGFloat
         let gap: CGFloat
         var rests: [CGFloat] { [0, rowWidth + gap] }
+        /// Each page's first cap, and the page a cap is on.
+        static let firsts: [Cap] = [.named(0), .function(0)]
+        static func page(of cap: Cap) -> Int { if case .function = cap { return 1 } else { return 0 } }
     }
 
     /// The last line of F1 to F12's page (all twelve, or F7 to F12 in the split row): `count` of them, then Keyboard at its end,
@@ -268,31 +327,81 @@ enum PhoneKeyRow {
         }
     }
 
-    /// The least air at each side of a word on a cap (Mic, Camera, Flip), and how small the word gets to keep it: Camera is
-    /// 38.3 pt wide, and a cap of the halves' row down to 39.4 (an iPad's half window), where it touched both edges.
+    /// The least air at each side of a word on a cap (Mic, Sound, Camera, Flip), and how small the word gets to keep it: Camera is
+    /// 39.7 pt wide, 32.5 at 0.8 and 30.6 at 0.75 (letters stand wider apart as they get smaller), and a cap of the halves' row down to 38.
     static let wordAir: CGFloat = 3
-    static let wordShrink: CGFloat = 0.8
+    static let wordShrink: CGFloat = 0.75
 
     // MARK: Where it rests
 
-    /// How much of the way to the next stop a slide has to go, with the speed it ends with, to end there.
+    /// How much of the way to the next page a slide has to go, with the speed it ends with, to end there.
     static let turn: CGFloat = 1.0 / 3
+    /// How far the speed a finger lifts with would carry the row for the slide to be a flick, which goes a page whatever way it
+    /// has gone: about 250 pt a second. A third of a wide row's page (an iPad's, 335 pt) takes a hard one.
+    static let flick: CGFloat = 125
 
     /// The stop the row is at, or nearest to, slid `scrolled` from its start.
     static func stop(scrolled: CGFloat, rests: [CGFloat]) -> Int {
         rests.indices.min { abs(rests[$0] - scrolled) < abs(rests[$1] - scrolled) } ?? 0
     }
 
-    /// Where a slide ends: `from`, where the row stood as the finger took it, and `to`, where the finger's speed would carry
-    /// it. The next stop that way, past `turn` of the way there, else the one it came from: one group a slide, however hard
-    /// the flick, so a slide from the modifiers never ends past F1.
-    static func rest(from: CGFloat, to: CGFloat, rests: [CGFloat]) -> CGFloat {
+    /// The page a slide ends on: `page`, the one the row was on, or going to, as the finger took it; `scrolled`, where the finger
+    /// lets it go; `to`, where the finger's speed would carry it. A flick: the next page that way, or `page` itself where the row
+    /// is still short of it and the flick comes back to it. Slower: the next page that way, past `turn` of the way there, else
+    /// `page`. One page a slide, however hard the flick.
+    static func turned(page: Int, scrolled: CGFloat, to: CGFloat, rests: [CGFloat]) -> Int {
         guard !rests.isEmpty else { return 0 }
-        let here = stop(scrolled: from, rests: rests)
+        let here = min(max(0, page), rests.count - 1), carry = to - scrolled
+        if abs(carry) >= flick {
+            guard (scrolled - rests[here]) * carry >= 0 else { return here }
+            return min(max(0, here + (carry > 0 ? 1 : -1)), rests.count - 1)
+        }
         let next = to > rests[here] ? here + 1 : here - 1
-        guard rests.indices.contains(next) else { return rests[here] }
-        let way = (to - rests[here]) / (rests[next] - rests[here])
-        return way >= turn ? rests[next] : rests[here]
+        guard rests.indices.contains(next) else { return here }
+        return (to - rests[here]) / (rests[next] - rests[here]) >= turn ? next : here
+    }
+
+    /// The page the row is on, and its lit dot: at rest that page's; under a finger the one the row would go to, let go there;
+    /// let go, or taken there by VoiceOver or a new width, the one it is going to, from that moment on.
+    struct Paging: Equatable {
+        private(set) var page = 0
+        private(set) var dot = 0
+        /// On its way to `page` by itself.
+        private(set) var gliding = false
+        private(set) var scrolled: CGFloat = 0
+
+        /// The row has slid to `scrolled`, by a finger or by itself.
+        mutating func moved(_ scrolled: CGFloat, rests: [CGFloat]) {
+            self.scrolled = scrolled
+            guard rests.indices.contains(page) else { return }
+            if abs(scrolled - rests[page]) < 0.5 { gliding = false; dot = page }
+            else if !gliding {
+                // Pages away: no finger's slide, but VoiceOver or a hardware keyboard bringing a cap into view.
+                let near = PhoneKeyRow.stop(scrolled: scrolled, rests: rests)
+                dot = abs(near - page) > 1 ? near : PhoneKeyRow.turned(page: page, scrolled: scrolled, to: scrolled, rests: rests)
+            }
+        }
+
+        /// The finger that took the row at `from` lets it go, its speed good for `to`. Caught on its way, the row counts from the
+        /// page it was going to; at rest from the one it stood at, wherever VoiceOver or a hardware keyboard had taken it.
+        mutating func lifted(from: CGFloat, to: CGFloat, rests: [CGFloat]) {
+            let here = gliding ? page : PhoneKeyRow.stop(scrolled: from, rests: rests)
+            go(PhoneKeyRow.turned(page: here, scrolled: scrolled, to: to, rests: rests), rests: rests)
+        }
+
+        /// The row goes to `page` by itself.
+        mutating func go(_ page: Int, rests: [CGFloat]) {
+            guard rests.indices.contains(page) else { return }
+            self.page = page
+            dot = page
+            gliding = abs(scrolled - rests[page]) >= 0.5
+        }
+    }
+
+    /// Right to left the row starts at its right end and slides the other way: how far it has slid from its start, for a line
+    /// `content` wide whose left edge is `x` left of the row's; and the same back again.
+    static func mirrored(_ x: CGFloat, content: CGFloat, rowWidth: CGFloat, rightToLeft: Bool) -> CGFloat {
+        rightToLeft ? content - rowWidth - x : x
     }
 
     /// How far from a stop the caps cut at the row's edges have faded whole.
@@ -304,35 +413,44 @@ enum PhoneKeyRow {
         return min(1, abs(rests[stop(scrolled: scrolled, rests: rests)] - scrolled) / fadeWidth)
     }
 
-    /// The words: Settings › Keyboard and Dictation › Keys, and VoiceOver's actions on the row's caps.
+    /// The words: Settings › Bar and Keys › Keys, and VoiceOver's actions on the row's caps.
     enum Copy {
         /// The group's heading in Settings: the key row's switches.
-        static let group = "Keys"
-        static let title = "Arrow Keys"
+        static let group = String(localized: "Keys")
+        static let title = String(localized: "Arrow Keys")
         /// Under the switch.
-        static let footnote = "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them."
+        static let footnote = String(localized: "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them.")
         /// The word on a toggle's cap, under its symbol. VoiceOver says the switch's own name (Share Microphone, Share Camera),
         /// and Flip's camera to come (CameraPolicy.Copy.flip).
         static func word(_ toggle: Toggle) -> String {
             switch toggle {
-            case .microphone: return "Mic"
-            case .camera: return "Camera"
-            case .flip: return "Flip"
+            case .microphone: return String(localized: "Mic")
+            case .sound: return String(localized: "Sound")     // "Muted" while it is: SoundKey.Copy.word
+            case .camera: return String(localized: "Camera")
+            case .flip: return String(localized: "Flip", comment: "Switches between the front and the back camera; it doesn’t mirror the picture")
             }
         }
         /// VoiceOver's hint on Flip while it is grey, after iOS's own "dimmed".
-        static let flipWaits = "Turn on Share Camera to switch cameras."
+        static let flipWaits = String(localized: "Turn on Share Camera to switch cameras.")
         /// VoiceOver's action on every cap of the row that slides (#293's), one for each group not in view (`offered`).
         static func show(_ group: Group) -> String {
             switch group {
-            case .modifiers: return "Show the modifier keys"
+            case .modifiers: return String(localized: "Show the modifier keys")
             case .toggles(let toggles):
-                return toggles == [.microphone] ? "Show the microphone key"
-                    : toggles.contains(.microphone) ? "Show the microphone and camera keys" : "Show the camera keys"
-            case .arrows: return "Show the arrow keys"
-            case .tools: return "Show the keyboard key"
-            case .spotlight: return "Show the Spotlight key"
-            case .functions: return "Show the function keys"
+                // Each a sentence of its own, for the languages.
+                switch (toggles.contains(.microphone), toggles.contains(.sound), toggles.contains(.camera)) {
+                case (true, false, false): return String(localized: "Show the microphone key")
+                case (false, true, false): return String(localized: "Show the sound key")
+                case (true, true, false): return String(localized: "Show the microphone and sound keys")
+                case (true, false, true): return String(localized: "Show the microphone and camera keys")
+                case (false, true, true): return String(localized: "Show the sound and camera keys")
+                case (true, true, true): return String(localized: "Show the microphone, sound and camera keys")
+                case (false, false, _): return String(localized: "Show the camera keys")
+                }
+            case .arrows: return String(localized: "Show the arrow keys")
+            case .tools: return String(localized: "Show the keyboard key")
+            case .spotlight: return String(localized: "Show the Spotlight key")
+            case .functions: return String(localized: "Show the function keys")
             }
         }
     }

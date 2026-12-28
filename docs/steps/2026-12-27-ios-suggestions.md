@@ -54,3 +54,8 @@ The traits change by `reloadInputViews`, never inside the keyboard's own animati
 adds a reload only there. A caret that merely leaves a field keeps the bar 0.6 s.
 
 What was verified and what was not: the pull request's text and the handoff's next/ios-suggestions/PROGRESS.md.
+
+**2026-12-28.** The mutants' first full run missed one and could not compile another. The one missed took out `Turn.flush`'s line for text with nothing
+deleted, and changed nothing: the rule after it (no character to take back: it goes as text) says the same. So that line is gone, not a case added.
+`line-break-field`'s "kind 57" had stopped compiling when native touch took 57 (on main too): it is "kind 250" now, one of the numbers the
+wire's registry keeps for the mutants (250 to 254).

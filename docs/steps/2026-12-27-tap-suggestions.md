@@ -58,3 +58,6 @@ iOSClient/TapSuggestions.swift	This iPhone has no English dictionary yet, so the
 **The way back by hand is an arrow that turns back, not an X (Noah, 2026-12-28)**: he agreed to the button ("that little button to switch back to the
 controls is a good idea") and asked that it look "almost like an undo button … that signals that you'll go back". The symbol is `arrow.uturn.backward`;
 VoiceOver still says "Hide suggestions", so no sentence changed.
+
+**2026-12-28.** The full run of the mutants caught 83 of 84. The one missed made the faded words answer a tap: nothing was typed even so, but the words
+went away and the controls flashed up. The check now says that a tap on them changes nothing at all. The rule itself was right.

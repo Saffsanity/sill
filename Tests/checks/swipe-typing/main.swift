@@ -672,7 +672,7 @@ let view = source("LaptopKeyboardView.swift"), glue = source("SwipeToTypeView.sw
 let link = source("TextFieldKeyboardLink.swift"), portrait = source("PortraitStreamScreen.swift"), stream = source("StreamScreen.swift")
 check(source("SwipeRecorder.swift").hasPrefix("#if DEBUG\n") && source("SwipeRecorder.swift").hasSuffix("#endif\n"), "the recorder is in no build people get")
 check(view.contains("SwipeToType.refusal(switchOn: link.swipes(), field: link.field(), words: SwipeWordBook.shared.words != nil)") && portrait.contains("field: { client.textField }"), "a swipe asks the Mac's last word")
-check(client.contains("textField = TextFocus(editable: false)\n        textFocusStopped = false") && client.contains("textFocusStopped = false\n        textField = TextFocus(editable: false)"),
+check(client.contains("textField = TextFocus(editable: false)\n        textFocusPlaces = false\n        textFocusStopped = false") && client.contains("textFocusStopped = false\n        textField = TextFocus(editable: false)"),
       "a new connection and a new Mac have said nothing yet")
 check(link.contains("switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus || places,") && link.contains("self.textField = focus.state") && link.contains("textField = TextFocus(editable: false)      // until"),
       "the Mac is asked for it, and told to stop only when neither wants it")
@@ -680,7 +680,7 @@ check(view.contains("SwipeToType.asks(switchOn: swipeOn, laptopKeyboard: now.tak
       "while the Duo is folded like a laptop")
 check(link.components(separatedBy: "caretMoved()").count == 4 && portrait.contains("overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() }"), "a click, Spotlight and leaving the field end the word")
 check(view.contains("swipe.gone()\n        keys.releaseAll()") && glue.contains("over(.keysGone)\n        show(SwipeShelf())"), "and so does the keyboard going")
-check(panel.contains("if laptopKeyboard { SwipeToTypeRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }") && panel.contains("        #if DEBUG\n        if on { Footnote(text: SwipeToType.Copy.recorded) }\n        #endif"),
+check(panel.contains("Rows { one(.swipeToType) }.padding(.top, 10)\n                SwipeToTypeNotes(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac)") && panel.contains("        #if DEBUG\n        if on { Footnote(text: SwipeToType.Copy.recorded) }\n        #endif"),
       "its row under Laptop Keyboard, and a test build says that it records")
 check(glue.contains("actions = [\"path\": NSNull()") && portrait.contains(".frame(height: laptop ? LaptopKeyboard.height : nil, alignment: .top)") && portrait.contains("return LaptopKeyboardView(typing: typing"),
       "the keys and the trackpad are where they are without it")

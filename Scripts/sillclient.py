@@ -60,6 +60,13 @@ usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...]
                      summary's "keyframes at"), at most one request a second per connection
   --app-dates=WORD@T send kind 63 (an open Apps list sorted by a date) T seconds in: "used" or "updated", or any other word,
                      which the host answers nothing; its answer is printed, "appDates at 2.10s: of=used 17 dates, 0 system"
+  --show-virtual@T   send kind 47 with the Virtual Desktop's name (DesktopDisplays.ask), as a widget's Virtual does, under the
+                     same rule as --next-display
+  --mac-key=NAME[=WITH]@T  send kind 67 (a key of a device's key row that the Mac does itself: MacKey's names, "soundOutput",
+                     "open=getsill.app", "stayAwake=on") T seconds in; "NAME?" only looks at it. Numbered 1, 2, 3…; each answer is
+                     printed, "macKey at 2.10s: {…}", and each window list prints macKeys= when it names any. Only to a --synthetic
+                     host on this Mac, which says what it was asked and does nothing
+  --raw67=HEX@T      send kind 67 with exactly these bytes, on the same terms
   --next-display@T   send kind 47 (the Desktop button's tap while the Desktop streams, empty) T seconds in:
                      the Desktop moves to the Mac's next stop (DesktopDisplays). Only to a --synthetic host on
                      this Mac, whose stops are SILL_TEST_DISPLAYS' (any other host would step this Mac's own
@@ -158,7 +165,9 @@ The Mac's pointer (kind 26; docs/pointer-visibility-plan.md):
                      own Caps Lock switches it (InputSource; --input='{"inputSource":{"language":"en-US"}}@T'),
                      keyLegends= what its layout types with each key, bare|with shift, where that is not a US one
                      and specialKeys= where it takes the function row as its icons say (SpecialKey;
-                     --input='{"specialKey":{"name":"volumeUp","modifiers":0}}@T')
+                     --input='{"specialKey":{"name":"volumeUp","modifiers":0}}@T',
+                     and combinations= where it takes one by its character (KeyCombination;
+                     --input='{"combination":{"character":"z","modifiers":1048576}}@T')
   --input=JSON@T     this literal kind 8 payload T seconds in (split on the last @), as written: an
                      input the flags above do not make, such as a scroll or a scroll gesture's phase
                      ({"scrollGesture":{"_0":"began","x":0.5,"y":0.5}}); one kind 8 message
@@ -197,6 +206,7 @@ login window or nobody is on its console; and these send what a locked Mac refus
   --desktop-pick     the hello (sent even without --hello) says desktopPick 1: a device with Bring Windows to
                      the Desktop, whose launches a host that says it too takes as plain picks; lists print
                      desktopPick= when they say it.
+  --start-outright   as --start-virtual, with desktopStart 2: a quick launch that asks for the Virtual Desktop
   --start-virtual    the hello (sent even without --hello) says desktopStart 1: a device whose Start on the
                      Virtual Desktop is on, which a host that can starts there when nothing streams; lists
                      print desktopStart= when they say it.
@@ -273,6 +283,9 @@ Pairing at home (a TLS home door: SillHost --pairing, or the bare app; PORT is t
                      key (or --pin's), and print kind 20. An ok with method "cable" is accepted only for
                      =cable: its macID must be the Mac's key's and its recognition key 32 bytes; the Mac
                      is saved, then the session runs
+  --pair-waits=S     with --pair-ask=cable: the device waits for the person at the Mac ("waits": true), S seconds
+                     at most, printing each kind 20 that says another follows ("ASK waiting: …")
+  --pair-plugged     with --pair-ask=cable: nobody tapped, the device asked as it was plugged in ("plugged": true)
   --then-code=FILE   after "shown", read the code from FILE (waiting up to 5 s for 12 digits) and pair with
                      it over the same door, pinned to the key the ask saw; with --pair-url instead, pair by
                      the link after "shown"
@@ -284,8 +297,8 @@ Pairing at home (a TLS home door: SillHost --pairing, or the bare app; PORT is t
   --pair-v=N         the kind 19's v (1 unless given): a host answers any other closed, with no try
                      counted (the compatibility floor: a later method or proof comes with a later v)
   --expect-pair=R    the pairing's last kind 20 must be R: ok (a proof checked), cable, shown, openOnMac,
-                     locked, closed, code, busy, expired or stopped; prints EXPECT-PAIR ok or EXPECT-PAIR
-                     FAIL (exit 1). A match that is not a pairing ends the run with exit 0
+                     locked, closed, code, busy, expired, stopped, asking or declined; prints EXPECT-PAIR ok
+                     or EXPECT-PAIR FAIL (exit 1). A match that is not a pairing ends the run with exit 0
 A device's microphone (kind 48; docs/microphone-plan.md): the window list's line ends in microphone=N when
 the host says it, and each kind 16's line in mic=STATE (mic=- for none). As a device, this client sends:
   --mic=FILE@T       from T, its offer (type 1, the first with {"claim":true}) while the last kind 16 takes one (none
@@ -379,21 +392,21 @@ CAMERA_KEYS = {"cameraState", "camera"}
 CAMERA_PAUSES = ("waiting", "background", "multitasking", "busy", "scanner", "thermal", "denied", "unavailable", "none")
 EXPECT_KEYS = SET_KEYS | {"persistent", "virtualDisplayAvailable", "sessionPaired", "linkState", "clipboard"} | AWAY_KEYS | LIST_KEYS | VD_KEYS | CAMERA_KEYS | set(HDR_KEYS) | {"profile"}
 TIMED = ("set", "raw17", "raw9", "pick", "fps-after", "room-after", "view-after", "stop-ping", "stop-read", "pairing-wanted", "keyframe", "fetch", "press", "raw25",
-         "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw54", "next-display",
+         "raw27", "move", "tap", "key", "input", "gesture", "raw28", "copy", "copy-bytes", "copy-image", "raw32", "raw7", "raw15", "raw54", "next-display", "show-virtual",
          "recording", "recording-off", "pen", "raw45", "pad", "pad-list", "raw55", "raw57",
          "send-file", "cancel-files", "raw49", "raw34", "pick-files", "cancel-receive", "unlock",
          "mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48",
          "camera-claim", "camera-stop", "camera-pause", "raw46",
-         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "text-places", "correct", "app-dates")
+         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "text-places", "correct", "app-dates", "mac-key", "raw67")
 # A device's microphone (kind 48): the flags that send it, only to a --synthetic host on this Mac.
 MIC_SENDS = ("mic", "mic-claim", "mic-end", "mic-flood", "mic-formats", "raw48")
 INPUT = ("move", "tap", "key", "input")
 # What --gesture may send: TrackpadGesture's six names (Gesture.swift). Anything else goes with --raw28.
 GESTURES = ("swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pinch", "spread")
-VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code",
+VALUED = ("host", "device", "big-payload", "flood", "identity", "pair-url", "pair-code", "pin", "hello", "hello-delay", "then-code", "pair-waits",
           "pair-hold", "expect-pair", "pair-v", "expect-menus", "ping", "dump", "room", "panel", "screen", "files-window", "expect-files", "files-pace",
           "accept-files", "expect-received", "receive-pace", "sync-dir", "pad-script", "expect-mic", "camera", "camera-corrupt", "camera-pad", "app-icon")
-PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped")
+PAIR_RESULTS = ("ok", "cable", "shown", "openOnMac", "locked", "closed", "code", "busy", "expired", "stopped", "asking", "declined")
 # Sends that read or press the host's menus: only against a host started with the fixture's pid.
 MENU_SENDS = ("fetch", "press", "raw25", "raw27")
 
@@ -699,9 +712,15 @@ def ask(cable, pin=None):
     s, fp_mac = tls_connect("sill-pair/1", pin)
     req = {"v": pair_v, "method": "ask", "proof": "", "name": device, "model": "sillclient"}
     if cable: req["cable"] = True
+    if cable and pair_waits: req["waits"] = True
+    if cable and pair_plugged: req["plugged"] = True
     s.sendall(msg(19, json.dumps(req).encode()))
+    until = time.time() + (pair_waits or 15)
     try:
         m = read_message(s, 15)
+        while pair_waits and m is not None and m[0] == 20 and json.loads(m[1]).get("waiting"):
+            r = json.loads(m[1]); print(f"  pairResult: {json.dumps(r, sort_keys=True)}"); print(f"ASK waiting: {r.get('reason')}", flush=True)
+            m = read_message(s, max(0.1, until - time.time()))
     except (OSError, ssl.SSLError) as e:
         print(f"ASK FAIL: {e}"); return None, fp_mac
     s.close()
@@ -788,18 +807,19 @@ flags = [a for a in args if a.startswith("--")]
 # after the stream has started.
 events = []
 unlock_token = 0
+mac_key_n = 0            # kind 67 (--mac-key)
 holds = []     # (from, to) seconds in: a key held (--key=USAGE,HOLD@T), while pings go four a second
 try:
     if not pos: raise ValueError("no PORT (usage: sillclient.py PORT [seconds] [desktop|none|window:ID] [flags...])")
     port = number(pos[0], "PORT"); dur = number(pos[1], "seconds", float) if len(pos) > 1 else 12
     sel = source(pos[2] if len(pos) > 2 else "desktop")
     for i, a in enumerate(flags):
-        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on|text-focus-off|text-focus-on|text-places)@([^=]*)", a)     # timed flags without a value
+        bare = re.fullmatch(r"--(stop-ping|stop-read|pairing-wanted|keyframe|next-display|show-virtual|recording|recording-off|cancel-files|pick-files|cancel-receive|mic-claim|mic-end|mic-flood|camera-claim|camera-stop|nerd-stats-off|nerd-stats-on|text-focus-off|text-focus-on|text-places)@([^=]*)", a)     # timed flags without a value
         name, _, body = (bare.group(1), "", "@" + bare.group(2)) if bare else a[2:].partition("=")
         if name in TIMED:
             text, at, t = body.rpartition("@")
             if not at: raise ValueError(f"--{name}: no @T (seconds in) in {a!r}")
-            if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display", "recording", "recording-off", "cancel-files", "pick-files",
+            if name in ("stop-ping", "stop-read", "pairing-wanted", "keyframe", "next-display", "show-virtual", "recording", "recording-off", "cancel-files", "pick-files",
                         "cancel-receive", "mic-claim", "mic-end", "mic-flood", "camera-claim", "camera-stop",
                         "nerd-stats-off", "nerd-stats-on", "text-focus-off", "text-focus-on", "text-places") and text:
                 raise ValueError(f"--{name}@T takes no value")
@@ -860,9 +880,9 @@ try:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
         elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
-                       "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--start-virtual", "--hdr", "--sync-until-still", "--sync-flat",
+                       "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--start-virtual", "--start-outright", "--hdr", "--sync-until-still", "--sync-flat",
                        "--nerd-stats", "--nerd-stats-ask", "--text-focus",
-                       "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel") and not a.startswith(("--fps=", "--expect=")):
+                       "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel", "--pair-plugged") and not a.startswith(("--fps=", "--expect=")):
             raise ValueError(f"unknown flag {a!r}")
     # --pad-script: a type 1 per line.
     script = next((a.partition("=")[2] for a in flags if a.startswith("--pad-script=")), None)
@@ -889,6 +909,9 @@ try:
     pair_ask = "--pair-ask" in flags or "--pair-ask=cable" in flags
     pair_cancel = "--pair-cancel" in flags
     ask_cable = "--pair-ask=cable" in flags
+    pair_waits = number(valued("pair-waits"), "--pair-waits", float) if valued("pair-waits") else None
+    pair_plugged = "--pair-plugged" in flags
+    if (pair_waits or pair_plugged) and not ask_cable: raise ValueError("--pair-waits and --pair-plugged need --pair-ask=cable")
     then_code = valued("then-code"); expect_pair = valued("expect-pair")
     pair_v = number(valued("pair-v"), "--pair-v") if valued("pair-v") is not None else 1
     pair_hold = number(valued("pair-hold"), "--pair-hold", float) if valued("pair-hold") else None
@@ -934,6 +957,10 @@ try:
     if any(e[2] == "unlock" for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--unlock only goes to a --synthetic host on this Mac, which posts nothing; nothing on port {port} is one.")
+    # The keys the Mac does itself likewise: any other host would do them to this Mac.
+    if any(e[2] in ("mac-key", "raw67") for e in events):
+        if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
+            raise ValueError(f"--mac-key and --raw67 only go to a --synthetic host on this Mac, which does nothing; nothing on port {port} is one.")
     # A gesture likewise: a --synthetic host logs the shortcut it would post and posts nothing
     # (docs/trackpad-gestures-plan.md §7.4); any other host would post it on this Mac.
     if any(e[2] in ("gesture", "raw28") for e in events):
@@ -941,7 +968,7 @@ try:
             raise ValueError(f"--gesture and --raw28 only go to a --synthetic host on this Mac, which posts no gesture; nothing on port {port} is one.")
     # A step likewise: a --synthetic host steps through its SILL_TEST_DISPLAYS and moves nothing; any other
     # host would step this Mac's own displays and move its pointer to the next one's centre.
-    if any(e[2] == "next-display" for e in events):
+    if any(e[2] in ("next-display", "show-virtual") for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--next-display only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
     # The Pencil likewise (docs/pencil-pressure-plan.md): a --synthetic host posts nothing; any other
@@ -974,8 +1001,9 @@ try:
                 app = json.loads(e[3]).get("app")
             except (ValueError, AttributeError):
                 app = None
-            if app is not None and (not isinstance(app, str) or not app.startswith("me.saffer.sill.test.")):
-                raise ValueError("--raw54's app must start with me.saffer.sill.test. (no app has one).")
+            # Sill itself is refused by the host at its door (OwnApp), and with SILL_TEST_VD_APPS no kind 54 opens anything.
+            if app is not None and app != "me.saffer.sill.mac" and (not isinstance(app, str) or not app.startswith("me.saffer.sill.test.")):
+                raise ValueError("--raw54's app must start with me.saffer.sill.test. (no app has one), or be Sill itself.")
     if any(e[2] == "raw15" for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--raw15 only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
@@ -1038,6 +1066,8 @@ if "--hdr" in flags:
 # --start-virtual: a device whose Start on the Virtual Desktop is on (the hello says desktopStart 1; DesktopDisplays).
 if "--start-virtual" in flags:
     hello = dict(hello if hello is not None else {"device": device}, desktopStart=1)
+if "--start-outright" in flags:
+    hello = dict(hello if hello is not None else {"device": device}, desktopStart=2)
 # --camera: this client sends its camera as generation 1 and reads type 3 (the hello says camera 1).
 if camera_file is not None:
     hello = dict(hello if hello is not None else {"device": device}, camera=1)
@@ -1194,6 +1224,7 @@ def describe(d):
     away = d.get("away"); link = d.get("link")
     vds = "-" if st.get("virtualDesktop") is None else b(st.get("virtualDesktop"))      # "-": a host before 2b
     if st.get("virtualDesktopApps") is not None: vds = f"{vds},apps:{b(st.get('virtualDesktopApps'))}"   # Open Apps on it (2026-11-29)
+    if d.get("unchosen") is not None: vds = f"{vds},unchosen:{'+'.join(d['unchosen']) or 'none'}"   # what nobody chose there (SetupCarry)
     vstate = d.get("virtualDesktopState")
     dash = lambda x: "-" if x is None else x
     extra = "" if st.get("fillPicture") is None else f" fill={b(st.get('fillPicture'))}"   # Fill the Picture (#518); nothing from a host before it
@@ -1673,6 +1704,16 @@ def fire(e, now):
         s.sendall(msg(21)); print(f"  sent kind 21 (pairing wanted) at {at}")
     elif name == "app-dates":
         s.sendall(msg(63, json.dumps({"of": text}).encode())); print(f"  sent kind 63 (the apps' dates, {text}) at {at}")
+    elif name == "mac-key":
+        global mac_key_n; mac_key_n += 1
+        key, _, given = text.partition("=")
+        ask = {"key": key.rstrip("?"), "n": mac_key_n}
+        if key.endswith("?"): ask["look"] = True
+        if given in ("on", "off"): ask["on"] = given == "on"
+        elif given: ask["with"] = given
+        s.sendall(msg(67, json.dumps(ask).encode())); print(f"  sent kind 67 (key {text}, number {mac_key_n}) at {at}")
+    elif name == "raw67":
+        s.sendall(msg(67, bytes.fromhex(text))); print(f"  sent kind 67 ({len(text) // 2} raw bytes) at {at}")
     elif name == "keyframe":
         s.sendall(msg(44)); print(f"  sent kind 44 (keyframe request) at {at}")
     elif name == "unlock":
@@ -1681,6 +1722,8 @@ def fire(e, now):
         print(f"  sent kind 51 (unlock, token {unlock_token}, {len(text)} characters) at {at}")
     elif name == "next-display":
         s.sendall(msg(47)); print(f"  sent kind 47 (next display) at {at}")
+    elif name == "show-virtual":
+        s.sendall(msg(47, b'{"stop":"virtual"}')); print(f"  sent kind 47 (the Virtual Desktop by name) at {at}")
     elif name in ("text-focus-off", "text-focus-on"):
         s.sendall(msg(64, b'{"stop":true}' if name == "text-focus-off" else b"{}"))
         print(f"  sent text focus {'stop' if name == 'text-focus-off' else 'on'} at {at}")
@@ -1895,7 +1938,7 @@ while time.time() - t0 < dur:
             if kind == 2:
                 try:
                     d = json.loads(payload)
-                    extra = f"\twindows={len(d.get('windows', []))} locked={1 if d.get('locked') else 0} offConsole={1 if d.get('offConsole') else 0} offConsoleView={1 if d.get('offConsoleView') else 0} active={json.dumps(d.get('active'))}"
+                    extra = f"\twindows={len(d.get('windows', []))} locked={1 if d.get('locked') else 0} offConsole={1 if d.get('offConsole') else 0} offConsoleView={1 if d.get('offConsoleView') else 0} unlockTyping={d.get('unlockTyping', 'none')} active={json.dumps(d.get('active'))}"
                 except ValueError:
                     extra = "\tundecodable"
             elif kind == 0:
@@ -1930,6 +1973,7 @@ while time.time() - t0 < dur:
                   + (f" capsLockSwitches={1 if d['capsLockSwitches'] else 0}" if "capsLockSwitches" in d else "")
                   + (f" specialKeys={d['specialKeys']}" if "specialKeys" in d else "")
                   + (f" keyLegends={''.join(d['keyLegends']['bare'])}|{''.join(d['keyLegends']['shifted'])}" if d.get("keyLegends") else "")
+                  + (f" combinations={d['combinations']}" if "combinations" in d else "")
                   + (f" desktopDisplays={d['desktopDisplays']}" if "desktopDisplays" in d else "")
                   + (f" desktopDisplay={d['desktopDisplay']}" if "desktopDisplay" in d else "")
                   + (f" desktopVirtual={d['desktopVirtual']}" if "desktopVirtual" in d else "")
@@ -1941,9 +1985,11 @@ while time.time() - t0 < dur:
                   + (f" files={d['files']}" if "files" in d else "")
                   + (f" desktopPick={d['desktopPick']}" if "desktopPick" in d else "")
                   + (f" desktopStart={d['desktopStart']}" if "desktopStart" in d else "")
+                  + (f" desktopByName={d['desktopByName']}" if "desktopByName" in d else "")
                   + (f" sync={d['sync']}" if "sync" in d else "")
                   + (f" unlockTyping={d['unlockTyping']}" if "unlockTyping" in d else "")
                   + (f" gamepads={d['gamepads']}" if "gamepads" in d else "")
+                  + (f" macKeys={','.join(d['macKeys'])}" if "macKeys" in d else "")
                   + (f" nativeTouch={d['nativeTouch']}" if "nativeTouch" in d else "")
                   + (f" microphone={d['microphone']}" if "microphone" in d else "")
                   + (f" camera={d['camera']}" if "camera" in d else "")
@@ -1964,6 +2010,9 @@ while time.time() - t0 < dur:
             # Whether the cursor on the Mac stands in a text field, and whether this client's click was in it (TextFocus).
             focus_heard.append([round(now - t0, 2), json.loads(payload)])
             print(f"  textFocus at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
+        elif kind == 67:
+            # The Mac's answer to one of its own keys, or a toggle that changed (MacKeyAnswer).
+            print(f"  macKey at {now - t0:.2f}s: {json.dumps(json.loads(payload), sort_keys=True, ensure_ascii=False)}")
         elif kind == 56:
             # The answer to a dictated line break's ask, or a correction not typed (DictatedBreak).
             print(f"  kind 56 at {now - t0:.2f}s: {payload.decode('utf-8', 'replace')}")
