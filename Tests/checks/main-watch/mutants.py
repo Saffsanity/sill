@@ -15,12 +15,29 @@ HOOKS = "Sources/SillHost/TestHooks.swift"
 DOG = "Sources/SillHost/PrivacyWatchdog.swift"
 A = "Sources/SillHost/ReopenPolicy.swift"
 OPEN = "Sources/SillHost/Reopener.swift"
+COUNT = "Sources/SillHost/ReopenCount.swift"
 INPUT = "Sources/SillHost/InputInjector.swift"
 PLOCK = "Sources/SillHost/PrivacyLock.swift"
 KEYS = "Sources/SillHost/KeychainIdentityStore.swift"
 PERMS = "Sources/SillMenuBar/Permissions.swift"
-READ = [P, R, A, SINK, LOCK, MODEL, COORD, HOOKS, DOG, OPEN, INPUT, PLOCK, KEYS, PERMS]
+PADS = "Sources/SillHost/PadHub.swift"
+FEED = "Sources/SillHost/SillMicrophoneFeed.swift"
+DEVICE = "Sources/SillHost/SillMicrophoneDevice.swift"
+AGENT = "Sources/SillMenuBar/AgentHost.swift"
+READ = [P, R, A, SINK, LOCK, MODEL, COORD, HOOKS, DOG, OPEN, COUNT, INPUT, PLOCK, KEYS, PERMS, PADS, FEED, DEVICE, AGENT]
 M = [
+    # No wait of the main thread's without a bound (2026-12-25), read as text.
+    ("an unlock waits for good", LOCK, "        guard done.wait(timeout: .now() + Self.upNowWait) == .success, let up", "        done.wait()\n        guard let up"),
+    ("an unlock waits half a minute", LOCK, "private static let upNowWait = 0.5\n", "private static let upNowWait = 30.0\n"),
+    ("no answer taken for a lock screen", LOCK, "so nothing is typed.\")\n            return false\n", "so nothing is typed.\")\n            return true\n"),
+    ("the follow-up holds the main thread", COORD, "                let up = await SessionLock.shared.lockScreenUp()        //", "                let up = SessionLock.shared.lockScreenUpNow()        //"),
+    ("Quit waits for the controllers for good", PADS, "        _ = done.wait(timeout: .now() + 1)\n", "        done.wait()\n"),
+    ("the sound service asked at launch", FEED, "        state = SillMicrophoneDevice.stateByFiles(app: app)\n", "        state = SillMicrophoneDevice.read(app: app).state\n"),
+    ("the microphone's first reading never made", FEED, "        reread()        // the first reading", "        // the first reading"),
+    ("the files' state asks the sound service", DEVICE, "feedFound: false)\n    }", "feedFound: device(uid: MicrophoneSetup.feedUID) != nil)\n    }"),
+    ("every permission read at each change of the status", MODEL, "                self?.permissions.refreshStatus()\n", "                self?.permissions.refresh()\n"),
+    ("the camera's read with the status", PERMS, "    private func readStatus() {\n", "    private func readStatus() {\n        camera = Self.cameraAccess()\n"),
+    ("a whole look without the two", PERMS, "began(\"a look at Sill's permissions\")\n        readStatus()\n", "began(\"a look at Sill's permissions\")\n"),
     # The asks.
     ("said at 30 s", P, "    static let limit: Double = 60\n", "    static let limit: Double = 30\n"),
     ("asked every minute", P, "    static let tick: Double = 20\n", "    static let tick: Double = 60\n"),
@@ -48,7 +65,7 @@ M = [
     ("asked every second for good", R, "        if close, !stillClose {\n            close = false\n            schedule()\n        }\n", ""),
     # What Sill was doing.
     ("the outer call named", P, "if let c = inside.last {", "if let c = inside.first {"),
-    ("a call left still named", P, "    mutating func leave() { if !inside.isEmpty { inside.removeLast() } }", "    mutating func leave() { }"),
+    ("a call left still named", P, "if inside.popLast()?.mayAsk == true { askedUntil = now }", "if inside.last?.mayAsk == true { askedUntil = now }"),
     ("a call entered not the last thing", P, "            inside.append(c)\n            last = c\n", "            inside.append(c)\n"),
     ("a handler's start not kept", P, "{ last = Crumb(what: what, at: now) }", "{ if last == nil { last = Crumb(what: what, at: now) } }"),
     # The calls.
@@ -73,7 +90,7 @@ M = [
     ("the calls never printed", R, "            if readsStack { Self.printCalls() }\n", ""),
     ("its answer never said", R, "                if let after { print(MainWatchPolicy.backLine(after)) }\n", "                _ = after\n"),
     ("started twice", R, "            guard timer == nil else { return }\n", ""),
-    ("what Sill is in never noted", R, "        crumbs.withLock { $0.enter(what, at: now, mayAsk: mayAsk) }\n        defer { crumbs.withLock { $0.leave() } }\n", ""),
+    ("what Sill is in never noted", R, "        crumbs.withLock { $0.enter(what, at: now, mayAsk: mayAsk) }\n        defer {\n            let now = uptime()\n            crumbs.withLock { $0.leave(at: now) }\n        }\n", ""),
     # The wiring.
     ("W1 a call of the sink's without its bound", SINK, "        call(.devices) { [self] in\n", "        cmio.async { [self] in\n"),
     ("W2 a call queued behind a stuck one", SINK, "        guard calls.withLock({ $0.takes(what) }) else { return false }\n", ""),
@@ -125,7 +142,8 @@ M = [
     # The record.
     ("R22 the file keeps only the last", A, "        (past.filter { $0.at <= r.at && r.at - $0.at < within } + [r])", "        ([r])"),
     ("R23 the file keeps all", A, "past.filter { $0.at <= r.at && r.at - $0.at < within } + [r]", "past + [r]"),
-    ("R24 a launch an hour later is Sill's own", A, "now >= $0.at && now - $0.at <= launchedWithin ? $0 : nil", "now >= $0.at ? $0 : nil"),
+    ("R24 a launch an hour later is Sill's own", A, "$0.why != .crash && now >= $0.at && now - $0.at <= launchedWithin ? $0 : nil", "$0.why != .crash && now >= $0.at ? $0 : nil"),
+    ("R63 a crash's reopening told as a stuck Sill's", A, "$0.why != .crash && ", ""),
     ("R25 away read as at home", A, 'words[2] == "none" ? nil : words[2] == "away"', 'words[2] == "none" ? nil : false'),
     ("R26 a call that may ask forgotten inside another", P, "inside.contains { $0.mayAsk }", "inside.last?.mayAsk == true"),
     # The watch asking, live.
@@ -138,6 +156,13 @@ M = [
     ("R33 looked at before it is said", R, "        guard said, !settled, let reopening else { return }", "        guard !settled, let reopening else { return }"),
     ("R34 the answer not told to the time", R, "                    s.seen.answered(at: now)\n", ""),
     ("R35 what macOS may ask lost", R, "$0.enter(what, at: now, mayAsk: mayAsk)", "$0.enter(what, at: now)"),
+    # A question that is over: what comes after it has its own 60 s.
+    ("R57 stuck since before the question", A, "            self.from = t\n            lost = 0\n", ""),
+    ("R58 a question before the last answer counts", A, "guard let from, t > from else { return }", "guard from != nil else { return }"),
+    ("R59 what was lost before the question kept", A, "            self.from = t\n            lost = 0\n", "            self.from = t\n"),
+    ("R60 the end of macOS's question not told to the time", R, "            if let end = question.until { s.seen.question(until: end) }\n", ""),
+    ("R61 the end of a panel's not told to the time", R, "            if l.runs { s.seen.question(until: now) }\n", ""),
+    ("R62 any call's end is a question's", P, "if inside.popLast()?.mayAsk == true {", "if inside.popLast() != nil {"),
     # Its wiring.
     ("R36 any host opened again", COORD, "        isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)\n", "        isSillApp = true\n"),
     ("R37 the lock owed never taken over", COORD, "        if let away = reopened.owed { privacy.takeOver(away: away) }\n", ""),
@@ -147,7 +172,7 @@ M = [
     ("R41 ended before the log is on the disk", OPEN, "        within(2) { fflush(stdout); HostLog.shared.flush() }\n        guard still()", "        guard still()"),
     ("R42 ended although it answers again", OPEN, "        guard still() else { return .recovered }\n", ""),
     ("R43 ended uncounted", OPEN, "        guard remember(.stuck) else { return .unremembered }\n", "        remember(.stuck)\n"),
-    ("R44 the count not read back", OPEN, "        return records().last?.text == r.text\n", "        return true\n"),
+    ("R44 the count not read back", COUNT, "        return records(in: folder).last?.text == r.text\n", "        return true\n"),
     ("R45 ended although macOS started nothing", OPEN, "                if !p.isRunning, p.terminationStatus != 0 { return .notStarted(\"open ended with \\(p.terminationStatus)\") }\n", ""),
     ("R46 the wait to put things right without an end", OPEN, "        within(3) { LeftBehind.putRight(dry: dry) }\n", "        LeftBehind.putRight(dry: dry)\n"),
     ("R47 a dry run posts", OPEN, "        if !dry {\n            // The modifiers last", "        if true {\n            // The modifiers last"),
@@ -167,6 +192,13 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.run([os.path.join(HERE, "build.sh"), WT, good], capture_output=True, text=True)
     if not os.path.exists(good):
         print("the check itself does not compile"); print(f"mutants caught: 0 of {len(M)}"); sys.exit(1)
+    # The copy without a fault must pass, or a file missing from READ would catch every mutant (2026-12-27: AgentHost.swift was).
+    clean = os.path.join(t, "clean")
+    for f in READ:
+        to = os.path.join(clean, f); os.makedirs(os.path.dirname(to), exist_ok=True); shutil.copy(os.path.join(WT, f), to)
+    r = subprocess.run([good, clean, "wiring"], capture_output=True, text=True, timeout=60)
+    if r.returncode != 0:
+        print("the copy without a fault fails: " + next((l for l in r.stdout.split("\n") if l.startswith("FAIL")), "")); print(f"mutants caught: 0 of {len(M)}"); sys.exit(1)
     for name, path, old, new in M:
         text = open(os.path.join(WT, path)).read()
         if text.count(old) != 1:

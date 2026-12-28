@@ -1,0 +1,15 @@
+# The notice once files from the Mac are kept, with Preview, Open and Save to Photos (docs/files-plan.md §8.4): the Duo's cover
+# both ways, one file and three, the largest text; open, half open as a book, folded like a laptop; the file gone to Photos.
+cover-one           -SillLayout 466x678 -SillHinge closed -SillFiles received --pose=closed-upright
+cover-three         -SillLayout 466x678 -SillHinge closed -SillFiles received3 --pose=closed-upright
+cover-three-largest -SillLayout 466x678 -SillHinge closed -SillFiles received3 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL --pose=closed-upright
+cover-saved         -SillLayout 466x678 -SillHinge closed -SillFiles photosSaved --pose=closed-upright
+cover-moved         -SillLayout 466x678 -SillHinge closed -SillFiles receivedmoved --pose=closed-upright
+cover-side-three    -SillLayout 678x466 -SillHinge closed -SillFiles received3 --pose=closed-side
+flat-three          -SillLayout 951x669 -SillHinge flat -SillFiles received3 --pose=flat-landscape
+book-three-largest  -SillLayout 951x669 -SillHinge half -SillFiles received3 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL --pose=book
+laptop-three        -SillLayout 669x951 -SillHinge half -SillFiles received3 --pose=laptop
+laptop-three-largest -SillLayout 669x951 -SillHinge half -SillFiles received3 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL --pose=laptop
+# What Open opens: the system's picker at From ‹Mac›, with Notes, Plan and Shopping list in it.
+open-folder         -SillLayout 466x678 -SillHinge closed -SillFiles receivedopen --pose=closed-upright --wait=8
+open-folder-flat    -SillLayout 951x669 -SillHinge flat -SillFiles receivedopen --pose=flat-landscape --wait=8

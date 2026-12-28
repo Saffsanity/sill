@@ -297,21 +297,24 @@ check(halves.contains("DuoPosture.portraitSplit(size, duoFold,") && halves.conta
       && halves.contains("folded: !metrics.phone && laptopPlace != nil,"), "the halves, the row over the keyboard and Laptop Keyboard by the layout's")
 check(screen.contains("laptopPlace: hidden ? nil : LaptopScreen.place(size, fold: posture.info(in: size)))") && screen.contains("tour: tour != nil, laptopPlace: laptopPlace,\n"),
       "the upright half is told where the crease is, by its own size, the swipe in's too")
-check(halves.contains("{ duoFold.horizontalBand == nil ? laptopPlace?.height ?? 0 : 0 }") && halves.contains("laptop ? creaseOver + LaptopKeyboard.top : metrics.padTop\n")
+check(halves.contains("{ duoFold.horizontalBand == nil ? laptopPlace?.height ?? 0 : 0 }") && halves.contains("laptop ? keysTop ?? creaseOver + LaptopKeyboard.top : metrics.padTop\n")
       && halves.contains(".padding(.top, top)\n"), "without a fold the keyboard leaves the crease's room itself, and only while it shows")
 check(halves.contains("LaptopKeyboard.keyHeight(width: row, room: height - top - metrics.rowGap - metrics.padBottom)")
       && halves.contains(".frame(height: laptop ? LaptopKeyboard.height(keys: key) : nil, alignment: .top)") && halves.contains("width: width, keyHeight: keyHeight,"), "keys as large as the screen has room for")
 // Whatever is drawn in the crease is told where it is, never asks the fold: an iPad has none (Controls in the Crease, #754).
 check(!halves.contains("let band = duoFold.horizontalBand"), "what stands in the crease goes by laptopPlace")
 check(panel.contains("""
-        if laptopKeyboard, folds {
-            RowDivider()
-            Toggle(isOn: $laptopFlat) {
-                Text(LaptopFlat.Copy.title)
-""") && panel.contains("                .rowFrame()\n                laptopFlatRow\n")
-      && panel.contains("            Footnote(text: folds ? LaptopKeyboard.Copy.footnote : LaptopKeyboard.Copy.footnoteIPad)\n            if laptopKeyboard, folds { Footnote(text: LaptopFlat.Copy.footnote) }"),
+                if laptopKeyboard {
+                    if folds {
+                        RowDivider()
+                        one(.laptopFlat)
+                    }
+                    RowDivider()
+                    one(.creaseStrip)
+""") && panel.contains("        Toggle(isOn: $laptopFlat) {\n            RowName(LaptopFlat.Copy.title)")
+      && panel.contains("            Footnote(text: folds ? LaptopKeyboard.Copy.footnote : LaptopKeyboard.Copy.footnoteIPad)\n            if laptopKeyboard {\n                if folds { Footnote(text: LaptopFlat.Copy.footnote) }\n"),
       "its row right under Laptop Keyboard, there only while that is on, and only on a Duo")
-check(panel.contains("LaptopScreen.offered(foldable: folds, iPad: !DuoLayout.phoneArrangement, onAMac: Self.onAMac)") && panel.contains("        if offersLaptopKeyboard {\n            Rows {\n                Toggle(isOn: $laptopKeyboard)")
+check(panel.contains("LaptopScreen.offered(foldable: folds, iPad: !DuoLayout.phoneArrangement, onAMac: Self.onAMac)") && panel.contains("        if offersLaptopKeyboard {\n            keysHeading\n            Rows {\n                one(.laptopKeyboard)")
       && panel.contains("private var folds: Bool { duoEnvironment.hinge != .unknown }") && panel.contains("h.laptopKeyboard = offersLaptopKeyboard"), "Laptop Keyboard's own row where it is offered")
 
 print("laptop-flat: \(checks) checks, \(failures) failed")

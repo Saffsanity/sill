@@ -221,6 +221,23 @@ package enum VirtualDesktopSize {
             + "the size that works, the picture scaled."
     }
 
+    /// Whether a follow in place that did not land (`outcome`) says that macOS does not keep `size`, so that it is not asked again
+    /// this run (`refused`): the display went back to the size it had, and none of Sill's has been at `size` in this run (`had`, the
+    /// ids). A display that took neither the new size nor its own back is itself at fault (`InPlace`'s `remove`): it goes, and the next
+    /// one is made at `size`, where the make judges it (`afterMake`). On Noah's Mac, 2026-12-26 02:36:44, one that macOS read no
+    /// mode of any more took neither 1402×850 nor 979×612; 1402×850, kept all evening, was then never asked again, and his
+    /// iPhone Duo's desktop was made at 1319×800 and scaled for as long as Sill stayed open.
+    static func saysNotKept(_ size: Size, outcome: InPlace.Action, had: Set<String>) -> Bool {
+        guard case .fellBack = outcome else { return false }
+        return saysNotKept(size, had: had)
+    }
+
+    /// The same of a make that did not come up at `size` (`afterMake`). A size of Sill's own display in this run is no lesson the first
+    /// time (a busy Mac that was slow, a display at fault): this display is made at the size that works, and `size` is asked again. The
+    /// coordinator takes it out of `had` then, so one that does not land twice running is learnt all the same, and no turn of the
+    /// device waits for it for ever.
+    static func saysNotKept(_ size: Size, had: Set<String>) -> Bool { !had.contains(id(size)) }
+
     /// The most Sill's own Desktop display refreshes at: the most any iPhone or iPad shows on its own screen.
     static let fullRate = 120
 
@@ -244,14 +261,36 @@ package enum VirtualDesktopSize {
     /// every second refresh, every fourth), never the display.
     ///
     /// The one exception keeps the frames even: a stream rate that does not divide the screens' (30 and 60 divide both 60 and
-    /// 120; an iPad's external display at 100 or 75 Hz, a limit of 60 on it) gets the highest rate under it that it does
-    /// (`evenRate`).
-    static func rate(screens: [Int?], asked: Int?, limit: Int) -> Int {
+    /// 120; a limit of 80 does not divide 120, nor 60 an iPad's external display at 100 or 75 Hz) gets the highest rate under
+    /// it that it does (`evenRate`).
+    ///
+    /// So an 80 fps device alone has the display at 80 as well and every frame it draws is sent. Noah, 2026-12-27, of 90 then (80 since that
+    /// morning: no iPhone's screen has a 90), offered 120 with three of every four frames sent: "I would prefer that we lower the virtual desktop to 90 Hertz and send all the frames that will send
+    /// out, because 3 of every 4 frames is inconsistent." Held by a limit of 80 it never goes over it either.
+    ///
+    /// With several devices the display runs at the highest rate any of them asks (`asked`), and each is sent its own from that (`DevicePace`).
+    /// Noah, 2026-12-27: "With both connected, the display stays at 120 and the 90 device is set at 90. With only a 90 device, the display is 90.
+    /// … Basically, you can get 90 frames out of 120, but you can't get 120 out of 90. So render at 120 and only set 90 to 90 and send the full 120
+    /// to 120."
+    ///
+    /// `has`: the rate the display that exists was last asked for. One that shows the highest rate asked is not raised for a slower one: at 80 and
+    /// asked 60 (Low Power Mode) it goes to 60, not to 120 with every second frame sent; at 60 for an iPad mini it stays there beside an iPhone that
+    /// asks 60 too. At 120 and asked 60 or 30 it stays at 120, evenly, as since 2026-12-23.
+    static func rate(screens: [Int?], asked: Int?, limit: Int, has: Int? = nil) -> Int {
+        // A limit under 60 holds what is sent alone: 30 for an iPad mini under a limit of 40 is every second refresh of its 60, never a display at 40.
+        let limit = max(24, limit), sent = min(limit, max(24, asked ?? limit)), most = evenRate(limit < 60 ? sent : limit, upTo: fastest(screens))
+        guard let has, has < most, has >= sent else { return evenRate(sent, upTo: most) }
+        return evenRate(sent, upTo: has)
+    }
+
+    /// The rate a Mac with no screen has its one display made at: as `rate`, but never held under the screens' by a slower device that came first,
+    /// since that display is only ever raised (`raisesHeadlessRate`) and its apps may keep the rate it was made at.
+    static func headlessRate(screens: [Int?], asked: Int?, limit: Int) -> Int {
         evenRate(min(max(24, limit), max(24, asked ?? 60)), upTo: fastest(screens))
     }
 
     /// The highest refresh rate, `most` at most, that a stream of `stream` frames a second divides, so that its frames are a
-    /// whole number of refreshes apart: 120 for 24, 30, 40, 60 and 120; 100 for 50 and 100; 75 for 75; `most` for a faster one.
+    /// whole number of refreshes apart: 120 for 24, 30, 40, 60 and 120, so a device at 40 alone has every third refresh of 120; 80 for 80; 100 for 50 and 100; 75 for 75; `most` for a faster one.
     static func evenRate(_ stream: Int, upTo most: Int) -> Int {
         stream >= most ? most : most / max(1, stream) * max(1, stream)
     }
@@ -380,21 +419,34 @@ package enum VirtualDesktopSize {
     package static var customRetinaLong: Int { 2 * phoneLong }
     package static var customRetinaShort: Int { 2 * phoneShort }
 
-    /// The refresh rates the picker offers: 0, Automatic (the default: the devices' fastest screen's, `rate`), then 30, 60 and 120 Hz; Custom… takes any of
+    /// The refresh rates the picker offers: 0, Automatic (the default: the devices' fastest screen's, `rate`), then 30, 60, 80 and 120 Hz; Custom… takes any of
     /// `customRates`.
-    package static let rateChoices = [0, 30, 60, 120]
+    package static let rateChoices = [0, 30, 60, 80, 120]
     /// A rate the person may type: a whole number of 24 (the least Sill streams at, `rate`) to 120 Hz (the most any iPhone
     /// or iPad shows).
     package static let customRates: ClosedRange<Int> = 24...120
     /// Whether `hz` is a rate the person may have chosen: 0 (Automatic) or one of `customRates`.
     package static func rateAllowed(_ hz: Int) -> Bool { hz == 0 || customRates.contains(hz) }
 
-    /// The display's rate for the person's choice `choice` (0, Automatic, and a choice not allowed: `rate(screens:asked:limit:)`):
-    /// the rate chosen, whatever the Mac's Frame Rate limit (`limit`), which holds what is sent. Where the limit does not
-    /// divide it (90 Hz with a limit of 60), the highest rate under it that the limit does, so the frames sent stay even.
-    static func rate(choice: Int, screens: [Int?], asked: Int?, limit: Int) -> Int {
-        guard choice != 0, customRates.contains(choice) else { return rate(screens: screens, asked: asked, limit: limit) }
-        return evenRate(max(24, limit), upTo: choice)
+    /// The display's rate for the person's choice `choice` (0, Automatic, and a choice not allowed: `rate(screens:asked:limit:has:)`):
+    /// the rate chosen, whatever the Mac's Frame Rate limit (`limit`) and the devices' own rates, which hold what is sent. Where what is sent does not
+    /// divide it (80 Hz with a limit of 60, 120 Hz for a device at 80), the highest rate under it that it does, so the frames sent stay even.
+    static func rate(choice: Int, screens: [Int?], asked: Int?, limit: Int, has: Int? = nil) -> Int {
+        guard choice != 0, customRates.contains(choice) else { return rate(screens: screens, asked: asked, limit: limit, has: has) }
+        let limit = max(24, limit)
+        return evenRate(min(limit, max(24, asked ?? limit)), upTo: evenRate(limit, upTo: choice))
+    }
+
+    /// The rate the Virtual Desktop is MADE at: as `rate`, but at a limit that does not divide the screens' the most it allows, and at a rate the
+    /// person chose that one, though the devices may ask for less now (Low Power Mode at 80): the look at the make's end lowers it in place, and as that
+    /// is over it goes up in place too, never over the rate it was made at (`rateStep`). `keeps`: a change in place did not work out here, so it is
+    /// made at the one wanted now.
+    static func makeRate(choice: Int, screens: [Int?], asked: Int?, limit: Int, keeps: Bool) -> Int {
+        let now = rate(choice: choice, screens: screens, asked: asked, limit: limit)
+        if keeps { return now }
+        if choice != 0, customRates.contains(choice) { return evenRate(max(24, limit), upTo: choice) }
+        let most = fastest(screens), under = evenRate(max(24, limit), upTo: most)
+        return under == most || limit < 60 ? now : under
     }
 
     /// "Same as main display": the main display's mode as the person set it (`points`, its "looks like" size; `scale`, its
@@ -435,7 +487,7 @@ package enum VirtualDesktopSize {
         }
     }
 
-    /// A rate choice in words: "Automatic", "30 Hz", "60 Hz", "120 Hz", "90 Hz"; one not allowed reads as Automatic. Until
+    /// A rate choice in words: "Automatic", "30 Hz", "60 Hz", "120 Hz", "80 Hz"; one not allowed reads as Automatic. Until
     /// 2026-12-23 Automatic was "Match the device", which the display no longer does (`rate`): the stream does.
     package static func rateWords(_ hz: Int) -> String { hz == 0 || !customRates.contains(hz) ? "Automatic" : "\(hz) Hz" }
 
@@ -697,6 +749,8 @@ package enum VirtualDesktopSize {
             case switchRefused(Int32)
             /// The switch answered, and the display never reached 2x.
             case switchLate
+            /// A rate alone (`RateInPlace`): the display took it, and the apps open on it go on at another, this one (nil: not read).
+            case appsKeep(Int?)
         }
 
         enum Action: Equatable {
@@ -794,7 +848,7 @@ package enum VirtualDesktopSize {
         /// A step refused, late or elsewhere: on the way to `to`, back to `from` (nothing to do when it reads `from` at 2x
         /// already); on the way back, the display goes.
         private mutating func fail(_ why: Failure, reading: Size?, at now: Double) -> Action {
-            trace.append("\(Self.failureWords(why)) at +\(ms(now)) ms")
+            trace.append("\(Self.failureWords(why)) at +\(ms(now)) ms" + (why == .late ? ", at " + (reading.map(Self.words) ?? "no mode macOS reads") : ""))
             guard goal == to else {
                 phase = .ended
                 return .remove(failure ?? why)
@@ -824,6 +878,7 @@ package enum VirtualDesktopSize {
             case .notListed: return "macOS did not list its 2x mode as usable"
             case .switchRefused(let code): return "macOS refused the switch to its 2x mode (complete \(code))"
             case .switchLate: return "the switch did not land in time"
+            case .appsKeep(let hz): return hz.map { "the apps open on it would go on drawing at \($0) Hz" } ?? "what the apps open on it draw at could not be read"
             }
         }
 
@@ -892,40 +947,67 @@ package enum VirtualDesktopSize {
     // (`rate`), so what changes it is a device with a faster screen that comes (made again), that one gone (lowered, once it
     // has been away as long as the display itself waits: `ScreensLeft`), and the person's own choice of a Refresh Rate. A lower one the live display
     // takes in place: `applySettings:` with the size it has alone at the new rate, as a size is followed in place, the same
-    // display and its windows where they are. A higher one never: apps on it would go on drawing at the rate the display was
-    // made with (Noah's report of 2026-12-22, reproduced), so it is removed and made again at the rate, its windows out and back
-    // (DesktopWindowLedger), as is one that will not take a lower rate.
+    // display and its windows where they are. One higher than the display was MADE at never: apps on it go on drawing at the rate it was
+    // made with (Noah's report of 2026-12-22, reproduced: made at 30, raised to 120, a page went on at 30), so it is removed and made again
+    // at the rate, its windows out and back (DesktopWindowLedger), as is one that will not take a rate.
+    //
+    // Since 2026-12-27 a rate up to the one it was made at is taken in place too (80 to 60 as Low Power Mode comes on, back to 80 as it goes). Whether
+    // the apps open on it follow is not known from any measurement, up or down, so each change asks: a display link of Sill's own on that display,
+    // running since before the change, stands for an open app's (`appsRate`; #712 asks the same way what apps are told of Color). Told right, or a
+    // rate the new one divides (`evenOn`: 120 on 60 Hz draws every second time for nothing, evenly): done. Told anything else: made again, and from then
+    // on (`keeps`) every change to a rate the one it was made at is no multiple of goes that way at once.
 
-    /// The screens of the devices that left a moment ago. They still count against lowering the display that exists, so an
-    /// iPhone put away for a few seconds beside an iPad mini does not have it lowered as it goes and made again as it is back
-    /// (about 3 s of the main display). `hold`: as long as the display itself waits for a device (Settings › Displays' Keep it
+    /// How many ticks of a display link say its rate, and how old the last may be, in seconds.
+    static let rateTicks = 7, rateFresh = 0.25
+    /// How long an open app may take to be told the display's new rate, from its landing: the ticks for it at 24 Hz and as much again.
+    static let tellWait = 0.6
+
+    /// The rate a display link runs at, by its last ticks' own times (`times`, seconds, oldest first): one over the middle of the gaps between them, so
+    /// that a tick missed while the main thread was busy changes nothing. Nil for fewer than `rateTicks`, or none since `rateFresh`.
+    static func appsRate(_ times: [Double], now: Double) -> Double? {
+        let last = times.suffix(rateTicks)
+        guard last.count == rateTicks, let newest = last.last, now - newest <= rateFresh else { return nil }
+        let gap = zip(last.dropFirst(), last).map { $0 - $1 }.sorted()[(rateTicks - 1) / 2]
+        return gap > 0 ? 1 / gap : nil
+    }
+
+    /// Whether an app that draws `told` times a second draws evenly, and often enough, on a display at `hz`: once a refresh, or twice, or more.
+    static func evenOn(_ told: Double, hz: Int) -> Bool {
+        let times = told / Double(max(1, hz)), whole = times.rounded()
+        return whole >= 1 && abs(times - whole) <= 0.04 * whole
+    }
+
+    /// The devices that left a moment ago, or that nobody looks at since then (`DeviceTakes`). They still count against lowering the display that
+    /// exists, and the stream on it, so an iPhone put away for a few seconds beside an iPad mini does not have it lowered as it goes and made again
+    /// as it is back (about 3 s of the main display). `hold`: as long as the display itself waits for a device (Settings › Displays' Keep it
     /// after no device shows it, 5 or 30 s: VirtualDesktopLife.graceSeconds).
     struct ScreensLeft: Equatable {
-        struct Left: Equatable { let hz: Int?; let at: Double }
+        struct Left: Equatable { let hz: Int?; let asks: Int; let at: Double }
         private(set) var left: [Left] = []
 
-        /// A device whose screen is `hz` (nil: not said) left at `now`; those past `hold` are forgotten.
-        mutating func left(_ hz: Int?, at now: Double, hold: Double) {
+        /// A device whose screen is `hz` (nil: not said), which asked for `asks` frames a second, left at `now`; those past `hold` are forgotten.
+        mutating func left(_ hz: Int?, asks: Int, at now: Double, hold: Double) {
             left.removeAll { now - $0.at >= hold }
-            left.append(Left(hz: hz, at: now))
+            left.append(Left(hz: hz, asks: asks, at: now))
         }
 
-        /// The screens that still count at `now`.
-        func counting(at now: Double, hold: Double) -> [Int?] { left.filter { now - $0.at < hold }.map(\.hz) }
+        /// Those that still count at `now`.
+        func counting(at now: Double, hold: Double) -> [Left] { left.filter { now - $0.at < hold } }
 
         /// When the next of them stops counting, nil for none: the look that may lower the display.
         func next(after now: Double, hold: Double) -> Double? { left.map { $0.at + hold }.filter { $0 > now }.min() }
     }
 
-    /// The rate it should have now: the person's chosen rate, else the fastest connected screen's (`rate(screens:asked:limit:)`,
-    /// as at a make), but never lower than it `has` (the rate it was last asked for) for a screen that left a moment ago
-    /// (`left`, `ScreensLeft`); one gone never raises it. Nil while no device is connected (`screens` empty) and no rate is
-    /// chosen: it keeps the rate it has (the last device leaving changes nothing, and the next one's is taken when it comes).
-    static func rateWanted(choice: Int, screens: [Int?], left: [Int?], asked: Int?, limit: Int, has: Int) -> Int? {
+    /// The rate it should have now: the highest any connected device asks for, kept even (`rate(choice:screens:asked:limit:has:)`), but never lower
+    /// than it `has` (the rate it was last asked for) for a device that left a moment ago (`left`, `ScreensLeft`); one gone never raises it. Nil
+    /// while no device is connected (`screens` empty) and no rate is chosen: it keeps the rate it has (the last device leaving changes
+    /// nothing, and the next one's is taken when it comes).
+    static func rateWanted(choice: Int, screens: [Int?], left: [ScreensLeft.Left], asked: Int?, limit: Int, has: Int) -> Int? {
         guard !screens.isEmpty || (choice != 0 && customRates.contains(choice)) else { return nil }
-        let now = rate(choice: choice, screens: screens, asked: asked, limit: limit)
+        let now = rate(choice: choice, screens: screens, asked: asked, limit: limit, has: has)
         guard now < has, !left.isEmpty else { return now }
-        return min(has, max(now, rate(choice: choice, screens: screens + left, asked: asked, limit: limit)))
+        let held = ([asked ?? 0] + left.map(\.asks)).max()
+        return min(has, max(now, rate(choice: choice, screens: screens + left.map(\.hz), asked: held, limit: limit, has: has)))
     }
 
     /// What a look at the rate does.
@@ -935,32 +1017,42 @@ package enum VirtualDesktopSize {
         /// The Mac is locked, or a make, a removal or a follow is under way: looked at again at its end (the unlock's look,
         /// each change's own look).
         case later
-        /// A lower rate: the live display takes it (`RateInPlace`).
+        /// A rate up to the one it was made at: the live display takes it (`RateInPlace`).
         case inPlace
-        /// A higher rate: removed and made again at it, so that the apps on it draw at it too.
+        /// A higher one, or one its apps are known not to follow: removed and made again at it, so that they draw at it too.
         case remake
     }
 
     /// The step for the rate `wanted` (`rateWanted`; nil: none known) on a display last asked for `asked` (not the rate it
     /// came up at: a display macOS keeps at another rate is not asked again and again): nothing for none or the same; later
     /// while locked or `busy` (a make, a removal, a follow or a switch under way, or a size follow due while it shows, which
-    /// goes first); else in place for a lower rate and made again for a higher one, whether a device shows it or not (a
-    /// display no device shows keeps its windows, and is the one shown again within its wait).
-    static func rateStep(wanted: Int?, asked: Int, locked: Bool, busy: Bool) -> RateStep {
+    /// goes first); else in place up to the rate it was `made` at (nil: not known, the one last asked for) and made again for a higher one,
+    /// whether a device shows it or not (a display no device shows keeps its windows, and is the one shown again within its wait).
+    /// `keeps`: a change in place did not work out this run (macOS refused it, or the apps stayed at the rate the display was made at), so one to a rate
+    /// that one is no multiple of is made again at once. `waits`: no device shows it and it stays all the same (Noah, 2026-12-24): a
+    /// higher rate, and any its apps would not draw evenly at if they are not told, then waits until one does, since a removal would
+    /// move its windows to the Mac's screen, and nothing would make it again.
+    static func rateStep(wanted: Int?, asked: Int, made: Int? = nil, keeps: Bool = false, locked: Bool, busy: Bool, waits: Bool = false) -> RateStep {
         guard let wanted, wanted != asked else { return .nothing }
         if locked || busy { return .later }
-        return wanted < asked ? .inPlace : .remake
+        let made = made ?? asked, even = evenOn(Double(made), hz: wanted)
+        if waits, wanted > asked || !even { return .later }
+        return wanted <= max(made, asked) && !(keeps && !even) ? .inPlace : .remake
     }
 
-    /// The rate a size followed in place asks for with it: the rate wanted when it is lower than the one last asked for, else
-    /// that one (a higher rate is never taken in place: `rateStep`, at the follow's end).
-    static func rateWithSize(wanted: Int?, asked: Int) -> Int { min(wanted ?? asked, asked) }
+    /// The rate a size followed in place asks for with it: the rate wanted when it is lower than the one last asked for and divides it, so
+    /// that the apps on it draw evenly whether they are told or not; else that one, and the look at the follow's end takes the rate by itself (`rateStep`).
+    static func rateWithSize(wanted: Int?, asked: Int) -> Int {
+        guard let wanted, wanted < asked, asked % max(1, wanted) == 0 else { return asked }
+        return wanted
+    }
 
-    /// The line for a display made again for a higher rate, before the windows moved are added: "Virtual Desktop: 120 Hz from
-    /// now on (it is at 60 Hz, which its apps would keep drawing at); removed it: the next one is made at 120 Hz."
-    static func higherRateLine(from: Int, to: Int) -> String {
-        "Virtual Desktop: \(to) Hz from now on (it is at \(from) Hz, which its apps would keep drawing at); "
-            + "removed it: the next one is made at \(to) Hz."
+    /// The line for a display made again for another rate, before the windows moved are added: "Virtual Desktop: 120 Hz from
+    /// now on (it was made at 60 Hz, which its apps would keep drawing at); removed it: the next one is made at 120 Hz." `next`: what it is made
+    /// at then (`makeRate`), where that is another (60 wanted of a display made at 80, and 120 for a new one).
+    static func remadeRateLine(made: Int, to: Int, next: Int? = nil) -> String {
+        "Virtual Desktop: \(to) Hz from now on (it was made at \(made) Hz, which its apps would keep drawing at); "
+            + "removed it: the next one is made at \(next ?? to) Hz."
     }
 
     /// One rate change in place, step by step, as `InPlace` changes a size: `applySettings:` with the size the display has
@@ -968,11 +1060,19 @@ package enum VirtualDesktopSize {
     /// at the rate within `InPlace.landWait`) or elsewhere (another size, or no mode): `remake`, the display removed, its
     /// windows first to the main display, and made again at the rate by the Desktop that still shows its stop (or at its
     /// next make), so it is never left at a rate it was not asked for. Times are seconds on one clock; `ms` from `started`.
+    ///
+    /// `asksApps` (the Virtual Desktop; a Mac with no screen has no other display to go to): at the rate, it waits up to `tellWait` for what an app open
+    /// on it is told (`apps`, `appsRate`) to be even on it; told otherwise it is `remake` too. Nothing read at all: a lower rate stands, as before there was
+    /// anything to ask, and a higher one does not (an app left at half the rate is what 2026-12-22's report was).
     struct RateInPlace: Equatable {
         let size: Size
         let from: Int
         let to: Int
         let started: Double
+        let asksApps: Bool
+        /// When it was at the rate, and what the apps on it were told last.
+        private(set) var landed: Double?
+        private(set) var told: Int?
         private(set) var landing = false
         private(set) var ended = false
         private(set) var deadline: Double = .infinity
@@ -988,29 +1088,37 @@ package enum VirtualDesktopSize {
             case remake(InPlace.Failure, ms: Int)
         }
 
-        init(size: Size, from: Int, to: Int, at now: Double) {
+        init(size: Size, from: Int, to: Int, asksApps: Bool = false, at now: Double) {
             self.size = size
             self.from = from
             self.to = to
+            self.asksApps = asksApps
             started = now
         }
 
         var first: Action { .apply(size, hz: to) }
 
         /// applySettings: answered (`answered`: YES; false for NO or a throw); the display reads `reading` at `hz` now.
-        mutating func applied(_ answered: Bool, reading: Size?, hz: Int?, at now: Double) -> Action {
+        mutating func applied(_ answered: Bool, reading: Size?, hz: Int?, apps: Double? = nil, at now: Double) -> Action {
             guard !landing, !ended else { return .wait }
             guard answered else { return end(.refused, at: now) }
             landing = true
             deadline = now + InPlace.landWait
-            return saw(reading, hz: hz, at: now)
+            return saw(reading, hz: hz, apps: apps, at: now)
         }
 
-        /// The display reads `reading` at `hz` now (nil: no mode, or no rate read).
-        mutating func saw(_ reading: Size?, hz: Int?, at now: Double) -> Action {
+        /// The display reads `reading` at `hz` now (nil: no mode, or no rate read), and an app open on it draws at `apps` (nil: not read).
+        mutating func saw(_ reading: Size?, hz: Int?, apps: Double? = nil, at now: Double) -> Action {
             guard landing, !ended else { return .wait }
             if let reading, reading != size { return end(.elsewhere(reading), at: now) }
             if reading == size, hz == to {
+                let since = now - (landed ?? now)
+                landed = landed ?? now
+                told = apps.map { Int($0.rounded()) }
+                if asksApps, !(apps.map { VirtualDesktopSize.evenOn($0, hz: to) } ?? false) {
+                    guard since >= VirtualDesktopSize.tellWait else { return .wait }
+                    if apps != nil || to > from { return end(.appsKeep(told), at: now) }
+                }
                 ended = true
                 return .done(ms: ms(now))
             }
@@ -1025,17 +1133,18 @@ package enum VirtualDesktopSize {
         func ms(_ now: Double) -> Int { Int((1000 * (now - started)).rounded()) }
     }
 
-    /// The rate's line once it is done: "Virtual Desktop: 120 Hz now (was 30 Hz), in place in 318 ms: 1402×850 pt @2×."; or
+    /// The rate's line once it is done: "Virtual Desktop: 90 Hz now (was 60 Hz), in place in 398 ms: 1402×850 pt @2×; the apps on it are told 90 Hz."; or
     /// "Virtual Desktop: did not take 120 Hz in place (applySettings: answered NO, after 2 ms); removed it: the next one is
     /// made at 120 Hz." (the windows moved, and a test host's mark, added by the removal). Nil for anything else.
-    static func rateLine(_ machine: RateInPlace, outcome: RateInPlace.Action) -> String? {
+    static func rateLine(_ machine: RateInPlace, outcome: RateInPlace.Action, next: Int? = nil) -> String? {
         switch outcome {
         case .done(let ms):
+            let apps = !machine.asksApps ? "" : machine.told.map { "; the apps on it are told \($0) Hz" } ?? "; what the apps on it are told could not be read"
             return "Virtual Desktop: \(machine.to) Hz now (was \(machine.from) Hz), in place in \(ms) ms: "
-                + "\(machine.size.widthPt)×\(machine.size.heightPt) pt @\(machine.size.scale)×."
+                + "\(machine.size.widthPt)×\(machine.size.heightPt) pt @\(machine.size.scale)×\(apps)."
         case .remake(let f, let ms):
             return "Virtual Desktop: did not take \(machine.to) Hz in place (\(InPlace.failureWords(f)), after \(ms) ms); "
-                + "removed it: the next one is made at \(machine.to) Hz."
+                + "removed it: the next one is made at \(next ?? machine.to) Hz."
         case .apply, .wait:
             return nil
         }
@@ -1055,7 +1164,8 @@ package enum VirtualDesktopSize {
     /// back when Sill gives it (MainDisplay.TestMac); `mainKept`, the same but macOS takes none back; `mainFollow`, macOS
     /// had saved them at the size a follow in place gives it, and makes it the main display then.
     /// `makeRefused`, no size comes up at all (a Mac that cannot make it: the Desktop stays on the main display);
-    /// `madeHz`, a Mac with no screen's display comes up at that rate, not the one asked for (for `raisesHeadlessRate`).
+    /// `madeHz`, a Mac with no screen's display comes up at that rate, not the one asked for (for `raisesHeadlessRate`);
+    /// `appsKeep`, the apps open on it go on at the rate it was made at whatever it changes to (else they are told each).
     struct TestKnobs: Equatable {
         var switchRefused = false
         var stuck = false
@@ -1067,19 +1177,25 @@ package enum VirtualDesktopSize {
         var mainFollow = false
         var makeRefused = false
         var madeHz: Int?
+        /// Another Color in place (VirtualDesktopColor.TestTold): `applySettings:` answers NO; the apps that are open are never
+        /// told; or they are told of the plain change.
+        var colorRefused = false
+        var colorUntold = false
+        var colorTold = false
+        var appsKeep = false
         init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false, rateRefused: Bool = false,
              main: Bool = false, mainKept: Bool = false, mainFollow: Bool = false,
-             makeRefused: Bool = false, madeHz: Int? = nil) {
+             makeRefused: Bool = false, madeHz: Int? = nil, appsKeep: Bool = false) {
             self.switchRefused = switchRefused; self.stuck = stuck; self.late = late; self.shortOneX = shortOneX
             self.rateRefused = rateRefused; self.main = main; self.mainKept = mainKept; self.mainFollow = mainFollow
-            self.makeRefused = makeRefused; self.madeHz = madeHz
+            self.makeRefused = makeRefused; self.madeHz = madeHz; self.appsKeep = appsKeep
         }
     }
 
     static let testStepsVariable = "SILL_TEST_VD_STEPS"
 
     /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, `rate-refused`, `main`, `main-kept`,
-    /// `main-follow`, `make-refused`, `made-30` (any rate of `customRates`), separated by commas) on a test host whose Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP
+    /// `main-follow`, `make-refused`, `color-refused`, `color-untold`, `color-told`, `apps-keep`, `made-30` (any rate of `customRates`), separated by commas) on a test host whose Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP
     /// took): its knobs and the line it prints at start; a word it does not know, or the variable without the hook, is a
     /// line and no knob.
     static func testSteps(environment: [String: String], on: Bool) -> (knobs: TestKnobs, line: String?) {
@@ -1099,12 +1215,16 @@ package enum VirtualDesktopSize {
             case "main-kept": k.main = true; k.mainKept = true
             case "main-follow": k.main = true; k.mainFollow = true
             case "make-refused": k.makeRefused = true
+            case "color-refused": k.colorRefused = true
+            case "color-untold": k.colorUntold = true
+            case "color-told": k.colorTold = true
+            case "apps-keep": k.appsKeep = true
             case let w where w.hasPrefix("made-") && Int(w.dropFirst(5)).map(customRates.contains) == true: k.madeHz = Int(w.dropFirst(5))
             default: unknown.append(word)
             }
         }
         guard unknown.isEmpty else {
-            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused and made-30 (24 to 120), separated by commas.")
+            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused, color-refused, color-untold, color-told, apps-keep and made-30 (24 to 120), separated by commas.")
         }
         return (k, "Test Virtual Desktop: its said display's steps: \(raw) (\(testStepsVariable)), not as the probes measured them.")
     }
@@ -1132,8 +1252,9 @@ package enum VirtualDesktopSize {
         private(set) var listed: Size?
         private var pending: (size: Size, at: Double, lists: Size?)?
         private var refused = false
-        /// Its rate now, and one on its way.
+        /// Its rate now, the one it was made at, and one on its way.
         private(set) var hz: Int
+        let madeHz: Int
         private var pendingHz: (hz: Int, at: Double)?
 
         init(made: Size, backing: Backing, hz: Int = 60, knobs: TestKnobs = TestKnobs()) {
@@ -1141,6 +1262,7 @@ package enum VirtualDesktopSize {
             self.backing = backing
             self.knobs = knobs
             self.hz = hz
+            madeHz = hz
             now = Self.madeAt(made, knobs: knobs)
         }
 
@@ -1233,6 +1355,9 @@ package enum VirtualDesktopSize {
             }
             return hz
         }
+
+        /// What an app open on it is told at `t`: the rate it reads, or under `appsKeep` the one it was made at.
+        mutating func appsHz(at t: Double) -> Double { Double(knobs.appsKeep ? madeHz : readHz(at: t)) }
 
         /// applySettings: with `size` alone at `rate` at `t`, a rate's change: NO under `rateRefused`; else YES, and the
         /// rate lands `lands` later when `size` is the size it reads (never under `late`, nor under `stuck` once a switch

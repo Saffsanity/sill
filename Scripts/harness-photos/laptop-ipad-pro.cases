@@ -19,8 +19,8 @@ side-off          -SillLayout 1210x834 -SillSafeArea 24,0,20,0 -SillHardwareKeyb
 window-duo        -SillLayout 669x975 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill desktop
 window-slim       -SillLayout 660x1000 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill desktop
 window-short      -SillLayout 800x980 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill desktop
-settings-on       -SillLayout 834x1210 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 --wait=5
-settings-off      -SillLayout 834x1210 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll keys --wait=5
+settings-on       -SillLayout 834x1210 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 --wait=5
+settings-off      -SillLayout 834x1210 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll laptop --wait=5
 settings-fields   -SillLayout 834x1210 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage keyboard -Sill.textFieldKeyboard 1 -Sill.laptopKeyboard 1 --wait=5
 large-up-on             -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --log
 large-up-keys           -SillLayout 1032x1376 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillLaptopKeys fn,g
