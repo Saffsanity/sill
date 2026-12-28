@@ -667,6 +667,20 @@ enum MockCatalog {
         }
     }
 
+    /// `-SillMockKeyExchange hybrid|olddevice|oldmac|classical`: the mock connection's key exchange (KeyExchange), for the panel
+    /// header's line and Stats for Nerds' row; none without it, as for a connection whose hellos were not read.
+    static func keyExchange() -> KeyExchange? {
+        switch UserDefaults.standard.string(forKey: "SillMockKeyExchange") {
+        case "hybrid": return .sample(offered: true, chosen: true)
+        case "olddevice", "classical": return .sample(offered: false, chosen: false)
+        case "oldmac": return .sample(offered: true, chosen: false)
+        default: return nil
+        }
+    }
+
+    /// When the mock Mac was paired, for the card about its connection.
+    static var pairedAt: Date { Date(timeIntervalSinceNow: -22 * 86_400) }
+
     /// The Mac's kind 18 in the remote cases: Tailscale's name and addresses, and Wi‑Fi.
     static func macInfo(remoteAccess: Bool = true, internet: Bool = false) -> MacInfo {
         var addresses = [MacAddress(host: "mac-mini.tail1234.ts.net", kind: MacAddress.vpn, via: "Tailscale"),
@@ -686,6 +700,14 @@ enum MockCatalog {
     /// Lays a case's state into the client as if the Mac had sent it on this connection.
     private static func seed(_ client: StreamClient, settings c: SettingsCase) {
         client.sessionClock.began(at: Date().addingTimeInterval(c == .legacy ? -10 : -60))
+        client.keyExchange = keyExchange()
+        // `-SillMockQuantumIdentity proved|waiting|missing`: whether the mock Mac proved its post-quantum identity.
+        switch UserDefaults.standard.string(forKey: "SillMockQuantumIdentity") {
+        case "proved": client.quantumStanding = .proved
+        case "waiting": client.quantumStanding = .waiting
+        case "missing": client.quantumStanding = .missing
+        default: break
+        }
         // How this session reaches the Mac: read from the connection, whatever the Mac runs.
         // Away from home the route line under the readout says how instead (`remote`,
         // `remoteinternet`, `remoteslow`), and the readout ends in the bitrate.
@@ -711,7 +733,7 @@ enum MockCatalog {
         // …and the function row as its icons say (`WindowList.specialKeys` 1, #297); `-SillSpecialKeys 0`: a Mac before it.
         client.hostSpecialKeys = c == .legacy || defaults.string(forKey: "SillSpecialKeys") == "0" ? nil : SpecialKey.generation
         // …and has native touch (`WindowList.nativeTouch`) only with `-SillMockNativeTouch N` (0 not now, 1 it can, 2 ready):
-        // no Mac has it turned on yet.
+        // without it, a Mac before native touch, with an older macOS or with its switch off.
         client.hostNativeTouch = c == .legacy || defaults.object(forKey: "SillMockNativeTouch") == nil ? nil : defaults.integer(forKey: "SillMockNativeTouch")
         // …and shows in its menu that a device records the stream (`WindowList.recordings` 1, #284).
         client.hostRecordings = c == .legacy ? nil : 1
@@ -882,6 +904,7 @@ enum MockCatalog {
         }
         client.settings = ledger
         client.hdrNotice.heard(ledger.host?.hdr)
+        client.setupKept = defaults.bool(forKey: "SillSetupKept")
         if c == .timeout { client.settingsProblem = "Mac mini didn’t answer. Try again." }
     }
 

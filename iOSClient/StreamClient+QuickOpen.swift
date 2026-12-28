@@ -103,9 +103,11 @@ extension StreamClient {
             quickOpening = QuickOpenPolicy.here(request.target, macID: request.macID, since: pending.since)
             quickOpenTaps += 1
         case .connect:
+            // A session lost or ended while Sill was away comes back by itself as Sill does, maybe with another Mac: not now,
+            // neither its reconnect, waiting or running, nor the dial it has under way.
             reconnect = nil
-            // Nor the one kept for Sill's return, when the tap comes before the window is back: it would take this dial away.
             reconnectAtReturn = nil
+            if connection != nil || remoteDial != nil { disconnect() }
             quickOpening = pending
             continueQuickOpen()
         case .leaveFirst:

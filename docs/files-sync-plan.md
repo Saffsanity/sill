@@ -81,6 +81,10 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
   (`syncAsk`: its folder changed, or a round's transfers ended), when its own folder changed (looked at every 5 s
   while connected), and once a minute. One round at a time for each device; a round whose plan is the same as the
   last two in a row asks for no next round (a file that cannot be read never loops).
+- **New files are read first, a second at a time** (2026-12-25). The Mac's folder is read on the queue that carries every
+  file transfer. When it holds files not hashed yet, they are read in slices of about a second (one file at least), the
+  queue's other work between them; the listing that asked is answered `busy` meanwhile, and its device is asked to list
+  again (`syncAsk`) once they are read. Its next listing is planned whatever came since.
 - **The transfer is #417's.** The same window, acks, hashes, staging and cancel. A sync file is staged in the
   folder's hidden `.Sill Incoming`, checked against the SHA-256 the plan named (so a file changed while it was read
   is never kept), and moved into place only if the file there is still what the plan saw (absent, or the SHA-256 of

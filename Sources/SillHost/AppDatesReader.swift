@@ -117,14 +117,15 @@ final class AppDatesHub {
     }
 
     /// Under the AppKit loop (Sill.app; the CLI's dispatchMain never delivers these): macOS says when an app comes to the
-    /// front and when it leaves it. One entry in a dictionary each, nothing read.
-    func watch() {
+    /// front and when it leaves it. One entry in a dictionary each, nothing read. `used`: the app in use while that one is in
+    /// front, by its bundle identifier; nil for an agent, which has no place in the Dock (WindowCatalog.used: ShownApp).
+    func watch(_ used: @escaping (NSRunningApplication) -> String?) {
         guard observers.isEmpty else { return }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification] {
             observers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
                 let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-                guard let id = app?.bundleIdentifier, app?.activationPolicy == .regular else { return }
+                guard let id = app.flatMap(used) else { return }
                 Task { @MainActor in self?.used(id) }
             })
         }
