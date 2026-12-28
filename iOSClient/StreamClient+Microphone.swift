@@ -223,7 +223,8 @@ extension StreamClient {
         d.list = hostMicrophone
         d.locked = lockWhy != nil
         d.state = micState
-        d.foreground = sceneInFront
+        // In front, or away under its card, which began in front (LiveActivities.Board).
+        d.foreground = sceneInFront || LiveActivityKeeper.shared.goesOn(self)
         d.chosen = micChosen
         d.interrupted = micHold.interrupted
         d.inputAvailable = !micHold.failed && !micHold.rests && (MicrophoneCapture.source == .tone || AVAudioSession.sharedInstance().isInputAvailable)
@@ -286,6 +287,7 @@ extension StreamClient {
         micDeviceLink = MicrophonePolicy.DeviceLink()
         micState = nil
         hostMicrophone = nil
+        LiveActivityKeeper.shared.look()
     }
 
     /// The device rule's inputs as the offer and the row say them (DeviceMicrophone.Hold.told): `microphoneInputs`, with
@@ -323,6 +325,7 @@ extension StreamClient {
             let why = d.foreground ? (d.interrupted ? "a call" : !d.switchOn ? "the switch" : "the Mac's word") : "in the background"
             stopMicrophone(why: why)
         }
+        LiveActivityKeeper.shared.look()
     }
 
     /// A type 1 or 3 on the session's link, in order with everything else this device sends; an offer while a
@@ -388,6 +391,7 @@ extension StreamClient {
         }
         DeviceIdleTimer.shared.used()
         micCapture?.start()
+        LiveActivityKeeper.shared.look()
     }
 
     /// When the microphone last counted as the person's use (DeviceIdlePolicy.Uses.microphone). Main thread.

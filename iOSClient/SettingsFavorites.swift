@@ -37,7 +37,7 @@ extension SettingsMenus {
         case sendFiles, sendPhotos, getFiles, askBeforeReceiving, savePhotos, syncFolder, syncNotices, syncOwnNotices
         case recording, recordSound
         // Connection and Security.
-        case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, unlock
+        case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, liveActivities, unlock
         // Look, About and Help.
         case appIcon, cameraCorner, hingeDown, hideAa
         case tour, whatsNew, setUpAgain, thanks
@@ -88,6 +88,7 @@ extension SettingsMenus {
             case .highFrameRateAway: return .highFrameRateAway
             case .name: return .name
             case .keepInBackground: return .keepInBackground
+            case .liveActivities: return .liveActivities
             case .unlock: return .unlock
             case .appIcon: return .appIcon
             case .cameraCorner: return .cameraCorner
