@@ -72,9 +72,11 @@ struct PictureTouchGate: View {
 /// cover, the link's line).
 struct PictureTouchSink: UIViewRepresentable {
     func makeUIView(context: Context) -> Sink { Sink() }
-    func updateUIView(_ view: Sink, context: Context) {}
+    func updateUIView(_ view: Sink, context: Context) { view.movedPane = context.environment.movedPane }
 
     final class Sink: UIView {
+        /// How far the picture's pane is moved up over the keyboard (TextFieldInView); nil upright.
+        var movedPane: TextFieldLift.Moved?
         override init(frame: CGRect) {
             super.init(frame: frame)
             backgroundColor = .clear
@@ -87,6 +89,10 @@ struct PictureTouchSink: UIViewRepresentable {
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {}
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {}
+        // Moved up with the picture over the keyboard (TextFieldInView), its first rows lie over the bar: nothing kept there.
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            movedPane?.takesTouch(at: point.y) != false && super.point(inside: point, with: event)
+        }
     }
 }
 
