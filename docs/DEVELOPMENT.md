@@ -2336,8 +2336,9 @@ Devices what to set right. macOS's own stand-in for a Mac with no screen never c
 picked window. The lock is confirmed by SessionLock's reading (A locked Mac, above) within 3 seconds; when macOS
 has no such call, or the Mac still reads unlocked, the log says so, Settings shows "Sill couldn’t lock this Mac the
 last time: …", and the display sleeps instead, whatever Turn off its display too says (which locks a Mac that asks for
-its password at once after display sleep). A quit, a logout or an update's restart never locks; a crash or a force
-quit leaves nothing behind that locks later. The switches apply at once (turning the first off ends a wait under way,
+its password at once after display sleep). A quit, a logout or an update's restart never locks; a force
+quit leaves nothing behind that locks later. After a crash Sill opens itself again, once, and goes on as if the connection
+had dropped: it locks after 30 seconds unless a device is back. The switches apply at once (turning the first off ends a wait under way,
 and so does turning on Only after a device away from home for a visit with none away), no device can change them, and
 while a wait runs Sill.app holds App Nap off so the wait keeps its time. Sill.log says each step with "Privacy:".
 
