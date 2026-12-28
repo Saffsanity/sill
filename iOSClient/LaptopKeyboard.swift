@@ -24,7 +24,7 @@ import StreamProtocol
 /// This file: when it shows, which keys it has and where, what stands on them, and the words. Pure (Foundation, CoreGraphics
 /// and StreamProtocol), checked in Tests/checks/laptop-keyboard; LaptopKeyboardView.swift draws it.
 enum LaptopKeyboard {
-    /// Laptop Keyboard (Settings › Keyboard and Dictation › Keys, on an iPhone Duo), this device's own, never sent.
+    /// Laptop Keyboard (Settings › Keyboard and Dictation, on an iPhone Duo), this device's own, never sent.
     static let switchKey = "Sill.laptopKeyboard"
     static let defaultOn = false
 
@@ -266,12 +266,12 @@ enum LaptopKeyboard {
     // MARK: The words
 
     enum Copy {
-        /// Settings › Keyboard and Dictation › Keys.
-        static let title = "Laptop Keyboard"
-        static let footnote = "With your iPhone folded like a laptop, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPhone’s own: emoji, dictation and other languages."
+        /// Settings › Keyboard and Dictation.
+        static let title = String(localized: "Laptop Keyboard")
+        static let footnote = String(localized: "With your iPhone folded like a laptop, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPhone’s own: emoji, dictation and other languages.")
         /// Under Keyboard for Text Fields and Keyboard When Apps Opens while Laptop Keyboard is on, after their own lines.
-        static let textFields = "When your iPhone is folded like a laptop, Laptop Keyboard takes its place."
-        static let apps = "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap."
+        static let textFields = String(localized: "When your iPhone is folded like a laptop, Laptop Keyboard takes its place.")
+        static let apps = String(localized: "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap.")
 
         /// VoiceOver's name of a key: what it does now. `tap`: what a tap on a function cap presses (FunctionKey.presses).
         static func label(_ key: Key, _ look: Look, tap: FunctionKey.Press) -> String {
@@ -279,28 +279,28 @@ enum LaptopKeyboard {
             case .letter(let s): return s
             case .two(let upper, let lower, let shifted): return shifted ? upper : lower
             case .function(let f): return f.label(tap: tap)
-            case .blank: return "Space"
+            case .blank: return String(localized: "Space")
             case .symbol, .name: break
             }
             switch key.code {
-            case .capsLock: return "Caps Lock"
-            case .fn: return "Function"
-            case .keyboard: return "Hide the keyboard"
+            case .capsLock: return String(localized: "Caps Lock")
+            case .fn: return String(localized: "Function")
+            case .keyboard: return String(localized: "Hide the keyboard")
             case .modifier(let usage):
                 switch flag(usage) {
-                case .shift: return "Shift"
-                case .control: return "Control"
-                case .option: return "Option"
-                default: return "Command"
+                case .shift: return String(localized: "Shift")
+                case .control: return String(localized: "Control")
+                case .option: return String(localized: "Option")
+                default: return String(localized: "Command")
                 }
             case .key(let usage):
-                let named: [UInt16: (String, String)] = [0x29: ("Escape", "Escape"), 0x2B: ("Tab", "Tab"), 0x28: ("Return", "Return"),
-                                                         0x2A: ("Delete", "Forward delete"), 0x50: ("Left arrow", "Home"), 0x51: ("Down arrow", "Page down"),
-                                                         0x52: ("Up arrow", "Page up"), 0x4F: ("Right arrow", "End")]
+                let named: [UInt16: (String, String)] = [0x29: (String(localized: "Escape"), String(localized: "Escape")), 0x2B: (String(localized: "Tab"), String(localized: "Tab")), 0x28: (String(localized: "Return"), String(localized: "Return")),
+                                                         0x2A: (String(localized: "Delete (a key)", defaultValue: "Delete", comment: "VoiceOver's name of the key that erases the letter before the cursor"), String(localized: "Forward delete")), 0x50: (String(localized: "Left arrow"), String(localized: "Home (a key)", defaultValue: "Home", comment: "VoiceOver's name of the key that goes to the start of a page")), 0x51: (String(localized: "Down arrow"), String(localized: "Page down")),
+                                                         0x52: (String(localized: "Up arrow"), String(localized: "Page up")), 0x4F: (String(localized: "Right arrow"), String(localized: "End (a key)", defaultValue: "End", comment: "VoiceOver's name of the key that goes to the end of a page"))]
                 return named[usage].map { look.fn ? $0.1 : $0.0 } ?? ""
             }
         }
         /// The Keyboard key's action for VoiceOver, its hold.
-        static let systemKeyboard = "Show the iPhone’s keyboard"
+        static let systemKeyboard = String(localized: "Show the iPhone’s keyboard")
     }
 }

@@ -233,12 +233,13 @@ check(halves.contains("openFlat: duoBentFold.horizontalBand == nil)") && halves.
 check(halves.contains("DuoPosture.portraitSplit(size, duoFold,") && halves.contains("DuoPosture.keyboardStandIn(size: size, fold: duoFold,")
       && halves.contains("folded: !metrics.phone && duoFold.horizontalBand != nil"), "the halves, the row over the keyboard and Laptop Keyboard by the layout's")
 check(panel.contains("""
-        if laptopKeyboard {
-            RowDivider()
-            Toggle(isOn: $laptopFlat) {
-                Text(LaptopFlat.Copy.title)
-""") && panel.contains("                .rowFrame()\n                laptopFlatRow\n")
-      && panel.contains("            Footnote(text: LaptopKeyboard.Copy.footnote)\n            if laptopKeyboard { Footnote(text: LaptopFlat.Copy.footnote) }"),
+                if laptopKeyboard {
+                    RowDivider()
+                    one(.laptopFlat)
+                    RowDivider()
+                    one(.creaseStrip)
+""") && panel.contains("        Toggle(isOn: $laptopFlat) {\n            RowName(LaptopFlat.Copy.title)")
+      && panel.contains("            Footnote(text: LaptopKeyboard.Copy.footnote)\n            if laptopKeyboard {\n                Footnote(text: LaptopFlat.Copy.footnote)\n"),
       "its row right under Laptop Keyboard, there only while that is on")
 
 print("laptop-flat: \(checks) checks, \(failures) failed")
