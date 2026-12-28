@@ -414,14 +414,14 @@ check("the first screen is always there, the page over it", pagerBody.contains("
       && pagerBody.contains("if let page, let over {\n                over\n") && !pagerBody.contains("first\n                .id(") && !panel.contains(".id(page)"))
 check("nothing inside either is animated by the slide, but a pager in it, which stills its own", pagerBody.contains(".still(!moves)") && pager.contains("    var moves = false\n") && pagerBody.contains(".still(!nests)")
       && pager.contains("        #endif\n        return transaction { if on { $0.animation = nil } }\n")
-      && panel.contains("nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
+      && panel.contains("nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown || tourRun != nil)") && panel.contains("nests: nests, covered: deep.count > i + 1))"))
 check("a swipe back is the page's on top", pagerBody.contains("SettingsBackSwipe(active: open && !covered, moved:"))
 check("and the slide itself is outside that", pagerBody.range(of: ".still(!moves)\n                .overlay {") != nil
       && pagerBody.contains(".still(!nests)\n                    .background { Palette.bar.ignoresSafeArea(edges: .vertical) }"))
 check("nothing that moves reaches for the safe area beside it", !pager.contains("edges: .horizontal") && !pager.contains(".ignoresSafeArea()")
       && panel.components(separatedBy: ".ignoresSafeArea(edges: .horizontal)").count == 2
-      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown)\n")
-      && panel.contains("            pages(layout)\n                .accessibilityHidden(addingFavorites && layout.arrangement != .twoColumns)\n                .overlay(alignment: .topLeading) { adder(layout, topInset: geo.safeAreaInsets.top) }\n                .ignoresSafeArea(edges: .horizontal)\n"))
+      && panel.contains("back: goBack, held: heldPull,\n                          nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown || tourRun != nil)\n")
+      && panel.contains("                .allowsHitTesting(tourRun == nil)\n                .accessibilityHidden(tourRun != nil || addingFavorites && layout.arrangement != .twoColumns)\n                .overlay(alignment: .topLeading) { adder(layout, topInset: geo.safeAreaInsets.top) }\n                .ignoresSafeArea(edges: .horizontal)\n"))
 // The words stood in their places while the ground came up behind them (Noah, 2026-12-23: "The background loads in too slowly
 // when accessing Settings"): `.move`, `.offset` or padding moves what a `still` screen draws at once and its ground slowly.
 check("a page and the first screen under it move as they are drawn, not as they are laid out",
@@ -471,7 +471,7 @@ check("but not scrolled there as Settings comes up again: their scroll view is m
       && pager.contains("defaultScrollAnchor(screen.place.start(screen).at.map { UnitPoint(x: 0.5, y: $0) }, for: .initialOffset)")
       && pager.contains("{ $0.contentSize.height - $0.containerSize.height } action: { _, furthest in\n                    screen.place.goes(furthest, in: screen)"))
 check("nor made twice to see whether they fit, once they are known to scroll",
-      panel.contains("if screen.place.start(screen.scrolling(scroll)).scrolls {\n            scrolling\n        } else {\n            ViewThatFits(in: .vertical) {"))
+      panel.contains("if offersTour || screen.place.start(screen.scrolling(scroll)).scrolls {\n            scrolling\n        } else {\n            ViewThatFits(in: .vertical) {"))
 check("a menu's place noted as it opens, the page's own begun afresh", panel.contains("firstPlace.opens(p)\n        pagePlace.forget()\n")
       && panel.contains("        jump = 1\n        withAnimation(pageMotion) { page = p }"))
 check("the first screen's place kept for as long as this device stays connected", pager.contains("kept.connected == client.connectedAt { return kept.keeper }"))
@@ -531,7 +531,7 @@ check("the swipe back, on any page but the start; what it drew is nothing once a
       && book.contains("let drawn = pull.level == level ? pull.share : 0") && book.contains(".scrollDisabled(drawn > 0)"))
 check("the way back and Done over the pages, the way back only with a menu open", book.contains("bar(level > 0 ? 1 - (level == 1 ? drawn : 0) : 0)\n                .zIndex(100)")
       && header.contains(".disabled(shows == 0)\n        .accessibilityHidden(shows == 0)"))
-check("two pages where the layout has them, else one list, the same menu open in both", panel.contains("        if l.arrangement == .twoColumns {\n") && panel.contains("first: AnyView(book(l)), over: keyRowEditor(l),") && panel.contains("nests: true, moves: true)\n        } else {\n            SettingsPager(page: page,")
+check("two pages where the layout has them, else one list, the same menu open in both", panel.contains("        if l.arrangement == .twoColumns {\n") && panel.contains("first: AnyView(book(l)), over: keyRowEditor(l),") && panel.contains("nests: true, covered: tourRun != nil, moves: true)\n        } else {\n            SettingsPager(page: page,")
       && panel.contains("x: l.stands(i - level), view: AnyView(leafPage(l, leaf, leads: i <= level, on: i == level))") && panel.contains("width: l.span.width, turn: l.turn, jump: jump,"))
 check("a turn from one list to two pages leaves neither fading over the other",
       panel.contains("                .transaction(value: layout.arrangement) { $0.animation = nil }\n"))
