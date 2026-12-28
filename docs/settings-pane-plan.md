@@ -205,10 +205,10 @@ app's own, then "settings looks good go for it".
 
   | Menu | Its rows, in order |
   |---|---|
-  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Start on the Virtual Desktop; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Even Motion (since 2026-12-22, on a screen faster than 60 Hz), Larger Picture, Picture in Picture, Stats for Nerds |
+  | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Start on the Virtual Desktop; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Even Motion (since 2026-12-22, on a screen faster than 60 Hz), Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture, Stats for Nerds |
   | Sound, Camera and Microphone | Send Audio with Mute; This iPad: Share Camera with Front or Back and Mirror Camera, Share Microphone |
   | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
-  | Bar and Keys (2026-12-27) | Key Row, which opens its editor; Keys (Arrow Keys, Function Keys, Sound Key, Hold to Lock Modifiers); Hide Aa When It Can’t Be Used; Hold to Show Window Controls; Hide Thumbnails While Typing; Start in Full Screen; Shake to Show Controls |
+  | Bar and Keys (2026-12-27) | Key Row, which opens its editor; Keys (Arrow Keys, Function Keys, Sound Key, Hold to Lock Modifiers); Hide Aa When It Can’t Be Used; Hold to Show Window Controls; Hide Thumbnails While Typing (Start in Full Screen and Shake to Show Controls stay on Picture and Display: Noah, 2026-12-27) |
   | Keyboard and Dictation | Keyboard for Text Fields, the clipboard's rows, Keyboard When Apps Opens, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›, a hardware keyboard's keys |
   | Game Controllers | Game Controller, Touch Controller and, while it is on, its Trackpad |
   | Apple Pencil | Pencil Pressure and Tilt and the three under it (an iPad's) |

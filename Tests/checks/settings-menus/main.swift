@@ -50,10 +50,10 @@ check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows(
 // Which page each is on, as the brief groups them (a row it did not name: where its subject is).
 let expected: [Page: [Row]] = [
     .picture: [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows, .smoothing,
-               .evenMotion, .largerPicture, .pictureInPicture, .statsForNerds],
+               .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds],
     .sound: [.sendAudio, .camera, .microphone],
     .touch: [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch],
-    .bar: [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails, .startInFullScreen, .shake],
+    .bar: [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails],
     .keyboard: [.textFields, .clipboard, .keys],
     .controllers: [.gameController],
     .pencil: [.pencil],
@@ -183,7 +183,7 @@ check("and with Full Screen", M.firstScreen(olderFull).mac == [.macStatus, .full
 let picture = M.content(.picture, all)
 check("Picture and Display: a refused change's callout over the Mac's rows, then This iPad over this device's",
       picture.mac == [.problem, .virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows]
-      && picture.device == [.deviceHeading, .smoothing, .evenMotion, .largerPicture, .pictureInPicture, .statsForNerds])
+      && picture.device == [.deviceHeading, .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds])
 check("Stats for Nerds this device's, under This iPad on its page", !Row.statsForNerds.macs
       && M.content(.picture, all).device.last == .statsForNerds && M.content(.picture, all).device.first == .deviceHeading)
 check("Picture and Display loading: the line, then This iPad's rows", M.content(.picture, older).mac == [.macStatus]
@@ -228,9 +228,9 @@ for p in Page.allCases {
 // MARK: - The summaries
 
 check("Picture and Display, everything", M.summary(.picture, all, device: "iPad")
-      == "Virtual Display, Virtual Desktop, encoding speed, smoothing, Even Motion, Larger Picture, Picture in Picture, Stats for Nerds")
+      == "Virtual Display, Virtual Desktop, encoding speed, smoothing, Even Motion, Larger Picture, full screen, Picture in Picture, Stats for Nerds")
 check("Picture and Display on an iPad with an older Mac", M.summary(.picture, { var h = older; h.largerPicture = false; h.pictureInPicture = false; return h }(), device: "iPad")
-      == "Smoothing, Stats for Nerds")
+      == "Smoothing, full screen, Stats for Nerds")
 check("Sound, Camera and Microphone", M.summary(.sound, all, device: "iPad") == "Send Audio, Mute, the camera and microphone")
 check("the same with the camera or the microphone alone", M.summary(.sound, { var h = all; h.microphone = false; return h }(), device: "iPad")
       == "Send Audio, Mute, the camera"
@@ -242,8 +242,10 @@ check("Touch and Trackpad on a Mac (no Touch Mode)", M.summary(.touch, { var h =
       == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
 check("Keyboard and Dictation", M.summary(.keyboard, all, device: "iPad") 
       == "Text fields, the clipboard, the Apps list, dictated line breaks, ⌘ shortcuts")
-check("Bar and Keys", M.summary(.bar, all, device: "iPhone") == "Your keys, arrow keys, function keys, the Sound key, modifier keys, the Aa button, thumbnails, full screen"
-      && M.summary(.bar, { var h = pad; h.fullScreen = false; return h }(), device: "iPad") == "Your keys, function keys, the Sound key, modifier keys, the Aa button, thumbnails")
+// Start in Full Screen and Shake to Show Controls are Picture and Display's again (Noah, 2026-12-27): nothing of full screen here.
+check("Bar and Keys", M.summary(.bar, all, device: "iPhone") == "Your keys, arrow keys, function keys, the Sound key, modifier keys, the Aa button, thumbnails"
+      && M.summary(.bar, pad, device: "iPad") == "Your keys, function keys, the Sound key, modifier keys, the Aa button, thumbnails"
+      && M.page(of: .startInFullScreen) == .picture && M.page(of: .shake) == .picture)
 check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("Text fields, the clipboard, the Apps list")
       && M.summary(.keyboard, { var h = pad; h.clipboard = false; return h }(), device: "iPad")
       == "Text fields, the Apps list, dictated line breaks")
