@@ -181,6 +181,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private var strokeIsNative = false
     /// While a finger is down: they go again, still or not (NativeTouch.repeats), so a Mac that hears nothing lifts them.
     private var nativeRepeat: Timer?
+    #if DEBUG
+    /// The touch under way, for its line (`noteTouch`).
+    private var touchNote: (why: String?, at: (x: Double, y: Double)?, began: TimeInterval, lifted: Bool)?
+    #endif
     private var penStrokes = PenStrokes()
     /// Smooth Pencil Lines' filter for the stroke under way (PenSmoothing), nil while it is off or between
     /// strokes.
@@ -319,7 +323,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         scrollPan = pan
         strokes.onSilenced = { [weak self] in self?.strokeSilenced() }
         strokes.onGesture = { [weak self] gesture, fingers in
-            guard let self, !self.palm, !self.strokeIsNative else { return }     // as fingers, the Mac's own gesture
+            guard let self else { return }
+            guard !self.palm, !self.strokeIsNative else { self.noteNoFinger(); return }     // as fingers, the Mac's own gesture
             _ = self.sendGesture(gesture, fingers)
         }
         strokes.onTouch = { [weak self] touch in self?.zoomTouch(touch) }
@@ -370,6 +375,15 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         if composition.isComposing { layoutCompositionLabel() }
     }
 
+    /// How far the picture's pane is moved up so a text field shows over the keyboard (TextFieldInView); nil upright, where
+    /// it never is. This view's first rows lie over the bar then, unseen: a touch there is not this view's
+    /// (TextFieldLift.takesTouch), so the bar's buttons answer it.
+    var movedPane: TextFieldLift.Moved?
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        if let movedPane, !movedPane.takesTouch(at: point.y) { return false }
+        return super.point(inside: point, with: event)
+    }
+
     // MARK: - Coordinates
 
     /// Where the layer actually draws the video inside this view (PictureFit: one for one where the picture is this
@@ -406,10 +420,15 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
 
     // MARK: - Finger gestures
 
+    /// A tap, a hold or a scroll that is none, for a Debug build's console; one Native Touch has went as fingers.
+    private func noteNoFinger() {
+        if !strokeIsNative { UnsentInput.note(.notAFinger) }
+    }
+
     /// Single tap: put the pointer there first, then click. The move matters — the Mac's cursor is
     /// wherever the last event left it, and hover state (menus, tooltips) follows it.
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
-        guard !strokes.silent, !palm, !strokeIsNative else { return }
+        guard !strokes.silent, !palm, !strokeIsNative else { noteNoFinger(); return }
         tap(at: gesture.location(in: self))
     }
 
@@ -419,7 +438,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// composition on the device, as `touchesBegan` does.
     private func tap(at point: CGPoint) {
         setOwnPointer(nil, .none)
-        guard sendPointer(.move, at: point, clamped: false) != nil else { return }
+        guard sendPointer(.move, at: point, clamped: false) != nil else { UnsentInput.note(.offPicture); return }
         forgetTyped()
         sendPointer(.leftDown, at: point, clamped: false)
         sendPointer(.leftUp, at: point, clamped: false)
@@ -434,9 +453,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let point = gesture.location(in: self)
         switch gesture.state {
         case .began:
-            guard !strokes.silent, !palm, !strokeIsNative else { return }     // a palm's hold says nothing; one begun ends as it began
+            // A palm's hold says nothing; one begun ends as it began.
+            guard !strokes.silent, !palm, !strokeIsNative else { noteNoFinger(); return }
             setOwnPointer(nil, .none)
-            guard sendPointer(.move, at: point, clamped: false) != nil else { return }
+            guard sendPointer(.move, at: point, clamped: false) != nil else { UnsentInput.note(.offPicture); return }
             forgetTyped()
             sendHeld(hold.began(at: point, drags: StreamClient.holdThenDragOn))
         case .changed: sendHeld(hold.moved(to: point))
@@ -469,10 +489,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// two on a zoomed picture, are the picture's (StreamZoom.Stroke), and their pan sends nothing,
     /// to its end, even after one of them lifts.
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        guard !strokes.silent, !strokeIsNative else { return }
+        guard !strokes.silent, !strokeIsNative else { noteNoFinger(); return }
         // The Pencil landed during this scroll, or the scroll is a palm's: it ends here, with no
         // coast, as a stroke that goes silent ends one.
-        if palm { strokeSilenced(); return }
+        if palm { UnsentInput.note(.notAFinger); strokeSilenced(); return }
         if gesture.state == .began {
             zoomStroke.panBegan()
             sendMacSteps()
@@ -521,6 +541,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// takes it (PinchRouting, read as the stroke's first finger lands), a pinch is the Mac's instead, by
     /// the same rule: its steps go out as the Mac's pinch and turn (`sendMacSteps`), and nothing zooms.
     private func zoomTouch(_ touch: StrokeObserver.Touch) {
+        #if DEBUG
+        defer { noteTouch(touch) }
+        #endif
         if nativeTouch(touch) { return }
         var z = zoom
         var changed = false
@@ -558,6 +581,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             if let fingers = nativeStroke.landed(id, at: normalized(point, clamped: false)) {
                 if first { setOwnPointer(nil, .none); forgetTyped() }
                 native.send(fingers, false)
+            } else {
+                UnsentInput.note(normalized(point, clamped: false) == nil ? .offPicture : .tooManyFingers)
             }
         case .moved(let moves):
             if let fingers = nativeStroke.moved(moves.compactMapValues { normalized($0, clamped: true) }) { native.send(fingers, true) }
@@ -575,6 +600,26 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         return true
     }
+
+    #if DEBUG
+    /// One line for each touch on the picture, once its last finger has left (NativeTouchStroke.line). A palm beside the
+    /// Pencil says so. After `nativeTouch`, which has settled whether the stroke is one of Native Touch.
+    private func noteTouch(_ touch: StrokeObserver.Touch) {
+        switch touch {
+        case .down(_, let point):
+            guard strokeTouches.count == 1 else { return }
+            let why = strokeIsNative ? nil : native.whyNot() ?? "the Pencil's tip is on the glass"
+            touchNote = (why, normalized(point, clamped: false), ProcessInfo.processInfo.systemUptime, false)
+        case .moved: return
+        case .up: touchNote?.lifted = true
+        case .cancelled: break
+        }
+        guard strokeTouches.isEmpty, let n = touchNote else { return }
+        touchNote = nil
+        print(NativeTouchStroke.line(whyNot: n.why, at: n.at, cancelled: !n.lifted, seconds: ProcessInfo.processInfo.systemUptime - n.began,
+                                     keyboard: KeyboardFrameMonitor.shared.frame != nil, top: Double(convert(CGPoint.zero, to: nil).y)))
+    }
+    #endif
 
     /// What a stroke's pinch is for, as its first finger lands: the picture's zoom, or under Zoom on ‹Mac› for a
     /// Mac that takes it, the Mac's own pinch, and its turn with Rotate on ‹Mac› (PinchRouting).
@@ -604,11 +649,11 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
                          from source: MacPinchSent.Source, at point: CGPoint? = nil) {
         // Only to a Mac that takes the pinch (the window list's `pinch`): one that stopped taking it (another
         // session) is sent nothing more of what was open.
-        guard macTakesPinch() else { macPinch.forget(); return }
+        guard macTakesPinch() else { UnsentInput.note(.noPinch); macPinch.forget(); return }
         let wasOpen = macPinch.isOpen
         guard let event = macPinch.event(kind, phase, value, from: source, at: { [self] in
             (point ?? zoomStroke.macAt).flatMap { normalized($0, clamped: true) }
-        }) else { return }
+        }) else { UnsentInput.note(.noPinch); return }
         if phase == .began, !wasOpen { momentum.stop(); setOwnPointer(nil, .none) }
         send(event)
     }
@@ -685,7 +730,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             // sees momentumEnded before this gesture's began. (touchesBegan has usually done it.)
             momentum.stop()
             scrollFactor = ScrollDirection.factor(source.direction, reversed: StreamClient.reverseScrollOn)
-            guard let p = normalized(location, clamped: true) else { return }
+            guard let p = normalized(location, clamped: true) else { UnsentInput.note(.noPicture); return }
             if source.phased {
                 send(.scrollGesture(.began, x: p.x, y: p.y, reversed: ScrollDirection.reversedMark(factor: scrollFactor)))
                 scrollGestureOpen = true
@@ -723,7 +768,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// `location`: nothing when it has not moved, or before there is a picture.
     private func scrolled(to translation: CGPoint, at location: CGPoint) {
         let rect = videoRect
-        guard rect.width > 0, rect.height > 0 else { return }
+        guard rect.width > 0, rect.height > 0 else { UnsentInput.note(.noPicture); return }
         let rawDelta = CGPoint(x: translation.x - lastPanTranslation.x, y: translation.y - lastPanTranslation.y)
         let scaled = zoom.unzoomedDelta(rawDelta)
         let dx = scaled.x / rect.width
@@ -781,6 +826,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// changes for the finger pan: no other scroll was ever open before these.
     override func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === scrollPan || gestureRecognizer === trackpadScroll || gestureRecognizer === wheelScroll {
+            if scrollGestureOpen { UnsentInput.note(.scrollOpen) }
             return !scrollGestureOpen
         }
         // A connected trackpad's pinch and turn: the Mac's under Zoom on ‹Mac› (Rotate on ‹Mac› for the turn), for a
@@ -791,6 +837,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             let mine = gestureRecognizer === pointerPinch
                 ? PinchRouting.owner(.pointer, zoomOnMac: zoomOnMac, macTakesPinch: takes) == .mac
                 : PinchRouting.turns(.pointer, zoomOnMac: zoomOnMac, rotate: PinchRouting.rotateStored, macTakesPinch: takes)
+            if mine, scrollGestureOpen { UnsentInput.note(.scrollOpen) }
             return mine && !scrollGestureOpen
         }
         return super.gestureRecognizerShouldBegin(gestureRecognizer)
@@ -877,6 +924,14 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     #if DEBUG
+    /// A finger landed somewhere in the window (FullRate's watch, which hears of every touch): over the picture, on a view
+    /// that is not this one (the touch controller, a sheet, the trackpad in Trackpad mode).
+    static func landed(_ touch: UITouch) {
+        guard let v = InputScript.overlay, let over = touch.view, over !== v, touch.window === v.window,
+              v.bounds.contains(touch.location(in: v)) else { return }
+        UnsentInput.note(.covered, by: String(describing: type(of: over)))
+    }
+
     /// `-SillInputScript`'s `tap X,Y` (ContentView): a finger's tap at that fraction of the video
     /// frame, through the tap's own path.
     /// The frame's point is where the picture's zoom shows it, so the tap lands on it whatever the zoom
@@ -1084,7 +1139,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Smooth Pencil Lines, read as the stroke begins: its moves through the filter, never its down or up.
         penSmoothing = pen.settings().smooths(penMode: true)
             ? PenSmoothing(aspect: videoSize.width > 0 ? Double(videoSize.height / videoSize.width) : 1) : nil
-        guard let reading else { return true }
+        guard let reading else { UnsentInput.note(.offPicture); return true }
         penSmoothing?.begin(reading)
         pen.send(PenStrokes.message(PenInput.down, reading))
         setOwnPointer(CGPoint(x: reading.x, y: reading.y), .pencil)
@@ -1212,7 +1267,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     private func pointerBegan(_ touch: UITouch, with event: UIEvent?) {
         if touch.type == .pencil, pencilDown(reading(of: touch, clamped: false), at: touch.timestamp) { return }
         let point = touch.location(in: self)
-        guard let at = sendPointer(.move, at: point, clamped: false) else { return }
+        guard let at = sendPointer(.move, at: point, clamped: false) else { UnsentInput.note(.offPicture); return }
         ownPointer(at, for: touch)
         forgetTyped()
         // A trackpad's secondary click (two fingers, or right button) is a right click on the Mac.
@@ -1337,13 +1392,16 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     func dictationRecognitionFailed() { note("dictationRecognitionFailed") }
 
     private func insert(_ text: String, dictated: Bool) {
+        #if DEBUG
+        KeyboardTrap.shared.count(dictated ? "dictated" : "typed")
+        #endif
         Self.textinput((dictated ? "insertDictationResult " : "insertText ") + text.debugDescription + (composition.isComposing ? " over the composition" : "")
                        + (composition.retype.isEmpty ? "" : ", after a deletion that left \(composition.retype.debugDescription) before the fence"))
         setOwnPointer(nil, .none)
         if typedInSwitch(text) { return }
         if !composition.isComposing, !latchedModifiers.isDisjoint(with: .shortcutMakers), text.count == 1,
-           let character = text.first, let usage = HIDKey.usage(for: character) {
-            sendLatched(usage)
+           let character = text.first, HIDKey.usage(for: character) != nil, let events = RowTyping.events(for: text, row: latchedModifiers) {
+            sendLatched(events)
             return
         }
         // The key row's shift latched, then a return or tab from the text system (the software
@@ -1360,8 +1418,8 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Whatever else the row's modifiers make a key of (RowTyping): with its shift a digit, a mark or a
         // space, and with its ⌘, ⌃ or ⌥ a mark that is typed with Shift itself (⌘+, ⌘?). Nothing dictated: that is
         // words, and so is the space iOS types before them (what dictation took back is still waiting).
-        if !composition.isComposing, !dictated, softNewlinesGate.takenBackAt == nil, let chord = RowTyping.chord(for: text, row: latchedModifiers) {
-            sendLatched(chord.usage, with: chord.modifiers)
+        if !composition.isComposing, !dictated, softNewlinesGate.takenBackAt == nil, let events = RowTyping.events(for: text, row: latchedModifiers) {
+            sendLatched(events)
             return
         }
         refreshGate()
@@ -1444,6 +1502,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     func deleteBackward() {
+        #if DEBUG
+        KeyboardTrap.shared.count("typed")
+        #endif
         note("deleteBackward")
         Self.textinput("deleteBackward" + (composition.isComposing ? " in the composition" : ""))
         switchWait.dealt(composes: false)
@@ -1461,11 +1522,13 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         consumeLatch()
     }
 
-    /// One key, down and up, carrying the latched modifier bits (or `modifiers`, which have them), then the
-    /// latch is spent.
-    private func sendLatched(_ usage: UInt16, with modifiers: KeyModifiers? = nil) {
+    /// One key, down and up, carrying the latched modifier bits, then the latch is spent.
+    private func sendLatched(_ usage: UInt16) { sendLatched(KeyChord.press(usage, with: latchedModifiers)) }
+
+    /// What a character becomes with the row's modifiers (RowTyping.events), which have the latch in it, spent then.
+    private func sendLatched(_ events: [InputEvent]) {
         forgetTyped()
-        KeyChord.press(usage, with: modifiers ?? latchedModifiers).forEach(send)
+        events.forEach(send)
         consumeLatch()
     }
 
@@ -1580,6 +1643,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// A change to the document the text system did not ask for (a forget, a trim), with it told before
     /// and after: every offset it holds moves. What the change sends goes to the Mac in between.
     private func changeUnasked(_ change: (inout TextComposition) -> [TextComposition.Output]) {
+        #if DEBUG
+        KeyboardTrap.shared.count("the text system told that the document changed")
+        #endif
         inputDelegate?.selectionWillChange(self)
         inputDelegate?.textWillChange(self)
         typed(change(&composition))
@@ -1588,6 +1654,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     private func changeUnaskedActions(_ change: (inout TextComposition) -> [SoftNewlines.Action]) {
+        #if DEBUG
+        KeyboardTrap.shared.count("the text system told that the document changed")
+        #endif
         inputDelegate?.selectionWillChange(self)
         inputDelegate?.textWillChange(self)
         typedActions(change(&composition))
@@ -1645,6 +1714,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     func setHoldsForHardwareKeyboard(_ automatic: Bool) {
         guard automatic != holdsForHardwareKeyboard else { return }
         applyInputViews(automatic: automatic)
+        #if DEBUG
+        if isFirstResponder { KeyboardTrap.shared.asked("the input views reloaded, for " + (automatic ? "nothing drawn" : "the person's keyboard")) }
+        #endif
         if isFirstResponder { reloadInputViews() }
         #if DEBUG
         if isFirstResponder, !automatic { KeyboardGhostProbe.shared.watch(window, why: "the input views swapped to the system keyboard") }
@@ -1663,6 +1735,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         #endif
         if !automatic { KeyboardShowPath.asked() }
+        #if DEBUG
+        KeyboardTrap.shared.asked("first responder, " + (automatic ? "with nothing drawn" : "for the person's keyboard"))
+        #endif
         let became = super.becomeFirstResponder()
         if became {
             #if DEBUG
@@ -1712,6 +1787,9 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     }
 
     override func resignFirstResponder() -> Bool {
+        #if DEBUG
+        KeyboardTrap.shared.asked("first responder given up")
+        #endif
         let resigned = super.resignFirstResponder()
         if resigned {
             releaseForwardedKeys()
@@ -2461,8 +2539,11 @@ final class InputOverlayProxy {
     /// after (a hardware keyboard's hold comes back by itself, `takers`).
     func setKeyboard(shown: Bool) {
         if shown, !textFields.rule.comesBack { return }     // it was a text field's, and the cursor left it meanwhile
+        if shown, textFields.ownKeyboard { return }         // folded meanwhile: Laptop Keyboard is the keyboard now
         change(shown ? "the person's keyboard back" : "taken down", by: .aside) { $0.shown(shown) }
     }
+    /// Laptop Keyboard has the lower half from now on: a keyboard of iOS's that is up goes (LaptopKeyboardPlace).
+    func makeWay() { change("Laptop Keyboard's place", by: .rule) { $0.madeWay() } }
     /// A hardware keyboard attached or the last one went (HardwareKeyboardMonitor).
     func update(attached: Bool) {
         change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) }
@@ -2684,6 +2765,16 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// The height of the last keyboard UIKit reported as itself on the Duo open flat and upright (DuoPane.flatHeight; the
     /// stream screen says): what its next keyboard is taken for while UIKit reports the laptop pose's page there.
     var lastFlat: CGFloat? = nil
+    /// The same under a phone's rows, on the Duo's cover or an iPhone held upright (DuoPane.phoneHeight).
+    var lastPhone: CGFloat? = nil
+    /// What the person's keyboard is taken for while iOS reports it with no place (DuoPane.unplaced; the stream screen says,
+    /// DuoPane.unplacedFrame or unplacedPhoneFrame, on the screen; nil where nothing stands in).
+    var unplaced: CGRect? = nil {
+        didSet { if placeless, let unplaced, frame != nil, frame != unplaced { frame = unplaced } }
+    }
+    /// `frame` is that stand-in, not a report. iOS then answers a look or a reload no better, so none is made: the glass in the
+    /// laptop pose is the one the last readings say (`assume`).
+    private var placeless = false
     /// Readings are wanted (the laptop pose with the person's keyboard up), as the stream screen last said:
     /// until it says so, its first render there counts as settling.
     @Published private(set) var readingsWanted = false
@@ -2753,6 +2844,10 @@ final class KeyboardFrameMonitor: ObservableObject {
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             self?.change("back to the front")
         }
+        #if DEBUG
+        // The keyboard trap, which runs only while Debug Mode is on (KeyboardTrap): a turn later, once this monitor is made.
+        DispatchQueue.main.async { KeyboardTrap.shared.start() }
+        #endif
     }
 
     private static func now() -> Double { CACurrentMediaTime() }
@@ -2815,7 +2910,7 @@ final class KeyboardFrameMonitor: ObservableObject {
         let told = look()
         if !told {
             // Nothing to look at: assume at once what the last readings say (a show, a switch), and read.
-            if predict { assume(why) }
+            if predict || (placeless && read == nil) { assume(why) }
             startReloads(kind)
         }
         for delay in DuoPosture.keyboardLookDelays {
@@ -2847,7 +2942,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     /// looks are off and this one leaves the row room (then reloads check it).
     @discardableResult
     private func look() -> Bool {
-        guard wantsReadings, frame != nil else { return false }
+        guard wantsReadings, frame != nil, !placeless else { return false }
         guard let screen = holder?.window?.screen.bounds,
               let look = DuoPosture.keyboardLook(Self.keyboardViewFrames(holder?.window), reported: frame, screen: screen.size) else {
             #if DEBUG
@@ -2937,7 +3032,7 @@ final class KeyboardFrameMonitor: ObservableObject {
     }
 
     private func startReloads(_ kind: DuoPosture.KeyboardChange, now: Bool = false) {
-        guard !reloadsStarted, wantsReadings, frame != nil else { return }
+        guard !reloadsStarted, wantsReadings, frame != nil, !placeless else { return }
         reloadsStarted = true
         if read == nil, !settling {
             settling = true
@@ -3009,6 +3104,7 @@ final class KeyboardFrameMonitor: ObservableObject {
         reloadAnswered = false
         #if DEBUG
         print(String(format: "keyboard: reload %.3f s after %@", now - changedAt, changeWhy))
+        KeyboardTrap.shared.asked("the input views reloaded, to read where the keyboard is")
         #endif
         holder.reloadInputViews()
     }
@@ -3029,9 +3125,16 @@ final class KeyboardFrameMonitor: ObservableObject {
         if let local = info[UIResponder.keyboardIsLocalUserInfoKey] as? Bool, !local { return }
         // The holder (`-SillKeyboardHolder`): iOS reports its few clear points as a keyboard shown; to Sill it is none.
         let hiding = Self.hides.contains(note.name) || holder?.holdsWithHolder == true
-        let begin = info[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect
-        let end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
-        let now: CGRect? = hiding ? nil : end.flatMap { $0.height > 0 && !$0.isNull ? $0 : nil }
+        var begin = info[UIResponder.keyboardFrameBeginUserInfoKey] as? CGRect
+        var end = info[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+        #if DEBUG
+        // `-SillKeyboardNoPlace 1`: every report as iOS sent them on Noah's Duo after Picture in Picture (DuoPane.unplaced),
+        // which no simulator does.
+        if UserDefaults.standard.bool(forKey: "SillKeyboardNoPlace") { begin = CGRect(x: 0, y: 408, width: 653, height: 0); end = begin }
+        #endif
+        let standIn = DuoPane.unplaced(end, hiding: hiding, personsUp: personsKeyboardUp,
+                                       screen: holder?.window?.screen.bounds.size ?? .zero, standIn: unplaced)
+        let now: CGRect? = standIn ?? (hiding ? nil : end.flatMap { $0.height > 0 && !$0.isNull ? $0 : nil })
         let at = Self.now()
         let duration = (info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double) ?? 0
         if duration > 0, note.name == UIResponder.keyboardWillShowNotification || note.name == UIResponder.keyboardWillHideNotification
@@ -3073,6 +3176,9 @@ final class KeyboardFrameMonitor: ObservableObject {
             stopSettling()
             return
         }
+        // The same again (four come with each show): the layout has it already.
+        if standIn != nil, placeless, frame == now { return }
+        placeless = standIn != nil
         if hiding {
             forget()
         } else if switchAwaitingReport {
@@ -3097,7 +3203,8 @@ final class KeyboardFrameMonitor: ObservableObject {
             }
         }
         #if DEBUG
-        if now != frame { print("keyboard frame: " + (now.map { "top \(Self.points($0.minY)), \(Self.points($0.height)) pt tall" } ?? "none")) }
+        if now != frame { print("keyboard frame: " + (now.map { "top \(Self.points($0.minY)), \(Self.points($0.height)) pt tall" } ?? "none")
+                                  + (placeless ? " (iOS gave it no place, \(Self.describe(end)): taken for this)" : "")) }
         #endif
         // Inside the keyboard's own animation: its frame, and a look made with it (the row comes with the keyboard).
         let publish = {
@@ -3122,6 +3229,12 @@ final class KeyboardFrameMonitor: ObservableObject {
                 waiting.forEach { $0.perform() }
             }
         }
+    }
+
+    /// Sill's input view holds the person's own keyboard, one drawn on the screen: no hardware keyboard is attached.
+    private var personsKeyboardUp: Bool {
+        guard let holder, holder.isFirstResponder, !holder.holdsForHardwareKeyboard else { return false }
+        return !HardwareKeyboardMonitor.shared.attached
     }
 
     /// Run once iOS has next placed a keyboard (the turn after its report); the caller keeps its own time limit.
@@ -3241,7 +3354,8 @@ enum KeyboardRecorder {
             if !began {
                 began = true
                 if let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int, size > 400_000 {
-                    try? FileManager.default.removeItem(at: url)
+                    // Over 400 KB as Sill opens: not the whole file any more, the seconds round each mark and the newest lines stay.
+                    KeyboardTrap.trim(url)
                 }
                 let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
                 append("==== Sill opened, build \(version), standing hold \(KeyboardShowPath.standing ? "on" : "off"), holder \(Int(KeyboardShowPath.holder)) pt\n", to: url)
@@ -3259,6 +3373,13 @@ enum KeyboardRecorder {
         } else {
             try? data.write(to: url)
         }
+    }
+
+    /// Lines that carry their own times (the keyboard trap's refreshes and the console's lines), written as they are, after
+    /// whatever was noted before them. The launch's first line is `note`'s: the trap notes one before it writes any.
+    static func raw(_ text: String) {
+        guard let url else { return }
+        queue.async { append(text, to: url) }
     }
 
     private static func describe(_ rect: CGRect?) -> String {
@@ -3415,6 +3536,16 @@ final class KeyboardGhostProbe: NSObject {
 }
 #endif
 
+private struct MovedPaneKey: EnvironmentKey { static let defaultValue: TextFieldLift.Moved? = nil }
+
+extension EnvironmentValues {
+    /// How far the pane a view is in is moved up over the keyboard (TextFieldInView gives its own); nil in a layout that never moves.
+    var movedPane: TextFieldLift.Moved? {
+        get { self[MovedPaneKey.self] }
+        set { self[MovedPaneKey.self] = newValue }
+    }
+}
+
 struct InputOverlay: UIViewRepresentable {
     let videoSize: CGSize
     let send: (InputEvent) -> Void
@@ -3456,6 +3587,9 @@ struct InputOverlay: UIViewRepresentable {
     var native = NativeTouchLink()
 
     func makeUIView(context: Context) -> InputOverlayView {
+        #if DEBUG
+        KeyboardTrap.shared.count("an input view made")
+        #endif
         let view = InputOverlayView(frame: .zero)
         view.keyboardProxy = proxy
         proxy.view = view
@@ -3479,6 +3613,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.readZoom = readZoom
         uiView.writeZoom = writeZoom
         uiView.macTakesPinch = macTakesPinch
+        uiView.movedPane = context.environment.movedPane
         // Called straight from a UIKit text-input callback, never from inside a SwiftUI update,
         // so writing the binding here needs no hop.
         uiView.onModifiersConsumed = onModifiersConsumed
@@ -3635,6 +3770,11 @@ final class StrokeObserver: UIGestureRecognizer, UIGestureRecognizerDelegate, Wa
     /// clean and this one decides nothing more.
     override func reset() {
         super.reset()
+        forget()
+    }
+
+    /// The touches it has are over for it, as if each were cancelled (hands at rest under Sill's own keyboard: TypingPalms).
+    func forget() {
         for id in ids.values.sorted() {
             strokes.cancelled(id)
             onTouch(.cancelled(id))

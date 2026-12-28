@@ -2,7 +2,7 @@
 VirtualDesktopWords.swift (Sources/StreamProtocol): each changes one of them in one place, is compiled with the check
 (main.swift; DesktopWindowLedger.swift and WindowRestore.swift too, unmutated) and must make it fail. A mutant that does
 not compile is not counted as caught.
-usage: mutants.py"""
+usage: mutants.py [U1 T16 …]   (only those, by their first word)"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(SP, "..", "..", ".."))   # the repository
@@ -79,19 +79,25 @@ MUTANTS = [
     ("G4 a refusal taken as gone home", "apps",
      "        guard done || took.map({ WindowRestore.same($0.origin, home.origin) }) == true else { return .refused }\n", ""),
     ("G5 not kept in the book", "apps",
-     "        book.movedOut(id, handle: w, entry: DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home))\n", ""),
+     "        book.movedOut(id, handle: w, entry: DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home, fullScreen: full))\n", ""),
     ("G6 the book told it went where it was asked", "apps",
-     "DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home))", "DesktopWindowLedger.Entry(was: frame, area: area, put: home))"),
+     "DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home, fullScreen: full))", "DesktopWindowLedger.Entry(was: frame, area: area, put: home, fullScreen: full))"),
     ("G7 its place there not kept", "apps",
-     "DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home))", "DesktopWindowLedger.Entry(was: home, area: area, put: took ?? home))"),
+     "DesktopWindowLedger.Entry(was: frame, area: area, put: took ?? home, fullScreen: full))", "DesktopWindowLedger.Entry(was: home, area: area, put: took ?? home, fullScreen: full))"),
+    ("G8 full screen there forgotten", "apps", "put: took ?? home, fullScreen: full))", "put: took ?? home))"),
+    ("G9 only what is in full screen as it is moved", "apps", "        let full = wasFull || a.isFullScreen(w)\n", "        let full = a.isFullScreen(w)\n"),
+    ("G10 those left there not told", "apps", "on: &a, into: &book, full: full)", "on: &a, into: &book)"),
     ("M1 homes kept whole", "apps", "        homes.keep(Set(windows.map { $0.id }))\n", ""),
     ("M2 every window to the main display", "apps", "            guard let frame = homes.home(id) else { rest.append((id, w)); continue }",
      "            guard let frame = homes.home(id), false else { rest.append((id, w)); continue }"),
-    ("M3 a brought one twice", "apps", "            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book) { home += 1 }",
-     "            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book) { home += 1 }\n            rest.append((id, w))"),
-    ("M4 home counted unmoved", "apps", "            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book) { home += 1 }",
-     "            _ = goHome(id, w, home: frame, area: area, on: &a, into: &book); home += 1"),
+    ("M3 a brought one twice", "apps", "            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book, wasFull: full.contains(id)) { home += 1 }",
+     "            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book, wasFull: full.contains(id)) { home += 1 }\n            rest.append((id, w))"),
+    ("M4 home counted unmoved", "apps", "            if case .moved = goHome(id, w, home: frame, area: area, on: &a, into: &book, wasFull: full.contains(id)) { home += 1 }",
+     "            _ = goHome(id, w, home: frame, area: area, on: &a, into: &book, wasFull: full.contains(id)); home += 1"),
     ("M5 the count of all, not the rest", "apps", "        return (n.moved, n.of, home)", "        return (n.moved + home, n.of + home, home)"),
+    ("U1 the one in full screen twice", "apps", "        full + then.filter { t in !full.contains { $0.id == t.id } }", "        full + then"),
+    ("U2 the one in full screen lost", "apps", "        full + then.filter { t in !full.contains { $0.id == t.id } }", "        then"),
+    ("U3 those under it lost", "apps", "        full + then.filter { t in !full.contains { $0.id == t.id } }", "        full"),
     # The wait
     ("W1 the wait ends a moment late", "apps", "            let out = asked.filter { now - $0.value.at >= seconds }.keys.sorted()",
      "            let out = asked.filter { now - $0.value.at > seconds }.keys.sorted()"),
@@ -127,6 +133,8 @@ MUTANTS = [
     ("T17 any word after a closed app's seconds", "apps", ", f.count == 4 || f[4] == \"fixed\" else { return nil }", " else { return nil }"),
     ("T18 one without a window as one not running", "apps", "; app.bare = f[1] == \"bare\"", ""),
     ("T19 one of one size sized", "apps", "            frames[w] = fixed.contains(w) ? CGRect(origin: frame.origin, size: old.size) : frame", "            frames[w] = frame"),
+    ("T20 no full screen never said", "apps", "                        case \"nofull\": app.noFullScreen = true", "                        case \"nofull\": break"),
+    ("T21 stays never said", "apps", "            if a.stays { stays.insert(a.id) }\n", ""),
     ("T8 no app at all taken", "apps", "            guard !t.apps.isEmpty else { return nil }\n", ""),
     ("T9 the open ones not on screen", "apps", "            for a in t.apps where a.open { t.mac.show(a) }\n", ""),
     ("T10 a frame of no size taken", "apps", "guard wh.count == 2, xy.count == 2, wh[0] > 0, wh[1] > 0,", "guard wh.count == 2, xy.count == 2,"),
@@ -138,9 +146,10 @@ MUTANTS = [
     ("T15 a closed app's window never appears", "apps", "            guard let a = app(bundleID), a.frame != nil else { return false }\n            mac.show(a)",
      "            guard let a = app(bundleID), a.frame != nil else { return false }"),
     # The words
-    ("V1 the device's row without its name", "words", "    public static let appsRow = \"Open Apps on the \\(name)\"", "    public static let appsRow = \"Open Apps There\""),
+    ("L9 looked away said as gone", "apps", "\"Virtual Desktop: no device looks at it any more; \\(app)'s window", "\"Virtual Desktop: it went before \\(app)'s window"),
+    ("V1 the device's row without its name", "words", 'String(localized: "Open Apps on the Virtual Desktop")', 'String(localized: "Open Apps There")'),
     # V2 and V4 (the Mac's switch and its footnote) went with the Mac's row on 2026-12-15 (Bring Windows to the Desktop).
-    ("V3 the footnotes swapped", "words", "        on ? \"An app you open from the Apps list while", "        !on ? \"An app you open from the Apps list while"),
+    ("V3 the footnotes swapped", "words", '        on ? String(localized: "An app you open from the Apps list while', '        !on ? String(localized: "An app you open from the Apps list while'),
 ]
 if sys.argv[1:]: MUTANTS = [m for m in MUTANTS if m[0].split()[0] in sys.argv[1:]]   # only those, by their first word
 caught = 0

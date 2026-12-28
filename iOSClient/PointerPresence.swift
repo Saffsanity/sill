@@ -383,12 +383,15 @@ struct PadCursor: Equatable {
 /// never sent: nothing goes to the Mac that the on-screen trackpad does not already send.
 ///
 /// Native Touch (2026-12-25; NativeTouchStroke): the fingers go to the Mac as fingers, for a touchscreen it makes, and its
-/// apps decide what they do. A third choice only with a Mac that says it has it (`WindowList.nativeTouch`), which none does
-/// unless its hidden switch is on (the host's NativeTouchPolicy.key). While it is chosen and the Mac cannot at that moment,
-/// or with any other Mac, a finger is Direct Touch's.
+/// apps decide what they do. A third choice, only with a Mac that says it has it (`WindowList.nativeTouch`: its own switch
+/// is on and its macOS has it). A device that never chose stays in Direct Touch. While it is chosen and the Mac cannot at
+/// that moment, or with any other Mac, a finger is Direct Touch's.
+///
+/// The cases stand in the order Settings lists them: Direct Touch, the default, first (Noah, 2026-12-26: "It should be the
+/// first option at the top."), then Native Touch, then Trackpad.
 enum TouchMode: String, CaseIterable, Equatable, Sendable {
-    case native
     case direct
+    case native
     case trackpad
 
     static let defaultsKey = "Sill.touchMode"
@@ -396,16 +399,42 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// The segmented control's words.
     var title: String {
         switch self {
-        case .native: "Native Touch"
-        case .direct: "Direct Touch"
-        case .trackpad: "Trackpad"
+        case .native: String(localized: "Native Touch")
+        case .direct: String(localized: "Direct Touch")
+        case .trackpad: String(localized: "Trackpad")
         }
     }
 
-    /// The mode of a device that never chose one, with a Mac that has native touch. Noah, 2026-12-25: "Native touch should be
-    /// the default. Once we test the lock screen, of course." His test of that day passed (real touches on the main display
-    /// and on the Virtual Desktop; at the lock screen they reach the lock screen alone, and he keeps them there).
-    static let defaultWhereOffered: TouchMode = .native
+    /// The badge after "Touch Mode" while this is the one chosen, in the first-time setup's words (Noah, 2026-12-27: "just add the
+    /// experimental badge next to Touch Mode. Likewise, when Direct is selected have a green badge similar to the experimental badge
+    /// that says Recommended."); nil for Trackpad.
+    var badge: String? {
+        switch self {
+        case .direct: Self.recommended
+        case .native: Self.experimental
+        case .trackpad: nil
+        }
+    }
+    static let recommended = String(localized: "Recommended")
+    static let experimental = String(localized: "Experimental")
+
+    /// What a tap on the badge opens (Noah, 2026-12-27: "a tap on experimental or recommended should explain why"): its title, and its
+    /// paragraphs with a Mac called `mac`. Experimental's say what the notes under the card say, in the same sentences.
+    func why(mac: String) -> (title: String, lines: [String])? {
+        switch self {
+        case .direct: (Self.whyRecommended, [Self.easiest])
+        case .native: (Self.whyExperimental, [Self.nativeNote(mac: mac), Self.stillNew, Self.whenTouchesStop])
+        case .trackpad: nil
+        }
+    }
+    static let whyRecommended = String(localized: "Why Recommended?")
+    static let whyExperimental = String(localized: "Why Experimental?")
+    /// Direct Touch's tap is a click where the finger is (InputOverlay), with every Mac Sill streams and every app.
+    static let easiest = String(localized: "It’s the easiest one to start with: just tap what you want to click. Your Mac sees an ordinary mouse click, so it works in every app.")
+    static let stillNew = String(localized: "It’s still pretty new, and some apps don’t act on touches. For those, just choose Direct Touch.")
+    /// VoiceOver's, of the badge.
+    static let whyHint = String(localized: "Says why.")
+    static let whyClose = String(localized: "Close")
 
     /// What the Mac says of native touch (`WindowList.nativeTouch`) that makes it a choice: anything at all.
     static func offersNative(_ mac: Int?) -> Bool { mac != nil }
@@ -415,9 +444,10 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
 
     /// What `Sill.touchMode` holds, with a Mac that says `mac` of native touch: "trackpad" is Trackpad; "native" is Native Touch
     /// with a Mac that has it; anything else, and "native" with any other Mac, is Direct Touch. Nothing chosen is
-    /// `defaultWhereOffered` with a Mac that has it, else Direct Touch.
+    /// Direct Touch, also with a Mac that has it (Noah, 2026-12-26: "anyone who's been using the app should default to whatever
+    /// they were already using. For new users, it should default to" Direct Touch).
     static func stored(_ raw: String?, mac: Int? = nil) -> TouchMode {
-        guard let raw, !raw.isEmpty else { return offersNative(mac) ? defaultWhereOffered : .direct }
+        guard let raw, !raw.isEmpty else { return .direct }
         let mode = TouchMode(rawValue: raw) ?? .direct
         return mode == .native && !offersNative(mac) ? .direct : mode
     }
@@ -454,13 +484,25 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     /// "iPhone"): what each mode does (the review's words, 2026-11-18); that a pinch zooms nothing in Trackpad mode,
     /// while the trackpad lies over the picture; and on an iPad, that the Pencil and a connected trackpad keep
     /// clicking where they point (`taker`).
-    /// With a Mac that has native touch (`native`), its sentence first.
+    /// With a Mac that has native touch (`native`), its sentences second, in the order of the choices.
     static func footnote(mac: String, device: String, native: Bool = false) -> String {
-        (native ? "Native Touch: apps on \(mac) feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. " : "")
-            + "Direct Touch: tap what you want to click. Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll."
-            + " In Trackpad mode, a pinch doesn’t zoom the picture."
-            + (device == "iPad" ? " The Apple Pencil and a connected trackpad still click where they point." : "")
+        String(localized: "Direct Touch: tap what you want to click.") + sentenceGap
+            + (native ? nativeNote(mac: mac) + sentenceGap : "")
+            + String(localized: "Trackpad: the whole picture works as \(mac)’s trackpad. Drag to move the pointer, tap to click, tap with two fingers to right-click, touch and hold then drag to drag, and drag two fingers to scroll.")
+            + sentenceGap + String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture.")
+            + (device == "iPad" ? sentenceGap + String(localized: "The Apple Pencil and a connected trackpad still click where they point.") : "")
     }
+
+    /// Native Touch's part of it, which its badge says too (`why`).
+    static func nativeNote(mac: String) -> String {
+        String(localized: "Native Touch: apps on \(mac) feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture.")
+    }
+
+    /// Under the footnote, with a Mac that has native touch: the way out of the drag macOS can begin by itself after a tap at a
+    /// window's top, which takes every touch away until a mouse button goes down outside that app
+    /// (docs/steps/2026-12-27-touch-experimental.md). Trackpad's tap is that button; a streamed window's picture has no menu bar in
+    /// it, so the sentence says where one is. There in every mode: it must not go the moment Trackpad is chosen.
+    static let whenTouchesStop = String(localized: "If your touches ever stop working, just switch Touch Mode to Trackpad, click once in your Mac’s menu bar (tap Desktop to see it), and then switch back.")
 
     /// Whether Settings offers Touch Mode: on an iPhone and an iPad, never on a Mac running the iPad app, which has no
     /// touch screen: its mouse's and trackpad's clicks are iPadOS's pointer there, which the pad over the picture hands
@@ -477,25 +519,31 @@ enum TouchMode: String, CaseIterable, Equatable, Sendable {
     static func directTouchRowsAct(_ mode: TouchMode) -> Bool { mode == .direct }
 
     /// After Hold, Then Drag's footnote, in Trackpad mode (`directTouchRowsAct`).
-    static let holdThenDragInTrackpadMode = "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad."
+    static let holdThenDragInTrackpadMode = String(localized: "In Trackpad mode, touch and hold, then drag, always drags, as on a trackpad.")
     /// After Follow the Pointer's footnote, in Trackpad mode.
-    static let followPointerInTrackpadMode = "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow."
+    static let followPointerInTrackpadMode = String(localized: "In Trackpad mode, a pinch doesn’t zoom the picture, so it has nothing to follow.")
 
     /// After Hold, Then Drag's and Follow the Pointer's footnotes, in the mode they do not act in; nil in Direct Touch.
     static func holdThenDragNote(_ mode: TouchMode, mac: String) -> String? {
         switch mode {
-        case .native: "In Native Touch, \(mac) decides what a touch does."
+        case .native: String(localized: "In Native Touch, \(mac) decides what a touch does.")
         case .direct: nil
         case .trackpad: holdThenDragInTrackpadMode
         }
     }
     static func followPointerNote(_ mode: TouchMode) -> String? {
         switch mode {
-        case .native: "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow."
+        case .native: String(localized: "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow.")
         case .direct: nil
         case .trackpad: followPointerInTrackpadMode
         }
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as
+/// HostSettingsPanel's).
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }
 
 /// Trackpad Speed (issues #86 and #428; PR #172 by addhumal, built on here): how far the Mac's pointer moves for a
@@ -593,17 +641,18 @@ struct TrackpadSpeed: Equatable, Sendable {
     var label: String { raw + "×" }
     var spoken: String { raw + " times" }
 
-    static let reset = "Reset"
+    static let reset = String(localized: "Reset")
 
     /// The row's title in Settings › This ‹device›.
-    static let rowTitle = "Trackpad Speed"
+    static let rowTitle = String(localized: "Trackpad Speed")
 
     /// Under the row, for this ‹device› ("iPad" or "iPhone"): what it changes; on an iPhone and an iPad, that the
     /// picture in Trackpad mode moves at it too (`TouchMode.offered`: never on a Mac running the iPad app, which says
     /// "iPad" too and has no Touch Mode); and on an iPad, that a connected trackpad keeps the iPad's own speed.
     static func footnote(device: String, isiOSAppOnMac: Bool) -> String {
-        "How far the pointer moves when you drag on the trackpad"
-            + (TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac) ? ", and on the picture in Trackpad mode." : ".")
-            + (device == "iPad" && !isiOSAppOnMac ? " A trackpad connected to this iPad moves at the iPad’s own speed." : "")
+        (TouchMode.offered(isiOSAppOnMac: isiOSAppOnMac)
+            ? String(localized: "How far the pointer moves when you drag on the trackpad, and on the picture in Trackpad mode.")
+            : String(localized: "How far the pointer moves when you drag on the trackpad."))
+            + (device == "iPad" && !isiOSAppOnMac ? sentenceGap + String(localized: "A trackpad connected to this iPad moves at the iPad’s own speed.") : "")
     }
 }

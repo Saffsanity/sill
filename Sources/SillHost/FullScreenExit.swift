@@ -11,10 +11,13 @@ import Foundation
 /// ("The stream is nil"), and the device fell to the Desktop, though the window it watched was there all along.
 ///
 /// So, of a window that was in full screen at the last look:
-/// - **Another tab** (`sift`) is one that stays: with a title for `tabHolds`, without one for `untitledHolds`, longer than
-///   macOS's own window was ever seen. Until then nothing follows it, and an untitled one is no tile (`hidden`).
+/// - **Another tab** (`sift`) is one with a title that is itself in a full-screen Space that shows (`tabs`): followed at
+///   once, as an ordinary window's. macOS's own window had no title in any of the ten exits in the log. Of anything else,
+///   one that stays: with a title for `tabHolds`, without one for `untitledHolds`, longer than macOS's own window was ever
+///   seen. Until then nothing follows it, and an untitled one is no tile (`hidden`).
 /// - **The window itself** (`follow`) stays listed, as one no screen shows, for as long as the window server has it, at
-///   most `longest`: its picture goes on, and nothing is chosen in its place. Closed, it goes at once, as before.
+///   most `longest`: its picture goes on, and nothing is chosen in its place. Closed, it goes at once, as before; so it
+///   does when its app is hidden, for no slide brings a hidden app's window back.
 /// - **The catalog looks sooner** meanwhile (`looksSoon`), so the picture is made again within a moment of its return.
 /// - **Its picture is made again** once it rests (`Rest`): out of full screen by Accessibility, and where it was a moment
 ///   before.
@@ -52,9 +55,19 @@ struct FullScreenExit: Equatable {
 
     // MARK: Another tab, or macOS's own window
 
+    /// The windows of one look that are an app's own in full screen, and not macOS's for its slide: with a title (`titled`),
+    /// `filling` their display as one in full screen does, and open in a full-screen Space that shows. None where the Spaces
+    /// cannot be read: then only time tells.
+    static func tabs(titled: Set<UInt32>, filling: Set<UInt32>, spaces: MacSpaces?) -> Set<UInt32> {
+        guard let spaces else { return [] }
+        return titled.intersection(filling).filter { id in spaces.fullScreenShown.contains { $0.contains(id) } }
+    }
+
     /// The tab switches of one look (`CatalogWindows.tabSwaps`) that are followed now. `fullScreen`: the windows in full
-    /// screen at the last look; `onScreen`: this look's, `titled` those of them with a title.
-    mutating func sift(_ swaps: [UInt32: UInt32], fullScreen: Set<UInt32>, onScreen: Set<UInt32>, titled: Set<UInt32>, now: Double) -> [UInt32: UInt32] {
+    /// screen at the last look; `onScreen`: this look's, `titled` those of them with a title, `tabs` those that are surely a
+    /// window of the app's own there.
+    mutating func sift(_ swaps: [UInt32: UInt32], fullScreen: Set<UInt32>, onScreen: Set<UInt32>, titled: Set<UInt32>, tabs: Set<UInt32>,
+                       now: Double) -> [UInt32: UInt32] {
         var out = swaps
         // One waited for already whose own place another took since: that one, from now.
         for (old, held) in owed {
@@ -69,7 +82,7 @@ struct FullScreenExit: Equatable {
             guard !onScreen.contains(old), onScreen.contains(held.to) else { owed[old] = nil; continue }
             held.titled = titled.contains(held.to)
             owed[old] = held
-            if now - held.since >= (held.titled ? Self.tabHolds : Self.untitledHolds) {
+            if tabs.contains(held.to) || now - held.since >= (held.titled ? Self.tabHolds : Self.untitledHolds) {
                 owed[old] = nil
                 out[old] = held.to
             }
@@ -92,13 +105,16 @@ struct FullScreenExit: Equatable {
     enum Said: Equatable {
         case left
         case back(Double)
+        case hidden
         case gaveUp
     }
 
     /// One look at the watched window. `listed`: the look has it by itself (on a screen, in a Space, in the Dock);
-    /// `wasFullScreen`: in full screen at the last look; `exists`: the window server has it. `keeps`: it is listed all the
-    /// same, as one no screen shows. `followed`: a tab that took its place is followed now.
-    mutating func follow(watched: UInt32?, listed: Bool, wasFullScreen: Bool, exists: Bool, followed: Bool, now: Double) -> (keeps: Bool, said: Said?) {
+    /// `wasFullScreen`: in full screen at the last look; `exists`: the window server has it; `hidden`: its app is
+    /// hidden (Command-H), which also ends its full screen. `keeps`: it is listed all the same, as one no screen shows.
+    /// `followed`: a tab that took its place is followed now.
+    mutating func follow(watched: UInt32?, listed: Bool, wasFullScreen: Bool, exists: Bool, hidden: Bool, followed: Bool,
+                         now: Double) -> (keeps: Bool, said: Said?) {
         guard let watched else { leaving = nil; lost = nil; backAt = nil; return (false, nil) }
         if let l = leaving, l.window != watched { leaving = nil }
         if lost != watched { lost = nil }
@@ -110,10 +126,11 @@ struct FullScreenExit: Equatable {
             return (false, .back(now - l.since))
         }
         if followed { leaving = nil; return (false, nil) }
-        if !exists {
-            if leaving != nil || wasFullScreen { lost = watched }
+        if !exists || hidden {
+            let was = leaving != nil || wasFullScreen
+            if was { lost = watched }
             leaving = nil
-            return (false, nil)
+            return (false, was && exists ? .hidden : nil)
         }
         if let l = leaving {
             if now - l.since < Self.longest { return (true, nil) }
@@ -176,6 +193,7 @@ struct FullScreenExit: Equatable {
         switch said {
         case .left: return "Full screen: \(app)'s window \(window) left every list as the Mac's full screen changed; its picture stays until a screen shows it again."
         case .back(let s): return "Full screen: \(app)'s window \(window) is back after \(Int((s * 1000).rounded())) ms."
+        case .hidden: return "Full screen: \(app) was hidden, and its window \(window) in full screen with it."
         case .gaveUp: return "Full screen: \(app)'s window \(window) did not come back in \(AnswerWithin.words(longest))."
         }
     }
