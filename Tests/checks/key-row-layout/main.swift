@@ -178,13 +178,14 @@ let combos: [String: (UInt16, KeyModifiers)] = [
     "win": (0x35, cmd), "expo": (0x51, ctrl), "desk": (0x44, []), "hide": (0x0B, [opt, cmd]), "full": (0x09, [ctrl, cmd]), "close": (0x1A, cmd),
     "undo": (0x1D, cmd), "redo": (0x1D, [shift, cmd]), "copy": (0x06, cmd), "paste": (0x19, cmd), "plain": (0x19, [opt, shift, cmd]),
     "zin": (0x2E, [shift, cmd]), "zout": (0x2D, cmd), "emoji": (0x2C, [ctrl, cmd]), "look": (0x07, [ctrl, cmd]),
-    "shot": (0x21, [shift, cmd]), "recs": (0x22, [shift, cmd]), "lock": (0x14, [ctrl, cmd]), "force": (0x29, [opt, cmd]), "siri": (0x23, [shift, cmd]), "game": (0x29, cmd),
+    "shot": (0x21, [shift, cmd]), "recs": (0x22, [shift, cmd]), "lock": (0x14, [ctrl, cmd]),
     "back": (0x2F, cmd), "fwd": (0x30, cmd), "rel": (0x15, cmd), "addr": (0x0F, cmd), "newt": (0x17, cmd), "reop": (0x17, [shift, cmd]),
     "tabl": (0x2B, [ctrl, shift]), "tabr": (0x2B, ctrl), "find": (0x09, cmd)]
 let held: [String: UInt16] = ["fdel": 0x4C, "home": 0x4A, "end": 0x4D, "pgup": 0x4B, "pgdn": 0x4E, "prev": 0x50, "next": 0x4F, "space": 0x2C, "ret": 0x28, "del": 0x2A]
 let waits: [String: String] = ["scut": "shortcut", "open": "open", "left": "leftHalf", "right": "rightHalf", "fill": "fill", "disp": "nextDisplay", "stage": "stageManager",
     "outp": "soundOutput", "mmic": "muteMic", "awake": "stayAwake", "sleep": "sleep", "dark": "darkMode", "note": "quickNote",
-    "noti": "notificationCenter", "cc": "controlCenter", "pick": "pickColor", "eject": "ejectDisks"]
+    "noti": "notificationCenter", "cc": "controlCenter", "pick": "pickColor", "eject": "ejectDisks",
+    "force": "forceQuit", "siri": "askSiri", "game": "gameOverlay"]
 /// What is down on the Mac after `events`: nothing, for every press.
 func left(_ events: [InputEvent]) -> Set<UInt16> {
     events.reduce(into: []) { if case .key(let usage, let down, _) = $1 { if down { $0.insert(usage) } else { $0.remove(usage) } } }
@@ -436,7 +437,7 @@ check("R10 its words", C.hint.hasPrefix("Tap a key") && C.back == "Bar and Keys"
 
 typealias M = KeyRowMac
 for (id, name) in waits { eq(M.key(KeyRowKeys.byID[id]!), MacKey(rawValue: name), "R11 \(id) is the Mac's \(name)") }
-eq(waits.values.filter { MacKey(rawValue: $0) == nil }, ["darkMode"], "R11 a Mac can do each but Dark Mode, which stays out")
+eq(waits.values.filter { MacKey(rawValue: $0) == nil }, [], "R11 a Mac can do each")
 eq(Set(MacKey.allCases).subtracting(waits.values.compactMap(MacKey.init)), [.switchApp], "R11 and Switch App has a key of its own")
 check("R11 no other key is the Mac's", KeyRowKeys.all.allSatisfy { waits[$0.id] != nil || M.key($0) == nil })
 eq([M.does(nil), M.does(["fill", "later"])], [[], ["fill", "later"]], "R11 what a Mac says")
@@ -449,6 +450,10 @@ func answer(_ key: MacKey, _ say: String? = nil, done: Bool? = true, why: MacKey
 }
 eq([answer(.soundOutput, "Studio Display"), answer(.pickColor, "#3366FF"), answer(.ejectDisks, "You can unplug “Photos” now."), answer(.sleep), answer(.fill), answer(.muteMic), answer(.muteMic, "“A” can’t be muted by Sill, so apps can still hear it.")],
    ["Your Mac’s sound comes out of Studio Display now.", "#3366FF is copied on your Mac.", "You can unplug “Photos” now.", "Your Mac is going to sleep.", nil, nil, "“A” can’t be muted by Sill, so apps can still hear it."], "R11 what a key that worked says")
+let opens: [MacKey] = [.forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri]
+eq(opens.map { answer($0) }, [nil, nil, nil, nil, nil], "R11 one that opened in the picture is a check mark alone")
+eq(opens.map { answer($0, "It opened over there.") }, Array(repeating: "It opened over there.", count: 5), "R11 one that opened elsewhere: where, and no warning")
+eq(opens.map { key in KeyRowKeys.all.first { M.key($0) == key }.map { $0.face == .symbol(M.notice(key, MacKeyAnswer(key: key.rawValue, done: true, say: "x"))!.symbol, word: $0.word(nil)) } }, Array(repeating: true, count: 5), "R11 under the picture on its key")
 eq([answer(.fill, "There’s no window to move.", done: false, why: .nothing), answer(.fill, done: false, why: .failed), answer(.pickColor, done: false, why: .cancelled), M.notice(.fill, nil)?.text],
    ["! There’s no window to move.", "! Your Mac couldn’t do that.", nil, "Your Mac didn’t answer. Try that again."], "R11 and one that did not: the Mac's words")
 eq([M.Notice(symbol: "", text: "Short.").seconds, M.Notice(symbol: "", text: String(repeating: "a", count: 98)).seconds, M.Notice(symbol: "", text: String(repeating: "a", count: 900)).seconds], [4, 7, 12], "R11 up as long as it takes to read")
