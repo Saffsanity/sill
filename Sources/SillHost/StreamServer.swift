@@ -205,8 +205,8 @@ final class StreamServer {
         /// Its hello said it takes files from the Mac (`Hello.files`; docs/files-plan.md §5.1): FileHub may offer
         /// it files and answer its pick. Read by the coordinator through the hello itself.
         var takesFiles = false
-        /// Remote clients: the app icons and thumbnails that wait for its picture (CatalogHold, `lookAtCatalogs`);
-        /// always empty at home, where they go at once. Begun anew as it is registered.
+        /// The app icons and thumbnails that wait for its picture (CatalogHold, `lookAtCatalogs`): away, and at home until
+        /// its link has shown itself good. Begun anew as it is registered.
         var catalog = CatalogHold(now: 0)
         /// Its icons have all gone once: the log's line about them is printed.
         var catalogSaid = false
@@ -1508,7 +1508,7 @@ final class StreamServer {
         }
         client.connectedAt = Date().timeIntervalSince1970
         client.lastHeardAt = client.connectedAt
-        client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)
+        client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime, home: !client.route.isRemote)
         if let weakLink { client.weakLink = TestLink(weakLink, connection: client.connection, queue: queue) }
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
@@ -1812,8 +1812,8 @@ final class StreamServer {
     //
     // A client too far behind is dropped here as before every frame (`evicts`: the ceiling and the
     // drain backstop, Backlog), so a still window, which brings no frame, drops it too. A home client
-    // that stops draining for 4 s is gone (8 s grace after connecting). A remote one can legitimately
-    // take longer: on a 2 Mbps uplink a 1.5 MB keyframe needs 6 s to hand off. So a remote client is
+    // that takes nothing for 4 s, not one piece of a big frame, is gone (8 s grace after connecting). A remote
+    // one is judged by whole frames: on a 2 Mbps uplink a 1.5 MB keyframe needs 6 s to hand off. So a remote client is
     // dropped when it has sent nothing for 8 s (it pings every 0.25 s and reports once a second, so
     // silence means it is gone), once 8 s have passed since it was admitted, and the drain backstop
     // gives it 15 s after a 15 s grace. The same sweep asks for the keyframe a client waits for once
@@ -2035,7 +2035,7 @@ final class StreamServer {
             for (id, kind, data, item) in items {
                 guard let client = clients[id], client.connection.state == .ready else { continue }
                 if lockGate.withholds(kind) { withheld(kind, for: id); continue }   // a locked Mac (LockPolicy)
-                if let item, holds(item, data, for: client) { continue }            // away: the picture first
+                if let item, holds(item, data, for: client) { continue }            // the picture first
                 send(data, to: client)
             }
         }
@@ -2117,7 +2117,7 @@ final class StreamServer {
                 return
             }
             if lockGate.withholds(kind) { withheld(kind, for: ObjectIdentifier(connection)); return }   // a locked Mac (LockPolicy)
-            if let item, holds(item, data, for: client) { return }      // away: the picture first (CatalogHold)
+            if let item, holds(item, data, for: client) { return }      // the picture first (CatalogHold)
             if kind == .windowList { listed(message, to: [client]) }
             send(data, to: client)
         }
@@ -2301,9 +2301,10 @@ final class StreamServer {
         if kind == .appIcon || kind == .appList { onCatalogWithheld?(id) }
     }
 
-    // MARK: The picture before the icons, away from home (CatalogHold; issues #427 and #484)
+    // MARK: The picture before the icons (CatalogHold; issues #427 and #484)
     //
-    // An app's icon and a window's thumbnail for a device at the remote door never go straight to its connection:
+    // At home they go at once over a link that has shown itself good, which takes a few hundredths of a second.
+    // An app's icon and a window's thumbnail for any other device never go straight to its connection:
     // they wait in its hold (`holds`) for its first picture; then the strip's go, and the rest while its link is idle
     // (`lookAtCatalogs`, every CatalogHold.look while any hold has something). Whatever kind of message brought them
     // (the catalog at connect, a pass of thumbnails, the unlock's) meets the same rule. The lock is asked again as each
@@ -2312,14 +2313,19 @@ final class StreamServer {
     /// Runs while any device's hold has something. On `queue`.
     private var catalogTimer: DispatchSourceTimer?
 
-    /// On `queue`: true when `client` is away from home, and the message (an icon's or a thumbnail's) waits in its hold.
+    /// How often it runs now (CatalogHold.look, or lookTrying while a device's link at home is tried).
+    private var catalogLook = CatalogHold.look
+
+    /// On `queue`: true when the message (an icon's or a thumbnail's) waits in `client`'s hold: always away from home, and at
+    /// home until its link has shown itself good.
     private func holds(_ item: CatalogHold.Item, _ data: Data, for client: Client) -> Bool {
-        guard client.route.isRemote else { return false }
+        guard client.catalog.pace != .open else { return false }
         guard !client.evicted else { return true }
         client.catalog.hold(item, data, now: ProcessInfo.processInfo.systemUptime)
         if catalogTimer == nil {
             let t = DispatchSource.makeTimerSource(queue: queue)
-            t.schedule(deadline: .now(), repeating: CatalogHold.look, leeway: .milliseconds(5))
+            catalogLook = client.catalog.pace == .trying ? CatalogHold.lookTrying : CatalogHold.look
+            t.schedule(deadline: .now(), repeating: catalogLook, leeway: .milliseconds(catalogLook == CatalogHold.look ? 5 : 1))
             t.setEventHandler { [weak self] in self?.lookAtCatalogs() }
             t.resume()
             catalogTimer = t
@@ -2327,15 +2333,15 @@ final class StreamServer {
         return true
     }
 
-    /// On `queue`: these devices were just sent this window list; away, its apps' icons go first.
+    /// On `queue`: these devices were just sent this window list; where icons may wait, its apps' go first.
     private func listed(_ list: StreamMessage, to devices: [Client]) {
-        let away = devices.filter { $0.route.isRemote }
-        guard !away.isEmpty, let l = Wire.decode(WindowList.self, from: list.payload) else { return }
+        let holding = devices.filter { $0.catalog.pace != .open }
+        guard !holding.isEmpty, let l = Wire.decode(WindowList.self, from: list.payload) else { return }
         let windows = l.windows.map { (id: $0.id, app: $0.bundleID) }
-        for client in away { client.catalog.listed(windows) }
+        for client in holding { client.catalog.listed(windows) }
     }
 
-    /// On `queue`, every CatalogHold.look while anything waits: each device's next ones, as many as its hold says.
+    /// On `queue`, every `catalogLook` while anything waits: each device's next ones, as many as its hold says.
     private func lookAtCatalogs() {
         let now = ProcessInfo.processInfo.systemUptime
         var waits = false
@@ -2353,7 +2359,7 @@ final class StreamServer {
             let framesGo = lastFrameAt.map { now - $0 < FileFlow.keyframeWait } ?? false
                 || now - client.pictureBackAt < CatalogHold.pictureWait
             let link = CatalogHold.Link(awaitsPicture: client.awaitingFirstKeyframe,
-                                        keyframeBusy: !client.keyframesInFlight.isEmpty || client.imageBusy
+                                        keyframeBusy: !client.keyframesInFlight.isEmpty || client.homePacing.keyframesInFlight > 0 || client.imageBusy
                                             || (client.needsKeyframe && !client.awaitingFirstKeyframe && framesGo),
                                         waiting: client.pendingBytes, reached: reached(client))
             let n = client.catalog.ready(link, now: now)
@@ -2363,13 +2369,17 @@ final class StreamServer {
                 send(data, to: client)
                 client.catalog.went(end: client.handed, now: now)
             }
-            if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0 {
+            if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0, client.catalog.pace == .paced {
                 client.catalogSaid = true
                 print(CatalogHold.line(client.catalog, endpoint: "\(client.connection.endpoint)",
                                        after: Date().timeIntervalSince1970 - client.connectedAt))
             }
         }
-        if !waits { catalogTimer?.cancel(); catalogTimer = nil }
+        if !waits { catalogTimer?.cancel(); catalogTimer = nil; return }
+        let every = clients.values.contains { $0.catalog.pace == .trying && !$0.catalog.isEmpty } ? CatalogHold.lookTrying : CatalogHold.look
+        guard every != catalogLook else { return }
+        catalogLook = every
+        catalogTimer?.schedule(deadline: .now() + every, repeating: every, leeway: .milliseconds(every == CatalogHold.look ? 5 : 1))
     }
 
     /// On `queue`: how far into everything it was handed (`Client.handed`) this device has acknowledged, by TCP's count of
@@ -2504,9 +2514,7 @@ final class StreamServer {
                             client.worstFrameAgeSincePrint = -1
                             client.worstRttSincePrint = -1
                         }
-                        if client.route.isRemote {
-                            client.catalog.reported(rttMs: stats.rttMs, now: ProcessInfo.processInfo.systemUptime)
-                        }
+                        client.catalog.reported(rttMs: stats.rttMs, now: ProcessInfo.processInfo.systemUptime)
                         self.onClientStats?(c, stats)
                     }
                 } else if header.kind == .hello {
@@ -2711,7 +2719,7 @@ final class StreamServer {
         let data = message.serialized()
         queue.async { [self] in
             if lockGate.withholds(message.kind, picture: picture) { withheld(message.kind, for: nil); return }
-            // An icon or a thumbnail: a device away gets it behind its picture (CatalogHold).
+            // An icon or a thumbnail: a device away, or on a weak link at home, gets it behind its picture (CatalogHold).
             let item = CatalogHold.item(message.kind, message.payload)
             if message.kind == .windowList { listed(message, to: clients.values.filter { !$0.catalog.isEmpty }) }
             if message.kind == .parameterSets { lastParameterSets = data }
@@ -3128,7 +3136,7 @@ final class StreamServer {
     }
 
     /// On `queue`: drops `client` when it is too far behind or no longer reading (Backlog.eviction: the
-    /// ceiling, 64 MiB queued or its oldest frame waiting 10 s at home and 30 s away, and the drain
+    /// ceiling, 64 MiB queued or its oldest frame waiting 30 s, and the drain
     /// backstop on the one drain clock, `oldestUnackedFrameAt`): once, with one line, its connection
     /// cancelled (its state handler then forgets it, "Client left", and the device reconnects as from
     /// any drop), and nothing more queued for it meanwhile (`evicted`). Looked at before every frame
@@ -3142,7 +3150,7 @@ final class StreamServer {
         guard let why = Backlog.eviction(away: client.route.isRemote, connectedFor: now - client.connectedAt,
                                          noFrameTakenFor: client.oldestUnackedFrameAt.map { now - $0 },
                                          bytes: client.pendingBytes,
-                                         oldestFrameWait: client.frameTimes.oldestWait(now: uptime)) else { return false }
+                                         oldestFrameWait: client.frameTimes.ceilingWait(away: client.route.isRemote, now: uptime)) else { return false }
         client.evicted = true
         print(Backlog.line(why, endpoint: "\(client.connection.endpoint)"))
         client.endedByMac = .stalled   // the darkening's drop (run 9 of PR #400): the Mac ended it, its link stuck
@@ -3362,12 +3370,28 @@ final class StreamServer {
             lastFrameAt = ProcessInfo.processInfo.systemUptime
             client.frameTimes.handed(at: ProcessInfo.processInfo.systemUptime, keyframe: isKeyframe)
         }
-        client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
+        // At home a big frame goes in pieces, so that a weak link that takes them is seen to (Backlog.inPieces). They count
+        // for the drain clock and the link's judge alone: the pacing knows whole messages, as before.
+        var whole = data
+        if !remote, isFrame, Backlog.inPieces(bytes: data.count, isKeyframe: isKeyframe, keepsUp: client.judge.state == .fine) {
+            while whole.count > Backlog.piece {
+                client.send(content: whole.prefix(Backlog.piece), completion: .contentProcessed { [weak client] error in
+                    guard let client, error == nil else { return }
+                    let now = Date().timeIntervalSince1970
+                    client.lastProgressAt = now
+                    client.takenThisSecond += Backlog.piece
+                    if client.oldestUnackedFrameAt != nil { client.oldestUnackedFrameAt = now }
+                })
+                whole = whole.dropFirst(Backlog.piece)
+            }
+        }
+        let last = whole.count
+        client.send(content: whole, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
             client.inflight -= 1
             if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }
             client.pendingBytes -= data.count
-            client.takenThisSecond += data.count
+            client.takenThisSecond += last
             if client.fileSlot != nil { self?.pumpFileSlot(client) }
             if remote {
                 if let seq = keyframeSeq, let i = client.keyframesInFlight.firstIndex(where: { $0.seq == seq }) {

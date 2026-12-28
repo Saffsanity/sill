@@ -268,6 +268,60 @@ h = filled(icons: 50, windows: 0)
 h.pictureDue(now: 14)
 check("…and never before the stream's first picture", h.ready(link(picture: true), now: 15) == 0)
 
+// MARK: At home, the link tried first
+
+func mbit(_ m: Double) -> Double { m * 1e6 / 8 }
+func f(_ x: Double) -> String { x == .infinity ? "never" : String(format: "%.2f", x) }
+/// A device at home whose link gives back what it was handed after `rtt` and at `rate` bytes a second; everything that went, by when.
+func atHome(icons: Int = 119, windows: Int = 11, rate: Double, rtt: Double, looks: Int = 200, busyUntil: Double = 0) -> (h: H, went: [(t: Double, n: Int)]) {
+    var h = H(now: 0, home: true)
+    h.listed((0..<windows).map { (id: UInt32($0), app: "app\($0)") })
+    for i in (0..<icons).reversed() { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
+    for w in 0..<windows { h.hold(.thumbnail(UInt32(w)), Data(count: 8000), now: 0) }
+    var put = 0.0, served = 0.0, history: [Double] = [], went: [(t: Double, n: Int)] = []
+    for k in 0..<looks {
+        let t = Double(k) * H.lookTrying
+        served = min(put, served + rate * H.lookTrying); history.append(served)
+        let back = k - Int(rtt / H.lookTrying)
+        let n = h.ready(link(picture: true, busy: t < busyUntil, reached: back >= 0 ? Int(history[back]) : 0), now: t)
+        if n > 0 { went.append((t, n)) }
+        for _ in 0..<n { put += Double(h.next()?.count ?? 0); h.went(end: Int(put), now: t) }
+    }
+    return (h, went)
+}
+check("away nothing is tried: the picture first from the start", H(now: 0).pace == .paced && H(now: 0, home: true).pace == .trying)
+let wifi = atHome(rate: mbit(300), rtt: 0.005), cableHome = atHome(rate: mbit(5000), rtt: 0.001), busyWiFi = atHome(rate: mbit(60), rtt: 0.03)
+check("home, 300 Mbit/s: a few, then all the rest \(f(wifi.went.last!.t)) s after the first (\(wifi.went.map(\.n))), and from then on nothing waits",
+      wifi.h.pace == .open && wifi.h.isEmpty && wifi.went.first!.n == H.tryFirst && wifi.went.last!.t <= 0.05)
+check("home, a cable: the same within \(f(cableHome.went.last!.t)) s", cableHome.h.pace == .open && cableHome.went.last!.t <= 0.03)
+check("home, 60 Mbit/s and 30 ms: within \(f(busyWiFi.went.last!.t)) s (\(busyWiFi.went.map(\.n)))", busyWiFi.h.pace == .open && busyWiFi.went.last!.t <= 0.25)
+for m in [0.5, 1.0] {
+    let weak = atHome(rate: mbit(m), rtt: 0.04)
+    check("home, \(m) Mbit/s: \(H.tryFirst) go, and the rest wait for the picture (\(weak.went.map(\.n)))", weak.h.pace == .paced && weak.went.map(\.n) == [H.tryFirst])
+}
+let two = atHome(rate: mbit(2), rtt: 0.04)
+check("home, 2 Mbit/s: \(two.went.map(\.n)) go before it is known for a weak one, half a second of it at most", two.h.pace == .paced && two.went.map(\.n).reduce(0, +) * 6000 <= 160_000)
+h = H(now: 0, home: true)
+for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
+check("home, TCP says nothing of what arrived: all at once, as ever", h.ready(link(picture: true, reached: nil), now: 0) == 50 && h.pace == .open)
+h = H(now: 0, home: true)
+for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
+check("home, a keyframe on its way: nothing is tried beside it", h.ready(link(busy: true), now: 0.5) == 0 && h.ready(link(waiting: H.idleBytes + 1), now: 0.5) == 0 && h.pace == .trying)
+check("…for \(Int(H.tryFor)) s, then the rules for a weak link", h.ready(link(busy: true), now: 0.99) == 0 && h.pace == .trying && h.ready(link(busy: true), now: 1) == 0 && h.pace == .paced)
+h = H(now: 0, home: true)
+for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
+for _ in 0..<h.ready(link(reached: 0), now: 0) { _ = h.next(); h.went(end: 24_000, now: 0) }
+check("home, the first few not there after 0.24 s: still open; after 0.25 s a weak link", h.ready(link(reached: 23_999), now: 0.24) == 0 && h.pace == .trying
+      && h.ready(link(picture: true, reached: 23_999), now: 0.25) == 0 && h.pace == .paced)
+h = H(now: 0, home: true)
+for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
+for _ in 0..<h.ready(link(reached: 0), now: 0) { _ = h.next(); h.went(end: 24_000, now: 0) }
+check("home, there after 0.24 s, no good link by its rate: twice as many", h.ready(link(reached: 24_000), now: 0.24) == 2 * H.tryFirst && h.pace == .trying)
+h = H(now: 0, home: true)
+for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 30_000), now: 0) }
+for _ in 0..<h.ready(link(reached: 0), now: 0) { _ = h.next(); h.went(end: 120_000, now: 0) }
+check("home, 120 KB there within 48 ms (20 Mbit/s): a good link, the other 46 at once", h.ready(link(reached: 120_000), now: 0.048) == 46 && h.pace == .open)
+
 // MARK: The log's line
 
 h = filled(icons: 3, windows: 2)
@@ -387,8 +441,6 @@ func run(_ path: Path, _ video: Video?, icons: Int = 119, windows: Int = 11, sec
     }
     return out
 }
-func mbit(_ m: Double) -> Double { m * 1e6 / 8 }
-func f(_ x: Double) -> String { x == .infinity ? "never" : String(format: "%.2f", x) }
 
 // A stream that fits, with room to spare for the icons: what the issue's seventh row is about.
 let fits03 = Video(key: 30_000, delta: 1500, fps: 15), fits1 = Video(key: 40_000, delta: 2000, fps: 30), low = Video(key: 150_000, delta: 8000, fps: 60)
@@ -446,8 +498,9 @@ func ordered(_ text: String, _ parts: String...) -> Bool {
     return true
 }
 let holds = body("    private func holds(_ item: CatalogHold.Item")
-check("wiring: only a device away waits", ordered(holds, "guard client.route.isRemote else { return false }", "client.catalog.hold(item, data"))
-check("wiring: a hold starts the look, every CatalogHold.look", ordered(holds, "if catalogTimer == nil", "repeating: CatalogHold.look", "self?.lookAtCatalogs()", "t.resume()", "catalogTimer = t"))
+check("wiring: nothing waits on a link that has shown itself good", ordered(holds, "guard client.catalog.pace != .open else { return false }", "client.catalog.hold(item, data"))
+check("wiring: a hold starts the look, quick while a link is tried", ordered(holds, "if catalogTimer == nil", "catalogLook = client.catalog.pace == .trying ? CatalogHold.lookTrying : CatalogHold.look",
+              "repeating: catalogLook", "self?.lookAtCatalogs()", "t.resume()", "catalogTimer = t"))
 check("wiring: the catalog's messages meet the hold, behind the lock's gate",
       ordered(body("    func send(_ message: StreamMessage, to connection: NWConnection) {"), "lockGate.withholds(kind)", "if let item, holds(item, data, for: client) { return }", "send(data, to: client)"))
 check("wiring: …the unlock's too", ordered(body("    func send(each messages:"), "lockGate.withholds(kind)", "if let item, holds(item, data, for: client) { continue }", "send(data, to: client)"))
@@ -457,16 +510,18 @@ check("wiring: …and every broadcast, before a message is sent to anyone away",
 let look = body("    private func lookAtCatalogs() {")
 check("wiring: the lock is asked before anything goes, drops what waits, and has the unlock send the icons again",
       ordered(look, "if lockGate.withholds(.appIcon) || lockGate.withholds(.thumbnail) {", "withheld(client.catalog.drop() ? .appIcon : .thumbnail, for: id)", "continue", "client.catalog.ready("))
-check("wiring: the picture's keyframe, awaited and on its way", ordered(look, "awaitsPicture: client.awaitingFirstKeyframe", "keyframeBusy: !client.keyframesInFlight.isEmpty || client.imageBusy",
+check("wiring: the picture's keyframe, awaited and on its way", ordered(look, "awaitsPicture: client.awaitingFirstKeyframe", "keyframeBusy: !client.keyframesInFlight.isEmpty || client.homePacing.keyframesInFlight > 0 || client.imageBusy",
               "(client.needsKeyframe && !client.awaitingFirstKeyframe && framesGo)", "waiting: client.pendingBytes, reached: reached(client)"))
 check("wiring: as many go as the hold says, sent as any message, each noted", ordered(look, "let n = client.catalog.ready(link, now: now)", "for _ in 0..<n {", "client.catalog.next()", "send(data, to: client)",
               "client.catalog.went(end: client.handed, now: now)"))
-check("wiring: the log's line comes once, with the last icon", ordered(look, "client.catalog.went(", "if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0 {",
+check("wiring: the log's line comes once, with the last icon, on no good link at home", ordered(look, "client.catalog.went(", "if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0, client.catalog.pace == .paced {",
               "client.catalogSaid = true", "CatalogHold.line("))
-check("wiring: the look stops with nothing left", ordered(look, "if !waits { catalogTimer?.cancel(); catalogTimer = nil }"))
-check("wiring: a device admitted begins its hold", ordered(body("    private func register(_ client: Client) -> Bool {"), "client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)", "clients[ObjectIdentifier(client.connection)] = client"))
+check("wiring: the look stops with nothing left", ordered(look, "if !waits { catalogTimer?.cancel(); catalogTimer = nil; return }"))
+check("wiring: …and slows down once no link is tried any more", ordered(look, "$0.catalog.pace == .trying && !$0.catalog.isEmpty } ? CatalogHold.lookTrying : CatalogHold.look",
+              "guard every != catalogLook else { return }", "catalogLook = every", "catalogTimer?.schedule(deadline: .now() + every, repeating: every"))
+check("wiring: a device admitted begins its hold", ordered(body("    private func register(_ client: Client) -> Bool {"), "client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime, home: !client.route.isRemote)", "clients[ObjectIdentifier(client.connection)] = client"))
 check("wiring: a new stream's picture comes first again", ordered(body("    func resetForNewStream() {"), "client.awaitingFirstKeyframe = true", "client.catalog.pictureDue(now:"))
-check("wiring: the device's report reaches its hold", ordered(server, "if client.route.isRemote {\n                            client.catalog.reported(rttMs: stats.rttMs", "self.onClientStats?(c, stats)"))
+check("wiring: the device's report reaches its hold", ordered(server, "                        client.catalog.reported(rttMs: stats.rttMs", "self.onClientStats?(c, stats)"))
 check("wiring: what TCP has not had acknowledged, and what the connection has not taken, is not there yet",
       ordered(body("    private func reached(_ client: Client) -> Int? {"), "NWProtocolTCP.definition", "return client.handed - client.pendingBytes - Int(tcp.availableSendBuffer)"))
 let handed = server.components(separatedBy: "client.handed += Self.wireBytes(data.count)").count - 1
@@ -480,7 +535,7 @@ check("wiring: the list a device is sent orders its icons, in every way a list g
       && ordered(body("    func send(_ message: StreamMessage, to connection: NWConnection) {"), "if kind == .windowList { listed(message, to: [client]) }", "send(data, to: client)")
       && ordered(body("    func broadcastList(view: StreamMessage"), "listed(view, to: ready.filter { $0.viewsOffConsole", "listed(plain, to: ready.filter { !$0.viewsOffConsole", "send(")
       && body("    func broadcast(_ message: StreamMessage, picture:").contains("if message.kind == .windowList { listed(message, to:"))
-check("wiring: at home nothing is asked of a list", ordered(body("    private func listed(_ list: StreamMessage"), "devices.filter { $0.route.isRemote }", "guard !away.isEmpty, let l = Wire.decode(WindowList.self"))
+check("wiring: on a good link at home nothing is asked of a list", ordered(body("    private func listed(_ list: StreamMessage"), "devices.filter { $0.catalog.pace != .open }", "guard !holding.isEmpty, let l = Wire.decode(WindowList.self"))
 
 print(failures == 0 ? "ALL PASS (\(passes))" : "\(failures) FAILED of \(passes + failures)")
 exit(failures == 0 ? 0 : 1)

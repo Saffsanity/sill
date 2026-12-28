@@ -1189,7 +1189,7 @@ struct HostSettingsPanel: View {
             // §6.7): what it recommends, with a button that picks it. From an older Mac, which
             // judges nothing, the round-trip test away from home as before.
             // A stream made fast by High Frame Rate Away: 60 fps first, this device's own switch, before a lower quality.
-            if let callout = AwayCopy.callout(link: state.link, away: state.away, mac: mac, rateFromSwitch: client.rateFromSwitch) {
+            if let callout = AwayCopy.callout(link: AwayCopy.report(state, pictureLate: client.pictureLate), away: state.away, mac: mac, rateFromSwitch: client.rateFromSwitch) {
                 Callout(text: callout.text, button: callout.button.map { b in
                     Callout.Action(title: b.title, spoken: b.spoken) {
                         if let change = b.change { client.changeSettings(change) } else { highFrameRateAway = false; client.noteAction() }

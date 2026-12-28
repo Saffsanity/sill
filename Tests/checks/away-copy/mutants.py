@@ -31,6 +31,18 @@ MUTANTS = {
     "AC21 the stream's line names the quality": [("            let what = button.change == nil ? rateFromSwitch.map { \"\\($0) fps\" } : nil\n", "            let what: String? = nil\n")],
     "AC22 the stream's line names the rate whatever the button does": [("button.change == nil ? rateFromSwitch.map { \"\\($0) fps\" } : nil", "Optional(\"120 fps\")")],
     "AC23 always 120": [("can’t carry \\(whole(\"\\(fps) fps\"))", "can’t carry \\(whole(\"120 fps\"))")],
+    # One picture that takes long to arrive (docs/steps/2026-12-28-weak-home.md).
+    "AC24 the Mac's own report passed over": [("guard let host, pictureLate, host.link?.isBehind != true else", "guard let host, pictureLate else")],
+    "AC25 a late picture never said": [("guard let host, pictureLate, host.link?.isBehind != true else", "guard let host, pictureLate, host.link?.isBehind == true else")],
+    "AC26 said whether late or not": [("guard let host, pictureLate, host.link?.isBehind != true else", "guard let host, host.link?.isBehind != true else")],
+    "AC27 the home quality named while the away one runs": [("bitrate = a.awayRunning ? a.awayBitrate : a.homeBitrate", "bitrate = a.homeBitrate")],
+    "AC28 Low offered at Low": [("suggestedBitrate: bitrate > low ? low : retina ? bitrate : nil", "suggestedBitrate: low")],
+    "AC29 Retina kept": [("suggestedCaptureScale: retina ? 1 : nil)", "suggestedCaptureScale: nil)")],
+    "AC30 late after 1 s": [("    static let after = 3.0", "    static let after = 1.0")],
+    "AC31 gone with the picture": [("    static let kept = 10.0", "    static let kept = 0.0")],
+    "AC32 any message is a picture": [("beganAt = frame ? now : nil", "beganAt = now")],
+    "AC33 every frame late once whole": [("if let b = beganAt, now - b >= Self.after { lateUntil", "if beganAt != nil { lateUntil")],
+    "AC34 a whole frame still on its way": [("lateUntil = now + Self.kept }\n        beganAt = nil\n", "lateUntil = now + Self.kept }\n")],
     # The review of 2026-09-27: the linger is for a line on screen only.
     "AC17 a line off screen lingers (Done after the callout's button brings the cleared line up)": [("if now >= since + Self.linger || !allowed {", "if now >= since + Self.linger {")],
 }

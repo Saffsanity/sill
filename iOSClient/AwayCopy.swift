@@ -94,6 +94,21 @@ enum AwayCopy {
         }
     }
 
+    /// The report the callout and the stream's line go by: the Mac's while it says behind; else, while one picture takes
+    /// long to arrive here (`LatePicture`), this device's own, with Low · Standard to go to (at Low from Retina, Standard).
+    /// The Mac's word of a weak link waits behind that very picture, so it can't be what says why nothing shows yet.
+    static func report(_ host: HostSettingsState?, pictureLate: Bool) -> LinkReport? {
+        guard let host, pictureLate, host.link?.isBehind != true else { return host?.link }
+        var bitrate = host.settings.bitrate, scale = host.settings.captureScale
+        if let a = host.away {
+            bitrate = a.awayRunning ? a.awayBitrate : a.homeBitrate
+            scale = a.awayRunning ? a.awayCaptureScale : a.homeCaptureScale
+        }
+        let low = QualityPreset.low.rawValue, retina = scale >= 1.5
+        return LinkReport(state: LinkReport.behind, withheldPerSecond: 0, bitrate: bitrate,
+                          suggestedBitrate: bitrate > low ? low : retina ? bitrate : nil, suggestedCaptureScale: retina ? 1 : nil)
+    }
+
     static func callout(link: LinkReport?, away: AwayQuality?, mac: String, rateFromSwitch: Int? = nil) -> Callout? {
         guard let link, link.isBehind else { return nil }
         let quality = QualityPreset.name(forBitrate: link.bitrate)
@@ -128,6 +143,32 @@ enum AwayCopy {
             return "The link can’t keep up with \(what ?? QualityPreset.name(forBitrate: link.bitrate)). Lower it in Settings."
         }
         return "The link to \(mac) can’t keep up."
+    }
+}
+
+/// One frame that takes long to arrive (docs/steps/2026-12-28-weak-home.md): on a weak link a first picture can take 5 to 25 s,
+/// and until it is there the screen is empty with no reason given. `late` from `after` seconds into one frame until `kept`
+/// seconds after it is whole, by when the Mac's own report, sent behind it, has come. StreamClient tells it when a frame's
+/// bytes begin (MessageReader.onBegin) and when it is whole, and looks once a second. A frame on a link that keeps up is
+/// there in hundredths of a second.
+struct LatePicture: Equatable {
+    static let after = 3.0
+    static let kept = 10.0
+    private var beganAt: Double?
+    private var lateUntil: Double?
+
+    /// A message's payload begins: a frame's, or another's (which means no frame is on its way).
+    mutating func began(frame: Bool, now: Double) { beganAt = frame ? now : nil }
+
+    /// The message is whole.
+    mutating func came(now: Double) {
+        if let b = beganAt, now - b >= Self.after { lateUntil = now + Self.kept }
+        beganAt = nil
+    }
+
+    func late(now: Double) -> Bool {
+        if let b = beganAt, now - b >= Self.after { return true }
+        return lateUntil.map { now < $0 } ?? false
     }
 }
 

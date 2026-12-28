@@ -1473,7 +1473,7 @@ enum SettingsScript {
         switch words[0] {
         case "suggestion":
             let host = client.settings.host
-            guard let callout = AwayCopy.callout(link: host?.link, away: host?.away, mac: client.macName, rateFromSwitch: client.rateFromSwitch),
+            guard let callout = AwayCopy.callout(link: AwayCopy.report(host, pictureLate: client.pictureLate), away: host?.away, mac: client.macName, rateFromSwitch: client.rateFromSwitch),
                   let button = callout.button else {
                 print(when + "suggestion: the panel offers none now")
                 return

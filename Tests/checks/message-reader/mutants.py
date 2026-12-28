@@ -43,6 +43,8 @@ MUTANTS = {
     "R17 the end reported after the message that came with it stopped the reading": [
         ("                    if ended { if stillReads() { onEnd(.closed(error)) } } else { readHeader() }\n",
          "                    if ended { onEnd(.closed(error)) } else { readHeader() }\n")],
+    "R18 a payload begun without a word": [("            onBegin?(header)\n", "")],
+    "R19 begun again with every piece": [("            onBegin?(header)\n", ""), ("    private func readPiece() {\n        guard stillReads(), let header else { return }\n", "    private func readPiece() {\n        guard stillReads(), let header else { return }\n        onBegin?(header)\n")],
     # Not a mutant here: dropping the check for an end that came with a header (`guard !ended`
     # after the header). Network reports the end with the last bytes of a read of 1 to 256 KB, but
     # never with a header's read (minimum = maximum = 14 bytes), even when the end is already there

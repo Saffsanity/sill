@@ -45,6 +45,7 @@ final class MessageReader {
     private let onBytes: (Int) -> Void
     private let onMessage: (StreamHeader, Data) -> Void
     private let onEnd: (End) -> Void
+    private let onBegin: ((StreamHeader) -> Void)?
     /// The message whose payload is being read, and what has come of it so far. On the queue.
     private var header: StreamHeader?
     private var buffer = Data()
@@ -55,13 +56,16 @@ final class MessageReader {
     ///   their number.
     /// - `onMessage`: each complete message, in order.
     /// - `onEnd`: once, when the reading ends by itself (never after `stillReads` said false).
+    /// - `onBegin`: a message's header, as its payload begins to be read (LatePicture times a frame by it).
     init(connection: NWConnection, stillReads: @escaping () -> Bool, onBytes: @escaping (Int) -> Void,
-         onMessage: @escaping (StreamHeader, Data) -> Void, onEnd: @escaping (End) -> Void) {
+         onMessage: @escaping (StreamHeader, Data) -> Void, onEnd: @escaping (End) -> Void,
+         onBegin: ((StreamHeader) -> Void)? = nil) {
         self.connection = connection
         self.stillReads = stillReads
         self.onBytes = onBytes
         self.onMessage = onMessage
         self.onEnd = onEnd
+        self.onBegin = onBegin
     }
 
     /// Reads the first header, and from then on every message until the end. On the connection's
@@ -106,6 +110,7 @@ final class MessageReader {
             }
             self.header = header
             buffer = Data()
+            onBegin?(header)
             readPiece()
         }
     }

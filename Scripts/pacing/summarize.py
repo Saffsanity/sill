@@ -429,18 +429,20 @@ def dropped(name, began):
 weak = [(n, r) for n, r in runs.items() if n.startswith("weak")]
 if weak:
     print("\nA weak link (TestLink; seconds from the device's connection, how far behind in seconds):")
-    print(f"{'run':24} {'picture':>7} {'then':>12} {'fps':>5} {'behind':>6} {'late':>6} {'most':>6} {'conns':>5}  dropped by the Mac")
+    print(f"{'run':24} {'picture':>7} {'strip':>6} {'icons':>6} {'n':>4} {'then':>12} {'fps':>5} {'behind':>6} {'late':>6} {'most':>6} {'conns':>5}  dropped by the Mac")
     for name, r in weak:
         ss = sessions(name)
         d = dropped(name, [b for b, _, _ in ss]) if ss else None
         ages = [(int(a.split("/")[0]), int(a.split("/")[1])) for m in map(DEV.match, read(name, "device.txt")) if m for a in [m.group(3)] if a != "–"]
         late = ages[len(ages) // 2:]
         s = lambda v: "–" if v is None else f"{v / 1000:.1f}"
+        c = r["catalog"] or {}
         mid = lambda xs: statistics.median(xs) if xs else None
-        print(f"{name:24} {f(ss[0][1] if ss else None, '.1f'):>7} {' '.join(f(p, '.1f') for _, p, _ in ss[1:3]) or '–':>12} {r['fps']:5.1f} "
+        print(f"{name:24} {f(ss[0][1] if ss else None, '.2f'):>7} {f(c.get('winIcons'), '.2f'):>6} {f(c.get('icons'), '.2f'):>6} {c.get('iconCount', 0):4d} {' '.join(f(p, '.1f') for _, p, _ in ss[1:3]) or '–':>12} {r['fps']:5.1f} "
               f"{s(mid([a for a, _ in ages])):>6} {s(mid([a for a, _ in late])):>6} {s(max((b for _, b in ages), default=None)):>6} {len(ss):5d}  "
               + (f"{d[0]:.1f} s after connecting: {d[1]}" if d else "no") + ("" if all(w != "liveness" for _, _, w in ss) else "; the device gave up on a silent Mac"))
-    print("  picture: the first keyframe, whole, of the first connection (– none before it ended); then: of the next two; behind: the"
+    print("  picture: the first keyframe, whole, of the first connection (– none before it ended); strip: every listed"
+          "\n  window's app has its icon; icons: the last icon that came, of n; then: the first pictures of the next two connections; behind: the"
           "\n  median of each second's median frame age; late: the same over the run's second half; most: the worst frame; conns: how"
           "\n  many times it connected.")
 

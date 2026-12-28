@@ -139,6 +139,54 @@ eq(AwayCopy.streamLine(link: link(), away: away(run: false), mac: "Mac mini", ra
 check(AwayCopy.streamLine(link: link(LinkReport.stalled), away: away(), mac: "Mac mini") == nil, "stalled: no line")
 check(AwayCopy.streamLine(link: nil, away: away(), mac: "Mac mini") == nil, "keeping up: no line")
 
+// MARK: One picture that takes long to arrive (docs/steps/2026-12-28-weak-home.md)
+
+do {
+    func host(_ bitrate: Int, _ scale: Double, away: AwayQuality? = nil, link: LinkReport? = nil) -> HostSettingsState {
+        HostSettingsState(settings: StreamSettings(maxFPS: 60, bitrate: bitrate, captureScale: scale, prioritizeSpeed: false, virtualDisplay: false,
+                                                   directWireless: nil, sendAudio: nil, virtualDesktop: nil, virtualDesktopApps: nil),
+                          persistent: true, virtualDisplayAvailable: true, softwareEncoder: false, away: away, link: link)
+    }
+    func line(_ h: HostSettingsState?, late: Bool = true) -> String? {
+        AwayCopy.streamLine(link: AwayCopy.report(h, pictureLate: late), away: h?.away, mac: "Mac mini")
+    }
+    func offers(_ h: HostSettingsState) -> HostSettingsChange? {
+        AwayCopy.callout(link: AwayCopy.report(h, pictureLate: true), away: h.away, mac: "Mac mini")?.button?.change
+    }
+    eq(line(host(40_000_000, 2)), "The link can’t keep up with Pro. Lower it in Settings.", "a late picture at Pro: the line says so before the Mac's own word is here")
+    check(offers(host(40_000_000, 2)) == HostSettingsChange(bitrate: 4_000_000, captureScale: 1), "…and Settings offers Low · Standard")
+    check(offers(host(15_000_000, 1)) == HostSettingsChange(bitrate: 4_000_000), "…from Standard, Low alone")
+    check(offers(host(4_000_000, 2)) == HostSettingsChange(bitrate: 4_000_000, captureScale: 1), "…from Low at Retina, Standard")
+    eq(line(host(4_000_000, 1)), "The link to Mac mini can’t keep up.", "…at Low · Standard, nothing lower")
+    eq(line(host(40_000_000, 2), late: false), nil, "no late picture and no word from the Mac: no line")
+    eq(line(nil), nil, "a Mac that has said nothing of its settings: no line")
+    let macs = LinkReport(state: LinkReport.behind, withheldPerSecond: 50, bitrate: 25_000_000, suggestedBitrate: 15_000_000)
+    check(AwayCopy.report(host(25_000_000, 1, link: macs), pictureLate: true) == macs, "the Mac's own report, once here, is the one that counts")
+    let stalled = LinkReport(state: LinkReport.stalled, withheldPerSecond: 50, bitrate: 25_000_000)
+    check(AwayCopy.report(host(25_000_000, 1, link: stalled), pictureLate: true)?.isBehind == true
+          && AwayCopy.report(host(25_000_000, 1, link: stalled), pictureLate: false) == stalled, "…but not one that says stalled")
+    let running = AwayQuality(homeBitrate: 40_000_000, homeCaptureScale: 2, awayBitrate: 8_000_000, awayCaptureScale: 1, thisConnectionAway: true, awayRunning: true)
+    eq(line(host(8_000_000, 1, away: running)), "The link can’t keep up with Efficient. Lower it in Settings.", "away: the quality that runs there")
+    var held = running
+    held.awayRunning = false
+    eq(line(host(8_000_000, 1, away: held)), "The link to Mac mini can’t keep up.", "away beside a device at home: nothing to lower")
+
+    var p = LatePicture()
+    check(!p.late(now: 100), "no frame yet: not late")
+    p.began(frame: true, now: 10)
+    check(!p.late(now: 12.99) && p.late(now: 13), "a frame 3 s on its way is late, not before")
+    p.came(now: 22)
+    check(p.late(now: 31.9) && !p.late(now: 32), "whole: said for 10 s more, by when the Mac's own report has come")
+    p.began(frame: true, now: 40); p.came(now: 40.5)
+    check(!p.late(now: 44), "a frame there in half a second: nothing")
+    p.began(frame: false, now: 50)
+    check(!p.late(now: 60), "a big message that is no frame (an image, a file): nothing")
+    p.came(now: 60)
+    check(!p.late(now: 60.1), "…whole: nothing either")
+    p.began(frame: true, now: 70); p.came(now: 74); p.began(frame: true, now: 74); p.came(now: 74.1)
+    check(p.late(now: 80), "a quick frame behind a late one does not end it")
+}
+
 // MARK: LinkLine
 
 do {

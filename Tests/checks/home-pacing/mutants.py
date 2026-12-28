@@ -199,18 +199,18 @@ MUTANTS = [
     ("BL4 the grace >= for >", B,
      "guard connectedFor > (away ? remoteGrace : graceAfterConnect) else { return nil }",
      "guard connectedFor >= (away ? remoteGrace : graceAfterConnect) else { return nil }"),
-    ("BL5 ceilingWait 20 s for 10", B,
-     "package static let ceilingWait: TimeInterval = 10",
-     "package static let ceilingWait: TimeInterval = 20"),
+    ("BL5 ceilingWait 10 s for 30 (a Retina picture on 0.5 Mbit/s dropped)", B,
+     "package static let ceilingWait: TimeInterval = 30",
+     "package static let ceilingWait: TimeInterval = 10"),
     ("BL6 remoteCeilingWait 15 s for 30", B,
      "package static let remoteCeilingWait: TimeInterval = 30",
      "package static let remoteCeilingWait: TimeInterval = 15"),
     ("BL7 the oldest frame's wait >= for >", B,
      "if oldestFrameWait > (away ? remoteCeilingWait : ceilingWait) {",
      "if oldestFrameWait >= (away ? remoteCeilingWait : ceilingWait) {"),
-    ("BL8 away held to the home ceiling", B,
+    ("BL8 no ceiling on the wait at home", B,
      "if oldestFrameWait > (away ? remoteCeilingWait : ceilingWait) {",
-     "if oldestFrameWait > (away ? ceilingWait : ceilingWait) {"),
+     "if away, oldestFrameWait > (away ? remoteCeilingWait : ceilingWait) {"),
     ("BL9 the drain backstop >= for >", B,
      "if let quiet = noFrameTakenFor, quiet > (away ? remoteDeadAfter : deadAfter) {",
      "if let quiet = noFrameTakenFor, quiet >= (away ? remoteDeadAfter : deadAfter) {"),
@@ -244,7 +244,48 @@ MUTANTS = [
     ("BL19 the store compacts one short", B,
      "times.removeFirst(head)",
      "times.removeFirst(head - 1)"),
+    # A weak link at home (docs/steps/2026-12-28-weak-home.md).
+    ("BL20 a piece of 1 MB", B, "package static let piece = 64 * 1024", "package static let piece = 1024 * 1024"),
+    ("BL21 every big frame in pieces, on a good link too", B, "bytes > piece && (isKeyframe || !keepsUp)", "bytes > piece"),
+    ("BL22 keyframes alone in pieces", B, "bytes > piece && (isKeyframe || !keepsUp)", "bytes > piece && isKeyframe"),
+    ("BL23 a keyframe whole while the link keeps up (its first picture)", B, "bytes > piece && (isKeyframe || !keepsUp)", "bytes > piece && !keepsUp"),
+    ("BL24 a piece itself in pieces", B, "bytes > piece && (isKeyframe || !keepsUp)", "bytes >= piece && (isKeyframe || !keepsUp)"),
+    ("BL25 what queued behind the first picture waits from its handing", B, "away ? oldestWait(now: now) : lateWait(now: now)", "oldestWait(now: now)"),
+    ("BL26 away too from the keyframe's taking", B, "away ? oldestWait(now: now) : lateWait(now: now)", "lateWait(now: now)"),
+]
+# Where StreamServer.swift uses it, read as text by the check: the same binary against a changed copy.
+S = "Sources/SillHost/StreamServer.swift"
+WIRING = [
+    ("SW1 big frames whole", "if !remote, isFrame, Backlog.inPieces(", "if false, !remote, isFrame, Backlog.inPieces("),
+    ("SW2 a piece taken is no sign of life", "                    if client.oldestUnackedFrameAt != nil { client.oldestUnackedFrameAt = now }\n", ""),
+    ("SW3 the pieces counted twice", "client.takenThisSecond += last\n", "client.takenThisSecond += data.count\n"),
+    ("SW4 the ceiling by the frame's handing", "client.frameTimes.ceilingWait(away: client.route.isRemote, now: uptime)", "client.frameTimes.oldestWait(now: uptime)"),
+    ("SW5 a piece that failed is a sign of life", "guard let client, error == nil else { return }", "guard let client else { return }"),
 ]
 
+
+def wiring(root):
+    import tempfile
+    caught = 0
+    with tempfile.TemporaryDirectory() as t:
+        exe = os.path.join(t, "check")
+        built, log = module.build("home-pacing", root, exe)
+        if not built:
+            sys.exit(log)
+        text = open(os.path.join(root, S)).read()
+        for name, old, new in WIRING:
+            if text.count(old) != 1:
+                print(f"NOT APPLIED {name}: pattern found {text.count(old)} times")
+                continue
+            copy = os.path.join(t, "server.swift")
+            open(copy, "w").write(text.replace(old, new))
+            os.environ["SILL_CHECK_SERVER"] = copy
+            code, _ = module.run(exe)
+            caught += code != 0
+            print(f"{'caught' if code != 0 else 'MISSED'} {name}")
+    print(f"{caught} of {len(WIRING)} wiring mutants caught")
+    return caught == len(WIRING)
+
 if __name__ == "__main__":
-    sys.exit(0 if module.mutate("home-pacing", MUTANTS, sys.argv[1]) else 1)
+    rules = module.mutate("home-pacing", MUTANTS, sys.argv[1])
+    sys.exit(0 if wiring(sys.argv[1]) and rules else 1)

@@ -32,7 +32,8 @@
 #   Scripts/pacing/run.sh --icons          the picture before the icons (issue #427, CatalogHold): the
 #                                          icons… cases below, about 20 minutes
 #   Scripts/pacing/run.sh --weak           a weak link at home (0.5, 1 and 2 Mbit/s, with and without 2 % loss): when the
-#                                          first picture comes and whether the Mac drops the device (12 runs, about 10 minutes)
+#                                          first picture comes and whether the Mac drops the device (12 runs, about 10 minutes);
+#                                          then good links at home (20 and 100 Mbit/s), which must show no difference (4 runs)
 #   Scripts/pacing/run.sh --below-low      streams of 0.5, 0.75 and 1 Mbit/s on links of 1 and 2, at home and away: the first
 #                                          picture and how far behind (24 runs, about 16 minutes)
 #   Scripts/pacing/run.sh --list           the cases and their arguments
@@ -138,6 +139,8 @@
 #   take 0.3-1 MB from the host at once, 5-16 s of a 0.5 Mbit/s link, and the rules under test go by what was taken:
 #   weakW05 weakW1 weakW2  a window at Balanced (250 KB keyframes, 31 KB deltas at 60 fps) on 0.5, 1 and 2 Mbit/s, 40 ms
 #   weakR05 weakR1 weakR2  the same at Pro · Retina (1.5 MB and 83 KB); each with an l at the end: 2 % lost, 10 ms jitter
+#   weakGW20 weakGW100 weakGR20 weakGR100  the same two sizes on good links at home, 20 and 100 Mbit/s and 10 ms: when the first
+#            picture and the icons are there
 #   weakH050at1 …  streams of 0.5, 0.75 and 1 Mbit/s in all (30 fps; keyframes of 56, 75 and 90 KB every 4 s) at home on 1 and
 #            2 Mbit/s, with an l the same loss; weakA… the same away (TLS, the remote door's rules)
 #   --full adds ext60 (Extreme at 60 fps, 400 Mbit/s), fastbig (150 KB deltas on 100 Mbit/s),
@@ -260,6 +263,11 @@ for lossy in "" l; do
             low_cases+=("weakH${size%%|*}at$rate$lossy|30|1|Home|none|${size#*|} --fps 30 --home --link down=$rate,$path -- -- --plain --reconnect --liveness-bytes")
             low_cases+=("weakA${size%%|*}at$rate$lossy|30|1|Remote|none|${size#*|} --fps 30 --link down=$rate,$path -- -- --reconnect --liveness-bytes")
         done
+    done
+done
+for size in "W|--kf 250000 --delta 31000" "R|--kf 1500000 --delta 83000"; do
+    for rate in 20 100; do
+        weak_cases+=("weakG${size%%|*}$rate|15|1|Home|none|${size#*|} --home --link down=$rate,delay=10,buffer=1048576,queue=1048576 -- -- --plain --reconnect --liveness-bytes")
     done
 done
 # How many devices a case runs at once behind its one relay (run.py's DEVICES); one unless named here.

@@ -863,7 +863,7 @@ do {
 // MARK: Backlog: the ceiling, the drain backstop and the one line (docs/steps/2026-11-29-home-pacing.md)
 
 eq(Backlog.ceilingBytes, 67_108_864, "the ceiling is 64 MiB (twice StreamMessage.maxFramePayload)")
-eq(Backlog.ceilingWait, 10, "at home the oldest frame may wait 10 s")
+eq(Backlog.ceilingWait, 30, "at home the oldest frame may wait 30 s, a Retina picture on 0.5 Mbit/s among them")
 eq(Backlog.remoteCeilingWait, 30, "away the oldest frame may wait 30 s")
 eq(Backlog.deadAfter, 4, "the drain backstop at home: 4 s")
 eq(Backlog.graceAfterConnect, 8, "after an 8 s grace")
@@ -878,11 +878,11 @@ do {
        nil, "home: exactly 64 MiB queued does not")
     eq(Backlog.eviction(away: true, connectedFor: 0, noFrameTakenFor: nil, bytes: 67_108_865, oldestFrameWait: 2),
        .tooFarBehind(bytes: 67_108_865, wait: 2), "away: 64 MiB + 1 queued drops it at once too")
-    // The oldest frame's wait: 10 s at home, 30 s away, each after its grace.
-    eq(Backlog.eviction(away: false, connectedFor: 8.000001, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 10.000001),
-       .tooFarBehind(bytes: 5_000, wait: 10.000001), "home: the oldest frame waiting just over 10 s drops it")
-    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 10),
-       nil, "home: waiting exactly 10 s does not")
+    // The oldest frame's wait: 30 s on either route, each after its grace.
+    eq(Backlog.eviction(away: false, connectedFor: 8.000001, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 30.000001),
+       .tooFarBehind(bytes: 5_000, wait: 30.000001), "home: the oldest frame waiting just over 30 s drops it")
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 30),
+       nil, "home: waiting exactly 30 s does not")
     eq(Backlog.eviction(away: false, connectedFor: 8, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 60),
        nil, "home: nothing but the bytes within the 8 s grace (exactly 8 s connected)")
     eq(Backlog.eviction(away: true, connectedFor: 100, noFrameTakenFor: nil, bytes: 5_000, oldestFrameWait: 29.9),
@@ -893,7 +893,7 @@ do {
        nil, "away: nothing but the bytes within the 15 s grace (exactly 15 s connected)")
     // The drain backstop, as before: 4 s at home, 15 s away, after the grace.
     eq(Backlog.eviction(away: false, connectedFor: 9, noFrameTakenFor: 4.000001, bytes: 5_000, oldestFrameWait: 4.000001),
-       .notDraining(seconds: 4), "home: no frame taken for just over 4 s: not draining")
+       .notDraining(seconds: 4), "home: nothing taken for just over 4 s: not draining")
     eq(Backlog.eviction(away: false, connectedFor: 9, noFrameTakenFor: 4, bytes: 5_000, oldestFrameWait: 4),
        nil, "home: exactly 4 s is kept")
     eq(Backlog.eviction(away: true, connectedFor: 16, noFrameTakenFor: 15.000001, bytes: 5_000, oldestFrameWait: 15.000001),
@@ -902,11 +902,21 @@ do {
        nil, "away: exactly 15 s is kept")
     eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: nil, bytes: 0, oldestFrameWait: 0),
        nil, "nothing waiting: kept")
-    // A slow but live link: frames taken now and then (the drain clock restarts), the oldest still waiting long.
-    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: 0.2, bytes: 900_000, oldestFrameWait: 11),
-       .tooFarBehind(bytes: 900_000, wait: 11), "home: a link that takes a frame now and then but holds one 11 s is dropped (main kept it for ever)")
-    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: 5, bytes: 900_000, oldestFrameWait: 11),
+    // A slow but live link: something taken now and then (the drain clock restarts), the oldest frame still waiting long.
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: 0.2, bytes: 900_000, oldestFrameWait: 24),
+       nil, "home: a link that keeps taking pieces of a picture for 24 s is kept (dropped at 10 s until 2026-12-28)")
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: 0.2, bytes: 900_000, oldestFrameWait: 31),
+       .tooFarBehind(bytes: 900_000, wait: 31), "home: one that holds a frame 31 s is dropped (kept for ever until 2026-11-29)")
+    eq(Backlog.eviction(away: false, connectedFor: 100, noFrameTakenFor: 5, bytes: 900_000, oldestFrameWait: 31),
        .notDraining(seconds: 5), "both at once: the drain backstop's line, as before")
+
+    // A big frame in pieces, at home.
+    eq(Backlog.piece, 65_536, "a piece is 64 KB: at 0.13 Mbit/s one still goes within 4 s")
+    check(Backlog.inPieces(bytes: 65_537, isKeyframe: true, keepsUp: true) && !Backlog.inPieces(bytes: 65_536, isKeyframe: true, keepsUp: true),
+          "a keyframe over 64 KB goes in pieces, one of 64 KB whole")
+    check(!Backlog.inPieces(bytes: 312_500, isKeyframe: false, keepsUp: true), "a good link's other frames go whole, 312 KB ones too")
+    check(Backlog.inPieces(bytes: 312_500, isKeyframe: false, keepsUp: false) && !Backlog.inPieces(bytes: 8_000, isKeyframe: false, keepsUp: false),
+          "on a link that does not keep up any big frame goes in pieces, a small one whole")
 
     eq(Backlog.line(.notDraining(seconds: 4), endpoint: "192.168.1.20:52114"),
        "Client not draining for 4 s, dropping: 192.168.1.20:52114", "the drain backstop's line, word for word as before")
@@ -938,6 +948,8 @@ do {
     eq(g.count, 2, "the keyframe taken")
     check(abs(g.oldestWait(now: 11.6) - 1.5) < 1e-9, "the follower handed at 10.1 has waited 1.5 s")
     check(abs(g.lateWait(now: 11.6) - 0.1) < 1e-9, "but only 0.1 s since the keyframe ahead of it was taken")
+    check(abs(g.ceilingWait(away: false, now: 11.6) - 0.1) < 1e-9 && abs(g.ceilingWait(away: true, now: 11.6) - 1.5) < 1e-9,
+          "the ceiling's wait: at home from the keyframe's taking, away from its own handing")
     g.taken(at: 11.7)
     check(abs(g.lateWait(now: 11.8) - 0.3) < 1e-9, "the next follower too counts from the keyframe's taking")
     g.handed(at: 12, keyframe: false)
@@ -971,7 +983,7 @@ do {
 /// StreamServer keeps them for a home client (`inflight`, `inflightFrames`, `pendingBytes`, the drain clock,
 /// HomePacing's keyframes in flight and floor, Backlog.FrameTimes).
 final class SimDevice {
-    struct Message { let bytes: Int; var left: Int; let frame: Bool; let keyframe: Bool; let stamp: Double }
+    struct Message { let bytes: Int; var left: Int; let frame: Bool; let keyframe: Bool; let stamp: Double; var pieces = false }
     let kernel: Int
     var rate: Double
     var changes: [(t: Double, mbps: Double)]
@@ -987,6 +999,8 @@ final class SimDevice {
     var evicted: (t: Double, why: Backlog.Eviction)?
     var shown: [(t: Double, age: Double)] = []
     var maxPending = 0, sent = 0, dropped = 0, waited = 0
+    /// Big frames whole, as until 2026-12-28 (else as Backlog.inPieces says, a slow link's deltas too).
+    var whole = false
     var decisions: [HomePacing.Decision] = []
 
     init(mbps: Double, kernel: Int = 1 << 20, changes: [(t: Double, mbps: Double)] = []) {
@@ -1000,7 +1014,8 @@ final class SimDevice {
             times.handed(at: t, keyframe: keyframe)
             if keyframe { pacing.keyframeSent(bytes: bytes) }
         }
-        sill.append(Message(bytes: bytes, left: bytes, frame: frame, keyframe: keyframe, stamp: t))
+        sill.append(Message(bytes: bytes, left: bytes, frame: frame, keyframe: keyframe, stamp: t,
+                            pieces: !whole && frame && Backlog.inPieces(bytes: bytes, isKeyframe: keyframe, keepsUp: dropped == 0)))
     }
     private func taken(_ m: Message, at t: Double) {
         inflight -= 1; pending -= m.bytes
@@ -1029,8 +1044,11 @@ final class SimDevice {
         var room = kernel - kernelBytes
         while room > 0, sillHead < sill.count {
             let n = min(room, sill[sillHead].left)
+            let gone = sill[sillHead].bytes - sill[sillHead].left
             sill[sillHead].left -= n; kernelBytes += n; room -= n
             let m = sill[sillHead]
+            // A piece of it taken: the drain clock restarts, and nothing else (StreamServer.send).
+            if m.pieces, oldestUnacked != nil, (gone + n) / Backlog.piece > gone / Backlog.piece { oldestUnacked = t }
             chunks.append((n, m.left == 0 && m.frame ? m.stamp : nil))
             if m.left == 0 { taken(m, at: t); sillHead += 1 }
         }
@@ -1066,7 +1084,7 @@ final class SimHost {
         if d.evicted != nil { return true }
         if oldRule { return false }
         guard let why = Backlog.eviction(away: false, connectedFor: t - d.connectedAt, noFrameTakenFor: d.oldestUnacked.map { t - $0 },
-                                         bytes: d.pending, oldestFrameWait: d.times.oldestWait(now: t)) else { return false }
+                                         bytes: d.pending, oldestFrameWait: d.times.ceilingWait(away: false, now: t)) else { return false }
         d.evicted = (t, why)
         return true
     }
@@ -1271,13 +1289,65 @@ do {
     } else {
         check(false, "model, a dead link at 20 s: not dropped as not draining (\(String(describing: d.evicted)))")
     }
-    // A link far too slow (0.15 Mbit/s: a 250 KB keyframe takes 13 s) but live: main kept it for ever; the ceiling drops it.
-    let slow = SimHost([SimDevice(mbps: 0.15)], kf: 250_000, delta: 31_000).run(40)
+    // A link that carries nothing of use (0.3 Mbit/s: a 1.5 MB keyframe takes 40 s) but lives: the ceiling drops it.
+    let slow = SimHost([SimDevice(mbps: 0.3, kernel: 131_072)], kf: 1_500_000, delta: 83_000, icons: 4).run(60)
     if case .tooFarBehind(_, let wait)? = slow.devices[0].evicted?.why, let t = slow.devices[0].evicted?.t {
-        check(t > 8 && t < 25 && wait > 10, "model, a 0.15 Mbit/s link: dropped as too far behind at \(sec(t)), its oldest frame \(sec(wait))")
+        check(t > 29 && t < 32 && wait > 30, "model, 1.5 MB pictures on 0.3 Mbit/s: dropped as too far behind at \(sec(t)), its oldest frame \(sec(wait))")
     } else {
-        check(false, "model, a 0.15 Mbit/s link: not dropped as too far behind (\(String(describing: slow.devices[0].evicted)))")
+        check(false, "model, 1.5 MB pictures on 0.3 Mbit/s: not dropped as too far behind (\(String(describing: slow.devices[0].evicted)))")
     }
+}
+// A weak link at home (docs/steps/2026-12-28-weak-home.md): macOS's 128 KB send buffer, the first few icons ahead of the picture
+// (CatalogHold holds the rest). Whole frames were the sign of life until then, and a Retina picture was dropped at 8 to 10 s.
+for (name, kf, delta) in [("a window", 250_000, 31_000), ("Pro at Retina", 1_500_000, 83_000)] {
+    for mbps in [0.5, 1, 2] {
+        let m = SimHost([SimDevice(mbps: mbps, kernel: 131_072)], kf: kf, delta: delta, icons: 4).run(100), d = m.devices[0]
+        let first = d.shown.first?.t ?? .infinity, needs = Double(kf + 112_000) * 8 / mbps / 1e6
+        check(d.evicted == nil && first < needs + 0.5 && d.maxPending < kf + 900_000,
+              "model, a weak link, \(name) at \(mbps) Mbit/s: kept for 100 s, its first picture at \(sec(first)), at most \(mb(d.maxPending)) queued")
+    }
+}
+do {
+    let device = SimDevice(mbps: 1, kernel: 131_072)
+    device.whole = true
+    let was = SimHost([device], kf: 1_500_000, delta: 83_000, icons: 4).run(40)
+    if case .notDraining? = was.devices[0].evicted?.why, let t = was.devices[0].evicted?.t {
+        check(t < 10 && was.devices[0].shown.isEmpty, "model, the same handed over whole: dropped at \(sec(t)) before any picture, as it was")
+    } else {
+        check(false, "model, the same handed over whole: not dropped (\(String(describing: was.devices[0].evicted)))")
+    }
+    // Dead in the middle of its first picture: dropped 4 s after the last piece.
+    let dead = SimHost([SimDevice(mbps: 1, kernel: 131_072, changes: [(9, 0)])], kf: 1_500_000, delta: 83_000, icons: 4).run(40)
+    if case .notDraining? = dead.devices[0].evicted?.why, let t = dead.devices[0].evicted?.t {
+        check(t > 12 && t < 14.1, "model, a weak link that dies at 9 s in its first picture: dropped as not draining at \(sec(t))")
+    } else {
+        check(false, "model, a weak link that dies in its first picture: not dropped (\(String(describing: dead.devices[0].evicted)))")
+    }
+}
+
+// MARK: The wiring, read as text (StreamServer.swift)
+
+do {
+    let path = ProcessInfo.processInfo.environment["SILL_CHECK_SERVER"] ?? "Sources/SillHost/StreamServer.swift"
+    let server = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
+    func ordered(_ parts: String...) -> Bool {
+        var from = server.startIndex
+        for p in parts {
+            guard let r = server.range(of: p, range: from..<server.endIndex) else { return false }
+            from = r.upperBound
+        }
+        return true
+    }
+    check(ordered("private func send(_ data: Data, to client: Client, isFrame: Bool = false",
+                  "if !remote, isFrame, Backlog.inPieces(bytes: data.count, isKeyframe: isKeyframe, keepsUp: client.judge.state == .fine) {",
+                  "while whole.count > Backlog.piece {", "client.send(content: whole.prefix(Backlog.piece)", "guard let client, error == nil else { return }",
+                  "client.takenThisSecond += Backlog.piece", "if client.oldestUnackedFrameAt != nil { client.oldestUnackedFrameAt = now }",
+                  "whole = whole.dropFirst(Backlog.piece)", "let last = whole.count", "client.send(content: whole,",
+                  "client.pendingBytes -= data.count", "client.takenThisSecond += last"),
+          "wiring: at home a big frame goes in pieces, each one taken restarts the drain clock, the bytes counted once")
+    check(ordered("private func evicts(_ client: Client", "noFrameTakenFor: client.oldestUnackedFrameAt.map { now - $0 }",
+                  "oldestFrameWait: client.frameTimes.ceilingWait(away: client.route.isRemote, now: uptime)"),
+          "wiring: who is dropped goes by the drain clock and the ceiling's wait of its route")
 }
 
 print("\nhome-pacing: \(passed) passed, \(failures) failed")
