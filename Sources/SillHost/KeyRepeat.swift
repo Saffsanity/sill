@@ -161,6 +161,14 @@ package struct KeyRepeat: Sendable {
     /// streams, or the source's rectangle cannot be read).
     package enum Landing: Equatable, Sendable { case lands, held, nowhere }
 
+    /// That landing. `source`: the streamed source's rectangle can be read, and what is sent now would land on it. A device
+    /// that is only the Mac's trackpad and keyboard (`trackpadOnly`) types into the app in front whatever streams, so its
+    /// key repeats with nothing streaming too. `waits`: input is held for an app's activation.
+    package static func landing(source: Bool, trackpadOnly: Bool, waits: Bool) -> Landing {
+        guard source || trackpadOnly else { return .nowhere }
+        return waits ? .held : .lands
+    }
+
     /// What InputInjector does at a step.
     package enum Step: Equatable, Sendable {
         /// Posts the key's down again, the autorepeat flag set, with these flags; then steps again at `next`.

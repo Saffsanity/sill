@@ -66,8 +66,8 @@ public enum InputEvent: Codable, Hashable {
     case specialKey(name: String, modifiers: UInt64)
 
     /// Relative pointer movement from a device that is only the Mac's trackpad (`TrackpadOnly`, issue #551):
-    /// `dx` and `dy` are fractions of the width of the display the Mac's pointer is on, positive dx right and
-    /// positive dy down. Sent only to a host whose window list says `trackpad` 1 or more while Trackpad Only is on:
+    /// `dx` and `dy` are fractions of the width of the Mac's main display (`HostSettingsState.pointerDisplayWidth`),
+    /// whichever display the pointer is on, positive dx right and positive dy down. Sent only to a host whose window list says `trackpad` 1 or more while Trackpad Only is on:
     /// an older host cannot decode the case and would drop the message.
     case nudge(dx: Double, dy: Double)
 }

@@ -382,7 +382,8 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// Nil from hosts before this feature (clients fall back to `TrackpadShortcut.defaultIDs`). Set after the initializer.
     public var trackpadDeck: [String]?
     /// Width in points of the Mac's main display, for Trackpad Only's Mac tracking speed option: the phone maps
-    /// finger points (≈ Mac points at slow speed) to fractions of this display. Nil from older hosts.
+    /// finger points (≈ Mac points at slow speed) to fractions of this display, which `InputEvent.nudge` is in on every
+    /// display. Nil from older hosts.
     public var pointerDisplayWidth: Double?
 
     /// `cameInOn`'s words.

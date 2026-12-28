@@ -675,12 +675,13 @@ package final class StreamCoordinator {
     package let remote: RemoteAccess?
     /// Each admitted connection's route (home and its origin, or the remote door's), from the server.
     private var routes: [ObjectIdentifier: ClientRoute] = [:]
-    /// The registered sessions, the server's count. `catalog.clientCount` counts those that show a picture:
-    /// these less the ones that are only the Mac's trackpad (`trackpadOnly`).
-    private var sessionCount = 0
+    /// The registered sessions (`catalog.listCount`) and those that show a picture (`catalog.clientCount`): the first
+    /// less the ones that are only the Mac's trackpad.
+    private var counts = SessionCounts()
+    private var sessionCount: Int { counts.sessions }
     /// The devices that are only the Mac's trackpad and keyboard (`DeviceTakes.trackpadOnly`, issue #551):
     /// no picture is asked for or sent, and their input lands at the Mac's own pointer (`landing`).
-    private var trackpadOnly: Set<ObjectIdentifier> = []
+    private var trackpadOnly: Set<ObjectIdentifier> { counts.trackpadOnly }
     private var bluetoothTrackpad: (connection: NWConnection, radio: TrackpadBluetoothHost)?
     private var trackpad = TrackpadPointer()
     /// The displays their input lands on, as last read (`trackpadDisplays`).
@@ -1137,7 +1138,8 @@ package final class StreamCoordinator {
         // the once-a-second stats send nothing). One before `server.start()` reaches nobody, and
         // every device gets a fresh state in `sendCatalog`, so early calls are harmless.
         status.onChange = { [weak self] in self?.publishSettings() }
-        injector.repeatLanding = { [weak self] in self?.keyRepeatLanding() ?? .nowhere }
+        injector.repeatLanding = { [weak self] device in self?.keyRepeatLanding(device) ?? .nowhere }
+        injector.isTrackpad = { [weak self] device in self?.trackpadOnly.contains(device) ?? false }
         menus.prepare = { [weak self] in await self?.focusForMenus() ?? true }
         menus.currentTarget = { [weak self] in self?.menuTarget() }
         menus.onSubscribersChanged = { [weak self] any in self?.watchFrontmostApp(any) }
@@ -1172,7 +1174,10 @@ package final class StreamCoordinator {
                 MainWork.began("a device's arrival")
                 let id = ObjectIdentifier(connection)
                 self.routes[id] = route
-                if isTrackpadOnly { self.trackpadOnly.insert(id) }
+                if isTrackpadOnly { self.counts.set(id, trackpadOnly: true) }
+                // The same device again, the connection before it perhaps not known to be gone yet: a button that one held
+                // goes up now.
+                for old in self.counts.takenOver(by: id, key: { self.routes[$0]?.fingerprint }) { self.injector.releaseTrackpadInput(of: old) }
                 if link == .direct { self.onDirectSession?() }
                 // Lock this Mac when the last device leaves, Only after a device away from home: this visit had one
                 // (after the count that took it, which the server reported first).
@@ -1277,9 +1282,10 @@ package final class StreamCoordinator {
                 if self.showVirtualDesktopTo == id { self.showVirtualDesktopTo = nil }
                 // A chosen size: the picture the devices left allow, and a measure of the encoder that waited for none.
                 self.lookAtVirtualDesktopBudget()
-                self.stopBluetoothTrackpad(from: id)
                 self.routes[id] = nil
-                self.trackpadOnly.remove(id)        // before the count that follows, which is of what is left
+                self.stopBluetoothTrackpad(from: id)
+                let wasTrackpad = self.trackpadOnly.contains(id)
+                self.counts.set(id, trackpadOnly: false)        // before the count that follows, which is of what is left
                 self.lastPairingWanted[id] = nil
                 self.connections[id] = nil
                 self.appsAndIconsSent.remove(id)
@@ -1310,6 +1316,7 @@ package final class StreamCoordinator {
                 // device's from here on (`gone`: `leftWhileHeld`), and an identifier a later connection
                 // takes is never revoked.
                 self.releaseKeys(of: id)
+                if wasTrackpad { self.injector.releaseTrackpadInput(of: id) }     // or every later move would be a drag
                 self.revoked.remove(id)
                 // Its last recording line (RecordingNotice): that it left while recording, or a stop the
                 // log held back. Before it leaves the snapshot, which names it.
@@ -1331,7 +1338,7 @@ package final class StreamCoordinator {
                 }
             }
         }
-        server.onClientCountChanged = { [weak self] count in
+        server.onClientCountChanged = { [weak self] count, trackpads in
             Task { @MainActor in
                 guard let self else { return }
                 // Lock this Mac when the last device leaves: every registered session counts, and only those (a
@@ -1339,7 +1346,7 @@ package final class StreamCoordinator {
                 self.privacy.sessions(count)
                 // SessionLock looks once a second while someone watches, and at once as the first comes.
                 SessionLock.shared.devices(count)
-                self.sessionCount = count
+                self.counts.counted(count, trackpadOnly: trackpads, known: { self.routes[$0] != nil })
                 await self.picturesChanged()
             }
         }
@@ -2083,9 +2090,10 @@ package final class StreamCoordinator {
     /// How many devices show a picture changed: one came or left, or one entered or left Trackpad Only mode.
     /// With none left nothing is captured or encoded, whatever trackpad-only devices are connected.
     private func picturesChanged() async {
-        let count = max(0, sessionCount - trackpadOnly.count)
+        let count = counts.pictures
         let wasEmpty = catalog.clientCount == 0
-        catalog.clientCount = count          // the catalog idles itself at 0
+        catalog.listCount = sessionCount     // the window list goes to a trackpad-only device too; it idles at 0
+        catalog.clientCount = count
         if count == 0 { viewport = nil; clientFPS = [:]; fitScales = [:] }
         if count == 0 { viewports = [:]; newestViewport = nil; desktopAsker = nil; headlessRefusedHz = nil }
         if sessionCount == 0 { gestureChords.forget() }
@@ -2113,7 +2121,7 @@ package final class StreamCoordinator {
         guard routes[id] != nil, trackpadOnly.contains(id) != on else { return }
         print("\(deviceName(connection)) \(on ? "is only this Mac’s trackpad now: no picture goes to it." : "shows a picture again.")")
         if on {
-            trackpadOnly.insert(id)
+            counts.set(id, trackpadOnly: true)
             clientFPS[id] = nil
             fitScales[id] = nil
             viewports[id] = nil
@@ -2124,7 +2132,8 @@ package final class StreamCoordinator {
             lookAtVirtualDesktopBudget()
         } else {
             stopBluetoothTrackpad(from: id, reason: "Trackpad Only ended.")
-            trackpadOnly.remove(id)
+            injector.releaseTrackpadInput(of: id)       // its pad is gone, and its session's end no longer looks for one
+            counts.set(id, trackpadOnly: false)
         }
         status.update {
             if let i = $0.devices.firstIndex(where: { $0.id == id }) { $0.devices[i].trackpadOnly = on }
@@ -2160,7 +2169,8 @@ package final class StreamCoordinator {
             return currentSourceRect().map { TrackpadPointer.Landing(event: event, rect: $0, scale: nil) }
         }
         let now = CFAbsoluteTimeGetCurrent()
-        return trackpad.land(event, pointer: injector.pointerNow(), displays: trackpadDisplays(at: now), at: now)
+        return trackpad.land(event, pointer: injector.pointerNow(), displays: trackpadDisplays(at: now),
+                             mainWidth: pointerDisplayWidth, at: now)
     }
 
     private func bluetoothTrackpadAllowed(_ device: ObjectIdentifier) -> Bool {
@@ -2210,6 +2220,8 @@ package final class StreamCoordinator {
         guard let trial = bluetoothTrackpad, ObjectIdentifier(trial.connection) == device else { return }
         bluetoothTrackpad = nil
         if trial.radio.active {
+            // Whatever this device holds: its release may be on the other route, or lost. A trial that never became active
+            // took nothing over, and a drag on the normal connection goes on.
             injector.releaseTrackpadInput(of: device)
             displayWake.forget(device)
             print("Bluetooth trackpad: stopped for \(deviceName(trial.connection)).")
@@ -2245,7 +2257,14 @@ package final class StreamCoordinator {
         return true
     }
 
-    /// The displays a trackpad's pointer moves over: the Mac's active ones, read at most twice a second.
+    /// The main display's width in points: what a trackpad-only device is told and reckons its speed in, and what its
+    /// movements are fractions of on every display. A synthetic host's: its own first display's, never this Mac's.
+    private var pointerDisplayWidth: CGFloat {
+        synthetic ? (catalog.testDisplays?.first?.frame ?? Self.testPatternRect).width : CGDisplayBounds(CGMainDisplayID()).width
+    }
+
+    /// The displays a trackpad's pointer moves over: the Mac's active ones, read again after a change of them and at
+    /// least every 5 s (a host without AppKit's loop hears of no change).
     private func trackpadDisplays(at now: CFAbsoluteTime) -> [TrackpadPointer.Display] {
         if synthetic {
             return catalog.testDisplays?.map { TrackpadPointer.Display(frame: $0.frame, scale: nil) }
@@ -3480,7 +3499,7 @@ package final class StreamCoordinator {
         if now.locked {
             restore.lockBegan(active: active)    // a window streaming now is what comes back
             await enforceLock()
-        } else if was != nil || catalog.clientCount > 0 {
+        } else if was != nil || sessionCount > 0 {
             await afterUnlock()
         }
     }
@@ -3540,7 +3559,7 @@ package final class StreamCoordinator {
     /// again as a restart is (nothing comes forward on the Mac), if it is still listed, else the Desktop.
     /// Nothing when something else was picked since. A switch under way is waited for.
     private func afterUnlock() async {
-        guard catalog.clientCount > 0 else { return }
+        guard sessionCount > 0 else { return }       // a trackpad-only device has the window list back too
         await catalog.refreshWindows()
         let deadline = CFAbsoluteTimeGetCurrent() + 2
         while switching, CFAbsoluteTimeGetCurrent() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
@@ -3571,7 +3590,7 @@ package final class StreamCoordinator {
             StreamMessage(kind: .appIcon, timestamp: now, isKeyframe: false, payload: ImageBlob.encodeIcon(bundleID: i.bundleID, png: i.png))
         }
         var messages: [(NWConnection, StreamMessage)] = []
-        for (id, connection) in connections {
+        for (id, connection) in connections where !trackpadOnly.contains(id) {     // which gets them with its picture (sendCatalog)
             if appsAndIconsSent.insert(id).inserted {
                 messages += catalog.allIcons.map { (connection, icon($0)) } + [(connection, apps)]
             } else {
@@ -4030,9 +4049,8 @@ package final class StreamCoordinator {
         guard let w = found else { return .refused }
         if cmd.action == .focus {
             if inDock(cmd.id) { _ = await bringOutOfDock(cmd.id) }
-            if let pid = w.owningApplication?.processID {
-                NSRunningApplication(processIdentifier: pid)?.activate(options: [.activateAllWindows])
-            }
+            // Through Accessibility, as every activation of Sill's; an app that does not answer is asked nothing more.
+            if let pid = w.owningApplication?.processID, !activate(pid: pid) { return .noAnswer }
             return sizer.perform(.focus, on: w)
         }
         if cmd.action == .fullScreen { pressedFullScreen = (cmd.id, CFAbsoluteTimeGetCurrent()) }
@@ -5290,10 +5308,10 @@ package final class StreamCoordinator {
     /// device's input lands: nowhere while it has nowhere to land (nothing streams, or the source's
     /// rectangle cannot be read: the repeat stops), held while input waits for an app's activation (a
     /// repeat must not go out ahead of it), else on the source.
-    private func keyRepeatLanding() -> KeyRepeat.Landing {
-        guard currentSourceRect() != nil, !landsElsewhere() else { return .nowhere }
-        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { return .held }
-        return .lands
+    /// A trackpad-only device's key has nowhere to land on no display alone (`landing`).
+    private func keyRepeatLanding(_ device: KeyStrokes.Device) -> KeyRepeat.Landing {
+        KeyRepeat.landing(source: currentSourceRect() != nil && !landsElsewhere(), trackpadOnly: trackpadOnly.contains(device),
+                          waits: !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil)
     }
 
     private func raiseIfInteracting(_ event: InputEvent) {
@@ -6035,6 +6053,7 @@ package final class StreamCoordinator {
     /// This Mac's displays changed: their numbers are looked at once they have been quiet for a moment (a dock's monitors
     /// come one after the other).
     private func numbersChanged() {
+        trackpadDisplaysRead = nil           // where a trackpad's pointer may go: read again at its next movement
         guard !synthetic, appKitLoop else { return }
         displaysChangedAt = MainWork.uptime()
         scheduleNumbersLook(in: DisplayNumbers.settles + 0.05)
@@ -6146,7 +6165,7 @@ package final class StreamCoordinator {
             lidCheck?.cancel(); lidCheck = nil
             privacy.lockForLid(line)
         }
-        if lockOnSillsNow != lockOnSillsSent, catalog.clientCount > 0 { broadcastList() }
+        if lockOnSillsNow != lockOnSillsSent, sessionCount > 0 { broadcastList() }
     }
 
     /// `WindowList.lockOnSills` now (LidLock.typesBlind).
@@ -6623,9 +6642,7 @@ package final class StreamCoordinator {
         darken.quit()        // and its screen is lit at once
         files.quit()                 // every transfer stopped, its partial files deleted
         pads.quit()                  // every game controller removed
-        widgets.quit()               // stop any widget polling timer
         appDates.quit()              // when each app was last in front, as far as not written yet
-        if let trial = bluetoothTrackpad { stopBluetoothTrackpad(from: ObjectIdentifier(trial.connection)) }
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
         shuttingDown = true
@@ -6634,6 +6651,8 @@ package final class StreamCoordinator {
         restoreFits(keeping: nil)
         restoreMain()        // the arrangement as it was (macOS also puts back an app-only change when Sill exits)
         endLidAwake()
+        widgets.quit()                   // nothing of the Mac's sound or Spotify followed any more
+        if let trial = bluetoothTrackpad { stopBluetoothTrackpad(from: ObjectIdentifier(trial.connection)) }
         stage.release()
         releaseCheck?.cancel()
         virtualDesktopCheck?.cancel()
@@ -9312,7 +9331,7 @@ package final class StreamCoordinator {
         if micAdvertised != nil { state.microphone = micStates[id] }
         state.cameInOn = s.devices.first { $0.id == id }?.route.map(Self.cameIn)
         state.trackpadDeck = t.trackpadDeck
-        state.pointerDisplayWidth = Double(CGDisplayBounds(CGMainDisplayID()).width)
+        state.pointerDisplayWidth = Double(pointerDisplayWidth)
         return state
     }
 

@@ -1131,9 +1131,13 @@ final class StreamClient: ObservableObject {
     private var testerHears: ((LinkStats) -> Void)?
     var statsAsked = false
     /// The window list's `deviceTakes`, and what this connection's Mac was last told this device takes (kind 65,
-    /// DeviceTakes): everything, as each connection starts. Main thread.
+    /// DeviceTakes): nil until a kind 65 went, when its hello stands (`DeviceTakes.saidByHello`). Main thread.
     private var hostTakes: Int?
-    private var takesSaid = DeviceTakes.everything
+    private var takesSaid: DeviceTakes?
+    /// Whether each connection's hello asked for Trackpad Only: what the switch says later may differ. Under its lock,
+    /// since a hello is written on any thread; written by every hello, so an identifier used again says its own.
+    private var trackpadHellos: [ObjectIdentifier: Bool] = [:]
+    private let trackpadHellosLock = NSLock()
     /// Whether this session's Mac supports Trackpad Only mode (`WindowList.trackpad`, `DeviceTakes.trackpadOnly`,
     /// `Hello.trackpadOnly`, `InputEvent.nudge`; issue #551); nil from an older Mac. Cleared with the session.
     @Published var hostTrackpad: Int? { didSet { trackpadOnlyChanged() } }
@@ -1144,8 +1148,9 @@ final class StreamClient: ObservableObject {
         sendControl: { [weak self] in self?.sendTrackpadBluetoothControl($0) },
         changed: { [weak self] next in
             guard let self else { return }
-            // A continuing touch or coast on the old surface must never cross the transport boundary.
-            if self.trackpadBluetoothState.ownsPointer || next.ownsPointer { self.trackpadBluetoothSurface += 1 }
+            // A continuing touch or coast on the old surface must never cross the transport boundary. A trial that only
+            // connects, or fails to, leaves the input on the normal connection, and the touch with it.
+            if self.trackpadBluetoothState.ownsPointer != next.ownsPointer { self.trackpadBluetoothSurface += 1 }
             self.trackpadBluetoothState = next
         })
     /// When this device's Trackpad Only mode last turned on, on the uptime clock (`setTrackpadOnly`).
@@ -1208,10 +1213,10 @@ final class StreamClient: ObservableObject {
     @Published var hostWidgets: Int?
     /// The Mac's output volume and Spotify state as last sent (kind 67, Widgets.swift).
     @Published private(set) var widgetsState: WidgetState?
-    /// Whether a visible laptop widget needs state (set by TrackpadOnlyScreen).
-    private var widgetsWanted = false
-    /// Whether this connection has sent its subscribe for the current session.
-    private var widgetsSubscribed = false
+    /// The kinds of the laptop widgets on screen (`Widgets.volumeKind`…, set by TrackpadOnlyScreen); empty with none.
+    private var widgetsWanted: Set<String> = []
+    /// The kinds this connection's Mac was last asked for; empty when it was asked for none, or to stop.
+    private var widgetsSubscribed: Set<String> = []
     @Published var appDates: [String: AppDates] = [:]
     /// The stream's input view's handler of the Mac's kind 56, on the main queue (`dictatedBreakLink`).
     private var dictatedBreakReceived: ((DictatedBreak) -> Void)?
@@ -2572,10 +2577,8 @@ final class StreamClient: ObservableObject {
     /// the saved Mac's addresses through the remote door. At home the row's door decides the rest
     /// (`dial`): a pinned session, the ask, a session on an open door, a plain one, or nothing.
     func connect(to mac: FoundMac, trackpadOnly requestedTrackpadOnly: Bool? = nil) {
-        if let requestedTrackpadOnly {
-            UserDefaults.standard.set(requestedTrackpadOnly, forKey: TrackpadOnlyMode.key)
-            trackpadOnlyChanged()
-        }
+        // As asked for, else as this Mac was last used; an automatic reconnect keeps what the session was.
+        if TrackpadOnlyMode.begin(mac: mac.macID ?? mac.savedByName, asked: requestedTrackpadOnly) { trackpadOnlyChanged() }
         #if DEBUG
         if mockDiscovery {
             switch mac.route {
@@ -3060,11 +3063,12 @@ final class StreamClient: ObservableObject {
     /// `starts`: the connection begins a session, so Start on the Virtual Desktop goes with it while it is on
     /// (`desktopStart`, DesktopDisplays); not on a connection a running session moves to, which shows what it showed.
     /// `hdr`: this device's screen shows HDR (HDRScreen), so a Mac may send it a 10-bit picture.
-    static func helloPayload(pinned: Bool, starts: Bool = true) -> Data {
+    /// `trackpadOnly`: the connection starts as the Mac's trackpad, with no picture.
+    static func helloPayload(pinned: Bool, starts: Bool = true, trackpadOnly: Bool = TrackpadOnlyMode.stored) -> Data {
         var hello = helloBase
         if HDRScreen.shows { hello.hdr = HDRWire.generation }
         if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
-        if TrackpadOnlyMode.stored { hello.trackpadOnly = TrackpadOnly.generation }
+        if trackpadOnly { hello.trackpadOnly = TrackpadOnly.generation }
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
         hello.appIcon = AppIconNow.name
         return Wire.encode(hello)
@@ -3080,7 +3084,9 @@ final class StreamClient: ObservableObject {
     /// winner before it becomes the session's (`adopt`). Never on a pairing connection, whose one
     /// message is kind 19. Older Macs skip it. Any thread.
     private func sendHello(on c: NWConnection, pinned: Bool, starts: Bool = true) {
-        let payload = Self.helloPayload(pinned: pinned, starts: starts)
+        let trackpad = TrackpadOnlyMode.stored
+        trackpadHellosLock.lock(); trackpadHellos[ObjectIdentifier(c)] = trackpad; trackpadHellosLock.unlock()
+        let payload = Self.helloPayload(pinned: pinned, starts: starts, trackpadOnly: trackpad)
         let message = StreamMessage(kind: .hello, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: payload)
         c.send(content: message.serialized(), completion: .contentProcessed { _ in })
         #if DEBUG
@@ -3743,9 +3749,12 @@ final class StreamClient: ObservableObject {
         // Stats for Nerds: the Mac keeps an ask per connection, so the new one asks again.
         statsAsked = false
         updateStatsAsk()
-        // And what this device takes: the new connection starts with everything.
-        takesSaid = .everything
+        // And what this device takes: the new connection starts with what its hello said.
+        takesSaid = nil
         updateTakes()
+        // The Mac keeps the laptop widgets' subscription per connection too.
+        widgetsSubscribed = []
+        syncWidgetSubscription()
         // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again.
         textFocusStopped = false
         updateTextFocusAsk()
@@ -4770,7 +4779,8 @@ final class StreamClient: ObservableObject {
         testerStops?()
         statsAsked = false
         hostTakes = nil
-        takesSaid = .everything
+        takesSaid = nil
+        trackpadHellosLock.lock(); trackpadHellos = [:]; trackpadHellosLock.unlock()
         hostTrackpad = nil
         hostTrackpadBluetooth = nil
         hostTextFocus = nil
@@ -4790,7 +4800,7 @@ final class StreamClient: ObservableObject {
         appDates = [:]
         hostWidgets = nil
         widgetsState = nil
-        widgetsSubscribed = false
+        widgetsSubscribed = []
         hostRecordings = nil
         hostDesktopPick = nil
         hostDesktopStart = nil
@@ -5169,22 +5179,26 @@ final class StreamClient: ObservableObject {
 
     // MARK: - Laptop widgets (kind 67, Widgets.swift)
 
-    /// Whether a visible widget needs the Mac's volume/Spotify state (set by TrackpadOnlyScreen).
-    /// Subscribes once per connection when it does, unsubscribes when it does not.
-    func setWidgetsWanted(_ on: Bool) {
-        if widgetsWanted != on { widgetsWanted = on }
+    /// The kinds of widgets on screen (`Widgets.volumeKind`, `Widgets.spotifyKind`; set by TrackpadOnlyScreen), empty for
+    /// none: the Mac is asked for the state of those, once per connection and when they change, and follows nothing else.
+    func setWidgetsWanted(_ kinds: Set<String>) {
+        widgetsWanted = kinds
         syncWidgetSubscription()
     }
 
     private func syncWidgetSubscription() {
-        let want = widgetsWanted && (hostWidgets ?? 0) >= Widgets.generation
+        let takes = Widgets.hostTakes(hostWidgets)
+        // A Mac that locked, or a session that ended, says nothing any more: no old volume or song stays up.
+        if !takes, widgetsState != nil { widgetsState = nil }
+        let want = takes ? widgetsWanted : []
         guard want != widgetsSubscribed else { return }
         widgetsSubscribed = want
-        send(.widgets, payload: Wire.encode(WidgetCommand(subscribe: want)))
+        send(.widgets, payload: Wire.encode(want.isEmpty ? WidgetCommand(subscribe: false)
+                                                         : WidgetCommand(subscribe: true, kinds: want.sorted())))
     }
 
     private func sendWidget(_ command: WidgetCommand) {
-        guard widgetsSubscribed, (hostWidgets ?? 0) >= Widgets.generation else { return }
+        guard !widgetsSubscribed.isEmpty, Widgets.hostTakes(hostWidgets) else { return }
         send(.widgets, payload: Wire.encode(command))
     }
 
@@ -5205,18 +5219,28 @@ final class StreamClient: ObservableObject {
     }
 
     private func receiveWidgetState(_ state: WidgetState) {
+        // One on its way when this device stopped asking, or the Mac locked, is no news.
+        guard !widgetsSubscribed.isEmpty else { return }
         if widgetsState != state { widgetsState = state }
     }
 
     /// Tells the Mac what this device takes of the stream now, when that changed (kind 65): at each list, after a move,
     /// and wherever `takesNow` can change. A Mac from before it is told nothing and sends everything. Main thread.
     func updateTakes() {
-        guard let next = DeviceTakes.next(hostSays: hostTakes, hostTrackpad: hostTrackpad, said: takesSaid, now: takesNow) else { return }
+        guard let next = DeviceTakes.next(hostSays: hostTakes, hostTrackpad: hostTrackpad,
+                                          said: takesSaid ?? takesSaidByHello, now: takesNow) else { return }
         takesSaid = next
         send(.deviceTakes, payload: Wire.encode(next))
         #if DEBUG
         print("takes: told the Mac: \(next.isTrackpadOnly ? "trackpad only" : "\(next.takesPicture ? "the picture" : "no picture"), \(next.takesSound ? "the sound" : "no sound")")")
         #endif
+    }
+
+    /// What this connection's hello said of it, before any kind 65.
+    private var takesSaidByHello: DeviceTakes {
+        trackpadHellosLock.lock(); defer { trackpadHellosLock.unlock() }
+        let asked = connection.flatMap { trackpadHellos[ObjectIdentifier($0)] } ?? false
+        return DeviceTakes.saidByHello(trackpadOnly: asked, hostTrackpad: hostTrackpad)
     }
 
     /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
@@ -5255,7 +5279,7 @@ final class StreamClient: ObservableObject {
     func setTrackpadOnly(_ on: Bool) {
         noteAction()
         if !on { stopTrackpadBluetooth() }
-        UserDefaults.standard.set(on, forKey: TrackpadOnlyMode.key)
+        TrackpadOnlyMode.set(on, mac: provenMacID)       // this Mac's choice from now on
         let was = trackpadOnly
         trackpadOnlyChanged()
         guard connected, trackpadOnly != was else { return }
@@ -5273,7 +5297,7 @@ final class StreamClient: ObservableObject {
         }
     }
 
-    private func trackpadOnlyChanged() {
+    func trackpadOnlyChanged() {
         let now = TrackpadOnlyMode.stored && TrackpadOnly.takes(hostTrackpad)
         if trackpadOnly != now { trackpadOnly = now }
     }
@@ -5905,7 +5929,7 @@ final class StreamClient: ObservableObject {
                 self.hostTakes = list.deviceTakes
                 if self.hostTrackpad != list.trackpad { self.hostTrackpad = list.trackpad }
                 if self.hostTrackpadBluetooth != list.trackpadBluetooth { self.hostTrackpadBluetooth = list.trackpadBluetooth }
-                if self.trackpadBluetoothState.ownsPointer, why != nil || !self.canTryTrackpadBluetooth {
+                if self.trackpadBluetoothState.underWay, why != nil || !self.canTryTrackpadBluetooth {
                     self.stopTrackpadBluetooth()
                 }
                 self.updateTakes()
@@ -6211,7 +6235,7 @@ final class StreamClient: ObservableObject {
         case .trackpadBluetooth:
             guard let control = Wire.decode(TrackpadBluetooth.Control.self, from: data), let from = connection else { return }
             DispatchQueue.main.async {
-                guard self.connection === from, self.trackpadBluetoothState.ownsPointer else { return }
+                guard self.connection === from, self.trackpadBluetoothState.underWay else { return }
                 self.trackpadBluetooth.receive(control)
             }
         case .macMenu:

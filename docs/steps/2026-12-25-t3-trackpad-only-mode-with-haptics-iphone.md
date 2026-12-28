@@ -46,7 +46,7 @@ app; USB remains the smooth transport.
 
 **First-stroke jump (2026-12-25).** Console traces of the Duo's strokes showed the tracker's first sample after
 touch-down is often 8–10 pt when the finger moves fast. Subtracting only the 2 pt tap slop from that sample still
-sent 6–8 pt in one frame, which is the jump Noah still saw. In Trackpad Only the first sample past the slop is
+sent 6–8 pt in one frame, which still showed as a jump. In Trackpad Only the first sample past the slop is
 now the stroke's anchor and moves nothing; motion starts from the next sample. Pointer and Duo layout checks
 pass (35 and 115 checks) and the iOS build is installed.
 
@@ -73,8 +73,8 @@ the same range as a light touch, while incidental taps/drags were 0.08–0.24. P
 from the branch: toggle, `TrackpadPressClick`, DEBUG logging/probe and pure checks. Pointer checks pass
 (pointer-presence 478), and the cleaned iOS build is installed and launched on the Duo.
 
-**Laptop pose widget deck (2026-12-25, widget layout thread).** Noah found the laptop-pose top buttons
-too small and asked for a 5-wide × 3-high grid sized for future widgets (Spotify, media player,
+**Laptop pose widget deck (2026-12-25, widget layout thread).** The laptop-pose top buttons were
+too small; they became a 5-wide × 3-high grid sized for future widgets (Spotify, media player,
 vertical/horizontal sliders). `TrackpadOnlyLayout` now defines `laptopDeckColumns = 5`,
 `laptopDeckRows = 3`, `laptopDeckSpacing = 8` and `shortcutDeckCell` (each cell divides the
 `shortcutDeck` rect). The deck view renders shortcut buttons one per cell (icon above label, full cell
@@ -145,3 +145,52 @@ grip is now the card's own 18 pt rounded corner stroked 8 pt thick in accent and
 bottom-right 48 × 48 pt, so it follows the exact corner radius and half extends outside the widget
 edge; a 52 × 52 pt transparent hit area stays anchored to that corner. Tapping the selected widget
 again still deselects and removes it. iOS built, installed and launched on the Duo.
+
+**Review fixes, the Mac's side and the wire (2026-12-27).** A review of the branch before its pull request; what
+changed, beside the device's own parts:
+
+- A movement is a fraction of the *main* display's width on every display (`TrackpadPointer`, `mainWidth`), the width
+  the device is told: on a wider display beside it the pointer ran faster than Mac Tracking Speed reckoned.
+- `TrackpadSessions.swift` (pure, check `trackpad-sessions`): a trackpad-only device is told apart before its arrival
+  is handled, so it never counts as a viewer for a moment (`SessionCounts`); the window list is polled for it (its
+  taskbar) while thumbnails, capture and displays go by the viewers alone. A button's down after its device moved the
+  pointer is a first click, so a tap and a drag near it is no double click (`ClickCount`). A connection that ends, or
+  that another one of the same device takes over from (`takenOver`), lets go of its buttons and scroll at once: a drag is
+  cut by a move to another link, and no button stays down. It waited 1.5 s for the device first, and a second review found
+  the button stuck then: a pad that reconnects has no finger down.
+- A held key repeats for a trackpad-only device with nothing streaming (`KeyRepeat.landing`).
+- Kind 65 gained `resting`: a trackpad whose person is in another app gets no ticks. What a connection already said
+  starts from its hello (`DeviceTakes.saidByHello`), so a mode turned off while connecting is told.
+- Bluetooth: while the trial connects, the input stays on the normal connection; Bluetooth owns it only once active,
+  and a trial that never became active cuts no drag.
+  Which writes the Mac takes is a pure rule now (`TrackpadBluetooth.Gate`).
+- Widgets: no 1 Hz look and no `osascript` a second. CoreAudio's listeners and Spotify's own notification
+  (`SpotifyNews`, check `widgets`) say what changed, only for the kinds a device shows (`kinds` in kind 67's
+  subscribe); the script is guarded so it never launches Spotify,
+  and its answer dropped when Spotify said something newer meanwhile (`SpotifyAsk`). Signed builds carry
+  `com.apple.security.automation.apple-events` and `NSAppleEventsUsageDescription`; without them macOS refused the
+  Spotify widget without asking. A release without a profile signs with `Packaging/SillAutomation.entitlements`.
+- The taskbar's window comes forward through Accessibility, not Launch Services; the Dictation shortcut asks the front
+  app's Edit menu off the main actor, for 0.6 s at most, else presses the key.
+
+The hang of about 100 ms once a second is not explained. The likeliest causes on the Mac were the script each second and
+the brief viewer count, both gone. To tell the rest apart, compare in the Mac's log line each second, during one long
+stroke over Wi-Fi: `net.inGap>50ms` and `net.inGap>100ms` (the network queue) with `in.gap>50ms` and `in.gap>100ms` (the main
+actor). Gaps in both came over the radio (AWDL takes it off its channel, 2026-09-22-trackpad-stutter.md); gaps only in
+`in.gap` are the main actor's, and MainWatch names what holds it longer.
+
+**Review fixes, the device's side (2026-12-27).**
+
+- `TrackpadStroke.swift` (pure, check `trackpad-stroke`): the finger that lands soon after a tap is a candidate only; the
+  button goes down once it is 8 pt from where it landed, so a scroll or right click begun soon after a tap drags nothing,
+  and a second tap that drifts is still a double click. Only the dragging finger's lift lets go.
+- The edge band is decided once, where every recognizer sees it: a finger that lands there counts nowhere. The rule for
+  large touches is gone (it never fired on the Duo).
+- `TrackpadMotion.swift`: moves are timed by the touch's own clock, smoothing goes by elapsed time, and only a stroke's
+  start ramps in.
+- One `TrackpadHaptics` for the app; input goes out before the haptic plays.
+- `StreamInputWiring` (StreamScreen.swift) is shared by both stream screens, so the keyboard, pinch, special keys and
+  pairing links work here as in the stream. The key row stands above the software keyboard.
+- Switch App holds ⌘ (`SwitcherHold.swift`): the switcher stays open for the pointer, until a click or 5 s without input.
+- The widget editor keeps off the fold and works with VoiceOver; its views are in files of their own.
+- Each Mac keeps its own last choice of picture or trackpad.

@@ -110,7 +110,8 @@ final class WindowCatalog {
     var onInstalledAppsReady: (([AppInfo]) -> Void)?
 
     /// Thumbnails cost a screenshot per window; only take them while someone is looking. They are
-    /// taken inside the client-driven poll, so with `clientCount == 0` none are taken regardless.
+    /// taken inside the client-driven poll and only while `clientCount`, the devices that show a picture, is
+    /// over 0: a device that is only the trackpad has the poll run for its window list and is sent none.
     /// Setting this to true (even when already true) means "someone new is looking": the next
     /// pass re-sends every thumbnail, and it runs right away. The coordinator sets it in its
     /// client-connected callback, i.e. once the connection is ready and just before it sends the
@@ -144,8 +145,9 @@ final class WindowCatalog {
         return (withheldIcons.compactMap { id in icons[id].map { (id, $0) } }, appsWithheld)
     }
 
-    /// Connected clients, from the server. 0→N starts polling (with an immediate pass); N→0 stops
-    /// it, so an idle host makes no ScreenCaptureKit calls at all.
+    /// Connected devices that are sent the window list, a trackpad-only one among them (its taskbar), from the
+    /// server. 0→N starts polling (with an immediate pass); N→0 stops it, so an idle host makes no
+    /// ScreenCaptureKit calls at all. Set before `clientCount`.
     ///
     /// Ordering on connect: the server reports the new count when it admits the connection (at
     /// ready, once its origin passed), just before the coordinator's `sendCatalog` runs. The pass
@@ -155,19 +157,21 @@ final class WindowCatalog {
     /// at most one round trip stale, never a poll interval. If the refresh lands before ready,
     /// `sendCatalog` simply sends the fresh list. New icons found by that pass are broadcast, and
     /// also stored first, so `allIcons` covers a client that was not ready for the broadcast.
+    var listCount = 0 {
+        didSet {
+            guard listCount != oldValue else { return }
+            Stats.shared.activeClients = listCount
+            if oldValue == 0 { startPolling() } else if listCount == 0 { stopPolling() }
+        }
+    }
+
+    /// Those of them that show a picture (`SessionCounts.pictures`): thumbnails, icons, the installed apps and the
+    /// Desktop's chosen stop are for them.
     var clientCount = 0 {
         didSet {
             guard clientCount != oldValue else { return }
-            Stats.shared.activeClients = clientCount
-            if oldValue == 0 && clientCount > 0 {
-                devicesArrived()
-                startPolling()
-            } else if oldValue > 0 && clientCount == 0 {
-                devicesLeftAt = .now
-                stopPolling()
-            } else if clientCount > oldValue {
-                resendAllThumbnails()      // another client joined; it has no thumbnails yet
-            }
+            if oldValue == 0 { devicesArrived() } else if clientCount == 0 { devicesLeftAt = .now }
+            if clientCount > oldValue { resendAllThumbnails() }      // it has no thumbnails yet
         }
     }
 
@@ -408,7 +412,7 @@ final class WindowCatalog {
         guard !started else { return }
         started = true
         scanInstalledApps(volumes: volumes)
-        if clientCount > 0 { startPolling() }
+        if listCount > 0 { startPolling() }
     }
 
     func window(id: UInt32) -> SCWindow? { windows.first { $0.windowID == id } }
@@ -573,7 +577,7 @@ final class WindowCatalog {
             await refreshWindows()
             if Task.isCancelled { break }
             onPolled?()
-            if thumbnailsWanted && !withholding { await refreshThumbnails() }
+            if thumbnailsWanted && clientCount > 0 && !withholding { await refreshThumbnails() }
             if Task.isCancelled { break }
             if passOwed { continue }
             // The watched window is on its way out of the Mac's full screen: looked for sooner (FullScreenExit).

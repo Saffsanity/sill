@@ -335,13 +335,23 @@ device keeps working with Macs from the first public build on, or each says why
   host that says 2. An older device never sends it and gets everything; to an older Mac nothing is said and it sends everything.
 - Trackpad Only (TrackpadOnly.swift, issue #551), once a public build carries it: `WindowList.trackpad` (1) from a host that serves
   a pictureless trackpad session; `Hello.trackpadOnly` (1) for initial connect intent; `DeviceTakes.trackpadOnly` (`true` on kind 65,
-  always accompanied by `picture: false, sound: false`) for mid-session transitions; and `InputEvent.nudge(dx:dy:)` (relative pointer
-  movement in fractions of the pointer's display width). Sent only to a host whose list says `trackpad` 1 or more; an older host
-  skips `Hello.trackpadOnly` and never receives `trackpadOnly` or `.nudge`.
+  always accompanied by `picture: false, sound: false`) for mid-session transitions, with `resting` (`true` beside it alone: its
+  person is in another app, so no ticks to it); and `InputEvent.nudge(dx:dy:)` (relative pointer movement in fractions of the main
+  display's width, whichever display the pointer is on); and kind 15's `focus` (`WindowCommand.Action`: a window brought forward). Sent only to a host whose list says `trackpad` 1 or more; an older host
+  skips `Hello.trackpadOnly` and never receives `trackpadOnly`, `.nudge` or `focus`. Kind 16's state says two optional things for it,
+  which an older device skips: `trackpadDeck` (the Mac's chosen shortcuts, by ID; without it the device's own defaults, an ID it does
+  not know skipped) and `pointerDisplayWidth` (the main display's width in points; without it the device takes a
+  usual one).
+- Laptop widgets (kind 67, both ways, Widgets.swift), once a public build carries them: a device sends its command only to a host whose
+  window list says `widgets` 1 or more (left out while the Mac is locked), a host its state only to a device whose hello says `widgets`
+  1 or more and that subscribed on that connection. Every field is optional on both sides: `kinds` beside `subscribe` names the widgets
+  shown, left out all of them; a kind or action a host does not know is skipped, a Spotify status a device does not know reads as
+  unavailable.
 - Experimental Trackpad Only Bluetooth input (kind 66, TrackpadBluetooth.swift). A client sends an explicit request
   only if the host says `WindowList.trackpadBluetooth` is 1. The Mac replies to that paired local TLS session with a
   fresh key for the session's Bluetooth service. The offer and stop are tied to the request ID. Bluetooth carries
-  encrypted, ordered pointer movement and button and scroll events during the trial.
+  encrypted, ordered pointer movement and button and scroll events during the trial; until the Mac took its first frame, and after
+  it ends, they go over the session as ever.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are
   optional strings, a device's own name, sent only on a session pinned to a saved Mac's key ("" there
   for none; left out on every other session), which a host shows only for a key on its trust list,

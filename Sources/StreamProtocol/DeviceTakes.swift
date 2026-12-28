@@ -17,21 +17,31 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     /// True while this device is in Trackpad Only mode (issue #551), or left out. Sent only to a host whose
     /// window list says `trackpad` 1 or more (`TrackpadOnly.takes`).
     public var trackpadOnly: Bool?
+    /// True while a Trackpad Only device's person has left Sill, or left out: its session goes on, but the ticks that
+    /// keep its Wi-Fi awake for the next movement rest with it. Said only beside `trackpadOnly`: a device that shows the
+    /// picture says it with `picture`.
+    public var resting: Bool?
 
-    public init(picture: Bool = true, sound: Bool = true, trackpadOnly: Bool = false) {
+    public init(picture: Bool = true, sound: Bool = true, trackpadOnly: Bool = false, resting: Bool = false) {
         if trackpadOnly {
             self.picture = false
             self.sound = false
             self.trackpadOnly = true
+            self.resting = resting ? true : nil
         } else {
             self.picture = picture ? nil : false
             self.sound = sound ? nil : false
             self.trackpadOnly = nil
+            self.resting = nil
         }
     }
 
     public static let everything = DeviceTakes()
     public var isTrackpadOnly: Bool { trackpadOnly == true }
+    /// Whether the ticks are kept up for this device as a trackpad: its next movement must not wait for a radio that dozed.
+    public var ticksAsTrackpad: Bool { isTrackpadOnly && resting != true }
+    /// Whether this device is sent ticks at all: one that takes the picture, or is a trackpad in use.
+    public var takesTicks: Bool { takesPicture || ticksAsTrackpad }
     public var takesPicture: Bool { picture != false && !isTrackpadOnly }
     public var takesSound: Bool { sound != false && !isTrackpadOnly }
 
@@ -41,18 +51,26 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     /// A kind 65's payload; nil for one that is none, which a host ignores.
     public static func read(_ payload: Data) -> DeviceTakes? {
         guard payload.count <= maxPayload, let takes = try? JSONDecoder().decode(DeviceTakes.self, from: payload) else { return nil }
-        return DeviceTakes(picture: takes.takesPicture, sound: takes.takesSound, trackpadOnly: takes.isTrackpadOnly)
+        return DeviceTakes(picture: takes.takesPicture, sound: takes.takesSound, trackpadOnly: takes.isTrackpadOnly,
+                           resting: takes.resting == true)
     }
 
     /// A host whose window list said `deviceTakes` (nil from every host before it) reads kind 65.
     public static func hostSays(_ listed: Int?) -> Bool { (listed ?? 0) >= generation }
 
-    /// What a device takes now. In Trackpad Only mode it takes neither picture nor sound. Otherwise: no sound
+    /// What a device takes now. In Trackpad Only mode it takes neither picture nor sound, and rests once its person has
+    /// `left` Sill. Otherwise: no sound
     /// while it is `muted`, unless it is `recording` the stream (its movie has the sound whatever Mute says),
     /// and nothing at all once its person has `left` Sill.
     public static func now(muted: Bool, recording: Bool, left: Bool, trackpadOnly: Bool = false) -> DeviceTakes {
-        if trackpadOnly { return DeviceTakes(picture: false, sound: false, trackpadOnly: true) }
+        if trackpadOnly { return DeviceTakes(picture: false, sound: false, trackpadOnly: true, resting: left) }
         return DeviceTakes(picture: !left, sound: !left && (recording || !muted))
+    }
+
+    /// What a connection has said before its first kind 65: Trackpad Only if its hello asked for it (`helloTrackpadOnly`)
+    /// and the host reads that, else everything, as an older host starts every connection.
+    public static func saidByHello(trackpadOnly asked: Bool, hostTrackpad: Int?) -> DeviceTakes {
+        asked && TrackpadOnly.takes(hostTrackpad) ? DeviceTakes(trackpadOnly: true) : .everything
     }
 
     /// What a device says next: nothing (nil) to a host that does not read it, or when it said the same last.

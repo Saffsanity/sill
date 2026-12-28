@@ -23,18 +23,14 @@ import StreamProtocol
 /// repeats a key (KeyRepeat: posted events never repeat by themselves).
 @MainActor
 final class InputInjector {
-    /// Two downs of the same button within this time and distance are a double (then triple) click.
-    private static let multiClickInterval: CFTimeInterval = 0.35
-    private static let multiClickSlop: CGFloat = 12
-
     private struct ButtonState {
         var isDown = false
         /// The device whose down of it went last, while it is down: once the Mac no longer serves that
         /// device, its up of this button is the only input of it that still goes (RevokedInput).
         var owner: KeyStrokes.Device?
-        var clicks: Int64 = 1
-        var lastDownAt: CFAbsoluteTime = -1_000
-        var lastDownPoint: CGPoint = .zero
+        /// Which click of a row its last down was (ClickCount).
+        var count = ClickCount()
+        var clicks: Int64 { count.clicks }
     }
 
     /// `.privateState` isolates Sill's synthetic pointer and scroll events from third-party remote
@@ -128,6 +124,7 @@ final class InputInjector {
                     else if gap > 0.050 { Stats.shared.bump("in.gap>50ms") }
                     else if gap > 0.025 { Stats.shared.bump("in.gap>25ms") }
                 }
+                if isTrackpad?(device) == true { movedSinceDown.insert(device) }
             }
             pointer(action, at: point(x, y, in: rect), from: device)
         case .scroll(let x, let y, let dx, let dy):
@@ -508,18 +505,17 @@ final class InputInjector {
     }
 
     private func beginClick(_ state: inout ButtonState, at location: CGPoint, by device: KeyStrokes.Device?) {
-        let now = CFAbsoluteTimeGetCurrent()
-        let moved = hypot(location.x - state.lastDownPoint.x, location.y - state.lastDownPoint.y)
-        if now - state.lastDownAt <= Self.multiClickInterval && moved <= Self.multiClickSlop {
-            state.clicks += 1            // 2 = double-click, 3 = triple, and on up from there
-        } else {
-            state.clicks = 1
-        }
+        let moved = device.map { movedSinceDown.remove($0) != nil } ?? false
+        state.count.down(at: location, now: CFAbsoluteTimeGetCurrent(), moved: moved)
         state.isDown = true
         state.owner = device
-        state.lastDownAt = now
-        state.lastDownPoint = location
     }
+
+    /// Whether a device's movements are its trackpad's (`TrackpadOnly`; the coordinator's): one between two downs makes the
+    /// second a first click again (ClickCount), where a device that shows the picture taps at a place of its own.
+    var isTrackpad: ((KeyStrokes.Device) -> Bool)?
+    /// The trackpads that moved the pointer since their last button down.
+    private var movedSinceDown: Set<KeyStrokes.Device> = []
 
     // MARK: Scroll
 
@@ -855,6 +851,7 @@ final class InputInjector {
     func releaseKeys(of device: KeyStrokes.Device, revoked: Bool = false) {
         post(keys.release(device), letGo: true)
         perform(penTablet.deviceLeft(device), in: .null)   // its pen's button up, the pen out of range
+        movedSinceDown.remove(device)
         if revoked { releaseButtons(of: device) }
     }
 
@@ -866,6 +863,8 @@ final class InputInjector {
         }
     }
 
+    /// The buttons and the scroll a trackpad device holds, let go of where the pointer is: at the start and
+    /// the end of its Bluetooth trial, and when its connection ended or another one of the same device took over.
     func releaseTrackpadInput(of device: KeyStrokes.Device) {
         releaseButtons(of: device)
         if scrollOwner == device {
@@ -937,7 +936,7 @@ final class InputInjector {
     /// in the checks' glue, every device counts as heard now.
     var heardFrom: ((KeyStrokes.Device) -> Double?)?
     /// Where a repeat would land now (the coordinator's, KeyRepeat.Landing). Unset: on the source.
-    var repeatLanding: (() -> KeyRepeat.Landing)?
+    var repeatLanding: ((KeyStrokes.Device) -> KeyRepeat.Landing)?
     /// The lock's reading now (the coordinator's: SessionLock's gate; LockPolicy). Off console nothing is
     /// posted but the up of what a device holds down; locked, no gesture's shortcut and no key repeat.
     /// Unset: as ever.
@@ -995,8 +994,12 @@ final class InputInjector {
         }
         let now = Self.clock()
         var heard: Double? = now
-        if let held = repeating.held, let heardFrom { heard = heardFrom(held.device) }
-        switch repeating.step(at: now, heard: heard, landing: repeatLanding?() ?? .lands, holding: keys.heldFlags) {
+        var landing = KeyRepeat.Landing.lands
+        if let held = repeating.held {
+            if let heardFrom { heard = heardFrom(held.device) }
+            if let repeatLanding { landing = repeatLanding(held.device) }
+        }
+        switch repeating.step(at: now, heard: heard, landing: landing, holding: keys.heldFlags) {
         case .idle:
             repeatScheduled = nil
             repeatTask = nil
@@ -1142,47 +1145,57 @@ final class InputInjector {
         // On macOS, posting virtual key 176 with fn can trigger Spotlight on some MacBook layouts.
         // Triggering the frontmost app's Edit › Start Dictation… menu item via Accessibility starts
         // Dictation reliably regardless of keyboard layout; fall back to SpecialKeys.press otherwise.
-        if key == .dictation, !dryRun, triggerStartDictationMenuItem() { return }
+        if key == .dictation, !dryRun { startDictation(modifiers: modifiers, from: device); return }
+        pressSpecialKey(key, modifiers: modifiers, from: device)
+    }
+
+    private func pressSpecialKey(_ key: SpecialKey, modifiers: UInt64, from device: KeyStrokes.Device) {
         switch SpecialKeys.press(key, modifiers: modifiers, held: keys.heldFlags) {
         case .keys(let strokes): post(strokes, by: device)
         case .buttons(let buttons): post(buttons)
         }
     }
 
-    private func triggerStartDictationMenuItem() -> Bool {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return false }
-        let axApp = AXUIElementCreateApplication(app.processIdentifier)
-        AXUIElementSetMessagingTimeout(axApp, 0.25)
-        var menuBarRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(axApp, kAXMenuBarAttribute as CFString, &menuBarRef) == .success,
-              let menuBar = menuBarRef else { return false }
-        var menusRef: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(menuBar as! AXUIElement, kAXChildrenAttribute as CFString, &menusRef) == .success,
-              let menus = menusRef as? [AXUIElement] else { return false }
-        // Target the Edit menu directly (usually index 3: Apple, App, File, Edit) and scan from the bottom,
-        // where "Start Dictation…" always sits — ~3 AX calls (<3 ms) instead of walking the entire menu bar.
-        let editMenus = menus.filter { item in
-            var titleRef: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(item, kAXTitleAttribute as CFString, &titleRef) == .success,
-                  let title = titleRef as? String else { return false }
-            return title == "Edit" || title == "Wijzig" || title == "Bearbeiten" || title == "Édition"
-        }
-        let ordered = editMenus.isEmpty ? menus : editMenus
-        for menuBarItem in ordered {
-            var subRef: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(menuBarItem, kAXChildrenAttribute as CFString, &subRef) == .success,
-                  let subs = subRef as? [AXUIElement], let menu = subs.first else { continue }
-            var itemsRef: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(menu, kAXChildrenAttribute as CFString, &itemsRef) == .success,
-                  let items = itemsRef as? [AXUIElement] else { continue }
-            for item in items.reversed() {
-                var titleRef: CFTypeRef?
-                if AXUIElementCopyAttributeValue(item, kAXTitleAttribute as CFString, &titleRef) == .success,
-                   let title = titleRef as? String,
-                   title.localizedCaseInsensitiveContains("Dictation") || title.localizedCaseInsensitiveContains("Dicteer") {
-                    if AXUIElementPerformAction(item, kAXPressAction as CFString) == .success { return true }
-                }
+    /// How long an app may take to answer about its menus before the key goes instead, in all.
+    private nonisolated static let dictationPatience = 0.6
+    private static let dictationQueue = DispatchQueue(label: "sill.dictation", qos: .userInitiated)
+
+    /// Dictation (the coordinator's word on whose key): the app in front's Edit > Start Dictation…, else its key. Off the
+    /// main actor: every question waits on that app, and a busy one held up every device's input meanwhile.
+    private func startDictation(modifiers: UInt64, from device: KeyStrokes.Device) {
+        let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        Self.dictationQueue.async { [weak self] in
+            let pressed = pid.map(Self.pressStartDictation) ?? false
+            Task { @MainActor in
+                guard !pressed, let self, self.lockReading?().locked != true else { return }
+                self.pressSpecialKey(.dictation, modifiers: modifiers, from: device)
             }
+        }
+    }
+
+    /// Presses the Edit menu's dictation item of the app `pid`; false when it has none by a name known here, or did not
+    /// answer in time. Only the Edit menu, from its end, where macOS puts the item: a few questions, not a whole menu bar's.
+    private nonisolated static func pressStartDictation(_ pid: pid_t) -> Bool {
+        let deadline = CFAbsoluteTimeGetCurrent() + dictationPatience
+        /// The timeout is each element's own: one set on the app says nothing for its menus.
+        func value(_ element: AXUIElement, _ attribute: String) -> CFTypeRef? {
+            let left = deadline - CFAbsoluteTimeGetCurrent()
+            guard left > 0 else { return nil }
+            AXUIElementSetMessagingTimeout(element, Float(min(0.25, left)))
+            var ref: CFTypeRef?
+            return AXUIElementCopyAttributeValue(element, attribute as CFString, &ref) == .success ? ref : nil
+        }
+        func children(_ element: AXUIElement) -> [AXUIElement] { value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        func title(_ element: AXUIElement) -> String { value(element, kAXTitleAttribute) as? String ?? "" }
+        guard let bar = value(AXUIElementCreateApplication(pid), kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return false }
+        guard let edit = children(bar as! AXUIElement).first(where: { ["Edit", "Wijzig", "Bearbeiten", "Édition"].contains(title($0)) }),
+              let menu = children(edit).first else { return false }
+        for item in children(menu).reversed() {
+            let name = title(item)
+            guard name.localizedCaseInsensitiveContains("Dictation") || name.localizedCaseInsensitiveContains("Dicteer") else { continue }
+            // Its own timeout is still set. An app that took the press and answered late may start it: no key on top.
+            let err = AXUIElementPerformAction(item, kAXPressAction as CFString)
+            return err == .success || err == .cannotComplete
         }
         return false
     }

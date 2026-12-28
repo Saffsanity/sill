@@ -33,7 +33,7 @@ struct TrackpadPointer {
     /// How near the pointer read is to the remembered place while nothing else moved it: the place keeps the
     /// part of a pixel a post drops, less than a point each way.
     static let near: CGFloat = 1.5
-    /// The most one message moves the pointer, in widths of its display: a stroke's is a few hundredths.
+    /// The most one message moves the pointer, in widths of the main display: a stroke's is a few hundredths.
     static let longest: Double = 2
     /// How far inside a display's far edges the place stays: on it, past the last pixel's start, so that a slow
     /// stroke still adds up to a step onto the display beside it.
@@ -42,14 +42,17 @@ struct TrackpadPointer {
     private var last: (point: CGPoint, at: TimeInterval)?
 
     /// `event` where it lands, or nil with no display to land on. `pointer` is the Mac's pointer as it reads now.
-    mutating func land(_ event: InputEvent, pointer: CGPoint, displays: [Display], at now: TimeInterval) -> Landing? {
+    /// `mainWidth`: the main display's width in points, which a movement's fractions are of on every display. It is the
+    /// width the device is told (`HostSettingsState.pointerDisplayWidth`) and reckons its speed in, so a stroke moves the
+    /// pointer as many points on a wide display beside it as on the main one.
+    mutating func land(_ event: InputEvent, pointer: CGPoint, displays: [Display], mainWidth: CGFloat, at now: TimeInterval) -> Landing? {
         let displays = displays.filter { !$0.frame.isEmpty }
         guard !displays.isEmpty else { return nil }
         var point = resting(pointer: pointer, at: now)
         var display = Self.display(of: point, in: displays)
         point = Self.held(point, to: display.frame)
         if case .nudge(let dx, let dy) = event {
-            (point, display) = Self.moved(point, on: display, by: Self.step(dx, dy, width: display.frame.width), in: displays)
+            (point, display) = Self.moved(point, on: display, by: Self.step(dx, dy, width: mainWidth > 0 ? mainWidth : display.frame.width), in: displays)
             last = (point, now)
         }
         let x = Double((point.x - display.frame.minX) / display.frame.width)

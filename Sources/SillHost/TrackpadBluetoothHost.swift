@@ -12,12 +12,10 @@ final class TrackpadBluetoothHost: NSObject, @preconcurrency CBPeripheralManager
     private let accept: ([InputEvent], Bool) -> Bool
     private let failed: (String) -> Void
     private var manager: CBPeripheralManager?
-    private var receiver = TrackpadBluetooth.Receiver()
-    private var central: UUID?
-    private var deadline: TimeInterval = 0
+    private var gate = TrackpadBluetooth.Gate(deadline: 0)
     private var timer: Timer?
 
-    var active: Bool { central != nil }
+    var active: Bool { manager != nil && gate.central != nil }
 
     init(id: UUID, offered: @escaping (Data) -> Void,
          accept: @escaping ([InputEvent], Bool) -> Bool, failed: @escaping (String) -> Void) {
@@ -28,7 +26,7 @@ final class TrackpadBluetoothHost: NSObject, @preconcurrency CBPeripheralManager
     }
 
     func start() {
-        deadline = ProcessInfo.processInfo.systemUptime + 12
+        gate = TrackpadBluetooth.Gate(deadline: ProcessInfo.processInfo.systemUptime + 12)
         manager = CBPeripheralManager(delegate: self, queue: .main)
         let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.checkDeadline() }
@@ -46,11 +44,10 @@ final class TrackpadBluetoothHost: NSObject, @preconcurrency CBPeripheralManager
         }
         manager?.delegate = nil
         manager = nil
-        central = nil
     }
 
     private func checkDeadline() {
-        if ProcessInfo.processInfo.systemUptime >= deadline {
+        if gate.expired(at: ProcessInfo.processInfo.systemUptime) {
             failed(active ? "Bluetooth input timed out." : "The Bluetooth device did not connect.")
         }
     }
@@ -92,7 +89,7 @@ final class TrackpadBluetoothHost: NSObject, @preconcurrency CBPeripheralManager
         let wasActive = active
         peripheral.respond(to: first, withResult: receive(requests, from: first.central.identifier))
         if !wasActive, active {
-            // The Duo trial delivered motion in bursts with around thirty gaps over 25 ms each second.
+            // Without it motion came in bursts, with around thirty gaps over 25 ms each second (measured with an iPhone Duo).
             // Ask once for more frequent exchanges, after the paired device has authenticated.
             peripheral.setDesiredConnectionLatency(.low, for: first.central)
             print("Bluetooth trackpad: requested low connection latency.")
@@ -100,38 +97,18 @@ final class TrackpadBluetoothHost: NSObject, @preconcurrency CBPeripheralManager
     }
 
     private func receive(_ requests: [CBATTRequest], from sender: UUID) -> CBATTError.Code {
-        guard ProcessInfo.processInfo.systemUptime < deadline,
-              central == nil || central == sender else { return .insufficientAuthorization }
-        let first = central == nil
         let characteristic = CBUUID(nsuuid: TrackpadBluetooth.characteristicID)
-        var next = receiver
-        var advanced = false
-        var events: [InputEvent] = []
-        // Validate the entire batch before posting an event. A rejected request must not leave the
-        // earlier writes in that batch partly applied.
-        for request in requests {
-            guard request.offset == 0, request.characteristic.uuid == characteristic,
-                  request.central.identifier == sender,
-                  let data = request.value, let frame = TrackpadBluetooth.open(data, key: key) else {
-                return .insufficientAuthorization
-            }
-            if first, !advanced, frame.sequence != 1 || frame.x != 0 || frame.y != 0 || frame.event != nil {
-                return .insufficientAuthorization
-            }
-            // A best-effort move may arrive after an edge has already caught up to its cumulative position.
-            if let received = next.take(frame) {
-                advanced = true
-                events.append(contentsOf: received)
-            }
+        let writes = requests.map { request in
+            request.offset == 0 && request.characteristic.uuid == characteristic && request.central.identifier == sender
+                ? request.value : nil
         }
-        guard advanced else { return .success }
-        guard accept(events, first) else { return .insufficientAuthorization }
-        receiver = next
-        if first {
-            central = sender
-            manager?.stopAdvertising()
-        }
-        deadline = ProcessInfo.processInfo.systemUptime + 1.5
+        let wasActive = active
+        // On a copy: `accept` posts input, and may ask whether this trial is active meanwhile.
+        var next = gate
+        let taken = next.take(writes, from: sender, key: key, at: ProcessInfo.processInfo.systemUptime, accept: accept)
+        gate = next
+        guard taken else { return .insufficientAuthorization }
+        if !wasActive, active { manager?.stopAdvertising() }
         return .success
     }
 }

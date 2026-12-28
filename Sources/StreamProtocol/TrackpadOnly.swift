@@ -6,8 +6,8 @@ import Foundation
 /// Carried on kind 65 (`DeviceTakes.trackpadOnly`) and in `Hello.trackpadOnly` (for initial connect intent),
 /// gated by `WindowList.trackpad` (`generation = 1`). While it is on, the host sends this device no frames,
 /// thumbnails, sound, cursor shapes or pointer updates, stops capturing when no other device shows a picture,
-/// and lands the device's input where the Mac's own pointer is, on whichever display that is: its `x` and `y`
-/// are replaced by that place, and the pointer moves by `InputEvent.nudge`.
+/// goes on sending it the window list (its taskbar), and lands the device's input where the Mac's own pointer is, on whichever display that is: its `x` and `y`
+/// are replaced by that place, and the pointer moves by `InputEvent.nudge`, in widths of the main display.
 public enum TrackpadOnly {
     /// `WindowList.trackpad` from a host that takes `DeviceTakes.trackpadOnly`, `Hello.trackpadOnly`,
     /// `WindowCommand.Action.focus` and `InputEvent.nudge`.

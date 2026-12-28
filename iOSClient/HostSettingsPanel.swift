@@ -63,10 +63,11 @@ struct HostSettingsPanel: View {
     /// Pair This iPad…: the stream screen puts the panel away and covers the stream with the
     /// pairing overlay.
     var pairThisDevice: () -> Void = {}
-    /// Take the Tour: the stream screen puts the panel away and shows the tour of its layout.
-    var takeTour: () -> Void = {}
+    /// Take the Tour: the stream screen puts the panel away and shows the tour of its layout. Nil where there is
+    /// none to show (Trackpad Only): the panel then has neither row, rather than two that do nothing.
+    var takeTour: (() -> Void)? = nil
     /// What's New: the same, with What's New's one card (TourPolicy.whatsNewRun).
-    var whatsNew: () -> Void = {}
+    var whatsNew: (() -> Void)? = nil
     /// Full Screen in This iPad (docs/full-screen-plan.md): the stream screen puts the panel away and hides
     /// its controls; nil where the panel shows no such row.
     var fullScreen: FullScreenRow? = nil
@@ -169,7 +170,7 @@ struct HostSettingsPanel: View {
     /// Trackpad haptic feedback toggle & click strength (`TrackpadHapticPolicy`), device-local.
     @AppStorage(TrackpadHapticPolicy.enabledKey) private var trackpadHapticsEnabled = TrackpadHapticPolicy.defaultEnabled
     @AppStorage(TrackpadHapticPolicy.strengthKey) private var trackpadHapticStrengthRaw = TrackpadHapticPolicy.defaultStrengthRaw
-    private let hapticPreview = TrackpadHaptics()
+    private var hapticPreview: TrackpadHaptics { .shared }
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
     /// stops the overlay and the Mac's figures with it.
     @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
@@ -388,14 +389,17 @@ struct HostSettingsPanel: View {
             ZStack(alignment: .topLeading) {
                 SettingsPager(page: page, first: AnyView(spanned(layout, nil)), over: page.map { pageOver(layout, $0) },
                               width: layout.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
-                              nests: page == .connection, covered: !deep.isEmpty)
+                              nests: page == .connection, covered: !deep.isEmpty || widgetEditorOpen)
                     .ignoresSafeArea(edges: .horizontal)
+                    // Under the widget editor its own ⌘[ and VoiceOver's reach would still be the page's.
+                    .disabled(widgetEditorOpen)
+                    .accessibilityHidden(widgetEditorOpen)
                 if widgetEditorOpen {
                     LaptopWidgetEditor(client: client,
                                        back: { withAnimation(pageMotion) { widgetEditorOpen = false } },
-                                       done: close)
+                                       done: close, bottomInset: bottomInset)
                         .frame(width: size.width, height: size.height)
-                        .transition(.opacity)
+                        .transition(.opacity.lettingGo)
                 }
             }
             #if DEBUG
@@ -1533,12 +1537,14 @@ struct HostSettingsPanel: View {
     /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), one
     /// footnote for both.
     @ViewBuilder private var tour: some View {
-        Rows {
-            tourButton(TourPolicy.takeTourTitle, hint: TourPolicy.takeTourHint(device: device), action: takeTour)
-            RowDivider()
-            tourButton(TourPolicy.whatsNewTitle, hint: TourPolicy.whatsNewHint, action: whatsNew)
+        if let takeTour, let whatsNew {
+            Rows {
+                tourButton(TourPolicy.takeTourTitle, hint: TourPolicy.takeTourHint(device: device), action: takeTour)
+                RowDivider()
+                tourButton(TourPolicy.whatsNewTitle, hint: TourPolicy.whatsNewHint, action: whatsNew)
+            }
+            Footnote(text: TourPolicy.takeTourFootnote(device: device))
         }
-        Footnote(text: TourPolicy.takeTourFootnote(device: device))
     }
 
     #if DEBUG
@@ -2238,7 +2244,8 @@ struct HostSettingsPanel: View {
         }
         Footnote(text: TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac))
 
-        // Mac Tracking Speed: the Mac trackpad's pointer acceleration and slow-speed tracking, as an option.
+        // Mac Tracking Speed: a pointer that speeds up with the finger (TrackpadMacTracking), as an option. Trackpad Only's
+        // pad alone, as Double-Tap Drag Speed below: the other pads move and drag as they did.
         Rows {
             Toggle(isOn: $trackpadMacTracking) {
                 Text("Mac Tracking Speed").foregroundStyle(Palette.text)
@@ -2246,7 +2253,7 @@ struct HostSettingsPanel: View {
             .onChange(of: trackpadMacTracking) { _, _ in client.noteAction() }
             .rowFrame()
         }
-        Footnote(text: "Uses this Mac’s trackpad pointer acceleration and tracking speed instead of the linear mapping. Trackpad Speed scales it; 1.0× is the Mac’s own speed.")
+        Footnote(text: TrackpadOnlyMode.macTrackingFootnote)
 
         // Double-Tap Drag Speed (TrackpadTapDrag): how quickly the second tap must land to hold the button down.
         Rows {
@@ -2270,7 +2277,7 @@ struct HostSettingsPanel: View {
             .padding(.vertical, 10)
             .rowFrame()
         }
-        Footnote(text: "How fast the second tap must follow the first to start a drag. Shorter (left) is stricter and avoids accidental drags; longer (right) is easier to trigger.")
+        Footnote(text: TrackpadOnlyMode.tapDragFootnote)
 
         // Trackpad Haptics (TrackpadHapticPolicy / TrackpadHaptics): shown only on devices with Taptic Engine hardware.
         if TrackpadHaptics.hardwareSupported {
@@ -2313,15 +2320,16 @@ struct HostSettingsPanel: View {
         // Hold, Then Drag (issue #178, PR #292; TouchHold): on unless turned off (Noah, 2026-11-20), this device's
         // own, never sent: Direct Touch's, under Touch Mode, and dimmed in Trackpad mode, its footnote saying why
         // (the pad over the picture takes the fingers, with its own touch and hold, then drag:
-        // TouchMode.directTouchRowsAct).
+        // TouchMode.directTouchRowsAct); in Trackpad Only too, where there is no picture to touch.
+        let acts = directTouchRowsAct && !client.trackpadOnly
         Rows {
             Toggle(isOn: $holdThenDrag) {
                 Text(TouchHold.title).foregroundStyle(Palette.text)
             }
-            .disabled(!directTouchRowsAct)
+            .disabled(!acts)
             .rowFrame()
         }
-        Footnote(text: TouchHold.footnote + (directTouchRowsAct ? "" : " " + TouchMode.holdThenDragInTrackpadMode))
+        Footnote(text: TouchHold.footnote + (acts ? "" : " " + (client.trackpadOnly ? TrackpadOnlyMode.holdThenDragNote : TouchMode.holdThenDragInTrackpadMode)))
     }
 
     @ViewBuilder private var reverseScrollingRow: some View {

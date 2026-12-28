@@ -179,7 +179,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   following a device's keyboard (#482, `InputEvent.inputSource`): the window list's
   `inputSource` from which a Mac takes it (`generation` 1, `macTakes`) and what a language
   tag may be on the wire (`tag`); pure, checked by `Tests/checks/protocol`. `DeviceTakes.swift` — what a device takes of the stream now (kind 65: no
-  sound, no picture, or everything); pure, `Tests/checks/compatibility`. `Audio.swift` — the Mac's sound
+  sound, no picture, or everything; Trackpad Only, and at rest); pure, `Tests/checks/compatibility`.
+  `TrackpadOnly.swift` — a device that is only the Mac's trackpad and keyboard (#551): the generation a host and a
+  hello say, and `TrackpadShortcut`, the Mac's shortcuts for its deck. `TrackpadBluetooth.swift` — the Bluetooth input
+  trial (kind 66): its control message, the sealed frames, the device's `Queue`, the Mac's `Receiver` and `Gate` (whose
+  writes it takes); pure, `Tests/checks/trackpad-bluetooth`. `Widgets.swift` — the laptop widgets (kind 67): the
+  commands and the state, the kinds a device asks for; pure, `Tests/checks/widgets`. `Audio.swift` — the Mac's sound
   (kind 43, host → device; 29 to 31 and 33 to 42 are PR #66's):
   `AudioMessage`, type 1 a JSON `AudioFormat` (codec, rate, channels, packet
   size, priming, bitrate, epoch, cookie, what it is of), type 2 binary
@@ -889,6 +894,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   SILL_TEST_MENU_PID, honoured only by a synthetic host, makes a process's
   menus the test pattern's) and `MenuSelfTest` (`--menu-selftest[=APP]`,
   read-only).
+  A device that is only the trackpad (#551): `TrackpadPointer` (where its input lands, from the Mac's own pointer on
+  whichever display, by widths of the main one; pure, `Tests/checks/trackpad-pointer`), `TrackpadSessions` (the sessions
+  and those that show a picture, `SessionCounts`; whose buttons go up when a
+  device connects again, `takenOver`; which click a down is, `ClickCount`; pure, `Tests/checks/trackpad-sessions`), `TrackpadBluetoothHost` (the Bluetooth trial's
+  radio, Core Bluetooth's peripheral, on the main queue) and `WidgetHub` (the laptop widgets: the output's volume by
+  CoreAudio's listeners, Spotify by its notification and AppleScript, only while a device shows them, on `sill.widgets`),
+  with `SpotifyNews` (Spotify's words and the scripts it is asked by, `SpotifyAsk`: which answers count; pure, `Tests/checks/widgets`).
   The Mac's pointer: `PointerControl` (who moves it, the Mac or the device
   whose input the host read last, with the settle for Sill's own motion; the
   fraction kind 26 carries; pure, `Tests/checks/pointer-control`) and
@@ -1256,7 +1268,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   watcher and the quit, the wait at launch for a Sill that is quitting, the clean-up
   after a start).
 - `Packaging/` — Sill.app's `Info.plist` and the development entitlements
-  (get-task-allow only), the release's (`SillRelease.entitlements`:
+  (get-task-allow, and Apple events for the Spotify widget), a release's without a profile
+  (`SillAutomation.entitlements`, Apple events alone), the release's (`SillRelease.entitlements`:
   `com.apple.application-identifier`, the team and the keychain group, signed
   in only with `embedded.provisionprofile`, the Developer ID profile, which is
   git-ignored; docs/keychain-plan.md), and `ExportOptions-appstore.plist`, how
@@ -2374,6 +2387,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the five steps' stored words at their places; `step`, the pad's whole rule before Follow the Pointer's zoom; its row in
   Settings `TrackpadSpeedRow.swift`, pbxproj A942/F942); pure,
   `Tests/checks/pointer-presence`; pbxproj A301/F301),
+  Trackpad Only (#551; pbxproj …A9E1 to …A9ED): `TrackpadOnlyScreen` (the pad, the laptop pose's deck and taskbar),
+  `TrackpadOnlyLayout` (where they are, by pose) and `TrackpadOnlyMode` (the switch, each Mac's last choice, the words),
+  `LaptopWidgetViews` (a widget's look: a shortcut, the volume, Spotify), `LaptopWidgetLayout` (which widgets where on
+  the 5 × 3 grid) and `LaptopWidgetEditor` (its page in Settings), `SwitcherHold` (⌘ held while the Mac's app switcher
+  is open); the layouts, the mode and the hold pure, `Tests/checks/trackpad-only-duo`; `TrackpadMotion` (the tap-drag's
+  gap, Mac Tracking Speed's curve, a stroke's start; pure, `Tests/checks/pointer-presence`), `TrackpadStroke` (one
+  stroke's tap, tap-drag or two-finger tap) and `TrackpadPalmGuard` (which touches at the edge are a palm, at landing;
+  both pure, `Tests/checks/trackpad-stroke`), `TrackpadHaptics` (Core Haptics) with `TrackpadHapticPolicy` (what is
+  felt when; pure, `Tests/checks/trackpad-haptics`), and `TrackpadBluetoothClient` (the Bluetooth trial's radio, Core
+  Bluetooth's central),
   `TrackpadGestures` (which stroke on the glass goes silent and which arms,
   the gesture decided as one of its three fingers lifts, and whether it goes
   to the Mac; pure, `Tests/checks/gestures`; pbxproj A701/F701), `FunctionKey` (F1 to F12

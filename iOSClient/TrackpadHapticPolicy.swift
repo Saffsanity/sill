@@ -61,30 +61,31 @@ enum TrackpadHapticPolicy {
         case modifierLock
     }
 
-    /// Abstract UIKit feedback generator style.
-    enum GeneratorStyle: Equatable, Sendable {
+    /// The UIKit impact that stands in while Core Haptics is not running.
+    enum GeneratorStyle: Hashable, Sendable {
         case heavy
         case rigid
-        case medium
-        case light
-        case soft
-        case selection
     }
 
     /// Resolved tactile feedback to play on a supported device.
-    struct Feedback: Equatable, Sendable {
+    struct Feedback: Hashable, Sendable {
         let style: GeneratorStyle
         let intensity: Double
         /// Core Haptics sharpness (0…1); higher feels crisper like a Force Touch click.
         let sharpness: Double
         /// Optional second micro-pulse delay (seconds) for Force Touch / right-click distinction.
         let secondPulseDelay: Double?
+        /// Firm's extra: a longer body and a full UIKit impact on top. A button going down has it; a key, a gesture and a
+        /// button coming up keep the lighter touch their intensity says.
+        let reinforced: Bool
 
-        init(style: GeneratorStyle, intensity: Double, sharpness: Double = 0.85, secondPulseDelay: Double? = nil) {
+        init(style: GeneratorStyle, intensity: Double, sharpness: Double = 0.85, secondPulseDelay: Double? = nil,
+             reinforced: Bool = false) {
             self.style = style
             self.intensity = TrackpadHapticPolicy.clamp(intensity)
             self.sharpness = min(1.0, max(0.0, sharpness))
             self.secondPulseDelay = secondPulseDelay
+            self.reinforced = reinforced
         }
     }
 
@@ -96,10 +97,14 @@ enum TrackpadHapticPolicy {
         static let footnote = "Subtle taps for clicks, drags, gestures, and keys. Quiet while moving or scrolling."
     }
 
-    /// Interprets a stored `UserDefaults` object for `enabledKey` (`nil` defaults to `true`).
+    /// The switch as UserDefaults holds it (`object(forKey: enabledKey)`): the panel's Bool, or a launch argument's string
+    /// (`-Sill.trackpadHaptics 0`), read as UserDefaults reads a string as a Bool; never set, `defaultEnabled`.
     static func enabled(stored: Any?) -> Bool {
-        if let flag = stored as? Bool { return flag }
-        return defaultEnabled
+        switch stored {
+        case let flag as Bool: return flag
+        case let text as String: return NSString(string: text).boolValue
+        default: return defaultEnabled
+        }
     }
 
     /// Clamps an intensity value into `intensityRange` (`0.1...1.0`).
@@ -135,6 +140,8 @@ enum TrackpadHapticPolicy {
             style = .heavy; base = 1.0; sharpness = 0.95
             secondPulse = 0.020
         }
-        return Feedback(style: style, intensity: base * strength.scale, sharpness: sharpness, secondPulseDelay: secondPulse)
+        let pressesButton = event == .leftClick || event == .rightClick || event == .dragEngage
+        return Feedback(style: style, intensity: base * strength.scale, sharpness: sharpness, secondPulseDelay: secondPulse,
+                        reinforced: strength == .firm && pressesButton)
     }
 }

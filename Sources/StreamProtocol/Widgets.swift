@@ -5,8 +5,8 @@ import Foundation
 //   • A host says `WindowList.widgets` 1 (`Widgets.generation`) when it takes commands and sends
 //     state; a device sends kind 67 only to such a host. A device says `Hello.widgets` 1 when it
 //     reads state; a host sends kind 67 only to such a device.
-//   • Device → host: WidgetCommand (JSON) — subscribe/unsubscribe, set volume or mute, or a
-//     Spotify transport action. Host → device: WidgetState (JSON) — current volume/mute and the
+//   • Device → host: WidgetCommand (JSON) — subscribe/unsubscribe, to the widgets it shows (`kinds`)
+//     or all, set volume or mute, or a Spotify transport action. Host → device: WidgetState (JSON) — current volume/mute and the
 //     Spotify state, pushed whenever it changes and at each subscribe.
 //   • Nothing is sent or acted on while the Mac is locked; the list leaves `widgets` out then, as
 //     it does for the other capabilities that act on the Mac.
@@ -17,6 +17,7 @@ public enum Widgets {
     /// Widget kind keys as stored in a device's local laptop widget layout.
     public static let volumeKind = "volume"
     public static let spotifyKind = "spotify"
+    public static let kinds: Set<String> = [volumeKind, spotifyKind]
     /// Spotify transport actions a device may ask for.
     public static let playPause = "playPause"
     public static let next = "next"
@@ -38,16 +39,22 @@ public enum Widgets {
 
 /// Device → host, kind 67. Every field optional: `{"subscribe":true}` asks for state (pushed on
 /// each change), `{"subscribe":false}` stops it; `volume` is 0...1 of the Mac's output volume;
-/// `muted` sets output mute; `spotify` is one of `Widgets.spotifyActions`.
+/// `muted` sets output mute; `spotify` is one of `Widgets.spotifyActions`; `kinds`, beside `subscribe`, the
+/// widgets it shows, so the Mac follows (and asks Spotify for) nothing no one looks at.
 public struct WidgetCommand: Codable, Equatable, Sendable {
     public var subscribe: Bool?
     public var volume: Double?
     public var muted: Bool?
     public var spotify: String?
+    /// `Widgets.volumeKind`, `Widgets.spotifyKind`; left out, every one. A kind the host does not know is skipped.
+    public var kinds: [String]?
 
-    public init(subscribe: Bool? = nil, volume: Double? = nil, muted: Bool? = nil, spotify: String? = nil) {
-        self.subscribe = subscribe; self.volume = volume; self.muted = muted; self.spotify = spotify
+    public init(subscribe: Bool? = nil, volume: Double? = nil, muted: Bool? = nil, spotify: String? = nil, kinds: [String]? = nil) {
+        self.subscribe = subscribe; self.volume = volume; self.muted = muted; self.spotify = spotify; self.kinds = kinds
     }
+
+    /// The kinds a subscription asks for, of those this host knows.
+    public var wantedKinds: Set<String> { kinds.map { Widgets.kinds.intersection($0) } ?? Widgets.kinds }
 
     /// A command as the host parses it: a non-finite or out-of-range volume and an unknown Spotify
     /// action are dropped (nil), so they neither act nor fail the rest of the message.
@@ -87,6 +94,22 @@ public struct WidgetState: Codable, Equatable, Sendable {
 
     public init(volume: Double? = nil, muted: Bool? = nil, spotify: SpotifyWireState? = nil) {
         self.volume = volume; self.muted = muted; self.spotify = spotify
+    }
+
+    /// What of it a device that shows `kinds` is sent.
+    public func only(_ kinds: Set<String>) -> WidgetState {
+        let volume = kinds.contains(Widgets.volumeKind)
+        return WidgetState(volume: volume ? self.volume : nil, muted: volume ? muted : nil,
+                           spotify: kinds.contains(Widgets.spotifyKind) ? spotify : nil)
+    }
+
+    /// What a device that shows `kinds` is sent now, nil for nothing new. `last`: what it was sent since it asked;
+    /// `told`: whether its connection was ever sent any. An empty state is news only then: it takes away what the device
+    /// still shows, such as the slider of an output that made way for one without a volume.
+    public func news(for kinds: Set<String>, last: WidgetState?, told: Bool) -> WidgetState? {
+        let shown = only(kinds)
+        if shown == last || (!told && shown == WidgetState()) { return nil }
+        return shown
     }
 
     /// The state as a device reads it: out-of-range volume is clamped, and nothing else dropped.

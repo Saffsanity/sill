@@ -8,29 +8,27 @@ import UIKit
 /// sharp even on larger chassis like iPhone Duo. Falls back seamlessly to `UIImpactFeedbackGenerator`
 /// if the Core Haptics engine is unavailable or interrupted, and is a silent no-op on hardware
 /// without a Taptic Engine.
+///
+/// One for the app (`shared`): a view's own would be made again with every update of the view, its engine with it.
 @MainActor
 final class TrackpadHaptics {
-    /// Whether this device's hardware supports haptic playback.
-    static var hardwareSupported: Bool {
-        CHHapticEngine.capabilitiesForHardware().supportsHaptics
-    }
+    static let shared = TrackpadHaptics()
 
-    private let defaults: UserDefaults
+    /// Whether this device's hardware supports haptic playback.
+    static let hardwareSupported = CHHapticEngine.capabilitiesForHardware().supportsHaptics
+
+    private let defaults = UserDefaults.standard
     private var engine: CHHapticEngine?
     private var engineRunning = false
     private var engineStart: Task<Void, Never>?
     private var interruption = 0
+    /// Each feedback's player, made as it first plays on the running engine: a click then only starts it.
+    private var players: [TrackpadHapticPolicy.Feedback: CHHapticPatternPlayer] = [:]
 
     private let heavy = UIImpactFeedbackGenerator(style: .heavy)
     private let rigid = UIImpactFeedbackGenerator(style: .rigid)
-    private let medium = UIImpactFeedbackGenerator(style: .medium)
-    private let light = UIImpactFeedbackGenerator(style: .light)
-    private let soft = UIImpactFeedbackGenerator(style: .soft)
-    private let selection = UISelectionFeedbackGenerator()
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-    }
+    private init() {}
 
     private var isEnabled: Bool {
         TrackpadHapticPolicy.enabled(stored: defaults.object(forKey: TrackpadHapticPolicy.enabledKey))
@@ -51,15 +49,14 @@ final class TrackpadHaptics {
     /// Plays the configured haptic feedback for `event`, or does nothing when disabled or unsupported.
     func play(_ event: TrackpadHapticPolicy.Event) {
         guard Self.hardwareSupported else { return }
-        let strength = currentStrength
         guard let feedback = TrackpadHapticPolicy.feedback(
             for: event,
             enabled: isEnabled,
-            strength: strength
+            strength: currentStrength
         ) else {
             return
         }
-        fire(feedback, firmBoost: strength == .firm)
+        fire(feedback)
     }
 
     /// Plays a local `.leftClick` preview at `strength` without sending any input to the Mac.
@@ -72,7 +69,7 @@ final class TrackpadHaptics {
         ) else {
             return
         }
-        fire(feedback, firmBoost: strength == .firm)
+        fire(feedback)
     }
 
     private func ensureEngine() {
@@ -100,6 +97,8 @@ final class TrackpadHaptics {
 
     private func install(_ created: CHHapticEngine) {
         created.playsHapticsOnly = true
+        // Idle, it stops by itself rather than run for as long as the app does; the next touch starts it again (`prepare`).
+        created.isAutoShutdownEnabled = true
         created.stoppedHandler = { [weak self] _ in
             Task { @MainActor in self?.engineInterrupted() }
         }
@@ -115,13 +114,14 @@ final class TrackpadHaptics {
     private func engineInterrupted() {
         interruption += 1
         engineRunning = false
+        players = [:]       // a reset engine's no longer play
     }
 
-    private func fire(_ feedback: TrackpadHapticPolicy.Feedback, firmBoost: Bool) {
+    private func fire(_ feedback: TrackpadHapticPolicy.Feedback) {
         ensureEngine()
-        if let engine, engineRunning, playCoreHaptics(engine: engine, feedback: feedback, firmBoost: firmBoost) {
-            // Layer a crisp UIKit heavy impact on Firm so maximum strength feels unmistakably solid.
-            if firmBoost {
+        if let engine, engineRunning, playCoreHaptics(engine: engine, feedback: feedback) {
+            // Layer a crisp UIKit heavy impact on Firm's clicks so maximum strength feels unmistakably solid.
+            if feedback.reinforced {
                 heavy.impactOccurred(intensity: 1.0)
             }
             return
@@ -129,7 +129,20 @@ final class TrackpadHaptics {
         fireUIKit(feedback)
     }
 
-    private func playCoreHaptics(engine: CHHapticEngine, feedback: TrackpadHapticPolicy.Feedback, firmBoost: Bool) -> Bool {
+    private func playCoreHaptics(engine: CHHapticEngine, feedback: TrackpadHapticPolicy.Feedback) -> Bool {
+        do {
+            let player = try players[feedback] ?? engine.makePlayer(with: Self.pattern(feedback))
+            players[feedback] = player
+            try player.start(atTime: CHHapticTimeImmediate)
+            return true
+        } catch {
+            engineRunning = false
+            players = [:]
+            return false
+        }
+    }
+
+    private static func pattern(_ feedback: TrackpadHapticPolicy.Feedback) throws -> CHHapticPattern {
         let primaryIntensity = Float(feedback.intensity)
         let primarySharpness = Float(feedback.sharpness)
         var events: [CHHapticEvent] = [
@@ -147,11 +160,11 @@ final class TrackpadHaptics {
             CHHapticEvent(
                 eventType: .hapticContinuous,
                 parameters: [
-                    CHHapticEventParameter(parameterID: .hapticIntensity, value: min(1.0, primaryIntensity * (firmBoost ? 0.95 : 0.70))),
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: min(1.0, primaryIntensity * (feedback.reinforced ? 0.95 : 0.70))),
                     CHHapticEventParameter(parameterID: .hapticSharpness, value: max(0.3, primarySharpness * 0.65))
                 ],
                 relativeTime: 0,
-                duration: firmBoost ? 0.022 : 0.014
+                duration: feedback.reinforced ? 0.022 : 0.014
             )
         )
         if let delay = feedback.secondPulseDelay {
@@ -166,15 +179,7 @@ final class TrackpadHaptics {
                 )
             )
         }
-        do {
-            let pattern = try CHHapticPattern(events: events, parameters: [])
-            let player = try engine.makePlayer(with: pattern)
-            try player.start(atTime: CHHapticTimeImmediate)
-            return true
-        } catch {
-            engineRunning = false
-            return false
-        }
+        return try CHHapticPattern(events: events, parameters: [])
     }
 
     private func fireUIKit(_ feedback: TrackpadHapticPolicy.Feedback) {
@@ -184,14 +189,6 @@ final class TrackpadHaptics {
             heavy.impactOccurred(intensity: intensity)
         case .rigid:
             rigid.impactOccurred(intensity: intensity)
-        case .medium:
-            medium.impactOccurred(intensity: intensity)
-        case .light:
-            light.impactOccurred(intensity: intensity)
-        case .soft:
-            soft.impactOccurred(intensity: intensity)
-        case .selection:
-            selection.selectionChanged()
         }
     }
 }

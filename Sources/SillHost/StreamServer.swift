@@ -287,7 +287,8 @@ final class StreamServer {
     /// rather than in up to 4 s. Called on the network queue.
     var onKeyframeNeeded: (() -> Void)?
     /// Number of connected clients changed. Called on the network queue. Zero means the host can idle.
-    var onClientCountChanged: ((Int) -> Void)?
+    /// With the ones of them that are only the Mac's trackpad (`SessionCounts.counted`).
+    var onClientCountChanged: ((Int, Set<ObjectIdentifier>) -> Void)?
     /// One connection ended (before `onClientCountChanged`), for per-client state such as its rate, with how it ended
     /// (run 9 of PR #400: who closed it, when it was last heard, how long its sends were stuck: DarkenPolicy.dropped).
     var onClientDisconnected: ((NWConnection, DarkenPolicy.Departure) -> Void)?
@@ -383,7 +384,7 @@ final class StreamServer {
 
     /// On the network queue.
     private func updateTicking() {
-        let hasTrackpad = clients.values.contains { $0.takes.isTrackpadOnly }
+        let hasTrackpad = clients.values.contains { $0.takes.ticksAsTrackpad }
         let wanted = !clients.isEmpty && (streaming || hasTrackpad || Date().timeIntervalSince1970 - lastInputAt < Self.inputRecency)
         if wanted, tickTimer == nil {
             let t = DispatchSource.makeTimerSource(queue: queue)
@@ -399,7 +400,7 @@ final class StreamServer {
 
     /// On the network queue. Re-evaluates the recency rule so the timer stops itself after a quiet spell.
     private func tick() {
-        let hasTrackpad = clients.values.contains { $0.takes.isTrackpadOnly }
+        let hasTrackpad = clients.values.contains { $0.takes.ticksAsTrackpad }
         let live = streaming || hasTrackpad || Date().timeIntervalSince1970 - lastInputAt < Self.inputRecency
         guard live, !clients.isEmpty else { updateTicking(); return }
         let now = Date().timeIntervalSince1970
@@ -409,8 +410,9 @@ final class StreamServer {
         for (id, client) in clients where client.connection.state == .ready && !client.evicted {
             // A kind 26 just sent keeps its link awake this turn.
             if reported.contains(id) { continue }
-            // A backgrounded viewer's radio may rest; an active Trackpad Only device needs ticks to prevent Wi-Fi doze stutter.
-            if !client.takes.takesPicture && !client.takes.isTrackpadOnly { continue }
+            // A device's radio may rest while its person is in another app; a trackpad in use needs the ticks, or its
+            // movements wait for a radio that dozed.
+            if !client.takes.takesTicks { continue }
             // Over TLS every record costs CPU (the remote plan's H20): skip a tick right after
             // anything else went out. The link is busy anyway, so the device's radio stays awake
             // exactly as before. The plain door keeps every tick.
@@ -1499,7 +1501,7 @@ final class StreamServer {
         // Another device's picture comes before a test.
         if test.owner != nil { endTest(told: .streaming) }
         updatePictureRests()
-        onClientCountChanged?(clients.count)
+        onClientCountChanged?(clients.count, Set(clients.filter { $0.value.takes.isTrackpadOnly }.keys))
         directDevicesChanged()
         updateTicking()
         updateSweep()
@@ -1938,7 +1940,10 @@ final class StreamServer {
     private var inputAt: [ObjectIdentifier: Double] = [:]
     private func inputHeard(_ id: ObjectIdentifier) {
         let now = ProcessInfo.processInfo.systemUptime
-        heardLock.lock(); inputAt[id] = now; heardLock.unlock()
+        heardLock.lock(); let before = inputAt[id]; inputAt[id] = now; heardLock.unlock()
+        // How long the network left the Mac without this device's input, mid-stroke: beside the injector's `in.gap`, taken
+        // on the main actor. A gap in both came over the network; one only there, from the main actor's own wait.
+        if let before, now - before > 0.050, now - before < 1 { Stats.shared.bump(now - before > 0.100 ? "net.inGap>100ms" : "net.inGap>50ms") }
     }
 
     /// When the registered client `id` last sent input (kind 8), by the repeat's clock; nil for none. From any
@@ -1965,7 +1970,7 @@ final class StreamServer {
         let now = Date().timeIntervalSince1970
         onClientDisconnected?(client.connection, DarkenPolicy.Departure(byMac: client.endedByMac, heardAgo: now - client.lastHeardAt,
                                                                        stuckFor: client.pendingBytes > 0 || client.sendFailed ? now - client.lastProgressAt : 0))
-        onClientCountChanged?(clients.count)
+        onClientCountChanged?(clients.count, Set(clients.filter { $0.value.takes.isTrackpadOnly }.keys))
         directDevicesChanged()
         updateTicking()
         updateSweep()
@@ -2535,9 +2540,9 @@ final class StreamServer {
     private func takesChanged(_ client: Client, from before: DeviceTakes) {
         if client.takes.isTrackpadOnly != before.isTrackpadOnly {
             client.lastPointer = nil
-            updateTicking()
             onTrackpadOnlyChanged?(client.connection, client.takes.isTrackpadOnly)
         }
+        if client.takes.ticksAsTrackpad != before.ticksAsTrackpad { updateTicking() }
         if client.takes.takesPicture != before.takesPicture {
             saysTakes(client, client.takes.takesPicture ? "takes the picture again" : "takes no picture for now")
             pictureTaken(by: client)

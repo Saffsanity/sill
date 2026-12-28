@@ -46,6 +46,9 @@ extension StreamClient {
         macTrustSaid = now
         if let c = connection { sessionLink.prove(c, now != nil) }
         guard connection != nil else { return }
+        // A Mac paired during its session keeps how that session is used, as one saved before it does. Not at a new
+        // connection (`always`) to a saved Mac: that one has its own choice.
+        if !always, let now, was == nil { TrackpadOnlyMode.set(TrackpadOnlyMode.stored, mac: now) }
         #if DEBUG
         if now != was || always { print("trust: this session's Mac is \(now.map { "\($0), by its key" } ?? "not one this device paired with")") }
         #endif

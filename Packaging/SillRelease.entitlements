@@ -10,5 +10,7 @@
 	<array>
 		<string>9B2KKVM937.me.saffer.sill.mac</string>
 	</array>
+	<key>com.apple.security.automation.apple-events</key>
+	<true/>
 </dict>
 </plist>

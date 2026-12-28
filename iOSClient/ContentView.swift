@@ -1920,17 +1920,18 @@ struct ConnectScreen: View {
         .accessibilityHint("Pairs this \(device) with a Mac so you can reach it away from home.")
     }
 
-    /// A saved Mac's row or tile: Connect (a Remote row) or Connect Remotely (its network row, to
-    /// try the VPN path at home), Group, Show as Tiles/List, Remove Preview Picture, and Forget.
-    /// Other Macs' rows have no menu.
+    /// Any Mac's row or tile: Connect, with its picture, and Use as Trackpad, without (a plain tap does what that Mac
+    /// was last used as, TrackpadOnlyMode.choice). A saved Mac's also: Connect Remotely (its network row, to try the VPN
+    /// path at home), Add an Address, Group, Show as Tiles/List, Remove Preview Picture, and Forget.
     @ViewBuilder private func menu(for mac: FoundMac) -> some View {
+        Button { client.connect(to: mac, trackpadOnly: false) } label: {
+            Label("Connect", systemImage: mac.route == .remote ? "globe" : "display")
+        }
         Button { client.connect(to: mac, trackpadOnly: true) } label: {
             Label(TrackpadOnlyMode.connectAction, systemImage: "rectangle.and.hand.point.up.left")
         }
         if let id = mac.macID {
-            if mac.route == .remote {
-                Button { client.connect(to: mac) } label: { Label("Connect", systemImage: "globe") }
-            } else if mac.route == .network {
+            if mac.route == .network {
                 Button { client.connectRemotely(id) } label: { Label("Connect Remotely", systemImage: "globe") }
             }
             // Only a saved Mac's record can take one, and the card needs the record to name it.

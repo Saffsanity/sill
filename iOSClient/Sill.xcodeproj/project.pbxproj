@@ -156,6 +156,13 @@
 		A1000001000000000000A9E4 /* TrackpadOnlyLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9E4 /* TrackpadOnlyLayout.swift */; };
 		A1000001000000000000A9E5 /* TrackpadPalmGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9E5 /* TrackpadPalmGuard.swift */; };
 		A1000001000000000000A9E6 /* TrackpadBluetoothClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9E6 /* TrackpadBluetoothClient.swift */; };
+		A1000001000000000000A9E7 /* TrackpadOnlyMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9E7 /* TrackpadOnlyMode.swift */; };
+		A1000001000000000000A9E8 /* LaptopWidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9E8 /* LaptopWidgetViews.swift */; };
+		A1000001000000000000A9E9 /* LaptopWidgetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9E9 /* LaptopWidgetEditor.swift */; };
+		A1000001000000000000A9EA /* LaptopWidgetLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9EA /* LaptopWidgetLayout.swift */; };
+		A1000001000000000000A9EB /* SwitcherHold.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9EB /* SwitcherHold.swift */; };
+		A1000001000000000000A9EC /* TrackpadMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9EC /* TrackpadMotion.swift */; };
+		A1000001000000000000A9ED /* TrackpadStroke.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F9ED /* TrackpadStroke.swift */; };
 		A1000001000000000000A943 /* MicrophoneLevel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F943 /* MicrophoneLevel.swift */; };
 		A1000001000000000000A944 /* MicrophoneMeter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F944 /* MicrophoneMeter.swift */; };
 		A1000001000000000000A945 /* MicrophoneMeterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F945 /* MicrophoneMeterView.swift */; };
@@ -344,6 +351,13 @@
 		A1000001000000000000F9E4 /* TrackpadOnlyLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadOnlyLayout.swift; sourceTree = "<group>"; };
 		A1000001000000000000F9E5 /* TrackpadPalmGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadPalmGuard.swift; sourceTree = "<group>"; };
 		A1000001000000000000F9E6 /* TrackpadBluetoothClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadBluetoothClient.swift; sourceTree = "<group>"; };
+		A1000001000000000000F9E7 /* TrackpadOnlyMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadOnlyMode.swift; sourceTree = "<group>"; };
+		A1000001000000000000F9E8 /* LaptopWidgetViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaptopWidgetViews.swift; sourceTree = "<group>"; };
+		A1000001000000000000F9E9 /* LaptopWidgetEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaptopWidgetEditor.swift; sourceTree = "<group>"; };
+		A1000001000000000000F9EA /* LaptopWidgetLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaptopWidgetLayout.swift; sourceTree = "<group>"; };
+		A1000001000000000000F9EB /* SwitcherHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitcherHold.swift; sourceTree = "<group>"; };
+		A1000001000000000000F9EC /* TrackpadMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadMotion.swift; sourceTree = "<group>"; };
+		A1000001000000000000F9ED /* TrackpadStroke.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackpadStroke.swift; sourceTree = "<group>"; };
 		A1000001000000000000F943 /* MicrophoneLevel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneLevel.swift; sourceTree = "<group>"; };
 		A1000001000000000000F944 /* MicrophoneMeter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneMeter.swift; sourceTree = "<group>"; };
 		A1000001000000000000F945 /* MicrophoneMeterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicrophoneMeterView.swift; sourceTree = "<group>"; };
@@ -527,6 +541,13 @@
 				A1000001000000000000F9E4 /* TrackpadOnlyLayout.swift */,
 				A1000001000000000000F9E5 /* TrackpadPalmGuard.swift */,
 				A1000001000000000000F9E6 /* TrackpadBluetoothClient.swift */,
+				A1000001000000000000F9E7 /* TrackpadOnlyMode.swift */,
+				A1000001000000000000F9E8 /* LaptopWidgetViews.swift */,
+				A1000001000000000000F9E9 /* LaptopWidgetEditor.swift */,
+				A1000001000000000000F9EA /* LaptopWidgetLayout.swift */,
+				A1000001000000000000F9EB /* SwitcherHold.swift */,
+				A1000001000000000000F9EC /* TrackpadMotion.swift */,
+				A1000001000000000000F9ED /* TrackpadStroke.swift */,
 				A1000001000000000000F943 /* MicrophoneLevel.swift */,
 				A1000001000000000000F944 /* MicrophoneMeter.swift */,
 				A1000001000000000000F945 /* MicrophoneMeterView.swift */,
@@ -819,6 +840,13 @@
 				A1000001000000000000A9E4 /* TrackpadOnlyLayout.swift in Sources */,
 				A1000001000000000000A9E5 /* TrackpadPalmGuard.swift in Sources */,
 				A1000001000000000000A9E6 /* TrackpadBluetoothClient.swift in Sources */,
+				A1000001000000000000A9E7 /* TrackpadOnlyMode.swift in Sources */,
+				A1000001000000000000A9E8 /* LaptopWidgetViews.swift in Sources */,
+				A1000001000000000000A9E9 /* LaptopWidgetEditor.swift in Sources */,
+				A1000001000000000000A9EA /* LaptopWidgetLayout.swift in Sources */,
+				A1000001000000000000A9EB /* SwitcherHold.swift in Sources */,
+				A1000001000000000000A9EC /* TrackpadMotion.swift in Sources */,
+				A1000001000000000000A9ED /* TrackpadStroke.swift in Sources */,
 				A1000001000000000000A943 /* MicrophoneLevel.swift in Sources */,
 				A1000001000000000000A944 /* MicrophoneMeter.swift in Sources */,
 				A1000001000000000000A945 /* MicrophoneMeterView.swift in Sources */,

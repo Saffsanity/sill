@@ -8,7 +8,10 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
     enum State: Equatable {
         case off, connecting, active, failed(String)
 
-        var ownsPointer: Bool { self == .connecting || self == .active }
+        /// Bluetooth carries the input. While it connects the normal connection still does.
+        var ownsPointer: Bool { self == .active }
+        /// A trial goes on: connecting, or carrying the input.
+        var underWay: Bool { self == .connecting || self == .active }
     }
 
     private let sendControl: (TrackpadBluetooth.Control) -> Void
@@ -63,7 +66,8 @@ final class TrackpadBluetoothClient: NSObject, CBCentralManagerDelegate, CBPerip
         }
     }
 
-    /// Until the first authenticated write comes back, the surface stays quiet instead of racing that write over TCP.
+    /// Only while active: until the first authenticated write comes back, the input goes over the normal connection, and
+    /// the Mac lets go of whatever that left held as it takes the first write.
     func send(_ event: InputEvent) {
         guard state == .active else { return }
         guard frames.push(event) else { fail("Bluetooth input backed up. Using the normal connection."); return }

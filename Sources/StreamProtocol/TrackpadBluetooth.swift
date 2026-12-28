@@ -134,6 +134,50 @@ public enum TrackpadBluetooth {
         }
     }
 
+    /// What the Mac takes of one trial's writes, before anything is posted: one phone's, from its first frame on, until the
+    /// writes stop coming. Pure, so a refusal's effect on what comes next is checked (Tests/checks/trackpad-bluetooth).
+    public struct Gate {
+        /// How long after a write that brought something new the trial lasts without another; the phone's heartbeat
+        /// comes four times a second.
+        public static let quiet: TimeInterval = 1.5
+
+        /// The phone whose first frame was taken: from then on only it writes.
+        public private(set) var central: UUID?
+        public private(set) var deadline: TimeInterval
+        private var receiver = Receiver()
+
+        /// `deadline`: until when the first frame may come.
+        public init(deadline: TimeInterval) { self.deadline = deadline }
+
+        public func expired(at now: TimeInterval) -> Bool { now >= deadline }
+
+        /// One batch of writes `from` a phone, nil for one that is no write of this trial. False refuses all of them and
+        /// leaves the trial as it was: a refused request must not leave the writes before it in that batch applied. The
+        /// first frame is the first number, moves nothing and does nothing: it only proves the key. `accept` posts the
+        /// events, told whether they are the trial's first, and may refuse them.
+        public mutating func take(_ writes: [Data?], from sender: UUID, key: Data, at now: TimeInterval,
+                                  accept: ([InputEvent], Bool) -> Bool) -> Bool {
+            guard !expired(at: now), central == nil || central == sender else { return false }
+            let first = central == nil
+            var next = receiver, advanced = false, events: [InputEvent] = []
+            for data in writes {
+                guard let data, let frame = TrackpadBluetooth.open(data, key: key) else { return false }
+                if first, !advanced, frame.sequence != 1 || frame.x != 0 || frame.y != 0 || frame.event != nil { return false }
+                // A best-effort move may arrive after an edge has already caught up to its cumulative position.
+                if let received = next.take(frame) {
+                    advanced = true
+                    events.append(contentsOf: received)
+                }
+            }
+            guard advanced else { return true }
+            guard accept(events, first) else { return false }
+            receiver = next
+            central = sender
+            deadline = now + Self.quiet
+            return true
+        }
+    }
+
     public struct Queue {
         private var pending: [InputEvent] = []
         private var sequence: UInt64 = 0

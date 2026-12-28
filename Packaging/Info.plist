@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Sill asks Spotify what is playing, and plays, pauses or skips it, for the Spotify widget on your iPhone or iPad.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Sill uses Bluetooth to receive trackpad input from a paired iPhone during a Bluetooth trial.</string>
 	<key>CFBundleDevelopmentRegion</key>

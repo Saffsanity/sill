@@ -247,7 +247,8 @@ if [ "$release" = 1 ]; then
     # SillRelease.entitlements holds exactly three profile-restricted entitlements —
     # com.apple.application-identifier 9B2KKVM937.me.saffer.sill.mac,
     # com.apple.developer.team-identifier 9B2KKVM937 and keychain-access-groups
-    # [9B2KKVM937.me.saffer.sill.mac] — and NO XML comments: codesign feeds it to AMFI's entitlement
+    # [9B2KKVM937.me.saffer.sill.mac] — with one no profile grants or needs to,
+    # com.apple.security.automation.apple-events (the Spotify widget's scripts), and NO XML comments: codesign feeds it to AMFI's entitlement
     # parser (AMFIUnserializeXML), which rejects a comment with "syntax error", so a commented file
     # fails the sign. The application identifier goes under the macOS key: a Mac profile grants
     # com.apple.application-identifier, never iOS's application-identifier, and an app signed with
@@ -327,7 +328,7 @@ if [ "$release" = 1 ]; then
             # The hardened runtime's resource entitlements, which no profile grants and taskgated asks no profile for:
             # passed by name, only those, and only true.
             case "$key" in
-                com.apple.security.device.camera)
+                com.apple.security.device.camera|com.apple.security.automation.apple-events)
                     if [ "$(/usr/libexec/PlistBuddy -c "Print :$key" "$ents" 2>/dev/null)" = true ]; then continue; fi ;;
             esac
             if /usr/libexec/PlistBuddy -c "Print :$key:0" "$ents" >/dev/null 2>&1; then
@@ -411,7 +412,8 @@ if [ "$release" = 1 ]; then
     else
         codesign --force --options runtime --timestamp --sign "$identity" "$driver"
         sign_camera --options runtime --timestamp
-        codesign --force --options runtime --timestamp --sign "$identity" "$stage"
+        # The one entitlement that needs no profile: without it macOS refuses the Spotify widget's scripts unasked.
+        codesign --force --options runtime --timestamp --entitlements Packaging/SillAutomation.entitlements --sign "$identity" "$stage"
         keychain_note="login keychain (no provisioning profile at '$profile'; to harden the identity keychain, mint one — docs/release-checklist.md)"
     fi
 else
