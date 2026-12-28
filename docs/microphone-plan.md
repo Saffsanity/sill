@@ -138,7 +138,8 @@ microphone is in use.
   `me.saffer.sill.mac` (`AddDeviceClient`); any other client's writes are dropped and the microphone
   stays silent. A bundle ID can be imitated by a local process; the residual risk is named in §9.
 - **Nothing else.** No Mach services, no network (`AudioServerPlugIn_Network` absent), no files, no
-  custom properties but its version (`CFBundleVersion`, Sill's build). It knows nothing of devices,
+  custom properties but its version (`CFBundleVersion`, its own since 2026-12-25, raised only when it changes; it was
+  Sill's build, so every new Sill offered an update of it). It knows nothing of devices,
   pairing or the network; Sill.app does all of that.
 - **From Apple's sample**, standard C, its license file kept beside it (Apple's sample code licence,
   compatible with Apache-2.0). Never from a GPL-licensed driver. The real-time path is C, as Apple's is;
@@ -787,6 +788,22 @@ start, 3 recordings in 26 s, with rests of 5, 15 and 60 s that the log names.
 **Not tried here** (no audio device is opened, no driver loaded): AVAudioEngine itself started again in place on the feed. Noah's
 try, two minutes: QuickTime Player, New Audio Recording, Sill Microphone, Share Microphone on: the level moves as you speak, and
 the log has one "is Sill Microphone’s input now" and one "sound goes into Sill Microphone" line.
+
+## 17. An output that did not start is tried again (2026-12-25)
+
+The review of 2026-12-21 (host finding 9): the receiver started Sill Microphone's output once for each recording. When that
+one start failed (the feed refused, the engine did not start) the device went on recording and said so, and the app heard
+silence until the microphone was turned off and on. Now it is tried again after 1, 2, 5 and 15 s, then once a minute, for
+as long as a device records (`MicrophoneFeedPolicy.StartAgain`); each failure is its line in the log. What is said on the
+way is lost, as before; from the start on the playout begins on the new timeline.
+
+## 18. An iPad that said it had no microphone (2026-12-25)
+
+An iPad mini's voice engine started, stopped itself as the sound's configuration changed, and the one made in its place in that
+moment did not start; the first failure was the last, so each start ended within a second as "This iPad has no microphone to use right
+now." The engine is now started again where it is, then as a new one, with waits of 0.1 to 1.6 s (`DeviceMicrophone.Restarts`), a start
+without sound counts as failed, and the Mac's log has the device's line of each start (`DeviceMicrophone.Report`). Evidence, reasons and
+what is not known yet: docs/steps/2026-12-25-ipad-microphone.md.
 
 ## Progress
 
