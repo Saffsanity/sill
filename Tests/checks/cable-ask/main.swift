@@ -81,7 +81,7 @@ for _ in 0..<5000 { _ = q.look { _ in true } }
 check("no answer for hours: still a question, nothing else", q.waiting.count == 1 && q.first?.id == phone.id)
 check("unplugged: gone at the second look that misses it, not at the first", q.look { _ in false }.isEmpty && q.look { _ in false }.map(\.id) == [phone.id] && q.waiting.isEmpty)
 let again = q.ask(device: "phone", session: 9, key: k3)!
-check("a look that misses it once, then finds it: it stays", again.new && again.id != phone.id && q.look { _ in false }.isEmpty && q.look { _ in true }.isEmpty
+check("a look that misses it once, then finds it: it stays", again.new && again.id != phone.id && again.id != first.id && q.look { _ in false }.isEmpty && q.look { _ in true }.isEmpty
       && q.look { _ in false }.isEmpty && q.waiting.count == 1)
 check("unplugging refuses nothing", q.refusal(device: "phone", session: 9, now: 0) == nil)
 check("its device needs it no longer: gone, by its key alone", q.withdraw(key: k1) == nil && q.withdraw(key: k3)?.id == again.id && q.waiting.isEmpty
