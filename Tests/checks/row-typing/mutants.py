@@ -19,7 +19,7 @@ MUTANTS = [
     ("before: ⌘+ typed as text", R, "            guard let key = shifted[character], let usage = HIDKey.usage(for: key) else { return nil }\n            return (usage, row.union(.shift))",
      "            return nil"),
     ("⌘+ sent as ⌘=", R, "return (usage, row.union(.shift))", "return (usage, row)"),
-    ("a mark on the wrong key", R, '"+": "="', '"+": "-"'),
+    ("a mark on the wrong key", "Sources/StreamProtocol/Input.swift", '"+": "="', '"+": "-"'),
     ("words read by their first character", R, "        guard text.count == 1, let character = text.first else { return nil }\n        if", "        guard let character = text.first else { return nil }\n        if"),
     ("a capital of two characters", R, "return capital.count == 1 ? Character(capital) : character", "return capital.first ?? character"),
     ("Turkish i is I", R, 'language.map { $0.hasPrefix("tr") || $0.hasPrefix("az") } ?? false', "false"),

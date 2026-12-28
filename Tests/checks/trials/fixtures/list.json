@@ -1,0 +1,36 @@
+{
+  "form": 1,
+  "tree": {
+    "commit": "f0924a0d6c",
+    "mac": "0.7.1 (4580)",
+    "made": "December 28, 1:50 AM",
+    "name": "test-all-1227g"
+  },
+  "trials": [
+    {
+      "about": "The laptop layout, open flat",
+      "draft": 770,
+      "id": "770-1",
+      "steps": "Settings › Keyboard and Dictation, Use When Open Flat.\nRight: the picture on the top half.",
+      "time": "One minute",
+      "title": "Turn it on",
+      "wrong": "The window bar, as before."
+    },
+    {
+      "about": "The laptop layout, open flat",
+      "draft": 770,
+      "id": "770-2",
+      "steps": "Half way, then open again.",
+      "title": "Fold it",
+      "wrong": "Anything jumps."
+    },
+    {
+      "about": "The laptop layout, open flat",
+      "draft": 770,
+      "id": "770-3",
+      "steps": "",
+      "title": "Say whether it feels right",
+      "wrong": ""
+    }
+  ]
+}

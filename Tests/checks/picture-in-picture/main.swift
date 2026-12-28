@@ -181,6 +181,7 @@ for pip in states {
         for scene in [false, true] {
             check("heard, the app \(front ? "in front" : "away"), the scene \(scene ? "in front" : "away"), \(pip)",
                   P.soundHeard(appForeground: front, sceneForeground: scene, pip: pip) == ((front && scene) || plays))
+            check("heard in a call whatever shows, \(front), \(scene), \(pip)", P.soundHeard(appForeground: front, sceneForeground: scene, pip: pip, inCall: true))
         }
     }
     check("frozen \(pip): \(P.frozen(pip))", P.frozen(pip) == (pip.active && pip.paused))

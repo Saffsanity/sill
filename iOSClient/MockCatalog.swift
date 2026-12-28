@@ -12,6 +12,19 @@ import StreamProtocol
 ///
 /// None of this exists in a Release build.
 enum MockCatalog {
+    /// The made-up Mac's answer to a key it does itself (kind 67).
+    private static func answer(_ ask: MacKeyAsk, shortcuts: String?) -> MacKeyAnswer {
+        let names = shortcuts == "none" ? [] : ["Add to Reading List", "Clean Up Downloads", "Dim the Lights", "Focus Timer", "Lights Off", "Morning Coffee", "New Meeting Note",
+                                               "Resize Photos", "Start Podcast Setup", "Text Mom I’m on My Way", "Turn Off Everything"]
+        if ask.look == true, ask.key == "shortcut" {
+            return shortcuts == "fail" ? MacKeyAnswer(key: ask.key, n: ask.n, why: .failed, say: "Your Mac couldn’t list your shortcuts.")
+                : MacKeyAnswer(key: ask.key, n: ask.n, items: names.enumerated().map { .init(id: "\($0.offset)", name: $0.element) })
+        }
+        let say = ["soundOutput": "Studio Display", "pickColor": "#3366FF", "ejectDisks": "You can unplug “Photos” now."][ask.key]
+        let toggles = MacKey(rawValue: ask.key)?.isToggle == true
+        return MacKeyAnswer(key: ask.key, n: ask.n, done: ask.look == true ? nil : true, on: toggles ? ask.on ?? true : nil, say: say)
+    }
+
 
     // MARK: - The catalog
 
@@ -99,6 +112,18 @@ enum MockCatalog {
             client.appDates = [AppDates.used: dates(AppDates.used, \.used), AppDates.updated: dates(AppDates.updated, \.updated)]
         }
         client.hostAppDates = UserDefaults.standard.bool(forKey: "SillAppDatesOld") ? nil : AppDates.generation
+        // The keys a Mac does itself (kind 67), all of them; `-SillMacKeysOld 1`: a Mac from before them; `-SillMacShortcuts off`: its
+        // shortcuts' switch off, `none`: a Mac with no shortcut, `fail`: one that could not list them. A made-up Mac answers each.
+        let shortcuts = UserDefaults.standard.string(forKey: "SillMacShortcuts")
+        client.macKeys.listed(UserDefaults.standard.bool(forKey: "SillMacKeysOld") ? nil : MacKey.allCases.map(\.rawValue).filter { shortcuts != "off" || $0 != "shortcut" })
+        client.macKeys.send = { [weak client] ask in
+            DispatchQueue.main.async { client?.macKeys.received(Self.answer(ask, shortcuts: shortcuts)) }
+        }
+        // `-SillKeyNotice <key>|<reason's words>`: what a key the Mac did, or could not, says over the picture, until the app ends.
+        if let words = UserDefaults.standard.string(forKey: "SillKeyNotice") {
+            client.keyNotice = MacKey(rawValue: words).flatMap { KeyRowMac.notice($0, Self.answer(MacKeyAsk(key: $0.rawValue, n: 0), shortcuts: nil)) }
+                ?? KeyRowMac.Notice(symbol: "exclamationmark.circle", text: words, bad: true)
+        }
         client.videoSize = CGSize(width: 2800, height: 1800)
         // `-SillVideoSize 848x844`: the mock's frame at another shape, so the harness draws a phone's
         // Larger Picture pane as a window the Mac fitted to its room would make it (or a taller one).
@@ -163,7 +188,9 @@ enum MockCatalog {
         if let line = UserDefaults.standard.string(forKey: "SillOverlayLine") {
             let device = StreamClient.deviceWord
             switch line {
-            case "asking": client.overlayAskLine = DiscoveryPolicy.HomeCopy.overlayAsking(mac: "Mac mini")
+            case "asking":
+                client.overlayAskLine = DiscoveryPolicy.HomeCopy.overlayAsking(mac: "Mac mini")
+                client.overlayAskIsPending = true
             case "shown": client.overlayAskLine = DiscoveryPolicy.overlayLine(.shown, mac: "Mac mini", device: device)
             case "openonmac": client.overlayAskLine = DiscoveryPolicy.overlayLine(.openOnMac, mac: "Mac mini", device: device)
             case "locked": client.overlayAskLine = DiscoveryPolicy.overlayLine(.locked, mac: "Mac mini", device: device)
@@ -746,6 +773,11 @@ enum MockCatalog {
         client.hostPinch = c == .legacy ? nil : Pinch.generation
         // …and the function row as its icons say (`WindowList.specialKeys` 1, #297); `-SillSpecialKeys 0`: a Mac before it.
         client.hostSpecialKeys = c == .legacy || defaults.string(forKey: "SillSpecialKeys") == "0" ? nil : SpecialKey.generation
+        // `-SillKeyLegends french`: a Mac with a French layout, for the caps of Sill's own keyboard (`WindowList.keyLegends`, #403).
+        if defaults.string(forKey: "SillKeyLegends") == "french" {
+            client.hostKeyLegends = KeyLegends(bare: "qbcdefghijkl,noparstuvzxyw&é\"'(§è!çà)-^$`mù<;:=".map(String.init),
+                                               shifted: "QBCDEFGHIJKL?NOPARSTUVZXYW1234567890°_¨*£M%>./+".map(String.init))
+        }
         // …and has native touch (`WindowList.nativeTouch`) only with `-SillMockNativeTouch N` (0 not now, 1 it can, 2 ready):
         // without it, a Mac before native touch, with an older macOS or with its switch off.
         client.hostNativeTouch = c == .legacy || defaults.object(forKey: "SillMockNativeTouch") == nil ? nil : defaults.integer(forKey: "SillMockNativeTouch")
@@ -757,7 +789,7 @@ enum MockCatalog {
         client.hostDesktopPick = c == .legacy || c == .bringold ? nil : DesktopPick.generation
         // …and says where taps land in text fields (`WindowList.textFocus` 1, kind 64): Keyboard for Text Fields, which
         // `legacy` dims.
-        client.hostTextFocus = c == .legacy ? nil : TextFocus.generation
+        client.hostTextFocus = c == .legacy ? nil : TextFocus.placesGeneration
         // …and starts a device on the Virtual Desktop (`WindowList.desktopStart` 1): Start on the Virtual Desktop, dimmed by
         // `bringold` and while the case's Virtual Desktop is off. `-startOnVirtualDesktop 1` (a launch argument, never saved)
         // shows it on, and the Desktop button counting from the Virtual Desktop.
@@ -779,7 +811,9 @@ enum MockCatalog {
             persistent: true, virtualDisplayAvailable: true, softwareEncoder: false,
             stream: RunningStream(width: 2880, height: 1800, fps: 60, mbps: 15, onVirtualDisplay: false),
             sessionPaired: true)
-        // A Mac from 0.7.1 on takes 30 fps (#489); `nodirect` and `nosound` are older Macs, which say nothing.
+        // `-SillFrameRate <fps>`: the Mac's Frame Rate is that one, for photos of the row.
+        if let fps = UserDefaults.standard.string(forKey: "SillFrameRate").flatMap(Int.init) { state.settings.maxFPS = fps }
+        // A Mac from 0.7.1 on takes 30 fps (#489), and 80 (2026-12-27); `nodirect` and `nosound` are older Macs, which say nothing.
         state.frameRates = c == .nodirect || c == .nosound ? nil : SettingsChoices.maxFPS
         // Fill the Picture (issue #518), on as a Mac has it; none from an older Mac (`nodirect`, `nosound`).
         state.settings.fillPicture = true
@@ -892,11 +926,15 @@ enum MockCatalog {
         case .default, .legacy, .pending, .timeout, .wired, .noroute:
             break
         }
-        // `-SillSound on|muted`: the Mac sends its sound (Send Audio on), and this device plays it or has it
-        // muted (Mute off or on; the mock plays nothing). Never saved.
+        // `-SillSound on|muted|off|failed`: the Mac sends its sound (Send Audio on), and this device plays it or has it
+        // muted (Mute off or on; the mock plays nothing); Send Audio off; on, and macOS never answered. Never saved.
         switch UserDefaults.standard.string(forKey: "SillSound") {
         case "on"?: state.settings.sendAudio = true; client.soundMuted = false
         case "muted"?: state.settings.sendAudio = true; client.soundMuted = true
+        case "off"?: state.settings.sendAudio = false; client.soundMuted = false
+        case "failed"?:
+            state.settings.sendAudio = true; client.soundMuted = false
+            state.audioNote = "Couldn’t get the sound: macOS didn’t answer. It’s off until a device connects again."
         default: break
         }
         // `-SillLinkLine behind`: the Mac reports the link behind on this connection, whatever the
@@ -954,6 +992,11 @@ enum MockCatalog {
         case homeopenonmac   // the Mac showed no code by itself: "…choose Pair iPhone or iPad… in the Sill menu…"
         case homerevoked     // the Mac removed this device: its row reads Not paired
         case homecabledone   // paired over the cable, the session on its way: "Paired with Mac mini over the cable."
+        case cableallow      // plugged into a Mac that asks its person: "Click Allow on Mac mini to pair this iPad.", the row lit
+        case cableunlock     // the same while that Mac is locked: "Unlock Mac mini to pair this iPad."
+        case cabledeclined   // Don't Allow: "Mac mini didn’t allow this iPad. …"
+        case cablepaired     // allowed with no tap here: "…Tap it to connect."
+        case cablecode       // the typed path of a Mac that asks over the cable: its line for a Mac nobody can see
         case homeolder       // a tap on an Update Sill row: "Mac mini runs an older Sill…"
         case pairingrequired // Require pairing turned on while this device was connected without pairing
         case asleep          // the automatic reconnect's dials of a listed row not answered: "Mac mini isn’t answering. It may be asleep…" (issue #69)
@@ -970,7 +1013,7 @@ enum MockCatalog {
         case .addmac, .pairing: return (true, false, .placeholder, nil)
         case .addcode, .addcodeerror: return (true, true, .placeholder, nil)
         case .camera: return (true, false, .denied, nil)
-        case .homecode, .homecodeerror: return (false, true, .placeholder, nil)
+        case .homecode, .homecodeerror, .cablecode: return (false, true, .placeholder, nil)
         case .addaddress: return (false, false, .placeholder, "A3C5HR4RBV67YR21")
         default: return (false, false, .placeholder, nil)
         }
@@ -989,7 +1032,7 @@ enum MockCatalog {
     static func connectClient(_ c: ConnectCase) -> StreamClient {
         let client = StreamClient()
         client.mockDiscovery = true
-        client.status = StreamClient.lookingOnNetwork
+        client.setStatus(StreamClient.lookingOnNetwork, kind: .searchingNetwork)
         /// A row as `recomputeMacs` makes it: Direct only for a Direct row. No wired interface: the
         /// mock never dials.
         func mac(_ name: String, _ method: DiscoveryPolicy.Method?) -> FoundMac {
@@ -1033,7 +1076,7 @@ enum MockCatalog {
             client.showsNearbyHint = true
         case .nearby:
             client.searchingNearby = true
-            client.status = StreamClient.lookingNearby
+            client.setStatus(StreamClient.lookingNearby, kind: .searchingNearby)
             // The long name checks that "Direct" never truncates: the title does.
             client.macs = [mac("Studio", .wifi), mac("Mac mini", .direct),
                            mac("Noah Saffer’s MacBook Pro in the Studio (2)", .direct)]
@@ -1043,13 +1086,13 @@ enum MockCatalog {
             // word). The long names check that the word never truncates or wraps, the title does:
             // "Wi-Fi" is spelled with a non-breaking hyphen.
             client.searchingNearby = true
-            client.status = StreamClient.lookingNearby
+            client.setStatus(StreamClient.lookingNearby, kind: .searchingNearby)
             client.macs = [mac("Mac Studio", .wired), mac("Mac mini", .wifi), mac("Office iMac", nil),
                            mac("Noah Saffer’s MacBook Pro in the Studio (2)", .wired),
                            mac("Noah Saffer’s iMac on the Desk by the Window", .wifi),
                            mac("MacBook Air", .direct)]
         case .denied:
-            client.status = StreamClient.allowLocalNetwork
+            client.setStatus(StreamClient.allowLocalNetwork, kind: .localNetworkPermission)
         case .update, .notice:
             // As a session ends with it (StreamClient.endWithNotice): the words as the status line,
             // the notice beside them. The message is the host's (DeviceGate's), for this device.
@@ -1063,7 +1106,7 @@ enum MockCatalog {
                           reconnect: false)
             let outcome = GoodbyePolicy.outcome(goodbye, mac: "Mac mini", device: StreamClient.deviceWord, saved: false)
             client.status = outcome.text
-            client.notice = StreamClient.Notice(text: outcome.text, storeLink: outcome.storeLink)
+            client.notice = StreamClient.Notice(storeLink: outcome.storeLink)
         case .remote:
             // The long name checks that "Remote" never truncates: the title does.
             client.macs = remoteRows
@@ -1114,12 +1157,12 @@ enum MockCatalog {
             let mini = home("Mac mini", .wifi)
             client.macs = [mini, studio]
             client.homeAsk = ask(mini, shown: false)
-            client.status = Copy.pairing(mac: mini.name, cable: false)
+            client.setStatus(Copy.pairing(mac: mini.name, cable: false), kind: .homeAsk)
         case .homecard, .homecode, .homecodeerror:
             let mini = home("Mac mini", .wifi)
             client.macs = [mini, studio]
             client.homeAsk = ask(mini, shown: true)
-            client.status = Copy.showing(mac: mini.name, device: device)
+            client.setStatus(Copy.showing(mac: mini.name, device: device), kind: .homeAsk)
             if c == .homecodeerror { client.pairing = .failed(.wrongCode(triesLeft: 4)) }
         case .homelocked:
             client.macs = [home("Mac mini", .wired, cable: true), studio]
@@ -1133,6 +1176,25 @@ enum MockCatalog {
         case .homecabledone:
             client.macs = [home("Mac mini", .wired, saved: true, homeTLS: true), studio]
             client.status = Copy.pairedOverCable(mac: "Mac mini")
+        case .cableallow, .cableunlock:
+            let mini = home("Mac mini", .wired, cable: true), locked = c == .cableunlock
+            client.macs = [mini, studio]
+            var a = ask(mini, shown: false)
+            a.phase = .waiting(locked: locked)
+            client.homeAsk = a
+            client.setStatus(CableAskPolicy.Copy.waiting(mac: mini.name, device: device, locked: locked), kind: .homeAsk)
+        case .cabledeclined:
+            client.macs = [home("Mac mini", .wired, cable: true), studio]
+            client.status = CableAskPolicy.Copy.declined(mac: "Mac mini", device: device, later: false)
+        case .cablepaired:
+            client.macs = [home("Mac mini", .wired, saved: true, homeTLS: true), studio]
+            client.status = CableAskPolicy.Copy.paired(mac: "Mac mini")
+        case .cablecode:
+            let mini = home("Mac mini", .wifi)
+            client.macs = [FoundMac(name: mini.name, endpoint: mini.endpoint, route: .network, method: .wifi, door: mini.door,
+                                    homeWord: mini.homeWord, cableAsks: true), studio]
+            client.homeAsk = ask(mini, shown: true)
+            client.setStatus(Copy.showing(mac: mini.name, device: device), kind: .homeAsk)
         case .homeolder:
             client.macs = [home("Mac mini", .wifi, door: .plain, saved: true, homeTLS: true), studio]
             client.status = DiscoveryPolicy.updateSillStatus(mac: "Mac mini")

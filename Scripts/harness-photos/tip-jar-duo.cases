@@ -1,0 +1,37 @@
+# The Tip Jar (docs/tip-jar-plan.md) on the agents' Duo (iOS 27.1), with made-up products (-SillTips): every state on the
+# cover, large type, euros, light, the page without its row, and the inner display.
+#   Scripts/harness-photos.sh Scripts/harness-photos/tip-jar-duo.cases
+cover-row              -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsScroll tips -SillTips row --pose=closed-upright --wait=5
+cover-once             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips once --pose=closed-upright --wait=5
+cover-monthly          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips monthly --pose=closed-upright --wait=5
+cover-exact            -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips exact --pose=closed-upright --wait=5
+cover-between          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips between --pose=closed-upright --wait=5
+cover-above            -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips above --pose=closed-upright --wait=5
+cover-sure-once        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips sureonce --pose=closed-upright --wait=5
+cover-sure-monthly     -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips suremonthly --pose=closed-upright --wait=5
+cover-replace          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips replace --pose=closed-upright --wait=5
+cover-buying           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips buying --pose=closed-upright --wait=5
+cover-thanks           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips thanks --pose=closed-upright --wait=5
+cover-thanks-monthly   -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips thanksmonthly --pose=closed-upright --wait=5
+cover-active           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips active --pose=closed-upright --wait=5
+cover-ending           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips ending --pose=closed-upright --wait=5
+cover-waiting          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips waiting --pose=closed-upright --wait=5
+cover-failed           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips failed --pose=closed-upright --wait=5
+cover-changed          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips changed --pose=closed-upright --wait=5
+cover-cancelled        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips cancelled --pose=closed-upright --wait=5
+cover-test             -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips test --pose=closed-upright --wait=5
+cover-once-ax3         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips once -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright --wait=5
+cover-between-ax3      -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips between -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright --wait=5
+cover-sure-monthly-ax3 -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips suremonthly -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright --wait=5
+cover-failed-ax3       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips failed -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=closed-upright --wait=5
+cover-no-row           -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage about --pose=closed-upright --wait=5
+cover-once-cad         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips once -SillTipsMoney cad --pose=closed-upright --wait=5
+cover-sure-light       -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillTips sureonce --pose=closed-upright --wait=5 --appearance=light
+flat-row               -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll tips -SillTips row --wait=5
+flat-once              -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTips once --wait=5
+flat-sure-monthly      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTips suremonthly --wait=5
+flat-thanks            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTips thanks --wait=5
+flat-active            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTips active --wait=5
+flat-failed            -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTips failed --wait=5
+book-once              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillTips once --pose=book --wait=5
+cover-eu-no-row        -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage about -SillTips row -SillTipsCountry DEU --pose=closed-upright --wait=5

@@ -283,6 +283,18 @@ for (button, thumb) in [(CGFloat(56), CGFloat(80)), (64, 92), (66, 104)] { for b
     if !ok { check(false, "a bar's room: \(at)") }
     checks += 1
 } } }
+// Without Aa (AaButton) and nothing in its place: every other button as it stands beside it, the thumbnails with its room.
+for (button, thumb) in [(CGFloat(56), CGFloat(80)), (64, 92), (66, 104)] { for others in 3...5 { for w in stride(from: CGFloat(292), through: 1_400, by: 0.5) {
+    let with = DuoPosture.barRoom(width: w, buttons: others + 1, buttonWidth: button, gap: 12, thumbWidth: thumb)
+    let r = DuoPosture.barRoom(withoutAa: others, width: w, buttonWidth: button, gap: 12, thumbWidth: thumb), n = CGFloat(others)
+    var ok = abs(n * r.buttonWidth + (r.strip.map { $0 + n * r.gap } ?? (n - 1) * r.gap) - w) < 1e-6    // the row filled, no hole
+    if with.strip != nil { ok = ok && r.strip != nil && r.buttonWidth == with.buttonWidth && r.gap == with.gap }
+    else { ok = ok && r == DuoPosture.barRoom(width: w, buttons: others, buttonWidth: button, gap: 12, thumbWidth: thumb) }
+    if !ok { check(false, "without Aa, \(others) of \(button) in \(w): \(r), beside it \(with)") }
+    checks += 1
+} } }
+check(DuoPosture.barRoom(withoutAa: 5, width: 516, buttonWidth: 66, gap: 12, thumbWidth: 104) == Room(buttonWidth: 58, gap: 8, strip: 186),
+      "a narrow window on an iPad, 560 wide: 58 pt buttons with Aa and without")
 // Only while the Desktop streams, as upright.
 for (w, fold, regular) in [(CGFloat(951), FoldInfo.known(nil), true), (951, .known(bookFold), true), (594, .known(nil), false),
                            (1194, .inferred, true), (400, .inferred, false)] {
@@ -657,6 +669,9 @@ let enKey = DuoPosture.keyboardHintKey(mode: "en-US", width: 669), zhKey = DuoPo
 let wKey = DuoPosture.keyboardWidthKey(669)
 check(enKey == "en-US@669" && zhKey == "zh-Hans@669" && wKey == "@669" && DuoPosture.keyboardHintKey(mode: nil, width: 668.6) == "@669",
       "keys: the mode and the width")
+// With iOS's suggestions over it (Autocorrect and Suggestions) a mode's keyboard is another height, remembered by itself.
+let barKey = DuoPosture.keyboardHintKey(mode: "en-US", width: 669, height: "+bar")
+check(barKey == "en-US@669+bar" && DuoPosture.keyboardHintKey(mode: "en-US", width: 669, height: "") == enKey, "keys: the height asked for; Sill's own as before, so its readings are kept")
 check(DuoPosture.keyboardWidthKey(668.6) == "@669" && DuoPosture.keyboardWidthKey(669.4) == "@669", "the width key rounded")
 check(DuoPosture.sameKeyboard(444, 445) && DuoPosture.sameKeyboard(396, 397.4) && !DuoPosture.sameKeyboard(396, 397.5)
       && !DuoPosture.sameKeyboard(nil, 396) && !DuoPosture.sameKeyboard(396, nil), "one keyboard within 1.5 pt")
@@ -690,6 +705,10 @@ check(assumed(.sameMode, current: 445) == 396 && assumed(.sameMode, current: 435
 check(assumed(.sameMode, current: 396, learnedEnglish) == nil && assumed(.sameMode, current: 445, none) == nil, "no hint: nothing assumed")
 check(assumed(.sameMode, current: 445, Hints(other: [wKey: 445])) == nil, "a switch with no letters keyboard known: nothing assumed, whatever else is")
 check(assumed(.other, current: 396) == nil, "a fold or coming back: nothing assumed")
+let withBar = taught(learnedBoth, 440, .modeChange, key: barKey)
+check(withBar == Hints(letters: [enKey: 396, barKey: 440], other: [wKey: 445]), "the suggestions come: the keyboard with them learned, the one without kept")
+check(assumed(.modeChange, current: 396, withBar, key: barKey) == 440 && assumed(.modeChange, current: 440, withBar) == 396 && assumed(.show, current: nil, withBar, key: barKey) == 440
+      && assumed(.modeChange, current: 396, learnedBoth, key: barKey) == nil, "they come and go: each height at once, none guessed before it was read")
 
 func standIn(_ g: Glass?, controls: CGFloat = 496, fold: FoldInfo = .known(laptopFold), size s: CGSize = upright,
              standard: CGFloat = 148, settling: Bool = false) -> DuoPosture.KeyboardStandIn? {

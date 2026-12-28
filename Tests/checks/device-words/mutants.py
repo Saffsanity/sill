@@ -9,7 +9,7 @@ import tempfile
 root = os.path.abspath(sys.argv[1])
 here = os.path.dirname(os.path.abspath(__file__))
 PIP, PANEL, CATALOG = "iOSClient/PictureInPicturePolicy.swift", "iOSClient/HostSettingsPanel.swift", "iOSClient/Localizable.xcstrings"
-SYSTEM = '\\(device == "iPad" ? "iPadOS" : "iOS") starts'
+SYSTEM, CHOSEN = "\\(system) starts", 'let system = device == "iPad" ? "iPadOS" : "iOS"'
 
 
 def text(path, old, new):
@@ -35,14 +35,14 @@ def catalog(english, language, translated):
 
 
 # A sentence for an iPad alone, and its choice written over three lines.
-PAD = '" A trackpad or mouse connected to the iPad follows its own Natural Scrolling setting."'
+PAD = 'sentenceGap + String(localized: "A trackpad or mouse connected to the iPad follows its own Natural Scrolling setting.")'
 CHOICE, LINES = f'(device == "iPad" ? {PAD} : "")', '(device == "%s"\n                ? ' + PAD + '\n                : "")'
 SENTENCE, LISTED, TRANSLATED = "names one kind of device", "no longer says", "no translation names"
 # (name, change, words of the rule that must fail; None: every rule must still pass)
 MUTANTS = [
     ("before 2026-12-26: iOS in Picture in Picture's footnote", text(PIP, SYSTEM, "iOS starts"), SENTENCE),
     ("iPadOS for both", text(PIP, SYSTEM, "iPadOS starts"), SENTENCE),
-    ("the two systems the wrong way round", text(PIP, SYSTEM, '\\(device == "iPad" ? "iOS" : "iPadOS") starts'), SENTENCE),
+    ("the two systems the wrong way round", text(PIP, CHOSEN, 'let system = device == "iPad" ? "iOS" : "iPadOS"'), SENTENCE),
     ("before: iOS in Stats for Nerds on an iPad", text("iOSClient/StatsForNerds.swift", '(f.deviceKind == "iPad" ? "iPadOS" : "iOS") + " \\(s)"', '"iOS \\(s)"'), SENTENCE),
     ("a sentence for an iPad said on both", text(PANEL, CHOICE, PAD), SENTENCE),
     ("one chosen for the iPhone, over three lines", text(PANEL, CHOICE, LINES % "iPhone"), SENTENCE),
@@ -56,8 +56,8 @@ MUTANTS = [
     ("fine: a translation that keeps its English's words", catalog("Pair iPhone or iPad…", "ja", "iPhoneまたはiPadをペアリング…"), None),
     ("fine: the choice written over three lines", text(PANEL, CHOICE, LINES % "iPad"), None),
     ("fine: a new sentence for either", text(PIP, "tap it to come back to Sill. ", "tap it on your iPhone or iPad to come back to Sill. "), None),
-    ("fine: a note for translators", text(PIP, 'static let title = "Picture in Picture"',
-                                          'static let title = String(localized: "Picture in Picture", comment: "On an iPad and an iPhone")'), None),
+    ("fine: a note for translators", text(PIP, 'static var title: String { String(localized: "Picture in Picture") }',
+                                          'static var title: String { String(localized: "Picture in Picture", comment: "On an iPad and an iPhone") }'), None),
     ("fine: a new line of the console", text("iOSClient/StreamClient+Gamepad.swift", 'PadLog.say("iOS lists', 'PadLog.say("iPad: iOS lists'), None),
 ]
 

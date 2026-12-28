@@ -49,7 +49,7 @@ struct ConnectionTestSection: View {
         } header: {
             Text("Connection Test")
         } footer: {
-            Footnote("To test a device with this Mac, start on the device: Settings › Connection and Security › Connection Test.")
+            Footnote(String(localized: "To test a device with this Mac, start on the device: Settings › Connection and Security › Connection Test."))
         }
         .sheet(item: $shown) { s in ConnectionTestResult(note: s.note, now: now) { shown = nil } }
     }
@@ -65,10 +65,12 @@ struct ConnectionTestSection: View {
 /// A verdict's sign and word, in colours that read on a window in both appearances.
 struct TestVerdictLabel: View {
     let verdict: ConnectionTest.Verdict?
+    /// The part it stands beside; nil: the whole connection.
+    var of: ConnectionTest.Part?
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: Self.symbol(verdict)).accessibilityHidden(true)
-            Text(ConnectionTest.Words.word(verdict))
+            Text(ConnectionTest.Words.word(verdict, of: of))
         }
         .foregroundStyle(Self.colour(verdict))
         .fixedSize()
@@ -102,13 +104,15 @@ struct ConnectionTestResult: View {
 
     private typealias Words = ConnectionTest.Words
     private var report: ConnectionTest.Report { note.report }
-    private var viewer: ConnectionTest.Viewer { .mac(device: note.device, kind: ConnectionTest.Viewer.kind(ofModel: report.device.model)) }
+    private var viewer: ConnectionTest.Viewer { .mac(device: note.device, kind: ConnectionTest.Viewer.kind(ofModel: report.device.model), frameRates: rates) }
+    /// What the tested device's own Frame Rate row has.
+    private var rates: [Int] { SettingsChoices.even(SettingsChoices.maxFPS, screen: nil, phone: ConnectionTest.Viewer.kind(ofModel: report.device.model) == "iPhone") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Words.title).font(.title3.weight(.semibold))
-                Text([report.macAlone == true ? "This Mac alone" : "With \(note.device)", ConnectionTestSection.when(report, now: now ?? Date())].joined(separator: ", "))
+                Text([report.macAlone == true ? String(localized: "This Mac alone") : String(localized: "With \(note.device)"), ConnectionTestSection.when(report, now: now ?? Date())].joined(separator: ", "))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             ScrollView {
@@ -118,11 +122,11 @@ struct ConnectionTestResult: View {
             HStack {
                 Button(copied ? Words.copied : Words.copy) {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(Words.copyText(report, when: Self.stamp(report)), forType: .string)
+                    NSPasteboard.general.setString(Words.copyText(report, when: Self.stamp(report), frameRates: rates), forType: .string)
                     copied = true
                 }
                 .help(Words.copyNote)
-                Button(figures ? "Back to the Result" : "\(Words.allFigures)…") { figures.toggle() }
+                Button(figures ? String(localized: "Back to the Result") : "\(Words.allFigures)…") { figures.toggle() }
                 Spacer()
                 Button("Done", action: done).keyboardShortcut(.defaultAction)
             }
@@ -166,7 +170,7 @@ struct ConnectionTestResult: View {
                         Text(Words.line(p, report, viewer)).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 12)
-                    TestVerdictLabel(verdict: ConnectionTest.verdict(p, report))
+                    TestVerdictLabel(verdict: ConnectionTest.verdict(p, report), of: p)
                 }
                 .padding(12)
                 .accessibilityElement(children: .combine)
@@ -180,7 +184,7 @@ struct ConnectionTestResult: View {
                 HStack {
                     Text(s.title).font(.headline)
                     Spacer()
-                    TestVerdictLabel(verdict: s.verdict)
+                    TestVerdictLabel(verdict: s.verdict, of: s.part)
                 }
                 card {
                     VStack(spacing: 6) {

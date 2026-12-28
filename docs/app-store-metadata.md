@@ -833,6 +833,34 @@ was found that the system's dot is enough, nor a rejection because it was not. C
 asks, both ends have a switch, and the device's is off at every launch. If App Review objects, the smallest
 answer is a sign of Sill's own while either runs, wherever the row of keys is not on the screen.
 
+### The version that carries the Tip Jar
+
+From the first version with the Tip Jar in it (docs/tip-jar-plan.md), whether or not tips are on sale that day, the notes above
+change in four places (App Review 2.3.1(a): every new feature is named; 2.5.19: nothing hidden). The block has to be made
+shorter elsewhere for it: 4,000 bytes in all.
+
+- ACCOUNTS AND PURCHASES: "No account, no sign-in, no ads, no demo account. The only purchases are optional tips: see TIP JAR."
+- EXTERNAL SERVICES: after "None.", "Tips go through the App Store."
+- REGIONS: "The app works the same in every region, except that tips are not offered in the EU."
+- A paragraph of its own:
+
+<!-- tip-jar note -->
+```text
+TIP JAR
+Settings > About and Help > Tip Jar: optional tips to the developer (3.1.1). They unlock nothing, every feature is free for everyone. One-time tips are consumables. The monthly tip is an auto-renewable subscription that supports the ongoing updates to Sill (3.1.2(a)); Change or Cancel there opens Apple's own page. Every amount is confirmed on its own "Are You Sure?" page before Apple's payment sheet.
+Tips are not offered in the 27 EU countries: please review with an App Store account from another country, such as the US. The products may be removed from sale while you review them; the sandbox returns them all the same. In the App Store the row shows only while they are on sale.
+```
+<!-- tip-jar note -->
+
+If a version goes to review with the Tip Jar in it but **without** its products (the Paid Apps Agreement was not Active in time),
+the paragraph is this instead, because the reviewer sees no row: "TIP JAR (not on sale yet): a page for optional tips to the
+developer, Settings > About and Help > Tip Jar, is in this version. Its in-app purchases come with a later version, and until
+then its row does not show."
+
+The App Store description gets two lines at its end, which Apple wants wherever a subscription is sold (Schedule 2, 3.8(b), and
+https://developer.apple.com/app-store/subscriptions/): "Terms of Use: https://getsill.app/terms" and "Privacy Policy:
+https://getsill.app/privacy". With the products on sale the App Store's page says "In-App Purchases" by itself.
+
 The notes for 0.7.0 are 3,994 bytes with the block's last newline (3,993 without), all ASCII: 0.6.2's with
 NEW IN 0.6.2 replaced by NEW IN 0.7 (with Sill for Mac 0.7.0): Start Recording (no microphone, no capture
 of the device's screen), Send Files and Send Photos with the share sheet's document type (photos through the
