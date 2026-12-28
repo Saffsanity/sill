@@ -34,7 +34,10 @@ whatever the screen needed, and looked at each picture by eye, with nothing to s
   side (known since 2026-11-18). The harness now leaves it out where it turns a screen.
 - A simulator draws the Dynamic Island in one photo and not in the next: it is left out of the comparison.
 - The same commit twice: 0 of 70 changed. A commit with ten points more under "More Settings": the ten Settings photos that show
-  the heading and the two that show it beside a page, and no other of the 70.
+  the heading, the two that show it beside a page, and one more, falsely: iOS had drawn the island in it. That has its rule since,
+  tried on made-up pictures; the photo itself was not taken again (the Mac went on battery).
+- Reading a photo's words failed once, inside macOS (the Neural Engine). It is tried on the processor then, and a photo without its words
+  is compared all the same. That too has not met a real failure since.
 
 **Not a fault of the sweep, found by it** (for whoever works there next): Done and the way back in Settings are 42.3 points high; Stats for
 Nerds' Copy is 27 and the pairing overlay's Cancel and Enter Code Instead are measured at 18 (their touch area may be larger); the key
