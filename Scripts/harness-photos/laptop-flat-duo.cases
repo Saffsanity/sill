@@ -36,11 +36,15 @@ side-on           -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -Sil
 book-on           -SillLayout 951x669 -SillHinge half --pose=flat-landscape -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0
 closed-on         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0
 # The simulator's own hinge, the switch on: open flat (.1), bent (.2), open again; the same with iOS's keyboard up; through Full
-# Screen, bent there; and turned sideways (.2) and back.
+# Screen, bent there; and turned sideways (.2) and back,
+# then the turns without the switch. The consoles' `viewport:` lines say what the Mac is told: 935×567 sideways, 653×439 in the laptop layout.
 bends             -SillLayout device --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 --then=3:photo --then=1:laptop --then=2:photo --then=1:flat-portrait --log
 system-bends      -SillLayout device --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 --then=3:do=keyboard --then=3:photo --then=1:laptop --then=3:photo --then=1:flat-portrait --log
 full-bends        -SillLayout device --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --then=3:do=fullscreen --then=2:photo --then=1:laptop --then=2:photo --then=1:flat-portrait --then=1:do=swipe --log
 turns             -SillLayout device --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --then=3:photo --then=1:flat-landscape --then=2:photo --then=1:flat-portrait --log
+side-start        -SillLayout device --pose=flat-landscape -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --log
+turn-bent         -SillLayout device --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --then=3:book --then=3:laptop --log
+turn-plain        -SillLayout device --pose=flat-portrait -SillHardwareKeyboard 0 -SillPictureFill desktop --then=3:flat-landscape --then=3:flat-portrait --log
 # Its row: on, off, and not there with Laptop Keyboard off; Settings open flat stays one list; the two other switches' lines.
 settings-on       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 --wait=5
 settings-off      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 --wait=5

@@ -150,16 +150,22 @@ do {
     check(p.now == .zero, "nothing reported yet: nothing to tell")
     p.report(half, by: .upright)
     check(p.now == half, "upright: the half")
+    var filled = p
+    filled.report(CGSize(width: 669, height: 951), by: .upright)
+    check(filled.now == CGSize(width: 669, height: 951), "Full Screen and back, or another window's shape: the latest of the one on screen")
     // Turned: the new layout's report, the turn itself and the one on its way out, in every order they can come in.
     for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
         var turned = p
+        var said = false
         for step in order {
+            if step == 1 { said = true }
             switch step {
             case 0: turned.showing = .sideways
             case 1: turned.report(wide, by: .sideways)
             default: turned.report(leaving, by: .upright)
             }
-            check(turned.showing == .sideways || turned.now == half || turned.now == leaving, "\(order): upright until it is turned")
+            check(turned.showing == .sideways ? turned.now == (said ? wide : .zero) : turned.now == half || turned.now == leaving,
+                  "\(order): upright until it is turned, then nothing of the upright one's (\(turned.now))")
         }
         check(turned.now == wide, "\(order): sideways the Mac is told \(turned.now)")
         turned.showing = .upright
