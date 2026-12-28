@@ -203,7 +203,7 @@ device keeps working with Macs from the first public build on, or each says why
   state unchanged or not; a device that does not know it reads the state again. A device brings its keyboard up on `tap`
   alone. Never a field's text, name, place or app. The window list's `textFocus` (1, in a locked Mac's list too): the host
   says taps and reads a device's kind 64; left out by every host before, to which a device sends none. Device → host:
-  `{"stop":true}` (its switch off, and Swipe to Type wanting no word of it) and `{}` (either on again), which a connection
+  `{"stop":true}` (its switch off, and neither Swipe to Type nor Word Suggestions wanting word of it) and `{}` (either on again), which a connection
   starts as; anything else, or past 4 KB, changes nothing. `secure` covers a terminal's text too while the terminal keeps what is
   typed from other apps (since branch swipe-typing; before, false there). A later generation says 2 in both places.
 - Start on the Virtual Desktop (DesktopDisplays.swift; branch start-on-virtual), once a public build carries it: the hello's

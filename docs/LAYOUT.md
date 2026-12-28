@@ -2209,6 +2209,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `SwipeToTypeView` (the glue: `SwipeDesk`, `SwipeWordBook`, which asks iOS's checker once and keeps the list in the caches, the
   line under the finger and the three choices over the picture's foot, `SwipeWordsOver`; A4041/F4041) and `SwipeRecorder` (DEBUG alone: a person's swipes kept on the
   device to be measured; A4042/F4042); the pure ones in `Tests/checks/swipe-typing`,
+  `TapSuggestions` (Word Suggestions on Laptop Keyboard, `Sill.tapSuggestions`, as Swipe to Type until it is touched: the letters of the word being tapped
+  and what forgets them, `TapWord`; the three words as they show, `TapShelf`; both at work, `TapSession`; which words, `SwipeWords.suggestions`; pure,
+  `Tests/checks/tap-suggestions`; its glue is `SwipeToTypeView`'s and `LaptopTyping`'s; A4045/F4045),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon

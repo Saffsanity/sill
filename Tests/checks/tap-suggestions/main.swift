@@ -100,6 +100,7 @@ check(find("dont", few) == ["don't"] && find("friday", few) == ["Friday"] && fin
 check(find("don't", few).isEmpty && find("don'", few) == ["don't"], "an apostrophe typed: \(find("don'", few))")
 check(find("Th", few) == ["The", "There", "Then"] && find("T", few).first == "The" && find("TH", few).first == "THE" && find("t", few, capitals: true).first == "THE", "capitals as they were typed")
 check(find("bold", SwipeWords([("gold", 100), ("bild", 60)])) == ["bild", "gold"], "a slip in the first letter comes last")
+check(find("Ma", SwipeWords([("may", 9), ("May", 8), ("mayor", 1)])) == ["May", "Mayor"], "may and May are one after a capital")
 check(find("te", few).isEmpty && find("xq", few).isEmpty && find("", few).isEmpty && find("'", few).isEmpty, "two letters mend nothing, nor does nothing")
 check(find("fried", few) == [] || !find("fried", few).contains("friend"), "a word that is one was meant: \(find("fried", few))")
 check(find(String(repeating: "a", count: 25), listed).isEmpty, "no word is so long")
@@ -240,6 +241,8 @@ for (keys, want) in [(" ", "the "), ("  ", "the  "), (",", "the,"), (". so", "th
     d = desk { $0.type("teh"); $0.choose("the"); $0.type(keys) }
     check(d.text == want, "then \(keys.debugDescription): \(d.text.debugDescription)")
 }
+d = desk { $0.type("teh"); $0.choose("the"); $0.type("'s") }
+check(d.tap.word.letters == "the's", "the word goes on after its apostrophe: \(d.tap.word)")
 d = desk { $0.type("teh"); $0.choose("the"); $0.press(0x28) }
 check(d.text == "the\n", "a return closes up")
 d = desk { $0.type("teh"); $0.choose("the"); $0.press(0x2B) }
@@ -255,7 +258,7 @@ check(d.shown.first == "the", "a password's field is one")
 d = desk { $0.field = nothing; $0.type("teh") }
 check(!d.tap.shelf.shows && d.text == "teh" && d.tap.word.letters.isEmpty, "in no field: none, and no letter is kept")
 d.field = field; d.type("e")
-check(!d.tap.shelf.shows, "a field that comes in the middle of a word: not for its rest")
+check(!d.tap.shelf.shows && d.tap.word.letters.isEmpty, "a field that comes in the middle of a word: not for its rest")
 d.type(" the")
 check(d.shown.count == 3, "but for the next word")
 d = desk { $0.on = false; $0.type("the") }
@@ -283,7 +286,7 @@ check(d.shown.first == "The", "shift is writing, held too: \(d.shown)")
 d = desk { $0.type("the"); $0.press(code: shift) }
 check(d.shown.count == 3, "and takes nothing away")
 d = desk { $0.switches = true; $0.type("th"); $0.press(code: .capsLock); $0.type("e") }
-check(!d.tap.shelf.shows, "Caps Lock that switches the Mac's keyboard: another one's letters")
+check(!d.tap.shelf.shows && d.tap.word.letters.isEmpty, "Caps Lock that switches the Mac's keyboard: another one's letters")
 
 // The cursor moved: the word so far is forgotten, and never the wrong thing replaced.
 d = desk { $0.type("wer"); $0.click("some hel"); $0.type("th") }
@@ -297,7 +300,7 @@ for (name, usage) in [("left", UInt16(0x50)), ("right", 0x4F), ("up", 0x52), ("d
     check(d.shown.count == 3, "until a new word begins")
 }
 d = desk { $0.type("hel"); $0.tap.settled(); $0.type("p") }
-check(!d.tap.shelf.shows, "the Mac's word that the field changed comes after the first letters: they are not taken for a whole word")
+check(!d.tap.shelf.shows && d.tap.word.letters.isEmpty, "the Mac's word that the field changed comes after the first letters: they are not taken for a whole word")
 d = desk { $0.type("hel"); $0.press(code: .modifier(0xE3)); $0.press(0x19); $0.type("th") }
 check(d.tap.word.letters == "th", "a paste")
 d = desk { $0.type("the"); $0.press(0x2A); $0.press(0x2A) }
@@ -305,7 +308,7 @@ check(d.tap.word.letters == "t" && d.shown.first == "the", "deletes take letters
 d.press(0x2A)
 check(d.tap.word.letters.isEmpty && !d.shown.contains("the") && d.text == "", "the last one too")
 d.press(0x2A); d.type("he")
-check(!d.tap.shelf.shows, "one more, and the cursor is in what stood before")
+check(!d.tap.shelf.shows && d.tap.word.letters.isEmpty, "one more, and the cursor is in what stood before")
 d = desk { $0.type("he"); $0.press(0x0F, held: 0.6); $0.type("p") }
 check(!d.tap.shelf.shows && d.tap.word.state == .unknown, "a key held until the Mac repeats it")
 d = desk { d in d.type("he"); let l = d.down(B.keys.first { $0.code == .key(0x0F) }!); d.time += 0.4; d.choose(0); d.up(l) }
@@ -313,7 +316,7 @@ check(d.text == "hel", "nor is a word put there while one is held")
 d = desk { $0.type("hel"); $0.press(0x2C, held: 0.6); $0.type("th") }
 check(d.shown.first == "the", "a space held is still a space")
 d = desk { $0.type("hel"); $0.time += 40; $0.type("p") }
-check(!d.tap.shelf.shows, "after half a minute somebody may have been at the Mac")
+check(!d.tap.shelf.shows && d.tap.word.letters.isEmpty, "after half a minute somebody may have been at the Mac")
 d = desk { $0.type("hel"); $0.time += 20; $0.type("p") }
 check(d.tap.word.letters == "help", "after a short rest the word goes on")
 for (typed, letters) in [("so. th", "th"), ("(th", "th"), ("well-th", "th"), ("a.th", ""), ("3rd", ""), ("me@th", ""), ("/th", ""), ("\"th", "th"), ("don't", "don't"), ("'th", "th"), ("a_th", "")] {
