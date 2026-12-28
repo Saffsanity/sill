@@ -69,12 +69,16 @@ struct SettingsPager: View {
             }
         }
         .frame(width: width, alignment: .topLeading)
-        // A swipe in from the leading edge goes back a page (SettingsBackSwipe), before anything else a stroke there might do.
+        // A swipe in from the leading edge goes back a page (SettingsBackSwipe, SettingsBackDrag), before anything else a stroke there might do.
         .background(SettingsBackSwipe(active: open && !covered, moved: { pull = CGFloat($0) }, settle: settle, back: back))
         // Gone, by the finger or any other way while it held the page: the next page opens in its place.
         .onChange(of: open) { _, open in if !open { pull = 0 } }
         #if DEBUG
-        .onChange(of: held) { _, held in if let held { pull = held } else { back() } }
+        // The page on top alone, as the swipe itself (`active`).
+        .onChange(of: held) { _, held in
+            guard open, !covered else { return }
+            if let held { pull = held } else { back() }
+        }
         #endif
     }
 
