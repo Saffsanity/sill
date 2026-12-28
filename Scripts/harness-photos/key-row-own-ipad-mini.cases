@@ -1,0 +1,16 @@
+# A key row of one's own (KeyRowLayout; Noah, 2026-12-27) on the agents' iPad mini, iOS 27.3.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-own-ipad-mini.cases --device ipad-mini --sheet
+same-own              -SillLayout device -SillActive desktop -SillSound on
+same-window-all-2     -SillLayout 600x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -SillSound on -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 2
+same-small            -SillLayout 375x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -SillSound on
+row-power             -SillLayout device -SillActive desktop -SillSound on -SillKeyRowPreset power
+row-av-left           -SillLayout device -SillActive desktop -SillSound on -SillKeyRowPreset av,left
+# Two lines, the pinned keys at the end of the second, on either side.
+small-code            -SillLayout 375x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -SillSound on -SillKeyRowPreset code
+small-code-left       -SillLayout 375x744 -SillSafeArea 24,0,20,0 -SillIdiom pad -SillActive desktop -SillSound on -SillKeyRowPreset code,left
+editor                -SillLayout device -SillSettings 1 -SillSettingsScroll keys -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code --wait=5
+# Bar and Keys, the page of its own in Settings, and the menus with it among them.
+page                  -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on --wait=5
+editor-rtl            -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code -AppleLanguages (ar) -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --wait=5
+editor-large          -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code,menu -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL --wait=5
+editor-side           -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor code --wait=5

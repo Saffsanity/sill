@@ -523,6 +523,11 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
 
 ## Part 2: every release
 
+- [ ] Rehearse it first, days before: `Scripts/release-rehearsal.sh --version <version> --ref origin/main` reads
+      everything below that can be read (versions, the permission sentences and their languages, the privacy manifests and
+      page, the App Store texts' lengths, the screenshots' sizes, the certificate's end) and runs the checks a release
+      rests on; `--heavy`, from a checkout of the commit, builds both apps as a release does. It sends nothing anywhere.
+      Its blockers come first, each with where to mend it.
 - [ ] Versions: one number for both apps. From 0.5.1 on, a release's Sill for Mac and Sill for
       iPhone and iPad carry the same version (Noah, 2026-10-09: "I want the release in the
       GitHub to line up with the app version, I want all versions to be 0.5.1"), set together
@@ -1026,7 +1031,7 @@ Scripts/release-ios.sh --privacy-report   # what the archive's privacy manifest 
 ```text
 Sill puts your Mac on your iPhone and iPad. Pick any window, or the whole desktop, and use it with touch, a trackpad, a keyboard or Apple Pencil.
 
-It needs the free Sill for Mac 0.4.0 or later, from https://getsill.app/download, on a Mac with macOS 14 or later (Apple silicon or Intel). Open Sill for Mac and allow Screen Recording and Accessibility, then open Sill on your iPhone or iPad on the same Wi-Fi and tap your Mac. The first time, pair: scan the code your Mac shows, or type it. Over a USB cable, it pairs by itself.
+It needs the free Sill for Mac 0.4.0 or later, from https://getsill.app/download, on a Mac with macOS 14 or later (Apple silicon or Intel). Open Sill for Mac and allow Screen Recording and Accessibility, then open Sill on your iPhone or iPad on the same Wi-Fi and tap your Mac. The first time, pair: scan the code your Mac shows, or type it. Over a USB cable, click Allow on your Mac instead.
 
 To send feedback, take a screenshot while you use Sill, or use Send Beta Feedback in TestFlight. Write to support@getsill.app for anything else.
 ```
@@ -1340,20 +1345,21 @@ The first run, for Noah:
 
 What it costs: nothing, in a public repository. A night is three jobs on `xcode-27`: about 2 minutes
 to decide, for Sill for Mac the pure checks (25 minutes on 2026-12-23, 85 with 0.7.1's tree the day
-after) and 7 minutes more (the build, two notarizations; measured before Sill Camera was inside; the
-job's limit is 180), and 10 for Sill for
+after, 120 with 0.8's fifth wave on 2026-12-28) and 7 minutes more (the build, two notarizations; measured before Sill Camera was
+inside; the job's limit is 330), and 10 for Sill for
 iPhone and iPad plus App Store Connect's processing, which the job waits out (usually 10 to 40
 minutes). Apple charges nothing for notarization or TestFlight.
 
 ## Releasing from GitHub Actions
 
 Two workflows run on GitHub's own Macs. `.github/workflows/ci.yml` checks every pull request and
-every push to `main` (not a change to documents, the site or the design files alone): it builds
+every push to `main` (not a change to documents, the site or the design files alone), on five Macs side by side: it builds
 the Mac side with `swift build -c release`, makes the app bundle with Sill Camera inside for both
 architectures and checks it (`Scripts/camera-check/package.sh --universal`: signed for nobody, nothing
-installed or kept), runs the pure checks (`Tests/checks/run-all.sh`),
+installed or kept), runs the pure checks, a third on each of three (`Tests/checks/run-all.sh --shard`),
 builds the iOS app for the simulator without signing, and runs the CLI where it needs no capture or
-encoder. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions
+encoder. "Build and check", at the end, is green only when all of that passed; it is the one to look at, and
+appears in a run's list once the five have ended. `.github/workflows/release.yml` runs when a tag `v<version>` is pushed, or by hand (Actions
 › Release › Run workflow) with such a tag. Both use no secret until you turn signing on, and then
 only release.yml's publish job, in the environment `release` (Secrets and variables). A third,
 `.github/workflows/testflight.yml`, runs only by hand: TestFlight from GitHub Actions, above. A
@@ -1675,7 +1681,8 @@ GitHub's prices on 2026-09-25 ([runner pricing](https://docs.github.com/en/billi
 - The TestFlight workflow (by hand only) takes about 5 minutes a run, under 10: some 50 included
   minutes, or about $0.30 once they are gone.
 - One CI run takes about 10 minutes (under 15; about an hour since 0.7.1, whose pure checks are
-  136; 107 minutes on 2026-12-26, 83 of them the 197 pure checks, before those compiled in one pass): about $0.60 once the included minutes are gone,
+  136; 107 minutes on 2026-12-26, 83 of them the 197 pure checks, before those compiled in one pass; 95 to 155 for 0.8's waves, and since 2026-12-28 the same
+  work on five Macs at once, 26 to 41 minutes by those waves' times, not yet seen on GitHub): about $0.60 once the included minutes are gone,
   and about 100 included minutes before that, so the month's included minutes cover some 15 to 20
   runs on Free. Each push to a pull request (drafts too) is a run, which cancels the one its older
   commit still has; each push to main is a run nothing cancels. A busy day of pushes can still
@@ -1704,8 +1711,8 @@ software on it can change. `macos-latest` is macOS 26 with Xcode 26.0.1 to 26.6,
 has Xcode 16.0 to 16.4 and 26.0.1 to 26.3; Sill has not been built with those. A step
 (`.github/actions/select-xcode`, asked for version 27) selects the newest Xcode 27 that is not a
 beta and prints `xcodebuild -version`: on today's image that is Xcode 27.0 (27A266a), since the
-image installs 27.1 under a name that says beta. CI's build job takes it for the Mac side (SwiftPM,
-the pure checks, the CLI) and, right before the iOS app, asks again for version 27.1 with
+image installs 27.1 under a name that says beta. CI takes it for the Mac side (SwiftPM, the CLI) and
+the pure checks, and in the iOS app's job asks for version 27.1 with
 `allow-beta`: the newest 27.1 that is not a beta, else its newest release candidate or beta (with
 a notice; today `Xcode_27.1_beta.app`), because the iOS app needs the iOS 27.1 SDK
 (docs/iphone-duo-plan.md). The mutants job asks for 27. On an image without an Xcode 27, CI warns

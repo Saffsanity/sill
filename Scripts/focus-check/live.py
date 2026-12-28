@@ -44,6 +44,7 @@ class Host:
         self.log = os.path.join(out, name + "-host.log")
         path = os.path.join(out, "pointer"); open(path, "w").write("0 756 474\n")
         env = dict(os.environ); env.update(BASE_ENV); env["SILL_TEST_POINTER_PATH"] = path; env["SILL_TEST_TEXT_FOCUS"] = fields
+        env["SILL_TEST_INPUT_LOG"] = "1"
         if lock: env["SILL_TEST_LOCKED_FILE"] = lock
         self.began = time.time()
         self.p = subprocess.Popen(["nice", "-n", "10", HOST, "--synthetic"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
@@ -102,7 +103,7 @@ def session(out):
     finally:
         host.end()
     print("a heard", json.dumps(heardA)); print("b heard", json.dumps(heardB)); print("c heard", json.dumps(heardC))
-    verdict("textFocus=1" in textA, "the window list says textFocus 1")
+    verdict("textFocus=2" in textA, "the window list says textFocus 2")
     verdict(between(heardA, 0, 2) == [NONE], "a device that takes it hears what is so as it joins: no field")
     w = between(heardA, 2, 4)
     verdict(w == [tap(TEXT)], f"its click in a field: a tap, once ({w})")
@@ -156,8 +157,80 @@ def locked(out):
     verdict(w and "tap" not in w[0] and w[-1] == tap(TEXT), f"unlocked: the state afresh, then a tap again ({w})")
 
 
+def corrections(out):
+    """Autocorrect and Suggestions (docs/steps/2026-12-27-ios-suggestions.md): the kind of place, only to the device that asks,
+    and a checked correction, typed only where what stands before the cursor is what the device typed."""
+    fields = "field 0.1,0.1,0.4,0.05;mends 0.1,0.3,0.4,0.05;code 0.1,0.5,0.4,0.05;search 0.1,0.7,0.4,0.05;password 0.6,0.1,0.3,0.05"
+    host = Host(out, "corrections", fields)
+    def typed(text, at): return "--input=" + json.dumps({"text": {"_0": text}}) + f"@{at}"
+    def correct(after, back, text, otherwise, at):
+        return "--correct=" + json.dumps({"after": after, "backspaces": back, "text": text, "otherwise": otherwise}) + f"@{at}"
+    try:
+        other = client(out, "f", host.port, 16, "--text-focus")
+        time.sleep(0.5)
+        e = client(out, "e", host.port, 15, "--text-focus", "--no-select", "--text-places@1", f"--tap={FIELD}@2",
+                   typed("I saw teh", 3), correct(" teh", 2, "he ", " ", 3.01), typed("cat", 3.02),       # straight behind the keys
+                   correct(" dog", 3, "og ", ".", 4.5), typed("!", 4.51),                                 # something else stands there
+                   "--tap=0.2,0.32@6", typed("teh ", 7), correct("teh ", 3, "he ", "", 8),                # the app corrected it first
+                   "--tap=0.2,0.52@9.5", "--tap=0.2,0.72@11", "--tap=0.7,0.12@12.5")
+        (heard, text), (heardOther, _) = e.result(), other.result()
+    finally:
+        host.end()
+    print("e heard", json.dumps(heard)); print("f heard", json.dumps(heardOther))
+    backs = sum("Test input: key 51 down" in l for l in host.lines)
+    verdict("textFocus=2" in text, "the window list says textFocus 2")
+    w = between(heard, 2, 3)
+    verdict(w == [dict(tap(TEXT), place="text", empty=True)], f"its click in an empty field: writing, and empty ({w})")
+    w = between(heard, 3, 6)
+    verdict(w == [dict(TEXT, place="text")], f"once something is written: no longer empty, once ({w})")
+    drops = [float(t) for t in re.findall(r'kind 56 at ([0-9.]+)s: \{"dropped":0\}', text)]
+    verdict(len(drops) == 2 and 4.7 <= drops[0] <= 5 and 8.2 <= drops[1] <= 8.5, f"the first correction is typed, the two whose word is gone are not, said within 0.3 s ({drops})")
+    verdict(backs == 2, f"two backspaces in all: nothing taken back for a correction that was dropped ({backs})")
+    kinds = [next((j.get("place") for _, j in heard if lo <= _ < lo + 1.4 and j.get("tap")), "none said") for lo in (9.5, 11)]
+    verdict(kinds == ["code", "search"], f"in code and in a search box: their kinds ({kinds})")
+    w = between(heard, 12.5, 15)
+    verdict(w and w[0] == tap(SECURE), f"in a password field: that it is one, and no kind ({w})")
+    verdict(all("place" not in j and "empty" not in j for _, j in heardOther) and len(heardOther) > 2, "a device that did not ask hears no kind")
+    states = [j for _, j in heardOther]
+    verdict(all(a != b for a, b in zip(states, states[1:])), f"nor a state again because the kind changed ({states})")
+
+
+def picks(out):
+    """Word Suggestions (docs/steps/2026-12-28-tap-suggestions-mac.md): a word picked on the device, put in by the Mac after a look:
+    the field's own completion goes first, a second edit straight behind waits its turn, a letter typed at the Mac itself (by
+    the host's own clock, at 10 s) stops it, and a field that cannot be read takes it unchecked."""
+    fields = "completes 0.1,0.1,0.4,0.05;field 0.1,0.3,0.4,0.05;silent 0.1,0.7,0.4,0.05;+10 p"
+    host = Host(out, "picks", fields)
+    def typed(text, at): return "--input=" + json.dumps({"text": {"_0": text}}) + f"@{at}"
+    def pick(after, back, text, at, **more):
+        return "--correct=" + json.dumps(dict({"after": after, "backspaces": back, "text": text, "blind": True}, **more)) + f"@{at}"
+    def backs(): return sum("Test input: key 51 down" in l for l in host.lines)
+    counts = {}
+    try:
+        g = client(out, "g", host.port, 20, "--text-focus", f"--tap={FIELD}@2", typed("hel", 3), pick("hel", 2, "at ", 4),
+                   pick("hat ", 1, "", 4.01), typed(",", 4.02),                         # a comma straight behind it closes up
+                   "--tap=0.2,0.32@6", typed("hel", 7), pick("hel", 1, "llo ", 13.5),   # a letter came at the Mac meanwhile
+                   "--tap=0.2,0.72@15", typed("hel", 16), pick("hel", 1, "llo ", 17), pick("hel", 1, "llo ", 18, blind=False))
+        began = time.time()
+        for name, at in (("bar", 5.5), ("note", 14.5)):
+            time.sleep(max(0, began + at - time.time())); counts[name] = backs()
+        heard, text = g.result()
+    finally:
+        host.end()
+    counts["all"] = backs()
+    print("g heard", json.dumps(heard)); print("backspaces", counts)
+    verdict("dictatedBreaks=3" in text, "the window list says dictatedBreaks 3")
+    verdict(counts["bar"] == 4, f"in an address bar: one backspace for its completion, two for the letters, one for the comma behind it ({counts['bar']})")
+    drops = [float(t) for t in re.findall(r'kind 56 at ([0-9.]+)s: \{"dropped":0\}', text)]
+    verdict(counts["note"] == counts["bar"] and any(13.7 <= t <= 14 for t in drops), f"a letter typed at the Mac: nothing taken back, and said so ({counts['note']}, {drops})")
+    verdict(counts["all"] == counts["note"] + 1, f"a field that cannot be read: typed unchecked when picked, not as a correction ({counts['all']})")
+    verdict(len(drops) == 2 and 18 <= drops[-1] <= 18.3, f"two noes in all, the last at once ({drops})")
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
+    corrections(out)
+    picks(out)
     session(out)
     locked(out)
     bad = [w for ok, w in verdicts if not ok]

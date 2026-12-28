@@ -12,7 +12,7 @@ import Foundation
 /// short of memory or power): the connection and its pings. The picture and the sound's data stop `settle` after Sill left
 /// (kind 65, DeviceTakes), and the Mac encodes none while no other device takes them; the picture comes back with a full
 /// frame as Sill does. A Mac from before that sends them all along, over cellular away from Wi-Fi. The sound is silent as
-/// Sill leaves (PictureInPicturePolicy.soundHeard), so no audio session or background mode keeps Sill running. Nothing is
+/// Sill leaves (PictureInPicturePolicy.soundHeard), so no audio session or background mode keeps Sill running (but in a call, LiveActivities.hearsMac). Nothing is
 /// asked for while Picture in Picture keeps Sill running anyway. As the time runs out the session ends from this side, the
 /// Mac stops at once, and Sill connects again on the return.
 ///
@@ -43,11 +43,9 @@ enum BackgroundStay {
 
     // MARK: Words
 
-    static let title = "Stay Connected in the Background"
+    static let title = String(localized: "Stay Connected in the Background")
     /// Under the switch: what it keeps, how long, what happens then, and what it costs.
     static func footnote(mac: String) -> String {
-        "Go to the Home Screen or another app for a moment and you come back to the same window at once. "
-            + "\(mac) keeps your session while you’re away, for about 30 seconds at most. After that the session ends, and Sill connects again when you’re back. "
-            + "This uses some battery, and cellular data when you’re not on Wi‑Fi."
+        String(localized: "Go to the Home Screen or another app for a moment and you come back to the same window at once. \(mac) keeps your session while you’re away, for about 30 seconds at most. After that the session ends, and Sill connects again when you’re back. This uses some battery, and cellular data when you’re not on Wi‑Fi.")
     }
 }

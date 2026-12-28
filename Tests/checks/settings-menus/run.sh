@@ -14,4 +14,4 @@ if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py"; exit
 swiftc -O iOSClient/SettingsMenus.swift iOSClient/SettingsBackDrag.swift iOSClient/FullScreenPolicy.swift iOSClient/DuoPosture.swift \
   iOSClient/PhonePortraitLayout.swift iOSClient/SettingsPane.swift "$here/main.swift" -o "$out/check"
 "$out/check" iOSClient/HostSettingsPanel.swift iOSClient/Sill.xcodeproj/project.pbxproj iOSClient/SettingsPager.swift \
-  iOSClient/RecordingPolicy.swift iOSClient/SettingsBackSwipe.swift
+  iOSClient/RecordingPolicy.swift iOSClient/SettingsBackSwipe.swift iOSClient/StreamScreen.swift

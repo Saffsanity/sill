@@ -14,7 +14,7 @@ enum TestHooks {
         "SILL_TEST_SERVICE_TYPE", "SILL_TEST_SWAP_FAIL", "SILL_TEST_REGISTRATION", "SILL_TEST_PEER_TO_PEER_INTERFACE", "SILL_TEST_ORIGIN",
         "SILL_TEST_REMOTE_ORIGIN", "SILL_TEST_STALLS",
         "SILL_TEST_LOOPBACK", "SILL_TEST_BACKOFF_SECONDS", "SILL_TEST_PAIRING_TTL", "SILL_TEST_NO_ROUTER",
-        "SILL_TEST_CABLE_INTERFACE", "SILL_TEST_LOCKED", "SILL_TEST_ASK_FROM_THIS_MAC", "SILL_TEST_ASK_QUIET",
+        "SILL_TEST_CABLE_INTERFACE", "SILL_TEST_CABLE_ANSWER", "SILL_TEST_LOCKED", "SILL_TEST_ASK_FROM_THIS_MAC", "SILL_TEST_ASK_QUIET",
         // SessionLock's (LockPolicy, docs/locked-mac-plan.md): the file (1 screen locked, 2 off console),
         // the screen's lock state from a notify name of the test's own, notifications delivered on cue,
         // and each look's witnesses printed.

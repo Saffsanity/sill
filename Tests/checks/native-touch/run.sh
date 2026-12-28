@@ -11,4 +11,5 @@ rm -f "$out/check"
 "$here/build.sh" "$root" "$out/check"
 [ -x "$out/check" ] || { echo "$name: did not compile" >&2; exit 1; }
 python3 -I "$root/Scripts/touch-check/macos.py" --selftest || exit 1      # the reader of macOS's own log, on a log it makes
+python3 -I "$root/Scripts/touch-check/why.py" --selftest || exit 1        # and the one that lays Sill's log beside it
 "$out/check"

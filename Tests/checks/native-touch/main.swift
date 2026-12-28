@@ -213,6 +213,16 @@ check(s.asks(false, B).isEmpty && s.isReady, "one leaves it: it stays for the ot
 e = s.asks(false, A)
 check(e == [.remove, .say(1)] && s.screen == .none, "the last leaves it: removed")
 
+// What the log says as the touchscreen goes, and as a device asks (2026-12-28: a tap after 04:39:45 came as a click, and nothing said why).
+check(s.removedLine == "Native Touch: the touchscreen is gone: no device asks for it now.", "the last device left it: \(s.removedLine ?? "nothing")")
+s = ready(); check(s.removedLine == nil, "it is there: nothing")
+_ = s.update(shown: true, target: target(uuidB)); check(s.removedLine == nil && s.screen == .making(target(uuidB).key), "another is being made: its own line follows")
+s = ready(); _ = s.update(shown: false, target: nil)
+check(s.removedLine == "Native Touch: the touchscreen is gone: nothing is shown to a device.", "nothing shown: \(s.removedLine ?? "nothing")")
+do { var dark = good; dark.dark = true; s = ready(); let e = s.update(dark); check(lines(e) == ["Native Touch: " + P.No.darkened.words] && s.removedLine == nil, "why it cannot be has its line already") }
+s = ready(); _ = s.quit(); check(s.removedLine == "Native Touch: the touchscreen is gone: Sill quits.", "quit")
+check(P.asks(true, device: "My iPhone") == "Native Touch: My iPhone asks for it." && P.asks(false, device: "a device").hasPrefix("Native Touch: a device no longer asks for it: another Touch Mode"), "who asks, and who no longer does")
+
 // Refused: Direct Touch, said once, never tried again for that display until the switch is turned off and on.
 s = NativeTouchState(); _ = s.update(good); _ = s.update(shown: true, target: target()); _ = s.asks(true, A)
 e = s.made(target(), taken: false, at: 1)
