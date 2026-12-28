@@ -1,4 +1,4 @@
-**Laptop Keyboard on every iPad held upright: any screen at least the iPhone Duo's inner one (2026-12-28, branch `laptop-ipad` from `laptop-flat`, #770, at 41133400b).**
+**Laptop Keyboard on every iPad held upright: any screen at least the iPhone Duo's inner one (2026-12-28, branch `laptop-ipad` from `laptop-flat`, #770, at 41133400b; draft #780).**
 Noah, 2026-12-28: "I think the laptop keyboard flat should work on any device that's duo-sized or larger. So that would mean the iPad mini, that would mean an
 11 or 13-inch iPad. Yeah."
 
