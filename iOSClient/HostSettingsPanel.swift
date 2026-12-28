@@ -1692,6 +1692,7 @@ struct HostSettingsPanel: View {
         case .laptopFlat: return AnyView(laptopFlatControl)
         case .creaseStrip: return AnyView(creaseStripControl)
         case .swipeToType: return AnyView(SwipeToTypeRow(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac))
+        case .wordSuggestions: return AnyView(TapSuggestionsRow(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac))
         case .soundKey: return AnyView(soundKeyControl)
         case .arrowKeys: return AnyView(arrowKeysControl)
         case .functionKeys: return AnyView(functionKeysControl)
@@ -2712,6 +2713,7 @@ struct HostSettingsPanel: View {
         case .laptopFlat: return LaptopFlat.Copy.title
         case .creaseStrip: return CreaseStrip.Copy.title
         case .swipeToType: return SwipeToType.Copy.title
+        case .wordSuggestions: return TapSuggestions.Copy.title
         case .soundKey: return SoundKey.Copy.title
         case .arrowKeys: return PhoneKeyRow.Copy.title
         case .functionKeys: return FunctionKey.Copy.title
@@ -2828,6 +2830,8 @@ struct HostSettingsPanel: View {
         case .laptopFlat: return on(laptopFlat)
         case .creaseStrip: return on(creaseStrip)
         case .swipeToType: return on(UserDefaults.standard.bool(forKey: SwipeToType.switchKey))
+        case .wordSuggestions:
+            return on(TapSuggestions.on(stored: UserDefaults.standard.object(forKey: TapSuggestions.switchKey), swipe: UserDefaults.standard.bool(forKey: SwipeToType.switchKey)))
         case .soundKey: return on(rowSwitch($soundKey, KeyRowKeys.soundKey).wrappedValue)
         case .arrowKeys: return on(rowSwitch($arrowKeys, KeyRowKeys.arrowKeys, slots: [.phone]).wrappedValue)
         case .functionKeys: return on(rowSwitch($functionKeys, KeyRowKeys.functionKeys).wrappedValue)
@@ -2917,6 +2921,7 @@ struct HostSettingsPanel: View {
         case .laptopFlat: return [LaptopFlat.Copy.footnote]
         case .creaseStrip: return [CreaseStrip.Copy.footnote]
         case .swipeToType: return [SwipeToType.Copy.footnote]
+        case .wordSuggestions: return [TapSuggestions.Copy.footnote]
         case .soundKey: return [SoundKey.Copy.footnote(device: device)]
         case .arrowKeys: return [PhoneKeyRow.Copy.footnote]
         case .functionKeys: return [functionKeysNote]
@@ -3866,7 +3871,7 @@ struct HostSettingsPanel: View {
     }
 
     /// Laptop Keyboard's own section on Keyboard and Dictation: it is the keyboard's, not the bar's (the brief of 2026-12-27), and
-    /// Controls in the Crease and Swipe to Type hang on it.
+    /// Controls in the Crease, Swipe to Type and Word Suggestions hang on it.
     @ViewBuilder private var laptopKeys: some View {
         // Laptop Keyboard (issue #403, LaptopKeyboard): an iPhone Duo's alone, the only one that folds.
         if duoEnvironment.hinge != .unknown {
@@ -3888,6 +3893,9 @@ struct HostSettingsPanel: View {
                 // Swipe to Type (SwipeToType), a trial: there only with it too.
                 Rows { one(.swipeToType) }.padding(.top, 10)
                 SwipeToTypeNotes(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac)
+                // Word Suggestions (TapSuggestions), which goes with it until it is touched.
+                Rows { one(.wordSuggestions) }.padding(.top, 10)
+                TapSuggestionsNotes()
             }
         }
     }
@@ -4468,7 +4476,10 @@ private struct SwipeToTypeRow: View {
         .disabled(!offered)
         .accessibilityHint(offered ? "" : SwipeToType.Copy.olderMac(mac: mac))
         .rowFrame()
-        .onChange(of: on) { _, now in SwipeWordBook.shared.want(now) }
+        // The words stay for Word Suggestions, where that was turned on by itself.
+        .onChange(of: on) { _, now in
+            SwipeWordBook.shared.want(TapSuggestions.on(stored: UserDefaults.standard.object(forKey: TapSuggestions.switchKey), swipe: now) || now)
+        }
     }
     @ViewBuilder private var words: some View {
         RowName(SwipeToType.Copy.title).foregroundStyle(Palette.text)
@@ -4493,6 +4504,48 @@ private struct SwipeToTypeNotes: View {
         #if DEBUG
         if on { Footnote(text: SwipeToType.Copy.recorded) }
         #endif
+    }
+}
+
+/// Word Suggestions' switch, under Swipe to Type: as that one until it is touched, dimmed with it for a Mac that does not say where
+/// its cursor stands (the line above says so).
+private struct TapSuggestionsRow: View {
+    let offered: Bool
+    let mac: String
+    @AppStorage(SwipeToType.switchKey) private var swipe = SwipeToType.defaultOn
+    /// Watched, so that its change is seen; what it says is TapSuggestions.on's.
+    @AppStorage(TapSuggestions.switchKey) private var stored: Bool?
+
+    var body: some View {
+        let _ = stored
+        Toggle(isOn: Binding(get: { TapSuggestions.on(stored: UserDefaults.standard.object(forKey: TapSuggestions.switchKey), swipe: swipe) }, set: { now in
+            stored = now
+            SwipeWordBook.shared.want(now || swipe)
+        })) {
+            RowName(TapSuggestions.Copy.title).foregroundStyle(Palette.text)
+        }
+        .disabled(!offered)
+        .accessibilityHint(offered ? "" : SwipeToType.Copy.olderMac(mac: mac))
+        .rowFrame()
+    }
+}
+
+/// The lines under it: what it does, and how the words fare only while Swipe to Type, whose lines say it, is off.
+private struct TapSuggestionsNotes: View {
+    @AppStorage(SwipeToType.switchKey) private var swipe = SwipeToType.defaultOn
+    @AppStorage(TapSuggestions.switchKey) private var stored: Bool?
+    @ObservedObject private var book = SwipeWordBook.shared
+
+    var body: some View {
+        let _ = stored
+        let on = TapSuggestions.on(stored: UserDefaults.standard.object(forKey: TapSuggestions.switchKey), swipe: swipe)
+        Footnote(text: TapSuggestions.Copy.footnote)
+        if on, !swipe {
+            if book.state == .gettingReady { Footnote(text: SwipeToType.Copy.gettingReady) }
+            if case .usable(let percent) = book.state { Footnote(text: TapSuggestions.Copy.usable(percent: percent)) }
+            if book.state == .ready { Footnote(text: SwipeToType.Copy.ready) }
+            if book.state == .noEnglish { Footnote(text: TapSuggestions.Copy.noEnglish, warning: true) }
+        }
     }
 }
 

@@ -10861,6 +10861,58 @@
         }
       }
     },
+    "%@, suggestion" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, Vorschlag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, sugerencia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, suggestion"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@、候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, 제안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@, sugestão"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@，建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@，建議"
+          }
+        }
+      }
+    },
     "%@, typed" : {
       "localizations" : {
         "de" : {
@@ -36603,6 +36655,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "輸入時隱藏縮覽圖"
+          }
+        }
+      }
+    },
+    "Hide suggestions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vorschläge ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ocultar sugerencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Masquer les suggestions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "候補を隠す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "제안 가리기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ocultar sugestões"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隐藏建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "隱藏建議"
           }
         }
       }
@@ -73272,6 +73376,58 @@
         }
       }
     },
+    "Suggestions work now. The word list is %lld%% done, so less common words may still be missing." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Die Vorschläge funktionieren jetzt. Die Wortliste ist zu %lld %% fertig, seltenere Wörter können also noch fehlen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Las sugerencias ya funcionan. La lista de palabras está al %lld %%, así que aún pueden faltar palabras menos comunes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les suggestions fonctionnent maintenant. La liste de mots est prête à %lld %%, des mots moins courants peuvent donc encore manquer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "候補が使えるようになりました。単語リストは%lld%%まで完了していて、あまり使われない単語はまだないことがあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이제 제안을 사용할 수 있습니다. 단어 목록이 %lld%% 완료되어, 자주 쓰지 않는 단어는 아직 없을 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "As sugestões já funcionam. A lista de palavras está %lld%% pronta, então palavras menos comuns ainda podem faltar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "建议现在可以使用了。词库已完成 %lld%%，不太常见的单词可能还没有。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "建議現在可以使用了。詞庫已完成 %lld%%，較少見的單字可能還沒有。"
+          }
+        }
+      }
+    },
     "Sun Rays" : {
       "localizations" : {
         "de" : {
@@ -83107,6 +83263,58 @@
         }
       }
     },
+    "This iPhone has no English dictionary yet, so there are no words to suggest." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses iPhone hat noch kein englisches Wörterbuch, also gibt es keine Wörter, die es vorschlagen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPhone aún no tiene un diccionario de inglés, así que no hay palabras que sugerir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet iPhone n’a pas encore de dictionnaire anglais, il n’y a donc aucun mot à suggérer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このiPhoneにはまだ英語の辞書がないため、候補に出す単語がありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 iPhone에는 아직 영어 사전이 없어서 제안할 단어가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPhone ainda não tem um dicionário de inglês, então não há palavras para sugerir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这部 iPhone 还没有英文词典，因此没有可建议的单词。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這支 iPhone 還沒有英文字典，因此沒有可建議的單字。"
+          }
+        }
+      }
+    },
     "This iPhone has no English dictionary yet, so there are no words to swipe." : {
       "localizations" : {
         "de" : {
@@ -83369,6 +83577,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在觸控式軌跡板上或串流畫面上用三指。"
+          }
+        }
+      }
+    },
+    "Three words show up above the keys while you type in a text field. Tap one to finish your word or fix a typo, and press delete once if you want your own letters back. Nothing changes unless you tap. It’s English only for now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Beim Tippen in einem Textfeld erscheinen drei Wörter über den Tasten. Tippe auf eines, um dein Wort zu beenden oder einen Tippfehler zu beheben, und drücke einmal die Löschtaste, wenn du deine eigenen Buchstaben zurückhaben möchtest. Ohne dein Tippen ändert sich nichts. Vorerst nur auf Englisch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Al escribir en un campo de texto, aparecen tres palabras encima de las teclas. Toca una para terminar la palabra o corregir un error, y pulsa borrar una vez si quieres recuperar tus propias letras. Nada cambia si no tocas una. De momento, solo en inglés."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trois mots s’affichent au-dessus des touches quand vous écrivez dans un champ de texte. Touchez-en un pour terminer votre mot ou corriger une faute de frappe, et appuyez une fois sur la touche d’effacement pour retrouver vos propres lettres. Rien ne change tant que vous n’en touchez pas un. En anglais seulement pour l’instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "テキストフィールドで入力していると、キーの上に単語が3つ表示されます。タップすると、単語の残りを入力したり、打ち間違いを直したりできます。自分が打った文字に戻すには、deleteキーを1回押します。タップしない限り、何も変わりません。今のところ英語のみです。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "텍스트 필드에 입력하는 동안 키 위에 단어 세 개가 나타납니다. 하나를 탭하면 단어를 완성하거나 오타를 고칠 수 있고, 삭제 키를 한 번 누르면 직접 입력한 글자로 돌아갑니다. 탭하지 않으면 아무것도 바뀌지 않습니다. 지금은 영어만 지원합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Três palavras aparecem acima das teclas enquanto você digita em um campo de texto. Toque em uma para terminar a palavra ou corrigir um erro de digitação e pressione apagar uma vez se quiser suas próprias letras de volta. Nada muda se você não tocar. Por enquanto, só em inglês."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在文本栏中输入时，按键上方会显示三个单词。轻点其中一个可补全单词或改正错字；如果想恢复自己输入的字母，按一次删除键即可。只要你不轻点，就不会有任何改动。目前仅支持英文。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在文字欄位中輸入時，按鍵上方會顯示三個單字。點一下其中一個可補完單字或修正錯字；如果想恢復自己輸入的字母，按一次刪除鍵即可。只要你不點，就不會有任何更動。目前僅支援英文。"
           }
         }
       }
@@ -92036,6 +92296,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Wi‑Fi %lld"
+          }
+        }
+      }
+    },
+    "Word Suggestions" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Wortvorschläge"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sugerencias de palabras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Suggestions de mots"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "単語の候補"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "단어 제안"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sugestões de Palavras"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "单词建议"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "單字建議"
           }
         }
       }

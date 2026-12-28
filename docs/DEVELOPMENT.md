@@ -712,7 +712,8 @@ for the hands that rest on the trackpad). Between the picture and the keys, acro
 the bend, the bar's and the key row's controls are then a strip of icons, Controls
 in the Crease (on unless turned off; `CreaseStrip`), where a finger that misses
 does nothing; under both in Settings, Swipe to Type (a trial, off unless turned on)
-types the word a finger swipes from letter to letter, in text fields alone (`SwipeToType`); open flat upright, the
+types the word a finger swipes from letter to letter, in text fields alone (`SwipeToType`), and Word
+Suggestions offers three words there for the letters tapped, none put in without a tap on it (`TapSuggestions`); open flat upright, the
 picture takes its own shape across the width and the trackpad the rest, or, with Use When Open Flat
 on (under Laptop Keyboard, off unless turned on, `LaptopFlat`), it has the laptop pose's layout. Closed, the cover is a phone (below) beside its
 camera's strip. Folding moves the session to the other display, and every

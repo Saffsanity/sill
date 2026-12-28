@@ -32,7 +32,7 @@ extension SettingsMenus {
         case hideAa, thumbnailHold, hideThumbnails
         // Keyboard and Dictation.
         case textFields, clipboard, pasteRightAway, clipboardImages, paste
-        case laptopKeyboard, laptopFlat, creaseStrip, swipeToType
+        case laptopKeyboard, laptopFlat, creaseStrip, swipeToType, wordSuggestions
         case appsKeyboard, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
         // Game Controllers, Apple Pencil.
         case gameController, touchController, controllerTrackpad, combineControllers
@@ -80,7 +80,7 @@ extension SettingsMenus {
             case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
             case .keyRow: return .keyRow
             case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .rowKeys
-            case .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType: return .laptopKeys
+            case .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions: return .laptopKeys
             case .appsKeyboard, .dictatedLineBreaks, .macKeyCommands, .optionAsCommand, .capsLock: return .keys
             case .gameController, .touchController, .controllerTrackpad, .combineControllers: return .gameController
             case .pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return .pencil
@@ -132,7 +132,7 @@ extension SettingsMenus {
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
         case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
         case .laptopKeyboard: return h.duo
-        case .laptopFlat, .creaseStrip, .swipeToType: return h.duo && h.laptopKeyboardRowsUnder
+        case .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions: return h.duo && h.laptopKeyboardRowsUnder
         case .arrowKeys: return h.arrowKeys
         case .standardFunctionKeys: return h.standardFunctionKeys
         case .macKeyCommands: return h.macKeyCommands

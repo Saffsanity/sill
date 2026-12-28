@@ -769,6 +769,7 @@ key	Sill.swipeToType	HostSettingsPanel.swift, LaptopKeyboardView.swift, Portrait
 key	Sill.syncFolder	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
 key	Sill.syncNotices	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
 key	Sill.syncOwnNotices	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
+key	Sill.tapSuggestions	HostSettingsPanel.swift, LaptopKeyboardView.swift, TapSuggestions.swift	claimed	#773 tap-suggestions	
 key	Sill.textFieldKeyboard	HostSettingsPanel.swift, TextFieldKeyboard.swift	main	main	
 key	Sill.thisRun	LastCloseKeeper.swift	claimed	#674 cellular-close	
 key	Sill.thumbnailHold	HostSettingsPanel.swift, StreamScreen.swift, ThumbnailHold.swift	0.6.0	main	

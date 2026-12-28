@@ -26,7 +26,7 @@ let names: Set<String> = [
     "fillDesktop", "smoothing", "evenMotion", "largerPicture", "startInFullScreen", "shake", "pictureInPicture", "statsForNerds",
     "sendAudio", "mute", "camera", "cameraPosition", "cameraMirror", "microphone",
     "touchMode", "trackpadSpeed", "holdThenDrag", "reverseScrolling", "followPointer", "thumbnailHold", "gestures", "pinch", "rotate",
-    "textFields", "hideThumbnails", "clipboard", "pasteRightAway", "clipboardImages", "paste", "laptopKeyboard", "laptopFlat", "creaseStrip", "swipeToType", "arrowKeys", "functionKeys",
+    "textFields", "hideThumbnails", "clipboard", "pasteRightAway", "clipboardImages", "paste", "laptopKeyboard", "laptopFlat", "creaseStrip", "swipeToType", "wordSuggestions", "arrowKeys", "functionKeys",
     "standardFunctionKeys", "soundKey", "appsKeyboard", "holdToLock", "dictatedLineBreaks", "macKeyCommands", "optionAsCommand", "capsLock",
     "gameController", "touchController", "controllerTrackpad", "combineControllers", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
     "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
@@ -57,16 +57,16 @@ check("App Icon and Around the Camera open their pictures", Setting.allCases.fil
 check("three betas", Setting.allCases.filter(\.beta) == [.sendAudio, .camera, .microphone])
 
 // Bar and Keys (2026-12-27) took eight settings of other pages' and made none of them another: a favorite kept before it is the same
-// setting, and its row and a search's open it there. Laptop Keyboard's four are the keyboard's and stayed;
+// setting, and its row and a search's open it there. Laptop Keyboard's five are the keyboard's and stayed;
 // Start in Full Screen and Shake to Show Controls went back to Picture and Display the same day (Noah).
 let moved = "arrowKeys,functionKeys,standardFunctionKeys,soundKey,holdToLock,hideAa,thumbnailHold,hideThumbnails"
 check("favorites kept before Bar and Keys: every one still there, each on it", List(stored: moved).shown { _ in true }.map(\.rawValue) == List(stored: moved).names
       && List(stored: moved).shown { _ in true }.allSatisfy { $0.menu == .bar } && Setting.allCases.filter { $0.menu == .bar }.count == 9)
 check("Start in Full Screen and Shake to Show Controls: Picture and Display's, a favorite kept before too",
       List(stored: "startInFullScreen,shake").shown { _ in true } == [.startInFullScreen, .shake] && [Setting.startInFullScreen, .shake].allSatisfy { $0.menu == .picture })
-check("Laptop Keyboard, Use When Open Flat, Controls in the Crease and Swipe to Type stay with the keyboard, together",
-      [Setting.laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType].allSatisfy { $0.menu == .keyboard && $0.row == .laptopKeys }
-      && Setting.allCases.filter { $0.row == .laptopKeys }.count == 4)
+check("Laptop Keyboard, Use When Open Flat, Controls in the Crease, Swipe to Type and Word Suggestions stay with the keyboard, together",
+      [Setting.laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions].allSatisfy { $0.menu == .keyboard && $0.row == .laptopKeys }
+      && Setting.allCases.filter { $0.row == .laptopKeys }.count == 5)
 
 // MARK: - What shows here
 
@@ -104,9 +104,9 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("the folder's notices", without { $0.syncNotices = false }, [.syncNotices, .syncOwnNotices]),
     ("this device's own among them", without { $0.syncOwnNotices = false }, [.syncOwnNotices]),
     ("paired", without { $0.pairsHere = false }, [.pairDevice]),
-    ("another device than the Duo, no Dynamic Island", without { $0.duo = false; $0.aroundCamera = false }, [.cameraCorner, .hingeDown, .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType]),
-    ("an iPhone with a Dynamic Island", without { $0.duo = false }, [.hingeDown, .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType]),
-    ("Laptop Keyboard off", without { $0.laptopKeyboardRowsUnder = false }, [.laptopFlat, .creaseStrip, .swipeToType]),
+    ("another device than the Duo, no Dynamic Island", without { $0.duo = false; $0.aroundCamera = false }, [.cameraCorner, .hingeDown, .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
+    ("an iPhone with a Dynamic Island", without { $0.duo = false }, [.hingeDown, .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
+    ("Laptop Keyboard off", without { $0.laptopKeyboardRowsUnder = false }, [.laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
     ("no kind of Live Activity here", without { $0.liveActivities = false }, [.liveActivities]),
     ("the iPad app on a Mac: no first-time setup", without { $0.setup = false }, [.setUpAgain]),
 ]

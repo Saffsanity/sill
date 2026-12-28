@@ -839,7 +839,10 @@ struct StreamScreen: View {
             // goes out: the input view sends what is still composed, then forgets what was typed, which
             // dictation and an input method may revise (#138).
             let proxy = overlay
-            client.onCaretMayMove = { [weak proxy] in proxy?.caretMayHaveMoved() }
+            client.onCaretMayMove = { [weak proxy] in
+                proxy?.caretMayHaveMoved()
+                proxy?.textFields.personMoves()     // Word Suggestions forgets the word being tapped
+            }
             // Keyboard for Text Fields: the Mac's text fields and the person's clicks, for the keyboard.
             client.onTextField = { [weak proxy] in proxy?.textFields.took($0) }
             proxy.textFields.fullScreen = chromeHidden
