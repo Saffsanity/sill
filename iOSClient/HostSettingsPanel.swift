@@ -99,6 +99,7 @@ struct HostSettingsPanel: View {
     @State private var olderMac = false
     /// Bumped when Low Power Mode or the screen's mode changes, so the frame rate rows update.
     @State private var frameRateRevision = 0
+    @AppStorage(StreamFrameRate.ownKey) private var ownFrameRate = 0
     @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's switch for three-finger gestures (docs/trackpad-gestures-plan.md §8): on unless
     /// turned off, read by `StreamClient.sendGesture` at each gesture, never sent.
@@ -1230,7 +1231,7 @@ struct HostSettingsPanel: View {
             // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
             if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
                 Callout(text: HDRWords.noticeTitle(rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
-                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
+                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, about: about, rates: client.frameRates, captureScale: state.settings.captureScale,
                                                                                                       paired: state.takesVirtualDesktop),
                                                 leading: true) { client.changeSettings($0.change) })
             }
@@ -1286,7 +1287,7 @@ struct HostSettingsPanel: View {
     }
 
     /// Under the Mac's rows that every device shares: the card on the first screen, and on Picture and Display.
-    private var appliesToEveryDevice: String { String(localized: "Applies to every device streaming from \(mac). The stream restarts for a moment.") }
+    private var appliesToEveryDevice: String { SettingsLook.applies(device: device, mac: mac) }
 
     /// Picture and Display's note after the Mac's rows (SettingsMenus.Row.appliesNote).
     @ViewBuilder private var appliesNote: some View {
@@ -3178,12 +3179,36 @@ struct HostSettingsPanel: View {
             RowDivider()
             one(.resolution)
             RowDivider()
+            // Every rate beside the title where that fits; on a screen too narrow for five of them a menu, so that the row stays one row.
+            AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS), narrow: AnyView(ratePicker(shown).pickerStyle(.menu).fixedSize())) {
+                ratePicker(shown).pickerStyle(.segmented).fixedSize()
+            }
             one(.frameRate)
             if SettingsLook.shown.fullScreenInCard, let fullScreen {
                 RowDivider()
                 fullScreenRow(fullScreen)
             }
         }
+    }
+
+    /// A Mac-held value such as 75 selects no segment, as on the Mac. 30 and 80 only on a Mac that takes them (#489:
+    /// HostSettingsState.frameRates), an older one would refuse them; and 80 only where this screen has one, 120 where it shows it (SettingsChoices.even).
+    ///
+    /// The rate is this device's own since 2026-12-27 (StreamFrameRate.picked): the Mac's own Frame Rate goes up for it, never down.
+    private func ratePicker(_ shown: StreamSettings) -> some View {
+        Picker("Frame Rate", selection: Binding(get: { rateShown(shown) }, set: { fps in
+            let pick = StreamFrameRate.picked(fps, limit: shown.maxFPS)
+            ownFrameRate = pick.own
+            if let raises = pick.raises { client.changeSettings(HostSettingsChange(maxFPS: raises)) } else { client.noteAction() }
+        })) {
+            ForEach(client.frameRates, id: \.self) { Text("\($0) fps").tag($0) }
+        }
+    }
+
+    /// What the row shows (`ownFrameRate` read here, so that it is drawn again as it changes).
+    private func rateShown(_ shown: StreamSettings) -> Int {
+        _ = ownFrameRate
+        return StreamFrameRate.shown(own: client.ownFrameRate, limit: shown.maxFPS, screen: StreamClient.screenFacts()?.hz)
     }
 
     /// Quality's menu. The row shows the quality's name alone ("Extreme"; "12 Mbps" for a bitrate set by hand on
@@ -4313,8 +4338,8 @@ struct HostSettingsPanel: View {
 
     /// The one footnote of the looks that have one (SettingsLook.qualityNow).
     private func qualityNow(_ shown: StreamSettings) -> String {
-        SettingsLook.qualityNow(fps: shown.maxFPS, fastLink: shown.bitrate >= QualityPreset.ultra.rawValue,
-                                fastLinkNote: QualityPreset.fastLinkNote, showsNote: rateNote(under: shown.maxFPS),
+        SettingsLook.qualityNow(fps: rateShown(shown), fastLink: shown.bitrate >= QualityPreset.ultra.rawValue,
+                                fastLinkNote: QualityPreset.fastLinkNote, showsNote: rateNote(under: rateShown(shown)),
                                 applies: appliesToEveryDevice)
     }
 }
@@ -4656,6 +4681,8 @@ private struct AdaptiveRow<Control: View>: View {
     let since: Double?
     let badge: TouchModeBadge?
     let control: Control
+    /// Beside the title where `control` does not fit there.
+    let narrow: AnyView?
     /// A text size change while the panel is open left the menu picker measured at the old size
     /// (seen going from accessibility sizes back to Large: the row stayed stacked), so the row is
     /// rebuilt, and measured afresh, whenever it changes.
@@ -4669,6 +4696,13 @@ private struct AdaptiveRow<Control: View>: View {
                 BadgedTitle(title: title, since: since, badge: badge)
                 Spacer(minLength: 8)
                 control
+            }
+            if let narrow {
+                HStack(spacing: 8) {
+                    label
+                    Spacer(minLength: 8)
+                    narrow
+                }
             }
             VStack(alignment: .leading, spacing: 8) {
                 BadgedTitle(title: title, since: since, badge: badge, stacks: true)

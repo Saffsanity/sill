@@ -45,7 +45,7 @@ enum SettingsLook: String, CaseIterable, Sendable {
         case quality
         /// Only what matters for what is chosen now (`qualityNow`), then that every device gets it.
         case now
-        /// "Applies to every device streaming from ‹Mac›. The stream restarts for a moment."
+        /// Which of the rows are every device's (`applies(device:mac:)`).
         case applies
     }
     var notes: [Note] {
@@ -66,6 +66,14 @@ enum SettingsLook: String, CaseIterable, Sendable {
         if let showsNote { parts.append(showsNote) }
         return (parts + [applies]).joined(separator: sentenceGap)
     }
+
+    /// Under the Mac's rows: which every device shares. Frame Rate is each device's own since 2026-12-27.
+    static func applies(device: String, mac: String) -> String {
+        "Frame Rate is for this \(device). The others apply to every device streaming from \(mac). The stream restarts for a moment."
+    }
+
+    /// How much of Quality's rate, which is per 60 fps, a faster stream gets (StreamRate.bitrate).
+    private static func share(_ fps: Int) -> String { fps == 120 ? "twice" : fps == 80 ? "a third more than" : "more than" }
 
     /// Full Screen the last row of the everyday card, not a card of its own with its own footnote.
     var fullScreenInCard: Bool { self == .b }

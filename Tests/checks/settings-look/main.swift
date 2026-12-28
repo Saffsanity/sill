@@ -379,13 +379,17 @@ check("b's four cards", Look.b.cards(everyMenu) == [[.picture, .sound], [.touch,
 check("b on an iPhone: the same without the Pencil", Look.b.cards(phoneMenus)[1] == [.touch, .bar, .keyboard, .controllers])
 check("every menu in one subject", Look.subjects.flatMap { $0 } == everyMenu)
 
-let applies = "Applies to every device streaming from Mac mini. The stream restarts for a moment."
+let applies = Look.applies(device: "iPhone", mac: "Mac mini")
+check("Frame Rate is this device's own, the rest every device's",
+      applies == "Frame Rate is for this iPhone. The others apply to every device streaming from Mac mini. The stream restarts for a moment.")
 let fast = "Ultra and Extreme need the USB cable or very fast Wi-Fi; if the picture lags, step down."
 func now(_ fps: Int, _ fastLink: Bool, _ shows: String?) -> String {
     Look.qualityNow(fps: fps, fastLink: fastLink, fastLinkNote: fast, showsNote: shows, applies: applies)
 }
 check("nothing to say of what is chosen: only that every device gets it", now(60, false, nil) == applies && now(30, false, nil) == applies)
 check("120 fps, shown: the rate it takes", now(120, false, nil) == "At 120 fps the stream gets twice Quality’s rate. " + applies)
+check("80 fps, shown: a third more, by the bits it really gets", now(80, false, nil) == "At 80 fps the stream gets a third more than Quality’s rate. " + applies)
+check("a rate set by hand on the Mac: no share claimed", now(100, false, nil) == "At 100 fps the stream gets more than Quality’s rate. " + applies)
 check("120 fps, not shown here: what this device shows instead", now(120, false, "This iPhone shows up to 60 fps.") == "This iPhone shows up to 60 fps. " + applies)
 check("a quality that needs the cable: that", now(60, true, nil) == fast + " " + applies)
 check("all of it, in order", now(120, true, "This iPhone shows up to 60 fps.") == fast + " This iPhone shows up to 60 fps. " + applies)

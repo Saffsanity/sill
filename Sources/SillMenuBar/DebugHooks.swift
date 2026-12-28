@@ -25,6 +25,8 @@ import StreamProtocol
 ///                                              lockNotAfterUnlockHere, darkenSilencesSpeakers (the bare
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
+///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|80|120,
+///                                              virtualDesktopApps, virtualDesktopWait=5|30, fillPicture, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
 ///                                              virtualDesktopApps, virtualDesktopWait=5|30, virtualDesktopOnlyWhileShown,
 ///                                              fillPicture, followsFullScreenApps, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
