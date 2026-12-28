@@ -29,4 +29,4 @@ main thread and what is kept of the text (nothing) are #774's. TEST ONLY: the ma
 are replaced; telling the device what stands before them would send it text of the Mac's); all of it in terminals and fields that cannot be read; an input method on the Mac. A completion that comes between the look and the typing, some thousandths of a second, would
 still leave a letter. Swipe to Type's own three words are sent as before.
 
-**Not verified:** any real app's address bar (how Safari and Chrome tell Accessibility of their completion is from their documentation and code as remembered, not tried), the Mac's release build, the loopback gate (`Scripts/focus-check/live.py`, `picks`), the app built whole, the mutants. The pull request has the numbers.
+**Not verified:** any real app's address bar (how Safari and Chrome tell Accessibility of their completion is from memory, not tried), the Mac's release build, the loopback gate (`Scripts/focus-check/live.py`, `picks`), the app built whole, the mutants. The pull request has the numbers.

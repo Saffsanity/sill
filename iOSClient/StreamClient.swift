@@ -3802,10 +3802,10 @@ final class StreamClient: ObservableObject {
         // And what this device takes: the new connection starts with everything.
         takesSaid = .everything
         updateTakes()
-        textField = TextFocus(editable: false)
         // Keyboard for Text Fields: likewise, a connection starts on, so a switch that is off is said again; so is the ask
         // for the kind of place.
         textFocusPlaces = false
+        textField = TextFocus(editable: false)
         textFocusStopped = false
         updateTextFocusAsk()
         // The Mac sends its menus only to a connection that asked, and answers a request on the

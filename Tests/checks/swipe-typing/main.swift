@@ -674,7 +674,7 @@ check(source("SwipeRecorder.swift").hasPrefix("#if DEBUG\n") && source("SwipeRec
 check(view.contains("SwipeToType.refusal(switchOn: link.swipes(), field: link.field(), words: SwipeWordBook.shared.words != nil)") && portrait.contains("field: { client.textField }"), "a swipe asks the Mac's last word")
 check(client.contains("textField = TextFocus(editable: false)\n        textFocusStopped = false") && client.contains("textFocusStopped = false\n        textField = TextFocus(editable: false)"),
       "a new connection and a new Mac have said nothing yet")
-check(link.contains("switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus,") && link.contains("self.textField = focus.state") && link.contains("textField = TextFocus(editable: false)      // until"),
+check(link.contains("switchOn: Self.textFieldKeyboardOn || swipeAsksTextFocus || places,") && link.contains("self.textField = focus.state") && link.contains("textField = TextFocus(editable: false)      // until"),
       "the Mac is asked for it, and told to stop only when neither wants it")
 check(view.contains("SwipeToType.asks(switchOn: swipeOn, laptopKeyboard: now.takesPlace), initial: true)") && stream.contains("swipeAsks: { client.swipeAsksTextFocus = $0; client.updateTextFocusAsk() }"),
       "while the Duo is folded like a laptop")
