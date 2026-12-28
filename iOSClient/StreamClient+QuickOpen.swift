@@ -170,7 +170,8 @@ extension StreamClient {
             showing: showing,
             windows: quickWindows,
             stops: hostDesktopDisplays, stop: hostDesktopDisplay, virtual: hostDesktopVirtual, returns: hostDesktopReturns, locked: macLocked,
-            byName: (hostDesktopByName ?? 0) >= DesktopDisplays.byNameGeneration)
+            byName: (hostDesktopByName ?? 0) >= DesktopDisplays.byNameGeneration,
+            startsOnVirtual: Self.startsOnVirtualDesktop && DesktopDisplays.startOffered(host: hostDesktopStart))
         let last = quickMemory()?[pending.macID]?.recent.first
         let (action, next) = QuickOpenPolicy.decide(pending, list: list, last: last, now: ProcessInfo.processInfo.systemUptime)
         quickOpening = next
