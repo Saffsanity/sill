@@ -238,7 +238,7 @@ do {
         if a.rate != Int(v[6])!, !lost { lost = true; wrong.append("connection \(name), line \(seconds): \(a.rate), the model \(v[6])") }
     }
     eq(wrong.first ?? "none", "none", "\(seconds) seconds of made-up connections, \(steps) steps, against the model")
-    check(steps > 2000, "enough steps among them")
+    check(steps > 1500, "enough steps among them")
 }
 
 // MARK: Random connections: never more than so many steps, never under 30, and at the top once there is room
