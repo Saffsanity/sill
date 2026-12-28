@@ -100,8 +100,10 @@ final class VirtualDisplay {
     /// The backing in pixels each way: the descriptor's maximum, fixed at `init` (`maxPixels`); a mode past it is never
     /// taken (probes P2 and P2b, 2026-11-23).
     let backing: (wide: Int, high: Int)
-    /// Made as an HDR display (`init`'s `hdr`), which it stays for its life, a follow in place included (`applyModes`).
-    let hdr: Bool
+    /// The size `init` was given: whether another lands at once goes by it (VirtualDesktopColor.landsAtOnce).
+    let madeSize: ModeSize
+    /// An HDR display: made as one (`init`'s `hdr`), or changed to one since by `applyModes`, whose follow of a size or a rate keeps it as it is.
+    private(set) var hdr: Bool
 
     /// Zero after `destroy()`.
     private(set) var displayID: CGDirectDisplayID = 0
@@ -146,8 +148,8 @@ final class VirtualDisplay {
     ///     device's: VirtualDesktopSize.backing; probe P2c's step 4 made a display with the room alone and a square
     ///     backing, and turned it). None by default: the modes' own.
     ///   - hdr: its modes' transfer function is HDR's from its first settings, and it is a reference display (`referenceAPI`), so
-    ///     macOS tells apps there is room above white (10 times it, macOS 27.3.1). Never on a live display: it then goes on
-    ///     telling them there is none (measured 2026-12-22, HDRPolicy). Needs `hdrProblem` nil; throws without it.
+    ///     macOS tells apps there is room above white (10 times it, macOS 27.3.1). A live display takes it too (`applyModes`), but
+    ///     macOS may not tell the apps that are open: VirtualDesktopColor. Needs `hdrProblem` nil; throws without it.
     init(name: String,
          widthPt: Int,
          heightPt: Int,
@@ -175,6 +177,7 @@ final class VirtualDisplay {
         self.productID = productID
         self.serialNum = serialNum
         self.modesListed = modes
+        self.madeSize = modes[0]
         self.hdr = hdr
 
         // The largest mode's pixels each way, or the backing asked for when that is more: the window server sizes the
@@ -313,18 +316,20 @@ final class VirtualDisplay {
     /// at 1x first (then `switchToListed`); the same display, the same ID. The call holds its caller about 0.3 s (285 ms
     /// measured). A list of more than one is P2's alone: macOS takes a mode of it by itself, and lists another as not
     /// usable. A mode past `backing` is never taken. The private call's own answer; on YES the list is `sizes`, the size
-    /// asked for now its first, and the rate the one given. Throws if a private class or method is missing, or the
+    /// asked for now its first, and the rate the one given. `hdr`: an HDR display from now on, or an ordinary one (nil: as it
+    /// is; VirtualDesktopColor has what was measured). Throws if a private class or method is missing, or the
     /// display has gone. Main actor, as every call here.
-    func applyModes(_ sizes: [ModeSize], refreshHz newRate: Double? = nil) throws -> Bool {
+    func applyModes(_ sizes: [ModeSize], refreshHz newRate: Double? = nil, hdr newHDR: Bool? = nil) throws -> Bool {
         guard let display = object, displayID != 0 else { throw Failure.noDisplayID }
         let list = Self.modeList(asked: sizes.first ?? ModeSize(width: widthPt, height: heightPt), others: Array(sizes.dropFirst()))
-        let rate = newRate ?? refreshHz
-        let settings = try Self.newSettings(list, scale: scale, refreshHz: rate, hdr: hdr)
+        let rate = newRate ?? refreshHz, bright = newHDR ?? hdr
+        let settings = try Self.newSettings(list, scale: scale, refreshHz: rate, hdr: bright)
         guard try VirtualDisplay.applySettings(settings, to: display) else { return false }
         modesListed = list
         widthPt = list[0].width
         heightPt = list[0].height
         refreshHz = rate
+        hdr = bright
         return true
     }
 

@@ -962,10 +962,13 @@ package enum VirtualDesktopSize {
     /// came up at: a display macOS keeps at another rate is not asked again and again): nothing for none or the same; later
     /// while locked or `busy` (a make, a removal, a follow or a switch under way, or a size follow due while it shows, which
     /// goes first); else in place for a lower rate and made again for a higher one, whether a device shows it or not (a
-    /// display no device shows keeps its windows, and is the one shown again within its wait).
-    static func rateStep(wanted: Int?, asked: Int, locked: Bool, busy: Bool) -> RateStep {
+    /// display no device shows keeps its windows, and is the one shown again within its wait). `waits`: no device shows it and
+    /// it stays all the same (Noah, 2026-12-24): a higher rate then waits until one does, since a removal would move its
+    /// windows to the Mac's screen, and nothing would make it again.
+    static func rateStep(wanted: Int?, asked: Int, locked: Bool, busy: Bool, waits: Bool = false) -> RateStep {
         guard let wanted, wanted != asked else { return .nothing }
         if locked || busy { return .later }
+        if wanted > asked, waits { return .later }
         return wanted < asked ? .inPlace : .remake
     }
 
@@ -1084,6 +1087,11 @@ package enum VirtualDesktopSize {
         var mainFollow = false
         var makeRefused = false
         var madeHz: Int?
+        /// Another Color in place (VirtualDesktopColor.TestTold): `applySettings:` answers NO; the apps that are open are never
+        /// told; or they are told of the plain change.
+        var colorRefused = false
+        var colorUntold = false
+        var colorTold = false
         init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false, rateRefused: Bool = false,
              main: Bool = false, mainKept: Bool = false, mainFollow: Bool = false,
              makeRefused: Bool = false, madeHz: Int? = nil) {
@@ -1096,7 +1104,7 @@ package enum VirtualDesktopSize {
     static let testStepsVariable = "SILL_TEST_VD_STEPS"
 
     /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, `rate-refused`, `main`, `main-kept`,
-    /// `main-follow`, `make-refused`, `made-30` (any rate of `customRates`), separated by commas) on a test host whose Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP
+    /// `main-follow`, `make-refused`, `color-refused`, `color-untold`, `color-told`, `made-30` (any rate of `customRates`), separated by commas) on a test host whose Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP
     /// took): its knobs and the line it prints at start; a word it does not know, or the variable without the hook, is a
     /// line and no knob.
     static func testSteps(environment: [String: String], on: Bool) -> (knobs: TestKnobs, line: String?) {
@@ -1116,12 +1124,15 @@ package enum VirtualDesktopSize {
             case "main-kept": k.main = true; k.mainKept = true
             case "main-follow": k.main = true; k.mainFollow = true
             case "make-refused": k.makeRefused = true
+            case "color-refused": k.colorRefused = true
+            case "color-untold": k.colorUntold = true
+            case "color-told": k.colorTold = true
             case let w where w.hasPrefix("made-") && Int(w.dropFirst(5)).map(customRates.contains) == true: k.madeHz = Int(w.dropFirst(5))
             default: unknown.append(word)
             }
         }
         guard unknown.isEmpty else {
-            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused and made-30 (24 to 120), separated by commas.")
+            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused, color-refused, color-untold, color-told and made-30 (24 to 120), separated by commas.")
         }
         return (k, "Test Virtual Desktop: its said display's steps: \(raw) (\(testStepsVariable)), not as the probes measured them.")
     }
