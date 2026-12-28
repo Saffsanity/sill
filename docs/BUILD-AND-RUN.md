@@ -222,7 +222,8 @@ Scripts/camera-check/package.sh --universal $T/p1   # P1: that bundle, both slic
 Scripts/camera-check/encoder.sh $T/device.bin   # TEST ONLY, under heavy.sh: the device's camera stream (CameraStream, CameraEncoder, CameraPattern) on the Mac's VideoToolbox SOFTWARE encoder and decoder, judged frame by frame; epoch 0 written as a fixture sillclient.py's --camera takes (SILL_CAMERA_FIXTURE=$T/device.bin live.py OUT live: the real receiver decodes the device's own frames)
 SILL_TOUCHRIG_SIM='Sill touchrig' Tests/touchrig/run.sh new && Tests/touchrig/run.sh --rev origin/main base && Tests/touchrig/compare.py .build/touchrig/base.log .build/touchrig/new.log   # the surfaces under synthesized touches
 RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build/touchrig/pad.log   # Trackpad mode's pad over the picture at the left edge, full screen's swipe in listening and not (#178)
-Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; --mutants adds the mutants, well over an hour)
+Tests/checks/run-all.sh                 # every pure check (over an hour since late 2026; --mutants adds the mutants, many hours)
+Tests/checks/run-all.sh --shard 1/3     # a third of them, as each of CI's three Macs runs; with --list only their names; python3 Tests/checks/shards.py --plan 3 prints all three with their times
 Tests/checks/harness-lists/run.sh       # the harnesses' lists of files still build (type-checked, nothing run; ~2 min; or name some: audio pacing touchrig …)
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's

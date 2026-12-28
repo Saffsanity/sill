@@ -2903,11 +2903,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pull requests and pushes to main that touch more than documents or the site
   (`design/` counts: `dmg-layout` reads its SVG), and by hand; a newer push to a pull request
   cancels its older commit's run, waiting or going, and nothing cancels a run of main
-  (`repo-rules` holds both); `swift build -c release`,
-  `Tests/checks/run-all.sh`, the iOS app for the generic simulator (Debug,
-  arm64, `CODE_SIGNING_ALLOWED=NO`; with Xcode 27.1, its beta while the image
-  has no 27.1 release), and the CLI's paths that exit before the
-  host starts (`--internet` alone, exit 2; `--print-reachability`); by hand
+  (`repo-rules` holds both); five Macs side by side since 2026-12-28 (`check-shards`): `mac` (`swift build -c release`,
+  the app bundle, and the CLI's paths that exit before the host starts: `--internet` alone, exit 2;
+  `--print-reachability`), `checks` (three, `Tests/checks/run-all.sh --shard I/3`) and `ios` (the iOS app
+  for the generic simulator, Debug and Release, arm64, `CODE_SIGNING_ALLOWED=NO`; with Xcode 27.1, its beta while
+  the image has no 27.1 release), then `build`, "Build and check", green only when all of them passed; by hand
   with "mutants", each check's mutants in a job of its own (up to 120 minutes), the checks read
   from the folders by `Tests/checks/mutant-checks.py`, which stops the run on a list that is empty
   or leaves one out. A draft pull request is checked only when asked (marked ready, by hand, or the
@@ -2973,7 +2973,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   signal), and at the next run any such folder whose process is gone; a check that writes files writes
   only there (file-store, file-hub, device-files). `list.sh` prints every check with what it checks (no table is kept by hand); `run-all.sh
   [--mutants] [-v] [name…]` runs them and exits with the number that failed (a folder whose `run.sh`
-  is not executable fails); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
+  is not executable fails), `--shard I/N` a part of them (`shards.py`, by the times in `shard-seconds.tsv`: a new check needs no line there); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
   checks with mutants, read from the folders; `repo-rules` fails a check folder without its
   README.md, a static mutants list in ci.yml, and a step entry written back into CLAUDE.md;
   `harness-lists` type-checks every harness outside this folder that compiles the apps' files from a
