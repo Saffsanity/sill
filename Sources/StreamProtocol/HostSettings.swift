@@ -38,6 +38,7 @@ import Foundation
 //   (HostSettingsLedger.swift), rule 9 in the ledger's `pick` for an optional field, the panel's
 //   row, and the DEBUG mock's cases (MockCatalog.swift);
 // • Scripts/sillclient.py: the keys `--set` accepts, and `describe`.
+// • One a new person may pick before any Mac (the first-time setup): SetupCarry.swift too.
 //
 // Away from home (docs/remote-bundle-plan.md §5) splits Quality and Resolution in two: the home
 // quality and the away quality. An away variant of a setting goes in HostConfig's away knobs
@@ -87,8 +88,8 @@ public struct StreamSettings: Codable, Hashable, Sendable {
     public var sendAudio: Bool?
     /// The Virtual Desktop (phase 2b of docs/virtual-desktop-plan.md as revised 2026-11-18): a display of Sill's own, the
     /// last of the Desktop's stops after the Mac's screens, by default the size and refresh rate of the device that shows
-    /// it (Noah, 2026-11-18), there only while a device shows it and the Mac's own wait after (5 s, or 30: its Settings
-    /// alone, never sent). Off by default. A paired device sets it
+    /// it (Noah, 2026-11-18), there while a device that showed it is connected (or only while one shows it: the
+    /// Mac's own switch) and the Mac's own wait after (5 s, or 30: its Settings alone, never sent). Off by default. A paired device sets it
     /// for every device, home or away (`HostSettingsChange.virtualDesktop`), as the Mac's Settings and menu do; the
     /// connection's view of it is `HostSettingsState.virtualDesktopState`. Optional because it came eighth: nil is a host
     /// without it (the device shows no row and never sends it).
@@ -378,6 +379,11 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     public var cameInOn: String?
     /// What HDR does now (HDR.swift): only from a Mac that can stream it. Set after the initializer.
     public var hdr: HDRState?
+    /// The settings nobody has chosen at this Mac yet, by their names here ("virtualDesktop": SetupCarry.carried): what a new
+    /// person picked on their device before any Mac applies to these alone (`HostSettingsChange.firstSetup`). Empty once all were
+    /// chosen. Nil from Sill for Mac before 0.8 and from a host that saves nothing (the CLI), which are sent no such answer. The
+    /// same for every connection. Set after the initializer.
+    public var unchosen: [String]?
 
     /// `cameInOn`'s words.
     public enum CameIn {
@@ -478,6 +484,11 @@ public struct HostSettingsChange: Codable, Hashable, Sendable {
     /// and by a Mac that can. A device sends it only to a host that reported it (`StreamSettings.hdr` non-nil). Set after
     /// the initializer.
     public var hdr: String?
+    /// True: not a control's change but what a new person picked in the first-time setup before any Mac (SetupCarry): the host takes
+    /// only what it named in `HostSettingsState.unchosen`, and of that only what travels so. A device sends it only to a host that
+    /// said `unchosen` on this connection: one that does not know the word would take the change over a person's choice. Set after
+    /// the initializer; `isEmpty` and `applied(to:)` leave it out, since it changes nothing by itself.
+    public var firstSetup: Bool?
 
     public init(token: Int? = nil, maxFPS: Int? = nil, bitrate: Int? = nil, captureScale: Double? = nil,
                 prioritizeSpeed: Bool? = nil, virtualDisplay: Bool? = nil, directWireless: Bool? = nil,
@@ -554,41 +565,41 @@ public enum QualityPreset: Int, CaseIterable, Identifiable, Sendable {
 
     public var name: String {
         switch self {
-        case .low: "Low"
-        case .efficient: "Efficient"
-        case .balanced: "Balanced"
-        case .high: "High"
-        case .pro: "Pro"
-        case .ultra: "Ultra"
-        case .extreme: "Extreme"
+        case .low: String(localized: "Low", comment: "The name of a Quality of the stream")
+        case .efficient: String(localized: "Efficient")
+        case .balanced: String(localized: "Balanced")
+        case .high: String(localized: "High", comment: "The name of a Quality of the stream")
+        case .pro: String(localized: "Pro")
+        case .ultra: String(localized: "Ultra")
+        case .extreme: String(localized: "Extreme")
         }
     }
 
     /// "Balanced — 15 Mbps".
-    public var title: String { "\(name) — \(rawValue / 1_000_000) Mbps" }
+    public var title: String { String(localized: "\(name) — \(rawValue / 1_000_000) Mbps") }
 
     /// The one sentence, in the Mac's Settings › Streaming footer and the device's Quality footer,
     /// on what the top presets need.
     public static var fastLinkNote: String {
-        "\(ultra.name) and \(extreme.name) need the USB cable or very fast Wi\u{2011}Fi; if the picture lags, step down."
+        String(localized: "\(ultra.name) and \(extreme.name) need the USB cable or very fast Wi\u{2011}Fi; if the picture lags, step down.")
     }
 
     /// The label for any stored bitrate: a preset's title, or "Custom — 12 Mbps" for one set by
     /// hand (`defaults write`, a launch argument).
     public static func title(forBitrate bitrate: Int) -> String {
-        QualityPreset(rawValue: bitrate)?.title ?? "Custom — \(mbps(bitrate)) Mbps"
+        QualityPreset(rawValue: bitrate)?.title ?? String(localized: "Custom — \(mbps(bitrate)) Mbps")
     }
 
     /// A quality in a sentence: a preset's name ("Pro"), or "12 Mbps" for a bitrate set by hand
     /// (docs/remote-bundle-plan.md §4.1: the host's log, the Mac's card and the device's callouts).
     public static func name(forBitrate bitrate: Int) -> String {
-        QualityPreset(rawValue: bitrate)?.name ?? "\(mbps(bitrate)) Mbps"
+        QualityPreset(rawValue: bitrate)?.name ?? String(localized: "\(mbps(bitrate)) Mbps")
     }
 
     /// A quality with its resolution: "Low · Standard", "Pro · Retina", "12 Mbps · Retina". Plain
     /// spaces: a view that must keep it whole on one line spells them no-break itself.
     public static func shortTitle(bitrate: Int, captureScale: Double) -> String {
-        "\(name(forBitrate: bitrate)) · \(captureScale >= 1.5 ? "Retina" : "Standard")"
+        "\(name(forBitrate: bitrate)) · \(captureScale >= 1.5 ? "Retina" : String(localized: "Standard"))"
     }
 
     /// "15", or "8.5" for a bitrate that is not whole megabits. The same text as `HostConfig.mbps`

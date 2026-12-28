@@ -615,6 +615,19 @@ do {
         if acts.contains(.take(automatic: false)) { fresh += 1 }
     }
     check("standing: 5,000 random sessions: the person's keyboard is never asked for with a new first responder", fresh == 0)
+    // Laptop Keyboard takes the place (`madeWay`): the person's keyboard goes by a swap, and UIKit gives no such one back.
+    var w = P(attached: false, standing: true)
+    _ = w.joined(); _ = w.became(automatic: true); _ = w.toggled()
+    check("made way: the person's keyboard goes, the standing hold stays", w.madeWay() == [.makeAutomatic] && w.hold == .automatic)
+    check("made way: nothing of the person's up, nothing to do", w.madeWay().isEmpty && w.hold == .automatic)
+    _ = w.toggled(); w.resigned()
+    check("made way while something of iOS's has the keyboard", w.madeWay().isEmpty && w.became(automatic: nil).isEmpty && w.hold == .automatic)
+    _ = w.toggled(); _ = w.takers([.drawer])
+    let under = w.madeWay()
+    w.resigned()
+    check("made way with something open: let go, and given back as no one's", under == [.letGo] && w.lastHeld == .automatic)
+    _ = w.takers([]); _ = w.became(automatic: true)
+    check("made way: asked for after it, the person's as ever", w.toggled() == [.makeOwn] && w.hold == .own)
     // Without the standing hold and without a keyboard: as before, nothing taken at the start, a detach lets go.
     var q = P(attached: false)
     check("not standing, no keyboard: nothing taken at the start", q.joined().isEmpty && !q.wantsAutomatic)
@@ -794,6 +807,9 @@ do {
         }
     } } } }
     check("AppsKeyboard.opensReady, all 16 cases: never over the person's own keyboard nor without a search box" + (wrong.isEmpty ? "" : ": " + wrong.joined(separator: "; ")), wrong.isEmpty)
+    let own = A.opensReady(switchOn: true, up: false, attached: false, searches: true, ownKeyboard: true)
+    check("AppsKeyboard: not where Laptop Keyboard is the keyboard, though the switch is on", !own)
+    check("AppsKeyboard: a hardware keyboard's keys search there too", A.opensReady(switchOn: false, up: false, attached: true, searches: true, ownKeyboard: true))
     check("AppsKeyboard.Copy: its title", A.Copy.title == "Keyboard When Apps Opens")
     check("AppsKeyboard.Copy: its footnote", A.Copy.footnote == "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box.")
 }

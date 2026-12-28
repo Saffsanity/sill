@@ -51,7 +51,7 @@ MUTANTS = [
     ("a leave posted when out of range", TABLET, "        if inProximity { inProximity = false; posts.append(.leave) }\n        owner = nil\n        hovering = false\n        return posts",
      "        inProximity = false; posts.append(.leave)\n        owner = nil\n        hovering = false\n        return posts"),
     # Devices
-    ("another device's pen draws over the stroke", TABLET, "        if tipDown, let owner, owner != device { return [] }\n", ""),
+    ("another device's pen draws over the stroke", TABLET, "        if isAnothers(than: device) { return [] }\n", ""),
     ("another device's leave lets go", TABLET, "            guard owner == nil || owner == device else { return [] }   // another device's pen is still here\n", ""),
     ("any device leaving lets go", TABLET, "        guard owner == device else { return [] }\n        return letGo()", "        return letGo()"),
     ("the host's end lets go of nothing", TABLET, "package mutating func releaseAll() -> [Post] { letGo() }", "package mutating func releaseAll() -> [Post] { [] }"),
@@ -194,7 +194,7 @@ MUTANTS = [
      "func showsOutline(penMode: Bool) -> Bool { brushOutline }"),
     ("a Mac that says 0 takes the pen", STROKES, "        guard let takes = hostPencil else { return false }\n        return takes >= generation\n    }\n\n    /// The rows",
      "        guard let takes = hostPencil else { return false }\n        return takes >= 0\n    }\n\n    /// The rows"),
-    ("the footnote says update when off", STROKES, '        guard on else { return "Apple Pencil works as a mouse while this is off." }\n', ""),
+    ("the footnote says update when off", STROKES, '        guard on else { return String(localized: "Apple Pencil works as a mouse while this is off.") }\n', ''),
 ]
 caught = 0
 for name, rel, old, new in MUTANTS:

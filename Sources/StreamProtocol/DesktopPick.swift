@@ -69,22 +69,22 @@ public enum DesktopPick {
     // MARK: The words (the device's Settings panel; Sill for Mac's Settings › Displays)
 
     /// The switch, after the Mac's settings and their "Applies to every device" footnote (Title Case, as the panel's rows).
-    public static let row = "Bring Windows to the Desktop"
+    public static let row = String(localized: "Bring Windows to the Desktop")
     /// Under it, shown only while it is on.
-    public static let fillRow = "Fill the Desktop"
+    public static let fillRow = String(localized: "Fill the Desktop")
 
     /// The footnote under the two: what a pick does now, and what the other way does.
     public static func footnote(on: Bool, fill: Bool) -> String {
-        guard on else { return "A window or app you pick shows by itself. Turn this on to bring it to the Desktop you’re showing instead." }
-        return fill ? "A window or app you pick comes to the Desktop you’re showing, in front and filling it; the menu bar and Dock stay in view."
-                    : "A window or app you pick comes to the Desktop you’re showing, in front, at its own size."
+        guard on else { return String(localized: "A window or app you pick shows by itself. Turn this on to bring it to the Desktop you’re showing instead.") }
+        return fill ? String(localized: "A window or app you pick comes to the Desktop you’re showing, in front and filling it; the menu bar and Dock stay in view.")
+                    : String(localized: "A window or app you pick comes to the Desktop you’re showing, in front, at its own size.")
     }
 
     /// The line under the dimmed switches for a Mac that does not take it.
-    public static func needsNewerMac(mac: String) -> String { "Needs a newer Sill for Mac on \(mac.isEmpty ? "the Mac" : mac)." }
+    public static func needsNewerMac(mac: String) -> String { String(localized: "Needs a newer Sill for Mac on \(mac.isEmpty ? String(localized: "the Mac") : mac).") }
 
     /// Sill for Mac's footnote in Settings › Displays' Virtual Desktop section, where Open apps on the Virtual Desktop was.
-    public static let macFootnote = "A device with Bring Windows to the Desktop on (in its own Settings) brings a window it picks to the Desktop it shows, this Mac’s screens or the Virtual Desktop, and makes it fill it with Fill the Desktop on. One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes."
+    public static let macFootnote = String(localized: "A device with Bring Windows to the Desktop on (in its own Settings) brings a window it picks to the Desktop it shows, this Mac’s screens or the Virtual Desktop, and makes it fill it with Fill the Desktop on. One brought to the Virtual Desktop goes back where it was when the Virtual Desktop goes.")
 }
 
 /// Device → host (kind 54, `StreamMessageKind.bringToDesktop`): bring a window, or an app's window, to the Desktop this
