@@ -232,7 +232,7 @@ check("a keyboard that floats ends nothing, at the top or near the foot; nor one
 
 // MARK: - The search
 
-let mac = "Noah’s MacBook Pro"
+let mac = SettingsSearch.naming("Noah’s MacBook Pro")       // as the panel puts it into the words
 typealias Entry = SettingsSearch.Entry
 let entries: [Entry] = [
     Entry(setting: .quality, title: "Quality", choices: ["Low", "Balanced"], notes: ["Applies to every device streaming from \(mac). The stream restarts for a moment."]),
@@ -250,8 +250,9 @@ let entries: [Entry] = [
     Entry(setting: .cameraCorner, title: "Around the Camera"),
     Entry(setting: .whatsNew, title: "What’s New"),
 ]
-let search = SettingsSearch(entries, mac: mac)
+let search = SettingsSearch(entries)
 func finds(_ typed: String) -> [Setting] { search.hits(typed).map(\.setting) }
+func marked(_ text: String, _ typed: String) -> [String] { SettingsSearch.marks(text, typed).map { String(text[$0]) } }
 check("nothing typed, nothing found", finds("").isEmpty && finds("  ").isEmpty && finds("…").isEmpty)
 check("a name's word by its first letters, small or not", finds("rev") == [.reverseScrolling] && finds("REVERSE") == [.reverseScrolling])
 check("names first, then the everyday words, then the menu's name, then the notes", finds("scroll") == [.reverseScrolling, .touchMode]
@@ -267,12 +268,27 @@ check("the sentence that matched, where only it did", search.hits("round").first
 check("the Mac's name is no word of a setting's", finds("macbook").isEmpty && finds("noah").isEmpty && finds("paste mac") == [.paste])
 check("without its apostrophe or its accent", finds("whats") == [.whatsNew] && finds("pasté") == [.paste])
 // A Mac with a short name: its letters are in many words, and only where they stand as its name are they the Mac's.
-let short = SettingsSearch([Entry(setting: .mute, title: "Mute"), Entry(setting: .cameraMirror, title: "Mirror Camera", notes: ["What M sees is turned left to right."]),
-                            Entry(setting: .paste, title: "Paste on M")], mac: "M")
+let m = SettingsSearch.naming("M"), desktop = SettingsSearch.naming("Desktop")
+let short = SettingsSearch([Entry(setting: .mute, title: "Mute"), Entry(setting: .cameraMirror, title: "Mirror Camera", notes: ["What \(m) sees is turned left to right."]),
+                            Entry(setting: .paste, title: "Paste on \(m)")])
 check("a Mac's short name is no part of a longer word: its settings are still found by their names", short.hits("mute").map(\.setting) == [.mute]
       && short.hits("mirror").map(\.setting) == [.cameraMirror] && short.hits("paste mac").map(\.setting) == [.paste] && short.hits("sees").map(\.setting) == [.cameraMirror])
-check("nor is it marked as the name inside one", SettingsSearch.marks("Mute", "mu", mac: "M").map { String("Mute"[$0]) } == ["Mu"]
-      && SettingsSearch.marks("Paste on M", "m", mac: "M").isEmpty && SettingsSearch.names("Desk", in: "Virtual Desktop on Desk’s display").count == 1)
+check("nor is it marked as the name inside one", marked("Mute", "mu") == ["Mu"] && marked("Paste on \(m)", "m").isEmpty)
+// A Mac whose whole name is a word of settings' (#681's known defect, until 2026-12-28): the word stays theirs, the name the Mac's.
+let named = SettingsSearch([Entry(setting: .virtualDesktop, title: "Virtual Desktop", notes: ["Gives this iPhone a Desktop of its own on \(desktop)."]),
+                            Entry(setting: .bringWindows, title: "Bring Windows to the Desktop"), Entry(setting: .paste, title: "Paste on \(desktop)"),
+                            Entry(setting: .hdr, title: "Color", notes: ["What \(desktop) can show."])])
+check("a Mac called as a setting's word hides no setting", named.hits("desktop").filter { $0.place == .title }.map(\.setting) == [.virtualDesktop, .bringWindows])
+check("and is still no word itself", !named.hits("desktop").map(\.setting).contains(.paste) && !named.hits("desktop").map(\.setting).contains(.hdr)
+      && named.hits("paste mac").map(\.setting) == [.paste])
+check("the word marked in the settings' names, not in the Mac's", marked("Virtual Desktop", "desk") == ["Desk"] && marked("Paste on \(desktop)", "desk").isEmpty
+      && marked("A Desktop of its own on \(desktop)’s Desktop", "desktop") == ["Desktop", "Desktop"])
+check("the marks round it are never read", SettingsSearch.shown("Paste on \(desktop) Right Away") == "Paste on Desktop Right Away" && named.hits("paste").first?.entry.shown == "Paste on Desktop"
+      && SettingsSearch.shown("Mute") == "Mute" && SettingsSearch.words("on \(desktop)’s") == ["on", "desktop", "s"])
+let jr = SettingsSearch.naming("Mac Jr. No. 2")
+check("a stop in the Mac's name ends no sentence", SettingsSearch.sentences("Shows \(jr) here. And on \(jr). Then on.") == ["Shows \(jr) here.", "And on \(jr).", "Then on."])
+check("cut within the name, what is left of it is still the name's", SettingsSearch.names(in: "2\(jr.last!) and").count == 1 && SettingsSearch.names(in: "on \(jr.dropLast(3))").count == 1
+      && marked("No. 2\(jr.last!) and", "no 2") == [] && marked("on \(jr.dropLast(3))", "mac jr") == [])
 let groups = search.groups("trackpad")
 check("under their menus' names, in their places, the best menu first", groups.map(\.menu) == [.touch] && groups.first?.hits.map(\.setting) == [.trackpadSpeed, .touchMode, .reverseScrolling])
 check("the first screen's own by the Mac's name", search.groups("frame").map(\.menu) == [nil, .connection, .picture])
@@ -282,18 +298,17 @@ check("every hit in one group", ["frame", "sound", "mouse", "hdr"].allSatisfy { 
 check("everyday words for every setting, small ones", Setting.allCases.allSatisfy { !(SettingsSearch.everyday[$0] ?? "").isEmpty }
       && SettingsSearch.everyday.values.allSatisfy { $0 == $0.lowercased() })
 // What is marked.
-func marked(_ text: String, _ typed: String) -> [String] { SettingsSearch.marks(text, typed, mac: mac).map { String(text[$0]) } }
 check("the letters typed, of each word that begins so", marked("Reverse Scrolling", "scroll") == ["Scroll"] && marked("Trackpad: the trackpad", "tr") == ["Tr", "tr"])
 check("the longer of two that fit", marked("Trackpad Speed", "t track") == ["Track"])
 check("an apostrophe in between is marked along", marked("What’s New", "whats") == ["What’s"])
 check("never in the Mac's name", marked("Paste on \(mac)", "pas mac") == ["Pas"])
 check("nothing typed, nothing marked", marked("Mute", "").isEmpty)
 let long1 = "Lets apps on \(mac), such as FaceTime or Zoom, use this iPhone’s camera as “Sill Camera” while one of them runs."
-let cut = SettingsSearch.excerpt(long1, "camera", mac: mac)
-check("a long sentence begins near what was found and ends at a word", cut.hasPrefix("… ") && cut.contains("camera as") && cut.count <= SettingsSearch.longest + 2)
-let ended = SettingsSearch.excerpt("Lets apps on it, such as FaceTime or Zoom, use this iPhone’s camera and more of it.", "lets", mac: mac)
+let cut = SettingsSearch.excerpt(long1, "camera")
+check("a long sentence begins near what was found and ends at a word", cut.hasPrefix("… ") && cut.contains("camera as") && SettingsSearch.shown(cut).count <= SettingsSearch.longest + 2)
+let ended = SettingsSearch.excerpt("Lets apps on it, such as FaceTime or Zoom, use this iPhone’s camera and more of it.", "lets")
 check("one found at its start is cut at its end alone", ended == "Lets apps on it, such as FaceTime or Zoom, use this iPhone’s …")
-check("a short one whole", SettingsSearch.excerpt("Off until you tap it.", "tap", mac: mac) == "Off until you tap it.")
+check("a short one whole", SettingsSearch.excerpt("Off until you tap it.", "tap") == "Off until you tap it.")
 check("a note's sentences", SettingsSearch.sentences("One. Two? Up to 6.8 at most! And on") == ["One.", "Two?", "Up to 6.8 at most!", "And on"])
 let clip = "Text you copy is ready. With Paste on Mac Right Away off, Paste only puts it there. With Include Images on, images come too."
 let four = ["Share Clipboard", "Paste on Mac Right Away", "Include Images", "Paste on Mac"]
@@ -341,9 +356,9 @@ check("a menu opened at a setting goes to that row alone, not to the one of the 
 check("the newest favorite followed as it is added", panel.contains(".onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("Add a Favorite kept whole over the keyboard as it comes up with the menu", panel.contains("if addingFavorites, top != nil { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }"))
 check("a cut line marks the first word found alone: a mark out of sight would show on its “…”",
-      views.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
-      && found.contains("excerpt(line, typed, mac: mac), typed: typed, mac: mac, once: true)")
-      && found.contains("marks(text, typed, mac: mac).prefix(once ? 1 : .max)"))
+      views.contains("excerpt(line, typed), typed: typed, once: true)")
+      && found.contains("excerpt(line, typed), typed: typed, once: true)")
+      && found.contains("marks(text, typed).prefix(once ? 1 : .max)"))
 /// A declaration's text, to the line that closes it.
 func part(_ text: String, _ from: String) -> String {
     guard let a = text.range(of: from), let b = text.range(of: "\n    }\n", range: a.upperBound..<text.endIndex) else { return "" }
@@ -410,11 +425,19 @@ check("nothing moves under Reduce Motion", panel.contains("private var favorites
 // toggle").
 check("it finds the rows themselves, the pictures in one row", panel.contains("row: foundRow, open: open)") && panel.contains("guard setting.pictures else { return favoriteRow(setting) }")
       && panel.contains("if setting == .appIcon { AppIconPicker(oneRow: true) } else { control(setting) }"))
-check("in every setting there is here, the first page's own too", panel.contains("soughtKept.groups(SettingsMenus.settings(here).map(entry), typed: sought, mac: mac)"))
+check("in every setting there is here, the first page's own too", panel.contains("soughtKept.groups(entries(SettingsMenus.settings(here)), typed: sought)"))
+check("the Mac's name goes into the words with its marks, by the very functions the rows draw with, and is read without them",
+      part(panel, "    private func entries(_ settings: [SettingsMenus.Setting]) -> [SettingsSearch.Entry] {").contains("        var named = self\n        named.macInWords = SettingsSearch.naming(mac)\n        return settings.map(named.entry)\n")
+      && panel.contains("    private var mac: String { macInWords ?? (client.macName.isEmpty") && times(panel, "macInWords = ") == 1
+      && !part(panel, "    private func notes(_ setting: SettingsMenus.Setting) -> [String] {").contains("mac: client.macName")
+      && panel.contains("client.microphoneRow(mac: mac) { return [footnote] }") && !part(panel, "    private var recordingNote: String {").contains(": client.macName,")
+      && !views.contains("Text(entry.title") && views.contains("Copy.always($0.entry.shown)"))
+check("a row that has the Mac's name in its own is marked as the search knows it", found.contains("MarkedText(text: sought.named[text] ?? text, typed: sought.typed)")
+      && found.contains("($0.entry.shown, $0.entry.title)"))
 check("a menu's name opens it at the first setting found in it", found.contains("Button { open(menu, group.hits.first?.setting) } label: {"))
-check("the sentence that matched under a row, read whole", found.contains("if let line = hit.line {") && found.contains(".accessibilityLabel(line)"))
+check("the sentence that matched under a row, read whole", found.contains("if let line = hit.line {") && found.contains(".accessibilityLabel(SettingsSearch.shown(line))"))
 check("nothing found says so", found.contains("if groups.isEmpty {") && found.contains("Text(SettingsFavorites.Copy.none(typed))"))
-check("no row goes while its switch is turned: the same typed, the same found", found.contains("if let last, last.typed == typed, last.settings == settings, self.mac == mac { return (last.hits, last.groups) }"))
+check("no row goes while its switch is turned: the same typed, the same found", found.contains("if let last, last.typed == typed, last.settings == settings { return (last.hits, last.groups) }"))
 check("a menu opened puts the keyboard away and leaves what is typed", part(panel, "private func leaveFavorites() {").contains("seeking = false") && !part(panel, "private func leaveFavorites() {").contains("sought"))
 check("both searches are one field and one rule", found.contains("struct SettingsSearchField: View {") && times(views, "SettingsSearchField(") == 1 && times(panel, "SettingsSearchField(") == 1
       && times(panel, "SettingsSearch(") == 0 && times(views, "SettingsSearch(") == 0)

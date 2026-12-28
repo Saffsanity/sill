@@ -359,7 +359,10 @@ struct HostSettingsPanel: View {
         #endif
     }
 
-    private var mac: String { client.macName.isEmpty ? String(localized: "the Mac") : client.macName }
+    private var mac: String { macInWords ?? (client.macName.isEmpty ? String(localized: "the Mac") : client.macName) }
+    /// The Mac's name as the search's words have it, with its marks (SettingsSearch.naming), in the copy of this panel that `entries`
+    /// asks for them; nil in the one that is drawn.
+    var macInWords: String? = nil
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
     /// screen shows the last groups (Direct Wireless, Away from home, This iPad, Take the Tour, the version);
     /// in the book pose's columns each part at its end (the Mac's at Away from home, this device's at the version).
@@ -884,12 +887,12 @@ struct HostSettingsPanel: View {
     /// What is typed finds, in place of the list: the settings' own rows, each menu's under its name. They stay as they are while
     /// one of them is changed, whatever that does to the words under it.
     private func results(_ l: SettingsPane.Layout, column: CGRect, scroll: CGRect, page: CGRect) -> some View {
-        let found = soughtKept.groups(SettingsMenus.settings(here).map(entry), typed: sought, mac: mac)
+        let found = soughtKept.groups(entries(SettingsMenus.settings(here)), typed: sought)
         return part(bottom: l.bottom, column: column, scroll: scroll, page: page,
                     screen: SettingsScreen(place: foundPlace, layout: SettingsPaneKey(opening: opening, l)), systemEdges: l.systemEdgeEffectHidden) {
             SettingsFound(groups: found, typed: sought, mac: mac, opened: self.page, row: foundRow, open: open)
                 .id(SettingsFound.top)
-                .environment(\.settingsSought, SettingsSought(typed: sought, mac: mac))
+                .environment(\.settingsSought, SettingsSought(typed: sought, found: found))
         }
         .scrollDismissesKeyboard(.immediately)
         .modifier(ClearOfKeyboard(top: seeking ? keysTop : ownFields.top))
@@ -2696,12 +2699,20 @@ struct HostSettingsPanel: View {
         #else
         let typed: String? = nil
         #endif
-        return FavoritePicker(place: place, entries: SettingsMenus.settings(h).map(entry), mac: mac, chosen: favoritesKept, keyboardTop: keysTop,
+        return FavoritePicker(place: place, entries: entries(SettingsMenus.settings(h)), chosen: favoritesKept, keyboardTop: keysTop,
                               typedByHarness: typed, largestRows: Self.largestRowType, largestPinned: Self.largestPinnedType,
                               state: state, toggle: toggleFavorite, close: closeAdding)
     }
 
     // MARK: A setting in words (the menu favorites are added from, and its search)
+
+    /// The settings in words. The same functions give what the rows draw, so the Mac's name is told to them with its marks by a copy of
+    /// this panel, and stays known by its place in a sentence whatever the Mac is called.
+    private func entries(_ settings: [SettingsMenus.Setting]) -> [SettingsSearch.Entry] {
+        var named = self
+        named.macInWords = SettingsSearch.naming(mac)
+        return settings.map(named.entry)
+    }
 
     private func entry(_ setting: SettingsMenus.Setting) -> SettingsSearch.Entry {
         SettingsSearch.Entry(setting: setting, title: title(setting, mac: mac), choices: choices(setting), notes: notes(setting))
@@ -2945,7 +2956,7 @@ struct HostSettingsPanel: View {
             return SettingsSearch.about(title(setting, mac: mac), in: note, titles: [title(.sendAudio, mac: mac), title(.mute, mac: mac)])
         case .camera: return [cameraNote]
         case .cameraMirror: return [CameraPolicy.Copy.mirrorFootnote(mac: mac)]
-        case .microphone: if case .shown(_, let footnote) = client.microphoneRow { return [footnote] } else { return [] }
+        case .microphone: if case .shown(_, let footnote) = client.microphoneRow(mac: mac) { return [footnote] } else { return [] }
         case .touchMode: return [TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch))]
             + (TouchMode.offersNative(client.hostNativeTouch) ? [TouchMode.whenTouchesStop] : [])
         case .trackpadSpeed: return [TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac)]
@@ -3448,7 +3459,7 @@ struct HostSettingsPanel: View {
     private var recordingNote: String {
         let dimmed: Bool = { if case .startDimmed = client.recordingRow { return true } else { return false } }()
         return (dimmed ? RecordingPolicy.Copy.dimmedHint + " " : "")
-            + RecordingPolicy.Copy.footnote(mac: client.macName.isEmpty ? nil : client.macName, device: device,
+            + RecordingPolicy.Copy.footnote(mac: client.macName.isEmpty ? nil : mac, device: device,
                                             macShowsIt: RecordingPolicy.Copy.macShowsIt(recordings: client.hostRecordings),
                                             soundRow: RecordingPolicy.soundRow(macHasSound: client.macHasSound, sendAudio: client.settings.displayed?.sendAudio))
     }
