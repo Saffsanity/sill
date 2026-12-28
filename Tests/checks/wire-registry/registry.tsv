@@ -78,7 +78,7 @@ kind	55	gamepad	main	main	gated: list.gamepads, hello.gamepads
 kind	56	dictatedBreak	main	main	gated: list.dictatedBreaks; from a host only in answer
 kind	57	touches	main	main	gated: list.nativeTouch
 kind	58	macStats	main	main	gated: list.stats, hello.stats
-held	59	-	held	#558 (Trackpad Only), which must move off 51: held until Noah has answered it	
+kind	59	trackpadOnly	claimed	#558 feat/trackpad-only (Trackpad Only; 51 there)	gated: list.trackpad
 held	60	-	held	#195 (the relay)	
 held	61	-	held	#195 (the relay)	
 kind	62	connectionTest	main	main	gated: list.connectionTest, hello.connectionTest
@@ -86,6 +86,7 @@ kind	63	appDates	main	main	gated: list.appDates; from a host only in answer
 kind	64	textFocus	main	main	gated: hello.textFocus, list.textFocus
 kind	65	deviceTakes	main	main	gated: list.deviceTakes
 kind	66	identityProof	claimed	#666 pqc-identity	gated: hello.pqIdentity, list.pqIdentity
+kind	67	macKey	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
 held	250	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
 held	251	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
 held	252	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
@@ -102,11 +103,14 @@ number	DesktopDisplays.byNameGeneration	1	claimed	#765 virtual-by-name
 number	DesktopDisplays.startGeneration	1	main	main	
 number	DesktopPick.generation	1	main	main	
 number	DeviceTakes.generation	1	main	main	
+number	DictatedBreak.checkedGeneration	2	claimed	#774 ios-suggestions	
+number	DictatedBreak.completionGeneration	3	claimed	#779 tap-suggestions-mac	
 number	DictatedBreak.generation	1	main	main	
 number	Gamepad.generation	1	main	main	
 number	HDRWire.generation	1	main	main	
 number	ISOKeys.generation	2	0.7.0	main	
 number	InputSource.generation	1	main	main	
+number	KeyCombination.generation	1	claimed	key-row-join	said in WindowList.combinations
 number	LanguageKeys.generation	3	main	main	
 number	LockedMac.viewGeneration	1	0.6.1	main	
 number	MicrophoneCodec.generation	1	main	main	
@@ -120,6 +124,7 @@ number	StatsWire.generation	1	main	main
 number	SyncPolicy.current	2	main	main	
 number	SyncPolicy.generation	1	main	main	
 number	TextFocus.generation	1	main	main	
+number	TextFocus.placesGeneration	2	claimed	#774 ios-suggestions	
 number	TrackpadGesture.generation	1	0.4.0	main	
 number	UnlockTyping.followsGeneration	2	main	main	
 number	UnlockTyping.generation	2	main	main	
@@ -278,11 +283,14 @@ field	CursorKind.standard	Bool?	0.7.0	main	skipped
 field	DesktopDisplays.Named.stop	String	claimed	#765 virtual-by-name	gated
 field	DeviceTakes.picture	Bool?	main	main	skipped
 field	DeviceTakes.sound	Bool?	main	main	skipped
+field	DictatedBreak.after	String?	claimed	#774 ios-suggestions	skipped
 field	DictatedBreak.answer	Int?	main	main	skipped
 field	DictatedBreak.ask	Int?	main	main	skipped
 field	DictatedBreak.backspaces	Int?	main	main	skipped
+field	DictatedBreak.blind	Bool?	claimed	#779 tap-suggestions-mac	skipped
 field	DictatedBreak.dropped	Int?	main	main	skipped
 field	DictatedBreak.field	Int?	main	main	skipped
+field	DictatedBreak.otherwise	String?	claimed	#774 ios-suggestions	skipped
 field	DictatedBreak.text	String?	main	main	skipped
 field	FetchMenu.id	String?	0.4.0	main	skipped
 field	FetchMenu.title	String?	0.4.0	main	skipped
@@ -409,6 +417,21 @@ field	MacInfo.name	String	0.3.0	main	floor
 field	MacInfo.remoteAccess	Bool	0.3.0	main	floor
 field	MacInfo.remotePort	Int	0.3.0	main	floor
 field	MacInfo.v	Int	0.3.0	main	floor
+field	MacKeyAnswer.Item.id	String	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.Item.name	String	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.done	Bool?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.items	[Item]?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.key	String	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.more	Bool?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.n	Int?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.on	Bool?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.say	String?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.why	String?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAsk.key	String	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacKeyAsk.look	Bool?	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacKeyAsk.n	Int	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacKeyAsk.on	Bool?	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacKeyAsk.with	String?	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
 field	MacMenu.answering	Int?	0.4.0	main	skipped
 field	MacMenu.app	String?	0.4.0	main	skipped
 field	MacMenu.bundleID	String?	0.4.0	main	skipped
@@ -467,6 +490,8 @@ field	PadStatus.Player.slot	Int?	main	main	skipped
 field	PadStatus.players	[Player]?	main	main	skipped
 field	PadStatus.state	String?	main	main	skipped
 field	PairRequest.cable	Bool?	0.4.0	main	skipped
+field	PairRequest.plugged	Bool?	claimed	#772 cable-ask	skipped
+field	PairRequest.waits	Bool?	claimed	#772 cable-ask	skipped
 field	PairRequest.method	String	0.3.0	main	floor
 field	PairRequest.model	String?	0.3.0	main	floor
 field	PairRequest.name	String	0.3.0	main	floor
@@ -474,6 +499,7 @@ field	PairRequest.proof	String	0.3.0	main	floor
 field	PairRequest.v	Int	0.3.0	main	floor
 field	PairResult.macID	String?	0.3.0	main	floor
 field	PairResult.message	String?	0.4.0	main	skipped
+field	PairResult.waiting	Bool?	claimed	#772 cable-ask	skipped
 field	PairResult.method	String?	0.4.0	main	skipped
 field	PairResult.name	String?	0.3.0	main	floor
 field	PairResult.ok	Bool	0.3.0	main	floor
@@ -528,8 +554,11 @@ field	SyncStep.op	String	main	main	skipped
 field	SyncStep.sha256	String	main	main	skipped
 field	SyncStep.to	String?	main	main	skipped
 field	TextFocus.editable	Bool	main	main	skipped
+field	TextFocus.empty	Bool?	claimed	#774 ios-suggestions	skipped
+field	TextFocus.place	String?	claimed	#774 ios-suggestions	skipped
 field	TextFocus.secure	Bool	main	main	skipped
 field	TextFocus.tap	Bool?	main	main	skipped
+field	TextFocusAsk.places	Bool?	claimed	#774 ios-suggestions	skipped
 field	TextFocusAsk.stop	Bool?	main	main	skipped
 field	TouchFrame.Finger.end	String?	main	main	skipped
 field	TouchFrame.Finger.id	Int	main	main	skipped
@@ -579,6 +608,7 @@ field	WindowList.appDates	Int?	main	main	skipped
 field	WindowList.camera	Int?	main	main	skipped
 field	WindowList.capsLockSwitches	Bool?	main	main	skipped
 field	WindowList.clipboard	Int?	0.6.0	main	skipped
+field	WindowList.combinations	Int?	claimed	key-row-join	skipped
 field	WindowList.connectionTest	Int?	main	main	skipped
 field	WindowList.desktopByName	Int?	claimed	#765 virtual-by-name	skipped
 field	WindowList.desktopDisplay	Int?	0.6.2	main	skipped
@@ -601,6 +631,7 @@ field	WindowList.launchID	String?	0.3.0	main	floor
 field	WindowList.lockOnSills	Bool?	main	main	skipped
 field	WindowList.locked	Bool?	0.6.0	main	skipped
 field	WindowList.macBattery	MacBattery?	main	main	skipped
+field	WindowList.macKeys	[String]?	claimed	#763 key-row-mac-keys	skipped
 field	WindowList.macName	String	0.3.0	main	floor
 field	WindowList.microphone	Int?	main	main	skipped
 field	WindowList.nativeTouch	Int?	main	main	skipped
@@ -618,6 +649,7 @@ field	WindowList.textFocus	Int?	main	main	skipped
 field	WindowList.unlockTyping	Int?	main	main	skipped
 field	WindowList.windows	[WindowInfo]	0.3.0	main	floor
 case	InputEvent.inputSource	(language: String?)	main	main	gated: list.inputSource
+case	InputEvent.combination	(character: String, modifiers: UInt64)	claimed	key-row-join	gated: WindowList.combinations
 case	InputEvent.key	(hidUsage: UInt16, down: Bool, modifiers: UInt64)	0.3.0	main	floor
 case	InputEvent.magnify	(PinchPhase, x: Double, y: Double, amount: Double)	0.7.0	main	gated: list.pinch
 case	InputEvent.pointer	(PointerAction, x: Double, y: Double)	0.3.0	main	floor
@@ -676,6 +708,8 @@ key	Sill.combineControllers	GamepadPolicy.swift, HostSettingsPanel.swift	claimed
 key	Sill.connectionStyle	ConnectionList.swift, ContentView.swift	0.6.0	main	
 key	Sill.connectionTest	ConnectionTester.swift	main	main	
 key	Sill.coverHingeDownOnly	CoverTurning.swift, CoverTurningKeeper.swift, HostSettingsPanel.swift	main	main	
+key	Sill.creaseStrip	CreaseStrip.swift, HostSettingsPanel.swift, PortraitStreamScreen.swift	claimed	#754 crease-strip	
+key	Sill.creaseStripTrial	CreaseStrip.swift	claimed	#754 crease-strip	
 key	Sill.customDeviceName	HostSettingsPanel.swift, Names.swift	main	main	
 key	Sill.dictatedLineBreaks	HostSettingsPanel.swift, SoftNewlines.swift	main	main	
 key	Sill.directWirelessMacs	StreamClient.swift	0.3.0	main	
@@ -687,14 +721,18 @@ key	Sill.functionKeys	HostSettingsPanel.swift, PhoneKeyRow.swift, PortraitStream
 key	Sill.gameController	GamepadPolicy.swift, HostSettingsPanel.swift	main	main	
 key	Sill.hideAaUnusable	AaButton.swift, HostSettingsPanel.swift, StreamScreen.swift	main	main	
 key	Sill.hideThumbnailsWhileTyping	HostSettingsPanel.swift, PhoneKeyboardLift.swift, PortraitStreamScreen.swift	0.7.0	main	
+key	Sill.frameRate	HostSettingsPanel.swift, StreamFrameRate.swift, StreamScreen.swift	claimed	#635 fps-90	
 key	Sill.highFrameRateAway	ContentView.swift, HostSettingsPanel.swift, StreamFrameRate.swift, StreamScreen.swift	main	main	
 key	Sill.holdThenDrag	HostSettingsPanel.swift, TouchHold.swift	0.7.0	main	
 key	Sill.holdToLockModifiers	HostSettingsPanel.swift, KeyChords.swift, PortraitStreamScreen.swift, StreamScreen.swift	0.7.0	main	
 key	Sill.iOSExits	LastCloseKeeper.swift	claimed	#674 cellular-close	
 key	Sill.iconMenuKnocked	IconMenuDoor.swift	claimed	#707 home-quick-actions	
 key	Sill.keepInBackground	BackgroundStay.swift, HostSettingsPanel.swift	main	main	
+key	Sill.keyRow.	KeyRowStore: a key row of one's own, .phone and .halves	claimed	#762 key-row-customize	left alone
+key	Sill.keyRowTapped	KeyRowHint: a key of the editor was tapped once	claimed	#762 key-row-customize	left alone
 key	Sill.keyboardHints	InputOverlay.swift	0.6.1	main	
-key	Sill.laptopKeyboard	HostSettingsPanel.swift, LaptopKeyboard.swift, PortraitStreamScreen.swift	claimed	#597 laptop-keyboard	
+key	Sill.laptopKeyboard	HostSettingsPanel.swift, LaptopKeyboard.swift, PortraitStreamScreen.swift, StreamScreen.swift	claimed	#597 laptop-keyboard	
+key	Sill.laptopKeyboardFlat	HostSettingsPanel.swift, LaptopFlat.swift, StreamScreen.swift	claimed	#770 laptop-flat	
 key	Sill.largerPicture	HostSettingsPanel.swift, StreamClient.swift, StreamScreen.swift	0.6.0	main	
 key	Sill.lastClose	LastCloseKeeper.swift	claimed	#674 cellular-close	
 key	Sill.liveActivities	HostSettingsPanel.swift, LiveActivityPolicy.swift	claimed	#725 live-activities	
@@ -724,20 +762,27 @@ key	Sill.settings.favorites	SettingsFavoritesView.swift	claimed	#680 settings-fa
 key	Sill.settings.favorites.foot	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
 key	Sill.settings.favorites.pick	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
 key	Sill.settings.found	SettingsSearchView.swift	claimed	#681 settings-search	
+key	Sill.settings.pane	SettingsFoldRest.swift	claimed	#791 settings-fold-rest	
 key	Sill.settings.rows	SettingsPager.swift	main	main	
 key	Sill.settingsFavorites	HostSettingsPanel.swift, SettingsFavorites.swift	claimed	#680 settings-favorites, #681 settings-search	
+key	Sill.settingsTour	SettingsTourOverlay.swift, SettingsTourPolicy.swift	claimed	#778 tour-080	
 key	Sill.setup	SetupPolicy.swift, SetupScreen.swift	claimed	#724 first-run, #726 first-run-desktop, #727 first-run-island	
 key	Sill.setupDesktop	SetupPolicy.swift, SetupScreen.swift	claimed	#724 first-run, #726 first-run-desktop, #727 first-run-island	
+key	Sill.setupSkipped	SettingsTourOverlay.swift, SetupPolicy.swift	claimed	#778 tour-080	
 key	Sill.shakeToShowControls	FullScreenPolicy.swift, HostSettingsPanel.swift, StreamScreen.swift	0.6.2	main	
 key	Sill.shareCamera	HostSettingsPanel.swift, StreamClient+Camera.swift	main	main	
 key	Sill.shareClipboard	HostSettingsPanel.swift, StreamClient+Clipboard.swift	0.6.0	main	
 key	Sill.showFavorites	AppsList.swift, StreamScreen.swift	main	main	
+key	Sill.soundKey	CreaseStripView.swift, HostSettingsPanel.swift, PortraitStreamScreen.swift, SoundKey.swift	claimed	#753 sound-key	
 key	Sill.soundMuted	StreamClient+Audio.swift	0.6.0	main	
 key	Sill.standardFunctionKeys	FunctionKeys.swift, HostSettingsPanel.swift, PortraitStreamScreen.swift	main	main	
 key	Sill.startInFullScreen	FullScreenPolicy.swift, HostSettingsPanel.swift, StreamScreen.swift	main	main	
+key	Sill.swipeToType	HostSettingsPanel.swift, LaptopKeyboardView.swift, PortraitStreamScreen.swift, SwipeToType.swift	claimed	#755 swipe-typing	
 key	Sill.syncFolder	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
 key	Sill.syncNotices	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
 key	Sill.syncOwnNotices	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
+key	Sill.systemSuggestions	HostSettingsPanel.swift, SystemSuggestions.swift	claimed	#774 ios-suggestions	
+key	Sill.tapSuggestions	HostSettingsPanel.swift, LaptopKeyboardView.swift, TapSuggestions.swift	claimed	#773 tap-suggestions	
 key	Sill.textFieldKeyboard	HostSettingsPanel.swift, TextFieldKeyboard.swift	main	main	
 key	Sill.thisRun	LastCloseKeeper.swift	claimed	#674 cellular-close	
 key	Sill.thumbnailHold	HostSettingsPanel.swift, StreamScreen.swift, ThumbnailHold.swift	0.6.0	main	
@@ -811,6 +856,8 @@ mackey	lockOnlyAfterAway	HostSettings.swift	0.7.0	main
 mackey	lockSleepsDisplay	HostSettings.swift	0.7.0	main	
 mackey	lockWait	HostSettings.swift	0.7.0	main	
 mackey	logShowsStats	HostSettings.swift	0.3.0	main	
+mackey	macMicLevels	MacKeyDoer: the levels of the microphones it muted	claimed	#763 key-row-mac-keys	left alone
+mackey	openKeyFolders	MacKeyDoer: how Documents, Desktop and Downloads went when the Open key last opened them	claimed	#763 key-row-mac-keys	left alone
 mackey	macName	HostSettings.swift	main	main	
 mackey	maxFPS	HostSettings.swift	0.3.0	main	
 mackey	menuBarIcon	HostSettings.swift	main	main	
@@ -829,6 +876,7 @@ mackey	settingsTab	HostSettings.swift	0.3.0	main
 mackey	shareClipboard	HostSettings.swift	0.6.0	main	
 mackey	shareClipboardImages	HostSettings.swift	0.7.0	main	
 mackey	shareFiles	HostSettings.swift	0.7.0	main	
+mackey	shortcutsByDevices	HostSettings: Devices Can Run Your Shortcuts	claimed	#763 key-row-mac-keys	left alone
 mackey	showPairingWindowToScreenSharing	HostSettings.swift	0.6.0	main	
 mackey	syncFolder	HostSettings.swift	main	main	
 mackey	terminalPairing	HostSettings.swift	main	main	

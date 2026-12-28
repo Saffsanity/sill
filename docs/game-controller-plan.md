@@ -475,12 +475,16 @@ listens to player 1 alone. (Steam's reports, §3c, are two forms of one controll
 - **Two sticks pushed at once:** the one further from its centre counts, whole, never a sum or a mixture; the left and the right
   stick each for itself. Pushed exactly alike, the controller that came first.
 - One of them unplugged, or the touch controller turned off, lets go of its own buttons alone; the player stays.
-- Turned on or off in a game, what is held goes on under the new players. On: the device's other players go at once, so that the game
-  is not left with a second controller nobody holds (a player is otherwise kept while its device is connected, §3c).
+- Turned on or off in a game, what is held goes on under the new players. On: the first player the device has is the one player, and what
+  becomes of its others turns on whether anything was pressed or moved on any of them since they were made (`Player.used`):
+  - it was, so a game may be running: they are let go and kept at rest while the device is connected, as the player of an unplugged
+    controller is (§3c). No game sees a controller disconnect (until 2026-12-28 it did: they went at once). Turned off again, they
+    are the same players as before. A game started later while that device is still connected finds the resting one too.
+  - it was not: they go at once, so a game started afterwards finds one controller.
 
 **Where it is made: on the device** (`GamepadPolicy.Combiner`), before anything is sent. So it works with every Mac that takes
 controllers, and there is no Mac for which the switch has to be unavailable. The wire gets two optional fields in the list
-(type 2): `combined`, by which this Mac lets the other players go at once, and `parts`, the names for the Mac's Settings and log. A Mac
+(type 2): `combined`, by which this Mac makes the first player the one and lets the others go, and `parts`, the names for the Mac's Settings and log. A Mac
 before them skips both: it has one controller of the device's, by the name "Combined Controllers", and lets the other go because it left the list.
 
 **Connected Controllers**, on the same page, nothing when there is none: each controller iOS reports, whether Game Controller is on or

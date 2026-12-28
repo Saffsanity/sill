@@ -305,32 +305,32 @@ enum GamepadPolicy {
     /// over its last report when it says (`ms`).
     static func readout(_ s: PadState, ms: Double? = nil) -> String {
         let names: [(PadButtons, String)] = [(.south, "A"), (.east, "B"), (.west, "X"), (.north, "Y"), (.leftShoulder, "LB"),
-                                             (.rightShoulder, "RB"), (.leftStick, "L3"), (.rightStick, "R3"), (.view, "View"),
-                                             (.menu, "Menu"), (.home, "Home"), (.share, "Share"), (.up, "↑"), (.down, "↓"),
+                                             (.rightShoulder, "RB"), (.leftStick, "L3"), (.rightStick, "R3"), (.view, String(localized: "View")),
+                                             (.menu, String(localized: "Menu")), (.home, String(localized: "Home (controller button)", defaultValue: "Home", comment: "A game controller’s Home button, as it is printed on it")), (.share, String(localized: "Share")), (.up, "↑"), (.down, "↓"),
                                              (.left, "←"), (.right, "→"), (.paddle1, "P1"), (.paddle2, "P2"), (.paddle3, "P3"),
-                                             (.paddle4, "P4"), (.touchpad, "Touchpad"), (.mute, "Mute")]
+                                             (.paddle4, "P4"), (.touchpad, String(localized: "Touchpad")), (.mute, String(localized: "Mute (controller button)", defaultValue: "Mute", comment: "A game controller’s microphone button, as its maker names it"))]
         let held = names.filter { s.held.contains($0.0) }.map(\.1)
         func axis(_ v: Int16) -> String { String(format: "%.2f", Double(v) / 32767).replacingOccurrences(of: "-", with: "−") }
         func trigger(_ v: UInt16) -> String { String(format: "%.2f", Double(v) / 65535) }
-        var parts = [held.isEmpty ? "Nothing pressed" : held.joined(separator: " "),
+        var parts = [held.isEmpty ? String(localized: "Nothing pressed") : held.joined(separator: " "),
                      "L \(axis(s.lx)) \(axis(s.ly))", "R \(axis(s.rx)) \(axis(s.ry))",
-                     "LT \(trigger(s.lt)) RT \(trigger(s.rt))"]
-        if let ms, ms.isFinite, ms >= 0 { parts.append("\(Int(ms.rounded())) ms from the controller") }
+                     String(localized: "LT \(trigger(s.lt)) RT \(trigger(s.rt))")]
+        if let ms, ms.isFinite, ms >= 0 { parts.append(String(localized: "\(Int(ms.rounded())) ms from the controller")) }
         return parts.joined(separator: " · ")
     }
 
     // MARK: Words (Settings › This iPad / This iPhone)
 
-    static let title = "Game Controller"
+    static let title = String(localized: "Game Controller")
 
     /// The footnote under the switch. Off: what it does. On: where to pair a controller while there is none (`found`), and why no
     /// game has them while none has (`waiting`); else what it does. What this device sees stands in Connected Controllers
     /// (`rows`), whatever the Mac says of it (Noah, 2026-12-22, his Xbox controller with a Mac that couldn't make one yet:
     /// "Didn't work … at all, it worked in other iOS applications").
     static func footnote(on: Bool, device: String, mac: String, waiting: String?, found: Bool) -> String {
-        let what = "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable."
+        let what = String(localized: "Play games on \(mac) with a controller connected to this \(device) by Bluetooth or a cable.")
         guard on else { return what }
-        let said = [found ? nil : "No controller found. Pair one in Settings › Bluetooth, or plug one in.", waiting].compactMap { $0 }
+        let said = [found ? nil : String(localized: "No controller found. Pair one in Settings › Bluetooth, or plug one in."), waiting].compactMap { $0 }
         return said.isEmpty ? what : said.joined(separator: "\n")
     }
 
@@ -339,7 +339,7 @@ enum GamepadPolicy {
     static func reads(extended: Bool, a: Bool, stick: Bool, dpad: Bool) -> Bool { extended || (a && (stick || dpad)) }
 
     /// Under the name of a controller Sill does not read (`reads`), so that it is never silently missing.
-    static let unread = "Sill can’t read this controller."
+    static var unread: String { String(localized: "Sill can’t read this controller.") }
 
     /// What this device has: each controller's name by its slot, the touch controller's slot while it is plugged in on the
     /// Mac, and the names of the controllers Sill does not read (`reads`).
@@ -351,7 +351,7 @@ enum GamepadPolicy {
 
     // MARK: Connected Controllers (Noah, 2026-12-24: "show connected controllers in the controllers settings page")
 
-    static let listTitle = "Connected Controllers"
+    static var listTitle: String { String(localized: "Connected Controllers") }
 
     /// One controller in the list: its name, which player it is on the Mac, and a line under it.
     struct Row: Equatable, Identifiable {
@@ -370,12 +370,12 @@ enum GamepadPolicy {
         let playing = mine.filter { pads || $0 == seen.touch }
         var rows = mine.map { slot -> Row in
             let player = playing.contains(slot) ? players[Int(macSlot(slot, combined: combined))] : nil
-            return Row(id: Int(slot), name: seen.names[slot] ?? "Controller", status: status(player: player, together: combined && playing.count > 1),
+            return Row(id: Int(slot), name: seen.names[slot] ?? String(localized: "Controller"), status: status(player: player, together: combined && playing.count > 1),
                        detail: playing.contains(slot) ? readings[slot] : nil)
         }
         if touch, seen.touch == nil {
             rows.append(Row(id: Gamepad.maxPads, name: touchName, status: status(player: nil, together: false),
-                            detail: joins && touchSlot(beside: Set(seen.names.keys), combined: combined) != nil ? "Joins when Settings closes." : nil))
+                            detail: joins && touchSlot(beside: Set(seen.names.keys), combined: combined) != nil ? String(localized: "Joins when Settings closes.") : nil))
         }
         return rows + seen.unread.enumerated().map { Row(id: Gamepad.maxPads + 1 + $0.offset, name: $0.element, status: status(player: nil, together: false), detail: unread) }
     }
@@ -383,8 +383,8 @@ enum GamepadPolicy {
     /// A controller's player, "Player 1", or "Player 1, combined" where others are the same one; no player for a number that is
     /// none's.
     static func status(player: Int?, together: Bool) -> String {
-        guard let n = playerIndex(player) else { return "Not in use" }
-        return "Player \(n + 1)" + (together ? ", combined" : "")
+        guard let n = playerIndex(player) else { return String(localized: "Not in use") }
+        return together ? String(localized: "Player \(n + 1), combined") : String(localized: "Player \(n + 1)")
     }
 
     /// Why no game on the Mac has this device's controllers now, in words, or nil while they reach games. A Mac whose list
@@ -392,18 +392,18 @@ enum GamepadPolicy {
     /// list leaves them out too, and its status says why. Under the switches in Settings, and on the touch controller
     /// itself (TouchPadRoom.note).
     static func waiting(device: String, mac: String, hostGamepads: Int?, status: PadStatus.State?) -> String? {
-        if hostGamepads == nil, status == nil { return "Update Sill on \(mac) to use it there." }
+        if hostGamepads == nil, status == nil { return String(localized: "Update Sill on \(mac) to use it there.") }
         switch status {
         case .off?, nil where hostGamepads == 0:
-            return "Turn on Use iPhone and iPad controllers in Sill’s Settings on \(mac)."
+            return String(localized: "Turn on Use iPhone and iPad controllers in Sill’s Settings on \(mac).")
         case .notReady?:
-            return "This version of Sill on \(mac) can’t make game controllers yet."
+            return String(localized: "This version of Sill on \(mac) can’t make game controllers yet.")
         case .unpaired?:
-            return "Pair this \(device) with \(mac) to use it."
+            return String(localized: "Pair this \(device) with \(mac) to use it.")
         case .full?:
-            return "\(mac) has four controllers already."
+            return String(localized: "\(mac) has four controllers already.")
         case .locked?, .offConsole?:
-            return "It waits while \(mac) is locked."
+            return String(localized: "It waits while \(mac) is locked.")
         default:
             return nil
         }
@@ -413,9 +413,9 @@ enum GamepadPolicy {
 
     /// Touch Controller, this device's switch: off unless turned on.
     static let touchSwitchKey = "Sill.touchController"
-    static let touchTitle = "Touch Controller"
+    static let touchTitle = String(localized: "Touch Controller")
     /// The touch controller's name for the Mac and in Settings' lines.
-    static let touchName = "Touch Controller"
+    static let touchName = String(localized: "Touch Controller")
 
     /// The footnote under the touch controller's switch: while it is on and no game has it, why, first (`waiting`; Noah,
     /// 2026-12-22: "Can it even be used on a game?"); then where the picture still takes touches while it is on
@@ -423,29 +423,30 @@ enum GamepadPolicy {
     /// 2026-12-20: the regular touch back only "until they went to settings and toggled the regular touchscreen back").
     /// `trackpad`: its own trackpad is on (`touchTrackpadKey`), so there is one while the usual one is away.
     static func touchFootnote(on: Bool, trackpad: Bool, mac: String, waiting: String?) -> String {
-        let what = "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller. "
-            + "Held upright, the picture still takes touches; held sideways or in Full Screen it takes none. "
-            + (trackpad ? "The trackpad is a small one in the middle." : "There is no trackpad.") + " Turn it off here to go back."
+        let what = [String(localized: "Sticks and buttons in place of the trackpad (over the picture held sideways), to play games on \(mac) without a controller."),
+                    String(localized: "Held upright, the picture still takes touches; held sideways or in Full Screen it takes none."),
+                    trackpad ? String(localized: "The trackpad is a small one in the middle.") : String(localized: "There is no trackpad."),
+                    String(localized: "Turn it off here to go back.")].joined(separator: sentenceGap)
         guard on, let waiting else { return what }
-        return waiting + " " + what
+        return waiting + sentenceGap + what
     }
 
     /// The trackpad in the middle of the touch controller (TouchPadTrackpad), this device's switch under Touch Controller's:
     /// on unless turned off (Noah, 2026-12-25: "The trackpad is on by default with a switch in settings to turn it off").
     static let touchTrackpadKey = "Sill.touchControllerTrackpad"
     static let touchTrackpadDefaultOn = true
-    static let touchTrackpadTitle = "Trackpad"
-    static let touchTrackpadFootnote = "A trackpad in the middle of the controller that works like Sill’s own: drag to move the pointer, tap to click, two fingers to scroll. Over the picture it is hidden until you touch it."
+    static var touchTrackpadTitle: String { String(localized: "Trackpad") }
+    static var touchTrackpadFootnote: String { String(localized: "A trackpad in the middle of the controller that works like Sill’s own: drag to move the pointer, tap to click, two fingers to scroll. Over the picture it is hidden until you touch it.") }
 
     // MARK: Combine Controllers (Noah, 2026-12-24: "Make it a toggle in controller settings off by default")
 
     /// Combine Controllers, this device's switch: off unless turned on. Off, the touch controller and each controller connected
     /// to the device are players of their own on the Mac, which a game that takes only its first controller does not expect.
     static let combineSwitchKey = "Sill.combineControllers"
-    static let combineTitle = "Combine Controllers"
+    static var combineTitle: String { String(localized: "Combine Controllers") }
 
     static func combineFootnote(device: String, mac: String) -> String {
-        "The Touch Controller and every controller connected to this \(device) are one player on \(mac); when this is off, each is its own player."
+        String(localized: "The Touch Controller and every controller connected to this \(device) are one player on \(mac); when this is off, each is its own player.")
     }
 
     /// The slot by which the Mac knows the controller in `slot`.
@@ -522,4 +523,10 @@ enum GamepadPolicy {
         }
         return PadList(pads: [one], combined: true)
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as
+/// HostSettingsPanel's).
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

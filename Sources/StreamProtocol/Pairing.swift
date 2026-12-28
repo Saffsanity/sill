@@ -217,6 +217,17 @@ public enum HomeDoorTXT {
     }
 }
 
+/// The Bonjour TXT record's `c`, beside `p`: "1" while this Mac asks its person before it pairs an iPhone or iPad over the
+/// USB cable. A device that reads it says so, and asks once by itself each time it is plugged in with Sill open. None from
+/// a Mac that pairs over the cable by itself, or from before the question: there a tap asks, as it always did. A device
+/// from before skips it.
+public enum CableTXT {
+    /// The TXT key.
+    public static let key = "c"
+    public static let asks = "1"
+    public static func reads(_ value: String?) -> Bool { value == asks }
+}
+
 /// The QR code's content, also a link another app can hand over (always behind a confirmation on
 /// the device): `sill://pair?v=1&m=<macID>&k=<fp>&s=<secret>&n=<Mac name>&p=<port>&a=<address>…`.
 /// About 230 bytes: a version 11 QR code at level M.

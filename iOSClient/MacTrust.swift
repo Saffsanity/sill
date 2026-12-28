@@ -73,8 +73,10 @@ enum MacTrust {
         // (StreamClient.updateClipboardSubscription), since its copies are heard from no other (`into`).
         case .clipboard:
             return .any
-        // The proof of this device's post-quantum identity, which names it (SessionLink.sendProof).
-        case .identityProof:
+        // The proof of this device's post-quantum identity, which names it (SessionLink.sendProof). And a key the Mac does
+        // itself: it takes one from no device it is not paired with, and what goes with one (a shortcut's identifier, a folder,
+        // an address) was kept here for the person's own Mac.
+        case .identityProof, .macKey:
             return .proven
         // This device's own: the password it keeps for its Mac, its camera and microphone, its files and folder.
         case .unlockTyping, .camera, .microphone, .fileTransfer, .fileChunk:
@@ -104,6 +106,9 @@ enum MacTrust {
         // What it copied, which would replace this device's clipboard; files, and the Sill Folder's steps; what it
         // wants of the camera; what became of the password.
         case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping:
+            return .proven
+        // The answers to those keys: the names of the person's shortcuts, which only their own Mac has.
+        case .macKey:
             return .proven
         // Pairing has a connection of its own; the rest only a device sends.
         case .pairRequest, .pairResult, .deviceTakes, .selectSource, .launchApp, .bringToDesktop, .nextDisplay, .windowCommand, .input,

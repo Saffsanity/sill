@@ -18,7 +18,7 @@ final class WindowSizer {
 
     /// How far apart (in points) the SCWindow's frame and an AX window's frame may be and still be
     /// the same window. Covers rounding between the two APIs, not a window that moved.
-    private static let frameTolerance: CGFloat = 4
+    nonisolated private static let frameTolerance: CGFloat = 4
 
     /// What `resize` did, for the window's way back (WindowRestore, issue #57): the window's element,
     /// matched once, with the frame it had before this resize (`placement.originalFrame`), and the
@@ -194,6 +194,21 @@ final class WindowSizer {
             return abs(f.minX - rect.minX) <= frameTolerance && abs(f.minY - rect.minY) <= frameTolerance
                 && abs(f.width - rect.width) <= frameTolerance && abs(f.height - rect.height) <= frameTolerance
         }
+    }
+
+    /// The window of `pid` that has the keyboard, else its main one: a standard window or a dialog, never a sheet, a panel or
+    /// a menu. For a key that moves "the window" while the Desktop streams.
+    nonisolated static func focusedWindow(of pid: pid_t) -> AXUIElement? {
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return nil }
+        for attribute in [kAXFocusedWindowAttribute, kAXMainWindowAttribute] {
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(app, attribute as CFString, &value) == .success, let value,
+                  CFGetTypeID(value) == AXUIElementGetTypeID() else { continue }
+            let window = value as! AXUIElement
+            AXUIElementSetMessagingTimeout(window, 1.0)
+            if [kAXStandardWindowSubrole, kAXDialogSubrole].contains(string(of: window, kAXSubroleAttribute) ?? "") { return window }
+        }
+        return nil
     }
 
     /// Moves a window's top-left corner (CG global points).
@@ -435,23 +450,31 @@ final class WindowSizer {
     ///    among the title matches if there were any, else among all of the app's windows.
     /// 3. Otherwise nil: resizing the wrong window is worse than not resizing.
     private static func axWindow(matching window: SCWindow, in app: AXUIElement) -> AXUIElement? {
+        axWindow(titled: window.title ?? "", id: window.windowID, frame: window.frame, in: app)
+    }
+
+    /// The same for a window known by its number, title and last frame, from any thread.
+    nonisolated static func axWindow(titled title: String, id: CGWindowID, frame: CGRect, in app: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
               let candidates = value as? [AXUIElement] else { return nil }
-        return axWindow(matching: window, among: candidates)
+        return axWindow(titled: title, id: id, frame: frame, among: candidates)
     }
 
     private static func axWindow(matching window: SCWindow, among candidates: [AXUIElement]) -> AXUIElement? {
+        axWindow(titled: window.title ?? "", id: window.windowID, frame: window.frame, among: candidates)
+    }
+
+    nonisolated private static func axWindow(titled title: String, id: CGWindowID, frame known: CGRect, among candidates: [AXUIElement]) -> AXUIElement? {
         guard !candidates.isEmpty else { return nil }
         // The timeout on `app` does not carry over to its windows: a busy app would otherwise hold
         // the main thread for the ~1.5 s default per candidate.
         for c in candidates { AXUIElementSetMessagingTimeout(c, 0.5) }
 
-        let title = window.title ?? ""
         let titled = title.isEmpty ? [] : candidates.filter { string(of: $0, kAXTitleAttribute) == title }
         if titled.count == 1 { return titled[0] }
 
-        let bounds = liveBounds(of: window.windowID) ?? window.frame
+        let bounds = liveBounds(of: id) ?? known
         let pool = titled.isEmpty ? candidates : titled
         return pool.first { candidate in
             guard let f = frame(of: candidate) else { return false }
@@ -515,7 +538,7 @@ final class WindowSizer {
 
     // MARK: AX attribute plumbing
 
-    private static func string(of element: AXUIElement, _ attribute: String) -> String? {
+    nonisolated private static func string(of element: AXUIElement, _ attribute: String) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success else { return nil }
         return value as? String

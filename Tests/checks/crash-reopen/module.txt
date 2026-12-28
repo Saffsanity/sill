@@ -1,0 +1,7 @@
+# Opening Sill again after a crash: the rules, the handler and the short run after it, compiled whole.
+flags: -package-name sill
+Sources/SillHost/ReopenPolicy.swift
+Sources/SillHost/ReopenCount.swift
+Sources/SillHost/CrashReopenPolicy.swift
+Sources/SillHost/CrashCatch.swift
+Sources/SillHost/CrashReopen.swift

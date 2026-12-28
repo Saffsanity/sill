@@ -9,7 +9,7 @@ M = [
     ("F4 opens dictation", F, "case .f4: return .spotlight", "case .f4: return .dictation"),
     ("F7 and F9 swapped", F, ["case .f7: return .rewind", "case .f9: return .fastForward"], ["case .f7: return .fastForward", "case .f9: return .rewind"]),
     ("F11's icon as F12's", F, 'case .f11: return "speaker.wave.1"', 'case .f11: return "speaker.wave.3"'),
-    ("F6's words another's", F, 'case .f6: return "Do Not Disturb"', 'case .f6: return "Sleep"'),
+    ("F6's words another's", F, 'case .f6: return String(localized: "Do Not Disturb")', 'case .f6: return "Sleep"'),
     ("Standard Function Keys on by default", F, "static let standardDefault = false", "static let standardDefault = true"),
     ("a tap presses the F key", F, "return standard ? (.key, .icon) : (.icon, .key)", "return (.key, .icon)"),
     ("Standard Function Keys changes nothing", F, "return standard ? (.key, .icon) : (.icon, .key)", "return (.icon, .key)"),
@@ -39,7 +39,7 @@ M = [
     ("VoiceOver hears the other one first", F, "tap == .icon ? \"\\(action), \\(name)\" : \"\\(name), \\(action)\"", "tap == .key ? \"\\(action), \\(name)\" : \"\\(name), \\(action)\""),
     ("the action names what a tap does", F, "\"Press \" + (hold == .key ? name : action)", "\"Press \" + (hold == .icon ? name : action)"),
     ("Settings says how with the switch off", F, "            guard on else { return adds }\n", ""),
-    ("Settings says nothing of an older Mac", F, "guard macTakes else { return adds + \" They press the plain F keys until you update Sill on \\(mac).\" }", "guard macTakes else { return adds }"),
+    ("Settings says nothing of an older Mac", F, 'guard macTakes else { return adds + sentenceGap + String(localized: "They press the plain F keys until you update Sill on \\(mac).") }', 'guard macTakes else { return adds }'),
     ("Settings says it the wrong way round", F, "return adds + (standard ?", "return adds + (!standard ?"),
 ]
 sys.exit(0 if module.mutate("function-keys", M, sys.argv[1]) else 1)

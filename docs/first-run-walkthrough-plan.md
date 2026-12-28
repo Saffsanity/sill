@@ -1848,3 +1848,53 @@ footnotes in Settings and in Sill for Mac); Follow the Pointer, Pinch and Rotate
 pinch on the Mac when it is chosen), Include Images, Pencil Pressure and Tilt with its three switches, Record Sound,
 Ask Before Receiving Files and Save Photos and Videos to Photos, Get Files from ‹Mac›, Send ⌘ Shortcuts to ‹Mac› (a
 Mac running the iPad app only): each has its own footnote in Settings, and six rows hold no more.
+
+## The tour of Settings, for 0.8 (tour-080, 2026-12-28)
+
+Noah, 2026-12-27: the tours show the important things, not every setting ("I think the current set is pretty good so far"). He
+answered a mockup of all three (`next/tour-080` in the handoff folder) on 2026-12-28: "Everyone should get the settings tour offer,
+and it should be at the top next to the search bar, not on the bottom near disconnect. If someone skipped the setup, one extra card
+listing what they skipped. What's new in Sill with no version number is totally fine."
+
+### The Settings Tour
+
+Offered once on every device, whoever has used Sill for long too, at the top of Settings' first screen (docs/settings-pane-plan.md,
+"The offer of the Settings Tour"): written as offered when it shows (`Sill.settingsTour` 1; 2 once taken), gone after Not Now, Show Me
+or Done, always there as Settings Tour in About and Help. No offer while the Mac's settings are still on their way, where Settings
+opens at a row, or while the first-time setup waits for the next opening.
+
+| Card | Lights | Shows |
+|---|---|---|
+| Keep Your Favorites Up Front | Favorites, the first screen | always |
+| Take Calls With This iPhone | Share Camera, Share Microphone | with a Mac that takes either, worded for the one it takes |
+| Make the Key Row Yours | Key Row | always; the Mac's shortcuts only where it runs them |
+| Fold It Like a Laptop | Laptop Keyboard | an iPhone Duo; worded for on and off |
+| Copy There, Paste Here | Share Clipboard | not on a Duo |
+| Play Your Mac's Games | Game Controller, Touch Controller | with a Mac that takes controllers |
+| Get Files From Your Mac | Get Files, the Sill Folder | with a Mac that gives files |
+| Unlock Your Mac With Face ID | its row | where that row can be turned on; else Use Your Mac From Anywhere, Away from home |
+| The Questions You Skipped | Set Up Sill Again | only who passed some over with Not Now, those lines alone; its left button is Set Up Sill |
+
+Each card opens its page and scrolls its rows near the top; a page keeps some room under its rows until it is left, so the last row can
+go up and nothing jumps as the tour ends. The card stands under what it lights, or over it where only there is room; on a low screen
+the first of its rows alone is lit; on a Duo folded like a laptop the card goes under the fold; on two pages it keeps to the page of
+its rows. The card, the dim and the ring are the stream screen's tour's own. Skip and Done leave Settings where the card was.
+
+What it costs: one stored number read as Settings opens; the cards' facts, read as each card is drawn; the lit rows' frames while a card
+shows. No timer, nothing that moves while a card is read, nothing sent to the Mac.
+
+### Take the Tour and What's New (tour version 4)
+
+What's New: "What's New in Sill", five rows at most (`whatsNewRows`): Key Row; Share Camera and Share Microphone; Get Files; Laptop
+Keyboard on a Duo, elsewhere the game controllers; the widgets and the Control Center button (iOS 18). With an older Sill on the Mac one
+row says to update it. It shows once on a device that used an earlier Sill (`version` 4; the basics stay, `basicsSince` 2).
+
+Take the Tour: a Back button on every card; the widgets on Windows and Desktop (not on the closed Duo, which has no room for a fourth
+row); Settings Tour named beside the other two; on Keys and Trackpad one row for the trackpad's two gestures, the key row (swipe, or pick
+your own), Mic or Camera where they are in the row, on the open Duo Laptop Keyboard. Arrow Keys' row is gone: Key Row has them. Where
+Laptop Keyboard is on and stands in the key row's place, that card is about it: until now the tour put the keyboard away and taught a key
+row the person never sees. It still steps aside for the bar's and Settings' cards, whose buttons it covers
+(`TourPolicy.clearsLaptopKeyboard`).
+
+A sentence of the new rows is one key of the tables with its controls' names between ** (`TourPolicy.marked`), so a language puts them
+where it wants them; the check holds each name to its row's own in every language.

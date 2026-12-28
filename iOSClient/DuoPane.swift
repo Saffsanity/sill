@@ -87,6 +87,16 @@ enum DuoPane {
     /// What `glass` assumes before UIKit has reported any keyboard open flat: Noah's Duo's English one on iOS 27.3 (its
     /// glass at 624 of 951).
     static let flatKeyboard: CGFloat = 327
+    /// How much taller a keyboard is taken to be with iOS's suggestions over it, until UIKit has reported one: as an input
+    /// method's candidates, which stand there too.
+    static let suggestionsBar: CGFloat = 44
+
+    /// The height `glass` assumes (`lastFlat`), of the last keyboards UIKit reported open flat, by
+    /// SystemSuggestions.Traits.height ("" Sill's own): one with the suggestions over it is never taken for one without.
+    static func assumedFlat(_ last: [String: CGFloat], height: String) -> CGFloat? {
+        if let known = last[height] { return known }
+        return height == "+bar" ? (last[""] ?? flatKeyboard) + suggestionsBar : nil
+    }
 
     /// Where the software keyboard's glass begins on the inner display held upright, in this screen's space; nil while none
     /// is up here. As DuoPosture.keyboardGlass says, but for the laptop pose's page reported open flat, which is no

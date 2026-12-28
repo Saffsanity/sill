@@ -151,14 +151,14 @@ check(P.inputEnds(streaming: true, locked: false) && !P.inputEnds(streaming: fal
 
 // The Virtual Desktop. A Mac of `stops` whose button steps as the real one does; lists come once a second.
 func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop, returns: Bool = false, lag: Int = 0, refuses: Bool = false,
-          names: Int? = nil, seconds: Int = 40, drops: Int = 0) -> (steps: Int, desktops: Int, stop: Int?, done: Bool, at: Int) {
-    var p: P.Pending? = pend(.virtualDesktop), stop = from, shows = showing, back = returns, steps = 0, desktops = 0, queue: [(Int, () -> Void)] = []
+          names: Int? = nil, seconds: Int = 40, drops: Int = 0, to target: Q.Target = .virtualDesktop, there: Bool = true, starts: Bool = false) -> (steps: Int, desktops: Int, stop: Int?, done: Bool, at: Int) {
+    var p: P.Pending? = pend(target) { $0.there = there }, stop = from, shows = showing, back = returns, steps = 0, desktops = 0, queue: [(Int, () -> Void)] = []
     for s in 0..<seconds {
         for q in queue where q.0 <= s { q.1() }
         queue.removeAll { $0.0 <= s }
         guard let now = p else { return (steps, desktops, stop, true, s) }
         let shown = queue.isEmpty ? stop : (names ?? stop)
-        let (a, n) = P.decide(now, list: .init(showing: shows, stops: stops, stop: shown, virtual: virtual, returns: back), last: nil, now: 100 + Double(s))
+        let (a, n) = P.decide(now, list: .init(showing: shows, stops: stops, stop: shown, virtual: virtual, returns: back, startsOnVirtual: starts), last: nil, now: 100 + Double(s))
         p = n
         switch a {
         case .step, .stepAgain:
@@ -168,7 +168,7 @@ func walk(stops: Int?, virtual: Int?, from: Int?, showing: P.Showing = .desktop,
             queue.append((s + 1 + lag, { if back { back = false } else { stop = stop! % stops! + 1 } }))
         case .desktop: desktops += 1; queue.append((s + 1 + lag, { shows = .desktop }))
         case .none: break
-        default: check(false, "the Virtual Desktop asked for \(a)")
+        default: check(false, "\(target) asked for \(a)")
         }
     }
     return (steps, desktops, stop, p == nil, seconds)
@@ -212,8 +212,34 @@ check(P.decide(pend(.virtualDesktop), list: .init(showing: .desktop, stops: 2, s
       && P.decide(pend(.virtualDesktop), list: .init(showing: .window(4), windows: ws, stops: 2, stop: 1, virtual: nil, byName: true), last: nil, now: 101) == (.desktop, nil), "a Mac without one: its Desktop")
 check(P.decide(pend(.virtualDesktop), list: .init(showing: .nothing, stops: 3, stop: 1, virtual: 3, byName: true), last: nil, now: 101) == (.none, pend(.virtualDesktop)), "nothing yet: the start's hello asked for it")
 check(P.decide(pend(.virtualDesktop), list: .init(showing: .desktop, stops: 3, stop: 1, virtual: 3, locked: true, byName: true), last: nil, now: 101) == (.none, pend(.virtualDesktop)), "nor of a locked Mac")
-for s in [P.Showing.desktop, .window(4)] {
-    check(P.decide(pend(.desktop), list: .init(showing: s, windows: ws, stops: 3, stop: 2, virtual: 3, byName: true), last: nil, now: 101) == (s == .desktop ? .none : .desktop, nil), "Desktop is what it was")
+// The Desktop (2026-12-28: tapped while the Virtual Desktop showed, it changed nothing).
+for there in [false, true] { for starts in [false, true] { for returns in [false, true] {
+    check(P.decide(pend(.desktop) { $0.there = there }, list: .init(showing: .desktop, windows: ws, stops: 3, stop: 2, virtual: 3, returns: returns, byName: true, startsOnVirtual: starts), last: nil, now: 101) == (.none, nil),
+          "a screen of the Mac's shows already: nothing asked")
+} } }
+for stops in 2...5 { for lag in [0, 2] { for there in [false, true] {
+    let w = walk(stops: stops, virtual: stops, from: stops, lag: lag, to: .desktop, there: there)
+    check(w.steps == 1 && w.desktops == 0 && w.stop == 1 && w.done, "from the Virtual Desktop, \(stops) stops, lag \(lag): one step, to the main display: \(w)")
+} } }
+for drops in 1...2 {
+    let w = walk(stops: 3, virtual: 3, from: 3, drops: drops, to: .desktop)
+    check(w.steps == 1 + drops && w.stop == 1 && w.done, "\(drops) lost: \(w)")
+}
+let kept = walk(stops: 3, virtual: 3, from: 3, refuses: true, to: .desktop)
+check(kept.steps == 3 && kept.stop == 3 && kept.done, "a Mac that refuses is asked three times, then let be: \(kept)")
+let homeAgain = walk(stops: 3, virtual: 3, from: 3, showing: .window(4), lag: 1, to: .desktop)
+check(homeAgain.desktops == 1 && homeAgain.steps == 1 && homeAgain.stop == 1 && homeAgain.done, "from a window whose Desktop is the Virtual one: the Desktop, then the step: \(homeAgain)")
+let screen = walk(stops: 3, virtual: 3, from: 2, showing: .window(4), to: .desktop)
+check(screen.desktops == 1 && screen.steps == 0 && screen.stop == 2 && screen.done, "from a window whose Desktop is a screen: that screen, no step: \(screen)")
+let fullHome = walk(stops: 3, virtual: 3, from: 3, returns: true, lag: 1, to: .desktop)
+check(fullHome.steps == 2 && fullHome.stop == 1 && fullHome.done, "from an app's full screen on it: back first, then the step: \(fullHome)")
+check(walk(stops: 3, virtual: 3, from: 3, to: .desktop, there: false, starts: true) == (0, 0, 3, true, 1), "a connection this tap made, with Start on the Virtual Desktop on: it stays there")
+check(walk(stops: 3, virtual: 3, from: 3, to: .desktop, there: true, starts: true).stop == 1, "but a tap with the session there already leaves it, whatever that switch says")
+check(P.here(.desktop, macID: mac, since: 100).there && P.sessionEnded(P.here(.desktop, macID: mac, since: 100)).there && !P.sessionEnded(pend(.desktop)).there && !pend(.desktop).there, "a session that was there at the tap is remembered, also past its end")
+for (stops, virtual) in [(nil, nil), (1, 1), (3, nil), (3, 0), (3, 4)] as [(Int?, Int?)] {
+    check(walk(stops: stops, virtual: virtual, from: 1, to: .desktop) == (0, 0, 1, true, 1), "no Virtual Desktop among the stops: nothing asked")
+    let w = walk(stops: stops, virtual: virtual, from: 1, showing: .window(4), to: .desktop)
+    check(w.desktops == 1 && w.steps == 0 && w.done, "and from a window the Desktop once")
 }
 
 // Sill for Mac itself is no app to open (2026-12-27: a tap on it in a widget crashed it).
@@ -304,6 +330,7 @@ check(P.refused(own, pass: nil) == .noShelf && P.refused(own, pass: zeros) == .o
 check(P.refused(URL(string: own.absoluteString + "&more=1")!, pass: pass) == .notOurs && P.refused(URL(string: "sill://open?mac=\(mac)&show=desktop")!, pass: pass) == .otherPass, "one with something more in it, and one with no pass")
 check(P.end(pend(.app("a")), .open("a"), now: 101) == .asked && P.end(pend(.app("a")), .pick(2), now: 101) == .asked, "an app or its window asked for")
 check(P.end(pend(.desktop), .none, now: 101) == .already, "the Desktop while it shows: nothing asked, and said so")
+check(P.end(pend(.desktop) { $0.steps = 1; $0.expects = 1 }, .none, now: 101) == .asked, "the Desktop reached from the Virtual one was asked for")
 check(P.end(pend(.virtualDesktop) { $0.steps = 1 }, .none, now: 101) == .asked && P.end(pend(.virtualDesktop) { $0.expects = 2 }, .none, now: 101) == .asked
       && P.end(pend(.virtualDesktop) { $0.cameBack = true }, .none, now: 101) == .asked, "the Virtual Desktop reached by the button's steps was asked for")
 check(P.end(pend(.app("a")), .none, now: 200) == .late, "over after its time")
