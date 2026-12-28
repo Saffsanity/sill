@@ -97,6 +97,7 @@ R = [
     ("a key pressed twice asks twice", O, "        guard !macAsked.contains(entry.id) else { return }\n", ""),
     ("a held key as the Mac's keys go", P, "if own != nil { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() } }", "if own != nil { stopHolds() } }"),
     ("a tap that leaves the hint", E, "        tapped = true\n", ""),
+    ("an empty Pinned draws three spots at the most", E, "        let slots = Int(room.rounded(.down))\n", "        let slots = min(Int(room.rounded(.down)), 3)\n"),
     ("two files with one entry", "iOSClient/Sill.xcodeproj/project.pbxproj", "A100000100000000F1227070 /* KeyRowCopyText.swift */ = ", "A100000100000000F1227050 /* KeyRowCopyText.swift */ = "),
     ("a file left out of the project", "iOSClient/Sill.xcodeproj/project.pbxproj", "/* KeyRowOwn.swift in Sources */,", "/* gone */,"),
 ]

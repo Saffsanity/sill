@@ -50,4 +50,11 @@ Inner". The picker says Outer | Inner, and the sentences that name the screen sa
 (KeyRowCopy; `Screen.outer`). The harness argument keeps its word (`-SillKeyRowEditor …,front`), as do the mockup's own answers (mockup.json, `front`),
 which are his approved mockup's and are not edited. key-row-layout holds the three words by name.
 
+**Two more from his trial (Noah, 2026-12-27)**: (1) "the duo outer screen showed only 3 spots for pins until i added one then it showed 4": an
+empty Pinned drew at most three empty spots beside its hint (`min(…, said == nil && exact ? .max : 3)` in KeyRowEditor's pinnedZone), though the
+count beside it said 4. It draws a spot for each key that can still be pinned now; rules.py holds that (20 rules) and a text mutant puts the cap
+back. (2) "start in full screen should be in Picture and Display?": it and Shake to Show Controls are back on Picture and Display, where main has
+them; this branch had moved both to Bar and Keys. Eight settings moved to Bar and Keys, not ten. settings-menus holds both pages' rows, the two
+summaries and each row's page; its mutants C2, C6, C8, C9 are main's again, C13 was rewritten and C16 is new (NOT run here: Noah was testing).
+
 What was run, what was not, and Noah's steps are in the pull request's description (#762).

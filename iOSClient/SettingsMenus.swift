@@ -97,7 +97,7 @@ enum SettingsMenus {
         case startOnVirtual, bringWindows, smoothing
         /// Even Motion (docs/frame-pacing-plan.md; Noah, 2026-12-22): this device's switch, under Picture Smoothing.
         case evenMotion
-        case largerPicture, pictureInPicture
+        case largerPicture, startInFullScreen, shake, pictureInPicture
         /// Stats for Nerds (docs/stats-plan.md): this device's switch, last on the page.
         case statsForNerds
         // Sound, Camera and Microphone (Noah, 2026-12-22: "I want Sound, Camera and Microphone grouped please, leaving the
@@ -114,8 +114,6 @@ enum SettingsMenus {
         case hideAa
         /// Hold to Show Window Controls, and Hide Thumbnails While Typing (an iPhone's): the bar's thumbnails.
         case thumbnailHold, hideThumbnails
-        /// The bar put away from the start, and a shake to bring it back.
-        case startInFullScreen, shake
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
@@ -184,12 +182,13 @@ enum SettingsMenus {
         case .picture:
             // Stats for Nerds last, after Picture in Picture (the brief of 2026-12-21).
             return [.virtualDisplay, .virtualDesktop, .hdr, .prioritizeSpeed, .appliesNote, .startOnVirtual, .bringWindows,
-                    .smoothing, .evenMotion, .largerPicture, .pictureInPicture, .statsForNerds]
+                    .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
         case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch]
-        // The keys, the bar's buttons and thumbnails, then the bar put away.
-        case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails, .startInFullScreen, .shake]
+        // The keys, then the bar's buttons and thumbnails. Start in Full Screen and Shake to Show Controls stay on Picture and
+        // Display, where they were (Noah, 2026-12-27).
+        case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails]
         case .keyboard: return [.textFields, .clipboard, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
@@ -359,6 +358,7 @@ enum SettingsMenus {
             add("smoothing")
             add("Even Motion", h.fastScreen)
             add("Larger Picture", h.largerPicture)
+            add("full screen", h.fullScreen)
             add("Picture in Picture", h.pictureInPicture)
             add("Stats for Nerds")
         case .sound:
@@ -385,7 +385,6 @@ enum SettingsMenus {
             add("modifier keys")
             add("the Aa button")
             add("thumbnails")
-            add("full screen", h.fullScreen)
         case .keyboard:
             add("text fields")
             add("the clipboard", h.clipboard)

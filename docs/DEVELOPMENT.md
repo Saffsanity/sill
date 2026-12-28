@@ -676,7 +676,7 @@ zoom; off unless turned on), and Three-Finger Gestures (below,
 Trackpad gestures; on unless turned off), on an iPad Pencil Pressure and Tilt (below, Apple Pencil;
 off unless turned on) with the three switches under it; and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
 unless turned off). Bar and Keys has what is only about the bar: Key Row, Arrow Keys on an iPhone, Function Keys, Sound Key, Hold
-to Lock Modifiers, Hide Aa, Hold to Show Window Controls, Hide Thumbnails While Typing, Start in Full Screen and Shake to Show Controls. None of them is ever sent to the Mac, and last come Take
+to Lock Modifiers, Hide Aa, Hold to Show Window Controls and Hide Thumbnails While Typing (Start in Full Screen and Shake to Show Controls stay on Picture and Display). None of them is ever sent to the Mac, and last come Take
 the Tour and What's New.
 
 On the iPhone Duo (docs/iphone-duo-plan.md) the layout follows the hinge,
