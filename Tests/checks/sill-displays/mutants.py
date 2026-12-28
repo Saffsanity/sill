@@ -155,6 +155,14 @@ MUTANTS = [
      "            made = try VirtualDisplay(name: \"Sill Desktop\", widthPt: asked.widthPt, heightPt: asked.heightPt, scale: asked.scale, refreshHz: Double(hz),"),
     (COORD, "W28 the Virtual Desktop's marker not written", "        displays.willMake(.desktop)\n        let t0 = CFAbsoluteTimeGetCurrent()\n",
      "        let t0 = CFAbsoluteTimeGetCurrent()\n"),
+    (MANAGER, "U1 one whose number another's had is forgotten", "            if other.what == .sills { numberHad.insert(other.id) }\n", ""),
+    (MANAGER, "U2 any display macOS reads no mode of", "guard let d = made[role], d.displayID != 0, numberHad.contains(d.displayID) else { return false }", "guard let d = made[role], d.displayID != 0 else { return false }"),
+    (COORD, "U3 the rule never hears of it", "        s.unread = virtualDesktopUnread\n", ""),
+    (COORD, "U4 heard of while the displays still change", "MainWork.uptime() - displaysChangedAt >= DisplayNumbers.settles && displays.unread(.desktop) }", "displays.unread(.desktop) }"),
+    (COORD, "U5 every size that did not land is learnt", "        if learns { phoneRefused.insert(VirtualDesktopSize.id(size)) }\n", "        phoneRefused.insert(VirtualDesktopSize.id(size))\n"),
+    (COORD, "U6 a size followed to is not one it has had", "            virtualDesktopNow?.size = size\n            virtualDesktopHad.insert(VirtualDesktopSize.id(size))\n", "            virtualDesktopNow?.size = size\n"),
+    (COORD, "U7 a make's size refused for good, had or not", "        if !learns { phoneRefused.remove(VirtualDesktopSize.id(asked)) }\n", ""),
+    (COORD, "U8 a size that never lands asked at every turn", "        virtualDesktopHad.remove(VirtualDesktopSize.id(size))           // asked once more: not landing again teaches it\n", ""),
     (COORD, "W29 the Virtual Desktop waited for without the guard", "let up = await displays.waitUntilUp(made, as: .desktop, timeout: 3, mayMake: { !lockReading.locked })",
      "let up = SillDisplays.Up(display: made, online: await made.waitUntilOnline(timeout: 3), shares: nil)"),
     (COORD, "W30 the Virtual Desktop never waited to be listed", "        _ = await displays.waitUntilListed(newDisplay, as: .desktop, timeout: 3)\n", ""),
@@ -211,7 +219,7 @@ MUTANTS = [
     (COORD, "W43 the follow sized as before", "              let size = deviceSize(v) else { return }\n        let cause",
      "              let size = VirtualDesktopSize.device(space: Self.space(v)) else { return }\n        let cause"),
     (COORD, "W44 a make that came up elsewhere kept", "        if await notKeptAtMake(asked, came: came, works: works) { return }\n", ""),
-    (COORD, "W45 a follow that did not land left letterboxed", "            phoneSizeNotKept(size, failure: failure, why: why, at: now)\n            // A Mac's display",
+    (COORD, "W45 a follow that did not land left letterboxed", "            phoneSizeNotKept(size, failure: failure, learns: VirtualDesktopSize.saysNotKept(size, outcome: outcome, had: virtualDesktopHad), why: why, at: now)\n            // A Mac's display",
      "            // A Mac's display"),
 ]
 caught = 0

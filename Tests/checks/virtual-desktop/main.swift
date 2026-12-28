@@ -856,6 +856,30 @@ let notKeptShort = drive(from: size(800, 1614), to: sidePro, made: size(800, 161
 check(notKeptShort.end == .fellBack(.notListed, ms: notKeptShort.machine.ms(notKeptShort.t)) && notKeptShort.display.now == size(800, 1614),
       "short-1x: an iPhone's size in place falls back the same way (\(notKeptShort.end))")
 
+// What a follow that did not land teaches (saysNotKept): of a display back at its size, that macOS does not keep the new one, but
+// for one it has kept in this run; of a display that took neither, nothing.
+check(VDS.saysNotKept(size(1077, 448), outcome: notKept.end, had: [VDS.id(upPro)]), "a size under the line, the display back at its own: not kept, never asked again this run")
+check(!VDS.saysNotKept(size(1077, 448), outcome: notKept.end, had: [VDS.id(upPro), VDS.id(size(1077, 448))]), "…not of a size this Mac has had in this run")
+check(VDS.saysNotKept(miniUp, outcome: late.end, had: []) && !VDS.saysNotKept(miniUp, outcome: late.end, had: [VDS.id(miniUp)]), "…the same of one that nothing landed on")
+// A make that did not come up at an iPhone's size (afterMake) teaches it the same way: never the first time of one this Mac has had.
+check(VDS.saysNotKept(size(589, 1189), had: []) && VDS.saysNotKept(size(589, 1189), had: [VDS.id(size(1189, 589))]) && !VDS.saysNotKept(size(589, 1189), had: [VDS.id(size(589, 1189))]),
+      "a make at a size never had: learnt; at one this Mac has had, asked once more")
+check(!VDS.saysNotKept(miniUp, outcome: stuck.end, had: []) && !VDS.saysNotKept(miniUp, outcome: turn.end, had: []) && !VDS.saysNotKept(miniUp, outcome: .wait, had: []),
+      "a display that took neither says nothing of the size, nor does one that landed")
+// The night of 2026-12-26 on Noah's Mac, 02:36:39: the Duo turned to its side, and macOS read no mode of the display any more.
+let duoUp = size(979, 612), duoSide = size(1402, 850)
+var unread = IP(from: duoUp, to: duoSide, at: 0)
+check(unread.applied(true, reading: nil, at: 0.31) == .wait && unread.saw(nil, listed: false, at: 2.30) == .wait
+      && unread.saw(nil, listed: false, at: 2.331) == .apply(duoUp) && unread.applied(true, reading: nil, at: 2.643) == .wait, "no mode read: waited for, then back")
+let night = unread.saw(nil, listed: false, at: 4.644)
+check(night == .remove(.late) && !VDS.saysNotKept(duoSide, outcome: night, had: []) && !VDS.saysNotKept(duoSide, outcome: night, had: [VDS.id(duoSide)]),
+      "…neither landed: it goes, and 1402×850 is made at the next (\(night))")
+check(VDS.device(space: CGSize(width: 935, height: 567), screen: VDS.Screen(pixelWidth: 2853, pixelHeight: 2007, scale: 3, phone: true)) == duoSide,
+      "…pixel for pixel, as before")
+check(unread.traceLine(said: false) == "Virtual Desktop: in place: applySettings: with 1402×850 alone answered YES at +310 ms; the display did not change in time at +2331 ms, at no mode macOS reads; "
+      + "applySettings: with 979×612 alone answered YES at +2643 ms; the display did not change in time at +4644 ms, at no mode macOS reads.", "its line says what macOS read: \(unread.traceLine(said: false))")
+check(late.machine.traceLine(said: false).hasSuffix(", at 1218×800."), "…or where it still is: \(late.machine.traceLine(said: false))")
+
 // By hand: each step refused or late on the way, and the way back that needs the switch too.
 var h = IP(from: mini, to: miniUp, at: 0)
 check(h.first == .apply(miniUp) && h.goal == miniUp && h.before == mini, "the first step: the size asked, alone")
@@ -1980,6 +2004,29 @@ do {
 check(Life.refitLine == "Virtual Desktop: it should have another size since it was made; removed it: the next one is made at that size.", "its line")
 // HDR turned on or off (HDRPolicy.remakes): another takes its place while a device shows it, so the main display never shows
 // (Noah, 2026-12-25); shown by none it goes; not under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
+// macOS reads no mode of it since another of Sill's displays had its number for a moment (SillDisplays.unread; Noah's Mac,
+// 2026-12-26): gone and made again by the same rules, shown or not, but under a locked screen.
+var blind = Life(grace: 30)
+var bn = asked
+_ = blind.look(bn, at: 0)
+blind.made(.virtualDesktop, at: 0)
+bn.exists = true
+bn.unread = true
+check(blind.look(bn, at: 2) == .spaced(.remove(.unread), until: 3), "no mode read: gone, once the spacing allows")
+bn.locked = true
+check(blind.look(bn, at: 5) == .keep(until: nil), "…not under a locked screen")
+bn.locked = false; bn.shown = false
+check(blind.look(bn, at: 6) == .remove(.unread), "…a window of a device's streaming beside it: gone at once, not after its grace")
+blind.removed(at: 6)
+bn.exists = false; bn.unread = false
+check(blind.look(bn, at: 7) == .idle, "…and not made again while no device shows it")
+bn.shown = true
+check(blind.look(bn, at: 7.5) == .spaced(.make, until: 9), "a device back on it within 3 s has the main display until then")
+check(blind.look(bn, at: 9) == .make, "…and made again for the device that comes back to it")
+check(Life.removedLine(.unread, moved: 1, of: 1, to: "Built-in Retina Display", grace: 5)
+      == "Virtual Desktop: macOS reads no size of it any more, since another display had its number for a moment; moved 1 window to Built-in Retina Display and removed it.", "its line")
+// HDR turned on or off (HDRPolicy.remakes): made anew, though a device shows it, 3 s after its removal; not
+// under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
 var light = Life(grace: 30)
 var hn = asked
 _ = light.look(hn, at: 0)
@@ -2471,6 +2518,7 @@ for session in 0..<5_000 {
             else if happens(mainRate) { s.isMain.toggle() }                 // the person in System Settings › Displays
         } else { s.isMain = false }
         if !exists || s.realScreens == 0 { s.shares = false } else if docked, happens(0.03) { s.shares = true }
+        if !exists || s.realScreens == 0 { s.unread = false } else if docked, happens(0.01) { s.unread = true }        // its number was another's for a moment
         if !exists || s.realScreens == 0 { s.remakes = false } else if docked, happens(0.01) { s.remakes = true }      // HDR turned on or off
         s.inPlace = s.remakes && canInPlace
         prevReal = s.realScreens
@@ -2506,7 +2554,7 @@ for session in 0..<5_000 {
         let d = l.look(s, at: t)
         if asBefore {
             let was = now(old.look(before(s), at: t))
-            if d != was { v("as before 2026-12-24", "\(d), it was \(was): \(s)") }
+            if d != was, !s.unread { v("as before 2026-12-24", "\(d), it was \(was): \(s)") }
             if s.held, !s.shown, exists, role == .virtualDesktop { tally["held for nothing", default: 0] += 1 }
         }
         // The answer, against the records.
@@ -2528,7 +2576,13 @@ for session in 0..<5_000 {
             default: v("shared goes", "HDR turned on or off: \(d) for \(s)")
             }
         }
-        if exists, role == .virtualDesktop, s.shares, !s.remakes || waits, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+        if exists, role == .virtualDesktop, s.unread, !s.remakes || waits, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+            switch d {
+            case .remove(.unread), .spaced(.remove(.unread), _): break
+            default: v("shared goes", "no mode read of it: \(d) for \(s)")
+            }
+        }
+        if exists, role == .virtualDesktop, s.shares, !s.unread, !s.remakes || waits, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
             switch d {
             case .remove(.shares), .spaced(.remove(.shares), _): break
             default: v("shared goes", "\(d) for \(s)")
@@ -2564,10 +2618,10 @@ for session in 0..<5_000 {
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
-            if s.shown, onIt, why != .shares, why != .hdr || canMake { v("never from under a device", "removed (\(why)): \(s)") }
+            if s.shown, onIt, why != .shares, why != .unread, why != .hdr || canMake { v("never from under a device", "removed (\(why)): \(s)") }
             // Held, it goes for another display's number, and as the main display macOS leaves it, alone: not for HDR, which
             // waits for a device to show it.
-            if !s.shown, onIt, why != .shares, why != .main || mayGive { v("stays while held", "removed (\(why)): \(s)") }
+            if !s.shown, onIt, why != .shares, why != .unread, why != .main || mayGive { v("stays while held", "removed (\(why)): \(s)") }
             if !s.shown, onIt, why == .main { tally["held, the main place not given back", default: 0] += 1 }
             switch why {
             case .grace:
@@ -2577,6 +2631,7 @@ for session in 0..<5_000 {
             case .switchedOff: if s.switchOn { v("removal reasons", "removed as off while on") }
             case .offConsole: if !s.offConsole { v("removal reasons", "removed as off console while on it") }
             case .hdr: if !s.remakes { v("removal reasons", "made anew for HDR, HDR as it was: \(s)") }
+            case .unread: if !s.unread { v("removal reasons", "removed as unread, its mode read: \(s)") }
             case .shares: if !s.shares { v("removal reasons", "removed for its number, its own: \(s)") }
             case .main:
                 if !s.isMain || s.realScreens == 0 || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) { v("removal reasons", "removed as main: \(s), real since \(String(describing: realSince))") }

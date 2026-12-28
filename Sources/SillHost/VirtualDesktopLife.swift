@@ -35,6 +35,8 @@ import Foundation
 /// - **Another display has its number** (`shares`: DisplayNumbers, #357; a monitor that came later, once the displays are
 ///   quiet): every stream of either then shows the same one's picture, so it goes, shown or not, but for a locked Mac
 ///   (until the unlock). A device that shows it has it made again at the spacing's end, with a number of its own.
+/// - **macOS reads no mode of it** since another of Sill's displays had its number for a moment (`unread`: DisplayNumbers, once
+///   the displays are quiet): it goes and is made again, by the same rules as for a number.
 /// - **HDR turned on or off** (`remakes`), not while locked. It changes in place (`inPlace`; VirtualDesktopColor), whether a
 ///   device shows it or not: the same display, its windows where they are, one change for the spacing. Nothing is made, so the guard for #380 has no say.
 ///   Where that cannot be (a size that lands at 1x first, or macOS refused it once in this run) it is made anew: while a device shows it, another takes its place (`swap`; Noah, 2026-12-25, of "the main screen shows for about 3 seconds"): the
@@ -107,6 +109,8 @@ struct VirtualDesktopLife: Equatable {
         var realScreens = 1
         /// Another display has its number (DisplayNumbers.sharing), and this Mac's displays have been quiet since.
         var shares = false
+        /// macOS reads no mode of it since another display had its number (SillDisplays.unread), and the displays are quiet.
+        var unread = false
         /// HDR was turned on or off, and it is the other way (HDRPolicy.remakes).
         var remakes = false
         /// It can change that in place (VirtualDesktopColor), and has not failed to in this run.
@@ -130,6 +134,8 @@ struct VirtualDesktopLife: Equatable {
         case main
         /// Another display has its number.
         case shares
+        /// macOS reads no mode of it, since another display had its number for a moment.
+        case unread
         /// It is made anew for HDR, or without it.
         case hdr
     }
@@ -255,6 +261,7 @@ struct VirtualDesktopLife: Equatable {
         // In place its windows stay on it, so it waits for no device to show it (`waitsForHDR`).
         if s.remakes, s.inPlace, s.available { return spaced(.inPlace(.hdr), now: now) }
         if s.remakes, !waitsForHDR(s) { return spaced(s.shown && s.available && !s.guardHolds ? .swap(.hdr) : .remove(.hdr), now: now) }
+        if s.unread { return spaced(.remove(.unread), now: now) }
         if s.shares { return spaced(.remove(.shares), now: now) }
         if kept { return .keep(until: nil) }
         let end = max(lastShown ?? madeAt ?? now, unlockedAt ?? -Double.infinity) + graceSeconds
@@ -384,6 +391,7 @@ struct VirtualDesktopLife: Equatable {
         case .offConsole: return "this session is off the console"
         case .main: return "no device shows it, and it was the main display beside a real screen"
         case .shares: return "another display came with its number, and a stream of either may show the other"
+        case .unread: return "macOS reads no size of it any more, since another display had its number for a moment"
         case .hdr: return "HDR was turned on or off, and it is made anew for that"
         }
     }

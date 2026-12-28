@@ -221,6 +221,23 @@ package enum VirtualDesktopSize {
             + "the size that works, the picture scaled."
     }
 
+    /// Whether a follow in place that did not land (`outcome`) says that macOS does not keep `size`, so that it is not asked again
+    /// this run (`refused`): the display went back to the size it had, and none of Sill's has been at `size` in this run (`had`, the
+    /// ids). A display that took neither the new size nor its own back is itself at fault (`InPlace`'s `remove`): it goes, and the next
+    /// one is made at `size`, where the make judges it (`afterMake`). On Noah's Mac, 2026-12-26 02:36:44, one that macOS read no
+    /// mode of any more took neither 1402×850 nor 979×612; 1402×850, kept all evening, was then never asked again, and his
+    /// iPhone Duo's desktop was made at 1319×800 and scaled for as long as Sill stayed open.
+    static func saysNotKept(_ size: Size, outcome: InPlace.Action, had: Set<String>) -> Bool {
+        guard case .fellBack = outcome else { return false }
+        return saysNotKept(size, had: had)
+    }
+
+    /// The same of a make that did not come up at `size` (`afterMake`). A size of Sill's own display in this run is no lesson the first
+    /// time (a busy Mac that was slow, a display at fault): this display is made at the size that works, and `size` is asked again. The
+    /// coordinator takes it out of `had` then, so one that does not land twice running is learnt all the same, and no turn of the
+    /// device waits for it for ever.
+    static func saysNotKept(_ size: Size, had: Set<String>) -> Bool { !had.contains(id(size)) }
+
     /// The most Sill's own Desktop display refreshes at: the most any iPhone or iPad shows on its own screen.
     static let fullRate = 120
 
@@ -794,7 +811,7 @@ package enum VirtualDesktopSize {
         /// A step refused, late or elsewhere: on the way to `to`, back to `from` (nothing to do when it reads `from` at 2x
         /// already); on the way back, the display goes.
         private mutating func fail(_ why: Failure, reading: Size?, at now: Double) -> Action {
-            trace.append("\(Self.failureWords(why)) at +\(ms(now)) ms")
+            trace.append("\(Self.failureWords(why)) at +\(ms(now)) ms" + (why == .late ? ", at " + (reading.map(Self.words) ?? "no mode macOS reads") : ""))
             guard goal == to else {
                 phase = .ended
                 return .remove(failure ?? why)

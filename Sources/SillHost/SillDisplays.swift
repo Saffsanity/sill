@@ -50,6 +50,8 @@ final class SillDisplays {
     /// The role's display that another is taking the place of (`makeInPlace`), with what the manager knew of it: there until
     /// the Desktop streams the new one (`oldGoes`), or for good when that one is no use (`putBack`).
     private var leaving: [SillDisplayRole: (display: VirtualDisplay, generation: Int, make: Int?, listed: SCDisplay?)] = [:]
+    /// Sill's displays whose number another of its own had for a moment (`waitUntilUp`): macOS may read no mode of one since.
+    private var numberHad: Set<CGDirectDisplayID> = []
     /// The guard's number of the make announced last (`willMake`), and of each role's display (DisplayMakeGuard.Store).
     private var announced = 0
     private var makes: [SillDisplayRole: Int] = [:]
@@ -219,6 +221,7 @@ final class SillDisplays {
         var d = first, count = 1
         var online = await comeUp(d, as: role, timeout: timeout)
         while let other = await sharingOnceNumbered(d, as: role) {
+            if other.what == .sills { numberHad.insert(other.id) }
             guard DisplayNumbers.again(after: count), mayMake() else {
                 print(DisplayNumbers.gaveUpLine(other: other, made: count))
                 dropSharers(role)
@@ -301,6 +304,13 @@ final class SillDisplays {
     /// The other display that has the number of the role's; nil with none, or no display of the role's.
     func sharing(_ role: SillDisplayRole) -> DisplayNumbers.Display? {
         made[role].flatMap { DisplayNumbers.sharing($0.displayID, in: numbers()) }
+    }
+
+    /// macOS reads no mode of the role's display, which is still there, since another had its number for a moment (DisplayNumbers): it can
+    /// take no other size and streams at half its sharpness. Asked once this Mac's displays are quiet.
+    func unread(_ role: SillDisplayRole) -> Bool {
+        guard let d = made[role], d.displayID != 0, numberHad.contains(d.displayID) else { return false }
+        return d.reading == nil
     }
 
     /// The displays online that are not this Sill's own: what its next one is made beside.
