@@ -61,6 +61,17 @@ package enum ServiceRefresh {
         n <= 1 ? .setService : .replaceListener
     }
 
+    /// Whether Bonjour's `.remove` of `name` is the loss of the registration: not of a name a rename gave up (`retired`),
+    /// and not of any name but the one registered now. A Mac registered as "Kitchen (2)" that gets "Kitchen" back is told
+    /// of the new name and then of the old one's going, which until 2026-12-25 read as the new one's: the menu said
+    /// "Registering…", and the listener was replaced 20 s later, off the devices' lists for a moment. With nothing
+    /// registered a removal starts a series as before.
+    package static func loses(_ name: String?, retired: Set<String>, registered: String?) -> Bool {
+        guard let name else { return true }
+        if retired.contains(name) { return false }
+        return registered == nil || registered == name
+    }
+
     /// Whether a cause starts a series now. Not while one runs (it keeps its waits, so causes that
     /// come often never make the tries come faster), not while the listener has failed
     /// (ListenerRetry tries it again, and its registration ends that), and a removal only while

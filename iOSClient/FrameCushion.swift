@@ -236,10 +236,10 @@ extension FramePace {
 enum EvenMotion {
     static let key = "Sill.evenMotion"
     static let defaultOn = true
-    static let title = "Even Motion"
-    static let footnote = "Better paced frametimes. Slightly more delay. Avoids stutter. Recommended on."
+    static let title = String(localized: "Even Motion")
+    static let footnote = String(localized: "Better paced frametimes. Slightly more delay. Avoids stutter. Recommended on.")
     /// The same for VoiceOver, "frame times" as two words.
-    static let footnoteSpoken = "Better paced frame times. Slightly more delay. Avoids stutter. Recommended on."
+    static let footnoteSpoken = String(localized: "Better paced frame times. Slightly more delay. Avoids stutter. Recommended on.")
 
     /// Where it does something: a screen faster than 60 Hz (FramePace.ask: at 60 or less nothing is asked and nothing held).
     static func offered(screen: Int) -> Bool { screen > FramePace.unasked }
