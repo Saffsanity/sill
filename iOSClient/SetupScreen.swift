@@ -586,7 +586,7 @@ struct SetupScreen: View {
     private func badgeFace(_ badge: SetupCopy.Badge) -> some View {
         let recommended = badge == .recommended
         let ink = recommended ? Color(hex: look.light ? 0x1A6638 : 0x84DDA3) : Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)
-        return Text(badge.rawValue)
+        return Text(badge.title)
             .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.6)

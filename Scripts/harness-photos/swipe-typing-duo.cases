@@ -1,0 +1,17 @@
+# Swipe to Type on Laptop Keyboard (SwipeToType, a trial) on the agents' Duo (iOS 27.1). The first case folds it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/swipe-typing-duo.cases
+# A word swiped, its line and its three choices over the lower edge of the picture; long ones; a swipe before there are words; nothing
+# swiped yet, which must be the switch off to the pixel (its console says whether a finger reaches the keys); the switch off.
+swiped            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1 -SillSwipe hello,hollow,hero
+long              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1 -SillSwipe unfortunately,characteristically,conversationalists
+waiting           -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1 -SillSwipe waiting
+rest              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1 --wait=6 --log
+off               -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
+# Its row in Settings: off, on (a Debug build says that it records), under a Laptop Keyboard that is off (none), the largest text, open flat.
+settings-off      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 --wait=5
+settings-on       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 -Sill.swipeToType 1 --wait=5
+settings-none     -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll laptop --wait=5
+settings-flat     -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 -Sill.swipeToType 1 --wait=5
+settings-large    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 -Sill.swipeToType 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL --wait=5
+# iOS's own words, asked for and printed (words.log): how many, how long the asking takes there, the list to measure with.
+words             -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.swipeToType 1 -SillSwipeHunt 1 --wait=120 --log

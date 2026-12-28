@@ -199,6 +199,17 @@ struct HardwareKeyboardPolicy: Equatable {
         }
     }
 
+    /// Sill's own keyboard has the lower half of a folded iPhone Duo from now on (LaptopKeyboard.Situation.clears): the
+    /// person's keyboard goes, back to the standing hold where that is wanted, as at the Keyboard button, and is not what UIKit
+    /// gives back later. One the person asks for after this is theirs as ever.
+    mutating func madeWay() -> [Action] {
+        ownWanted = false
+        lastHeld = .automatic
+        guard hold == .own else { return [] }
+        hold = .automatic
+        return [wantsAutomatic ? .makeAutomatic : .letGo]
+    }
+
     /// The kind a first responder UIKit gives back by itself would be (the view needs it before it
     /// becomes first responder, for its input view): what this view last held, else the hardware
     /// keyboard's when that is wanted, else the person's.
@@ -301,10 +312,10 @@ enum MacKeyCommands {
 
     /// The words, in Settings › This iPad › Keys, for ‹Mac› (its name, or "the Mac").
     enum Copy {
-        static func title(mac: String) -> String { "Send ⌘ Shortcuts to \(mac)" }
+        static func title(mac: String) -> String { String(localized: "Send ⌘ Shortcuts to \(mac)") }
         /// Under the switch: what goes where, ⌘Q's exception, and the layout it is made for.
         static func footnote(mac: String) -> String {
-            "⌘W, ⌘C, ⌘V and the other ⌘ shortcuts you type go to \(mac) while its picture has the keyboard, not to Sill on this Mac. ⌘Q still quits Sill. Made for a US keyboard layout: with another, a shortcut can arrive as a different one, so turn this off."
+            String(localized: "⌘W, ⌘C, ⌘V and the other ⌘ shortcuts you type go to \(mac) while its picture has the keyboard, not to Sill on this Mac. ⌘Q still quits Sill. Made for a US keyboard layout: with another, a shortcut can arrive as a different one, so turn this off.")
         }
     }
 }
@@ -366,13 +377,14 @@ enum AppsKeyboard {
 
     /// Whether the search box of a list that opens now takes the keyboard. `up`: the person's own is, which they raised to
     /// type to the Mac and the list leaves as it is; `attached`: a hardware keyboard is; `searches`: the list has a search
-    /// box (a locked Mac's has none).
-    static func opensReady(switchOn: Bool, up: Bool, attached: Bool, searches: Bool) -> Bool {
-        searches && !up && (switchOn || attached)
+    /// box (a locked Mac's has none); `ownKeyboard`: Sill's own keyboard has the lower half of a folded iPhone Duo
+    /// (LaptopKeyboard), so iOS's comes over it only at a tap on the search box.
+    static func opensReady(switchOn: Bool, up: Bool, attached: Bool, searches: Bool, ownKeyboard: Bool = false) -> Bool {
+        searches && !up && (switchOn && !ownKeyboard || attached)
     }
 
     enum Copy {
-        static let title = "Keyboard When Apps Opens"
-        static let footnote = "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box."
+        static let title = String(localized: "Keyboard When Apps Opens")
+        static let footnote = String(localized: "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box.")
     }
 }

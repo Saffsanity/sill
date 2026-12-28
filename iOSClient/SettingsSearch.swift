@@ -205,6 +205,32 @@ struct SettingsSearch {
     }
     static let longest = 62
 
+    // MARK: - Its keyboard
+
+    /// Whether the search still has the keyboard after a turn or a fold. One list and two pages have a field each: as one takes the
+    /// other's place the focus goes with the old one, and the new one is given it. A fold lays the pane out more than once on its way
+    /// (flat, half open, closed), and the next layout can come before the field of the one before it has the keyboard, so one lost
+    /// within `fold` was lost to the fold.
+    struct Keyboard: Equatable {
+        static let fold = 1.0
+        private var has = false
+        private var lostAt: Double?
+
+        init() {}
+
+        /// The field has it now, or not any more.
+        mutating func changed(_ now: Bool, at time: Double) {
+            if has, !now { lostAt = time }
+            has = now
+        }
+
+        /// The person went elsewhere: it is not for the next layout's field.
+        mutating func putAway() { has = false; lostAt = nil }
+
+        /// Another layout's field takes the place of the last one's at `time`: whether the keyboard is for it.
+        func comesBack(at time: Double) -> Bool { has || lostAt.map { time - $0 <= Self.fold } ?? false }
+    }
+
     // MARK: - The everyday words
 
     /// Words people type for a setting that its name does not have.
@@ -226,8 +252,13 @@ struct SettingsSearch {
         .followPointer: "mouse cursor zoom pan", .thumbnailHold: "thumbnail long press close minimize delay",
         .gestures: "swipe mission control app expose spaces show desktop spread", .pinch: "zoom magnify gesture",
         .rotate: "turn gesture two fingers",
-        .textFields: "typing type automatic", .hideThumbnails: "keyboard windows", .clipboard: "copy paste pasteboard",
+        .textFields: "typing type automatic", .suggestions: "predictive autocomplete spelling typo typing words", .hideThumbnails: "keyboard windows", .clipboard: "copy paste pasteboard",
         .pasteRightAway: "copy clipboard", .paste: "copy clipboard", .clipboardImages: "copy paste clipboard photos pictures",
+        .laptopKeyboard: "duo ipad fold hinge typing trackpad mac keys fn", .laptopFlat: "duo laptop keyboard layout unfolded upright",
+        .creaseStrip: "duo fold hinge strip icons buttons apps windows",
+        .swipeToType: "duo fold glide words gesture experimental", .wordSuggestions: "duo fold predictive autocomplete typing autocorrect",
+        .soundKey: "mute volume speaker quiet button row",
+        .keyRow: "customize arrange order width wide pin preset shortcut snippet toolbar buttons keyboard",
         .arrowKeys: "cursor keyboard", .functionKeys: "f1 f12 fn keyboard", .standardFunctionKeys: "f1 f12 fn keyboard",
         .appsKeyboard: "search apps typing", .holdToLock: "sticky keys command option control shift keyboard",
         .dictatedLineBreaks: "voice return enter newline chat", .macKeyCommands: "command keyboard",
@@ -244,7 +275,7 @@ struct SettingsSearch {
         .pairDevice: "remote code vpn internet", .highFrameRateAway: "fps 120 cellular data remote", .name: "device rename",
         .keepInBackground: "battery disconnect app switch", .liveActivities: "lock screen dynamic island background microphone files progress", .unlock: "password lock fingerprint face security login",
         .appIcon: "logo home screen", .cameraCorner: "cover ring dots animation dynamic island", .hingeDown: "rotate rotation landscape",
-        .hideAa: "text size font", .tour: "help how tutorial guide", .whatsNew: "help changes update release",
+        .hideAa: "text size font", .language: "english japanese translation locale region", .tour: "help how tutorial guide", .whatsNew: "help changes update release",
         .setUpAgain: "first time setup start over begin wizard help",
         .thanks: "thanks credits donate",
     ]

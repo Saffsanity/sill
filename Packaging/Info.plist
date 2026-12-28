@@ -34,12 +34,30 @@
 	<array>
 		<string>_sill._tcp</string>
 	</array>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ja</string>
+		<string>zh-Hans</string>
+		<string>zh-Hant</string>
+		<string>de</string>
+		<string>fr</string>
+		<string>es</string>
+		<string>ko</string>
+		<string>pt-BR</string>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>Sill is free and open source.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Sill makes this Mac visible to your iPhone and iPad on the same network so they can stream its windows.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>The Open key on your iPhone or iPad opens this folder on your Mac.</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>The Open key on your iPhone or iPad opens this folder on your Mac.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>The Open key on your iPhone or iPad opens this folder on your Mac.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>Sill lists the apps on your external drives in the Apps list on your iPhone and iPad, and saves the files they send in the folder you chose, if it’s on one of these drives.</string>
 	<key>NSAudioCaptureUsageDescription</key>

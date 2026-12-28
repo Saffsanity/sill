@@ -7,4 +7,5 @@ Sources/SillHost/HostLog.swift
 Sources/SillHost/LineBudget.swift
 Sources/SillHost/CaptureAsks.swift
 Sources/SillHost/TextFocusPolicy.swift
+Sources/SillHost/TextPlacePolicy.swift
 Sources/SillHost/TextFocusWhy.swift

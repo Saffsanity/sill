@@ -1,0 +1,13 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift: the rules, the keyboard and
+# the fingers on it (every edit here comes of a key pressed on the board), and the strip it stands under.
+Sources/StreamProtocol/*.swift
+iOSClient/KeyChords.swift
+iOSClient/TextComposition.swift
+iOSClient/FunctionKeys.swift
+iOSClient/LaptopKeyboard.swift
+iOSClient/LaptopKeys.swift
+iOSClient/PhoneKeyRow.swift
+iOSClient/HardwareKeyboardPolicy.swift
+iOSClient/CreaseStrip.swift
+iOSClient/OwnFieldKeys.swift
+flags: -package-name sill

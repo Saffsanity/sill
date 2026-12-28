@@ -33,7 +33,7 @@ MUTANTS = [
     ("R19 a VPN's count", RULE, '["lan", "direct"]', '["lan", "direct", "vpn"]'),
     ("R24 peer-to-peer Wi-Fi's do not", RULE, '["lan", "direct"]', '["lan"]'),
     ("R20 the replacement unsaid", RULE, '(replacing ? " Replacing the listener once, on its own port." : "")', '""'),
-    ("R21 the firewall named while it is off", RULE, "        firewallOff ? \"A network filter or security app", "        !firewallOff ? \"A network filter or security app"),
+    ("R21 the firewall named while it is off", RULE, '        firewallOff ? String(localized: "A network filter or security app', '        !firewallOff ? String(localized: "A network filter or security app'),
     ("R22 the sources unsaid", RULE, ", from \\(from), and none", ", and none"),
     ("R23 the time since the replacement unsaid", RULE, ", \\(Int($0.rounded())) s after the listener was replaced", ", \\(Int($0.rounded()) * 0) s after the listener was replaced"),
     # the wiring

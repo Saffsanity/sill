@@ -212,10 +212,17 @@ check(run(120, of(12, 0, 119)).last! == 5, "never about nothing")
 
 // MARK: The levers and the notice
 
-check(HDRLever.offered(rate: 120, captureScale: 2, paired: true) == [.sixty, .standard, .off], "at 120 and Retina: 60, a smaller picture, off, in that order")
-check(HDRLever.offered(rate: 60, captureScale: 2, paired: true) == [.standard, .off] && HDRLever.offered(rate: 120, captureScale: 1, paired: true) == [.sixty, .off]
-      && HDRLever.offered(rate: 60, captureScale: 1, paired: true) == [.off] && HDRLever.offered(rate: 120, captureScale: 2, paired: false) == [.sixty, .standard], "none that would change nothing, nor that the Mac would refuse")
-check(HDRLever.sixty.change == HostSettingsChange(maxFPS: 60) && HDRLever.standard.change == HostSettingsChange(captureScale: 1)
+func levers(_ rate: Int, about: Int = 75, rates: [Int] = SettingsChoices.maxFPS, scale: Double = 2, paired: Bool = true) -> [HDRLever] {
+    HDRLever.offered(rate: rate, about: about, rates: rates, captureScale: scale, paired: paired)
+}
+check(levers(120) == [.sixty, .standard, .off], "at 120 and Retina: 60, a smaller picture, off, in that order")
+check(levers(60) == [.standard, .off] && levers(120, scale: 1) == [.sixty, .off]
+      && levers(60, scale: 1) == [.off] && levers(120, paired: false) == [.sixty, .standard], "none that would change nothing, nor that the Mac would refuse")
+check(levers(120, about: 80) == [.eighty, .standard, .off] && levers(120, about: 105) == [.eighty, .standard, .off], "a Mac that holds about 80: 80 in place of 60")
+check(levers(120, about: 75) == [.sixty, .standard, .off] && levers(120, about: 80, rates: [30, 60, 120]) == [.sixty, .standard, .off]
+      && levers(120, about: 80, rates: SettingsChoices.frameRates(offered: nil)) == [.sixty, .standard, .off], "one that holds fewer, or that takes no 80: 60")
+check(levers(80, about: 80) == [.sixty, .standard, .off] && levers(80, about: 80) == [.sixty, .standard, .off] && levers(100, about: 80) == [.eighty, .standard, .off], "at 80 that can't be held: 60")
+check(HDRLever.eighty.change == HostSettingsChange(maxFPS: 80) && HDRLever.sixty.change == HostSettingsChange(maxFPS: 60) && HDRLever.standard.change == HostSettingsChange(captureScale: 1)
       && HDRLever.off.change.hdr == "off" && HDRLever.off.change.maxFPS == nil && !HDRLever.off.change.isEmpty, "each the setting of its name, and no other")
 var n = HDRNotice()
 check(n.shows == nil, "no notice before the Mac says it")
@@ -245,11 +252,11 @@ check(W.footnote(mac: "Mac mini") == "HDR shows brighter highlights in HDR video
 check(W.without("iPad mini") == "iPad mini can’t show HDR, so every device gets SDR while it’s connected."
       && W.without("") == "A connected device can’t show HDR, so every device gets SDR while it’s connected.", "another device in the way")
 check(W.noticeTitle(rate: 120) == "HDR can’t keep up at 120 fps" && W.noticeBody(mac: "Mac mini", about: 90) == "Mac mini can encode about 90 a second in HDR at this size.", "the notice")
-check(HDRLever.allCases.map { W.lever($0, rate: 90) } == ["HDR at 60 fps", "HDR at 90 fps, Standard Resolution", "SDR at 90 fps"], "its three buttons, in the row's names")
+check(HDRLever.allCases.map { W.lever($0, rate: 120) } == ["HDR at 80 fps", "HDR at 60 fps", "HDR at 120 fps, Standard Resolution", "SDR at 120 fps"], "its buttons, in the row's names")
 check(["sdr", "off", "hlg", "pq", "SDR", "hdr", ""].map { HDRChoice.typed($0) } == [.off, .off, nil, .pq, nil, .pq, nil] && W.typed == "--hdr takes sdr or hdr.", "the command line's words")
 check(W.codec(.off) == "HEVC" && W.codec(.pq) == "HEVC 10-bit, HDR", "Stats for Nerds")
-check(W.room(now: 2.437, most: 8) == "Screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04) == "Screen up to 1× white now, 16× at most"
-      && W.room(now: .nan, most: .infinity) == "Screen up to ?× white now, ?× at most", "and how bright the screen goes")
+check(W.room(now: 2.437, most: 8, device: "iPhone") == "This iPhone’s screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04, device: "iPad") == "This iPad’s screen up to 1× white now, 16× at most"
+      && W.room(now: .nan, most: .infinity, device: "iPhone") == "This iPhone’s screen up to ?× white now, ?× at most", "and how bright the screen goes")
 let everyWord = [W.row, W.footnote(mac: "M"), W.without("D"), W.smoothing, W.noticeTitle(rate: 1),
                  W.noticeBody(mac: "M", about: 1), W.macFootnote, W.macStatus, W.close, W.typed, W.codec(.pq)] + HDRChoice.allCases.map(W.name) + HDRLever.allCases.map { W.lever($0, rate: 1) }
 check(everyWord.allSatisfy { !$0.contains("'") && !$0.contains("—") }, "curly apostrophes, no dashes")
@@ -309,7 +316,7 @@ check(host.contains("guard hdrOwed else { hdrOwed = true; return }") && host.con
 check(host.contains("stage.hdr = stageHDR(for: id, cameFrom: home ?? w.frame)"), "a window's display by the screen it came from")
 let stageSource = source("Sources/SillHost/VirtualStage.swift")
 check(stageSource.contains("displays.sharing(.stage) == nil, d.hdr == hdr,") && stageSource.components(separatedBy: "if hdr { withoutHDR(").count == 3, "and made anew for it; one that can't be made HDR is made ordinary at once")
-check(host.contains("payload: data), picture: picture, hdr: hdr.isOn)") && host.contains("payload: sets), picture: picture, hdr: hdr.isOn)"), "every 10-bit frame and its parameter sets are said to be")
+check(host.contains("payload: data), picture: picture, hdr: hdr.isOn, note: note)") && host.contains("payload: sets), picture: picture, hdr: hdr.isOn)"), "every 10-bit frame and its parameter sets are said to be")
 check(server.contains("                if hdr, !client.takesHDR {\n                    Stats.shared.bump(\"net.notHDR\")\n                    client.needsKeyframe = true\n                    continue\n")
       && server.contains("client.takesHDR = HDRWire.deviceTakes(hello.hdr)"), "and go to no device that did not say it takes them")
 let segments = source("Sources/SillMenuBar/ColorSegments.swift")

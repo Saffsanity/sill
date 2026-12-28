@@ -51,6 +51,9 @@ package struct HostConfig: Equatable, Sendable {
     /// identity store), never in UserDefaults or a launch argument: any process of this user can
     /// write those, and this is the one switch that would let an unpaired key in.
     package var requirePairing: Bool
+    /// Pair over the USB cable without asking (CableAsk): off, this Mac asks on its screen before a device plugged in by
+    /// cable is paired. The Mac's alone and kept as Require pairing is, in the identity store.
+    package var cablePairsByItself: Bool
     /// Share clipboard with devices (docs/clipboard-plan.md, HostClipboard): a device that asks (kind
     /// 32) is sent the text copied on this Mac while it shares the clipboard, and its own text becomes
     /// this Mac's. The Mac's alone, like Remote Access: absent from StreamSettings,
@@ -179,7 +182,7 @@ package struct HostConfig: Equatable, Sendable {
     /// pickers and their wire fields are phase 3's. Taken the next time the Virtual Desktop is made.
     package var virtualDesktopSize: String
     /// Its refresh rate: 0 (Automatic, the default: the fastest device's screen's, VirtualDesktopSize.rate), or 24 to 120 Hz
-    /// (VirtualDesktopSize.rateAllowed: the picker's 30, 60 and 120, or one typed), whatever the Frame Rate limit, which
+    /// (VirtualDesktopSize.rateAllowed: the picker's 30, 60, 80 and 120, or one typed), whatever the Frame Rate limit, which
     /// holds what is sent; anything else is Automatic (`validated`).
     package var virtualDesktopHz: Int
     /// Use iPhone and iPad cameras (docs/camera-plan.md §10): a paired device whose Share Camera is on may
@@ -316,6 +319,12 @@ package struct HostConfig: Equatable, Sendable {
     /// DeviceSettings, so no device changes it. Read at each look: a change restarts nothing. Set after `init`, as
     /// `fillPicture` is.
     package var followsFullScreenApps = true
+    /// Devices Can Run Your Shortcuts (Settings › Devices; kind 67's `shortcut`, MacKeyHub): a paired device's key row lists
+    /// the shortcuts of this Mac's Shortcuts app and runs one. On in both `standard` and `app`: whoever holds a paired device
+    /// can open the Shortcuts app through it anyway. The Mac's alone, as `unlockByDevices`: no device turns it on. Applied at
+    /// once (`StreamCoordinator.setTarget`): off, the lists leave `shortcut` out and an ask for one is refused. Not a parameter
+    /// of `init`: set after it.
+    package var shortcutsByDevices = true
 
     /// HDR (HDRPolicy): today's 8-bit picture, or a 10-bit one in PQ, while every connected
     /// device's screen shows HDR; HLG, which is not offered, is SDR (`HDRChoice.asOffered`), whoever sets it. Off in
@@ -344,7 +353,8 @@ package struct HostConfig: Equatable, Sendable {
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
                  syncFolder: Bool = false, unlockByDevices: Bool = false, deviceControllers: Bool = false,
-                 deviceMicrophone: Bool = false, deviceCamera: Bool = false, cameraFillsUpright: Bool = true) {
+                 deviceMicrophone: Bool = false, deviceCamera: Bool = false, cablePairsByItself: Bool = false,
+                 cameraFillsUpright: Bool = true) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -357,6 +367,7 @@ package struct HostConfig: Equatable, Sendable {
         self.remotePort = remotePort
         self.internetAccess = internetAccess
         self.requirePairing = requirePairing
+        self.cablePairsByItself = cablePairsByItself
         self.shareClipboard = shareClipboard
         self.sendAudio = sendAudio
         self.shareClipboardImages = shareClipboardImages
@@ -512,6 +523,7 @@ package struct HostConfig: Equatable, Sendable {
         if remotePort != new.remotePort { parts.append("remote port \(remotePort) → \(new.remotePort)") }
         if internetAccess != new.internetAccess { parts.append("internet access \(onOff(internetAccess)) → \(onOff(new.internetAccess))") }
         if requirePairing != new.requirePairing { parts.append("require pairing \(onOff(requirePairing)) → \(onOff(new.requirePairing))") }
+        if cablePairsByItself != new.cablePairsByItself { parts.append("pair over the cable without asking \(onOff(cablePairsByItself)) → \(onOff(new.cablePairsByItself))") }
         if shareClipboard != new.shareClipboard { parts.append("share clipboard \(onOff(shareClipboard)) → \(onOff(new.shareClipboard))") }
         if shareClipboardImages != new.shareClipboardImages {
             parts.append("clipboard images \(onOff(shareClipboardImages)) → \(onOff(new.shareClipboardImages))")
@@ -570,6 +582,9 @@ package struct HostConfig: Equatable, Sendable {
         }
         if shareFiles != new.shareFiles { parts.append("share files \(onOff(shareFiles)) → \(onOff(new.shareFiles))") }
         if syncFolder != new.syncFolder { parts.append("sync the Sill Folder \(onOff(syncFolder)) → \(onOff(new.syncFolder))") }
+        if shortcutsByDevices != new.shortcutsByDevices {
+            parts.append("devices can run your shortcuts \(onOff(shortcutsByDevices)) → \(onOff(new.shortcutsByDevices))")
+        }
         if unlockByDevices != new.unlockByDevices {
             parts.append("let devices unlock this Mac \(onOff(unlockByDevices)) → \(onOff(new.unlockByDevices))")
         }

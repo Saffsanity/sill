@@ -164,6 +164,7 @@ struct SettingsSearchField: View {
                 .foregroundStyle(Palette.muted)
                 .accessibilityHidden(true)
             TextField("", text: $typed, prompt: Text(SettingsFavorites.Copy.search).foregroundColor(Palette.muted))
+                .typedOnLaptopKeyboard()
                 .font(.subheadline)
                 .foregroundStyle(Palette.text)
                 .textFieldStyle(.plain)

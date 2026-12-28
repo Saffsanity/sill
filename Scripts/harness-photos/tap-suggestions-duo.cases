@@ -1,0 +1,18 @@
+# Word Suggestions on Laptop Keyboard (TapSuggestions) on the agents' Duo (iOS 27.1). The first case folds it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/tap-suggestions-duo.cases
+# Three words over the lower edge of the picture with the arrow that turns back at the end; long ones; faded, as between two words; one alone; nothing typed,
+# which must be the switch off to the pixel; the switch off.
+tapped            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.tapSuggestions 1 -SillTapped hello,help,helper
+long              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.tapSuggestions 1 -SillTapped unfortunately,characteristically,conversationalists
+between           -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.tapSuggestions 1 -SillTapped -,hello,help,helper
+one               -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.tapSuggestions 1 -SillTapped tomorrow
+rest              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.tapSuggestions 1 --wait=6 --log
+off               -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
+# Its row in Settings: with Swipe to Type off (off), by itself (on, with how the words fare), with Swipe to Type on (on), turned off there,
+# the largest text, open flat.
+settings-off      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 --wait=5
+settings-alone    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.tapSuggestions 1 --wait=5
+settings-swipe    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.swipeToType 1 --wait=5
+settings-not      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.swipeToType 1 -Sill.tapSuggestions 0 --wait=5
+settings-large    -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.tapSuggestions 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL --wait=5
+settings-flat     -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 -Sill.tapSuggestions 1 --wait=5
