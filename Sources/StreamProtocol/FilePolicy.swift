@@ -956,8 +956,10 @@ extension FilesMenu {
         case (.waiting, .fromDevice), (.moving, .fromDevice): return String(localized: "Receiving \(w) from \(t.device)")
         case (.done, .toDevice): return String(localized: "Sent \(w) to \(t.device)")
         case (.done, .fromDevice): return String(localized: "Received \(w) from \(t.device)")
-        case (.stopped, .toDevice): return String(localized: "\(w) \(t.names.count == 1 ? "wasn’t" : "weren’t") sent to \(t.device)")
-        case (.stopped, .fromDevice): return String(localized: "\(w) from \(t.device) \(t.names.count == 1 ? "wasn’t" : "weren’t") saved")
+        case (.stopped, .toDevice):
+            return t.names.count == 1 ? String(localized: "“\(t.names[0])” wasn’t sent to \(t.device)") : String(localized: "\(t.names.count) files weren’t sent to \(t.device)")
+        case (.stopped, .fromDevice):
+            return t.names.count == 1 ? String(localized: "“\(t.names[0])” from \(t.device) wasn’t saved") : String(localized: "\(t.names.count) files from \(t.device) weren’t saved")
         }
     }
 

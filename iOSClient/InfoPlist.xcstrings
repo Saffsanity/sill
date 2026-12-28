@@ -30,7 +30,7 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sillは、Macに表示されたコードをスキャンしてペアリングします。「カメラを共有」がオンのときは、MacのAppがSillを通じてこのカメラを使えます。"
           }
         },
@@ -54,8 +54,8 @@
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sill 需要使用相機掃描你 Mac 上的配對碼，以便與它配對。開啟「共享相機」後，你 Mac 上的 App 可以透過 Sill 使用這個相機。"
+            "state" : "translated",
+            "value" : "Sill 需要使用相機掃描 Mac 上的配對碼。開啟「共享相機」後，Mac 上的 App 也能透過 Sill 使用這台裝置的相機。"
           }
         }
       }
@@ -89,7 +89,7 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Face IDのあとに、保存したパスワードを入力して、このデバイスからMacのロックを解除します。"
           }
         },
@@ -207,7 +207,7 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sillの設定で「マイクを共有」がオンのあいだ、Sillはマイクの音をMacに送り、MacのAppがマイクとして使えるようにします。"
           }
         },

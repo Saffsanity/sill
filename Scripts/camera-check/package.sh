@@ -60,6 +60,9 @@ judge "$( [ -f "$exe" ] && [ -x "$exe" ]; echo $?)" "its executable, $(basename 
 mach="$(plist "$info" CMIOExtension:CMIOExtensionMachServiceName)"
 judge "$(is "$mach" "9B2KKVM937.$cam_id")" "Core Media I/O's Mach service name: $mach"
 judge "$( [ -n "$(plist "$info" NSSystemExtensionUsageDescription)" ]; echo $?)" "the usage words macOS shows (NSSystemExtensionUsageDescription)"
+spoken="$(cd "$ext/Contents/Resources" 2>/dev/null && for f in *.lproj/InfoPlist.strings; do [ -n "$(plutil -extract NSSystemExtensionUsageDescription raw -o - "$f" 2>/dev/null)" ] && echo "${f%.lproj/*}"; done | sort | xargs)"
+app_speaks="$(plutil -convert json -o - "$app/Contents/Info.plist" | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin).get("CFBundleLocalizations", [])))' | sort | xargs)"
+judge "$(is "$spoken" "$app_speaks")" "and in each of the app's languages ($spoken)"
 for key in CFBundleShortVersionString CFBundleVersion LSMinimumSystemVersion; do
     judge "$(is "$(plist "$info" "$key")" "$(plist "$app/Contents/Info.plist" "$key")")" "the app's $key ($(plist "$info" "$key"))"
 done

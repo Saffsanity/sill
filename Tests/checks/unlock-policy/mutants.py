@@ -72,7 +72,7 @@ MUTANTS = [
     ('W4 no name falls to empty', 'name.isEmpty ? String(localized: "the Mac") : name', 'name'),
     ('W5 the still-locked title', '"\\(Copy.mac(mac)) is still locked"', '"Still locked"'),
     ("W6 the switch's title in title case", '"Unlock \\(Copy.mac(mac)) with \\(method.name)"', '"Unlock \\(Copy.mac(mac)) With \\(method.name)"'),
-    ('W12 the passcode offered after a lockout', '"\\(method.name) is locked. Type the password on \\(macs(mac)) screen."', '"\\(method.name) is locked. Use your passcode instead."'),
+    ('W12 the passcode offered after a lockout', '"\\(method.name) is locked. Type the password on \\(Copy.mac(mac))’s screen."', '"\\(method.name) is locked. Use your passcode instead."'),
 ]
 caught = 0
 for name, old, new in MUTANTS:

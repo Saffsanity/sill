@@ -104,6 +104,9 @@ MUTANTS = [     # (what is broken, how, a piece of the rule that must fail)
     ("a stored group's name localized", text("iOSClient/ConnectionList.swift", 'presetGroups = ["Home", ', 'presetGroups = [String(localized: "Home"), '), "over the wire"),
     ("a prompt reworded, its translations not", text("iOSClient/Info.plist", "Finds your Mac on the local network.", "Finds your Macs on the local network."), "every permission prompt"),
     ("a new prompt with no entry", text("Packaging/Info.plist", "<key>NSLocalNetworkUsageDescription</key>", "<key>NSMicrophoneUsageDescription</key><string>Sill listens.</string><key>NSLocalNetworkUsageDescription</key>"), "every permission prompt"),
+    ("the camera's words reworded, their translations not", text("Scripts/make-app.sh", "Sill passes the camera of your iPhone", "Sill gives the camera of your iPhone"), "every permission prompt"),
+    ("Sill Camera's words with no entry", entry("Packaging/CameraExtension-InfoPlist.xcstrings", "NSSystemExtensionUsageDescription", lambda e: None), "every permission prompt"),
+    ("a language Sill Camera lacks", entry("Packaging/CameraExtension-InfoPlist.xcstrings", "NSSystemExtensionUsageDescription", lambda e: {**e, "localizations": {l: v for l, v in e["localizations"].items() if l != "ja"}}), "both apps list"),
     ("a language the Mac doesn't list", text("Packaging/Info.plist", "<string>ja</string>", ""), "both apps list"),
     ("a language the iOS project doesn't list", text("iOSClient/Sill.xcodeproj/project.pbxproj", "\t\t\t\tja,\n", ""), "both apps list"),
 ]
@@ -114,7 +117,8 @@ with tempfile.TemporaryDirectory() as temp:
         shutil.copytree(os.path.join(root, folder), os.path.join(clean, folder), ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(os.path.join(root, "iOSClient"), os.path.join(clean, "iOSClient"), ignore=shutil.ignore_patterns("Assets.xcassets", "build", "xcuserdata"))
     os.makedirs(os.path.join(clean, "Scripts"))
-    shutil.copy(os.path.join(root, "Scripts/strings.py"), os.path.join(clean, "Scripts/strings.py"))
+    for script in ("strings.py", "make-app.sh"):
+        shutil.copy(os.path.join(root, "Scripts", script), os.path.join(clean, "Scripts", script))
     first = subprocess.run([sys.executable, os.path.join(here, "check.py"), clean], capture_output=True, text=True)
     if first.returncode:
         print("the check does not pass unchanged:\n" + first.stdout)

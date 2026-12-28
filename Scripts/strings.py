@@ -25,7 +25,8 @@ sys.path.insert(0, os.path.join(root, "Tests/checks/localization"))
 from swift_strings import placeholders  # noqa: E402
 
 CATALOGS = [("Sill for Mac", "Packaging/Localizable.xcstrings"), ("iPhone and iPad", "iOSClient/Localizable.xcstrings"),
-            ("Sill for Mac, macOS’s prompts", "Packaging/InfoPlist.xcstrings"), ("iPhone and iPad, iOS’s prompts", "iOSClient/InfoPlist.xcstrings")]
+            ("Sill for Mac, macOS’s prompts", "Packaging/InfoPlist.xcstrings"), ("iPhone and iPad, iOS’s prompts", "iOSClient/InfoPlist.xcstrings"),
+            ("Sill Camera, macOS’s prompt", "Packaging/CameraExtension-InfoPlist.xcstrings")]
 STATES = {"translated": "translated", "needs_review": "needs review", "new": ""}
 COLUMNS = ["English", "Translation", "State", "Where", "Comment", "Key"]
 

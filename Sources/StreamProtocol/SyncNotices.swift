@@ -183,7 +183,7 @@ public enum SyncNotices {
 
     /// "the Sill Folder" for its top, "Sill Folder › Test" for a folder in it: at most two folders named, the last always.
     static func place(_ folder: String?) -> String {
-        guard let folder, !folder.isEmpty else { return "the " + SyncPolicy.folderName }
+        guard let folder, !folder.isEmpty else { return String(localized: "the Sill Folder (in a sync notice)", defaultValue: "the Sill Folder", comment: "Where something was synced: “Added “a.txt” to the Sill Folder.” Sill Folder is a name and stays English.") }
         let parts = SyncPaths.parts(folder).map { short($0, limit: 24) }
         return ([SyncPolicy.folderName] + (parts.count > 2 ? ["…", parts[parts.count - 1]] : parts)).joined(separator: " › ")
     }
@@ -248,53 +248,95 @@ public enum SyncNotices {
             return its.isEmpty ? nil : (c, its)
         }
         guard let first = kinds.first else { return [] }
-        let there = mac.map { " on " + $0 } ?? ""
-        if kinds.count == 1 { return [Notice(.change, sentence(first.0, first.1, copied: mac != nil) + there + ".")] }
+        if kinds.count == 1 { return [Notice(.change, sentence(first.0, first.1, on: mac))] }
         let counts = kinds.map { c, its -> String in
             switch c {
-            case .added: return "\(its.count) " + (mac == nil ? "added" : "copied")
-            case .updated: return "\(its.count) updated"
-            case .renamed: return "\(its.count) renamed"
-            case .moved: return "\(its.count) moved"
-            case .deleted: return "\(its.count) deleted"
+            case .added: return mac == nil ? String(localized: "\(its.count) added", comment: "Files and folders, in “Sill Folder: 3 added, 1 deleted.”")
+                                           : String(localized: "\(its.count) copied", comment: "Files and folders, in “Sill Folder on Mac mini: 3 copied, 1 deleted.”")
+            case .updated: return String(localized: "\(its.count) updated", comment: "Files, in “Sill Folder: 3 added, 1 updated.”")
+            case .renamed: return String(localized: "\(its.count) renamed", comment: "Files and folders, in “Sill Folder: 3 added, 1 renamed.”")
+            case .moved: return String(localized: "\(its.count) moved", comment: "Files and folders, in “Sill Folder: 3 added, 1 moved.”")
+            case .deleted: return String(localized: "\(its.count) deleted", comment: "Files and folders, in “Sill Folder: 3 added, 1 deleted.”")
             }
         }
-        return [Notice(.change, SyncPolicy.folderName + there + ": " + counts.joined(separator: ", ") + ".")]
+        let all = counts.joined(separator: String(localized: "ListSeparator", defaultValue: ", ", comment: "Between the items of a list but the last two"))
+        return [Notice(.change, mac.map { String(localized: "Sill Folder on \($0): \(all).", comment: "The second name is a list: “3 copied, 1 deleted”") }
+                                    ?? String(localized: "Sill Folder: \(all).", comment: "The name is a list: “3 added, 1 deleted”"))]
     }
 
-    /// One kind of change, without its period. `copied`: this device's files on the Mac, new there or a newer version.
-    private static func sentence(_ change: Change, _ events: [Event], copied: Bool) -> String {
+    /// One kind of change, a whole sentence here and another on the Mac (`mac`), so that a language can put each part where
+    /// it goes. On the Mac this device's files are copied, new there or a newer version.
+    private static func sentence(_ change: Change, _ events: [Event], on mac: String?) -> String {
         let outer = tops(events)
         let one = outer.count == 1 ? outer[0] : nil
-        let what = one.map { ($0.isFolder ? "the folder " : "") + quoted($0.path) }
         let place = place(common(outer.map(\.path)))
         switch change {
         case .added:
-            let verb = copied ? "Copied" : "Added"
-            guard let one, let what else { return "\(verb) \(events.count) items to \(place)" }
-            let inside = one.isFolder ? events.count - 1 : 0
-            return "\(verb) \(what)" + (inside == 0 ? "" : inside == 1 ? " with 1 item" : " with \(inside) items") + " to \(place)"
+            let what = one.map { thing($0, inside: events.count - 1) } ?? items(events.count)
+            guard let mac else { return String(localized: "Added \(what) to \(place).") }
+            return String(localized: "Copied \(what) to \(place) on \(mac).")
         case .updated:
-            return "Updated \(what ?? "\(events.count) files") in \(place)"
+            let what = one.map { thing($0) } ?? String(localized: "\(events.count) files")
+            guard let mac else { return String(localized: "Updated \(what) in \(place).") }
+            return String(localized: "Updated \(what) in \(place) on \(mac).")
         case .deleted:
-            return "Deleted \(what ?? "\(outer.count) items") from \(place)"
+            let what = one.map { thing($0) } ?? items(outer.count)
+            guard let mac else { return String(localized: "Deleted \(what) from \(place).") }
+            return String(localized: "Deleted \(what) from \(place) on \(mac).")
         case .renamed:
-            guard let one, let what, case .renamed(let to) = one.what else { return "Renamed \(events.count) items in \(place)" }
-            return "Renamed \(what) to \(quoted(to)) in \(place)"
+            guard let one, case .renamed(let to) = one.what else {
+                let what = items(events.count)
+                guard let mac else { return String(localized: "Renamed \(what) in \(place).") }
+                return String(localized: "Renamed \(what) in \(place) on \(mac).")
+            }
+            let what = thing(one), name = quoted(to)
+            guard let mac else { return String(localized: "Renamed \(what) to \(name) in \(place).") }
+            return String(localized: "Renamed \(what) to \(name) in \(place) on \(mac).")
         case .moved:
-            guard let one, let what, case .renamed(let to) = one.what else {
+            guard let one, case .renamed(let to) = one.what else {
                 let new = events.compactMap { e -> String? in
                     guard case .renamed(let to) = e.what else { return nil }
                     return to
                 }
-                let folders = Set(new.map { SyncPaths.parent(SyncPaths.key($0)) })
-                return "Moved \(events.count) items " + (folders.count == 1 ? "to \(Self.place(common(new)))" : "in the \(SyncPolicy.folderName)")
+                let what = items(events.count)
+                guard Set(new.map { SyncPaths.parent(SyncPaths.key($0)) }).count == 1 else {
+                    let top = Self.place(nil)
+                    guard let mac else { return String(localized: "Moved \(what) in \(top).") }
+                    return String(localized: "Moved \(what) in \(top) on \(mac).")
+                }
+                let there = Self.place(common(new))
+                guard let mac else { return String(localized: "Moved \(what) to \(there).") }
+                return String(localized: "Moved \(what) to \(there) on \(mac).")
             }
-            let folder = SyncPaths.parent(to)
-            let from = folder == nil ? SyncPaths.parent(one.path).map { " from " + quoted($0) } ?? "" : ""
-            let named = SyncNames.key(SyncPaths.last(to)) == SyncNames.key(SyncPaths.last(one.path)) ? "" : " as " + quoted(to)
-            return "Moved \(what)\(from) to \(Self.place(folder))\(named)"
+            let folder = SyncPaths.parent(to), there = Self.place(folder), what = thing(one)
+            let from = folder == nil ? SyncPaths.parent(one.path).map(quoted) : nil
+            let name = SyncNames.key(SyncPaths.last(to)) == SyncNames.key(SyncPaths.last(one.path)) ? nil : quoted(to)
+            switch (from, name, mac) {
+            case (nil, nil, nil): return String(localized: "Moved \(what) to \(there).")
+            case (nil, nil, let mac?): return String(localized: "Moved \(what) to \(there) on \(mac).")
+            case (let from?, nil, nil): return String(localized: "Moved \(what) from \(from) to \(there).")
+            case (let from?, nil, let mac?): return String(localized: "Moved \(what) from \(from) to \(there) on \(mac).")
+            case (nil, let name?, nil): return String(localized: "Moved \(what) to \(there) as \(name).")
+            case (nil, let name?, let mac?): return String(localized: "Moved \(what) to \(there) as \(name) on \(mac).")
+            case (let from?, let name?, nil): return String(localized: "Moved \(what) from \(from) to \(there) as \(name).")
+            case (let from?, let name?, let mac?): return String(localized: "Moved \(what) from \(from) to \(there) as \(name) on \(mac).")
+            }
         }
+    }
+
+    /// "“a.txt”", "the folder “Test”", or one with what came in it: "the folder “Test” with 3 items".
+    private static func thing(_ e: Event, inside: Int = 0) -> String {
+        guard e.isFolder else { return quoted(e.path) }
+        let name = short(SyncPaths.last(e.path))
+        switch inside {
+        case 0: return String(localized: "the folder “\(name)”", comment: "What a sync did something to: “Deleted the folder “Test” from the Sill Folder.”")
+        case 1: return String(localized: "the folder “\(name)” with 1 item", comment: "What a sync did something to: “Added the folder “Test” with 1 item to the Sill Folder.”")
+        default: return String(localized: "the folder “\(name)” with \(inside) items", comment: "What a sync did something to: “Added the folder “Test” with 3 items to the Sill Folder.”")
+        }
+    }
+
+    private static func items(_ count: Int) -> String {
+        String(localized: "\(count) items", comment: "Files and folders, two or more: “Added 3 items to the Sill Folder.”")
     }
 
     private static func conflictNotices(_ events: [Event], device: String) -> [Notice] {
@@ -305,7 +347,7 @@ public enum SyncNotices {
         guard let first = both.first else { return [] }
         let place = place(common(both.map(\.path)))
         if both.count == 1 {
-            return [Notice(.both, "Kept both versions of \(quoted(first.path)) in \(place).", detail: "This \(device)’s is \(quoted(first.copy)).")]
+            return [Notice(.both, String(localized: "Kept both versions of \(quoted(first.path)) in \(place)."), detail: String(localized: "This \(device)’s is \(quoted(first.copy)).", comment: "This iPhone’s version of a file both sides changed, by its new name"))]
         }
         return [Notice(.both, String(localized: "Kept both versions of \(both.count) files in \(place)."), detail: String(localized: "This \(device)’s have its name in brackets."))]
     }
