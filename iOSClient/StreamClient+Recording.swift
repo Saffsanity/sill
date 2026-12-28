@@ -271,10 +271,6 @@ extension StreamClient {
         recorder = nil
         recording.phase = .finishing
         let at = CACurrentMediaTime()
-        queue.async { [self] in
-            rec.closeTaps()
-            if recordingTap === rec { recordingTap = nil }
-        }
         // The movie is finished in a background task (Sill may be leaving the screen); at its expiry what the
         // fragments kept stays, and the task ends.
         var task = UIBackgroundTaskIdentifier.invalid
@@ -287,7 +283,7 @@ extension StreamClient {
         #if DEBUG
         print("recording: stop: \(ending)")
         #endif
-        rec.stop(arrival: at) { [weak self] outcome in
+        let completed: (StreamRecorder.Outcome) -> Void = { [weak self] outcome in
             defer { if task != .invalid { UIApplication.shared.endBackgroundTask(task); task = .invalid } }
             guard let self else { return }
             if self.recording.phase == .finishing, self.recorder == nil { self.recording = RecordingStatus() }
@@ -307,6 +303,12 @@ extension StreamClient {
                 self.showRecordingNote(note, warning: warning)
             }
             DeviceIdleTimer.shared.update()
+        }
+        // Let earlier recording events reach the recorder before finalizing it.
+        queue.async { [self] in
+            rec.closeTaps()
+            if recordingTap === rec { recordingTap = nil }
+            rec.stop(arrival: at, done: completed)
         }
     }
 
