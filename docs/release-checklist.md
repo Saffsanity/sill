@@ -1340,8 +1340,8 @@ The first run, for Noah:
 
 What it costs: nothing, in a public repository. A night is three jobs on `xcode-27`: about 2 minutes
 to decide, for Sill for Mac the pure checks (25 minutes on 2026-12-23, 85 with 0.7.1's tree the day
-after) and 7 minutes more (the build, two notarizations; measured before Sill Camera was inside; the
-job's limit is 180), and 10 for Sill for
+after, 120 with 0.8's fifth wave on 2026-12-28) and 7 minutes more (the build, two notarizations; measured before Sill Camera was
+inside; the job's limit is 330), and 10 for Sill for
 iPhone and iPad plus App Store Connect's processing, which the job waits out (usually 10 to 40
 minutes). Apple charges nothing for notarization or TestFlight.
 
