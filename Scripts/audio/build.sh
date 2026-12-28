@@ -33,6 +33,8 @@ host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
 host_files+=(FilterLog FilterSigns)
 # Why a device's input goes nowhere (#730) is LostInput's, which NativeTouchPolicy names.
 host_files+=(LostInput)
+# A test host's made-up weak link (StreamServer.weakLink, 2026-12-28) is TestLink's.
+host_files+=(TestLink)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp
