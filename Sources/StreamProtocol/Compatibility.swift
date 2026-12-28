@@ -147,7 +147,9 @@ public struct Hello: Codable, Sendable, Equatable {
     /// 1 from a device whose Start on the Virtual Desktop is on as it connects (`DesktopDisplays.startGeneration`): a host
     /// that says `desktopStart` too starts it there when nothing streams yet (DesktopDisplays.startsOnVirtual). Left out with
     /// the switch off, on a connection a running session moves to, and by every device before; a host before it skips the
-    /// key and starts the device on the main display. Set after the initializer, as `desktopPick`.
+    /// key and starts the device on the main display. 2 (`DesktopDisplays.startOutright`) from a quick launch that asks for
+    /// the Virtual Desktop: there whatever stop was shown last; a host before it takes it as 1. Set after the initializer,
+    /// as `desktopPick`.
     public var desktopStart: Int?
     /// 1 from a device that takes the Sill Folder's messages (SyncPolicy.generation; docs/files-sync-plan.md §5): a
     /// host answers its `syncList` with a plan, asks it to list again, and offers it the folder's files. Nil from every
@@ -179,6 +181,11 @@ public struct Hello: Codable, Sendable, Equatable {
     /// the only time Settings offers one, reaches the Mac too. Nil from every device before it, which changes nothing on
     /// the Mac, and a host before it skips the key. Set after the initializer.
     public var appIcon: String?
+
+    /// 1 from a device that proves a post-quantum identity on each connection and reads the Mac's proof (kind 66,
+    /// QuantumIdentity.swift); 0 from one whose system has no ML-DSA (before iOS 26), which so says it is the system. Nil from
+    /// every device before. A host sends kind 66 only to one that says 1 or more. Set after the initializer.
+    public var pqIdentity: Int?
 
     public init(appVersion: String? = nil, build: String? = nil, protocol: Int? = nil, device: String? = nil,
                 audio: [String]? = nil, offConsoleView: Int? = nil, files: Int? = nil, name: String? = nil,

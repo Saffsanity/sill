@@ -54,6 +54,7 @@ enum StreamClient {
 /// rig has no Mac to say where a tap landed, so nothing comes up or goes by itself.
 final class TextFieldKeyboardLink {
     let rule = TextFieldKeyboard()
+    let ownKeyboard = false
     init(_ proxy: InputOverlayProxy) {}
     func keyboard(up: Bool, by cause: TextFieldKeyboard.Cause) {}
 }

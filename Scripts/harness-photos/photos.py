@@ -271,6 +271,13 @@ def resolve(repo, rev):
     return run(["git", "-C", repo, "rev-parse", "--verify", f"{rev}^{{commit}}"]).stdout.strip()
 
 
+def lay(tree, src):
+    """Makes the shared source folder this commit's tree. Only a file whose bytes changed gets a new date, and that is now:
+    with its commit's own (rsync's -a), two commits of the same second gave every file the date it had, Xcode saw nothing to
+    build, and the app of the one was photographed as the other's (2026-12-26)."""
+    run(["rsync", "-rlpgoD", "--checksum", "--delete", f"{tree}/", f"{src}/"])
+
+
 def build(repo, sha, xcode):
     """The app at a commit, from the cache or built from that commit's tree (never the working tree's)."""
     apps = os.path.join(CACHE, "apps")
@@ -288,8 +295,7 @@ def build(repo, sha, xcode):
         if archive.returncode != 0:
             die(f"git archive {sha[:12]} failed: {archive.stderr.decode()[:300]}")
         subprocess.run(["tar", "-x", "-C", t], input=archive.stdout, check=True)
-        # Only files whose bytes changed get a new date, so the shared DerivedData builds incrementally.
-        run(["rsync", "-a", "--checksum", "--delete", f"{t}/", f"{src}/"])
+        lay(t, src)
     log = os.path.join(CACHE, "logs", f"build-{key}.log")
     os.makedirs(os.path.dirname(log), exist_ok=True)
     say(f"{sha[:12]}: building the app for the simulator (Debug, arm64, Xcode {xcode}); log {log}")
