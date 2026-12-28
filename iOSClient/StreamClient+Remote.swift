@@ -224,6 +224,7 @@ extension StreamClient {
         macNicknames = next
         if !macNicknamesSeeded { SavedLists.nicknames.store(next, from: self) }
         retitleSession()
+        publishIconMenu()
     }
 
     /// Writes the list, except in a DEBUG run seeded with `-Sill.savedMacs` (for that run alone), and
@@ -277,6 +278,7 @@ extension StreamClient {
         storeNicknames(MacTitles.pruned(macNicknames, saved: kept))
         UnlockPasswordStore.keepOnly(savedMacs: kept)       // a Mac no longer saved keeps no password
         publishQuickOpenShelf()
+        publishIconMenu()
     }
 
     /// Forget: the record only. The Mac lists this device until it is removed there, and the
@@ -439,6 +441,7 @@ extension StreamClient {
             persistSavedMacs()
         }
         publishQuickOpenShelf()     // for a device that paired before there was one
+        publishIconMenu()
         #if DEBUG
         let d = UserDefaults.standard
         if let url = d.string(forKey: "SillPairURL") {
@@ -1063,6 +1066,7 @@ extension StreamClient {
             return
         }
         macInfoSaved = true
+        let named = session?.macID == nil       // a session no row had named: this Mac is the one in use from now on
         session?.macID = info.macID
         // A remote session's newest verified kind 18: the move home's must be at least as new as it
         // was when the move started (DiscoveryPolicy.HomeMoveInfo). The first one lets the move home
@@ -1078,6 +1082,7 @@ extension StreamClient {
         // The Bonjour name of a network or Direct connection to it: how a host without the tag is
         // still recognised.
         if let bonjourName { mac.bonjourName = bonjourName }
+        if named { mac.lastConnectedAt = Date() }
         #if DEBUG
         if mac.rememberedAddresses != savedMacs[i].rememberedAddresses {
             let now = Date().timeIntervalSince1970
