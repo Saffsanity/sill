@@ -1,0 +1,20 @@
+# The four arrows together in the key row's pages (PhoneKeyRow.Strip, 2026-12-25) on the agents' iPhone (iPhone 17), iOS 27.3, every page.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-arrows-iphone.cases --device iphone --sheet
+# Arrow Keys: esc to shift fill the row, as wide as with the switch off; then the arrows.
+up-off                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1
+up-arrows-1           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1
+up-arrows-2           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -SillKeyScroll 2
+# Function Keys too: esc to shift; the arrows and F1 to F3; F4 to F10; F11 and F12.
+up-both-1             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -Sill.functionKeys 1
+up-both-2             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 2
+up-both-3             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 3
+up-both-4             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll 4
+# Everything on: the arrows were together, after Camera and Flip.
+up-all-1              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle
+up-all-2              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 2
+up-all-3              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 3
+up-all-4              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 4
+# A mini's width with everything on: the page the arrows left is the second, Mic, Camera and Flip alone, 110 pt each.
+mini-all-1            -SillLayout 375x812 -SillSafeArea 50,0,34,0 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle
+mini-all-2            -SillLayout 375x812 -SillSafeArea 50,0,34,0 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 2
+mini-all-3            -SillLayout 375x812 -SillSafeArea 50,0,34,0 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillMicCase waiting -SillCameraCase idle -SillKeyScroll 3

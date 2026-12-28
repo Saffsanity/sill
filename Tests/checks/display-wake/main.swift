@@ -125,7 +125,10 @@ for raw in 0...255 {
 // 63, the Apps list's dates (#627): not one, the open list's own ask for its sort; the app picked in it is a kind 7.
 // 65, whether a device takes the picture and the sound now (#628): not one, a device says it by itself, above all as
 // its person leaves.
-eq(kinds, 49, "every kind there is decided (a new kind: say here whether it is a person at the device)")
+// 57, fingers as fingers (native touch, 2026-12-25): a person, but not by its own number: the coordinator says each as the
+// kind 8 it amounts to (`tookTouches`: a press as a finger lands, a move while one is down), so kind 8's rules hold for it
+// and a device that only turns its Touch Mode (`on`) wakes nothing.
+eq(kinds, 50, "every kind there is decided (a new kind: say here whether it is a person at the device)")
 for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), (9, "the viewport"), (17, "a settings change"),
                     (21, "show your pairing code"), (27, "a menu fetched"), (32, "the clipboard"),
                     (43, "the Mac's sound, which only a host sends"), (44, "a keyframe request"),
@@ -134,6 +137,7 @@ for (raw, what) in [(6, "a pick, the device's own Desktop request among them"), 
                     (34, "a part of a file"), (49, "a file transfer's message (its offer is judged where FileHub reports it)"),
                     (56, "a dictated line break's ask or correction, after the dictation's own kind 8"),
                     (48, "the device's microphone, whose sound comes by itself"),
+                    (57, "native touch by its own number (its fingers count as kind 8)"),
                     (58, "Stats for Nerds' ask (the switch's, never a person at the picture)"),
                     (62, "Connection Test's steps and padding (tapped in Settings; the Mac's screen shows none of it)"),
                     (64, "text focus' ask (the switch's; the tap it is about is a kind 8)"),

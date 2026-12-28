@@ -175,7 +175,8 @@ struct ContentView: View {
 ///   (KeyboardFrameMonitor, DuoPosture.keyboardGlass). In the normal app too. `-SillKeyboardReadDelays
 ///   '0.05,0.1'` sets when the input views are reloaded after every change instead of
 ///   DuoPosture.keyboardReadDelays (empty: never), `-SillKeyboardReloadCap N` another cap than 40 in ten
-///   seconds: tests only (reloads under typing, the world with no reloads).
+///   seconds: tests only (reloads under typing, the world with no reloads). `-SillKeyboardNoPlace 1`: every report as
+///   Noah's Duo gave them after Picture in Picture, a line in another window's space (DuoPane.unplaced).
 /// * `-SillKeyboardGhostProbe 1` — from each show of the person's keyboard, every frame for 0.6 s, the keyboard's
 ///   windows' layers drawn in the top 40% of the screen (keys-flash, 2026-12-21: the Duo's letters over the picture):
 ///   `keyboard ghost: …` on the console and each show's summary in a label on the stream's window. In the normal app
@@ -275,7 +276,7 @@ struct ContentView: View {
 ///   side; the last the home indicator's room it was given).
 /// * `-SillSettingsEnd 1` — with `-SillSettings 1`: the panel's rows start scrolled to their end,
 ///   so a photo of a short screen shows the last groups (Direct Wireless, Away from home, This
-///   iPad, Take the Tour, the version); in the book pose's columns or the laptop pose's pages, each part at its own end. `-SillSettingsScroll gestures` starts them at the This iPad group
+///   iPad, Take the Tour, the version); in the book pose's columns each part at its own end. `-SillSettingsScroll gestures` starts them at the This iPad group
 ///   instead (its switches and rows, which the footnotes under them push out of the end's view on a
 ///   short screen), `-SillSettingsScroll sound` at the Send Audio row, `-SillSettingsScroll mute` at
 ///   the Mute row under Send Audio, `-SillSettingsScroll reverse` at its Reverse Scrolling switch, and
@@ -313,7 +314,7 @@ struct ContentView: View {
 ///   its capture with it. The console's `picture:` lines say every place the picture's panel is laid out at.
 /// * `-SillSettingsScrollArea 1` — with `-SillSettings 1`: each of Settings' scroll views outlined in
 ///   orange, so a still photo shows where a drag scrolls the rows (the whole screen in one column, out to
-///   its edges; each page around the fold); none where the rows fit without scrolling.
+///   its edges; each page in the book pose); none where the rows fit without scrolling.
 /// * `-SillSettingsSystemEdge 1` — with `-SillSettings 1`: Settings' scroll views keep iOS's own scroll
 ///   edge effect (iOS 26 and later), which the pane otherwise turns off on every edge
 ///   (`SettingsPane.Layout.systemEdgeEffectHidden`), so a photo shows what it does: on the 13-inch iPad's
@@ -342,6 +343,8 @@ struct ContentView: View {
 ///   three-finger gestures (the Settings panel's last group, This iPad) off for one run, in the
 ///   normal app too. The mock Mac takes gestures (`WindowList.gestures` 1) in every settings case
 ///   but `legacy`, whose group then says to update Sill on the Mac.
+/// * `-SillMockNativeTouch 2` — the mock Mac has native touch (`WindowList.nativeTouch`), so Touch Mode has its third choice;
+///   with `-Sill.touchMode native` it is the one chosen. No real Mac has it turned on yet.
 /// * `-Sill.touchMode trackpad` — not a harness argument either: this device's Touch Mode (the Settings
 ///   panel's This iPad group, issue #178, TouchMode) at Trackpad for one run, in the normal app too: the
 ///   whole picture is the Mac's trackpad in every layout (the on-screen trackpad's surface laid over it,
@@ -513,10 +516,15 @@ struct ContentView: View {
 ///   where full screen's hidden picture goes.
 /// * `-SillTouchPad 1` — the touch controller shown whatever its switch says, and the picture and the trackpad
 ///   without their touches as with it on (TouchPadLayer; docs/game-controller-plan.md §10), and `-SillTouchPadDemo 1` with the left stick pushed up and
-///   right and A and RT held, so a photo shows the controls lit. `-SillTouchPadNote STATE` stands in for the Mac's word on
+///   right and A and RT held, so a photo shows the controls lit (`2` the D-pad and R3, `3` a finger on its trackpad, `4` one just landed there;
+///   `-SillTouchPadPane drawn` the trackpad's pane as before iOS 26). `-Sill.touchControllerTrackpad 0`:
+///   without its trackpad. `-SillTouchPadNote STATE` stands in for the Mac's word on
 ///   why no game has the controller (PadStatus.State: `off`, `notReady`, `unpaired`, `full`, `locked`, `offConsole`; or
 ///   `update`), on the controller and under its switch. `-SillTouchPadSide row|stacked|lowest`: how low it goes on its
-///   side (TouchPadLayout.Side), `row` without it.
+///   side (TouchPadLayout.Side), `row` without it. `-SillTouchPadWay up|upright|right|downright|down|downleft|left|upleft`: that way
+///   of its D-pad held.
+/// * `-SillPads 0|1|2` — Settings' Connected Controllers as with that many real controllers (PadsDemo): made up, nothing connected or
+///   sent.
 /// * `-SillPadDemo 1` — with `-Sill.gameController 1`: a controller of GameController's own making (hidden), handed to
 ///   Sill as a real one is, with A, RB, the right trigger and the left stick held (PadStandIn).
 /// * `-SillFullScreen 1` — full screen (docs/full-screen-plan.md): Sill's controls hidden from the start, the
@@ -2320,7 +2328,8 @@ struct ConnectScreen: View {
 /// in the muted colour, at the size of the text around it (the footnote style both give it). One
 /// element for VoiceOver, "Sill version 0.6.2, build 1400". A long press offers Copy (a context menu:
 /// a tap and a scroll pass by), which puts the words shown on the clipboard for a bug report;
-/// VoiceOver has it as an action. It wraps rather than truncate, on a screen too narrow for it.
+/// VoiceOver has it as an action. Copy Details for Support beside it adds what support asks for: the device, its
+/// network, and how Sill last ended when nobody ended it (LastClose, issue #526). It wraps rather than truncate, on a screen too narrow for it.
 struct VersionLine: View {
     let label: VersionLabel
 
@@ -2330,13 +2339,25 @@ struct VersionLine: View {
             .fixedSize(horizontal: false, vertical: true)
             .contextMenu {
                 Button("Copy", systemImage: "doc.on.doc", action: copy)
+                Button(Self.detailsTitle, systemImage: "list.clipboard", action: copyDetails)
             }
             .accessibilityLabel(label.spoken)
             .accessibilityAction(named: "Copy", copy)
+            .accessibilityAction(named: Self.detailsTitle, copyDetails)
     }
 
     private func copy() {
         StreamClient.copyFromSill(label.text)
+    }
+
+    static let detailsTitle = "Copy Details for Support"
+
+    private func copyDetails() {
+        let details = LastCloseKeeper.shared.details
+        #if DEBUG
+        print("details for support, copied:\n\(details)")
+        #endif
+        StreamClient.copyFromSill(details)
     }
 }
 
