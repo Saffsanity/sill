@@ -33,6 +33,7 @@ fixtures = os.path.join(root, "Tests/checks/trials/fixtures")
 # 1. A written step, in the forms people and agents write them.
 for raw, title, time, steps, wrong in [
     ("*One minute.* Hold it upright. Right: the same. Wrong: the big trackpad.", "Hold it upright", "One minute", "Right: the same.", "The big trackpad."),
+    ("(One minute.) Tap Desktop. Aa goes. Failure: a gap.", "Tap Desktop", "One minute", "Aa goes.", "A gap."),
     ("**A crash (one minute).** Paste the line. It comes back. Failure: no icon, or two.", "A crash", "One minute", "Paste the line. It comes back.", "No icon, or two."),
     ("**Controls**, twice. It opens, then closes. Failure: a check mark.", "Controls", None, "Twice. It opens, then closes.", "A check mark."),
     ("Pair it (about two minutes): tap the Mac. A failure looks like: a code.", "Pair it", "About two minutes", "Tap the Mac.", "A code."),
@@ -58,6 +59,8 @@ rule([s["title"] for s in trials.from_markdown(body)] == ["Do it", "Again"], "on
 rule(trials.numbered("1. a\n   b\n   - c\n2. d\ne\n") == ["a b\nc", "d"], "a step's own lines stay with it", trials.numbered("1. a\n   b\n   - c\n2. d\ne\n"))
 bold = "**Defaults taken**\n\n1. Off.\n\n**Only you can do these** (shortest first)\n\n1. Go. Wrong: no.\n"
 rule([s["title"] for s in trials.from_markdown(bold)] == ["Go"], "a bold line is a heading too", trials.from_markdown(bold))
+close = "Words.\n\n**For Noah to try**\n1. Go. Wrong: no.\n"
+rule([s["title"] for s in trials.from_markdown(close)] == ["Go"], "and one with its steps right under it", trials.from_markdown(close))
 listed = trials.from_checklist("## Wave 1 (ten minutes)\n\n**1.1 Rename the Mac** (1 minute)\n- Do: type a name.\n- See: the new one.\n- Wrong: it leaves the list.\n- For: names #12.\n")
 rule(listed == [("Wave 1", {"title": "1.1 Rename the Mac", "time": "1 minute", "steps": "Type a name.\nRight: the new one.", "wrong": "It leaves the list."})],
      "VERIFY.md's own form", listed)

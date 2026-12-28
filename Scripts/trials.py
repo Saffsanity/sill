@@ -60,9 +60,10 @@ def step(raw):
     """One written step as a trial's title, time, steps and failure."""
     raw = raw.strip()
     time = title = None
-    m = re.match(rf"\*(?!\*)({TIME}[^*]*?)\.?\*\.?\s*", raw, re.I)          # *One minute, on the iPad mini.* …
+    # *One minute, on the iPad mini.* …, or (One minute.) …
+    m = re.match(rf"\*(?!\*)({TIME}[^*]*?)\.?\*\.?\s*|\(({TIME}[^)]*?)\.?\)\s*", raw, re.I)
     if m:
-        time, raw = m.group(1), raw[m.end():]
+        time, raw = m.group(1) or m.group(2), raw[m.end():]
     m = re.match(r"\*\*(.+?)\*\*[.:,]?\s*", raw, re.S)                       # **A crash (one minute).** …
     if m:
         title, raw = plain(m.group(1)).rstrip(".:"), raw[m.end():]
@@ -114,7 +115,7 @@ def sections(text):
     """(heading, its text) for each heading of a Markdown file (a line in bold that begins a paragraph too, but for the
     checklist's numbered ones), code blocks left out."""
     text = re.sub(r"^```.*?^```\s*$", "", text, flags=re.S | re.M)
-    text = re.sub(r"(?:(?<=\n\n)|\A)(?=\*\*(?![A-Z]?\d)[^*\n]{3,80}\*\*:?(?: \([^\n]{0,120}\))?\s*\n\n)", "#### ", text)
+    text = re.sub(r"(?:(?<=\n\n)|\A)(?=\*\*(?![A-Z]?\d)[^*\n]{3,80}\*\*:?(?: \([^\n]{0,120}\))?[ \t]*\n(?:[ \t]*\n|\d+\. ))", "#### ", text)
     parts = re.split(r"^(#{1,6} .*)$", text, flags=re.M)
     yield "", parts[0]
     for i in range(1, len(parts), 2):
