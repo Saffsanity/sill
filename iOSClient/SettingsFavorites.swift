@@ -31,7 +31,7 @@ extension SettingsMenus {
         case textFields, hideThumbnails, clipboard, pasteRightAway, clipboardImages, paste
         case arrowKeys, functionKeys, standardFunctionKeys, appsKeyboard, holdToLock, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
         // Game Controllers, Apple Pencil.
-        case gameController, touchController
+        case gameController, touchController, controllerTrackpad
         case pencil, pencilIgnoresFingers, pencilSmoothing, pencilOutline
         // Files and Photos, Recording.
         case sendFiles, sendPhotos, getFiles, askBeforeReceiving, savePhotos, syncFolder, syncNotices, syncOwnNotices
@@ -76,7 +76,7 @@ extension SettingsMenus {
             case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
             case .arrowKeys, .functionKeys, .standardFunctionKeys, .appsKeyboard, .holdToLock, .dictatedLineBreaks, .macKeyCommands,
                  .optionAsCommand, .capsLock: return .keys
-            case .gameController, .touchController: return .gameController
+            case .gameController, .touchController, .controllerTrackpad: return .gameController
             case .pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return .pencil
             case .sendFiles, .sendPhotos: return .sendFiles
             case .getFiles, .askBeforeReceiving, .savePhotos: return .getFiles
@@ -128,6 +128,7 @@ extension SettingsMenus {
         case .macKeyCommands: return h.macKeyCommands
         case .optionAsCommand: return h.optionAsCommand
         case .capsLock: return h.capsLock
+        case .controllerTrackpad: return h.controllerTrackpad
         case .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return h.pencilRowsUnder
         case .syncNotices: return h.syncNotices
         case .syncOwnNotices: return h.syncNotices && h.syncOwnNotices

@@ -13,9 +13,8 @@ import StreamProtocol
 /// draws a fake Duo screen inside the simulator's, which a presentation would escape; and a presentation
 /// knows nothing of the half-folded crease. Its two parts are the places for rows: the Mac's (`SettingsMenus.Content`'s
 /// `mac`, under the pinned header with Done, then Disconnect, `withDisconnect`) and this device's (its `device`): one
-/// column on every screen without a fold to keep to (Noah, 2026-11-23), both parts in one scroll view with
-/// Disconnect under them; or the laptop
-/// pose's two pages, each part scrolling on its own and nothing on the fold (`SettingsPane.Layout`). Since 2026-12-25 a
+/// column on every screen without a fold to keep to (Noah, 2026-11-23), the iPhone Duo's laptop pose among them (Noah, 2026-12-25), both parts in one scroll view with
+/// Disconnect under them (`SettingsPane.Layout`). Since 2026-12-25 a
 /// large screen on its side has two pages side by side (the iPhone Duo half open like a book or flat, an iPad), which slide
 /// on as menus open (`book`, SettingsBook). Each scroll
 /// view spans its page, the whole screen in one column, its column inside it, so a drag anywhere scrolls the
@@ -171,6 +170,10 @@ struct HostSettingsPanel: View {
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
     /// stops the overlay and the Mac's figures with it.
     @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
+    #if DEBUG
+    /// DEBUG ONLY: this device's Debug Mode (MoveCount.swift): off unless turned on, never sent.
+    @AppStorage(DebugMode.key) private var debugMode = DebugMode.defaultOn
+    #endif
     /// This device's Even Motion (docs/frame-pacing-plan.md): on unless turned off, never sent; every window's picture hears of
     /// a change at once (FrameClock.setEven).
     @AppStorage(EvenMotion.key) private var evenMotion = EvenMotion.defaultOn
@@ -192,6 +195,8 @@ struct HostSettingsPanel: View {
     /// Touch Controller (TouchPadLayout, GamepadPolicy): off unless turned on; read by StreamClient (`gamepadsChanged`)
     /// and the stream screens (TouchPadLayer), never sent.
     @AppStorage(GamepadPolicy.touchSwitchKey) private var touchControllerOn = false
+    /// The trackpad in its middle, on unless turned off: read by the stream screen (`touchPad`), never sent.
+    @AppStorage(GamepadPolicy.touchTrackpadKey) private var controllerTrackpad = GamepadPolicy.touchTrackpadDefaultOn
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -262,7 +267,7 @@ struct HostSettingsPanel: View {
     /// its rows do the gestures instead.
     @State private var voiceOver = HostSettingsPanel.voiceOverRunning
     /// The Duo's fold across the stream screen, in its space, which the pane shares (StreamScreen, iOS 27.1):
-    /// the pane's parts keep off it (SettingsPane.Layout).
+    /// the pane's parts keep off it in the book pose (SettingsPane.Layout).
     @Environment(\.duoFold) private var duoFold
     /// The iPhone Duo's hinge (any other device: unknown): Around the Camera's row shows only on the Duo.
     @Environment(\.duoEnvironment) private var duoEnvironment
@@ -325,8 +330,7 @@ struct HostSettingsPanel: View {
     private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
     /// DEBUG `-SillSettingsEnd 1`: the rows start scrolled to their end, so a photo of a short
     /// screen shows the last groups (Direct Wireless, Away from home, This iPad, Take the Tour, the version);
-    /// in the book pose's columns and the laptop pose's pages, each part at its end (the Mac's at Away from
-    /// home, this device's at the version).
+    /// in the book pose's columns each part at its end (the Mac's at Away from home, this device's at the version).
     /// `-SillSettingsScroll` below goes to its row's page and scrolls it there.
     private static var startsAtEnd: Bool {
         #if DEBUG
@@ -617,15 +621,13 @@ struct HostSettingsPanel: View {
 
     /// The header, the two parts and Disconnect where the layout puts them, in the leading-edge space (so right
     /// to left mirrors them): one column, the header pinned over both
-    /// parts and Disconnect under them, as the panel had them; or the
-    /// laptop pose's two pages, the header, the Mac's part and Disconnect above the fold and this device's part
-    /// below it. Nothing on the fold's band. Each part is laid out on its page (`page(macScroll)`, the whole
+    /// parts and Disconnect under them, as the panel had them. Two pages side by side are `book`'s. Each part is laid out on its page (`page(macScroll)`, the whole
     /// screen in one column) and its scroll view goes on into the safe area beside the screen, so it takes a drag
     /// anywhere on the pane (`macScroll`, `deviceScroll`); the header, the rows and Disconnect keep to their
     /// column inside it (`inColumn`, and the scroll view's content margins). `page`: a menu's page, or nil for the
     /// first screen; both are there while a page is over the first screen (SettingsPager).
     @ViewBuilder private func arranged(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page?, _ deep: SettingsMenus.Deep? = nil) -> some View {
-        let macPage = l.page(l.macScroll), devicePage = l.page(l.deviceScroll)
+        let macPage = l.page(l.macScroll)
         let edges = l.systemEdgeEffectHidden
         // What this screen holds (SettingsMenus): the first screen's rows or the page's, the Mac's and this device's.
         // Disconnect ends the first screen alone; a page ends with its rows.
@@ -652,28 +654,6 @@ struct HostSettingsPanel: View {
         case .twoColumns:
             // Two pages side by side are `book`'s.
             EmptyView()
-        case .twoPages:
-            let sides = content.aroundFold
-            ZStack(alignment: .topLeading) {
-                VStack(spacing: 0) {
-                    header(page, deep, words: nil).inColumn(x: l.header.x - macPage.minX, width: l.header.width)
-                    if foot { searchField.inColumn(x: l.header.x - macPage.minX, width: l.header.width) }
-                    if foot, finds {
-                        results(l, column: l.mac, scroll: l.macScroll, page: macPage)
-                    } else {
-                        rowsWithFoot(foot, footBottom: l.footBottom, bottom: 0, column: l.mac, scroll: l.macScroll, page: macPage,
-                                     screen: screen, systemEdges: edges) {
-                            rows(sides.leading)
-                        }
-                    }
-                }
-                .frame(width: macPage.width, height: macPage.height)
-                .paneAt(x: macPage.minX, y: macPage.minY, in: l.size)
-                part(bottom: l.bottom, column: l.device, scroll: l.deviceScroll, page: devicePage, screen: screen,
-                     systemEdges: edges) { rows(sides.trailing) }
-                    .frame(width: devicePage.width, height: devicePage.height)
-                    .paneAt(x: devicePage.minX, y: devicePage.minY, in: l.size)
-            }
         }
     }
 
@@ -683,7 +663,7 @@ struct HostSettingsPanel: View {
         func pager(_ under: AnyView, _ i: Int, over: AnyView?, nests: Bool) -> AnyView {
             AnyView(SettingsPager(page: deep.count > i ? deep[i] : nil, first: under, over: deep.count > i ? over : nil,
                                   width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack,
-                                  nests: nests, covered: deep.count > i + 1))
+                                  held: heldPull, nests: nests, covered: deep.count > i + 1))
         }
         let figures = pager(AnyView(spanned(l, page, .test)), 1, over: AnyView(spanned(l, page, .figures)), nests: false)
         return pager(AnyView(spanned(l, page)), 0, over: figures, nests: true)
@@ -712,8 +692,8 @@ struct HostSettingsPanel: View {
 
     /// Rows, then Disconnect, in reach either way, as the panel had them: right under the rows while they fit
     /// (an iPad's tall column), else pinned under the rows' scroll view; `footBottom` under it either way
-    /// (SettingsPane.Layout's: the home indicator's room at the screen's foot, 12 pt over the laptop pose's
-    /// fold), so it never sits in that room or on the fold: the rows fit only if it is left under Disconnect too.
+    /// (SettingsPane.Layout's: the home indicator's room at the screen's foot), so it never sits in that room: the
+    /// rows fit only if it is left under Disconnect too.
     /// The rows and Disconnect in `column`, on the part's `page`; the rows' scroll view, where they scroll, is
     /// `scroll` (`part`).
     @ViewBuilder private func withDisconnect<Content: View>(footBottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect,
@@ -767,7 +747,7 @@ struct HostSettingsPanel: View {
     /// Its indicator is at its trailing edge, as in a system list whose rows keep a readable width. `bottom`: the
     /// room kept under the rows where the scroll view reaches the screen's bottom edge (the home indicator's), so
     /// they scroll under it and their last line rests above it. Its edges fade (`ScrollEdgeFade`), so a row cut by
-    /// the header, Disconnect or the fold reads as scrolled away; the rows begin under the top's fade. iOS's own
+    /// the header or Disconnect reads as scrolled away; the rows begin under the top's fade. iOS's own
     /// scroll edge effect stays off it at `systemEdges` (SettingsPane.Layout's `systemEdgeEffectHidden`: every
     /// edge), so the fade is the only one it has (`SystemEdgeEffect`).
     private func part<Content: View>(bottom: CGFloat, column: CGRect, scroll: CGRect, page: CGRect, screen: SettingsScreen,
@@ -1394,6 +1374,7 @@ struct HostSettingsPanel: View {
         h.macHasSound = client.macHasSound
         if case .shown = client.microphoneRow { h.microphone = true }
         h.iPad = device == "iPad"
+        h.controllerTrackpad = touchControllerOn
         h.pencilRowsUnder = PencilSettings(pressure: pencilOn).showsRowsUnder(hostPencil: client.hostPencil)
         h.pictureInPicture = PictureInPicture.supported
         h.fastScreen = offersHighFrameRateAway
@@ -1575,6 +1556,7 @@ struct HostSettingsPanel: View {
         case .capsLock: return AnyView(CapsLockRow(device: device))
         case .gameController: return AnyView(gameControllerControl)
         case .touchController: return AnyView(touchControllerControl)
+        case .controllerTrackpad: return AnyView(controllerTrackpadControl)
         case .pencil: return AnyView(pencilControl)
         case .pencilIgnoresFingers: return AnyView(pencilSwitch(PencilSettings.ignoreFingersTitle, $pencilIgnoresFingers))
         case .pencilSmoothing: return AnyView(pencilSwitch(PencilSettings.smoothingTitle, $pencilSmooths))
@@ -2140,6 +2122,13 @@ struct HostSettingsPanel: View {
         .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
     }
 
+    @ViewBuilder private var controllerTrackpadControl: some View {
+        Toggle(isOn: $controllerTrackpad) {
+            RowName(GamepadPolicy.touchTrackpadTitle).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+    }
+
     @ViewBuilder private var arrowKeysControl: some View {
         Toggle(isOn: $arrowKeys) {
             RowName(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
@@ -2509,6 +2498,7 @@ struct HostSettingsPanel: View {
         case .capsLock: return CapsLockUse.Copy.title
         case .gameController: return GamepadPolicy.title
         case .touchController: return GamepadPolicy.touchTitle
+        case .controllerTrackpad: return GamepadPolicy.touchTrackpadTitle
         case .pencil: return PencilSettings.pressureTitle
         case .pencilIgnoresFingers: return PencilSettings.ignoreFingersTitle
         case .pencilSmoothing: return PencilSettings.smoothingTitle
@@ -2615,6 +2605,7 @@ struct HostSettingsPanel: View {
         case .capsLock: return CapsLockUse.Copy.choice(.stored(UserDefaults.standard.string(forKey: CapsLockUse.key)), device: device)
         case .gameController: return on(gameControllerOn)
         case .touchController: return on(touchControllerOn)
+        case .controllerTrackpad: return on(controllerTrackpad)
         case .pencil: return on(pencilOn)
         case .pencilIgnoresFingers: return on(pencilIgnoresFingers)
         case .pencilSmoothing: return on(pencilSmooths)
@@ -2696,7 +2687,8 @@ struct HostSettingsPanel: View {
                                               macSwitches: client.hostCapsLockSwitches)]
         case .gameController:
             return [GamepadPolicy.footnote(on: false, device: device, mac: mac, waiting: nil, controllers: [])]
-        case .touchController: return [GamepadPolicy.touchFootnote(on: touchControllerOn, mac: mac, waiting: nil)]
+        case .touchController: return [GamepadPolicy.touchFootnote(on: touchControllerOn, trackpad: controllerTrackpad, mac: mac, waiting: nil)]
+        case .controllerTrackpad: return [GamepadPolicy.touchTrackpadFootnote]
         case .pencil: return [PencilSettings.pressureFootnote(on: pencilOn, hostPencil: client.hostPencil, mac: mac)]
         case .pencilIgnoresFingers: return [PencilSettings.ignoreFingersFootnote]
         case .pencilSmoothing: return [PencilSettings.smoothingFootnote]
@@ -3232,6 +3224,17 @@ struct HostSettingsPanel: View {
             one(.statsForNerds)
         }
         Footnote(text: StatsForNerds.Copy.footnote(device: device))
+        #if DEBUG
+        // DEBUG ONLY (DebugMode): in this row's own view, so the rows' model (SettingsMenus) and every other build have none.
+        Rows {
+            Toggle(isOn: $debugMode) {
+                Text(DebugMode.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            .onChange(of: debugMode) { _, _ in client.noteAction() }
+        }
+        Footnote(text: DebugMode.Copy.footnote)
+        #endif
     }
 
     /// Stay Connected in the Background: about leaving Sill with a session. On unless turned off, on every iPhone and
@@ -3366,7 +3369,7 @@ struct HostSettingsPanel: View {
                 Footnote(text: why)
             } else {
                 Footnote(text: UnlockPolicy.Copy.footnote(mac: mac, method: availability.method ?? .faceID, device: device))
-                if !UnlockPolicy.hostTypes(client.hostUnlockTyping) {
+                if UnlockPolicy.saysTurnOn(unlockTyping: client.hostUnlockTyping, screenLocked: client.lockWhy == .screenLocked) {
                     Footnote(text: UnlockPolicy.Copy.turnOnMac(mac: mac), top: 0)
                 }
             }
@@ -3476,13 +3479,20 @@ struct HostSettingsPanel: View {
         }
         GameControllerNote(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
                            device: device, mac: mac)
-        // Touch Controller: sticks and buttons in place of the picture's and the trackpad's touches, its own switch (one
+        // Touch Controller: sticks and buttons in place of the trackpad, and over the picture on its side, its own switch (one
         // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
         Rows {
             one(.touchController)
         }
         // Why no game has it yet, while it is on, then what it does.
-        TouchControllerNote(client: client, on: touchControllerOn, mac: mac)
+        TouchControllerNote(client: client, on: touchControllerOn, trackpad: controllerTrackpad, mac: mac)
+        // Its trackpad, while it is on: without it there is nothing for the switch to act on.
+        if touchControllerOn {
+            Rows {
+                one(.controllerTrackpad)
+            }
+            Footnote(text: GamepadPolicy.touchTrackpadFootnote)
+        }
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
@@ -4018,143 +4028,6 @@ private struct MenuRow: View {
     }
 }
 
-/// A page's way back by a swipe in from the leading edge, as in a navigation (Settings' menus, docs/settings-pane-plan.md,
-/// "Menus"). A pan on the window, beside every other recognizer: it holds none back and cancels no touch, so a drag on
-/// the rows still scrolls them. It begins only for a stroke full screen's `EdgeSwipe` takes as a swipe in, one finger
-/// that landed within its band of the leading edge (24 pt, or the safe area there where wider) and set off toward the
-/// trailing one no steeper than 45°; the page then comes with the finger (`moved`, SettingsPager), as full screen's controls
-/// do, and at the lift goes back by `EdgeReveal`'s rule (a third of the width, 80 pt at most, or a flick) or to its place
-/// (`settle`: less, or back toward the edge). Once it is a swipe the stroke is nothing else: a row's press or the rows'
-/// scroll that began with it ends there. Right to left, the edges swap. Listening only while a page
-/// shows (`active`); off the window as the pane goes. Full screen's own swipe in (RevealEdgePan) listens only while the
-/// controls are hidden, which they never are under Settings.
-struct SettingsBackSwipe: UIViewRepresentable {
-    let active: Bool
-    /// How far the page has come with the finger, 0…1 of the width.
-    let moved: (Double) -> Void
-    /// Let go too soon: the page goes back to its place.
-    let settle: () -> Void
-    let back: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    func makeUIView(context: Context) -> Anchor {
-        let anchor = Anchor()
-        anchor.coordinator = context.coordinator
-        return anchor
-    }
-    func updateUIView(_ anchor: Anchor, context: Context) {
-        context.coordinator.active = active
-        context.coordinator.moved = moved
-        context.coordinator.settle = settle
-        context.coordinator.back = back
-    }
-    static func dismantleUIView(_ anchor: Anchor, coordinator: Coordinator) { coordinator.detach() }
-
-    /// A zero-size view that puts the pan on its window as it joins one.
-    final class Anchor: UIView {
-        weak var coordinator: Coordinator?
-        init() {
-            super.init(frame: .zero)
-            isUserInteractionEnabled = false
-            isAccessibilityElement = false
-        }
-        required init?(coder: NSCoder) { fatalError("not used") }
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            coordinator?.attach(to: window)
-        }
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        var active = false
-        var moved: (Double) -> Void = { _ in }
-        var settle: () -> Void = {}
-        var back: () -> Void = {}
-        private var pan: UIPanGestureRecognizer?
-
-        func attach(to window: UIWindow?) {
-            detach()
-            guard let window else { return }
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(panned(_:)))
-            pan.maximumNumberOfTouches = 1
-            pan.cancelsTouchesInView = false
-            pan.delaysTouchesBegan = false
-            pan.delaysTouchesEnded = false
-            pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
-            pan.delegate = self
-            window.addGestureRecognizer(pan)
-            self.pan = pan
-        }
-
-        func detach() {
-            if let pan { pan.view?.removeGestureRecognizer(pan) }
-            pan = nil
-        }
-
-        /// From the leading edge, whichever way the language reads: x measured from it, a move toward the trailing edge
-        /// positive.
-        private func leading(_ view: UIView) -> (x: (CGFloat) -> Double, sign: CGFloat, inset: CGFloat) {
-            let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
-            let width = view.bounds.width
-            return (x: { Double(rtl ? width - $0 : $0) }, sign: rtl ? -1 : 1,
-                    inset: rtl ? view.safeAreaInsets.right : view.safeAreaInsets.left)
-        }
-
-        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            guard active, let pan = g as? UIPanGestureRecognizer, let view = pan.view else { return false }
-            // A sheet over the pane (the thank-you page, the pickers) shares its window: a stroke there is the sheet's.
-            guard (view as? UIWindow)?.rootViewController?.presentedViewController == nil else { return false }
-            let edge = leading(view)
-            let now = pan.location(in: view), moved = pan.translation(in: view)
-            var rule = EdgeSwipe()
-            _ = rule.began(x: edge.x(now.x - moved.x), y: Double(now.y - moved.y), t: 0,
-                           band: EdgeSwipe.reach(leftInset: Double(edge.inset)), alone: pan.numberOfTouches == 1)
-            return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe
-        }
-
-        func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-            true
-        }
-
-        @objc private func panned(_ pan: UIPanGestureRecognizer) {
-            guard active, let view = pan.view else { return }
-            let edge = leading(view)
-            let travel = Double(pan.translation(in: view).x * edge.sign), width = Double(view.bounds.width)
-            switch pan.state {
-            case .began:
-                takeStroke(from: pan, in: view)
-                moved(EdgeReveal.progress(translation: travel, width: width))
-            case .changed:
-                moved(EdgeReveal.progress(translation: travel, width: width))
-            case .ended:
-                if EdgeReveal.finishes(translation: travel, velocity: Double(pan.velocity(in: view).x * edge.sign), width: width) {
-                    back()
-                } else {
-                    settle()
-                }
-            case .cancelled, .failed:
-                settle()
-            default:
-                break
-            }
-        }
-
-        /// The stroke is the swipe's from here: whatever under the finger had begun to follow it (a row's press, which would
-        /// act at the lift, the rows' scroll) is cancelled, by UIKit's own way of cancelling one, turning it off and on.
-        private func takeStroke(from pan: UIPanGestureRecognizer, in window: UIView) {
-            let now = pan.location(in: window), moved = pan.translation(in: window)
-            var under = window.hitTest(CGPoint(x: now.x - moved.x, y: now.y - moved.y), with: nil)
-            while let view = under, view !== window {
-                for other in view.gestureRecognizers ?? [] where other.isEnabled && other.numberOfTouches > 0 {
-                    other.isEnabled = false
-                    other.isEnabled = true
-                }
-                under = view.superview
-            }
-        }
-    }
-}
-
 /// "Beta" after a row's title, for a feature still being tried (Send Audio): small, muted, in a thin
 /// capsule, and grows with the text. Hidden from VoiceOver: the row's label says "beta".
 struct BetaTag: View {
@@ -4569,9 +4442,10 @@ private struct GameControllerNote: View {
 private struct TouchControllerNote: View {
     @ObservedObject var client: StreamClient
     let on: Bool
+    let trackpad: Bool
     let mac: String
     var body: some View {
-        Footnote(text: GamepadPolicy.touchFootnote(on: on, mac: mac, waiting: client.controllersWaiting))
+        Footnote(text: GamepadPolicy.touchFootnote(on: on, trackpad: trackpad, mac: mac, waiting: client.controllersWaiting))
     }
 }
 
@@ -4690,7 +4564,7 @@ private extension View {
     }
 }
 
-/// A part's top and bottom edges, where its rows scroll out of sight under the header, Disconnect or the fold:
+/// A part's top and bottom edges, where its rows scroll out of sight under the header or Disconnect:
 /// 12 pt over which they fade, so a row cut there reads as scrolled away rather than cut off (the panel cut them
 /// sharply). The rows begin 12 pt down and end in a footnote's 12 pt, so at rest nothing shows faded.
 private struct ScrollEdgeFade: ViewModifier {
@@ -4754,7 +4628,7 @@ private struct SystemEdgeEffect: ViewModifier {
 
 /// DEBUG `-SillSettingsScrollArea 1`: each scroll view's frame drawn, an orange line just inside its edges, so a
 /// still photo shows where a drag scrolls the rows (Noah, 2026-11-23: "anywhere on the screen"): the whole screen
-/// in one column, out to its edges, and each page around the fold. Where the rows fit there is no scroll view,
+/// in one column, out to its edges, and each page in the book pose. Where the rows fit there is no scroll view,
 /// and no line. Never in a release build.
 private struct ScrollAreaOutline: ViewModifier {
     private static var shown: Bool {
