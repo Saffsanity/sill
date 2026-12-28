@@ -35,7 +35,7 @@ eq(A.steps(top: 120, screens: [120, 120]), [120, 60, 40, 30], "from 120 on scree
 eq(A.steps(top: 80, screens: [120, 80]), [80, 40], "from 80 only 40")
 eq(A.steps(top: 60, screens: [60]), [60, 30], "on a 60 Hz screen 60 and 30")
 eq(A.steps(top: 60, screens: [120, 60]), [60, 30], "a 60 Hz display on the Mac, the same")
-eq(A.steps(top: 60, screens: [120]), [60, 40, 30], "held to 60 away from home, on a screen of 120")
+eq(A.steps(top: 120, screens: [0, 120]), [120, 60, 40, 30], "a display that says no rate holds nothing"); eq(A.steps(top: 60, screens: [120]), [60, 40, 30], "held to 60 away from home, on a screen of 120")
 eq(A.steps(top: 40), [40, 30], "from 40"); eq(A.steps(top: 30), [30], "from 30 nothing"); eq(A.steps(top: 24), [24], "a 24 Hz display: nothing")
 for top in 24...120 { for hz in [0, 60, 120] where A.steps(top: top, screens: [hz]).dropFirst().contains(where: { $0 < 30 || $0 >= top }) { check(false, "a step from \(top) under 30 or not down") } }
 check(true, "from no rate a step under 30, or up")
