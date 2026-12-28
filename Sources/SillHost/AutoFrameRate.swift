@@ -179,8 +179,8 @@ struct AutoFrameRate: Equatable {
 
     private mutating func isBad(_ s: Second, offered: Int) -> Bool {
         if let age = s.ageMs, age >= 0 { ages = (ages + [age]).suffix(Self.bestOver) }
-        // No fewer pictures at any lower rate: nothing to gain.
-        guard offered > (steps.last ?? 0) else { return false }
+        // No fewer pictures at any lower rate: nothing to gain. (At the lowest a bad second still says that there is no room above.)
+        guard at == steps.count - 1 || offered > (steps.last ?? 0) else { return false }
         if LinkJudge.isShort(s.link) { return true }
         guard let age = s.ageMs, let best = ages.min() else { return false }
         return age > min(best, Self.bestMost) + Self.lateBy

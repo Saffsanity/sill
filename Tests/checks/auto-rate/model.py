@@ -26,7 +26,7 @@ class Auto:
         if s.since <= 2 and not s.trial: return                 # the first keyframe of the new rate crosses
         offered = sent + withheld
         if age is not None: s.ages = (s.ages + [age])[-60:]
-        bad = offered > s.L[-1] and ((withheld >= 3 and 10 * withheld >= offered) or (age is not None and age > 200 + min(150, min(s.ages))))
+        bad = (offered > s.L[-1] or s.i == len(s.L) - 1) and ((withheld >= 3 and 10 * withheld >= offered) or (age is not None and age > 200 + min(150, min(s.ages))))
         s.h = (s.h + [bad])[-20:]; s.clean = 0 if bad else s.clean + 1; s.moved += offered >= s.rate / 2
         if s.trial:
             if sum(s.h[-3:]) >= 2: s.failed = s.fast(); s.wait = min(240, s.wait * 2); s.go(s.i + 1, "back"); return
