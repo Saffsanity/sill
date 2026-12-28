@@ -13,6 +13,8 @@ enum TextFieldEvent {
     case mac(saysPlaces: Bool, focus: TextFocus?)
     /// Autocorrect and Suggestions was turned on or off.
     case suggestionsSwitched
+    /// The Mac found something else before its cursor than this device typed, and replaced nothing (kind 56, `checkedDropped`).
+    case refused
 }
 
 /// Keyboard for Text Fields on the stream screen (TextFieldKeyboard has the rule): the InputOverlayProxy's, so one per
@@ -36,6 +38,8 @@ final class TextFieldKeyboardLink: ObservableObject {
     var caretMoved: () -> Void = {}
     /// Something done on this device may have moved it, told before it goes to the Mac (StreamClient.onCaretMayMove; Word Suggestions).
     var personMoves: () -> Void = {}
+    /// The Mac replaced nothing (Word Suggestions).
+    var refused: () -> Void = {}
     private var due: DispatchWorkItem?
 
     init(_ proxy: InputOverlayProxy) { self.proxy = proxy }
@@ -51,6 +55,7 @@ final class TextFieldKeyboardLink: ObservableObject {
         switch event {
         case .mac(let says, let focus): proxy.suggestions.mac(says: says, focus: focus)
         case .suggestionsSwitched: proxy.suggestions.follow()
+        case .refused: refused()
         case .focus(let said):
             // The keyboard's traits first, so one that comes up now comes up right.
             proxy.suggestions.took(said)

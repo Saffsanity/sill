@@ -108,6 +108,9 @@ struct SwipeTyping: Equatable {
         var back = 0
         var text = ""
         var key = true
+        /// Word Suggestions': what this device typed up to the cursor, for a Mac that looks there first, and what goes where it finds
+        /// something else (TapSuggestions.looked).
+        var stands = "", otherwise = ""
         /// As one message: the Mac types a backspace for each U+0008 (TypedText).
         var typed: String { String(repeating: "\u{8}", count: back) + text }
     }

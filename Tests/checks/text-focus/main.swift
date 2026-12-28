@@ -415,6 +415,21 @@ check(C.judge(.text("I saw teh"), after: " teh", last: false) == .matches && C.j
 check(C.judge(.text("I saw te"), after: " teh", last: false) == .wait && C.judge(.text("I saw the"), after: " teh", last: true) == .no, "not yet: looked at again; not by the last look: dropped")
 check(C.judge(.selection, after: "a", last: false) == .wait && C.judge(.selection, after: "a", last: true) == .no, "something selected: the same")
 check(C.judge(.unreadable, after: "a", last: false) == .no, "an app that does not say: dropped at once")
+// A word picked on the device (blind), and a field's own completion.
+check(C.judge(.unreadable, after: "a", blind: true, last: false) == .matches, "a picked word, in a field that cannot be read: typed as ever")
+check(C.judge(.noAnswer, after: "a", blind: true, last: false) == .no && C.judge(.noAnswer, after: "a", last: false) == .no, "nobody to ask, or no answer in time: nothing, blind or not")
+check(C.judge(.text("ab"), after: "a", blind: true, last: true) == .no && C.judge(.selection, after: "a", blind: true, last: true) == .no && C.judge(.text("ab"), after: "a", blind: true, last: false) == .wait, "blind never where it was read")
+check(C.judge(.completed("so teh"), after: " teh", last: false) == .completed && C.judge(.completed("so te"), after: " teh", last: false) == .wait && C.judge(.completed("so the"), after: " teh", last: true) == .no, "before a completion it must match too")
+func completion(_ role: String?, _ from: Int, _ count: Int, _ length: Int?, bar: Bool = false) -> Bool { C.isCompletion(role: role, from: from, count: count, length: length, addressBar: bar) }
+for role in ["AXTextField", "AXComboBox", "AXSearchField"] { check(completion(role, 3, 10, 13), "\(role): from the cursor to the end") }
+check(!completion("AXTextField", 3, 4, 13), "a selection in the middle is the person's")
+check(!completion("AXTextArea", 3, 10, 13) && !completion(nil, 3, 10, 13), "nor one in a text of many lines")
+check(!completion("AXTextField", 0, 13, 13) && !completion("AXTextField", 3, 0, 3), "nor everything, nor nothing")
+check(!completion("AXTextField", 3, 10, nil) && completion("AXTextField", 3, 10, nil, bar: true) && completion("AXTextField", 3, 10, 40, bar: true), "where the length is not said, an address bar's alone, which may say more than it shows")
+check(!completion("AXTextArea", 3, 10, 13, bar: true) && !completion("AXTextField", 0, 13, 13, bar: true), "and there too not a page's text, nor all of it")
+check(P.isAddressBar(app: "com.apple.Safari", role: "AXTextField", inPage: false) && !P.isAddressBar(app: "com.apple.Safari", role: "AXTextField", inPage: true)
+      && !P.isAddressBar(app: "com.apple.Safari", role: "AXTextArea", inPage: false) && !P.isAddressBar(app: "com.apple.Notes", role: "AXTextField", inPage: false) && !P.isAddressBar(app: nil, role: "AXTextField", inPage: false), "a browser's own field of one line")
+check(P.isHidden(CGRect(x: 0, y: 0, width: 1, height: 1)) && P.isHidden(CGRect(x: 0, y: 0, width: 300, height: 2)) && !P.isHidden(box) && !P.isHidden(nil), "a hidden text area is not read")
 check(!C.ends("anything", with: "") && !C.ends("", with: "a") && !C.ends("eh", with: "teh") && !C.ends("teh ", with: "teh"), "nothing to compare, too little, or something after it: no")
 check(C.ends("don\u{2019}t", with: "don't") && C.ends("don't", with: "don\u{2019}t") && C.ends("\u{201C}hi\u{201D}", with: "\"hi\"") && C.ends("a\u{A0}b", with: "a b"), "the Mac's curly quotes and fixed spaces are the same characters")
 check(!C.ends("Teh", with: "teh") && !C.ends("—a", with: "--a"), "a capital or a dash is not")
@@ -422,6 +437,9 @@ check(C.looks == C.looks.sorted() && C.looks[0] == 0 && C.looks.last! + 0.02 < C
 let correction = DictatedBreak(backspaces: 2, text: "he ", after: " teh", otherwise: " ")
 check(correction.isChecked && !correction.isEdit && correction.checkedEvents(matches: true) == [.text("\u{8}"), .text("\u{8}"), .text("he ")]
       && correction.checkedEvents(matches: false) == [.text(" ")], "what it types, and what goes where it does not match")
+check(correction.checkedEvents(matches: true, completed: true) == [.text("\u{8}"), .text("\u{8}"), .text("\u{8}"), .text("he ")] && correction.checkedEvents(matches: false, completed: true) == [.text(" ")],
+      "a completion goes first, with one backspace, and only where it matches")
+check(DictatedBreak(backspaces: 2, text: "he ", after: " teh", blind: true).isChecked && DictatedBreak(blind: false).blind == nil, "a picked word's is one too")
 check(!DictatedBreak(backspaces: 5, text: "x", after: " teh").isChecked && DictatedBreak(backspaces: 4, text: "x", after: " teh").isChecked, "never more taken back than is compared")
 check(!DictatedBreak(backspaces: 0, text: "x", after: "teh").isChecked && !DictatedBreak(backspaces: -1, text: "x", after: "teh").isChecked && !DictatedBreak(text: "x", after: "teh").isChecked, "nothing taken back is no correction")
 check(!DictatedBreak(backspaces: 1, text: "x").isChecked && !DictatedBreak(field: 3, backspaces: 1, text: "x", after: "a").isChecked && !DictatedBreak(ask: 1, backspaces: 1, after: "a").isChecked
@@ -431,7 +449,7 @@ check(!DictatedBreak(backspaces: 1, after: much).isChecked && DictatedBreak(back
       && !DictatedBreak(backspaces: 1, text: String(repeating: "x", count: 4_001), after: "a").isChecked && !DictatedBreak(backspaces: 1, after: "a", otherwise: much).isChecked, "within its limits")
 check(DictatedBreak(backspaces: 5, text: "x", after: "a", otherwise: "y").checkedEvents(matches: true).isEmpty && DictatedBreak(backspaces: 1, text: "", after: "a").checkedEvents(matches: true) == [.text("\u{8}")]
       && DictatedBreak(backspaces: 1, text: "b\n", after: "a").checkedEvents(matches: true).last == .text("b\n"), "one that is none types nothing; an empty text nothing; a Return is a Return")
-check(DictatedBreak.generation == 1 && DictatedBreak.checkedGeneration == 2 && DictatedBreak.checkedDropped == 0, "said as 2, answered as 0")
+check(DictatedBreak.generation == 1 && DictatedBreak.checkedGeneration == 2 && DictatedBreak.completionGeneration == 3 && DictatedBreak.checkedDropped == 0, "said as 2, and 3 with a picked word, answered as 0")
 
 // The made-up app takes typing.
 if var typing = TextFocusTestApp("field 0.1,0.1,0.4,0.05;mends 0.1,0.3,0.4,0.05;code 0.1,0.5,0.4,0.05;search 0.1,0.7,0.4,0.05;silent 0.6,0.3,0.3,0.05;@0 1", picture: picture) {
@@ -449,6 +467,23 @@ if var typing = TextFocusTestApp("field 0.1,0.1,0.4,0.05;mends 0.1,0.3,0.4,0.05;
     typing.click(at: CGPoint(x: 650, y: 160), at: 1_000)
     check(typing.before(3, at: 1_001) == .unreadable, "a silent one cannot be read")
 } else { check(false, "the new kinds are taken") }
+
+// An address bar on it, and somebody at the Mac: the edits of a picked word as the host types them.
+if var bar = TextFocusTestApp("completes 0.1,0.1,0.4,0.05;field 0.1,0.3,0.4,0.05;@0 1;+9 p", picture: picture) {
+    func edit(_ b: DictatedBreak, at: Double) -> C.Verdict {
+        let verdict = C.judge(bar.before(b.after!.count, at: at), after: b.after!, blind: b.blind == true, last: true)
+        for case .text(let s) in b.checkedEvents(matches: verdict != .no, completed: verdict == .completed) { bar.type(s, at: at) }
+        return verdict
+    }
+    bar.type("hel", at: 1)
+    check(bar.before(9, at: 2) == .completed("hel") && bar.written(at: 2).added == "lo.example", "it completes, and what it added is selected")
+    check(edit(DictatedBreak(backspaces: 2, text: "at ", after: "hel", blind: true), at: 3) == .completed && bar.written(at: 4) == ("hat ", ""), "a word put there: nothing of the completion stays: \(bar.written(at: 4))")
+    check(edit(DictatedBreak(backspaces: 3, text: "el", after: "hat ", otherwise: "\u{8}", blind: true), at: 5) == .matches && bar.text(at: 6) == "hel", "and back: \(bar.text(at: 6))")
+    bar.type("\u{8}", at: 7)
+    check(bar.written(at: 8) == ("hel", ""), "a delete takes a completion alone, and none comes after it")
+    check(bar.text(at: 10) == "help" && edit(DictatedBreak(backspaces: 1, text: "llo ", after: "hel", blind: true), at: 11) == .no && bar.text(at: 12) == "help", "a letter typed at the Mac: nothing is replaced")
+} else { check(false, "an address bar and somebody at the Mac are taken") }
+check(TextFocusTestApp("field 0.1,0.1,0.4,0.05;+x p", picture: picture) == nil && TextFocusTestApp("field 0.1,0.1,0.4,0.05;+-1 p", picture: picture) == nil, "a word at no time is refused")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

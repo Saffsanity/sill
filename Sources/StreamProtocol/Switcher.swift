@@ -264,7 +264,8 @@ public struct WindowList: Codable {
     /// correction across such a break only while that field still has the keyboard. Nil from every host before
     /// it, to which a device sends no kind 56: its dictated line breaks go as ⇧Return, and no correction crosses
     /// one. 2 (`DictatedBreak.checkedGeneration`): it also takes a checked correction from the device's own keyboard, which
-    /// it types only while the text before the cursor ends as the device says. Set after the initializer, as `keyRepeat`.
+    /// it types only while the text before the cursor ends as the device says. 3 (`DictatedBreak.completionGeneration`): so does a word picked
+    /// on the device, `blind` among it. Set after the initializer, as `keyRepeat`.
     public var dictatedBreaks: Int?
 
     /// Whether this host says where a device's taps land in text fields (kind 64, TextFocus.swift): 1

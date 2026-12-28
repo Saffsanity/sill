@@ -133,27 +133,51 @@ struct Desk {
     var keys = LaptopKeys(), swipe = SwipeSession(), tap = TapSession(), latched: KeyModifiers = [], locked: KeyModifiers = []
     var field = TextFocus(editable: true), on = true, swipes = false, words = few, switches = false
     var text = "", after = "", sent: [InputEvent] = [], time = 100.0, next = 0
+    /// The Mac looks first (kind 56, generation 3), at a field it can read or not; its answers come at once or when asked for (`hear`).
+    var looks = false, reads = true, late = false, noes = 0, unheard = 0, edits: [DictatedBreak] = []
+    /// An address bar: what it completes by itself, and what of it stands selected behind the cursor.
+    var site = "", added = ""
     var rules: LaptopKeys.Rules { var r = LaptopKeys.Rules(); r.capsLockSwitches = switches; return r }
     var allowed: Bool { T.allows(switchOn: on, field: field) }
     var shown: [String] { tap.shelf.live ? tap.shelf.words : [] }
     var find: TapSession.Find { { [words] in words.suggestions(for: $0, capitals: $1, beside: beside) } }
 
+    /// A character goes into the field, whoever typed it.
+    mutating func write(_ s: String) {
+        for c in s {
+            if c == "\u{8}" { if added.isEmpty { text = String(text.dropLast()) } else { added = "" }; continue }
+            text.append(c)
+            added = site.hasPrefix(text) ? String(site.dropFirst(text.count)) : ""
+        }
+    }
+    mutating func put(_ out: SwipeTyping.Out) {
+        guard looks, let edit = T.looked(out) else { if !out.typed.isEmpty { send(.text(out.typed)) }; return }
+        let came = Wire.decode(DictatedBreak.self, from: Wire.encode(edit))!
+        edits.append(came)
+        let there = String(text.suffix(came.after!.count))
+        let verdict = CaretCheck.judge(!reads ? .unreadable : added.isEmpty ? .text(there) : .completed(there), after: came.after!, blind: came.blind == true, last: true)
+        for event in came.checkedEvents(matches: verdict != .no, completed: verdict == .completed) { send(event) }
+        if verdict == .no { noes += 1; unheard += 1; if !late { hear() } }
+    }
+    /// The Mac's noes reach the device: what the hand felt.
+    @discardableResult mutating func hear() -> Int { var felt = 0; while unheard > 0 { unheard -= 1; if tap.refused() { felt += 1 } }; return felt }
+
     mutating func send(_ event: InputEvent) {
         sent.append(event)
         switch event {
-        case .text(let s): for c in s { if c == "\u{8}" { text = String(text.dropLast()) } else { text.append(c) } }
+        case .text(let s): write(s)
         case .key(let usage, true, let flags):
             let m = KeyModifiers(rawValue: flags)
             if usage == 0x50 { if let c = text.popLast() { after = String(c) + after }; return }
             if usage == 0x4F { if !after.isEmpty { text.append(after.removeFirst()) }; return }
             guard m.isDisjoint(with: .shortcutMakers), KeyModifiers.flag(forKey: usage) == nil else { return }
             switch usage {
-            case 0x2A: text = String(text.dropLast())
+            case 0x2A: write("\u{8}")
             case 0x4C: after = String(after.dropFirst())
-            case 0x2C: text.append(" ")
-            case 0x28: text.append("\n")
-            case 0x2B: text.append("\t")
-            default: if let p = us.pair(usage) { text += m.contains(.shift) ? p.shifted : p.bare }
+            case 0x2C: write(" ")
+            case 0x28: write("\n")
+            case 0x2B: write("\t")
+            default: if let p = us.pair(usage) { write(m.contains(.shift) ? p.shifted : p.bare) }
             }
         default: break
         }
@@ -171,7 +195,7 @@ struct Desk {
                                  refusal: SwipeToType.refusal(switchOn: swipes, field: field, words: words.count > 0))
         let kind = TapWord.kind(key, active: latched.union(keys.held), fn: keys.functionOn, capitals: keys.capitals, switches: switches, legends: us)
         let out = tap.landed(touch, kind, capitals: keys.capitals, allowed: allowed, swiped: first, maySwipe: swipe.way != nil, at: at, find)
-        if !out.typed.isEmpty { send(.text(out.typed)) }
+        put(out)
         if out.key { apply { $0.down(touch, on: key, at: at, $1) } } else { apply { keys, _ in keys.silent(touch, on: key, at: at) } }
         return touch
     }
@@ -194,7 +218,7 @@ struct Desk {
             press(code: .modifier(0xE1)); press(KeyLegends.us.first { $0.value.shifted == String(c) }!.key)
         }
     }
-    mutating func choose(_ n: Int) { let out = tap.choose(n, allowed: allowed, at: time); if !out.typed.isEmpty { send(.text(out.typed)) } }
+    mutating func choose(_ n: Int) { put(tap.choose(n, allowed: allowed, at: time)) }
     mutating func choose(_ word: String) { if let n = tap.shelf.words.firstIndex(of: word) { choose(n) } else { check(false, "\(word) is not there: \(tap.shelf.words)") } }
     mutating func click(_ before: String, _ after: String = "") { tap.moved(); tap.settled(); (text, self.after) = (before, after) }
     mutating func swipe(_ word: String) {
@@ -208,7 +232,7 @@ struct Desk {
         }
         let out = swipe.lifted(t, at: path.last!, time: time, words: words, refusal: SwipeToType.refusal(switchOn: swipes, field: field, words: words.count > 0))
         if out != SwipeTyping.Out() { tap.swiped() }
-        if !out.typed.isEmpty { send(.text(out.typed)) }
+        put(out)
         swipe.left(t)
         if swipe.way == nil { tap.noSwipe(at: time, find) }
     }
@@ -251,6 +275,70 @@ d = desk { $0.type("the"); $0.choose(1); $0.choose(1); $0.choose(9) }
 check(d.text == "then ", "a second tap on words that are over does nothing")
 d = desk { $0.words = SwipeWords([]); $0.type("the"); $0.choose(0) }
 check(d.text == "the" && !d.tap.shelf.shows, "before there is a list nothing shows, and the letters go as ever")
+
+// A Mac that looks first: the same page from the same taps, each suggestion and what follows it one checked edit.
+check(!T.macLooks(nil) && !T.macLooks(1) && !T.macLooks(2) && T.macLooks(3) && T.macLooks(4), "only a Mac that says it takes a word picked here")
+d = desk { $0.type("so teh"); $0.choose("the") }
+check(d.edits.isEmpty && d.sent.last == .text("\u{8}\u{8}he "), "an older Mac is sent what it was sent before")
+d = desk { $0.looks = true; $0.type("so teh"); $0.choose("the") }
+check(d.text == "so the " && d.edits == [DictatedBreak(backspaces: 2, text: "he ", after: " teh", blind: true)] && d.noes == 0, "a slip mended, as one edit, with the space before the word: \(d.edits)")
+d.press(0x2A)
+check(d.text == "so teh" && d.edits.last == DictatedBreak(backspaces: 3, text: "eh", after: " the ", otherwise: "\u{8}", blind: true) && d.shown.first == "the", "one delete right after: the own letters and the words are back: \(d.edits.last!)")
+d = desk { $0.looks = true; $0.type("the"); $0.choose("then") }
+check(d.text == "then " && d.edits == [DictatedBreak(backspaces: 1, text: "en ", after: "the", blind: true)], "a word finished: its last letter goes and comes again: \(d.edits)")
+for (keys, want) in [(" ", "the "), ("  ", "the  "), (",", "the,"), (". so", "the. so"), ("'s", "the's"), ("?", "the?"), ("so", "the so"), ("-", "the -"), ("(so", "the (so"), ("\n", "the\n"), ("\t", "the\t")] {
+    for reads in [true, false] {
+        d = desk { $0.looks = true; $0.reads = reads; $0.type("teh"); $0.choose("the"); if keys == "\n" { $0.press(0x28) } else if keys == "\t" { $0.press(0x2B) } else { $0.type(keys) } }
+        check(d.text == want && d.noes == 0, "looked at, then \(keys.debugDescription): \(d.text.debugDescription)")
+    }
+}
+d = desk { $0.looks = true; $0.type("Dont"); $0.choose("Don't"); $0.text = "Don\u{2019}t "; $0.type(",") }
+check(d.text == "Don\u{2019}t,", "the Mac's own curly apostrophe is the one that was typed: \(d.text)")
+// A field that completes what is typed.
+d = desk { $0.site = "tehran.example"; $0.type("teh"); $0.choose("the") }
+check(d.text == "tehe ", "to an older Mac one letter stays behind: the known fault")
+d = desk { $0.looks = true; $0.site = "tehran.example"; $0.type("teh"); check($0.added == "ran.example", "it completes"); $0.choose("the") }
+check(d.text == "the " && d.added.isEmpty && d.noes == 0, "looked at, its completion goes first and no letter stays: \(d.text.debugDescription) \(d.added)")
+d.press(0x2A)
+check(d.text == "teh", "and one delete brings the own letters back there: \(d.text)")
+d = desk { $0.looks = true; $0.site = "the west.example"; $0.type("teh"); $0.choose("the"); check($0.added == "west.example", "it completes the word put there"); $0.press(0x2A) }
+check(d.text == "teh" && d.added.isEmpty, "a completion of the word that was put there goes with it: \(d.text) \(d.added)")
+d = desk { $0.looks = true; $0.site = "the west.example"; $0.type("teh"); $0.choose("the"); $0.type(",") }
+check(d.text == "the,", "nor is it in the comma's way: \(d.text)")
+// Something else stands there: typed or clicked at the Mac itself.
+d = desk { $0.looks = true; $0.type("so hel"); $0.write("p"); $0.choose("hello") }
+check(d.text == "so help" && d.noes == 1 && !d.tap.shelf.shows && d.tap.word.state == .unknown, "a letter typed at the Mac: nothing is replaced, and the words go at once: \(d.text)")
+d.type("e")
+check(!d.tap.shelf.shows, "nothing is suggested for the rest of it")
+d.type(" teh"); d.choose("the")
+check(d.text == "so helpe the ", "the next word is one again: \(d.text)")
+let short = SwipeWords([("and", 100), ("art", 50)])
+d = desk { $0.looks = true; $0.words = short; $0.type("so a"); $0.text = "a banana"; $0.choose("and") }
+check(d.text == "a banana" && d.noes == 1, "a click at the Mac behind a word that ends the same: its letter stays: \(d.text)")
+d = desk { $0.looks = true; $0.words = short; $0.type("- a"); $0.text = "a"; $0.choose("and") }
+check(d.text == "and " && d.noes == 0, "a list's mark the app made something else of is not looked for: \(d.text)")
+d = desk { $0.looks = true; $0.words = short; $0.type("so "); $0.click("banan"); $0.type("a"); $0.choose("and") }
+check(d.text == "banan" + "and " && d.noes == 0, "nor a space from before a click: \(d.text)")
+// What follows before the Mac's no is heard eats nothing either.
+for (keys, want) in [(" ", "help "), (",", "help,"), ("s", "helps"), (". so", "help. so")] {
+    d = desk { $0.looks = true; $0.late = true; $0.type("hel"); $0.write("p"); $0.choose("hello"); $0.type(keys) }
+    check(d.text == want, "a no not heard yet, then \(keys.debugDescription): \(d.text.debugDescription)")
+    check(d.hear() >= 1 && d.tap.word.state == .unknown && !d.tap.shelf.shows, "and once it is, the word is not known")
+}
+d = desk { $0.looks = true; $0.late = true; $0.type("hel"); $0.write("p"); $0.choose("hello"); $0.press(0x2A) }
+check(d.text == "hel", "a delete then is a delete: \(d.text)")
+d = desk { $0.looks = true; $0.type("teh"); $0.choose("the"); $0.write("!"); $0.press(0x2A) }
+check(d.text == "the " && d.noes == 1, "typed at the Mac after the word: one delete takes that alone: \(d.text)")
+d = desk { $0.looks = true; $0.type("hel") }
+check(!d.tap.refused() && d.tap.word.letters == "hel" && d.shown.count > 0, "a no about nothing of these changes nothing")
+d.write("p"); d.late = true; d.choose("hello")
+check(d.hear() == 1 && !d.tap.refused(), "one no, felt once")
+// A field the Mac cannot read: as ever.
+d = desk { $0.looks = true; $0.reads = false; $0.type("so teh"); $0.choose("the") }
+check(d.text == "so the " && d.noes == 0, "a field that cannot be read: as every device before: \(d.text)")
+d.press(0x2A)
+check(d.text == "so teh", "the delete after too")
+check(T.looked(.init(back: 2, text: "he ")) == nil && T.looked(.init(back: 1, text: "", stands: String(repeating: "a", count: 201))) == nil && T.looked(.init()) == nil, "a swiped word's, one too long to compare and nothing go as ever")
 
 // Where: a text field's, whichever; not elsewhere, and nothing is kept there.
 d = desk { $0.field = secret; $0.type("teh") }
@@ -367,13 +455,19 @@ d = desk { $0.swipes = true; $0.words = few; $0.swipe("quiz"); $0.type("e") }
 check(d.text == "qe" && (d.tap.word.letters == "qe" || d.tap.word.state == .unknown), "a swipe that was no word leaves its letter: \(d.text) \(d.tap.word)")
 
 // Any hands: the page is always what was typed, and a suggestion replaces the word before the cursor alone.
+var kept = 0
 for scene in 0..<600 {
-    var rng = Rng(s: UInt64(700 + scene)), d = Desk()
+    var rng = Rng(s: UInt64(700 + scene)), d = Desk(), other = false
     d.words = listed
+    d.looks = scene % 4 > 1
+    d.reads = scene % 8 != 7
     d.swipes = scene % 2 == 0
     for _ in 0..<60 {
         let was = (d.text, d.after), letters = d.tap.word.letters
-        if !letters.isEmpty { check(d.text.hasSuffix(letters), "scene \(scene): \(letters) stands before the cursor in \(d.text.debugDescription)") }
+        // Somebody typed at the Mac in the middle of the word: a Mac that reads the field says no, and nothing is replaced.
+        if letters.isEmpty { other = false }
+        if !letters.isEmpty, d.looks, d.reads, rng.below(12) == 0 { d.write("z"); other = true; continue }
+        if !letters.isEmpty, !other { check(d.text.hasSuffix(letters), "scene \(scene): \(letters) stands before the cursor in \(d.text.debugDescription)") }
         switch rng.below(22) {
         case 0...10: d.type(String(UnicodeScalar(UInt8(0x61 + rng.below(26)))))
         case 11, 12: d.press(0x2C)
@@ -389,12 +483,19 @@ for scene in 0..<600 {
             let n = rng.below(d.tap.shelf.words.count)
             let word = d.tap.shelf.words[n]
             d.choose(n)
+            if other {
+                kept += 1
+                check(d.text == was.0 && d.after == was.1 && !d.tap.shelf.shows && d.tap.word.state == .unknown, "scene \(scene): typed at the Mac, and \(word) not put there: \(d.text.debugDescription)")
+                continue
+            }
             check(d.text == String(was.0.dropLast(letters.count)) + word + " " && d.after == was.1, "scene \(scene): \(word) for \(letters): \(d.text.debugDescription) from \(was.0.debugDescription)")
             if rng.below(3) == 0, d.latched.isEmpty, !d.keys.functionOn { d.press(0x2A); check(d.text == was.0, "scene \(scene): and one delete back") }
         }
         check(d.tap.shelf.shows == (d.tap.shelf.until != nil), "scene \(scene): a wait only while they show")
     }
 }
+
+check(kept > 20, "somebody at the Mac in the middle of a word, \(kept) times")
 
 // MARK: The words people read
 
@@ -414,6 +515,16 @@ check(view.contains("let swipeOn = swipeSwitch || TapSuggestions.on("), "the Mac
 check(view.contains("func caretMayMove() { if !sending { swipe.moved() } }") && view.contains("typing.link = typing.marking(link)") && portrait.contains("overlay.textFields.personMoves = { [weak typing] in typing?.caretMayMove() }")
       && stream.contains("proxy?.textFields.personMoves()") && link.contains("personMoves()       // a Pencil's"), "every click, pick and key from elsewhere forgets the word, its own keys do not")
 check(glue.contains("tap { $0.settled() }") && glue.contains("tap { $0 = TapSession() }") && glue.contains("if !shelf.shows { return tap { $0.choose("), "the field gone, the keyboard gone, a tap on one")
+let client = source("StreamClient.swift")
+check(view.contains("if link.looks(), let edit = TapSuggestions.looked(out) { link.check(edit) } else if !out.typed.isEmpty { link.send(.text(out.typed)) }") && !view.contains("word.typed")
+      && portrait.contains("looks: { TapSuggestions.macLooks(client.hostDictatedBreaks) }") && portrait.contains("check: { client.dictatedBreakLink.send($0) }"), "one way out: checked by a Mac that can, else as ever")
+check(client.contains("if message.dropped == DictatedBreak.checkedDropped { self?.onTextField?(.refused) }") && link.contains("case .refused: refused()") && portrait.contains("overlay.textFields.refused = { [weak typing] in typing?.refused() }")
+      && view.contains("func refused() { if swipe.refused() { warning.notificationOccurred(.warning) } }") && glue.contains("func refused() -> Bool { tap { $0.refused() } }"), "the Mac's no reaches the words and the hand")
+let host = read("Sources/SillHost/StreamCoordinator.swift"), looker = read("Sources/SillHost/TextFocusWatcher.swift"), reader = read("Sources/SillHost/TextFocusReader.swift")
+check(host.contains("list.dictatedBreaks = DictatedBreak.completionGeneration") && host.contains("textFocus.check(after: b.after ?? \"\", blind: b.blind == true)")
+      && host.contains("b.checkedEvents(matches: matches, completed: verdict == .completed)") && host.contains("heldInput = Array(held[(n + 1)...])\n                return lookThenType(b, from: connection)"), "the Mac says so, looks, takes a completion away, and a second one waits its turn")
+check(looker.contains("if isTerminal(app), blind { return .unreadable }") && looker.contains("let app = appToAsk() else { return .noAnswer }") && reader.contains("CaretCheck.isCompletion(role: role")
+      && reader.contains("return selected.length > 0 ? .completed(text) : .text(text)"), "a terminal is not read, another app in front is not typed into")
 check(glue.contains("tapsTimer = next.until.map") && glue.components(separatedBy: "tapsTimer = ").count == 2 && !rules.contains("Timer") && !rules.contains("Task"), "one wait, and only while they show")
 for name in ["print(", "UserDefaults.", "write(", "note(", "Log"] { check(!rules.contains(name), "the letters are never stored nor logged: \(name)") }
 check(panel.contains("if laptopKeyboard { TapSuggestionsRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }") && panel.contains("book.want(now || swipe)")

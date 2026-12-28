@@ -515,6 +515,7 @@ struct PortraitStreamScreen: View {
                                   link: laptopLink, live: !preview)
             .onAppear { if !preview { overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() } } }
             .onAppear { if !preview { overlay.textFields.personMoves = { [weak typing] in typing?.caretMayMove() } } }
+            .onAppear { if !preview { overlay.textFields.refused = { [weak typing] in typing?.refused() } } }
     }
 
     /// What the keyboard needs of this screen, asked at each touch: what it sends goes as the key row's does, the latch is the
@@ -544,6 +545,8 @@ struct PortraitStreamScreen: View {
                 let defaults = UserDefaults.standard
                 return TapSuggestions.on(stored: defaults.object(forKey: TapSuggestions.switchKey), swipe: defaults.bool(forKey: SwipeToType.switchKey))
             },
+            looks: { TapSuggestions.macLooks(client.hostDictatedBreaks) },
+            check: { client.dictatedBreakLink.send($0) },
             note: { client.noteForMac($0) })
     }
 

@@ -117,6 +117,8 @@ final class SwipeDesk: ObservableObject {
     func up(_ touch: Int, at time: Double) { tap { $0.lifted(touch, at: time) } }
     /// The finger that might have swiped has lifted, or can swipe no more.
     private func noSwipe() { if session.way == nil { tap { $0.noSwipe(at: ProcessInfo.processInfo.systemUptime, suggestions) } } }
+    /// The Mac put nothing there: something else stands before its cursor (TapSession.refused).
+    func refused() -> Bool { tap { $0.refused() } }
     /// The X.
     func putTapsAway() { tap { $0.putAway() } }
     /// The person put the Mac's cursor somewhere else: a click, a window, a menu, a key that is not this keyboard's.
