@@ -663,7 +663,7 @@ enum TourPolicy {
     /// turned on its side, so its words say so where an iPhone's say upright. `thumbnails`: false for
     /// a phone with Larger Picture in effect (a window streaming with the switch on), whose bar card
     /// is about Apps where the thumbnails were. `features`: what this Mac and this device have now;
-    /// a row about what they lack is left out or worded for that.
+    /// a row about what they lack is left out or worded for that. `deviceSymbol`: this device's own (DeviceSymbol).
     ///
     /// Tour version 3 (0.7; Noah, 2026-11-29: "Want it to be sleeker"): one idea a card, at most four rows
     /// on a basic and five on What's New, each in the words of the screen it is about (a control's name as
@@ -672,7 +672,7 @@ enum TourPolicy {
     /// clipboard, Send Audio and Mute, Reverse Scrolling, Hold to Show Window Controls, Larger Picture.
     static func copy(_ t: TourTopic, _ layout: TourLayout, mac: String, device: String,
                      voiceOver: Bool, firstOfRun: Bool, keysOnItsSide: Bool = false, thumbnails: Bool = true,
-                     features: TourFeatures) -> TourCopy {
+                     deviceSymbol: String? = nil, features: TourFeatures) -> TourCopy {
         let mac = mac.isEmpty ? String(localized: "your Mac") : mac
         let iPad = device == "iPad"
         // The Settings button's place, which Settings and What's New light.
@@ -785,7 +785,7 @@ enum TourPolicy {
             rows.append(row("questionmark.circle", [strong(verbatim: takeTourTitle), plain(" and "), strong(verbatim: whatsNewTitle), plain(" are in About and Help.")]))
             if layout == .landscape {
                 let turn: String.LocalizationValue = keysOnItsSide ? "Turn your \(device) on its side" : "Hold your \(device) upright"
-                rows.append(row(iPad ? "ipad" : "iphone", [strong(turn), plain(" for a trackpad and keys.")]))
+                rows.append(row(deviceSymbol ?? (iPad ? "ipad" : "iphone"), [strong(turn), plain(" for a trackpad and keys.")]))
             }
             return TourCopy(title: String(localized: "Settings"), subtitle: String(localized: "Everyday settings, then menus."), rows: rows, hint: settingsHint)
         case .laptop:

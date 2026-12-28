@@ -93,7 +93,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
   0.7.1"; pure, `Tests/checks/version-txt`), `EthernetTXT.swift` (where the Mac's Ethernet answers, in its TXT
   record, `e`, sealed for the devices paired with it; pure, `Tests/checks/mac-ethernet`), `AddressParser.swift`, `SafeText.swift` (one clean line of
-  what a peer says; an emoji of joined parts kept whole, `EmojiJoins`), `NameRules.swift` (every
+  what a peer says; an emoji of joined parts kept whole, `EmojiJoins`), `DeviceSymbol.swift` (Apple's own
+  symbol for each iPhone's and iPad's front, by its model: a Home button, a notch, an island, the Duo; the Mac's menu, Connection Test, the
+  tour; pure, `Tests/checks/names`), `NameRules.swift` (every
   name's cleaning, NFC, the Mac's own name at most 63 bytes, a device's own name; docs/names-plan.md,
   Tests/checks/names).
   `Compatibility.swift` — `SillProtocol.current` (1), `SillVersion` (tags,
