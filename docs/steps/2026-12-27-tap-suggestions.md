@@ -1,4 +1,4 @@
-**Word Suggestions: three words over Laptop Keyboard for the letters you tap (2026-12-27, branch `tap-suggestions` from `swipe-typing` at cf947c128, #755, which stands on `laptop-keyboard`, #597).**
+**Word Suggestions: three words over Laptop Keyboard for the letters you tap (2026-12-27, branch `tap-suggestions`, #773, from `swipe-typing` at cf947c128, #755, which stands on `laptop-keyboard`, #597).**
 Noah, 2026-12-27: "I absolutely love and adore the 3-option autocorrect above the swipe to type keyboard. Is there a way we could just have that on, regardless of if
 you're swiping or not". Then: "It should only activate when the user is tapping keys without modifiers, as well as is inside of a text field. … Otherwise, just show the
 menu bar. … We can make this a toggle." A draft, not for that week's merges.
@@ -48,3 +48,9 @@ its own behind the word. With a Japanese, Chinese or Korean input method on the 
 
 **Verified.** `tap-suggestions` (47,856 cases, 600 random scenes among them, in which a suggestion always replaced exactly the letters before the cursor); see the pull request for the other checks. The app files it changes type-check, Debug
 and Release. **Not verified:** any real finger, the app built whole, photos (`Scripts/harness-photos/tap-suggestions-duo.cases`), its 84 mutants.
+
+**For whoever joins #740 (`device-words`)**: one line of this branch belongs in its `said.txt` (tabs between the three parts):
+
+```
+iOSClient/TapSuggestions.swift	This iPhone has no English dictionary yet, so there are no words to suggest.	the iPhone Duo's switch only
+```
