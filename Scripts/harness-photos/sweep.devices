@@ -1,0 +1,46 @@
+# The devices a sweep photographs (harness-photos.sh --sweep; sweep.py reads it, docs/BUILD-AND-RUN.md says how).
+#
+# device KEY 'NAME' on=SIMULATOR [own='Sill agents …' type=TYPE runtime=iOS-NN-N]
+#     on=    the agents' simulator (photos.py's --device words) that shows it. A device with own= is drawn there at its own
+#            size (scaled down where it is larger) until a simulator of that name exists; then its photos are taken on that
+#            one, upright on its real screen. Making one: Scripts/agent-simulators.sh create-sweep, on Noah's word only.
+# pose DEVICE.POSE SIZE [real] ARGUMENTS [--pose=DUO POSE] [camera=x,y,w,h] [home=1] [fold=x,y,w,h]
+#     SIZE   in points, as it reads. real: on a simulator of this device the window's own screen (-SillLayout device), with
+#            iOS's status bar and safe area; every other photo draws the screen with the safe area given here.
+#     camera what no control may be under (the island, the Duo's cover camera), home= the home indicator, fold= the
+#            fold's 40 points while the Duo is bent.
+
+device iphone-17   'iPhone 17'                    on=iphone
+pose iphone-17.up     402x874   real -SillLayout 402x874 -SillSafeArea 62,0,34,0  -SillMockHardware 1 camera=138,14,126,37 home=1
+pose iphone-17.side   874x402        -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 camera=14,138,37,126 home=1
+
+device iphone-max  'iPhone 17 Pro Max'            on=iphone own='Sill agents iPhone Max' type=iPhone-17-Pro-Max runtime=iOS-27-3
+pose iphone-max.up    440x956   real -SillLayout 440x956 -SillSafeArea 62,0,34,0  -SillMockHardware 1 camera=157,14,126,37 home=1
+pose iphone-max.side  956x440        -SillLayout 956x440 -SillSafeArea 0,62,21,62 -SillMockHardware 1 camera=14,157,37,126 home=1
+
+device iphone-se   'iPhone SE'                    on=iphone own='Sill agents iPhone SE' type=iPhone-SE-3rd-generation runtime=iOS-27-3
+pose iphone-se.up     375x667   real -SillLayout 375x667 -SillSafeArea 20,0,0,0
+pose iphone-se.side   667x375        -SillLayout 667x375 -SillSafeArea 0,0,0,0
+
+device ipad-mini   'iPad mini'                    on=ipad-mini
+pose ipad-mini.up     744x1133  real -SillLayout 744x1133 -SillSafeArea 24,0,20,0
+pose ipad-mini.side   1133x744       -SillLayout 1133x744 -SillSafeArea 24,0,20,0
+pose ipad-mini.half   561x744        -SillLayout 561x744  -SillSafeArea 24,0,20,0
+pose ipad-mini.over   375x744        -SillLayout 375x744  -SillSafeArea 24,0,20,0
+
+device ipad-11     'iPad Pro 11-inch'             on=ipad-pro
+pose ipad-11.up       834x1210  real -SillLayout 834x1210 -SillSafeArea 24,0,20,0
+pose ipad-11.side     1210x834       -SillLayout 1210x834 -SillSafeArea 24,0,20,0
+
+device ipad-13     'iPad Pro 13-inch'             on=ipad-pro own='Sill agents iPad 13' type=iPad-Pro-13-inch-M5-12GB runtime=iOS-27-3
+pose ipad-13.up       1032x1376 real -SillLayout 1032x1376 -SillSafeArea 24,0,20,0
+pose ipad-13.side     1376x1032      -SillLayout 1376x1032 -SillSafeArea 24,0,20,0
+
+# The Duo: closed upright and on its side, half folded both ways, open flat both ways. Its own simulator, iOS 27.1 only.
+device duo         'iPhone Duo'                   on=duo
+pose duo.closed       466x678        -SillLayout 466x678 -SillHinge closed --pose=closed-upright camera=399,29,38,38 home=1
+pose duo.closed-side  678x466        -SillLayout 678x466 -SillHinge closed --pose=closed-side    camera=29,29,38,38  home=1
+pose duo.laptop       669x951        -SillLayout 669x951 -SillHinge half   --pose=laptop         fold=0,455,669,40   home=1
+pose duo.book         951x669        -SillLayout 951x669 -SillHinge half   --pose=book           fold=455,0,40,669   home=1
+pose duo.open         669x951        -SillLayout 669x951 -SillHinge flat   --pose=flat-portrait  home=1
+pose duo.open-side    951x669        -SillLayout 951x669 -SillHinge flat   --pose=flat-landscape home=1

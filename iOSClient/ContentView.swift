@@ -474,6 +474,10 @@ struct ContentView: View {
 ///   it, then what the clipboard holds ("ax: performed “Copy” on “Sill version 0.6.2, build 1400”:
 ///   true; the clipboard holds “Sill 0.6.2 (1400)”"): a private simulator only (it writes that
 ///   simulator's clipboard, and Simulator.app, while it runs, can share it with the Mac's).
+/// * `-SillScreenReport <word>` — once the mock's screen has come to rest, what is on it (each accessibility element's
+///   words, kind and place, the scroll views, the safe area) in Documents/screen-report.json, for the sweep's photos
+///   (ScreenReport; the same `defaults write` as above first, else it has no elements); `-SillScreenReportAfter S` not
+///   before S seconds.
 /// * `-SillAppVersion <v>` and `-SillAppBuild <b>` — the version label at the bottom of the connect
 ///   screen and of the Settings panel (VersionLabel.shown) shows these instead of the bundle's
 ///   CFBundleShortVersionString and CFBundleVersion (an empty one: as if the bundle had none), so a
@@ -1032,7 +1036,10 @@ struct LayoutHarness: View {
     }
 
     var body: some View {
-        if spec.device { onDevice } else { fakeScreen }
+        Group {
+            if spec.device { onDevice } else { fakeScreen }
+        }
+        .onAppear { ScreenReport.start(screen: spec.size) }     // -SillScreenReport
     }
 
     /// `-SillLayout device`: the mock's screen as the app shows its own (ContentView's `app`), the hinge and the safe

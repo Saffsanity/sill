@@ -1,0 +1,80 @@
+#if DEBUG
+import UIKit
+
+/// DEBUG `-SillScreenReport <word>` (Scripts/harness-photos.sh --sweep; ContentView's contract): once the harness's screen
+/// has come to rest the app writes what is on it to Documents/screen-report.json, so that the sweep takes its photo then
+/// instead of after a fixed wait, and can say what looks wrong with the layout without a picture to compare: every
+/// accessibility element (its words, what it is, its place in the window's points) and every scroll view. `<word>` is the
+/// launch's own, written back, so that a report of the launch before is never taken for this one's.
+/// `-SillScreenReportAfter S`: not before S seconds, for a screen that opens something by itself after a while.
+/// SwiftUI has elements only once the simulator was told that something reads them (StreamScreen.accessibilityDump); without
+/// that the report comes all the same, with none. Reads only: nothing is drawn, changed or sent.
+@MainActor enum ScreenReport {
+    /// At rest: the same elements in the same places twice, this long apart; given up after `longest`, and said so.
+    private static let step = 0.3, longest = 9.0
+    private static var started = false
+
+    static func start(screen: CGSize) {
+        guard !started, let word = UserDefaults.standard.string(forKey: "SillScreenReport"), !word.isEmpty else { return }
+        started = true
+        let after = max(0.9, UserDefaults.standard.double(forKey: "SillScreenReportAfter"))
+        DispatchQueue.main.asyncAfter(deadline: .now() + after) { look(word, screen, since: Date(), last: nil) }
+    }
+
+    private static func look(_ word: String, _ screen: CGSize, since: Date, last: NSDictionary?) {
+        let now = onScreen()
+        let atRest = last?.isEqual(now) == true
+        guard atRest || Date().timeIntervalSince(since) > longest else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + step) { look(word, screen, since: since, last: now) }
+            return
+        }
+        guard var report = now as? [String: Any] else { return }
+        report["word"] = word
+        report["atRest"] = atRest
+        report["screen"] = [screen.width, screen.height]
+        report["languages"] = Bundle.main.preferredLocalizations
+        guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]),
+              let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
+        try? data.write(to: folder.appendingPathComponent("screen-report.json"), options: .atomic)
+        print("screen report: \((report["elements"] as? [Any])?.count ?? 0) elements" + (atRest ? "" : ", still moving"))
+    }
+
+    /// What the window has now: its size and safe area, its elements and its scroll views, whole points and tenths.
+    private static func onScreen() -> NSDictionary {
+        guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return [:] }
+        let safe = window.safeAreaInsets
+        let elements = (StreamScreen.accessibilityElementsInOrder() ?? []).map { element -> [String: Any] in
+            var e: [String: Any] = ["frame": numbers(element.accessibilityFrame), "kind": kind(element.accessibilityTraits)]
+            if let label = element.accessibilityLabel, !label.isEmpty { e["label"] = label }
+            if let value = element.accessibilityValue, !value.isEmpty { e["value"] = value }
+            if element.accessibilityTraits.contains(.notEnabled) { e["dimmed"] = true }
+            return e
+        }
+        var scrolls: [[String: Any]] = []
+        func visit(_ view: UIView) {
+            guard !view.isHidden, view.alpha > 0 else { return }
+            if let scroll = view as? UIScrollView {
+                scrolls.append(["frame": numbers(scroll.convert(scroll.bounds, to: nil)),
+                                "content": [tenth(scroll.contentSize.width), tenth(scroll.contentSize.height)]])
+            }
+            view.subviews.forEach(visit)
+        }
+        visit(window)
+        return ["window": [tenth(window.bounds.width), tenth(window.bounds.height)],
+                "safeArea": [safe.top, safe.left, safe.bottom, safe.right].map(tenth), "elements": elements, "scrolls": scrolls] as NSDictionary
+    }
+
+    private static func kind(_ traits: UIAccessibilityTraits) -> String {
+        if #available(iOS 17.0, *), traits.contains(.toggleButton) { return "switch" }
+        if traits.contains(.button) { return "button" }
+        if traits.contains(.link) { return "link" }
+        if traits.contains(.adjustable) { return "adjustable" }
+        if traits.contains(.header) { return "header" }
+        if traits.contains(.image) { return "image" }
+        return traits.contains(.staticText) ? "text" : "other"
+    }
+
+    private static func tenth(_ x: CGFloat) -> Double { x.isFinite ? (Double(x) * 10).rounded() / 10 : 0 }
+    private static func numbers(_ r: CGRect) -> [Double] { [r.minX, r.minY, r.width, r.height].map(tenth) }
+}
+#endif
