@@ -464,6 +464,8 @@ struct SettingsRuler: ViewModifier {
 struct SettingsCovers: ViewModifier {
     let client: StreamClient
     let open: Bool
+    /// A quick launch on the Mac that streams (`StreamClient.quickOpenTaps`): whatever is open over the picture goes.
+    let quickOpened: () -> Void
 
     /// Going, Settings has left the screen well within this many of its seconds.
     static let gone = 2.0
@@ -471,6 +473,7 @@ struct SettingsCovers: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: open, initial: true) { _, open in covers(open) }
+            .onChange(of: client.quickOpenTaps) { _, _ in quickOpened() }
             .onDisappear { client.underSettings = false }
     }
 
