@@ -34,6 +34,9 @@ def failures(read):
     rule("a tapped key's menu is headed by its name and what it does",
          'KeyChoices(title: title(entry), does: KeyRowKeys.byID[entry.key]?.does ?? "", choices: choices)' in editor
          and "Text(title).font(.subheadline.weight(.semibold))" in editor and "if !does.isEmpty { Text(does)" in editor)
+    rule("the menu's name and line stand under the rows' words: the same unseen check mark in front",
+         editor.count('Image(systemName: "checkmark").font(.footnote.weight(.semibold)).opacity(0).accessibilityHidden(true)') == 1
+         and editor.count('Image(systemName: "checkmark").font(.footnote.weight(.semibold)).opacity(one.on ? 1 : 0).accessibilityHidden(true)') == 1)
     rule("Pinned draws an empty spot for each key that can still be pinned, with no cap",
          "        let slots = Int(room.rounded(.down))\n" in editor and "ForEach(0..<max(0, slots), id: \\.self) { _ in EmptySlot() }" in editor)
     ids = {f: re.findall(r"(\w{24}) /\* " + f + r"\.swift(?: in Sources)? \*/ = ", project) for f in FILES}
@@ -46,5 +49,5 @@ if __name__ == "__main__":
     root = sys.argv[1]
     bad = failures(lambda p: open(os.path.join(root, p)).read())
     for b in bad: print("FAIL (source):", b)
-    print(f"key-row-layout: the source's 21 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
+    print(f"key-row-layout: the source's 22 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
     sys.exit(1 if bad else 0)
