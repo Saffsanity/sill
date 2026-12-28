@@ -1,0 +1,50 @@
+"""Reads MacKeyDoer.swift and the coordinator's part of the keys as text: a call that another process, a disk or a person has to
+answer is made off the main thread, through MacKeyAway.run (the main thread stood behind one of LaunchServices' on 2026-12-27).
+usage: calls.py ROOT"""
+import os, re, sys
+
+DOER, COORDINATOR = "Sources/SillHost/MacKeyDoer.swift", "Sources/SillHost/StreamCoordinator.swift"
+# What waits on LaunchServices, Finder, the clipboard's service, a disk, power management or another app.
+WAITS = r"NSWorkspace|NSRunningApplication|NSPasteboard|FileManager|fileExists|resourceValues|IOPMAssertion(?:Create|Release)|IOPMSleep|IOPMFind|IOServiceClose|" \
+        r"AXUIElement|DispatchSemaphore|\.wait\(|waitUntilExit|usleep|Thread\.sleep|Process\(\)"
+APPS = r"sizer\.element|WindowSizer\.(?:frame|move|set|focusedWindow|isFullScreen|axWindow)\b|[^.]\bactivate\(pid|AXUIElement"
+
+
+def block(text, start):
+    """From `start` to the brace that closes its first."""
+    at = text.index(start)
+    depth = 0
+    for i in range(text.index("{", at), len(text)):
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        if depth == 0:
+            return text[at:i + 1]
+    raise SystemExit(f"calls.py: no end of {start}")
+
+
+def faults(doer, coordinator):
+    bare = lambda t: re.sub(r"//.*", "", t)
+    doer, out = bare(doer), []
+    rest = doer
+    for part in ("private enum Calls {", "enum MacKeyWindows {"):
+        rest = rest.replace(block(doer, part), "")
+    rest = rest[:rest.index("final class RecordedMacKeys")]     # a test host's, which asks nothing of this Mac
+    opening = re.search(r"private let opening = MacOpening\(.*?\n\n", rest, re.S).group(0)
+    for line in rest.replace(opening, "\n").split("\n"):
+        if re.search(WAITS, line): out.append(f"on the main thread: {line.strip()}")
+        if "Calls." in line and "MacKeyAway.run" not in line: out.append(f"a call that waits, not away: {line.strip()}")
+    if re.search(WAITS, opening): out.append("Open's calls are not in Calls")
+    keys = bare(coordinator[coordinator.index("// MARK: The keys the Mac does itself"):])
+    keys = keys[:keys.index("static func gestureInput")]
+    for line in keys.split("\n"):
+        if re.search(APPS, line): out.append(f"an app asked on the main thread: {line.strip()}")
+        for call in ("MacKeyWindows.move(", "Self.bringForward("):
+            if call in line and not re.search(r"pid == getpid\(\) \? .*: await MacKeyAway\.run", line): out.append(f"an app asked, not away: {line.strip()}")
+    if keys.count("MacKeyWindows.move(") != 2 or keys.count("Self.bringForward(") != 2: out.append("the window keys or Switch App ask in another way than this check reads")
+    return out
+
+
+if __name__ == "__main__":
+    found = faults(*(open(os.path.join(sys.argv[1], f)).read() for f in (DOER, COORDINATOR)))
+    for f in found: print("FAIL: " + f)
+    print(f"calls that wait: {len(found)} on the main thread")
+    sys.exit(1 if found else 0)

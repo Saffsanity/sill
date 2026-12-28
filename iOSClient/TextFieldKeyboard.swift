@@ -141,11 +141,11 @@ struct TextFieldKeyboard: Equatable {
 
     /// The words, in Settings › Keyboard and Dictation.
     enum Copy {
-        static let title = "Keyboard for Text Fields"
+        static let title = String(localized: "Keyboard for Text Fields")
         static func footnote(mac: String) -> String {
-            "Tap a text field on \(mac) and the keyboard comes up by itself. It goes away when you leave the field. Not in Full Screen or with a keyboard connected."
+            String(localized: "Tap a text field on \(mac) and the keyboard comes up by itself. It goes away when you leave the field. Not in Full Screen or with a keyboard connected.")
         }
-        static func olderMac(mac: String) -> String { "Update Sill on \(mac) to use this." }
+        static func olderMac(mac: String) -> String { String(localized: "Update Sill on \(mac) to use this.") }
     }
 }
 
@@ -167,5 +167,26 @@ enum TextFieldLift {
         guard let tapped, let keyboard, keyboard.width * 2 > pane.width, keyboard.maxY >= pane.maxY,
               keyboard.minY > pane.minY, keyboard.minY < pane.maxY else { return 0 }
         return max(0, min(pane.minY + tapped + clearance - keyboard.minY, pane.maxY - keyboard.minY)).rounded(.up)
+    }
+
+    /// Whether a touch `y` points down a view that moved up with the picture is that view's own: only where the view still
+    /// shows. Its first `lifted` points lie past the pane's top, over the margin and the bar, unseen, and a clip does not
+    /// clip hit testing: a touch there is the bar's. Without this the bar's buttons, Keyboard among them, answered nothing
+    /// while the picture was up, and the touch went to the Mac at a place nobody saw (Noah, 2026-12-25).
+    static func takesTouch(at y: Double, lifted: Double) -> Bool { y >= lifted }
+
+    /// How far one pane is moved up now. `TextFieldInView` has one for its own pane and says it here; the views in that pane
+    /// that take touches (the picture's input view, Trackpad mode's pad over it, the touch controller's sink) are handed it
+    /// and ask it where UIKit asks them. One a pane, never one for the app: an iPad can show two of Sill's windows, and one's
+    /// picture moved up must not take the first rows of the other's, nor the other's layout put them back over this one's bar.
+    /// Main thread.
+    final class Moved {
+        /// How far up, in points: 0 while the pane is where it belongs.
+        private(set) var points: Double = 0
+
+        func up(by points: Double) { self.points = max(0, points) }
+
+        /// Whether a touch `y` points down a view of this pane is that view's own.
+        func takesTouch(at y: Double) -> Bool { TextFieldLift.takesTouch(at: y, lifted: points) }
     }
 }

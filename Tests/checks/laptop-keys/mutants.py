@@ -22,6 +22,9 @@ M = [
     ("fn changes no number on an older Mac", F, "function?.usage ?? LaptopKeyboard.fnUsage(usage)", "LaptopKeyboard.fnUsage(usage)"),
     ("fn for every key after it", F, "private mutating func spendFunction() { if function == .latched { function = .off } }", "private mutating func spendFunction() { }"),
     ("a locked fn spent", F, "if function == .latched { function = .off }", "function = .off"),
+    ("a silent key has no finger", F, "presses[touch] = Press(key: key, at: time, use: .silent)", "presses[touch] = Press(key: key, at: time, use: .over)"),
+    ("a silent key makes no tick", F, "        return Out(tick: .key)\n", "        return Out()\n"),
+    ("a silent key goes to the Mac", F, "presses[touch] = Press(key: key, at: time, use: .silent)", "presses[touch] = Press(key: key, at: time, use: .key(0x2C, alone: [], capital: false))"),
     # A finger lifts
     ("a modifier held for long latches too", F, "if !used, tapped { (latched, locked) =", "if !used { (latched, locked) ="),
     ("a used modifier latches", F, "if !used, tapped { (latched, locked) =", "if tapped { (latched, locked) ="),
@@ -34,7 +37,7 @@ M = [
     ("a hold on the Keyboard key puts it away as well", F, "if !done { out.step = .putAway }", "out.step = .putAway"),
     ("a tap on an F cap does nothing with Standard Function Keys", F, "out.events = down + letGo(touch)", "out.events = letGo(touch)"),
     ("the F key of a tap left down", F, "out.events = down + letGo(touch)", "out.events = down"),
-    ("a key left down at its lift", F, "        case .key, .over:\n            out.events = letGo(touch)\n", "        case .key, .over: break\n"),
+    ("a key left down at its lift", F, "        case .key, .silent, .over:\n            out.events = letGo(touch)\n", "        case .key, .silent, .over: break\n"),
     ("a slid key left down", F, "let out = Out(events: letGo(touch))", "let out = Out()"),
     # Holds
     ("a modifier's own key only with a key", F, "(down ? [] : [hold]) + (rules", "(rules"),

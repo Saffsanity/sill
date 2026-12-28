@@ -68,8 +68,8 @@ M = [
     ("VoiceOver reads a number bare under shift", F, "return shifted ? upper : lower", "return lower"),
     ("VoiceOver reads the arrows as without fn", F, "look.fn ? $0.1 : $0.0", "$0.0"),
     ("VoiceOver names one function key's half", F, "return f.label(tap: tap)", "return f.action"),
-    ("option called control", F, '                case .control: return "Control"\n                case .option: return "Option"\n', '                case .control: return "Control"\n                case .option: return "Control"\n'),
-    ("the switch renamed", F, 'static let title = "Laptop Keyboard"', 'static let title = "Sill Keyboard"'),
+    ("option called control", F, '                case .control: return String(localized: "Control")\n                case .option: return String(localized: "Option")\n', '                case .control: return String(localized: "Control")\n                case .option: return String(localized: "Control")\n'),
+    ("the switch renamed", F, 'static let title = String(localized: "Laptop Keyboard")', 'static let title = String(localized: "Sill Keyboard")'),
     ("the line without iOS's keyboard", F, " Touch and hold its keyboard key for the iPhone’s own: emoji, dictation and other languages.\"", "\""),
     # The trackpad's reach
     ("the trackpad as quick down as it is flat", F, "return width * video.height / video.width", "return 192"),
