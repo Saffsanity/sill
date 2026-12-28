@@ -18,23 +18,25 @@ import StreamProtocol
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
 ///                                              shareClipboard, shareClipboardImages, offConsoleView, lockAfterSession,
 ///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30, unlockByDevices,
+///                                              shortcutsByDevices,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
 ///                                              darkenHidesPointer, darkenWait=5|30,
 ///                                              darkenCoversDrops, darkenVoiceOverLocks,
 ///                                              lockNotAfterUnlockHere, darkenSilencesSpeakers (the bare
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
-///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
+///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|80|120,
 ///                                              virtualDesktopApps, virtualDesktopWait=5|30, virtualDesktopOnlyWhileShown,
 ///                                              fillPicture, followsFullScreenApps, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
-///                                              requirePairing=0|1). Saved like any change
-///                                              (requirePairing in the identity store: memory, or
+///                                              requirePairing=0|1, pairOverCable=0|1). Saved like any change
+///                                              (requirePairing and pairOverCable in the identity store: memory, or
 ///                                              SILL_TEST_REMOTE_DIR)
 ///     -requirePairing YES|NO                   Require pairing at launch, saved in the identity
 ///                                              store as the Devices pane saves it
+///     -pairOverCable YES|NO                    Pair over the USB cable without asking, the same way
 ///     -SillPairAfter <s>                       open a pairing window (Pair iPhone or iPad…) s
 ///                                              seconds after launch. With --synthetic and
 ///                                              SILL_TEST_REMOTE_DIR the link and the code are
@@ -105,7 +107,7 @@ import StreamProtocol
 ///
 /// These are the bare SillMenuBar binary's (defaults domain "SillMenuBar"; delete it after). Sill.app
 /// itself (`AppModel.bundled`: Sill's own code wherever it runs from, AppIdentity) ignores every
-/// `-Sill…After` hook and `-requirePairing`, each with one line (docs/home-pairing-plan.md §6.6):
+/// `-Sill…After` hook, `-requirePairing` and `-pairOverCable`, each with one line (docs/home-pairing-plan.md §6.6):
 /// they open, answer or remove pairings, or change what the doors admit, and any process of this
 /// user can start Sill.app, or a copy of it, with arguments, which then runs with Sill's Screen
 /// Recording and Accessibility grants. `-SillTestScreenHeight` and
@@ -209,6 +211,7 @@ enum DebugHooks {
                     var config = model.settings.config
                     var addressName: String?
                     var requirePairing: Bool?
+                    var pairOverCable: Bool?
                     var updateCheck: Bool?
                     var pairingSharing: Bool?
                     var terminalPairing: Bool?
@@ -216,6 +219,7 @@ enum DebugHooks {
                     for change in changes {
                         // The Mac's name for Sill (docs/names-plan.md, H2): `macName=Kitchen`, `macName=` for none.
                         if change.hasPrefix("macName=") { macName = String(change.dropFirst("macName=".count)); continue }
+                        if change.hasPrefix("pairOverCable=") { pairOverCable = change.hasSuffix("=1"); continue }
                         apply(change, to: &config, addressName: &addressName, requirePairing: &requirePairing, updateCheck: &updateCheck,
                               pairingSharing: &pairingSharing, terminalPairing: &terminalPairing)
                     }
@@ -228,6 +232,7 @@ enum DebugHooks {
                     if let terminalPairing { model.settings.terminalPairing = terminalPairing }
                     // Through the identity store first, as the Devices pane's switch goes.
                     if let requirePairing { model.setRequirePairing(requirePairing) }
+                    if let pairOverCable { model.setCablePairing(pairOverCable) }
                 }
             }
         }
@@ -411,6 +416,7 @@ enum DebugHooks {
         case "offConsoleView": config.offConsoleView = flag
         case "lockAfterSession": config.lockAfterSession = flag
         case "unlockByDevices": config.unlockByDevices = flag
+        case "shortcutsByDevices": config.shortcutsByDevices = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
         case "lockWait":
@@ -468,13 +474,15 @@ enum DebugHooks {
         let neverChecked = updatePaneSamples()[0].pane
         for tab in SettingsTab.allCases where tab != .remoteAccess && tab != .devices {
             for (name, appearance) in appearances {
-                render(SettingsPane(tab: tab, model: model, previewUpdates: neverChecked, previewClipboardAccess: .allowed)
+                render(SettingsPane(tab: tab, model: model, previewUpdates: neverChecked, previewClipboardAccess: .allowed,
+                                    previewLanguage: AppLanguage.name("en"))
                         .background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-\(tab.rawValue)-\(name).png"))
             }
         }
         for sample in devicesPaneSamples() {
             let pane = DevicesPane(status: sample.status, requirePairing: .constant(sample.requirePairing),
+                                   cablePairsByItself: .constant(sample.cablePairsByItself),
                                    showPairingWindowToScreenSharing: .constant(sample.showPairingWindowToScreenSharing),
                                    terminalPairing: .constant(sample.terminalPairing),
                                    offConsoleView: .constant(sample.offConsoleView),
@@ -483,6 +491,7 @@ enum DebugHooks {
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
                                    lockWait: .constant(sample.lockWait),
                                    unlockByDevices: .constant(sample.unlockByDevices),
+                                   shortcutsByDevices: .constant(sample.shortcutsByDevices),
                                    darkenScreen: .constant(sample.darkenScreen),
                                    darkenOnlyAway: .constant(sample.darkenOnlyAway),
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
@@ -576,6 +585,14 @@ enum DebugHooks {
                 .background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-virtualDesktop-\(sample.name)-\(name).png"))
+            }
+        }
+        // General's Language row in the languages Sill has (pane-language-<code>).
+        for code in ["en", "ja"] {
+            for (name, appearance) in appearances {
+                render(Form { LanguageSection(language: AppLanguage.name(code)) }
+                        .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-language-\(code)-\(name).png"))
             }
         }
         // General while the macOS firewall blocks Sill's executable (the report's Mac), and the line alone
@@ -681,6 +698,17 @@ enum DebugHooks {
                 render(Form { RemovableVolumesRow(access: access) {} }
                     .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-volumes-\(state)-\(name).png"))
+            }
+        }
+        // AGENT-RULES rule 16: the Open key's folders' row (pane-permissions-folders-<state>): none opened yet, one of each,
+        // all three opened, and while macOS asks.
+        for (state, seen, busy) in [("new", [:], false), ("mixed", ["documents": "opened", "desktop": "failed"], false),
+                                    ("opened", ["documents": "opened", "desktop": "opened", "downloads": "opened"], false),
+                                    ("asking", ["documents": "opened"], true)] as [(String, [String: String], Bool)] {
+            for (name, appearance) in appearances {
+                render(Form { OpenFoldersRow(folders: MacFolders(kept: seen), busy: busy, allow: { _ in }) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-folders-\(state)-\(name).png"))
             }
         }
         // AGENT-RULES rule 16: Game Controllers' row in each state (pane-permissions-controllers-<state>), and Settings ›
@@ -810,6 +838,18 @@ enum DebugHooks {
                 .background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(view, appearance: appearance, to: out.appendingPathComponent("pairing-\(sample.name)-\(name).png"))
+            }
+        }
+        // The question about a device on the USB cable (CableAsk): a name of its own, none, and a pairing not saved.
+        let asks: [(String, CableAskView)] = [
+            ("ask", CableAskView(question: .init(id: 1, asker: "“Noah’s iPad”", kind: "iPad"))),
+            ("ask-noname", CableAskView(question: .init(id: 1, asker: nil, kind: "iPhone"))),
+            ("ask-notsaved", CableAskView(question: .init(id: 1, asker: "“Noah’s iPad”", kind: "iPad"), problem: keychainProblem)),
+        ]
+        for (kind, view) in asks {
+            for (name, appearance) in appearances {
+                render(view.background(Color(nsColor: .windowBackgroundColor)), appearance: appearance,
+                       to: out.appendingPathComponent("cable-\(kind)-\(name).png"))
             }
         }
         let notice = CableNoticeView(name: "iPad (iPad14,1)", actions: CableNoticeView.Actions(), still: true)
@@ -1036,6 +1076,11 @@ enum DebugHooks {
             cameraTwo.devices[1].camera = ""
             list.append(Sample(name: "camera-two", snapshot: cameraTwo))
         }
+        // Stay Awake turned on from a device (kind 67): its line in the menu.
+        if var awake = list.first(where: { $0.name == "idle" })?.snapshot {
+            awake.stayAwake = "iPhone (iPhone17,1)"
+            list.append(Sample(name: "stay-awake", snapshot: awake))
+        }
         // Pairing at home (docs/home-pairing-plan.md §6.4): a device's ask while its window shows
         // the code, while the limits kept one from opening, and while this Mac was locked; an older
         // device refused at the home door; the keychain unusable, so no home door at all.
@@ -1058,6 +1103,9 @@ enum DebugHooks {
         }))
         list.append(Sample(name: "wants-to-pair-locked", snapshot: home {
             $0.pairingRequest = RemoteStatus.PairingRequest(name: "iPad (iPad14,1)", at: asked, reason: "locked")
+        }))
+        list.append(Sample(name: "wants-to-pair-cable", snapshot: home {
+            $0.cableQuestion = RemoteStatus.CableQuestion(id: 1, asker: "“Noah’s iPad”", kind: "iPad")
         }))
         list.append(Sample(name: "older-device", snapshot: home { $0.olderDeviceAt = previewNow.addingTimeInterval(-90) }))
         var closed = HostStatusSnapshot()
@@ -1567,6 +1615,7 @@ extension DebugHooks {
         var name: String
         var status: RemoteStatus
         var requirePairing = true
+        var cablePairsByItself = false
         var showPairingWindowToScreenSharing = false
         var terminalPairing = true
         var offConsoleView = false
@@ -1575,6 +1624,7 @@ extension DebugHooks {
         var lockOnlyAfterAway = false
         var lockWait = HostConfig.LockWait.long
         var unlockByDevices = false
+        var shortcutsByDevices = true
         var privacyLock = PrivacyLockStatus()
         var darkenScreen = false
         var darkenOnlyAway = true
@@ -1674,6 +1724,7 @@ extension DebugHooks {
                                       pairedAt: now.addingTimeInterval(-3_600), method: PairRequest.code)
         return [
             DevicesPaneSample(name: "required", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired)),
+            DevicesPaneSample(name: "cable-by-itself", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .pairingRequired), cablePairsByItself: true),
             DevicesPaneSample(name: "off", status: RemoteStatus(paired: [ipad, iphone], homeDoor: .open), requirePairing: false),
             // Two connected, one quantum-safe and one with an older iOS; then a Mac that is itself the older one.
             DevicesPaneSample(name: "quantumsafe", status: RemoteStatus(paired: [ipad, iphone, pro], homeDoor: .pairingRequired),
@@ -1690,6 +1741,7 @@ extension DebugHooks {
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
             DevicesPaneSample(name: "names", status: RemoteStatus(paired: namesSample(now: now), homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "unlockon", status: RemoteStatus(homeDoor: .pairingRequired), unlockByDevices: true),
+            DevicesPaneSample(name: "shortcutsoff", status: RemoteStatus(homeDoor: .pairingRequired), shortcutsByDevices: false),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
                               lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,

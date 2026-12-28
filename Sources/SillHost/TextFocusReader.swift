@@ -1,9 +1,13 @@
+import AppKit
 import ApplicationServices
-import Foundation
+import Carbon.HIToolbox
 
 /// Accessibility's reads for the text focus (TextFocusWatcher), each on `queue`: never on the main actor, where every
 /// device's input and the window list would wait behind an app that hangs. Roles, one flag, a frame and what lies under a
 /// click are read; never a value, a title or a selection. The log is told a role, that flag and macOS's answer (TextFocusWhy).
+/// While a device asks for the kind of place (`Ask.places`) also whether the field says where its cursor is and whether it is
+/// empty, two numbers; and for a device's checked correction or a word picked there (`before`), as many characters before the
+/// cursor as the device says it typed there, compared (CaretCheck) and let go: not kept, not logged, not sent.
 ///
 /// A page in a browser, or in an app built on one, builds no accessibility until something asks what its view is. Current
 /// Chromium, and Electron with it, wakes it at that question, as for Voice Control (`-[RenderWidgetHostViewCocoa
@@ -28,6 +32,9 @@ final class TextFocusReader: @unchecked Sendable {
         var secureInput: Bool
         /// The click to judge, in global points.
         var click: CGPoint?
+        /// A device asks for the kind of place, in this app.
+        var places = false
+        var bundle: String?
     }
 
     /// The focus moved, or a window took it, in the app observed: on the main run loop, which a host without AppKit's may
@@ -78,6 +85,7 @@ final class TextFocusReader: @unchecked Sendable {
             hit = under(click, app: app)
             hitRole = hit.flatMap { string($0, kAXRoleAttribute) }
         }
+        if ask.places { look.details = TextFocusLook.Details(app: ask.bundle) }
         // A field of Sill's own (its Settings): out of the picture, and it takes no key from a device (DeviceKeys), so no
         // device is told to bring its keyboard up for it.
         var owner: pid_t = 0
@@ -90,8 +98,67 @@ final class TextFocusReader: @unchecked Sendable {
             e.frame = frame(focused)
             look.under = TextFocusPolicy.under(role: hitRole, isField: hit.map { inside($0, focused) } ?? false)
         }
+        if ask.places {
+            if e.frame == nil { e.frame = frame(focused) }
+            var pid: pid_t = 0
+            if AXUIElementGetPid(focused, &pid) == .success, pid != ask.app,
+               NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == TextPlacePolicy.spotlight {
+                look.details?.app = TextPlacePolicy.spotlight
+            }
+            look.details?.caretReadable = selection(focused) != nil
+            look.details?.empty = number(focused, kAXNumberOfCharactersAttribute) == 0
+            if case .some = element(focused, "AXHighestEditableAncestor") { look.details?.inPage = true }
+        }
         look.focus = .element(e)
         return look
+    }
+
+    /// What has the keyboard, as `look` finds it: the app's own focus, or with `anyApp` whatever has it, a panel over the app in
+    /// front too.
+    private func keyboard(_ app: AXUIElement, anyApp: Bool) -> Answer {
+        let own = element(app, kAXFocusedUIElementAttribute)
+        if case .noAnswer = own { return own }
+        guard anyApp else { return own }
+        // The system-wide element answers for whatever has the keyboard. No answer: this process has no connection to
+        // the window server (a host without AppKit), so the app in front speaks for itself.
+        let any = element(system, kAXFocusedUIElementAttribute)
+        if case .noAnswer = any { return own }
+        return any
+    }
+
+    /// As many characters (UTF-16 units) before the cursor as `count`, fewer where the field begins sooner, for a checked
+    /// correction or a word picked on the device; before the field's own completion where it selected one (CaretCheck.isCompletion).
+    /// `bundle`: the app's identifier.
+    func before(_ count: Int, app pid: pid_t, anyApp: Bool, bundle: String?) -> CaretCheck.Read {
+        dispatchPrecondition(condition: .onQueue(queue))
+        guard !IsSecureEventInputEnabled() else { return .unreadable }
+        // Never Sill itself, nor a field of its own (OwnApp).
+        guard let app = AppElement.of(pid, timeout: Self.timeout) else { return .noAnswer }
+        let focused: AXUIElement
+        switch keyboard(app, anyApp: anyApp) {
+        case .noAnswer: return .noAnswer
+        case .none: return .unreadable
+        case .some(let e):
+            guard !AppElement.isOwn(e) else { return .noAnswer }
+            focused = e
+        }
+        guard string(focused, kAXSubroleAttribute) != "AXSecureTextField", let selected = selection(focused),
+              !TextPlacePolicy.isHidden(frame(focused)) else { return .unreadable }
+        if selected.length > 0 {
+            let role = string(focused, kAXRoleAttribute)
+            var inPage = false
+            if case .some = element(focused, "AXHighestEditableAncestor") { inPage = true }
+            guard CaretCheck.isCompletion(role: role, from: selected.location, count: selected.length, length: number(focused, kAXNumberOfCharactersAttribute),
+                                          addressBar: TextPlacePolicy.isAddressBar(app: bundle, role: role, inPage: inPage)) else { return .selection }
+        }
+        let from = max(0, selected.location - count)
+        var range = CFRange(location: from, length: selected.location - from)
+        guard range.length > 0 else { return .text("") }
+        guard let asked = AXValueCreate(.cfRange, &range) else { return .unreadable }
+        var value: CFTypeRef?
+        guard AXUIElementCopyParameterizedAttributeValue(focused, kAXStringForRangeParameterizedAttribute as CFString, asked, &value) == .success,
+              let text = value as? String else { return .unreadable }
+        return selected.length > 0 ? .completed(text) : .text(text)
     }
 
     /// What lies at `point`: the topmost app's element, or the app in front's where a window of Sill's own is (the black it
@@ -188,6 +255,22 @@ final class TextFocusReader: @unchecked Sendable {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(e, name as CFString, &value) == .success else { return nil }
         return value as? String
+    }
+
+    private func number(_ e: AXUIElement, _ name: String) -> Int? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(e, name as CFString, &value) == .success else { return nil }
+        return value as? Int
+    }
+
+    /// Where the cursor is and how much is selected, numbers alone.
+    private func selection(_ e: AXUIElement) -> CFRange? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(e, kAXSelectedTextRangeAttribute as CFString, &value) == .success,
+              let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var range = CFRange()
+        guard AXValueGetValue(value as! AXValue, .cfRange, &range), range.location >= 0, range.location != kCFNotFound else { return nil }
+        return range
     }
 
     private func frame(_ e: AXUIElement) -> CGRect? {

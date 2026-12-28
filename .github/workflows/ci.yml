@@ -4,18 +4,23 @@
 # A pull request that is a DRAFT is checked only when somebody asks: a push to it skips every job here, and
 # draft.yml says on the commit that nothing was checked. Its header says how to ask.
 #
-# One macOS job builds the Mac side with SwiftPM (release: the host library, the CLI, Sill.app's
+# Five Macs side by side: one builds the Mac side with SwiftPM (release: the host library, the CLI, Sill.app's
 # executable and the probes), makes the app bundle with Sill Camera inside (signed for nobody) and
-# checks it, runs the pure checks in Tests/checks, builds the iOS app for the simulator without
-# signing, and runs the CLI where it exits before capturing, encoding or listening. Nothing here
+# checks it, and runs the CLI where it exits before capturing, encoding or listening; three share the pure
+# checks in Tests/checks (`run-all.sh --shard`; Tests/checks/shards.py splits them by the time each takes); one
+# builds the iOS app for the simulator without signing. Then "Build and check", seconds of a Linux machine,
+# passes only when every one of them has: the one result to look at, and the only one that says all of it
+# passed. A job added here goes in its `needs` (Tests/checks/check-shards holds that). Nothing here
 # signs for anyone or uses a secret. Run by hand with "mutants" ticked, it also runs every check's mutants, one job per check: the checks are read from the folders that have
 # a mutants.py (Tests/checks/mutant-checks.py), and the run fails before any of them starts if that
 # list is empty or leaves a check out, so adding a check, or mutants to one, edits nothing here.
 #
 # Cost: GitHub-hosted runners are free for a public repository. For a private one, macOS minutes
 # count against the account's included minutes and are then billed per minute ($0.062 on
-# 2026-09-25). The build job took 99 minutes on 2026-12-24 (85 of them the pure checks), before
-# the app bundle's build came on top; the mutants, many hours of macOS time in all (a job per check
+# 2026-09-25). Until 2026-12-28 one job did all of it, one after another: 95 to 114 minutes for 0.8's
+# first four waves, 74 to 87 of them the pure checks, then 155 for the fifth. Side by side the same work is
+# a few minutes more in all (four more Macs check out and select Xcode) and ends with its longest part. GitHub gives
+# this account five Macs at once, so one run fills them, and a second waits for its turn; the mutants, many hours of macOS time in all (a job per check
 # with mutants, each allowed 120 minutes; remote-rules' alone takes about an hour). docs/release-checklist.md, "Releasing from
 # GitHub Actions", has the details.
 name: CI
@@ -59,27 +64,25 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
-  build:
-    name: Build and check
+  mac:
+    name: Sill for Mac
     # Not on a draft (GitHub has no way to start no run for one: a skipped job takes no machine).
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     # The newest macOS image GitHub offers, and the only one with Xcode 27, which Sill is built
     # with: macOS 27 with Xcode 27.0, Xcode_27.1_beta.app and a 27.2 beta, a public preview, in
     # October 2026. macos-latest (macOS 26) has Xcode 26.6 at most. See docs/release-checklist.md.
     runs-on: xcode-27
-    # 60 since set B (2026-12-08): the pure checks alone took 21 minutes on main and over 26 with set B's,
-    # so the 30 this had cancelled the job before the iOS build. 90 since 0.7.1's tested build (2026-12-21): the
-    # checks took 50 minutes with its 136, the whole job 57, before the iOS app's Release build came on top.
-    timeout-minutes: 150
+    # 14 to 23 minutes in 0.8's waves (2026-12-28).
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      # The Mac side (SwiftPM, the pure checks, the CLI) on the newest Xcode 27 that is not a beta, as
-      # Sill for Mac's releases are built; without one, a warning and the newest Xcode there. The iOS
-      # app picks its own below.
+      # The Mac side (SwiftPM, the CLI) on the newest Xcode 27 that is not a beta, as
+      # Sill for Mac's releases are built; without one, a warning and the newest Xcode there. The pure
+      # checks take the same, the iOS app its own.
       - name: Select Xcode 27
         id: xcode
         uses: ./.github/actions/select-xcode
@@ -110,18 +113,71 @@ jobs:
 
       # Sill.app as a release and a nightly make it (make-app.sh with Sill Camera, both architectures), so
       # what breaks the bundle shows on the pull request, not on release day. Ad hoc, checked and removed:
-      # nothing is installed, run or kept. Before the pure checks: it answers in minutes, they in over an hour.
+      # nothing is installed, run or kept.
       - name: Make the app bundle with Sill Camera and check it (Scripts/camera-check/package.sh)
         run: Scripts/camera-check/package.sh --universal
 
-      - name: Pure checks (Tests/checks/run-all.sh)
-        run: Tests/checks/run-all.sh
+      # Only the CLI's paths that end before the host starts: a refused flag, and
+      # --print-reachability, which reads this machine's network configuration once (read-only)
+      # and prints the addresses a paired device would be given away from home.
+      - name: Run the CLI where it needs no capture, encoder or listener
+        timeout-minutes: 2
+        run: |
+          status=0
+          message="$(.build/release/SillHost --internet 2>&1)" || status=$?
+          echo "SillHost --internet: exit status $status, \"$message\""
+          if [ "$status" -ne 2 ] || [ "$message" != "--internet needs --remote." ]; then
+            echo "::error::SillHost --internet should refuse with exit status 2"
+            exit 1
+          fi
+          .build/release/SillHost --print-reachability
+
+  # The pure checks, a third on each Mac. They compile what they need by themselves, from the sources, and use nothing
+  # the Mac build makes. How many Macs is this list's length alone. Every shard goes on to its end when another
+  # fails, so one run names every check that fails; "Re-run failed jobs" then takes only the shard that did.
+  checks:
+    name: Pure checks (${{ matrix.shard }} of ${{ strategy.job-total }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: xcode-27
+    # 24 to 41 minutes each, by the checks' own times in 0.8's five waves. As it nears this, add a shard.
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select Xcode 27
+        uses: ./.github/actions/select-xcode
+        with:
+          version: '27'
+
+      - name: This shard's checks (Tests/checks/run-all.sh --shard)
+        env:
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: Tests/checks/run-all.sh --shard "$SHARD"
+
+  ios:
+    name: Sill for iPhone and iPad
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: xcode-27
+    # 5 to 10 minutes in 0.8's waves (2026-12-28), Debug and Release.
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The iOS app needs the iOS 27.1 SDK (the iPhone Duo's hinge and fold, docs/iphone-duo-plan.md):
       # the newest Xcode 27.1 that is not a beta, else its newest beta (the image had only
       # Xcode_27.1_beta.app, 27A9269, in October 2026); without either, a warning and the newest Xcode
-      # there, whose iOS build then fails if it is older. Selected only here, after the Mac side, so
-      # nothing of Sill for Mac is ever built with a beta.
+      # there, whose iOS build then fails if it is older. Selected in this job alone, so nothing of Sill
+      # for Mac is ever built with a beta.
       - name: Select Xcode 27.1 for the iOS app
         uses: ./.github/actions/select-xcode
         with:
@@ -147,20 +203,27 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -configuration Release \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" CODE_SIGNING_ALLOWED=NO ARCHS=arm64 build
 
-      # Only the CLI's paths that end before the host starts: a refused flag, and
-      # --print-reachability, which reads this machine's network configuration once (read-only)
-      # and prints the addresses a paired device would be given away from home.
-      - name: Run the CLI where it needs no capture, encoder or listener
-        timeout-minutes: 2
+  # All of it passed, or this is red: the name people, the tools and the documents look for. always(), for a part
+  # that failed, ran out of time or was stopped would otherwise leave this skipped, which GitHub counts as passed.
+  # On a draft it is skipped with the rest.
+  build:
+    name: Build and check
+    needs: [mac, checks, ios]
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All of it passed
+        env:
+          MAC: ${{ needs.mac.result }}
+          CHECKS: ${{ needs.checks.result }}
+          IOS: ${{ needs.ios.result }}
         run: |
-          status=0
-          message="$(.build/release/SillHost --internet 2>&1)" || status=$?
-          echo "SillHost --internet: exit status $status, \"$message\""
-          if [ "$status" -ne 2 ] || [ "$message" != "--internet needs --remote." ]; then
-            echo "::error::SillHost --internet should refuse with exit status 2"
+          echo "Sill for Mac: $MAC. The pure checks: $CHECKS. Sill for iPhone and iPad: $IOS."
+          if [ "$MAC $CHECKS $IOS" != "success success success" ]; then
+            echo "::error::Not all of it passed: Sill for Mac $MAC, the pure checks $CHECKS, Sill for iPhone and iPad $IOS"
             exit 1
           fi
-          .build/release/SillHost --print-reachability
 
   # The checks with mutants, read from the folders at run time, and checked against git's own list of
   # Tests/checks/*/mutants.py files before the matrix is made: a list that is empty, does not parse,
@@ -234,7 +297,7 @@ jobs:
 
   answered:
     name: Say how the check ended
-    needs: [asked, build]
+    needs: [asked, mac, checks, ios, build]
     if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -248,10 +311,12 @@ jobs:
           SHA: ${{ github.sha }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           RESULT: ${{ needs.build.result }}
+          PARTS: ${{ needs.mac.result }} ${{ needs.checks.result }} ${{ needs.ios.result }}
         run: |
-          case "$RESULT" in
-            success) state=success; words="Passed: Build and check on this commit" ;;
-            failure) state=failure; words="FAILED: Build and check on this commit" ;;
+          # "Build and check" is red for a part that was stopped, too: FAILED only when a part itself failed.
+          case "$RESULT, $PARTS" in
+            success,*) state=success; words="Passed: Build and check on this commit" ;;
+            failure,*failure*) state=failure; words="FAILED: Build and check on this commit" ;;
             *) state=pending; words="NOT CHECKED: the check was stopped before its end. Ask again" ;;
           esac
           gh api --silent "repos/$REPO/statuses/$SHA" -f state="$state" -f context="Check asked for" \

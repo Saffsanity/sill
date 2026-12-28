@@ -270,7 +270,7 @@ enum PictureInPicturePolicy {
 
     enum Copy {
         /// The switch's title, in the Settings panel's This iPad (This iPhone) group.
-        static let title = "Picture in Picture"
+        static var title: String { String(localized: "Picture in Picture") }
 
         /// Under the switch: what it does, what the window shows, how to come back, and iOS's own switch,
         /// without which iOS never starts it (the plan's open question 2). Named, not where it is: an iPhone
@@ -278,9 +278,8 @@ enum PictureInPicturePolicy {
         /// report puts it under Multitasking & Gestures), so a path could be wrong on one of them. `device`: "iPhone" or
         /// "iPad", whose system is iPadOS.
         static func footnote(mac: String, device: String) -> String {
-            "Leave Sill while \(mac)’s picture shows, and it keeps playing in a small window over your other apps, "
-                + "with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Sill. "
-                + "\(device == "iPad" ? "iPadOS" : "iOS") starts it only while its own Start PiP Automatically setting is on."
+            let system = device == "iPad" ? "iPadOS" : "iOS"
+            return String(localized: "Leave Sill while \(mac)’s picture shows, and it keeps playing in a small window over your other apps, with its sound when Send Audio is on. That window only shows the picture: tap it to come back to Sill. \(system) starts it only while its own Start PiP Automatically setting is on.")
         }
     }
 }

@@ -1,0 +1,20 @@
+# Laptop Keyboard on the agents' iPad mini, iOS 27.3 (LaptopScreen): upright the picture keeps its half, and Sill's keyboard and the
+# trackpad stand under it with the crease's room between. The same picture as its -off: up-hardware but for the state of the keys,
+# side-on, up-full, window-slim's layout. up-controller, up-tour, up-system: the bar and the key row where they are without it.
+# The consoles' `viewport:` lines of up-on and up-off say the same size.
+#   Scripts/harness-photos.sh Scripts/harness-photos/laptop-ipad-mini.cases --device ipad-mini --sheet
+up-on             -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --log
+up-off            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillHardwareKeyboard 0 -SillPictureFill desktop --log
+up-window         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill 1
+up-keys           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillLaptopKeys fn,g
+up-hardware       -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 1 -SillPictureFill desktop --log
+up-controller     -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillTouchPad 1
+up-tour           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillTour laptop
+up-system         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillKeyboardToggle 1.5 --wait=6 --log
+up-full           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillFullScreen 1 -SillPictureFill desktop
+up-reveal         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillFullScreen 1 -SillFullScreenReveal 0.6 -SillPictureFill desktop
+side-on           -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill desktop --log
+side-off          -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillHardwareKeyboard 0 -SillPictureFill desktop --log
+settings-on       -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 --wait=5
+settings-off      -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll laptop --wait=5
+settings-fields   -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsPage keyboard -Sill.textFieldKeyboard 1 -Sill.laptopKeyboard 1 --wait=5
