@@ -67,6 +67,24 @@ rule("check: ${{ fromJSON(needs.mutant-checks.outputs.checks) }}" in ci
      "the mutants job must take `check: ${{ fromJSON(needs.mutant-checks.outputs.checks) }}` from the "
      "mutant-checks job, whose step runs `python3 Tests/checks/mutant-checks.py --github-output`")
 
+# 3b. A newer push cancels the older commit's run on a pull request, never on main; and no workflow that
+#     signs, uploads or publishes ever cancels a run of its own (GitHub's `concurrency`, one a file).
+def concurrency(text):
+    """The `group` and `cancel-in-progress` of the workflow's own `concurrency`, or None twice."""
+    m = re.search(r"^concurrency:\n((?:[ \t]+.*\n|[ \t]*#.*\n)+)", text, re.M)
+    found = dict(re.findall(r"^  (group|cancel-in-progress): (.+?)\s*$", m.group(1), re.M)) if m else {}
+    return found.get("group"), found.get("cancel-in-progress")
+
+rule(concurrency(ci) == ("ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}",
+                         "${{ github.event_name != 'push' }}"),
+     "ci.yml: a newer push cancels a pull request's older run, and never one of main",
+     f"its concurrency is {concurrency(ci)}: a push (main) needs a group of its own, a pull request its ref's")
+others = sorted(p for p in glob.glob(os.path.join(root, ".github/workflows/*.y*ml")) if os.path.basename(p) != "ci.yml")
+cancelling = [f"{os.path.basename(p)}: {concurrency(read(p))}" for p in others
+              if concurrency(read(p))[1] != "false" or read(p).count("cancel-in-progress:") != 1]
+rule(others and not cancelling, f"the other {len(others)} workflows (they sign, upload or publish) never cancel a run",
+     "; ".join(cancelling) + " (each needs its own `concurrency` with `cancel-in-progress: false`)")
+
 # 4. The listing CI uses: every folder with a run.sh and a mutants.py, as JSON that reads back, and
 #    the guard passing on it (an untracked mutants.py is only a warning here: CI never sees one).
 spec = importlib.util.spec_from_file_location("mutant_checks", os.path.join(checks, "mutant-checks.py"))
