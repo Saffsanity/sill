@@ -195,14 +195,14 @@ enum SettingsTourPolicy {
         min(room.width, accessibilityText ? 560 : height < low ? 480 : 360)
     }
 
-    /// The lit part, from its rows as they stand on the screen, in the targets' order. All of them where the card has room over or under
-    /// them; else those from the first that leave it `least` under them, the first of them cut where even that does not.
+    /// The lit part, from its rows as they stand on the screen, in the targets' order. All of them where the card has room over them;
+    /// else those from the first that leave it `least` under them, the first of them cut where even that does not.
     static func lit(_ rows: [CGRect], room: Room) -> CGRect? {
         let rows = rows.filter { !$0.isNull && $0.height > 0 && $0.width > 0 }
         guard let first = rows.first else { return nil }
         let all = rows.dropFirst().reduce(first) { $0.union($1) }
         let lowest = room.bottom - TourPolicy.gap - least
-        if all.maxY <= lowest || all.minY - TourPolicy.gap - room.top >= least { return all }
+        if all.minY - TourPolicy.gap - room.top >= least { return all }
         var lit = first
         for next in rows.dropFirst() {
             guard lit.union(next).maxY <= lowest else { break }

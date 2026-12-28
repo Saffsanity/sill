@@ -136,6 +136,9 @@ for f in many {
         check("\(topic.rawValue): its page has a menu here", topic.page.map { SettingsMenus.menus(f.here).contains($0) } ?? true)
     }
 }
+check("the calls' rows: those this Mac takes", P.targets(.calls, facts()) == [.row(.camera), .row(.microphone)] && P.targets(.calls, facts(mac: TourMac(camera: true))) == [.row(.camera)]
+      && P.targets(.calls, facts(mac: TourMac(microphone: true))) == [.row(.microphone)])
+check("the files' rows: the Sill Folder where there is one", P.targets(.files, facts()) == [.row(.getFiles), .row(.syncFolder)] && P.targets(.files, facts { $0.here.syncFolder = false }) == [.row(.getFiles)])
 check("the pages in their menus' order, so the tour never goes back", {
     let order = T.allCases.compactMap(\.page).map { SettingsMenus.Page.allCases.firstIndex(of: $0)! }
     return order == order.sorted()
