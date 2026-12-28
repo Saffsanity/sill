@@ -232,7 +232,11 @@ struct TrialsPage: View {
         }
         .tint(Palette.accent)
         .preferredColorScheme(.dark)
-        .onDisappear { board.send(client) }
+        .onDisappear {
+            // Also when Settings went from under it (the connection ended): the next Settings doesn't open on it.
+            board.shown = false
+            board.send(client)
+        }
     }
 
     @ViewBuilder private func row(_ trial: Trials.Trial, _ reader: ScrollViewProxy) -> some View {
