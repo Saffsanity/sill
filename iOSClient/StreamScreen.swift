@@ -424,6 +424,10 @@ struct StreamScreen: View {
         _scaleOpen = State(initialValue: scaleOpen)
         _textScale = State(initialValue: textScale)
         _settingsOpen = State(initialValue: settingsOpen)
+        #if DEBUG
+        // Open from the start, in a harness photo: with the offer where `-SillSettingsTour offer` asks for it, as `openSettings` does.
+        _settingsOffer = State(initialValue: settingsOpen && SettingsTourStore.offers(client, firstScreen: true))
+        #endif
         // The panel open over the keyboard, as in a session: it took the keyboard down, and closing
         // it puts it back (`-SillSettings 1 -SillKeyboard 1`).
         _keyboardBeforeSettings = State(initialValue: settingsOpen && keyboardShown)

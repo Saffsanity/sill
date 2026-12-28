@@ -35,7 +35,7 @@ setup, tour, portrait = read("SetupScreen.swift"), read("TourOverlay.swift"), re
 # The offer: decided as Settings opens, written as it shows, at the top of the list under the search field.
 opens = part(stream, "    private func openSettings(at row: SettingsMenus.Row? = nil) {")
 rule("        settingsOffer = SettingsTourStore.offers(client, firstScreen: row == nil)\n        if settingsOffer { SettingsPlaceKeeper.first(of: client).startOver() }\n" in opens
-     and opens.find("settingsOffer = ") < opens.find("settingsOpen = true") and stream.count("SettingsTourStore.offers(") == 1 and stream.count("settingsOffer = ") == 2,
+     and opens.find("settingsOffer = ") < opens.find("settingsOpen = true") and stream.count("SettingsTourStore.offers(") == 2 and stream.count("        _settingsOffer = State(") == 1 and stream.count(" settingsOffer = ") == 2,
      "decided once, as Settings opens, its list at the top", "StreamScreen.openSettings")
 rule("offersTour: settingsOffer)" in stream and "            if offersTour { SettingsTourStore.keep(.shown) }\n" in part(panel, "        .onAppear {\n            #if DEBUG\n            Moves.step(\"rows made\")", "\n        }\n"),
      "written as it shows, whatever is done with it", "HostSettingsPanel.body")
