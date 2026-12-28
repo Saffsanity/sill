@@ -433,7 +433,7 @@ final class HostSettings {
             // On (issue #495): nothing changes in the menu bar until a paired device with another icon connects.
             Key.menuBarIconFollows: true,
         ])
-        var saved = HostConfig(maxFPS: defaults.integer(forKey: Key.maxFPS),
+        var saved = HostConfig(maxFPS: SettingsChoices.today(defaults.integer(forKey: Key.maxFPS)),
                             captureScale: CGFloat(defaults.double(forKey: Key.captureScale)),
                             bitrate: defaults.integer(forKey: Key.bitrate),
                             awayBitrate: defaults.integer(forKey: Key.awayBitrate),

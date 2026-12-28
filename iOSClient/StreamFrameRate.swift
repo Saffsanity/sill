@@ -17,13 +17,34 @@ enum StreamFrameRate {
     static let highFrameRateAwayKey = "Sill.highFrameRateAway"
     static let highFrameRateAwayDefault = false
 
-    /// The rate this device asks for: its screen's, up to 120; 60 while Low Power Mode is on, which holds the screen to 60
+    /// This device's own Frame Rate, chosen in its Settings and kept on it alone; none (nil, 0 in the store) follows the Mac's. The Mac sees it as the rate
+    /// asked for, streams at the highest any device asks, and sends each its own (Noah, 2026-12-27: "render at 120 and only set 90 to 90 and send
+    /// the full 120 to 120"). Until then the row set the Mac's Frame Rate, for every device.
+    static let ownKey = "Sill.frameRate"
+
+    /// What a pick of `fps` in the row does: it is this device's own from now on, and where the Mac's Frame Rate (`limit`) would hold it, the Mac's goes
+    /// up to it (`raises`), as a pick always could. A lower one leaves the Mac's, and so every other device, alone.
+    static func picked(_ fps: Int, limit: Int) -> (own: Int, raises: Int?) { (fps, fps > limit ? fps : nil) }
+
+    /// What the row shows: this device's own, held by the Mac's (`limit`), which it is with none chosen, and by what its screen has (`screen`).
+    static func shown(own: Int?, limit: Int, screen: Int? = nil) -> Int { min(own ?? limit, limit, screen ?? limit) }
+
+    /// This device's own where its row has `offered` (what its Mac takes and its screen shows evenly, SettingsChoices.even; nil: not known yet): the
+    /// nearest at or under it, so an older Mac is never asked for 80; a test build's 90 is 80. With none chosen nil, the Mac's `limit`; but where that is a
+    /// choice this row has not (an iPad beside an iPhone at 80), the nearest under it, which its screen shows evenly.
+    static func own(_ stored: Int?, offered: [Int]?, limit: Int? = nil) -> Int? {
+        let nearest = { (fps: Int) in offered?.filter { $0 <= fps }.max() ?? fps }
+        guard let stored, stored > 0 else { return limit.flatMap { SettingsChoices.maxFPS.contains($0) && offered?.contains($0) == false ? nearest($0) : nil } }
+        return nearest(SettingsChoices.today(stored))
+    }
+
+    /// The rate this device asks for: its own Frame Rate (`own`) at the most, its screen's, up to 120; 60 while Low Power Mode is on, which holds the screen to 60
     /// anyway; and 60 on a route that counts as away (`RemoteRoute.capsFrameRateByDefault`: through a VPN or over the
     /// internet) unless High Frame Rate Away is on. `route` is nil at home, and by address runs as at home.
     static func wanted(screenMaximum: Int, lowPowerMode: Bool, route: RemoteRoute? = nil,
-                       highFrameRateAway: Bool = highFrameRateAwayDefault) -> Int {
+                       highFrameRateAway: Bool = highFrameRateAwayDefault, own: Int? = nil) -> Int {
         let cappedAway = route?.capsFrameRateByDefault == true && !highFrameRateAway
-        return min(screenMaximum, lowPowerMode || cappedAway ? 60 : 120)
+        return min(screenMaximum, own ?? 120, lowPowerMode || cappedAway ? 60 : 120)
     }
 
     /// The fastest this device's screen itself refreshes, for the Mac's Virtual Desktop (`ViewportScreen.hz`; Noah,
