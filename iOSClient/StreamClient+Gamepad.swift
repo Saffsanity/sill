@@ -31,7 +31,11 @@ import StreamProtocol
 final class GamepadLink {
     private let queue = PadReader.shared.queue
     private var coalescer = GamepadPolicy.Coalescer()
-    /// Each controller's slot, 0–3, by the controller.
+    /// Every controller's state goes through it into the coalescer: each its own, or all as one (Combine Controllers).
+    private var combiner = GamepadPolicy.Combiner()
+    /// The Mac's last word, for the lights of a controller that comes later (`showPlayers`).
+    private var status: PadStatus?
+    /// Each controller's slot, 0–3, by the controller, as every window has it (PadReader.slots).
     private var slots: [ObjectIdentifier: UInt8] = [:]
     private var controllers: [UInt8: GCController] = [:]
     /// The touch controller's slot, from its first showing until its switch goes off: it stays plugged in on the Mac while
@@ -81,10 +85,10 @@ final class GamepadLink {
     deinit { PadReader.shared.linkGone() }
 
     /// What the main thread knows, at each change: whether states go now (GamepadPolicy.sends), whether the session's Mac
-    /// takes controllers (`takes`: sendsList, whatever the switches), and the two switches: Game Controller (`pads`) and
-    /// Touch Controller (`touch`). Stopping sends every controller's neutral state once; a switch going off unplugs its
-    /// controllers on the Mac, by the list. Any thread.
-    func update(sends newSends: Bool, takes: Bool, pads: Bool, touch: Bool) {
+    /// takes controllers (`takes`: sendsList, whatever the switches), and the three switches: Game Controller (`pads`), Touch
+    /// Controller (`touch`) and Combine Controllers (`combined`). Stopping sends every controller's neutral state once; a
+    /// switch going off unplugs its controllers on the Mac, by the list. Any thread.
+    func update(sends newSends: Bool, takes: Bool, pads: Bool, touch: Bool, combined: Bool) {
         queue.async { [self] in
             let was = sends
             let padsWere = padsOn
@@ -97,15 +101,24 @@ final class GamepadLink {
             switchOn = pads || touch
             padsOn = pads
             touchOn = touch
-            if padsWere, !pads { for slot in controllers.keys { coalescer.detach(slot) } }
-            if !touch, let slot = touchSlot {
-                touchSlot = nil
-                coalescer.detach(slot)
-                seenChanged()
+            if padsWere, !pads { for slot in controllers.keys { combiner.detach(slot, from: &coalescer) } }
+            if !padsWere, pads { for slot in controllers.keys { combiner.attach(slot) } }
+            // What changes who has which slot (GamepadPolicy.Slots); a controller that had none may have one then, once every window
+            // has heard of it.
+            let regroups = combined != combiner.on
+            if !touch { PadReader.shared.slots.touchOff() }
+            if !combined { PadReader.shared.slots.separate() }
+            touchMoves()
+            if regroups || !touch { queue.async { PadReader.shared.fill() } }
+            if combined != combiner.on {
+                combiner.turn(combined, &coalescer)
+                PadLog.say("Combine Controllers \(combined ? "on" : "off")")
+                showPlayers()
             }
             if !takes { list.macStopped() }
             if was, !newSends, let m = coalescer.leave(now: now), let data = Self.message(m.encoded()) {
                 coalescer.reset()
+                combiner.leave()
                 _ = send(data) {}
             }
             if !was, newSends { coalescer.begin() }
@@ -126,8 +139,11 @@ final class GamepadLink {
                 return
             }
             if touchSlot == nil {
-                guard touchOn, let free = freeSlot() else { return }
+                guard touchOn else { return }
+                PadReader.shared.slots.takeTouch(combined: combiner.on)
+                guard let free = PadReader.shared.slots.touch else { return }
                 touchSlot = free
+                combiner.attach(free)
                 seenChanged()
                 sendList()
             }
@@ -164,14 +180,21 @@ final class GamepadLink {
     /// The Mac's players: each controller's lights show its number. On any thread.
     func players(_ status: PadStatus) {
         queue.async { [self] in
-            for (slot, c) in controllers {
-                let n = GamepadPolicy.playerIndex(status.players?.first { $0.slot == Int(slot) }?.player)
-                c.playerIndex = n.flatMap { GCControllerPlayerIndex(rawValue: $0) } ?? .indexUnset
-            }
+            self.status = status
+            showPlayers()
         }
     }
 
     // MARK: On `sill.pad`
+
+    /// Each controller's lights as the Mac last said, all alike while they are combined.
+    private func showPlayers() {
+        for (slot, c) in controllers {
+            let known = Int(GamepadPolicy.macSlot(slot, combined: combiner.on))
+            let n = GamepadPolicy.playerIndex(status?.players?.first { $0.slot == known }?.player)
+            c.playerIndex = n.flatMap { GCControllerPlayerIndex(rawValue: $0) } ?? .indexUnset
+        }
+    }
 
     private var now: Double { ProcessInfo.processInfo.systemUptime }
 
@@ -179,16 +202,33 @@ final class GamepadLink {
         payload.map { StreamMessage(kind: .gamepad, timestamp: Date().timeIntervalSince1970, isKeyframe: false, payload: $0).serialized() }
     }
 
-    private func freeSlot() -> UInt8? {
-        (0..<UInt8(Gamepad.maxPads)).first { controllers[$0] == nil && $0 != touchSlot }
+    /// Its controllers are one player here (Combine Controllers).
+    fileprivate var combines: Bool { combiner.on }
+
+    /// The touch controller where PadReader.slots has it now: in another slot, or out of use.
+    private func touchMoves() {
+        let now = PadReader.shared.slots.touch
+        guard let was = touchSlot, was != now else { return }
+        touchSlot = now
+        // What it holds goes with it: combined, the Mac's one player reads as before.
+        if let now, var held = combiner.parts[was] {
+            held.slot = now
+            combiner.read(held, into: &coalescer)
+        }
+        combiner.detach(was, from: &coalescer)
+        seenChanged()
     }
 
     /// A controller connected (PadReader).
     fileprivate func attach(_ c: GCController) {
         let id = ObjectIdentifier(c)
-        guard slots[id] == nil, let slot = freeSlot() else { return }
+        touchMoves()
+        guard slots[id] == nil, let slot = PadReader.shared.slots.pads[id] else { return }
         slots[id] = slot
         controllers[slot] = c
+        if padsOn { combiner.attach(slot) }
+        // Combined, it may be a player's already: the Mac says nothing new of that one.
+        if combiner.on, padsOn { showPlayers() }
         seenChanged()
         sendList()
     }
@@ -199,15 +239,17 @@ final class GamepadLink {
         seenChanged()
     }
 
-    /// It disconnected (PadReader): off the list, so the Mac unplugs its player.
+    /// It disconnected (PadReader): off the list, so the Mac unplugs its player. Combined, the others' player lets go of what this
+    /// one held, at once: the state without it goes now, not with the next beat a quarter of a second on.
     fileprivate func detach(_ c: GCController) {
         guard let slot = slots.removeValue(forKey: ObjectIdentifier(c)) else { return }
         controllers[slot] = nil
         latency[slot] = nil
-        coalescer.detach(slot)
+        combiner.detach(slot, from: &coalescer)
         seenChanged()
         sendList()
         updateHeartbeat()
+        pump()
     }
 
     /// One report of a controller (PadReader), read only while Game Controller is on.
@@ -240,7 +282,7 @@ final class GamepadLink {
             return PadList.Pad(slot: Int(slot), kind: GamepadPolicy.kind(category: c.productCategory), name: PadReader.name(c), has: has)
         }
         if let t = touchSlot { pads.append(PadList.Pad(slot: Int(t), kind: "touch", name: GamepadPolicy.touchName, has: [])) }
-        let now = PadList(pads: pads.sorted { ($0.slot ?? 0) < ($1.slot ?? 0) })
+        let now = GamepadPolicy.list(pads, combined: combiner.on)
         guard let owed = list.owed(now, on: switchOn, takes: macTakes), let data = Self.message(owed.encoded()) else { return }
         if send(data, {}) { list.sent(owed) } else { retryList() }
     }
@@ -290,13 +332,13 @@ final class GamepadLink {
                              rx: PadState.axis(Double(rs?.xAxis.value ?? 0)), ry: PadState.axis(Double(rs?.yAxis.value ?? 0)),
                              lt: PadState.trigger(Double(buttons[.leftTrigger]?.pressedInput.value ?? 0)),
                              rt: PadState.trigger(Double(buttons[.rightTrigger]?.pressedInput.value ?? 0)))
-        PadLog.report(state, was: coalescer.newest[slot], from: controllers[slot], now: now)
-        coalescer.read(state)
+        PadLog.report(state, was: combiner.parts[slot], from: controllers[slot], now: now)
+        combiner.read(state, into: &coalescer)
     }
 
     /// A state read (a controller's reports, or the touch controller's): the person's use, then a send if one may go.
     private func took(_ state: PadState) {
-        coalescer.read(state)
+        combiner.read(state, into: &coalescer)
         afterReads()
     }
 
@@ -309,7 +351,7 @@ final class GamepadLink {
     /// Each controller's reading for Settings, when it changed.
     private func publishReadings() {
         var lines: [UInt8: String] = [:]
-        for slot in controllers.keys { lines[slot] = GamepadPolicy.readout(coalescer.newest[slot] ?? .neutral(slot: slot), ms: latency[slot]) }
+        for slot in controllers.keys { lines[slot] = GamepadPolicy.readout(combiner.parts[slot] ?? .neutral(slot: slot), ms: latency[slot]) }
         guard lines != readingsSent else { return }
         readingsSent = lines
         onReadings(lines)
@@ -372,6 +414,8 @@ private final class PadReader {
     private var pads: [Pad] = []
     /// Those iOS handed over that it does not (GamepadPolicy.reads).
     private var unread: [GCController] = []
+    /// Which slot each has, in every window (GamepadPolicy.Slots).
+    fileprivate var slots = GamepadPolicy.Slots<ObjectIdentifier>()
 
     static func name(_ c: GCController) -> String { c.vendorName ?? c.productCategory }
 
@@ -436,7 +480,7 @@ private final class PadReader {
         input.inputStateQueueDepth = 16
         let id = ObjectIdentifier(c)
         input.inputStateAvailableHandler = { [weak self] _ in self?.read(id) }
-        for link in links { link.attach(c) }
+        fill()
         systemButtonsChanged()
     }
 
@@ -449,6 +493,17 @@ private final class PadReader {
         pads.first { $0.controller === c }?.input.inputStateAvailableHandler = nil
         pads.removeAll { $0.controller === c }
         for link in links { link.detach(c) }
+        slots.gone(ObjectIdentifier(c))
+        fill()
+    }
+
+    /// A slot for each controller that has none, where there is one now, in every window. On `queue`.
+    func fill() {
+        let combined = links.contains(where: \.combines)
+        for p in pads where slots.pads[ObjectIdentifier(p.controller)] == nil {
+            guard slots.pad(ObjectIdentifier(p.controller), combined: combined) != nil else { continue }
+            for link in links { link.attach(p.controller) }
+        }
     }
 
     /// A controller's reports since the last read, each to every window's link, which then sends if it may.
@@ -536,6 +591,8 @@ extension StreamClient {
     static var gameControllerOn: Bool { UserDefaults.standard.bool(forKey: GamepadPolicy.switchKey) }
     /// Touch Controller, this device's switch (GamepadPolicy.touchSwitchKey): off unless turned on.
     static var touchControllerOn: Bool { UserDefaults.standard.bool(forKey: GamepadPolicy.touchSwitchKey) }
+    /// Combine Controllers, this device's switch (GamepadPolicy.combineSwitchKey): off unless turned on.
+    static var combineControllersOn: Bool { UserDefaults.standard.bool(forKey: GamepadPolicy.combineSwitchKey) }
 
     /// Whether the controllers' states go now, pushed to GamepadLink at each change of what it reads: the switches,
     /// the session, Sill in front, what covers the stream, the Mac's list; and whether the touch controller shows, and
@@ -544,17 +601,18 @@ extension StreamClient {
     func gamepadsChanged() {
         let touch = Self.touchControllerOn
         let pads = Self.gameControllerOn
+        let combined = Self.combineControllersOn
         let on = pads || touch
         gamepads.update(sends: GamepadPolicy.sends(switchOn: on, connected: connected, active: gamepadActive,
                                                    covered: gamepadCovered, hostGamepads: hostGamepads),
                         takes: GamepadPolicy.sendsList(switchOn: true, connected: connected, hostGamepads: hostGamepads),
-                        pads: pads, touch: touch)
+                        pads: pads, touch: touch, combined: combined)
         let shown = GamepadPolicy.touchShown(touchOn: touch, connected: connected, active: gamepadActive, covered: gamepadCovered)
         if touchPadShown != shown { touchPadShown = shown }
         gamepads.readingsWanted(pads && gamepadCovered)
         if pads { PadReader.shared.look() }
         takeControllerEvents(pads)
-        let switches = [pads, touch]
+        let switches = [pads, touch, combined]
         if Self.gamepadSwitches != switches {
             let first = Self.gamepadSwitches == nil
             Self.gamepadSwitches = switches
@@ -591,11 +649,11 @@ extension StreamClient {
         return GamepadPolicy.waiting(device: Self.deviceWord, mac: mac, hostGamepads: hostGamepads, status: padStatus?.why)
     }
 
-    /// The two switches as some window last read them (`gamepadsChanged`), and the word to the others when they changed.
+    /// The three switches as some window last read them (`gamepadsChanged`), and the word to the others when they changed.
     private static var gamepadSwitches: [Bool]?
     static let gamepadSwitchesChanged = Notification.Name("SillGamepadSwitchesChanged")
 
-    /// Another window's Settings turned Game Controller or Touch Controller on or off. From init.
+    /// Another window's Settings turned Game Controller, Touch Controller or Combine Controllers on or off. From init.
     func observeGamepadSwitches() {
         NotificationCenter.default.addObserver(forName: Self.gamepadSwitchesChanged, object: nil, queue: .main) { [weak self] note in
             guard let self, note.object as AnyObject? !== self else { return }
@@ -611,13 +669,58 @@ extension StreamClient {
         DispatchQueue.main.async { if self.padStatus != s { self.padStatus = s } }
     }
 
-    /// The lines Settings shows under Game Controller, `pads` its switch (GamepadPolicy.lines).
-    func gamepadLines(pads: Bool, readings: [UInt8: String]) -> [String] {
+    /// Settings' Connected Controllers (GamepadPolicy.rows), the switches given as Settings has them. Main thread.
+    func controllerRows(pads: Bool, touch: Bool, combined: Bool, readings: [UInt8: String]) -> [GamepadPolicy.Row] {
+        #if DEBUG
+        if let demo = PadsDemo.asked {
+            return GamepadPolicy.rows(demo.seen(touch: touch), pads: pads, touch: touch, combined: combined, players: demo.players(combined: combined),
+                                      readings: pads ? demo.readings : [:], joins: false)
+        }
+        #endif
         var players: [Int: Int] = [:]
         for p in padStatus?.players ?? [] { if let slot = p.slot, let player = p.player { players[slot] = player } }
-        return GamepadPolicy.lines(padsSeen, pads: pads, players: players, readings: readings)
+        return GamepadPolicy.rows(padsSeen, pads: pads, touch: touch, combined: combined, players: players, readings: readings,
+                                  joins: connected && controllersWaiting == nil)
+    }
+
+    /// Whether iOS reports a controller at all, for Game Controller's footnote. Main thread.
+    var controllerFound: Bool {
+        #if DEBUG
+        if let demo = PadsDemo.asked { return demo.count > 0 }
+        #endif
+        return padsSeen.names.keys.contains { $0 != padsSeen.touch } || !padsSeen.unread.isEmpty
     }
 }
+
+#if DEBUG
+/// `-SillPads 0|1|2`: Settings' Connected Controllers as with that many real controllers, for photos: an Xbox one with A held
+/// and its left stick pushed, then a DualSense at rest; the touch controller after them while its switch is on, and every one
+/// the player the Mac would make it. Nothing is connected, read or sent.
+struct PadsDemo {
+    let count: Int
+
+    static var asked: PadsDemo? {
+        UserDefaults.standard.string(forKey: "SillPads").flatMap(Int.init).map { PadsDemo(count: min(max(0, $0), 2)) }
+    }
+
+    func seen(touch: Bool) -> GamepadPolicy.Seen {
+        var names: [UInt8: String] = [:]
+        for (i, name) in ["Xbox Wireless Controller", "DualSense Wireless Controller"].prefix(count).enumerated() { names[UInt8(i)] = name }
+        guard touch else { return GamepadPolicy.Seen(names: names) }
+        names[UInt8(count)] = GamepadPolicy.touchName
+        return GamepadPolicy.Seen(names: names, touch: UInt8(count))
+    }
+
+    func players(combined: Bool) -> [Int: Int] { combined ? [0: 1] : [0: 1, 1: 2, 2: 3] }
+
+    var readings: [UInt8: String] {
+        var out: [UInt8: String] = [:]
+        if count > 0 { out[0] = GamepadPolicy.readout(PadState(slot: 0, held: .south, lx: 19660, ly: 16383), ms: 4) }
+        if count > 1 { out[1] = GamepadPolicy.readout(.neutral(slot: 1), ms: 4) }
+        return out
+    }
+}
+#endif
 
 /// The controllers' live readings for Settings (GamepadLink.onReadings), apart from StreamClient so that ten changes a
 /// second redraw only the footnote that shows them. Main thread.

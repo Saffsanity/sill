@@ -79,7 +79,7 @@ do {
     let fifth = p.took(list([0, 1, 2]), from: phone, now: 2)
     check(made(fifth).isEmpty && p.players.count == 4, "a fifth controller is turned away")
     check(p.status(phone)?.why == .full && p.status(ipad)?.why == .on, "its device hears full; the other on")
-    let gone = p.took(list([1]), from: ipad, now: 3)
+    let gone = p.took(list([1], names: ["DualSense"]), from: ipad, now: 3)
     check(removed(gone).isEmpty && p.players.count == 4, "a slot missing from a later list stays, while its device is connected: \(removed(gone))")
     check(lines(gone) == ["Controllers: player 1 (iPad) has no controller now; let go, and kept while the device is connected."], "with its line: \(lines(gone))")
     check(p.status(ipad)?.players == [PadStatus.Player(slot: 1, player: 2)] && p.playing.map(\.number) == [2, 3, 4], "its device and Settings hear of the others alone")
@@ -88,6 +88,37 @@ do {
     check(p.status(phone)?.why == .on, "and its device hears on")
     check(Set(p.players.map(\.number)) == [1, 2, 3, 4], "four players, numbered 1–4")
     check(made(p.took(list([0, 1, 2]), from: phone, now: 4)).isEmpty, "the same list again makes nothing")
+}
+
+// MARK: Combine Controllers (Noah, 2026-12-24: "Make it a toggle in controller settings off by default")
+
+do {
+    func one(_ names: [String]) -> PadList { PadList(pads: [PadList.Pad(slot: 0, kind: "other", name: "Combined Controllers", parts: names)], combined: true) }
+    var p = ready()
+    _ = p.update(peers: [ipad: peer("iPad", key: "K1"), phone: peer("iPhone", key: "K2")], now: 0)
+    _ = p.took(list([0, 1], names: ["Touch Controller", "Xbox Wireless Controller"]), from: ipad, now: 0)
+    _ = p.took(list([1]), from: phone, now: 0)
+    _ = p.took(states(PadState(slot: 0, held: .south), PadState(slot: 1, held: .east)), from: ipad, now: 0.1)
+    var e = p.took(one(["Touch Controller", "Xbox Wireless Controller"]), from: ipad, now: 0.2)
+    check(removed(e) == [2] && made(e).isEmpty, "turned on: the device's second player goes at once, or a game would see two; the first stays: \(removed(e))")
+    check(p.playing.map(PadCopy.playerWords) == ["1: iPad (Touch Controller + Xbox Wireless Controller)", "3: iPhone (Xbox Wireless Controller)"], "Settings: one player, of both; another device's untouched: \(p.playing.map(PadCopy.playerWords))")
+    check(lines(e) == ["Controllers: player 2 (iPad) removed.", "Controllers: iPad’s Touch Controller + Xbox Wireless Controller is player 1."], "the log: \(lines(e))")
+    check(p.status(ipad)?.players == [PadStatus.Player(slot: 0, player: 1)], "the device hears of its one player")
+    check(p.took(one(["Touch Controller", "Xbox Wireless Controller"]), from: ipad, now: 0.3).isEmpty, "the same list again: nothing")
+    e = p.took(PadList(pads: [PadList.Pad(slot: 0, name: "Xbox Wireless Controller")], combined: true), from: ipad, now: 0.4)
+    check(removed(e).isEmpty && made(e).isEmpty && lines(e) == ["Controllers: iPad’s Xbox Wireless Controller is player 1."], "one of the two gone: the same player, and its name: \(lines(e))")
+    e = p.took(PadList(pads: [], combined: true), from: ipad, now: 0.5)
+    check(removed(e).isEmpty && p.players.count == 2 && p.playing.map(\.number) == [3], "the last one gone: kept while the device is connected, as ever")
+    e = p.took(one(["Touch Controller", "DualSense"]), from: ipad, now: 0.6)
+    check(made(e).isEmpty && lines(e) == ["Controllers: iPad’s Touch Controller + DualSense is player 1."], "back: said once: \(lines(e))")
+    e = p.took(list([0, 1], names: ["Touch Controller", "DualSense"]), from: ipad, now: 0.7)
+    check(made(e) == [2] && removed(e).isEmpty && p.playing.map(PadCopy.playerWords) == ["1: iPad (Touch Controller)", "2: iPad (DualSense)", "3: iPhone (Xbox Wireless Controller)"],
+          "turned off: each its own player again: \(p.playing.map(PadCopy.playerWords))")
+    e = p.took(list([0]), from: ipad, now: 0.8)
+    check(removed(e).isEmpty, "not combined: a missing slot is kept, as ever")
+    // A second player only kept (its controller gone before) is one too many as well.
+    e = p.took(one(["Touch Controller", "DualSense"]), from: ipad, now: 0.9)
+    check(removed(e) == [2], "a player that is only kept goes too: \(removed(e))")
 }
 
 // MARK: The controller stays (Noah, 2026-12-24: "First it says in Xbox one controller is connected, and then it says it's disconnected")

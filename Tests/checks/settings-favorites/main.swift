@@ -28,7 +28,7 @@ let names: Set<String> = [
     "touchMode", "trackpadSpeed", "holdThenDrag", "reverseScrolling", "followPointer", "thumbnailHold", "gestures", "pinch", "rotate",
     "textFields", "hideThumbnails", "clipboard", "pasteRightAway", "clipboardImages", "paste", "arrowKeys", "functionKeys",
     "standardFunctionKeys", "appsKeyboard", "holdToLock", "dictatedLineBreaks", "macKeyCommands", "optionAsCommand", "capsLock",
-    "gameController", "touchController", "controllerTrackpad", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
+    "gameController", "touchController", "controllerTrackpad", "combineControllers", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
     "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
     "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
     "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "tour", "whatsNew", "thanks",
@@ -376,7 +376,9 @@ check("no row goes while its switch is turned: the same typed, the same found", 
 check("a menu opened puts the keyboard away and leaves what is typed", part(panel, "private func leaveFavorites() {").contains("seeking = false") && !part(panel, "private func leaveFavorites() {").contains("sought"))
 check("both searches are one field and one rule", found.contains("struct SettingsSearchField: View {") && times(views, "SettingsSearchField(") == 1 && times(panel, "SettingsSearchField(") == 1
       && times(panel, "SettingsSearch(") == 0 && times(views, "SettingsSearch(") == 0)
-check("every row's name can be marked", times(control, "AnyView(") >= Setting.allCases.count && !panel.contains("Text(GamepadPolicy") && !panel.contains("Text(StatsForNerds.Copy.title)"))
+check("every row's name can be marked", times(control, "AnyView(") >= Setting.allCases.count 
+      && times(panel, "Text(GamepadPolicy") == times(panel, "Text(GamepadPolicy.listTitle)")      // a heading, no row
+      && !panel.contains("Text(StatsForNerds.Copy.title)"))
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)
