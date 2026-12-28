@@ -78,7 +78,7 @@ kind	55	gamepad	main	main	gated: list.gamepads, hello.gamepads
 kind	56	dictatedBreak	main	main	gated: list.dictatedBreaks; from a host only in answer
 kind	57	touches	main	main	gated: list.nativeTouch
 kind	58	macStats	main	main	gated: list.stats, hello.stats
-held	59	-	held	#558 (Trackpad Only), which must move off 51: held until Noah has answered it	
+kind	59	trackpadOnly	claimed	#558 feat/trackpad-only (Trackpad Only; 51 there)	gated: list.trackpad
 held	60	-	held	#195 (the relay)	
 held	61	-	held	#195 (the relay)	
 kind	62	connectionTest	main	main	gated: list.connectionTest, hello.connectionTest

@@ -406,8 +406,8 @@ device keeps working with Macs from the first public build on, or each says why
   `main`), and its check fails the source that has one without its line, a second line for one number or name, a held number
   made a case, a field retyped or renamed, a required field added to a message that shipped, a case added without its gate,
   and anything that was on main and is gone: such a line says `never`, and its number or name is not used again. The numbers
-  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 59, 60 and 61); the list in
-  StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
+  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 60 and 61); 59 is claimed, for
+  Trackpad Only (#558). The list in StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
   with all of it is compiled, not only argued: `Tests/checks/wire-floor` keeps Sill 0.3.0's own readers (`floor.swift`, the
   tag's types, never edited) and gives them each of that build's messages as this build writes it with every registered
   field set at once: it must read each exactly as it reads one of its own time, and this build must read 0.3.0's.
