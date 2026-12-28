@@ -35,7 +35,8 @@ final class MacKeyErrands {
     }
 
     /// The names of those that are out.
-    private(set) var out: Set<String> = []
+    private(set) var out: Set<String> = [] { didSet { changed() } }
+    var changed: () -> Void = {}
 
     /// Has `work` done and waits for it at most `seconds`. `late`: what it came to, and how many seconds after it began, for
     /// one that came back after that; told once, and never for one that was answered in time.
@@ -100,17 +101,21 @@ struct MacOpening: Sendable {
 
     /// A folder that waits for an answer keeps no address from being opened.
     static func errand(_ place: MacPlace) -> String {
-        if case .web = place { return "open an address" } else { return "open a folder" }
+        if case .web = place { return "open an address" } else { return folderErrand }
     }
+    static let folderErrand = "open a folder"
 
-    func open(_ place: MacPlace) async -> Result<Int32?, No> {
+    /// `saw`: how the command ended for a folder, by its whole path (MacFolderMemory).
+    func open(_ place: MacPlace, saw: @MainActor (String, CommandRun.End) -> Void = { _, _ in }) async -> Result<Int32?, No> {
         if case .folder(let typed) = place {
             let path = Self.full(typed), isFolder = isFolder, isPackage = isPackage
             guard await MacKeyAway.run({ isFolder(path) }) else { return .failure(No(.gone)) }
             // An app, or a document that is a folder underneath, is shown where it is and never opened.
             guard await !MacKeyAway.run({ isPackage(path) }) else { return .failure(No(.notThat)) }
         }
-        guard await command(Self.arguments(place), Self.commandWithin) == .exited(0) else {
+        let end = await command(Self.arguments(place), Self.commandWithin)
+        if case .folder(let typed) = place { await saw(Self.full(typed), end) }
+        guard end == .exited(0) else {
             if case .folder = place { return .failure(No(.failed, MacKeyPolicy.folderNotOpened)) }
             return .failure(No(.failed))
         }

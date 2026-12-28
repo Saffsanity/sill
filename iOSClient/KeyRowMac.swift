@@ -46,10 +46,16 @@ enum KeyRowMac {
         case .pickColor: return answer.say.map { Notice(symbol: "eyedropper", text: String(localized: "\($0) is copied on your Mac.")) }
         case .sleep: return Notice(symbol: "powersleep", text: String(localized: "Your Mac is going to sleep."))
         case .ejectDisks: return answer.say.map { Notice(symbol: "eject", text: $0) }
+        // Where it opened, when that is not in the picture.
+        case .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri:
+            return answer.say.map { Notice(symbol: opens[key] ?? warning, text: $0) }
         default: return answer.say.map { Notice(symbol: warning, text: $0) }
         }
     }
     private static let warning = "exclamationmark.circle"
+    /// The pictures on their keys.
+    private static let opens: [MacKey: String] = [.forceQuit: "exclamationmark.octagon", .notificationCenter: "bell.badge", .controlCenter: "switch.2",
+                                                  .gameOverlay: "gamecontroller", .askSiri: "sparkles"]
 
     /// Sleep was tapped and not held.
     static let holdSleep = Notice(symbol: "powersleep", text: String(localized: "Hold Sleep for a second and your Mac goes to sleep."))

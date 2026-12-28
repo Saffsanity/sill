@@ -108,12 +108,14 @@ package final class HostIdentity: @unchecked Sendable {
     /// the home door speaks TLS: "1" pairing required, "0" open. A plain door carries no `p`. `v`
     /// (VersionTXT, #496): this Sill's version for the connect screen, when it has one. `e`
     /// (EthernetTXT): where this Mac's Ethernet answers, while it has it beside its Wi-Fi, sealed
-    /// under this record's own tag for the devices paired with it.
-    package func txtRecord(homeDoor p: String? = nil, version v: String? = nil, ethernet: EthernetTXT.Place? = nil) -> NWTXTRecord? {
+    /// under this record's own tag for the devices paired with it. `c` (CableTXT): this Mac asks before it pairs over the cable.
+    package func txtRecord(homeDoor p: String? = nil, version v: String? = nil, ethernet: EthernetTXT.Place? = nil,
+                           cableAsks: Bool = false) -> NWTXTRecord? {
         guard let tag = RecognitionTag.make(recognitionKey: recognitionKey) else { return nil }
         var entries = [RecognitionTag.txtKey: tag]
         if let p { entries[HomeDoorTXT.key] = p }
         if let v { entries[VersionTXT.key] = v }
+        if cableAsks { entries[CableTXT.key] = CableTXT.asks }
         if let ethernet, let e = EthernetTXT.seal(ethernet, recognitionKey: recognitionKey, tag: tag) { entries[EthernetTXT.key] = e }
         return NWTXTRecord(entries)
     }
@@ -154,6 +156,10 @@ package protocol IdentityStore: AnyObject {
     func saveQuantumNote(_ note: Data) throws
     /// Whether what it keeps never leaves this Mac, so that a key only this Mac's Secure Enclave can use may be kept in it.
     var staysOnThisMac: Bool { get }
+    /// Pair over the USB cable without asking, kept the same way and for the same reason: the record RemoteAccess writes and
+    /// judges (CableAsk.Record: on only with the Mac's own signature); nil when none was ever saved, which is off.
+    func loadCablePairing() throws -> Data?
+    func saveCablePairing(_ record: Data) throws
     /// TEST ONLY: a directory where a test hook may leave the current pairing link and code (the
     /// file store's own, 0700); nil for every other store.
     var testDirectory: URL? { get }
@@ -202,6 +208,9 @@ package final class MemoryIdentityStore: IdentityStore {
     package func loadQuantumNote() throws -> Data? { quantumNote }
     package func saveQuantumNote(_ note: Data) throws { quantumNote = note }
     package var staysOnThisMac: Bool { false }
+    private var cablePairing: Data?
+    package func loadCablePairing() throws -> Data? { cablePairing }
+    package func saveCablePairing(_ record: Data) throws { cablePairing = record }
 
     static func randomBytes(_ n: Int) throws -> Data {
         var b = [UInt8](repeating: 0, count: n)
@@ -214,7 +223,8 @@ package final class MemoryIdentityStore: IdentityStore {
 /// identity and trust list in a directory of mode 0700, each file 0600, so a test can pair, restart
 /// the host and find the same Mac ID and pairings, without the login keychain.
 /// Files: `host-key` (the private key, X9.63), `recognition-key` (32 bytes), `paired.json`,
-/// `require-pairing` (RequirePairingValue's record; no file reads as on), `quantum-key` (QuantumKeys' record) and `quantum-note` (that there was one), and `.lock`, which one
+/// `require-pairing` (RequirePairingValue's record; no file reads as on), `cable-pairing` (CableAsk.Record's; no file reads as off),
+/// `quantum-key` (QuantumKeys' record) and `quantum-note` (that there was one), and `.lock`, which one
 /// host holds for as long as it uses the directory: two hosts sharing it would each save their own
 /// list over the other's.
 package final class FileIdentityStore: IdentityStore {
@@ -316,6 +326,14 @@ package final class FileIdentityStore: IdentityStore {
 
     package var staysOnThisMac: Bool { false }
 
+    package func loadCablePairing() throws -> Data? {
+        try Self.read(directory.appendingPathComponent("cable-pairing"))
+    }
+
+    package func saveCablePairing(_ record: Data) throws {
+        try Self.writePrivate(record, to: directory.appendingPathComponent("cable-pairing"))
+    }
+
     /// Writes `data` with mode 0600 from its creation, replacing the file atomically. Also the
     /// app's -SillPairAfter hook, for the pairing link and code a test reads (never printed).
     package static func writePrivate(_ data: Data, to url: URL) throws {
@@ -375,6 +393,8 @@ struct TrustSnapshot: Sendable {
     var internetAccess = false
     /// The home door admits only paired keys (on a TLS home door; the plain one has no pairing).
     var requirePairing = true
+    /// This Mac asks before it pairs a device over the USB cable (the record's `c`, CableTXT).
+    var cableAsks = false
     /// Interface → network service name ("utun4" → "Tailscale"), for a session's route label.
     var serviceNames: [String: String] = [:]
 }

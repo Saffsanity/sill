@@ -2,14 +2,15 @@ import CoreGraphics
 import Foundation
 import StreamProtocol
 
-/// A keyboard of Sill's own over the trackpad, in the iPhone Duo's laptop pose (issue #403: "displays both the full on-screen
+/// A keyboard of Sill's own over the trackpad, in the iPhone Duo's laptop pose and on an iPad held upright (issue #403: "displays both the full on-screen
 /// keyboard and a trackpad simultaneously on the bottom half of the screen"; Noah, 2026-12-21, of the mockups: "A as an
 /// optional mode with a switch in settings"). iOS's keyboard is 396 points tall there and 455 lie under the fold, so no
 /// trackpad fits beside it. This one is a Mac's: every key of a laptop, 40 points tall and wide, in 224 points, with 192 of
 /// trackpad under it.
 ///
 /// - **Where.** Only with the switch on (`switchKey`, off unless turned on), on the inner display half folded and held upright
-///   (open flat too with Use When Open Flat, LaptopFlat), the controls showing (`Situation.shows`). It stands in the window bar's
+///   (open flat too with Use When Open Flat, LaptopFlat), or on an iPad upright, as large as that display or larger
+///   (LaptopScreen), the controls showing (`Situation.shows`). It stands in the window bar's
 ///   and the key row's place. Its Keyboard key puts it away, and the bar and the key row are back; their Keyboard cap brings it
 ///   back. Every fold into the pose starts with it.
 /// - **iOS's keyboard stays one hold away.** A finger held on the Keyboard key brings it up (emoji, dictation, other
@@ -19,19 +20,22 @@ import StreamProtocol
 ///   is up as the Duo is folded goes (`clears`). Neither switch changes: out of the pose, or with this one off, they act again.
 /// - **Its keys are keys** (LaptopKeys): each goes to the Mac as the key it is, down from the touch to the release, so the
 ///   Mac's own layout, input source, shortcuts and key repeat do the rest, as with a keyboard plugged into it.
+/// - **On a larger screen the keys grow** with its width, as tall as wide up to `largestKey`, and the trackpad gets the rest, never
+///   less than the Duo's (`keyHeight(width:room:)`).
 /// - **What stands on the caps** is a US keyboard, and while the Mac says its layout is another (`KeyLegends`, its window list's), that one.
 ///
 /// This file: when it shows, which keys it has and where, what stands on them, and the words. Pure (Foundation, CoreGraphics
 /// and StreamProtocol), checked in Tests/checks/laptop-keyboard; LaptopKeyboardView.swift draws it.
 enum LaptopKeyboard {
-    /// Laptop Keyboard (Settings › Keyboard and Dictation, on an iPhone Duo), this device's own, never sent.
+    /// Laptop Keyboard (Settings › Keyboard and Dictation › Keys, on an iPhone Duo and an iPad: LaptopScreen.offered), this device's own, never sent.
     static let switchKey = "Sill.laptopKeyboard"
     static let defaultOn = false
 
     /// What the stream screen has when it asks.
     struct Situation: Equatable {
         var switchOn = false
-        /// The laptop pose: the fold across the screen and in the way, or taken so open flat (LaptopFlat).
+        /// The laptop pose: the fold across the screen and in the way, or taken so open flat (LaptopFlat), or a screen without
+        /// one that is large enough (LaptopScreen.place).
         var folded = false
         /// Full Screen, where the hinge does not count.
         var controlsHidden = false
@@ -140,22 +144,41 @@ enum LaptopKeyboard {
     static let gap: CGFloat = 5
     static let radius: CGFloat = 9
     static let rows = 5
-    static var height: CGFloat { CGFloat(rows) * keyHeight + CGFloat(rows - 1) * rowGap }
+    /// The tallest a key gets: a 13-inch iPad's are wider still, and its trackpad has the room.
+    static let largestKey: CGFloat = 56
+    /// The trackpad under the board on the Duo, and the least of any larger screen.
+    static let leastPad: CGFloat = 192
 
-    /// The board laid across `width`.
+    /// How tall a board is, the Duo's and one with keys of `key`.
+    static var height: CGFloat { height(keys: keyHeight) }
+    static func height(keys key: CGFloat) -> CGFloat { CGFloat(rows) * key + CGFloat(rows - 1) * rowGap }
+
+    /// A key's height on a board `width` wide with `room` under its top for it and the trackpad: as tall as a letter is wide, to
+    /// `largestKey`, and no taller than leaves the trackpad `leastPad`; never under the Duo's `keyHeight`. Whole points.
+    static func keyHeight(width: CGFloat, room: CGFloat) -> CGFloat {
+        let square = ((width + gap) / units - gap).rounded()
+        let holds = ((room - leastPad - CGFloat(rows - 1) * rowGap) / CGFloat(rows)).rounded(.down)
+        return max(keyHeight, min(square, largestKey, holds))
+    }
+
+    /// The board laid across `width`, its keys `keyHeight` tall.
     struct Board: Equatable {
         let width: CGFloat
+        let keyHeight: CGFloat
         /// Each key's cap, by its id.
         let frames: [CGRect]
 
-        init(width: CGFloat) {
+        var height: CGFloat { LaptopKeyboard.height(keys: keyHeight) }
+
+        init(width: CGFloat, keyHeight: CGFloat = LaptopKeyboard.keyHeight) {
             self.width = width
+            self.keyHeight = keyHeight
             let unit = max(0, width + LaptopKeyboard.gap) / LaptopKeyboard.units
             var x: CGFloat = 0, row = 0, frames: [CGRect] = []
             for key in LaptopKeyboard.keys {
                 if key.row != row { row = key.row; x = 0 }
-                frames.append(CGRect(x: x, y: CGFloat(row) * (LaptopKeyboard.keyHeight + LaptopKeyboard.rowGap),
-                                     width: max(0, key.units * unit - LaptopKeyboard.gap), height: LaptopKeyboard.keyHeight))
+                frames.append(CGRect(x: x, y: CGFloat(row) * (keyHeight + LaptopKeyboard.rowGap),
+                                     width: max(0, key.units * unit - LaptopKeyboard.gap), height: keyHeight))
                 x += key.units * unit
             }
             self.frames = frames
@@ -163,7 +186,7 @@ enum LaptopKeyboard {
 
         /// The key a finger at `point` is for: the nearest one, so nothing falls between two, nor just off the board.
         func key(at point: CGPoint) -> Key {
-            let row = min(max(Int((point.y + LaptopKeyboard.rowGap / 2) / (LaptopKeyboard.keyHeight + LaptopKeyboard.rowGap)), 0), LaptopKeyboard.rows - 1)
+            let row = min(max(Int((point.y + LaptopKeyboard.rowGap / 2) / (keyHeight + LaptopKeyboard.rowGap)), 0), LaptopKeyboard.rows - 1)
             let inRow = LaptopKeyboard.keys.filter { $0.row == row }
             return inRow.first { point.x < frames[$0.id].maxX + LaptopKeyboard.gap / 2 } ?? inRow[inRow.count - 1]
         }
@@ -269,6 +292,10 @@ enum LaptopKeyboard {
         /// Settings › Keyboard and Dictation.
         static let title = String(localized: "Laptop Keyboard")
         static let footnote = String(localized: "With your iPhone folded like a laptop, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPhone’s own: emoji, dictation and other languages.")
+        /// The same on an iPad, which does not fold: held upright is all it takes.
+        static let footnoteIPad = String(localized: "With your iPad held upright, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPad’s own: emoji, dictation and other languages.")
+        static let textFieldsIPad = String(localized: "When your iPad is held upright, Laptop Keyboard takes its place.")
+        static let appsIPad = String(localized: "With Laptop Keyboard on and your iPad held upright, it always waits for that tap.")
         /// Under Keyboard for Text Fields and Keyboard When Apps Opens while Laptop Keyboard is on, after their own lines.
         static let textFields = String(localized: "When your iPhone is folded like a laptop, Laptop Keyboard takes its place.")
         static let apps = String(localized: "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap.")
@@ -302,5 +329,6 @@ enum LaptopKeyboard {
         }
         /// The Keyboard key's action for VoiceOver, its hold.
         static let systemKeyboard = String(localized: "Show the iPhone’s keyboard")
+        static let systemKeyboardIPad = String(localized: "Show the iPad’s keyboard")
     }
 }

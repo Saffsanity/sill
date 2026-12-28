@@ -248,6 +248,10 @@ package struct HostStatusSnapshot: Equatable {
     /// The device that turned Stay Awake on with a key of its row (kind 67), while this Mac is kept awake by it; Sill's menu
     /// has a line to turn it off. Nil otherwise.
     package var stayAwake: String?
+    /// How Documents, Desktop and Downloads went the last time the Open key had them opened (MacFolders), and whether a folder
+    /// is being opened now: Settings › Permissions' row.
+    package var openFolders = MacFolders()
+    package var folderOut = false
 
     /// Sill's own display for the Desktop, as the card and Settings show it: a Mac with no working screen's, or the Virtual
     /// Desktop (one display in two roles, docs/virtual-desktop-plan.md §1; `virtualDesktop`).
@@ -376,6 +380,18 @@ package struct RemoteStatus: Equatable {
         package static let shownFor: TimeInterval = 300
     }
 
+    /// An iPhone or iPad on the USB cable waits for Allow or Don't Allow on this Mac (CableAsk): the window's question and
+    /// the menu's "‹device› Wants to Pair", for as long as it is up.
+    package struct CableQuestion: Equatable {
+        /// Which question the answer is for.
+        package var id: Int
+        /// The name the device gives itself, in quotes; nil when it gives none.
+        package var asker: String?
+        /// "iPhone" or "iPad", as the cable says it.
+        package var kind: String
+        package init(id: Int, asker: String?, kind: String) { self.id = id; self.asker = asker; self.kind = kind }
+    }
+
     package enum Listener: Equatable {
         case off
         case listening(Int)
@@ -422,6 +438,7 @@ package struct RemoteStatus: Equatable {
     package var identityProblem: String?
     package var homeDoor: HomeDoor
     package var pairingRequest: PairingRequest?
+    package var cableQuestion: CableQuestion?
     /// When the home door last refused a source's third plain try within a minute (an older Sill,
     /// DoorPolicy.olderSillTry: a TLS 1.2 client fails the same way, but once), for the menu's
     /// "An iPhone or iPad Needs Sill Updated" (10 minutes from it).

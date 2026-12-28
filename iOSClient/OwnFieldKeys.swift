@@ -233,15 +233,20 @@ enum OwnField {
         /// All that is the keyboard's: black under and around the keys. With the Apps list, which lies over the picture, the keys'
         /// alone, so the trackpad under them stays in view; else down to the foot of the screen, over what is open there.
         let ground: CGRect
+        /// A key's height: larger on an iPad (LaptopKeyboard.keyHeight).
+        let keyHeight: CGFloat
 
-        /// `screen`: the screen of Sill's, in the window; `fold`: its band across it, in the screen's own space; `strip`: Controls in
-        /// the Crease is on (the stream's), and the keys begin under it, moved as it is for a try (CreaseStrip.Trial).
-        init(screen: CGRect, fold: CGRect, sides: CGFloat, strip: Bool, trial: CreaseStrip.Trial = .init(), keysOnly: Bool) {
+        /// `screen`: the screen of Sill's, in the window; `fold`: its band across it, in the screen's own space, or where an iPad's
+        /// would be (LaptopScreen.place); `below`: from the keys to the trackpad and under it; `strip`: Controls in the Crease is on
+        /// (the stream's), and the keys begin under it, moved as it is for a try (CreaseStrip.Trial).
+        init(screen: CGRect, fold: CGRect, sides: CGFloat, below: CGFloat, strip: Bool, trial: CreaseStrip.Trial = .init(), keysOnly: Bool) {
             let edge = min(screen.height, max(0, fold.maxY.rounded(.up)))
             let under = CreaseStrip.Place(line: fold.midY, width: screen.width, sides: sides, pictureFoot: 0, trial: trial).keysTop
             let top = strip ? under : edge + LaptopKeyboard.top
             let start = strip ? under - CreaseStrip.toKeys / 2 : edge
-            keys = CGRect(x: screen.minX + sides, y: screen.minY + top, width: max(0, screen.width - 2 * sides), height: LaptopKeyboard.height)
+            let across = max(0, screen.width - 2 * sides)
+            keyHeight = LaptopKeyboard.keyHeight(width: across, room: screen.height - top - below)
+            keys = CGRect(x: screen.minX + sides, y: screen.minY + top, width: across, height: LaptopKeyboard.height(keys: keyHeight))
             let foot = keysOnly ? keys.maxY + Self.under : max(keys.maxY + Self.under, screen.maxY)
             ground = CGRect(x: screen.minX, y: screen.minY + start, width: screen.width, height: foot - screen.minY - start)
         }
