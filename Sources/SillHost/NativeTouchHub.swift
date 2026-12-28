@@ -86,6 +86,7 @@ final class NativeTouchHub: @unchecked Sendable {
             case .cancelled(let session): onCancelled?(session)
             }
         }
+        for l in state.takeLost() { LostInputs.count(l.why, from: l.session) }
         if state.down.isEmpty { timer?.cancel(); timer = nil } else if timer == nil {
             let t = DispatchSource.makeTimerSource(queue: queue)
             t.schedule(deadline: .now() + 0.1, repeating: 0.1, leeway: .milliseconds(20))

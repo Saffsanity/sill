@@ -31,6 +31,8 @@ host_files+=(AudioIdle)
 host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
 # What macOS's network filter says as devices can't connect (#704: Door) is FilterLog's, by FilterSigns.
 host_files+=(FilterLog FilterSigns)
+# Why a device's input goes nowhere (#730) is LostInput's, which NativeTouchPolicy names.
+host_files+=(LostInput)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp
