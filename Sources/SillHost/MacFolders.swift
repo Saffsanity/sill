@@ -1,4 +1,5 @@
 import Foundation
+import StreamProtocol
 
 /// Documents, Desktop and Downloads: the folders macOS asks the person about, once each, before Sill may open them with the
 /// Open key (kind 67; Noah, 2026-12-27: "Open with Documents Desktop and Downloads. Should do A.": keep the three, and give
