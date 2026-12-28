@@ -54,7 +54,7 @@ mutants = [
     ("a click judged for ever", p, "                click = nil\n                assumed = nil\n", "                assumed = nil\n"),
     ("a device that left is told a tap", p, "    mutating func left(_ device: Device) { if click?.device == device { click = nil } }", "    mutating func left(_ device: Device) {}"),
     ("another source keeps the last one's", p, "        self = Self()\n", "        click = nil\n"),
-    ("the log told again and again", p, "        missed = nil\n        if app", "        if app"),
+    ("the log told again and again", p, "        missed = nil\n        if look.focus", "        if look.focus"),
     # The hook.
     ("the hook on a real host", h, "guard synthetic else { return (nil,", "guard true else { return (nil,"),
 ]

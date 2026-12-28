@@ -184,7 +184,7 @@ extension StreamClient {
         noteAction()
     }
 
-    func acceptIncoming() { deviceFiles.acceptIncoming(); noteAction() }
+    func acceptIncoming() { fileInAccepted = fileIn?.serial; deviceFiles.acceptIncoming(); noteAction() }
     func declineIncoming() { deviceFiles.declineIncoming(); noteAction() }
     func cancelIncoming() { deviceFiles.cancelIncoming(); noteAction() }
 
@@ -209,7 +209,14 @@ extension StreamClient {
             if !DeviceFilesCopy.incomingEndShown(s) { fileIn = nil }
             endIncomingLater()
             if IncomingFiles.holdsMoves(was), !OutgoingFiles.holdsMoves(fileOut) { filesMovesResume() }
-            if newPhase, case .done = s.phase, Self.photosAutoSaveOn, !s.photos.isEmpty { saveToPhotos(removing: true) }
+            if newPhase, case .done = s.phase {
+                // Locked meanwhile, the device neither protects a file nor lets one be read: both wait until it can.
+                let unlocked = UIApplication.shared.isProtectedDataAvailable
+                if !unlocked { DeviceFiles.protectLater() }
+                if Self.photosAutoSaveOn, !s.photos.isEmpty {
+                    if unlocked { saveToPhotos(removing: true) } else { photosSaveOwed = true }
+                }
+            }
             #if DEBUG
             print("files: \(DeviceFilesCopy.incomingTitle(s, mac: "the Mac", device: Self.deviceWord))")
             #endif
@@ -218,6 +225,7 @@ extension StreamClient {
             lastFileProgressAt = ProcessInfo.processInfo.systemUptime
             if was?.written != s.written || newPhase { DeviceIdleTimer.shared.used() }
         }
+        carryFiles()
     }
 
     /// The end of a transfer from the Mac leaves the chip after its time; not under Preview or Open, which start it again as
@@ -225,14 +233,7 @@ extension StreamClient {
     private func endIncomingLater() {
         fileInExpiry?.cancel()
         fileInExpiry = nil
-        guard let s = fileIn, s.isOver else { return }
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.filesUp, self.fileIn?.serial == s.serial, self.fileIn?.isOver == true else { return }
-            self.fileIn = nil
-            self.photosResult = nil
-        }
-        fileInExpiry = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + DeviceFilesCopy.incomingResultLifetime, execute: work)
+        if let s = fileIn, s.isOver { holdFileInResult(s.serial) }
     }
 
     /// Which kept files are still in their folder, for the notice's buttons; published only when that changed.
@@ -342,6 +343,7 @@ extension StreamClient {
         guard let out = fileOut, out.serial == OutgoingFiles.localSerial, !out.isOver else { return }
         fileOut = nil
         endFilesBackgroundTaskIfIdle()
+        carryFiles()
     }
 
     /// A snapshot of the transfer (DeviceFiles, or `showFilesLocally`): the chip and the rows, what
@@ -361,13 +363,7 @@ extension StreamClient {
             if newPhase, UIDevice.current.userInterfaceIdiom == .phone {
                 UINotificationFeedbackGenerator().notificationOccurred(DeviceFilesCopy.warns(s) ? .warning : .success)
             }
-            let serial = s.serial
-            let work = DispatchWorkItem { [weak self] in
-                guard let self, self.fileOut?.serial == serial, self.fileOut?.isOver == true else { return }
-                self.fileOut = nil
-            }
-            fileOutExpiry = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + DeviceFilesCopy.resultLifetime, execute: work)
+            holdFileOutResult(s.serial)
             if OutgoingFiles.holdsMoves(was), !IncomingFiles.holdsMoves(fileIn) { filesMovesResume() }
             #if DEBUG
             print("files: \(DeviceFilesCopy.title(s, mac: "the Mac", device: Self.deviceWord))")
@@ -377,6 +373,7 @@ extension StreamClient {
             lastFileProgressAt = ProcessInfo.processInfo.systemUptime
             if was?.acked != s.acked || newPhase { DeviceIdleTimer.shared.used() }
         }
+        carryFiles()
     }
 
     private static func samePhase(_ a: OutgoingFiles.Phase?, _ b: OutgoingFiles.Phase) -> Bool {
@@ -389,12 +386,13 @@ extension StreamClient {
 
     /// While a transfer runs, Sill leaving the screen keeps it going for the time iOS gives a background
     /// task (about 30 s); when that ends, the transfer stops `background`, and the chip says so when Sill
-    /// comes back. With Picture in Picture showing, Sill runs and the transfer goes on. Either direction's.
+    /// comes back. With Picture in Picture showing, Sill runs and the transfer goes on. Either direction's. From iOS 26, with
+    /// Files on Their Way ticked, iOS carries it to its end instead (ContinuedTransfer).
     private func beginFilesBackgroundTask() {
-        guard filesBackgroundTask == .invalid else { return }
+        guard filesBackgroundTask == .invalid, !continuedFiles.carries else { return }
         filesBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Sill files") { [weak self] in
             guard let self else { return }
-            self.deviceFiles.stop(.background, tellPeer: true)
+            if LiveActivities.stopsAtLimit(carried: self.continuedFiles.carries) { self.deviceFiles.stop(.background, tellPeer: true) }
             self.endFilesBackgroundTask()
         }
     }
