@@ -757,9 +757,9 @@ struct StreamScreen: View {
             }
             #endif
             .modifier(FullScreenSystem(hidden: hidden))
-            // Laptop Keyboard is the keyboard of the laptop pose: nothing brings iOS's over it by itself. Not as Full Screen
+            // Laptop Keyboard is the keyboard of the laptop pose, and of an iPad upright (LaptopScreen): nothing brings iOS's over it by itself. Not as Full Screen
             // has it, so that Full Screen's end, which puts a keyboard back, knows it already.
-            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && posed.info(in: geo.size).horizontalBand != nil,
+            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) != nil,
                                           controlsHidden: hidden, controller: TouchPadDebug.shows(client.touchPadShown)))
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
@@ -2104,7 +2104,8 @@ struct StreamScreen: View {
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
                       room: room, preview: preview, side: side, discTop: discTop)
         case .innerPortrait:
-            portrait(duo, metrics: .regular, hidden: hidden, room: room, preview: preview)
+            portrait(duo, metrics: .regular, hidden: hidden, room: room, preview: preview,
+                     laptopPlace: hidden ? nil : LaptopScreen.place(size, fold: posture.info(in: size)))
         case .outerPortrait:
             portrait(duo, metrics: DuoLayout.phoneArrangement ? .phone : .compact, largerKeyboard: largerKeyboard,
                      hidden: hidden, room: room, preview: preview, cover: cover)
@@ -2691,7 +2692,7 @@ struct StreamScreen: View {
     /// `largerKeyboard`: Larger Picture's keyboard on a phone (see `body`), nil otherwise. `hidden`, `room`,
     /// `preview`: full screen's, as `landscape`'s.
     private func portrait(_ duo: DuoLayout, metrics: PortraitMetrics, largerKeyboard: CGFloat? = nil, hidden: Bool = false,
-                          room: CGRect = .zero, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil) -> some View {
+                          room: CGRect = .zero, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil, laptopPlace: CGRect? = nil) -> some View {
         PortraitStreamScreen(client: client, metrics: metrics, drawerOpen: $drawerOpen,
                              drawerSearchPending: $drawerSearchPending,
                              keyboardShown: $keyboardShown,
@@ -2706,7 +2707,7 @@ struct StreamScreen: View {
                              largerKeyboard: largerKeyboard,
                              cover: cover?.0, coverScreen: cover?.1 ?? 0,
                              zoom: zoom,
-                             hidden: hidden, room: room, aaInBar: aaInBar, preview: preview, tour: tour != nil,
+                             hidden: hidden, room: room, aaInBar: aaInBar, preview: preview, tour: tour != nil, laptopPlace: laptopPlace,
                              chromeTransition: chromeTransition,
                              showChrome: { showChrome(by: "an assistive technology") },
                              openSettingsAt: { openSettings(at: $0) })

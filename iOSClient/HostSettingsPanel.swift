@@ -1275,7 +1275,8 @@ struct HostSettingsPanel: View {
         h.unlock = client.session?.macID != nil && client.settings.host?.sessionPaired == true
         h.fullScreen = fullScreen != nil
         h.appIcon = AppIconPicker.offered
-        h.duo = duoEnvironment.hinge != .unknown
+        h.duo = folds
+        h.laptopKeyboard = offersLaptopKeyboard
         return h
     }
 
@@ -2098,13 +2099,17 @@ struct HostSettingsPanel: View {
             .onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }
         }
         if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
-        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields), top: offered ? 6 : 0)
+        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields : LaptopKeyboard.Copy.textFieldsIPad), top: offered ? 6 : 0)
     }
 
-    /// What a switch that brings iOS's keyboard up says more on an iPhone Duo while Laptop Keyboard is on, which is the
-    /// keyboard of the laptop pose (LaptopKeyboard.Situation.takesPlace). The switch itself stays as it is set.
+    /// This device folds (an iPhone Duo); and whether it has Laptop Keyboard, which every iPad has too (LaptopScreen).
+    private var folds: Bool { duoEnvironment.hinge != .unknown }
+    private var offersLaptopKeyboard: Bool { LaptopScreen.offered(foldable: folds, iPad: !DuoLayout.phoneArrangement, onAMac: Self.onAMac) }
+
+    /// What a switch that brings iOS's keyboard up says more on an iPhone Duo and an iPad while Laptop Keyboard is on, which is
+    /// the keyboard of the laptop layout (LaptopKeyboard.Situation.takesPlace). The switch itself stays as it is set.
     private func laptopKeyboardLine(_ line: String) -> String {
-        laptopKeyboard && duoEnvironment.hinge != .unknown ? " " + line : ""
+        laptopKeyboard && offersLaptopKeyboard ? " " + line : ""
     }
 
     /// Hide Thumbnails While Typing (PhoneKeyboardLift): the thumbnails' row of an iPhone held upright while the keyboard
@@ -2351,10 +2356,10 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Use When Open Flat (LaptopFlat), right under Laptop Keyboard and there only while that is on. Its own getter, small, for
+    /// Use When Open Flat (LaptopFlat), right under Laptop Keyboard and there only while that is on, on the Duo alone. Its own getter, small, for
     /// the panel's type depth (`cameraCorner`).
     @ViewBuilder private var laptopFlatRow: some View {
-        if laptopKeyboard {
+        if laptopKeyboard, folds {
             RowDivider()
             Toggle(isOn: $laptopFlat) {
                 Text(LaptopFlat.Copy.title).foregroundStyle(Palette.text)
@@ -2363,7 +2368,7 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// Keys, this device's key row: on an iPhone Duo, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
+    /// Keys, this device's key row: on an iPhone Duo and an iPad, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
     /// on, with what it does under it; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
@@ -2381,8 +2386,8 @@ struct HostSettingsPanel: View {
             .padding(.top, 6)
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
-        // Laptop Keyboard (issue #403, LaptopKeyboard): an iPhone Duo's alone, the only one that folds.
-        if duoEnvironment.hinge != .unknown {
+        // Laptop Keyboard (issue #403, LaptopKeyboard): an iPhone Duo's, folded or flat, and an iPad's, held upright (LaptopScreen).
+        if offersLaptopKeyboard {
             Rows {
                 Toggle(isOn: $laptopKeyboard) {
                     Text(LaptopKeyboard.Copy.title).foregroundStyle(Palette.text)
@@ -2390,8 +2395,8 @@ struct HostSettingsPanel: View {
                 .rowFrame()
                 laptopFlatRow
             }
-            Footnote(text: LaptopKeyboard.Copy.footnote)
-            if laptopKeyboard { Footnote(text: LaptopFlat.Copy.footnote) }
+            Footnote(text: folds ? LaptopKeyboard.Copy.footnote : LaptopKeyboard.Copy.footnoteIPad)
+            if laptopKeyboard, folds { Footnote(text: LaptopFlat.Copy.footnote) }
         }
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
@@ -2411,7 +2416,7 @@ struct HostSettingsPanel: View {
             .padding(.vertical, 6)          // two lines on the Duo's cover and at larger text
             .rowFrame()
         }
-        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps))
+        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps : LaptopKeyboard.Copy.appsIPad))
         Rows {
             Toggle(isOn: $holdToLock) {
                 Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)

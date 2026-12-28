@@ -2,7 +2,7 @@ import StreamProtocol
 import SwiftUI
 import UIKit
 
-// Sill's own keyboard in the iPhone Duo's laptop pose (issue #403): its caps, drawn as the key row's are, and the one surface
+// Sill's own keyboard in the iPhone Duo's laptop pose and on an iPad held upright (issue #403, LaptopScreen): its caps, drawn as the key row's are, and the one surface
 // over them that hears the fingers. The rules are LaptopKeyboard.swift's (what stands where), LaptopKeys.swift's (what a finger
 // does) and TypingPalms.swift's (the hands on the trackpad under it); PortraitStreamScreen says when it shows.
 
@@ -121,6 +121,8 @@ final class LaptopTyping: ObservableObject {
 struct LaptopKeyboardView: View {
     @ObservedObject var typing: LaptopTyping
     let width: CGFloat
+    /// A key's height (LaptopKeyboard.keyHeight(width:room:)): the Duo's, or a larger screen's.
+    var keyHeight = LaptopKeyboard.keyHeight
     let latched: KeyModifiers
     let locked: KeyModifiers
     let legends: LaptopKeyboard.Legends
@@ -130,13 +132,14 @@ struct LaptopKeyboardView: View {
     var live = true
 
     var body: some View {
-        let board = LaptopKeyboard.Board(width: width), keys = typing.keys
+        let board = LaptopKeyboard.Board(width: width, keyHeight: keyHeight), keys = typing.keys
         let active = latched.union(keys.held), pressed = keys.pressed
         let look = LaptopKeyboard.Look(shift: active.contains(.shift), capitals: keys.capitals, fn: keys.functionShown, legends: legends)
         ZStack(alignment: .topLeading) {
             ForEach(LaptopKeyboard.keys) { key in
                 let frame = board.frames[key.id]
                 LaptopCap(key: key, face: LaptopKeyboard.face(key, look), lit: lit(key, active: active, keys: keys),
+                          scale: keyHeight / LaptopKeyboard.keyHeight,
                           locked: isLocked(key, keys: keys), pressed: pressed.contains(key.id),
                           dimmed: look.fn && !LaptopKeyboard.fnChanges(key), functionTap: functionTap)
                     .equatable()
@@ -146,7 +149,7 @@ struct LaptopKeyboardView: View {
                     .accessibilityAddTraits(.isKeyboardKey)
                     .accessibilityAction { typing.press(key) }
                     .accessibilityActions {
-                        if key.code == .keyboard { Button(LaptopKeyboard.Copy.systemKeyboard) { link.step(.systemKeyboard) } }
+                        if key.code == .keyboard { Button(DuoLayout.phoneArrangement ? LaptopKeyboard.Copy.systemKeyboard : LaptopKeyboard.Copy.systemKeyboardIPad) { link.step(.systemKeyboard) } }
                     }
                     .offset(x: frame.minX, y: frame.minY)
             }
@@ -154,12 +157,12 @@ struct LaptopKeyboardView: View {
                 // Past the board's edges to the fold, the screen's sides and half way to the trackpad: a finger there is for the
                 // nearest key (LaptopKeyboard.Board.key).
                 LaptopKeySurface(typing: typing, board: board, inset: Self.reach)
-                    .frame(width: width + Self.reach.leading + Self.reach.trailing, height: LaptopKeyboard.height + Self.reach.top + Self.reach.bottom)
+                    .frame(width: width + Self.reach.leading + Self.reach.trailing, height: board.height + Self.reach.top + Self.reach.bottom)
                     .offset(x: -Self.reach.leading, y: -Self.reach.top)
                     .accessibilityHidden(true)
             }
         }
-        .frame(width: width, height: LaptopKeyboard.height, alignment: .topLeading)
+        .frame(width: width, height: board.height, alignment: .topLeading)
         .onAppear {
             guard live else { return }
             typing.link = link
@@ -210,13 +213,15 @@ private struct LaptopCap: View, Equatable {
     let key: LaptopKeyboard.Key
     let face: LaptopKeyboard.Face
     let lit: Bool
+    /// How much larger than the Duo's the keys are, and what stands on them with them.
+    let scale: CGFloat
     let locked: Bool
     let pressed: Bool
     let dimmed: Bool
     let functionTap: FunctionKey.Press
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: LaptopKeyboard.radius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: LaptopKeyboard.radius * scale, style: .continuous)
         ZStack {
             shape.fill(lit ? Palette.controlOpen : Palette.control)
             if pressed { shape.fill(Color.white.opacity(0.16)) }
@@ -229,14 +234,14 @@ private struct LaptopCap: View, Equatable {
     @ViewBuilder private var legend: some View {
         switch face {
         case .letter(let s):
-            Text(s).font(.system(size: s.first?.isLetter == true ? 19 : 17)).lineLimit(1).minimumScaleFactor(0.6)
+            Text(s).font(.system(size: (s.first?.isLetter == true ? 19 : 17) * scale)).lineLimit(1).minimumScaleFactor(0.6)
         case .two(let upper, let lower, let shifted):
             ZStack {
-                Text(upper).font(.system(size: 11)).foregroundStyle(shifted ? Palette.text : Palette.muted).offset(y: -8)
-                Text(lower).font(.system(size: 15)).foregroundStyle(shifted ? Palette.muted : Palette.text).offset(y: 7)
+                Text(upper).font(.system(size: 11 * scale)).foregroundStyle(shifted ? Palette.text : Palette.muted).offset(y: -8 * scale)
+                Text(lower).font(.system(size: 15 * scale)).foregroundStyle(shifted ? Palette.muted : Palette.text).offset(y: 7 * scale)
             }
         case .name(let s):
-            Text(s).font(.system(size: s.count > 4 && key.units <= 1 ? 11 : 13, weight: .medium)).lineLimit(1)
+            Text(s).font(.system(size: (s.count > 4 && key.units <= 1 ? 11 : 13) * scale, weight: .medium)).lineLimit(1)
                 .overlay(alignment: .topTrailing) {
                     if locked {
                         Image(systemName: "lock.fill").font(.system(size: 8, weight: .bold)).offset(x: 9, y: -6)
@@ -244,7 +249,7 @@ private struct LaptopCap: View, Equatable {
                 }
         case .symbol(let s):
             Image(systemName: s)
-                .font(.system(size: s.hasPrefix("chevron") ? 15 : s == "keyboard" ? 20 : 18, weight: s.hasPrefix("chevron") ? .semibold : .regular))
+                .font(.system(size: (s.hasPrefix("chevron") ? 15 : s == "keyboard" ? 20 : 18) * scale, weight: s.hasPrefix("chevron") ? .semibold : .regular))
         case .function(let function):
             FunctionCapFace(key: function, tap: functionTap, lit: lit)
         case .blank:
