@@ -167,6 +167,9 @@ import UIKit.UIGestureRecognizerSubclass
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             touches.forEach { landed($0.view) }
+            #if DEBUG
+            touches.forEach { InputOverlayView.landed($0) }
+            #endif
             hold(held.union(touches.map(ObjectIdentifier.init)))
         }
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { Moves.touched(by: 0) }

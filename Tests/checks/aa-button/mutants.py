@@ -6,7 +6,7 @@ import module
 
 A = "iOSClient/AaButton.swift"
 M = [
-    ("on by default", A, "static let defaultOn = false", "static let defaultOn = true"),
+    ("off by default", A, "static let defaultOn = true", "static let defaultOn = false"),
     ("another key", A, 'static let key = "Sill.hideAaUnusable"', 'static let key = "Sill.hideAa"'),
     ("no wait", A, "static let hold: TimeInterval = 1", "static let hold: TimeInterval = 0"),
     ("the switch off hides it", A, "guard hides, !rulerOpen else { return true }", "guard !rulerOpen else { return true }"),
@@ -21,7 +21,8 @@ M = [
     ("never held", A, "        case .usable: return true\n        case .nothing: return was", "        case .usable: return was\n        case .nothing: return was"),
     ("the Desktop as nothing", A, "streaming == .none ? .nothing : .unusable", "streaming == .none ? .unusable : .nothing"),
     ("selectable ignored", A, "self = selectable ? .usable : streaming", "self = streaming != .none ? .usable : streaming"),
-    ("a straight apostrophe", A, 'title = "Hide Aa When It Can’t Be Used"', 'title = "Hide Aa When It Can\'t Be Used"'),
-    ("the line loses its way back", A, ", and comes back with the next window.", "."),
+    ("a straight apostrophe", A, 'title = String(localized: "Hide Aa When It Can’t Be Used")', 'title = "Hide Aa When It Can\'t Be Used"'),
+    ("the line loses its way back", A, " and comes back with your next window.", "."),
+    ("the line without what off does", A, " With it off, it just dims.", ""),
 ]
 sys.exit(0 if module.mutate("aa-button", M, sys.argv[1]) else 1)

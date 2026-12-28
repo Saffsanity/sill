@@ -34,10 +34,10 @@ M = [
     ("two places said as one", S, "(folders.count == 1 ?", "(folders.count >= 1 ?"),
     ("moved to the top, from where unsaid", S, "SyncPaths.parent(one.path).map { \" from \" + quoted($0) } ?? \"\" : \"\"", "\"\" : \"\""),
     ("a new name in a move unsaid", S, "== SyncNames.key(SyncPaths.last(one.path)) ? \"\" :", "== SyncNames.key(SyncPaths.last(one.path)) || true ? \"\" :"),
-    ("each side's faults in one", S, "let where_ = byMac ? mac : \"this \\(device)\"", "let where_ = mac"),
+    ("each side's faults in one", S, "let where_ = byMac ? mac : String(localized: \"this \\(device)\")", "let where_ = mac"),
     ("a percentage past what is written", S, "min(100, Int(Double(written) * 100 / Double(total)))", "min(100, Int((Double(written) * 100 / Double(total)).rounded(.up)))"),
-    ("a newer version on its way said as new", S, "m.updates == 0 ? \"Adding", "m.updates >= 0 ? \"Adding"),
-    ("the footnote never says its own changes", S, "return own ? \"Says over the picture what", "return own && !on ? \"Says over the picture what"),
+    ("a newer version on its way said as new", S, 'm.updates == 0 ? String(localized: "Adding', 'm.updates >= 0 ? String(localized: "Adding'),
+    ("the footnote never says its own changes", S, 'return own ? String(localized: "Says over the picture what', 'return own && !on ? String(localized: "Says over the picture what'),
     # The board.
     ("nothing gathered", S, "return hurry || now - last.at >= SyncNotices.quiet - 0.001 || now - first.at >= SyncNotices.gathers", "return true"),
     ("a burst that never pauses never said", S, " || now - first.at >= SyncNotices.gathers", " || (now - first.at < 0)"),
