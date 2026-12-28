@@ -22,6 +22,8 @@ final class TextFocusReader: @unchecked Sendable {
         var app: pid_t
         /// Whatever has the keyboard is meant, a panel over the app in front too (Spotlight's); else the app's own alone.
         var anyApp: Bool
+        /// A window of Sill's own has the keyboard: nobody is asked (OwnApp.asksFocus).
+        var ownKey: Bool
         var terminal: Bool
         var secureInput: Bool
         /// The click to judge, in global points.
@@ -47,8 +49,10 @@ final class TextFocusReader: @unchecked Sendable {
         // click's looks would hold the devices' input (CursorShapeWatcher).
         var look = TextFocusLook(terminal: ask.terminal, secureInput: ask.secureInput,
                                  textCursor: ask.click != nil && CursorShapeWatcher.showsTextCursor())
-        let app = AXUIElementCreateApplication(ask.app)
-        AXUIElementSetMessagingTimeout(app, Self.timeout)
+        guard OwnApp.asksFocus(front: ask.app, ownKey: ask.ownKey), let app = AppElement.of(ask.app, timeout: Self.timeout) else {
+            look.notAsked = .sillItself
+            return look
+        }
         var focused: AXUIElement?
         switch element(app, kAXFocusedUIElementAttribute) {
         case .noAnswer:
@@ -63,7 +67,7 @@ final class TextFocusReader: @unchecked Sendable {
             switch element(system, kAXFocusedUIElementAttribute) {
             case .noAnswer: break
             case .none(let answer): (look.answer, look.appNamedOne, focused) = (answer, focused != nil, nil)
-            case .some(let e): focused = e
+            case .some(let e): focused = AppElement.isOwn(e) ? nil : e       // Sill took the keyboard as it was asked
             }
         }
         // Asked at every look for a click, whatever has the keyboard: these questions wake a page's accessibility.
@@ -90,18 +94,26 @@ final class TextFocusReader: @unchecked Sendable {
         return look
     }
 
-    /// What lies at `point`: the topmost app's element, or the app in front's where that is Sill's own (the black it lays
-    /// over a darkened screen).
+    /// What lies at `point`: the topmost app's element, or the app in front's where a window of Sill's own is (the black it
+    /// lays over a darkened screen): there macOS is not asked, for the question would come to Sill (OwnApp).
     private func under(_ point: CGPoint, app: AXUIElement) -> AXUIElement? {
-        for asked in [system, app] {
+        for asked in OwnApp.asksWhatLies(at: point, windows: Self.onScreen()) ? [system, app] : [app] {
             var e: AXUIElement?
             guard AXUIElementCopyElementAtPosition(asked, Float(point.x), Float(point.y), &e) == .success, let e else { continue }
-            var pid: pid_t = 0
-            if asked === system, AXUIElementGetPid(e, &pid) == .success, pid == getpid() { continue }
+            if AppElement.isOwn(e) { continue }
             AXUIElementSetMessagingTimeout(e, Self.timeout)
             return e
         }
         return nil
+    }
+
+    /// The windows on screen and whose they are: a click's look alone reads them.
+    private static func onScreen() -> [(pid: pid_t, frame: CGRect)] {
+        (CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []).compactMap { info in
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t, let b = info[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: b as CFDictionary) else { return nil }
+            return (pid, frame)
+        }
     }
 
     /// Whether `e` is `field` or inside it: a page's element names the field it is part of; elsewhere up its parents, a
@@ -126,15 +138,13 @@ final class TextFocusReader: @unchecked Sendable {
         guard pid != observed else { return }
         drop()
         observed = pid
-        guard let pid else { return }
+        guard let pid, let app = AppElement.of(pid, timeout: Self.timeout) else { return }      // Sill hears of no focus of its own
         var made: AXObserver?
         let result = AXObserverCreate(pid, { _, _, _, context in
             guard let context else { return }
             Unmanaged<TextFocusReader>.fromOpaque(context).takeUnretainedValue().onMoved?()
         }, &made)
         guard result == .success, let made else { return }       // the look every half second goes on
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, Self.timeout)
         let context = Unmanaged.passUnretained(self).toOpaque()
         AXObserverAddNotification(made, app, kAXFocusedUIElementChangedNotification as CFString, context)
         AXObserverAddNotification(made, app, kAXFocusedWindowChangedNotification as CFString, context)

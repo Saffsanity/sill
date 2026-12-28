@@ -20,6 +20,8 @@ deliver(pen: pen, in: .null, from: device) | return  ## delivered: what lets the
 keyframeRequestDrops.count("keyframes") | return  ## not input; a line a minute
 print("Test keyframes: ignored a keyframe request from \(deviceName(connection)) (\(keyframeRequestsToIgnore) more to ignore).") | return  ## TEST ONLY, not input
 guard active != .none, let encoder else { return }  ## not input: a keyframe asked with nothing streaming
+if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }  ## Sill itself asked for: refused in its own line
+if let app = req.app, await refusesItself(app, brings: true, asker: ObjectIdentifier(connection)) { return }  ## the same
 refuseViewport("it does not decode as a viewport", from: connection) | return  ## not input; its own line
 refuseViewport(why, from: connection) | return  ## not input; its own line
 viewportSizeChangedWhileSwitching = viewportSizeChangedWhileSwitching || panelChanged | return  ## not input: taken when the switch is over

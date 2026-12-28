@@ -2967,6 +2967,7 @@ package final class StreamCoordinator {
             await catalog.refreshWindows()      // show the result now, not at the next poll
         case .launchApp:
             guard let req = Wire.decode(LaunchApp.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
+            if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }
             // Open Apps on the Virtual Desktop: there, and nothing picked (VirtualDesktopApps.route), for a device without
             // Bring Windows to the Desktop alone (DesktopBring.launchRoute); else as before.
             if await launchOnVirtualDesktop(req.bundleID, asker: ObjectIdentifier(connection)) { return }
@@ -2974,6 +2975,7 @@ package final class StreamCoordinator {
         case .bringToDesktop:
             // Bring Windows to the Desktop (DesktopBring): a thumbnail's window or an app's, to the Desktop this device shows.
             guard let req = Wire.decode(BringToDesktop.self, from: message.payload)?.checked() else { LostInputs.count(.undecodable, from: sender); return }
+            if let app = req.app, await refusesItself(app, brings: true, asker: ObjectIdentifier(connection)) { return }
             await bringToDesktop(req, asker: ObjectIdentifier(connection))
         case .input:
             // It does not decode, or a release held back.
@@ -5502,8 +5504,7 @@ package final class StreamCoordinator {
     /// a quick refusal from a live app, whose window may still take a raise.
     private func activate(pid: pid_t) -> Bool {
         let timeout: Float = 1.0
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, timeout)
+        guard let app = AppElement.of(pid, timeout: timeout) else { return false }
         let started = CFAbsoluteTimeGetCurrent()
         let err = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         if err == .success {
@@ -8736,6 +8737,18 @@ package final class StreamCoordinator {
     // to the Desktop it shows, in front and key, filling the display's usable area with Fill the Desktop; on the Virtual
     // Desktop as #452 did for the Apps list. The rules are DesktopBring's; here, what the Mac (or a test host) says of the
     // windows, the moves through WindowSizer.DesktopWindows, and the waits shared with Open Apps on the Virtual Desktop.
+
+    /// Whether a device asked for Sill for Mac itself (OwnApp), which is refused before anything is opened, moved or waited for:
+    /// one line, and the Desktop where the ask would have shown it or the device has no picture.
+    private func refusesItself(_ bundleID: String, brings: Bool, asker: ObjectIdentifier) async -> Bool {
+        guard OwnApp.refuses(bundleID, own: Bundle.main.bundleIdentifier) else { return false }
+        let device = deviceName(id: asker)
+        print(OwnApp.refusedLine(device: device))
+        guard active != .desktop, OwnApp.showsDesktop(brings: brings, streaming: active != .none) else { return true }
+        desktopAsker = asker
+        await handlePick(.desktop, why: .picked(device: device, fromNothing: active == .none))
+        return true
+    }
 
     /// A launch as it always was (kind 7): Launch Services' copy of the app, else the one the Apps list found, such as an app
     /// on another disk Launch Services never registered (#370); its first window then picked for the device.

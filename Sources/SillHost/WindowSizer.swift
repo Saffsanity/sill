@@ -47,8 +47,7 @@ final class WindowSizer {
             return nil
         }
         guard let pid = window.owningApplication?.processID else { return nil }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return nil }
         guard let ax = Self.axWindow(matching: window, in: app) else {
             print("Window sizing: no Accessibility window matches \"\(window.title ?? "")\"; not resizing.")
             return nil
@@ -185,8 +184,7 @@ final class WindowSizer {
     /// The Accessibility window of `pid` whose frame is `rect` (a stranger found on the virtual
     /// display through the window list), or nil.
     static func axWindow(pid: pid_t, frame rect: CGRect) -> AXUIElement? {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.5)
+        guard let app = AppElement.of(pid, timeout: 0.5) else { return nil }
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
               let candidates = value as? [AXUIElement] else { return nil }
@@ -259,8 +257,7 @@ final class WindowSizer {
     /// `perform` for a window known only by its ScreenCaptureKit description.
     func perform(_ action: WindowCommand.Action, on window: SCWindow) -> CommandOutcome {
         guard AXIsProcessTrusted(), let pid = window.owningApplication?.processID else { return .refused }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return .refused }
         guard let ax = Self.axWindow(matching: window, in: app) else { return .refused }
         return Self.perform(action, element: ax)
     }
@@ -292,8 +289,7 @@ final class WindowSizer {
     /// app, a second when it hangs. Nil if Accessibility is off or no window matches.
     func element(for window: SCWindow) -> AXUIElement? {
         guard AXIsProcessTrusted(), let pid = window.owningApplication?.processID else { return nil }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return nil }
         return Self.axWindow(matching: window, in: app)
     }
 
@@ -301,8 +297,7 @@ final class WindowSizer {
     /// them, whichever desktop shows) by title, else frame, else the only one there is.
     func minimizedElement(for window: SCWindow) -> AXUIElement? {
         guard AXIsProcessTrusted(), let pid = window.owningApplication?.processID else { return nil }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return nil }
         let its = Self.minimizedWindows(of: app)
         return Self.axWindow(matching: window, among: its) ?? (its.count == 1 ? its[0] : nil)
     }
@@ -323,8 +318,7 @@ final class WindowSizer {
             return nil
         }
         guard let pid = window.owningApplication?.processID else { return nil }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return nil }
         guard let ax = Self.axWindow(matching: window, in: app) else {
             print("Window placement: no Accessibility window matches \"\(window.title ?? "")\"; not moving it.")
             return nil

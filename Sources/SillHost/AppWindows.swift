@@ -31,8 +31,7 @@ extension WindowSizer {
             return []
         }
         guard DesktopBring.onScreen(pid, in: list) else { return [] }
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, Float(DesktopBring.lookTimeout))
+        guard let app = AppElement.of(pid, timeout: Float(DesktopBring.lookTimeout)) else { return [] }
         var value: CFTypeRef?
         let candidates = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success
             ? (value as? [AXUIElement] ?? []) : []
@@ -65,8 +64,7 @@ extension WindowSizer {
     /// main one if minimized, else the first Accessibility lists. True when one was asked to come back; it then appears on
     /// screen as macOS restores it, and is brought to the Desktop when it does.
     nonisolated static func unminimize(pid: pid_t) -> Bool {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return false }
         let minimized = minimizedWindows(of: app).filter { text($0, kAXSubroleAttribute) == kAXStandardWindowSubrole }
         guard let w = minimized.first(where: { flag($0, kAXMainAttribute) }) ?? minimized.first else { return false }
         return AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success
@@ -201,10 +199,9 @@ enum AppReach {
     }
 
     /// The app made active, its window raised and made key: whether it refused, whether for want of an answer, and whether
-    /// the window was raised.
+    /// the window was raised. Never Sill itself (AppElement).
     private static func forward(pid: pid_t, _ element: AXUIElement) -> (refused: Bool, timedOut: Bool, raised: Bool) {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1.0)
+        guard let app = AppElement.of(pid, timeout: 1.0) else { return (false, false, false) }
         let front = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
         guard front != .cannotComplete else { return (true, true, false) }
         let raised = WindowSizer.raise(element)

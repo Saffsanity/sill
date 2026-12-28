@@ -8,6 +8,8 @@ struct TextFocusWhy: Equatable, Sendable {
     /// Why no app was asked.
     enum NotAsked: Equatable, Sendable {
         case locked, noPermission, noAppInFront, anotherInFront, unknownApp, nothingStreams
+        /// Sill is in front, or a window of its own has the keyboard (OwnApp.asksFocus).
+        case sillItself
     }
 
     /// Why Sill stopped looking.
@@ -97,6 +99,7 @@ struct TextFocusWhy: Equatable, Sendable {
         case .notAsked(.noAppInFront): out = "no app is in front"
         case .notAsked(.anotherInFront): out = "the app that streams is not in front"
         case .notAsked(.unknownApp): out = "Sill does not know whose window streams"
+        case .notAsked(.sillItself): out = "Sill itself has the keyboard"
         case .notAsked(.nothingStreams), .stopped(.nothingStreams): out = "nothing streams"
         case .stopped(.lockedPicture): out = "a locked Mac's still streams"
         case .stopped(.locked): out = "this Mac is locked"

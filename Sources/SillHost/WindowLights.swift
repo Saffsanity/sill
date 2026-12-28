@@ -17,8 +17,7 @@ enum WindowLights {
     /// comes down is a window of its own, which Accessibility does not list: its app's window in full screen there has them.
     static func read(_ window: NativeTouchTitleBar.Window, at place: CGPoint) -> [NativeTouchTitleBar.Light: CGRect]? {
         let end = CFAbsoluteTimeGetCurrent() + patience
-        let app = AXUIElementCreateApplication(window.pid)
-        AXUIElementSetMessagingTimeout(app, timeout)
+        guard let app = AppElement.of(window.pid, timeout: timeout) else { return nil }     // never a window of Sill's own
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success, let all = value as? [AXUIElement] else { return nil }
         var its: AXUIElement?, full: AXUIElement?

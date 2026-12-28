@@ -1109,7 +1109,8 @@ final class WindowCatalog {
         return rendered
     }
 
-    private func installedAppsFound(_ found: [InstalledApps.App], icons rendered: [(bundleID: String, png: Data)], look: Int) {
+    private func installedAppsFound(_ all: [InstalledApps.App], icons rendered: [(bundleID: String, png: Data)], look: Int) {
+        let found = all.filter { !SillItself.isIt($0.bundleID) }     // Sill never opens itself for a device (OwnApp)
         // A running app's icon, announced by a window refresh meanwhile, wins over the file icon. A look's
         // icons count even when a newer look landed first: that one renders none of them again.
         for (id, png) in rendered where !announcedIcons.contains(id) { announce(bundleID: id, png: png) }
