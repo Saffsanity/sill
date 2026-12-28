@@ -1,10 +1,11 @@
-"""Mutants of PenTablet.swift (Sources/SillHost) and PenStrokes.swift (iOSClient): each changes one
+"""Mutants of PenTablet.swift and PenEvents.swift (Sources/SillHost) and PenStrokes.swift (iOSClient): each changes one
 file in one place, is compiled with the check by build.sh and must make the check fail.
 usage: mutants.py WORKTREE"""
 import os, subprocess, sys, tempfile
 WT = sys.argv[1]; HERE = os.path.dirname(os.path.abspath(__file__))
 TABLET = "Sources/SillHost/PenTablet.swift"
 STROKES = "iOSClient/PenStrokes.swift"
+EVENTS = "Sources/SillHost/PenEvents.swift"
 MODE = "guard switchOn, connected, let takes = hostPencil else { return false }"
 FORCE = "guard maximum > 0, force.isFinite, maximum.isFinite else { return 0 }"
 LEAVE = "guard stroke == nil, !hovering, canHover, told else { return false }"
@@ -12,6 +13,17 @@ UP = "            guard tipDown else { return [] }\n            tipDown = false\
 MOVES = "        return !(checked.samples ?? []).isEmpty"
 CURSOR = "Sources/SillHost/CursorClass.swift"
 MUTANTS = [
+    # What the pen is, and the point's fields (PenEvents)
+    ("no tool code", EVENTS, "        event.setIntegerValueField(.tabletProximityEventVendorPointerType, value: toolCode)\n", ""),
+    ("an airbrush's tool code", EVENTS, "toolCode: Int64 = 0x0802", "toolCode: Int64 = 0x0902"),
+    ("the unique ID the device's number alone", EVENTS, "VendorUniqueID, value: uniqueID)", "VendorUniqueID, value: deviceID)"),
+    ("no serial number", EVENTS, "        event.setIntegerValueField(.tabletProximityEventVendorPointerSerialNumber, value: serialNumber)\n", ""),
+    ("the buttons not among what the pen reports", EVENTS, "0x0001 | 0x0040 |", "0x0001 |"),
+    ("an absolute position claimed and never filled", EVENTS, "0x0001 | 0x0040 |", "0x0001 | 0x0002 | 0x0004 | 0x0040 |"),
+    ("a leave that says enter", EVENTS, "value: entering ? 1 : 0)", "value: 1)"),
+    ("the points another device's", EVENTS, "        event.setIntegerValueField(.tabletEventDeviceID, value: deviceID)\n", ""),
+    ("the pressure in the mouse event too, always", EVENTS, "value: mousePressureToo ? point.pressure : 0)", "value: point.pressure)"),
+    ("the tip never a button", EVENTS, "value: point.tipDown ? 1 : 0)", "value: 0)"),
     # The Mac's cursor
     ("the cursor read twenty times a second all day", CURSOR, "now - usedAt < Self.lingers || now - readAt >= Self.still", "true"),
     ("the cursor never read while nothing is touched", CURSOR, "now - usedAt < Self.lingers || now - readAt >= Self.still", "now - usedAt < Self.lingers"),

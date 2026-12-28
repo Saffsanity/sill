@@ -17,7 +17,7 @@
 # Pencil switches (PencilSettings). Then a Pencil's session through both: what the device sends, as
 # the Mac posts it. Compiled with StreamProtocol's sources as one module (build.sh).
 #   Tests/checks/pen/run.sh             compile and run the check
-#   Tests/checks/pen/run.sh --mutants   one-line mutants of PenTablet.swift, CursorClass.swift and PenStrokes.swift; each must fail it
+#   Tests/checks/pen/run.sh --mutants   one-line mutants of PenTablet.swift, PenEvents.swift, CursorClass.swift and PenStrokes.swift; each must fail it
 here="$(cd "$(dirname "$0")" && pwd)"
 source "$here/../common.sh"
 if [ "${1:-}" = "--mutants" ]; then run_mutants python3 "$here/mutants.py" "$root"; exit; fi

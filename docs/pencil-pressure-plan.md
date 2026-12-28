@@ -941,3 +941,35 @@ and without `SILL_TEST_PEN_CLOCK=arrival` (does a velocity-sensitive brush draw 
 and does the window server keep a time set at the HID tap), then P1 to P10 with the switches on, Smooth
 Pencil Lines' feel, and the brush outline's switch.
 
+## 15. An app that takes no pressure (issue #766, 2026-12-28, branch `painter-pressure`)
+
+Reported: pressure works in Photoshop and CLIP STUDIO PAINT and does nothing in Corel Painter 2023, not even in its Brush
+Tracking window (macOS 26.7.5, Sill for Mac 0.7.1). Nobody here has Painter, so **the cause is not known**. What is known:
+
+| Field | Sill, as reported | Sidecar (recorded, §13) | What other open-source Mac tablet drivers post (read in their code) |
+|---|---|---|---|
+| Enter and leave, `tabletProximity` | Yes | Yes | Yes |
+| The same as a mouse move of subtype 2 | No | Yes, with the enter | Two of three |
+| Kind of pen (`VendorPointerType`) | **0** | Not recorded | 0x0802, a general stylus, in all |
+| Unique ID | The device ID, no kind in it | Not recorded | The kind above the serial number in one, 0 or unset in the others |
+| Vendor and tablet ID | 0 | Not recorded | Set in two, one of them with a made-up number |
+| Capability mask | 0x0581, without the buttons it does send | 0x35C7 | 0x05C7, 0x15C7 |
+| Point: subtype 1 on down, drag, up, move | Yes | Yes | Yes |
+| Point: pressure in the tablet field | Yes, 16 bits | Yes, in 8-bit steps | Yes |
+| Point: pressure in the mouse event's own field | **0** (§13, H0) | The same value | The same value in all |
+| Point: tilt, device ID, the tip's button | Yes | Yes, and rotation | Yes |
+| Point: place in tablet units | 0, and the mask does not claim it | The mask claims it | Set in two of three |
+
+Corel says Painter takes an Apple Pencil's pressure and tilt, and names Sidecar for the tilt, so Painter does take a posted
+pen's events, and a difference from Sidecar is where to look. The two fields in bold are the candidates, neither shown:
+
+- **The kind of pen.** Now sent: 0x0802, in the unique ID too, a serial number, and the buttons in the mask. Toolkits tell a
+  stylus from a tablet's mouse or puck by this code; at 0 they fall back on the pointer type or say "unknown". It costs
+  nothing and is what a pen's events should say, so it went in without a proof that it is what Painter misses.
+- **The mouse event's own pressure.** Not changed: with it set, every AppKit app reads 255 steps of pressure and not 65,535
+  (§13, H0). If Painter reads this field, setting it is a decision (for every app, as Sidecar does, or for Painter alone).
+
+**The test** (`PenProbe --post-to-this-mac --compare`): five pressure strokes, each with a pen described differently: as Sill
+was, with the mouse event's pressure, as Sill is now, with the proximity mouse move, and all of it with a maker's ID and a
+place on the tablet. Which of them swell in the app says what it reads; the tool prints how to read it. Someone with Painter
+and the Mac in front of them runs it: it moves the pointer.

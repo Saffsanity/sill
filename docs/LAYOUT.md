@@ -1163,7 +1163,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   timestamps AppKit reads as CLOCK_UPTIME_RAW's nanoseconds; the TEST ONLY
   `SILL_TEST_PEN_CLOCK=arrival`, read by every host; pure, `Tests/checks/pen`) and
   `PenEvents` (the tablet fields of a pen's point on a mouse event, the
-  pressure in the tablet point alone, and the proximity event; building only).
+  pressure in the tablet point alone, and the proximity event, which says what the
+  pen is: a general stylus; building only; `Tests/checks/pen` reads them back).
   `InputInjector.pen` posts what PenTablet says through its pointer path
   (`in.pen`, `in.penProximity`), each point of a stroke timed by PenClock, so the
   dry run is kind 8's and the click count works as kind 8's, on the pen's own
@@ -1912,7 +1913,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Connect record) and every release's steps.
 - `Sources/PenProbe/` — step 0 of docs/pencil-pressure-plan.md, not shipped: posts three test
   strokes of synthesized tablet events where the pointer is (only with `--post-to-this-mac`), to
-  see whether drawing apps take pressure and tilt; `--canvas` is a window that draws and prints
+  see whether drawing apps take pressure and tilt; `--compare` posts five pressure strokes instead, each
+  a pen described differently (§15); `--canvas` is a window that draws and prints
   what it receives. It builds its events with the host's `PenEvents` (`Sources/SillHost/`: the
   tablet fields of a pen's point and the proximity event, building only), which `PenSelfTest`
   (`SillHost --pen-selftest`) reads back through AppKit without posting.

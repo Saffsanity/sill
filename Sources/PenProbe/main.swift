@@ -27,6 +27,9 @@ import SillHostCore
 //     --only control|pressure|tilt  one stroke instead of three
 //     --no-proximity                without the pen's enter and leave events
 //     --mouse-pressure              the pressure in the mouse event's own field too (8 bits)
+//     --compare                     five pressure strokes instead, each a pen described differently
+//                                   (Form): for an app that takes no pressure from Sill's, which one it
+//                                   does take says what it reads (issue #766)
 
 // MARK: - The strokes
 
@@ -51,8 +54,48 @@ enum Stroke: String, CaseIterable {
     }
 }
 
+/// What a stroke's events say beyond its pressure and tilt: Sill's own pen, or one of `--compare`'s.
+struct Form {
+    var says: String
+    /// The proximity event's (and the points') identity, in place of what PenEvents says; nil: Sill's.
+    var deviceID: Int64?
+    var toolCode: Int64?, uniqueID: Int64?, serialNumber: Int64?, capabilities: Int64?, vendorID: Int64?
+    /// The pressure in the mouse event's own field too, as a tablet's driver and Sidecar write it.
+    var mousePressure = false
+    /// Each proximity event again as a mouse move of the proximity subtype, as Sidecar sends it.
+    var proximityMove = false
+    /// The pen's place in the tablet's own units.
+    var absolute = false
+
+    /// Each its own device ID, so that what an app remembers of one line's pen is not the next one's.
+    static let compared: [Form] = [
+        Form(says: "as Sill sent it until issue #766: no kind of pen named, the pressure in the tablet field alone",
+             deviceID: 0x5121, toolCode: 0, uniqueID: 0x5121, serialNumber: 0, capabilities: 0x0581),
+        Form(says: "line 1, and the pressure in the mouse event's own field too",
+             deviceID: 0x5122, toolCode: 0, uniqueID: 0x5122, serialNumber: 0, capabilities: 0x0581, mousePressure: true),
+        Form(says: "as Sill sends it now: a general stylus, with its buttons",
+             deviceID: 0x5123),
+        Form(says: "line 3, and each enter and leave as a mouse event too",
+             deviceID: 0x5124, proximityMove: true),
+        Form(says: "all of it, with a maker's ID and a place on the tablet, as a real tablet's driver",
+             deviceID: 0x5125, capabilities: 0x35C7, vendorID: 0x056A, mousePressure: true, proximityMove: true, absolute: true),
+    ]
+
+    func identify(_ event: CGEvent) {
+        func set(_ field: CGEventField, _ value: Int64?) { if let value { event.setIntegerValueField(field, value: value) } }
+        set(.tabletProximityEventDeviceID, deviceID)
+        set(.tabletProximityEventVendorPointerType, toolCode)
+        set(.tabletProximityEventVendorUniqueID, uniqueID)
+        set(.tabletProximityEventVendorPointerSerialNumber, serialNumber)
+        set(.tabletProximityEventCapabilityMask, capabilities)
+        set(.tabletProximityEventVendorID, vendorID)
+    }
+}
+
 struct Options {
     var strokes = Stroke.allCases
+    /// `--compare`: a pressure stroke in each of these forms instead of `strokes`.
+    var forms: [Form] = []
     var length = 400.0
     var proximity = true
     var mousePressure = false
@@ -72,17 +115,37 @@ func run(_ options: Options, from origin: CGPoint, post: (CGEvent) -> Void) -> I
     var buttonDown = false
     var inProximity = false
     var last = origin
+    var form = Form(says: "", mousePressure: options.mousePressure)
 
     func mouse(_ type: CGEventType, at p: CGPoint, pen: PenEvents.Point?) {
         guard let event = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: p, mouseButton: .left) else { return }
         if type != .mouseMoved { event.setIntegerValueField(.mouseEventClickState, value: 1) }
         event.setIntegerValueField(.mouseEventNumber, value: 0)
-        if let pen { PenEvents.stamp(event, with: pen, mousePressureToo: options.mousePressure) }
+        if let pen {
+            PenEvents.stamp(event, with: pen, mousePressureToo: form.mousePressure)
+            if let id = form.deviceID { event.setIntegerValueField(.tabletEventDeviceID, value: id) }
+            if form.absolute {
+                event.setIntegerValueField(.tabletEventPointX, value: Int64(p.x * 20))
+                event.setIntegerValueField(.tabletEventPointY, value: Int64(p.y * 20))
+            }
+        }
         post(event); posted += 1; last = p
     }
     func proximity(_ entering: Bool) {
         guard options.proximity, inProximity != entering, let event = PenEvents.proximity(entering: entering, source: source) else { return }
+        event.location = last
+        form.identify(event)
         post(event); posted += 1; inProximity = entering
+        guard form.proximityMove, let move = CGEvent(mouseEventSource: source, mouseType: .mouseMoved, mouseCursorPosition: last, mouseButton: .left) else { return }
+        // The subtype first (PenEvents.stamp), then the same fields as the event above.
+        move.setIntegerValueField(.mouseEventSubtype, value: Int64(CGEventMouseSubtype.tabletProximity.rawValue))
+        for field: CGEventField in [.tabletProximityEventDeviceID, .tabletProximityEventPointerID, .tabletProximityEventVendorPointerType,
+                                    .tabletProximityEventVendorPointerSerialNumber, .tabletProximityEventVendorUniqueID,
+                                    .tabletProximityEventCapabilityMask, .tabletProximityEventPointerType,
+                                    .tabletProximityEventEnterProximity, .tabletProximityEventVendorID] {
+            move.setIntegerValueField(field, value: event.getIntegerValueField(field))
+        }
+        post(move); posted += 1
     }
     /// The button up and the pen out of range, whatever was under way.
     func letGo(pen: Bool) {
@@ -90,11 +153,15 @@ func run(_ options: Options, from origin: CGPoint, post: (CGEvent) -> Void) -> I
         proximity(false)
     }
 
-    for (index, stroke) in options.strokes.enumerated() {
+    let lines: [(stroke: Stroke, form: Form)] = options.forms.isEmpty
+        ? options.strokes.map { ($0, form) } : options.forms.map { (.pressure, $0) }
+    for (index, line) in lines.enumerated() {
+        let stroke = line.stroke
+        form = line.form
         let y = origin.y + Double(index) * 40
         let start = CGPoint(x: origin.x, y: y)
         let isPen = stroke != .control
-        print("  \(index + 1) of \(options.strokes.count), \(stroke.says)")
+        print("  \(index + 1) of \(lines.count), \(options.forms.isEmpty ? stroke.says : form.says)")
         if isPen { proximity(true) } else { proximity(false) }
         // Up to the start, as a hovering pen (or a mouse) arrives, then a beat for the app to see it.
         mouse(.mouseMoved, at: start, pen: isPen ? .init(pressure: 0, tipDown: false) : nil)
@@ -276,6 +343,8 @@ if let length = value(after: "--length") {
 }
 options.proximity = !arguments.contains("--no-proximity")
 options.mousePressure = arguments.contains("--mouse-pressure")
+if arguments.contains("--compare") { options.forms = Form.compared }
+let lineWords = options.forms.isEmpty ? options.strokes.map(\.says) : options.forms.map(\.says)
 var countdown = 5
 if let seconds = value(after: "--countdown") {
     guard let s = Int(seconds), s >= 1, s <= 60 else { print("--countdown: 1 to 60 seconds"); exit(2) }
@@ -286,12 +355,13 @@ guard arguments.contains("--post-to-this-mac") else {
     print("""
     PenProbe: do Mac apps take pressure and tilt from synthesized tablet events? (docs/pencil-pressure-plan.md, P0)
 
-    With --post-to-this-mac it POSTS REAL INPUT to this Mac: after a \(countdown) s countdown, \(options.strokes.count) left-button drag(s) \
+    With --post-to-this-mac it POSTS REAL INPUT to this Mac: after a \(countdown) s countdown, \(lineWords.count) left-button drag(s) \
     of \(Int(options.length)) pt to the right, 40 pt apart, starting where the pointer is, into whatever is under it:
-    \(options.strokes.enumerated().map { "  \($0.offset + 1). \($0.element.says)" }.joined(separator: "\n"))
+    \(lineWords.enumerated().map { "  \($0.offset + 1). \($0.element)" }.joined(separator: "\n"))
     Open a drawing app, pick a brush whose size follows pressure, and put the pointer at the left of an empty canvas first.
 
       PenProbe --post-to-this-mac [--countdown S] [--length PT] [--only control|pressure|tilt] [--no-proximity] [--mouse-pressure]
+      PenProbe --post-to-this-mac --compare    five pressure strokes, each a pen described differently: which one swells says what the app reads
       PenProbe --canvas            a window that draws and prints what it receives, to aim at instead of an app
       PenProbe --canvas --self     hands that window the strokes in its own process (nothing posted) and prints what it read
 
@@ -317,5 +387,17 @@ guard let origin = CGEvent(source: nil)?.location else { print("Could not read t
 print("Starting at \(Int(origin.x)),\(Int(origin.y))\(options.proximity ? "" : ", without proximity events")\(options.mousePressure ? ", the mouse event's pressure set too" : ""):")
 let posted = run(options, from: origin) { $0.post(tap: .cghidEventTap) }
 print(interrupted != 0 ? "Stopped after \(posted) events; the button is up." : "Posted \(posted) events.")
+if !options.forms.isEmpty {
+    print("""
+    Which lines swell in the middle?
+      all of them      the app takes Sill's pen as it was
+      2 and 5          it reads the pressure from the mouse event's own field
+      3, 4 and 5       it needed the kind of pen, which Sill now sends
+      4 and 5          it reads the enter and leave only as mouse events
+      5 alone          it wants more than one of these, a maker's ID or a place on the tablet
+      none             it takes no pressure from posted events
+    """)
+    exit(interrupted != 0 ? 130 : 0)
+}
 print("Line 2 swelling in the middle means the app takes pressure; line 3 changing along its length means it takes tilt; line 1 is the control.")
 exit(interrupted != 0 ? 130 : 0)

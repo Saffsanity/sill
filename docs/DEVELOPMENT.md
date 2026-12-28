@@ -2101,7 +2101,9 @@ apps take synthesized tablet events: `--canvas` is a window that draws what it
 receives and prints its readings, and `--post-to-this-mac` posts three test
 strokes where the pointer is after a countdown (it moves your pointer and
 draws, so run it by hand over an empty canvas; the terminal needs
-Accessibility). A synthetic host posts none of it: with `SILL_TEST_INPUT_LOG=1`
+Accessibility). With `--compare` it posts five pressure strokes, each a pen
+described differently, and says what the ones that swell mean: for an app that
+takes no pressure from Sill (docs/pencil-pressure-plan.md, §15). A synthetic host posts none of it: with `SILL_TEST_INPUT_LOG=1`
 it prints the pen entering, each point's pressure and tilt, and the pen
 leaving.
 

@@ -39,6 +39,9 @@ package enum PenSelfTest {
             check(ns.deviceID == Int(PenEvents.deviceID), "proximity \(name): deviceID \(ns.deviceID)")
             check(ns.capabilityMask == Int(PenEvents.capabilities),
                   "proximity \(name): capabilityMask 0x\(String(ns.capabilityMask, radix: 16))")
+            check(ns.vendorPointingDeviceType == Int(PenEvents.toolCode) && ns.uniqueID == UInt64(PenEvents.uniqueID),
+                  "proximity \(name): vendorPointingDeviceType 0x\(String(ns.vendorPointingDeviceType, radix: 16)), "
+                  + "uniqueID 0x\(String(ns.uniqueID, radix: 16))")
         }
 
         // A point on each mouse event Sill posts, at each pressure.
