@@ -196,6 +196,9 @@ struct ContentView: View {
 ///   `-SillSwipe '<word>[,<word>…]'` for a photo: the first word swiped straight from key to key, the line still there, and all of
 ///   them its choices, nothing sent (SwipeDesk.pose); `-SillSwipeHunt 1` asks iOS's spelling checker for the words anew, with no
 ///   rests, and prints every one ("swipe: …"; SwipeWordBook).
+/// * `-Sill.tapSuggestions 1` or `0` — Word Suggestions on or off for one run (TapSuggestions; unset it goes with Swipe to Type), in
+///   the normal app too, on Laptop Keyboard; `-SillTapped '<word>[,<word>…]'` for a photo: these words over the keys, faded as
+///   between two words where the first is `-` (SwipeDesk.poseTapped).
 /// * `-SillTallKeyboard N` — a band N pt tall over the software keyboard (the stream's input view's input
 ///   accessory view, labelled a stand-in), so UIKit's keyboard is N pt taller and says so, as a third-party
 ///   keyboard with a bar of its own would be: a simulator installs none. With `-SillKeyboardToggle` on the

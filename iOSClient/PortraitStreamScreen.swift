@@ -310,7 +310,7 @@ struct PortraitStreamScreen: View {
             }
 
             // Sill's own keyboard's controls, under the bend (CreaseStrip): over everything of the halves, so that all of its
-            // room is its own. Swipe to Type's three words take the strip's place for a moment after a swipe, its icons away
+            // room is its own. Swipe to Type's and Word Suggestions' three words take the strip's place, its icons away
             // meanwhile; with no strip they lie over the lower edge of the picture, just above the keys.
             SwipeWordsOver(desk: typing.swipe,
                            place: crease.map { SwipeToType.Place(strip: $0.strip, touch: $0.touch, low: $0.low) }
@@ -579,6 +579,7 @@ struct PortraitStreamScreen: View {
                                   functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
                                   link: laptopLink, above: crease ? CreaseStrip.toKeys / 2 : LaptopKeyboard.top, live: !preview)
             .onAppear { if !preview { overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() } } }
+            .onAppear { if !preview { overlay.textFields.personMoves = { [weak typing] in typing?.caretMayMove() } } }
     }
 
     /// What the keyboard needs of this screen, asked at each touch: what it sends goes as the key row's does, the latch is the
@@ -604,6 +605,10 @@ struct PortraitStreamScreen: View {
             },
             swipes: { UserDefaults.standard.bool(forKey: SwipeToType.switchKey) },
             field: { client.textField },
+            suggests: {
+                let defaults = UserDefaults.standard
+                return TapSuggestions.on(stored: defaults.object(forKey: TapSuggestions.switchKey), swipe: defaults.bool(forKey: SwipeToType.switchKey))
+            },
             note: { client.noteForMac($0) })
     }
 
