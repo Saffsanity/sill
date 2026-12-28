@@ -1449,6 +1449,8 @@ final class StreamClient: ObservableObject {
     var photosSaveOwed = false
     /// This window's microphone has Sill's Live Activity (LiveActivityKeeper).
     var liveCard = false
+    /// The Mac's sound goes on with it (`liveSoundChanged`).
+    var liveSound = false
     /// Until when iOS lets this session wait in the background (`backgroundGrace`).
     private(set) var liveUntil: Date?
     /// What `liveKeeps` said last (`liveKeepChanged`).
@@ -5508,7 +5510,7 @@ final class StreamClient: ObservableObject {
 
     /// A recording has the Mac's sound from its first frame, muted or not: asked for from its count on.
     private var takesNow: DeviceTakes {
-        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill)
+        DeviceTakes.now(muted: soundMuted, recording: recording.phase != .idle, left: leftSill, inCall: liveSound)
     }
 
     /// Share Camera's way out (StreamClient+Camera, DeviceCamera on its own queue): an offer or an epoch's format

@@ -13,7 +13,7 @@ import UIKit
 ///
 /// The engine runs while a format has come, sound is not muted, the app and this window's scene are
 /// in the foreground (or this window's picture plays in Picture in Picture: PictureInPicturePolicy.
-/// soundHeard) and a packet came within 10 s; the audio session (.playback, mixing with other
+/// soundHeard; or its microphone goes on with Sill away, in a call) and a packet came within 10 s; the audio session (.playback, mixing with other
 /// audio, so it never stops the person's music and plays with the silent switch on, as a video app
 /// does) is active only while it runs, or another window's does, or Picture in Picture holds it
 /// (`SharedSession`). It stops on
@@ -78,8 +78,10 @@ final class AudioOutput {
     private var appForeground = true
     private var sceneForeground = true
     private var pictureInPicture = PictureInPicturePolicy.State.off
+    /// This window's microphone goes on with Sill away, and the Mac's sound with it (LiveActivities.hearsMac).
+    private var inCall = false
     private var heard: Bool {
-        PictureInPicturePolicy.soundHeard(appForeground: appForeground, sceneForeground: sceneForeground, pip: pictureInPicture)
+        PictureInPicturePolicy.soundHeard(appForeground: appForeground, sceneForeground: sceneForeground, pip: pictureInPicture, inCall: inCall)
     }
     /// The session's connection is live (between `sessionStarted` and `sessionEnded`).
     private var sessionLive = false
@@ -245,6 +247,17 @@ final class AudioOutput {
             guard sceneForeground != on else { return }
             sceneForeground = on
             foregroundChanged()
+        }
+    }
+
+    /// This window's microphone goes on away from the screen (`true`), and what the Mac plays is heard with it; or no longer.
+    /// Any thread.
+    func setInCall(_ on: Bool) {
+        queue.async { [self] in
+            guard inCall != on else { return }
+            let was = heard
+            inCall = on
+            if heard != was { foregroundChanged() }
         }
     }
 
@@ -694,7 +707,8 @@ final class AudioOutput {
     private func foregroundChanged() {
         updateSilence()
         if heard { quietSince = CACurrentMediaTime() }      // the Mac's sound comes back where it is, never held
-        // The microphone goes on away from Sill under its card (LiveActivities): its voice engine runs on, silent, or starts again.
+        // The microphone may go on away from Sill under its card (LiveActivities), and then the Mac's sound is heard too; for the
+        // moment it starts or ends its voice engine runs on, silent, or starts again.
         if !heard, micTap != nil { apply(model.reset(.playback)); kept = [:]; return }
         if !heard {
             cancelMicrophoneStart()
