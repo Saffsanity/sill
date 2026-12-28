@@ -907,7 +907,10 @@ func diskChecks(useStat: Bool) {
     func staged(_ content: String) -> URL { let u = staging.appendingPathComponent(UUID().uuidString); try! Data(content.utf8).write(to: u); return u }
     var s1 = staged("N")
     check(!disk.place(s1, as: "b.bin", base: nil) && read("b.bin") == "BB", "nothing expected but a file there: not placed")
-    check(!disk.place(s1, as: "b.bin", base: h("other")) && read("b.bin") == "BB", "another file there than the plan saw: not placed")
+    var moves = 0
+    disk.beforeSwap = { moves += 1 }
+    check(!disk.place(s1, as: "b.bin", base: h("other")) && read("b.bin") == "BB" && moves == 0, "another file there than the plan saw: not placed, not even for a moment")
+    disk.beforeSwap = nil
     check(disk.place(s1, as: "b.bin", base: h("BB")) && read("b.bin") == "N", "the file the plan saw: replaced")
     s1 = staged("L")
     check(!disk.place(s1, as: "link", base: nil) && !disk.place(s1, as: "link", base: h("SECRET")) && read("secret", in: outside) == "SECRET",
@@ -940,9 +943,38 @@ func diskChecks(useStat: Bool) {
     let late = staged("V8")
     check(!disk.place(late, as: "doc.txt", base: h("V7"), sha256: h("V8"), away: away, at: 9001) && read("doc.txt") == "JUST SAVED" && bin().count == kept
           && (try? Data(contentsOf: late)) == Data("V8".utf8), "a version saved here in that very moment: it stays, nothing replaced (\(read("doc.txt") ?? "gone"))")
-    disk.beforeSwap = nil
+    // The same moment in a step of one edit on the other side, whose version is not kept: V7 came at 2231.
+    let step = staged("V8")
+    put("doc.txt", "V7")
+    disk.beforeSwap = { put("doc.txt", "SAVED IN A STEP") }
+    check(!disk.place(step, as: "doc.txt", base: h("V7"), sha256: h("V8"), away: away, at: 2261) && read("doc.txt") == "SAVED IN A STEP"
+          && bin().count == kept && (try? Data(contentsOf: step)) == Data("V8".utf8),
+          "one saved here in the moment of such a step: it stays too, nothing replaced (\(read("doc.txt") ?? "gone"))")
+    // Saved here twice: before the move, and again while the version that came out is read.
+    put("doc.txt", "V7")
+    disk.beforeSwap = { put("doc.txt", "FIRST SAVE") }
+    disk.afterSwap = { put("doc.txt", "SECOND SAVE") }
+    check(!disk.place(step, as: "doc.txt", base: h("V7"), sha256: h("V8"), away: away, at: 2262) && read("doc.txt") == "SECOND SAVE"
+          && bin().count == kept + 1 && bin().values.contains("FIRST SAVE"), "saved here twice in that moment: the newest stays, the one before it kept (\(read("doc.txt") ?? "gone"), \(bin()))")
+    // Saved here once, and the received file cannot be read back: what was saved stays all the same.
+    let shut = staged("V8")
+    put("doc.txt", "V7")
+    disk.beforeSwap = { put("doc.txt", "SAVED ONCE") }
+    disk.afterSwap = { chmod(folder.appendingPathComponent("doc.txt").path, 0) }
+    check(!disk.place(shut, as: "doc.txt", base: h("V7"), sha256: h("V8"), away: away, at: 2263) && read("doc.txt") == "SAVED ONCE",
+          "the received file unreadable: never put back over what was saved (\(read("doc.txt") ?? "gone"))")
+    chmod(folder.appendingPathComponent("doc.txt").path, 0o644)
+    // Saved here and then deleted, so there is nothing to change places with: the saved one is kept.
+    let gone = staged("V8")
+    put("doc.txt", "V7")
+    disk.beforeSwap = { put("doc.txt", "SAVED, DELETED") }
+    disk.afterSwap = { try? fm.removeItem(at: folder.appendingPathComponent("doc.txt")) }
+    check(!disk.place(gone, as: "doc.txt", base: h("V7"), sha256: h("V8"), away: away, at: 2264) && read("doc.txt") == nil && bin().values.contains("SAVED, DELETED"),
+          "deleted here while it was read: not put back, the saved version kept (\(bin()))")
+    put("doc.txt", "V7")
+    disk.beforeSwap = nil; disk.afterSwap = nil
     check(((try? fm.contentsOfDirectory(atPath: staging.path)) ?? []).allSatisfy { !$0.hasPrefix("old-") }, "no folder left beside the staged files")
-    for u in [refused, late] { try? fm.removeItem(at: u) }
+    for u in [refused, late, step] { try? fm.removeItem(at: u) }
     try! fm.removeItem(at: folder.appendingPathComponent("doc.txt"))
     listing = disk.list()
     check(!listing.entries.contains { $0.name.hasPrefix(".") }, "the token and the staging folder never listed")
