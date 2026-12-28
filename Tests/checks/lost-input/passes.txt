@@ -67,7 +67,12 @@ guard !shuttingDown else { return }  ## Sill is going
 heldInput.append(.chord(keyCode: keyCode, flags: flags, device: id)) | return  ## held behind the input before it
 
 @ StreamCoordinator.swift @ private func tookTouches(
+if titleBarTouches[id]?.stroke != nil, titleBarTook(fingers, from: id, at: now, connection, reading: reading) { return }  ## it went as a click or a drag, counted in touch.titleClick
+if choice.way == .click, titleBarLanded(choice, at: top?.at ?? .zero, from: id, stroke: TitleBarStroke(f, at: now)) { return }  ## the same, from its landing on
 guard let fingers = frame.touches else { return }  ## a message that only says the device’s Touch Mode
+
+@ InputInjector.swift @ func apply(_ event: InputEvent
+if heldFromOwnMenu(event) { return }  ## counted there, in.ownKeys, and said once a run (DeviceKeys)
 
 @ InputInjector.swift @ private func post(_ event: CGEvent)
 event.post(tap: .cghidEventTap) | return true  ## posted
@@ -90,8 +95,9 @@ guard !AXIsProcessTrusted() else { return }  ## Accessibility is on: nothing is 
 guard now - Self.lastReminder > 30 else { return }  ## counted just above; its line every 30 s
 
 @ NativeTouchPolicy.swift @ mutating func took(_ fingers: [TouchFrame.Finger]
-if !off { lose(.touchSame, session) } | return []  ## counted just above, touch.same or touch.outside
-return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : [])  ## reported
+if waits(fingers, from: session, in: rect, at: now) { return [] }  ## kept for the touchscreen being made; what waits too long is touch.notReady
+return taken  ## counted just above, touch.same or touch.outside
+return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : []) + taken  ## reported
 
 @ NativeTouchPolicy.swift @ mutating func bar(
 return back  ## the caller counts why (touch.covered, touch.held, in.away, disp.heldPress)
@@ -109,7 +115,8 @@ return [.report(held), .report(held.map(lifted))]  ## counted at its top, touch.
 case .unable: return  ## a build that can make none has none ready, so nothing is reported to it
 
 @ VirtualPads.swift @ func report(
-case .unable: return  ## a build that can make none has none ready, so nothing is reported to it
+for bytes in all { print(String(format: "Test pads: player %d report %@ at %.3f", number, PadReports.hex(bytes), Date().timeIntervalSince1970)) } | return  ## TEST ONLY: said in its own line
+guard mode != .unable else { return }  ## a build that can make none has none ready, so nothing is reported to it
 
 @ InputOverlay.swift @ strokes.onGesture = {
 guard let self else { return }  ## the view is gone

@@ -27,6 +27,10 @@ import Foundation
 ///   changed (`tries`).
 /// - A monitor that comes later with the number of a display Sill has (a dock out and in again) has Sill make its own again,
 ///   once this Mac's displays have been quiet for `settles`.
+/// - One of Sill's own whose number another of Sill's had for that moment can be the worse for it: on Noah's Mac, 2026-12-26
+///   02:34:50, the Virtual Desktop's number was a window's display's for 0.6 s, and from then on macOS read no mode of the
+///   Virtual Desktop: its picture came at half its sharpness, and it took no other size as the device turned. The Virtual
+///   Desktop is then made again, once the displays are quiet (SillDisplays.unread, VirtualDesktopLife's `unread`).
 ///
 /// Pure; Tests/checks/display-numbers.
 enum DisplayNumbers {
