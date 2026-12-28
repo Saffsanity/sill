@@ -672,6 +672,17 @@ enum DebugHooks {
                        appearance: appearance, to: out.appendingPathComponent("pane-permissions-volumes-\(state)-\(name).png"))
             }
         }
+        // AGENT-RULES rule 16: the Open key's folders' row (pane-permissions-folders-<state>): none opened yet, one of each,
+        // all three opened, and while macOS asks.
+        for (state, seen, busy) in [("new", [:], false), ("mixed", ["documents": "opened", "desktop": "failed"], false),
+                                    ("opened", ["documents": "opened", "desktop": "opened", "downloads": "opened"], false),
+                                    ("asking", ["documents": "opened"], true)] as [(String, [String: String], Bool)] {
+            for (name, appearance) in appearances {
+                render(Form { OpenFoldersRow(folders: MacFolders(kept: seen), busy: busy, allow: { _ in }) {} }
+                    .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-permissions-folders-\(state)-\(name).png"))
+            }
+        }
         // AGENT-RULES rule 16: Game Controllers' row in each state (pane-permissions-controllers-<state>), and Settings ›
         // Streaming's section: off, on in a version without Apple's approval, on with two players.
         for (state, canMake) in [("allowed", true), ("notapproved", false)] {

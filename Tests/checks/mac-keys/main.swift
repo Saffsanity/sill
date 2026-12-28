@@ -266,6 +266,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     func hold(_ what: String) async { if never.contains(what) { await withCheckedContinuation { held.append((what, $0)) } } }
     func answer(_ what: String) { let mine = held.filter { $0.0 == what }; held.removeAll { $0.0 == what }; never.remove(what); mine.forEach { $0.1.resume() } }
     var opens: Result<Int32?, No> = .success(42)
+    let folders = MacFolderMemory()
     func pause() async { if slow > 0 { try? await Task.sleep(for: .seconds(slow)) } }
     func shortcuts() async -> Result<[MacKeyAnswer.Item], No> { did.append("list"); await pause(); return .success(many) }
     func run(shortcut id: String) async -> No? { did.append("run \(id.prefix(4))"); await pause(); return runEnds }
@@ -294,6 +295,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     var log: [String] = []
     var awake: [String?] = []
     var opened: [Int32?] = []
+    var folderOut: [Bool] = []
     var n = 0
     /// Every rig stays until the end: what one started may still be on its way.
     static var kept: [Rig] = []
@@ -309,6 +311,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
         hub.switchApp = { [unowned self] _ in mac.did.append("switch"); return nil }
         hub.stageManager = { [unowned self] in mac.did.append("stage"); return MacKeyPolicy.No(.noKeys) }
         hub.opened = { [unowned self] pid, _ in opened.append(pid) }
+        hub.onFolderOut = { [unowned self] in folderOut.append($0) }
         hub.onStayAwake = { [unowned self] in awake.append($0) }
         hub.sleepsAfter = 0.05
         hub.shortcutAnswersAfter = 0.2
@@ -420,6 +423,14 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     check(MacOpening.errand(.folder("/")) != MacOpening.errand(.web(URL(string: "https://a.b")!)), "a folder and an address do not wait for each other")
     check(P.folderNotOpened.count <= MacKeyAnswer.maxSay && P.folderNotOpened.hasSuffix(".") && !P.folderNotOpened.contains("'"), "its words fit")
 
+    // How it ended, told for a folder alone, by its whole path, and only once the command has.
+    var saw: [String] = []
+    for (place, folder, package, ended) in [(MacPlace.folder("~/Desktop/"), true, false, CommandRun.End.exited(0)), (.folder("/usr"), true, false, .exited(1)), (.folder("/usr"), true, false, .stopped),
+                                            (.folder("/gone"), false, false, .exited(0)), (.folder("/An.app"), true, true, .exited(0)), (.web(URL(string: "https://a.b")!), true, false, .exited(0))] {
+        _ = await opening(Calls(), folder: folder, package: package, end: ended).open(place) { path, end in saw.append("\(path) \(end)") }
+    }
+    check(saw == ["\(NSHomeDirectory())/Desktop exited(0)", "/usr exited(1)", "/usr stopped"], "what became of a folder: \(saw)")
+
     // Whichever step macOS holds, for good: the main actor goes on, and the errand is answered in its time.
     for held in ["folder", "package", "command", "shower"] {
         calls = Calls()
@@ -459,7 +470,80 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     check(errands.out.isEmpty, "and none is left")
 }
 
+// MARK: Documents, Desktop and Downloads: what Sill saw last, for Settings › Permissions (MacFolders)
+
+@MainActor func folderChecks() async {
+    typealias F = MacFolders
+    let home = "/Users/a"
+    // Which of the three a path is, by the path alone.
+    let paths: [(String, F.Folder?)] = [("/Users/a/Documents", .documents), ("/Users/a/Documents/Taxes/2026", .documents), ("/Users/a/Desktop", .desktop), ("/Users/a/Downloads/x", .downloads),
+                                        ("/users/a/documents", .documents), ("/Users/a/Documents Old", nil), ("/Users/a/Pictures/Documents", nil), ("/Users/a", nil), ("/Users/b/Documents", nil),
+                                        ("/Volumes/Stick/Users/a/Desktop", nil), ("/", nil)]
+    for (path, folder) in paths { check(F.folder(of: path, home: home) == folder, "\(path) is \(String(describing: folder))") }
+    for folder in F.Folder.allCases {
+        guard case .folder(let typed) = folder.place else { check(false, "a folder's place"); continue }
+        check(F.folder(of: MacOpening.full(typed)) == folder && MacOpening.errand(folder.place) == MacOpening.folderErrand, "\(folder.name): the button opens the folder of its own line, as the key does")
+    }
+    // What moves each, and only it: an open that worked, one that did not, and nothing else.
+    for folder in F.Folder.allCases {
+        let path = "\(home)/\(folder.name)/In It"
+        for before in [nil, F.Seen.opened, .failed] {
+            var start = F()
+            if let before { start.saw(path, .exited(before == .opened ? 0 : 1), home: home) }
+            check(start.last == (before.map { [folder: $0] } ?? [:]), "\(folder) \(String(describing: before))")
+            for (end, after) in [(CommandRun.End.exited(0), F.Seen.opened), (.exited(1), .failed), (.exited(-15), .failed), (.stopped, before), (.noStart, before)] as [(CommandRun.End, F.Seen?)] {
+                var f = start; f.saw(path, end, home: home)
+                check(f.last == (after.map { [folder: $0] } ?? [:]), "\(folder), \(String(describing: before)) before, \(end): \(f.last)")
+                check(F(kept: f.kept) == f, "kept as it was")
+            }
+            var f = start; f.saw("/usr", .exited(1), home: home); check(f == start, "another folder says nothing of the three")
+        }
+    }
+    check(F(kept: nil) == F() && F(kept: "x") == F() && F(kept: ["documents": "opened", "movies": "opened", "desktop": "asked", "downloads": 1]).kept == ["documents": "opened"], "what is not known is left out")
+
+    // The words of each.
+    let f = F(kept: ["documents": "opened", "desktop": "failed"])
+    check(f.line(.documents) == F.Line(words: "Opened last time", mark: .good, button: nil), "one that opened")
+    check(f.line(.desktop) == F.Line(words: "Didn’t open last time", mark: .warning, button: "Try Again"), "one that did not")
+    check(f.line(.downloads) == F.Line(words: "Not opened yet", mark: .none, button: "Allow…"), "one that nobody opened")
+    check(f.explanation.hasSuffix(" If one didn’t open, check that it’s on for Sill in Privacy & Security › Files & Folders.") && !F().explanation.contains("didn’t") && F().explanation.hasSuffix("."), "where to look, once one did not open")
+    check(P.folderNotOpened.contains("System Settings › \(F.place).") && F.openSettings == "Open System Settings…", "the device's words and the row's button name one place")
+    check(F.title == "Documents, Desktop, and Downloads" && !(F.title + f.explanation).contains("'"), "its title")
+
+    // Kept across launches, written only when something changed, and nothing opened by looking.
+    var written: [[String: String]] = [], told: [F] = []
+    let memory = MacFolderMemory(kept: ["downloads": "opened"]) { written.append($0) }
+    memory.changed = { told.append($0) }
+    check(memory.now.line(.downloads).mark == .good && written.isEmpty && told.isEmpty, "as the last launch left it, and nothing written for a look")
+    let desktop = MacOpening.full("~/Desktop")
+    memory.saw(desktop, .exited(0)); memory.saw(desktop, .exited(0)); memory.saw(desktop, .stopped); memory.saw("/usr", .exited(1))
+    check(written == [["downloads": "opened", "desktop": "opened"]] && told == [memory.now], "written and told once: \(written)")
+    check(MacFolderMemory(kept: written.last).now == memory.now, "the next launch reads it")
+
+    // The row's buttons: the key's own way of opening, away from the main thread and with its end.
+    let r = Rig()
+    check(r.mac.did.isEmpty && r.hub.folders === r.mac.folders, "a hub that starts opens nothing")
+    await r.hub.openHere(.desktop)
+    check(r.mac.did == ["open \(MacPlace.folder("~/Desktop"))"] && r.folderOut == [true, false] && r.sent.isEmpty && r.opened.isEmpty, "Allow… opens that folder at the Mac, and no device hears of it: \(r.mac.did)")
+    check(r.log == ["Key from this Mac's Settings: Open, taken.", "Key from this Mac's Settings: Open, done."], "two lines: \(r.log)")
+    r.hub.within = { _ in 0.1 }
+    r.mac.never = ["open"]
+    await r.hub.openHere(.documents)
+    check(r.folderOut == [true, false, true] && r.log.last == "Key from this Mac's Settings: Open, not done (waiting).", "while macOS asks, no other is begun: \(r.log.last ?? "")")
+    await r.hub.openHere(.downloads)
+    let x = await r.answer(r.ask("open", with: "~/Downloads"))
+    check(r.mac.did.count == 2 && x?.why == "busy" && r.log.contains("Key from this Mac's Settings: Open, not done (busy)."), "neither from Settings nor from a device")
+    _ = await r.answer(r.ask("open", with: "getsill.app"))
+    check(r.folderOut == [true, false, true], "an address is no folder")
+    r.mac.answer("open"); await r.until { r.folderOut.count == 4 }; await r.settle()
+    check(r.folderOut == [true, false, true, false] && r.log.contains { $0.hasPrefix("Key from this Mac's Settings: Open, done in the end, ") }, "answered: the others can be begun again")
+    r.mac.opens = .failure(MacKeyPolicy.No(.failed, P.folderNotOpened)); await r.hub.openHere(.documents)
+    check(r.log.last == "Key from this Mac's Settings: Open, not done (failed).", "one that did not open")
+    r.hub.quit(); let did = r.mac.did.count; await r.hub.openHere(.documents); check(r.mac.did.count == did, "Sill quits: nothing is begun")
+}
+
 @MainActor func hubChecks() async {
+    await folderChecks()
     var r = Rig()
     var x = await r.answer(r.ask("soundOutput"))
     check(x?.done == true && x?.say == "out 1" && r.mac.did == ["out"] && r.sent.count == 1 && r.sent[0].to == r.a, "a press is done once and answered to that device alone")

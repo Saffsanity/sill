@@ -8899,10 +8899,17 @@ package final class StreamCoordinator {
         }
         macKeys.opened = { [weak self] pid, device in if let pid { await self?.follow(pid, for: device) } }
         macKeys.onStayAwake = { [weak self] device in self?.status.update { $0.stayAwake = device } }
+        let folders = macKeys.folders.now
+        status.update { $0.openFolders = folders }
+        macKeys.folders.changed = { [weak self] seen in self?.status.update { $0.openFolders = seen } }
+        macKeys.onFolderOut = { [weak self] out in self?.status.update { $0.folderOut = out } }
     }
 
     /// Stay Awake turned off in Sill's menu.
     package func endStayAwake() { macKeys.endStayAwake() }
+
+    /// Allow… and Try Again of the folders' row in Settings › Permissions.
+    package func openFolder(_ folder: MacFolders.Folder) { Task { await macKeys.openHere(folder) } }
 
     /// Sill.app only: macOS says when an app comes to the front, for Switch App. One entry in a short list each.
     private func watchRecentApps() {
