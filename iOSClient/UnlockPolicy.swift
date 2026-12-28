@@ -155,6 +155,10 @@ enum UnlockPolicy {
     /// 1): nil and 0 from a Mac before it or with its switch off, which is sent nothing.
     static func hostTypes(_ unlockTyping: Int?) -> Bool { (unlockTyping ?? 0) >= 1 }
 
+    /// Whether Settings says to turn the switch on at the Mac: it does not take a password, and is not at its lock screen
+    /// (a Mac that reads locked only because macOS did not answer it says nothing of its switch: LockPolicy.lockSeen).
+    static func saysTurnOn(unlockTyping: Int?, screenLocked: Bool) -> Bool { !hostTypes(unlockTyping) && !screenLocked }
+
     /// Whether the password may be sent now, asked again once the check has passed (it can take a while, and the Mac
     /// may have unlocked or the session moved meanwhile).
     static func mayType(screenLocked: Bool, sessionPaired: Bool?, verified: Bool, hostTypes: Bool) -> Bool {

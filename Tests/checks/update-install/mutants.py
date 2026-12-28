@@ -8,6 +8,22 @@ POL, MAN, ARC, INS, APP = "UpdateInstallPolicy.swift", "UpdateManifest.swift", "
 AUTO = "UpdateAutoPolicy.swift"
 LIFE = "ProcessLife.swift"
 MUTANTS = [
+    # The post-quantum signature (docs/post-quantum-plan.md, step 5).
+    ("pq: a missing file let through", POL, "            if quantum == .required, a.quantum == nil { return .failure(.notQuantumSigned) }\n", ""),
+    ("pq: asked of a Sill without a key", POL, "keys.isEmpty ? .none : supported ? .required : .cannotCheck", "supported ? .required : .cannotCheck"),
+    ("pq: never asked for", POL, "keys.isEmpty ? .none : supported ? .required : .cannotCheck", "keys.isEmpty ? .none : .cannotCheck"),
+    ("pq: refused where macOS can't check it", POL, "keys.isEmpty ? .none : supported ? .required : .cannotCheck", "keys.isEmpty ? .none : .required"),
+    ("pq: an odd file refuses a Sill that doesn't need it", POL, "if need == .required, let name = endpoints.quantumName {", "if let name = endpoints.quantumName {"),
+    ("pq: the trust leaves the keys out", POL, "        quantumKeys: UpdateManifest.releaseQuantumKeys,\n", "        quantumKeys: [\"AAAA\"],\n"),
+    ("pq: another manifest's signature taken", MAN, "        guard sha256 == hex(manifest) else { return .failure(.otherManifest) }\n", ""),
+    ("pq: the signature not checked", MAN, "        if let problem = checkQuantum(Data(bytes[0..<signedEnd]), signature, keyID: keyID, keys: keys) { return .failure(problem) }\n        guard sha256", "        guard sha256"),
+    ("pq: any known key's name will do", MAN, "return named.contains { $0.key.isValidSignature(signature, for: signed) } ? nil : .badSignature", "return nil"),
+    ("pq: a bad key beside a good one passed over", MAN, "let key = try? MLDSA65.PublicKey(rawRepresentation: raw) else { return .badKey }", "let key = try? MLDSA65.PublicKey(rawRepresentation: raw) else { continue }"),
+    ("pq: no cap", MAN, "        guard data.count <= Quantum.maxBytes else { return .failure(.quantumTooLarge) }\n", ""),
+    ("pq: the lines not all signed", MAN, "let signedEnd = lines[0..<4].reduce(0)", "let signedEnd = lines[0..<3].reduce(0)"),
+    ("pq: the file's words are the first key's", POL, "case .quantum(let p): return couldNot(quantumWords(p))", "case .quantum(let p): return couldNot(updateKeyWords(p))"),
+    ("pq: a wrong one goes on", INS, "            case .failure(let p): return .failure(.quantum(p))\n", "            case .failure: break\n"),
+    ("pq: checked over other bytes", INS, "UpdateManifest.verifyQuantum(quantumBody.data, of: manifestBody.data,", "UpdateManifest.verifyQuantum(quantumBody.data, of: quantumBody.data,"),
     # The release of a nightly's own version (Noah, 2026-11-15): by its signed build, the nightly's commit or a later one.
     ("a release offered over a release of its version", POL, "        return overNightly && build >= runningBuild\n", "        return build >= runningBuild\n"),
     ("an older release offered to a nightly", POL, "        return overNightly && build >= runningBuild\n", "        return overNightly\n"),
@@ -29,7 +45,7 @@ MUTANTS = [
     ("a nightly forgets its own version's release", AUTO, "running.map { v > $0 || (runningIsNightly && v == $0) } ?? true", "running.map { v > $0 } ?? true"),
     ("a release remembers its own version", AUTO, "running.map { v > $0 || (runningIsNightly && v == $0) } ?? true", "running.map { v >= $0 } ?? true"),
     ("prepare takes any release of a nightly's version", INS, "            guard Policy.isNewer(m.version, build: Int(m.build), than: running, runningBuild: runningBuild, byBuild: false,\n                                 overNightly: runningIsNightly) else { return .failure(.releaseNotNewer) }\n", ""),
-    ("prepare reads GitHub's answer as a release only", INS, "endpoints: endpoints, overNightly: runningIsNightly) {", "endpoints: endpoints) {"),
+    ("prepare reads GitHub's answer as a release only", INS, "overNightly: runningIsNightly,\n                                       quantum: quantum) {", "quantum: quantum) {"),
     ("the look never reads on", INS, "runningBuild: 0, runningIsNightly: true) {", "runningBuild: 0, runningIsNightly: false) {"),
     ("the app's check after the swap forgets the nightly", INS, "switch check(installed, manifest: manifest, running: running, runningRequirement: runningRequirement, runningBuild: runningBuild, runningIsNightly: runningIsNightly) {", "switch check(installed, manifest: manifest, running: running, runningRequirement: runningRequirement, runningBuild: runningBuild) {"),
     ("the verdict never told this Sill is a nightly", INS, "runningBuild: runningBuild, runningIsNightly: runningIsNightly) {\n        case .success(let c): return .success(c)", "runningBuild: runningBuild) {\n        case .success(let c): return .success(c)"),
@@ -85,7 +101,7 @@ MUTANTS = [
     ("GitHub's URL for an asset", POL, "a[\"browser_download_url\"] as? String == url.absoluteString else {", "true else {"),
     ("an upload not finished", POL, "guard a[\"state\"] as? String == \"uploaded\" else {", "guard true else {"),
     ("two zips", POL, "guard matches.count == 1 else {", "guard true else {"),
-    ("no manifest read as unreadable", POL, "guard let manifest = a.manifest else { return .failure(.notSigned) }\n            return .success(Release(tag: tag,", "guard let manifest = a.manifest else { return .failure(.releaseUnreadable(\"no manifest\")) }\n            return .success(Release(tag: tag,"),
+    ("no manifest read as unreadable", POL, "guard let manifest = a.manifest else { return .failure(.notSigned) }\n            if quantum", "guard let manifest = a.manifest else { return .failure(.releaseUnreadable(\"no manifest\")) }\n            if quantum"),
     ("the manifest's size unchecked", POL, "guard m.size == r.zip.size else { return .manifestMismatch(\"size\") }", ""),
     ("GitHub's digest unchecked", POL, "if let digest = r.zip.digest, digest != m.sha256 { return .manifestMismatch(\"sha256\") }", ""),
     # Where downloads may go.

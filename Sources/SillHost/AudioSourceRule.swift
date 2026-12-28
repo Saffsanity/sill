@@ -53,6 +53,8 @@ enum AudioSourceRule {
         case start
         /// Stop whatever runs, and have none.
         case stop
+        /// Ask for nothing and say why: macOS left a start without an answer on this connection (`AudioNoAnswer`, #706).
+        case leaveOff
     }
     /// A source that ended by itself or failed to start is tried again at most this often.
     static let retryInterval: TimeInterval = 10
@@ -64,10 +66,11 @@ enum AudioSourceRule {
     /// rotation, another window of the same app on the same display). The same one ended by itself or
     /// failed: start it again, at most once every `retryInterval` since its last start. Another app,
     /// the same app on another display, the Desktop, the test tone: a new stream and a new epoch.
-    /// None: stop.
+    /// None: stop. `leftOff` (`AudioNoAnswer`): no start at all, of this source or of any other.
     static func decide(current: AudioKey, phase: Phase, lastStartAt: TimeInterval, wanted: AudioKey,
-                       now: TimeInterval) -> Action {
+                       leftOff: Bool = false, now: TimeInterval) -> Action {
         if wanted == .none { return current == .none && phase == .idle ? .keep : .stop }
+        if leftOff { return .leaveOff }
         guard wanted == current, phase != .idle else { return .start }
         switch phase {
         case .starting, .running: return .keep
@@ -82,10 +85,11 @@ enum AudioSourceRule {
     /// 10, 20, 40, 80, then 160 s, so a source that keeps failing is not started and logged every
     /// 10 s for the rest of a stream. 0 once that time has passed, never more than the whole wait (a
     /// start stamped after `now`). Nil unless the source ended (`phase == .ended`) and one is still
-    /// wanted.
+    /// wanted, and nil while the sound is left off (`AudioNoAnswer`).
     static func retryIn(phase: Phase, wanted: AudioKey, lastStartAt: TimeInterval, failures: Int,
-                        now: TimeInterval) -> TimeInterval? {
+                        leftOff: Bool = false, now: TimeInterval) -> TimeInterval? {
         guard phase == .ended, wanted != .none else { return nil }
+        if leftOff { return nil }
         let doublings = min(max(failures, 1), 8) - 1
         let wait = min(retryCap, retryInterval * Double(1 << doublings))
         return max(0, wait - max(0, now - lastStartAt))
@@ -97,6 +101,51 @@ enum AudioSourceRule {
     static func failures(after previous: Int, ranFor: TimeInterval?) -> Int {
         if let ranFor, ranFor >= retryInterval { return 1 }
         return max(previous, 0) + 1
+    }
+}
+
+/// A start of the sound that macOS never answered (issue #706). The sound and the picture are captures of the same macOS
+/// service, and there a start that hangs can hold every start after it, the picture's too, until it lets go. So one such
+/// start is enough: no sound is asked for again, of any source, whatever the picture does meanwhile, until the next device
+/// that plays sound connects, or Send Audio is turned off and on (`turnedOn`). That one may try once more. A start that
+/// macOS answered, with a failure too, changes nothing here: it is tried again as before (`AudioSourceRule.retryIn`). And so
+/// is one that macOS answered soon after Sill gave up on it (`answeredLate`): the Mac was busy, and nothing hung.
+struct AudioNoAnswer: Equatable {
+    /// An answer this long after Sill gave up on the start, or sooner, is a busy Mac's: a picture's start took 7.2 s of a
+    /// Mac at full load (2026-12-25), and the one that hung in #706 was answered 370 s late.
+    static let busy: TimeInterval = 10
+
+    /// No sound is asked for.
+    private(set) var leftOff = false
+    /// The connected devices that play the sound.
+    private var devices = 0
+
+    /// A start failed: `answered`, macOS said so; else it said nothing in time.
+    mutating func startFailed(answered: Bool) {
+        if !answered { leftOff = true }
+    }
+
+    /// `count` devices that play the sound are connected now. More than before is a new connection: true when the sound,
+    /// left off until then, may be asked for again. Fewer is none (a device that left).
+    mutating func connected(devices count: Int) -> Bool {
+        defer { devices = count }
+        guard count > devices, leftOff else { return false }
+        leftOff = false
+        return true
+    }
+
+    /// macOS answered the start after all, `behind` seconds after Sill gave up on it: true when that was a busy Mac, so the
+    /// sound, left off until then, is tried again as any start that failed is.
+    mutating func answeredLate(behind: TimeInterval) -> Bool {
+        guard leftOff, behind <= Self.busy else { return false }
+        leftOff = false
+        return true
+    }
+
+    /// Send Audio was turned on: the person asks for the sound, so it may be asked for once more. True when it was left off.
+    mutating func turnedOn() -> Bool {
+        defer { leftOff = false }
+        return leftOff
     }
 }
 
