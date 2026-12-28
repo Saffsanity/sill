@@ -76,9 +76,30 @@ NATIVE = [
     ("native touch: a line with the switch off", "        guard on else { return nil }\n", ""),
     ("native touch: no word of the missing approval", "        if !canMake { return (", "        if false { return ("),
     ("native touch: no word of the missing Accessibility", "return accessibility ? nil : (", "return true ? nil : ("),
+    ("native touch: another word on the badge", 'static let badge = "Experimental"', 'static let badge = "Beta"'),
+    ("native touch: the badge not said", '{ title + ", " + badge }', "{ title }"),
+    ("native touch: the way out by a mode that is no mouse", "just switch Touch Mode to Trackpad on", "just switch Touch Mode to Native Touch on"),
     ("native touch: no way back in the footnote", "choose Direct Touch under Touch Mode", "choose Trackpad under Touch Mode"),
 ]
+# SettingsPanes.swift, which the check reads as text.
+PANES = os.path.join(WT, "Sources/SillMenuBar/SettingsPanes.swift")
+DRAWN = [
+    ("native touch: the switch without its badge", "{ NativeTouchName() }", "{ Text(NativeTouchPermission.title) }"),
+    ("native touch: Permissions' row without its badge", "            NativeTouchName()\n            Text(", "            Text(NativeTouchPermission.title)\n            Text("),
+    ("native touch: a name alone", "            Text(NativeTouchPermission.badge)\n", "            Text(NativeTouchPermission.title)\n"),
+    ("native touch: no way out under the switch", "                if macOSTakesIt { Footnote(NativeTouchPermission.whenTouchesStop) }\n", ""),
+]
 caught = 0
+with tempfile.TemporaryDirectory() as t:
+    exe = os.path.join(t, "c"); mf = os.path.join(t, "SettingsPanes.swift"); src = open(PANES, encoding="utf-8").read()
+    subprocess.run([os.path.join(HERE, "build.sh"), WT, exe], capture_output=True, text=True)
+    for name, old, new in DRAWN:
+        if src.count(old) != 1:
+            print(f"{name}: NOT APPLIED (pattern found {src.count(old)} times)"); continue
+        open(mf, "w", encoding="utf-8").write(src.replace(old, new, 1))
+        r = subprocess.run([exe, mf], capture_output=True, text=True, timeout=300)
+        caught += r.returncode != 0
+        print(f"{name}: {'caught' if r.returncode else 'NOT CAUGHT'}")
 for CF, name, old, new in [(CF, *m) for m in CONTROLLER] + [(NF, *m) for m in NATIVE]:
     src = open(CF).read()
     if src.count(old) != 1:
@@ -89,7 +110,7 @@ for CF, name, old, new in [(CF, *m) for m in CONTROLLER] + [(NF, *m) for m in NA
         subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, f"{os.path.basename(CF)}={mf}"], capture_output=True, text=True)
         if not os.path.exists(exe):
             print(f"{name}: did not compile"); continue
-        r = subprocess.run([exe], capture_output=True, text=True, timeout=300)
+        r = subprocess.run([exe, PANES], capture_output=True, text=True, timeout=300)
         if r.returncode != 0:
             caught += 1
             failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
@@ -106,13 +127,13 @@ for name, old, new in MUTANTS:
         subprocess.run([os.path.join(HERE, "build.sh"), WT, exe, mf], capture_output=True, text=True)
         if not os.path.exists(exe):
             print(f"{name}: did not compile (caught)"); caught += 1; continue
-        r = subprocess.run([exe], capture_output=True, text=True, timeout=300)
+        r = subprocess.run([exe, PANES], capture_output=True, text=True, timeout=300)
         if r.returncode != 0:
             caught += 1
             failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
             print(f"{name}: caught ({failed[0][:100] if failed else f'exit {r.returncode}'})")
         else:
             print(f"{name}: NOT CAUGHT")
-total = len(MUTANTS) + len(CONTROLLER) + len(NATIVE)
+total = len(MUTANTS) + len(CONTROLLER) + len(NATIVE) + len(DRAWN)
 print(f"mutants caught: {caught} of {total}")
 sys.exit(0 if caught == total else 1)
