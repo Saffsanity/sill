@@ -118,6 +118,11 @@ enum StatsForNerds {
         /// The route in the app's words: "Wi‑Fi", "Wired", "Direct", or "Remote" with how ("through Tailscale").
         var route: String?
         var remoteHow: String?
+        /// The connection's key exchange in words ("Key exchange X25519MLKEM768 · quantum-safe": KeyExchange.statsLine); nil
+        /// where its hellos were not read.
+        var keyExchange: String?
+        /// The mark before that row.
+        var keyMark: KeyMark?
         /// Which of the Mac's own links this session came in on, as the Mac says (`HostSettingsState.cameInOn`).
         var macSide: MacSide?
         var roundTrip: Spread?
@@ -259,7 +264,12 @@ enum StatsForNerds {
         var text: String
         var spoken: String
         var named = false
+        /// Drawn before the words, never copied nor spoken: it says no more than they do.
+        var mark: KeyMark? = nil
     }
+
+    /// What the key exchange's row has in front (ConnectionDetails.Mark, which the overlay draws).
+    enum KeyMark: Equatable { case lock, safe }
 
     struct Section: Equatable {
         var title: String
@@ -375,6 +385,7 @@ enum StatsForNerds {
             if let j = f.jitter { text += " · jitter \(j) ms"; spoken += ", jitter \(j)" }
             network.append(Row(text: text, spoken: spoken))
         }
+        if let keys = f.keyExchange { network.append(Row(text: keys, spoken: keys.replacingOccurrences(of: " · ", with: ", "), mark: f.keyMark)) }
         network.append(Row(text: "Received \(megabytes(f.received)) MB", spoken: "Received \(megabytes(f.received)) megabytes this session"))
         out.append(Section(title: "Network", rows: network, graphAfter: nil))
 

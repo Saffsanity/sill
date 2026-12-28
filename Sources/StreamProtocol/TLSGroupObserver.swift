@@ -11,8 +11,9 @@ import Network
 ///
 /// `report` runs once per connection that said anything, on the connection's queue: when both hellos
 /// have passed, when a direction turned out not to be a hello, or when the connection ended first.
-/// Each app writes one log line from it (Door on the Mac, DeviceTLS on the device). Not a switch:
-/// nothing a person sees, nothing on the wire.
+/// Each app writes one log line from it (Door on the Mac, DeviceTLS on the device), and the last few are
+/// kept with the parameters (`Box`), so either side can ask what a connection of its own negotiated
+/// (`observation(of:dialed:)`, for the status line, KeyExchange). Not a switch: nothing on the wire.
 public final class TLSGroupObserver: NWProtocolFramerImplementation {
     public static let label = "Sill TLS group"
     public static let definition = NWProtocolFramer.Definition(implementation: TLSGroupObserver.self)
@@ -21,10 +22,53 @@ public final class TLSGroupObserver: NWProtocolFramerImplementation {
     static let chunk = 16384
 
     public typealias Report = @Sendable (_ observation: TLSHello.Observation, _ remote: NWEndpoint?) -> Void
-    /// The report, carried in the framer's options (a closure is not an option value by itself).
+    /// The report, carried in the framer's options (a closure is not an option value by itself), and what
+    /// was seen under them: a dialed connection's own (its few attempts), or a listener's last connections,
+    /// by the peer's address and port. Both hellos have passed before a connection is ready, and what they said
+    /// is kept before the report runs, so a ready connection's is always here (unless `kept` later ones came).
     final class Box: @unchecked Sendable {
         let report: Report
+        static let kept = 64
+        private let lock = NSLock()
+        private var seen: [(remote: String, observation: TLSHello.Observation)] = []
         init(_ report: @escaping Report) { self.report = report }
+
+        func keep(_ o: TLSHello.Observation, _ remote: NWEndpoint?) {
+            guard let remote else { return }
+            let name = "\(remote)"
+            lock.lock(); defer { lock.unlock() }
+            seen.removeAll { $0.remote == name }      // a port used again: the newer connection's
+            seen.append((name, o))
+            if seen.count > Self.kept { seen.removeFirst(seen.count - Self.kept) }
+        }
+
+        /// What was seen with `remote`; for a dialed connection whose path does not name its address yet, what every
+        /// attempt under these parameters agreed on, and nothing when they did not.
+        func find(_ remotes: [NWEndpoint], dialed: Bool) -> TLSHello.Observation? {
+            lock.lock(); defer { lock.unlock() }
+            for r in remotes {
+                if let hit = seen.last(where: { $0.remote == "\(r)" }) { return hit.observation }
+            }
+            guard dialed, let last = seen.last?.observation,
+                  seen.allSatisfy({ KeyExchange($0.observation) == KeyExchange(last) }) else { return nil }
+            return last
+        }
+    }
+
+    /// What `connection`'s two hellos said, once it is ready; nil when its parameters carry no observer (a plain
+    /// connection). `dialed`: this side made the connection (its parameters are its own); false for one a listener
+    /// accepted, whose parameters it shares with every other, so only its own peer's address and port will do.
+    public static func observation(of connection: NWConnection, dialed: Bool) -> TLSHello.Observation? {
+        for case let framer as NWProtocolFramer.Options in connection.parameters.defaultProtocolStack.applicationProtocols {
+            guard let box = framer[reportKey] as? Box else { continue }
+            return box.find([connection.currentPath?.remoteEndpoint, connection.endpoint].compactMap { $0 }, dialed: dialed)
+        }
+        return nil
+    }
+
+    /// The same, as the status line has it (KeyExchange).
+    public static func keyExchange(of connection: NWConnection, dialed: Bool) -> KeyExchange? {
+        observation(of: connection, dialed: dialed).flatMap(KeyExchange.init)
     }
 
     /// Puts the observer right below TLS in `parameters` (between TLS and TCP), with `report`.
@@ -48,13 +92,13 @@ public final class TLSGroupObserver: NWProtocolFramerImplementation {
 
     private var inbound = TLSHello.Flight()
     private var outbound = TLSHello.Flight()
-    private var report: Report?
+    private var box: Box?
     private var reported = false
     private var inputPassed = false
     private var outputPassed = false
 
     public required init(framer: NWProtocolFramer.Instance) {
-        report = (framer.options[Self.reportKey] as? Box)?.report
+        box = framer.options[Self.reportKey] as? Box
     }
 
     public func start(framer: NWProtocolFramer.Instance) -> NWProtocolFramer.StartResult { .ready }
@@ -97,7 +141,8 @@ public final class TLSGroupObserver: NWProtocolFramerImplementation {
     private func send(_ o: TLSHello.Observation, _ framer: NWProtocolFramer.Instance) {
         guard !reported else { return }
         reported = true
-        report?(o, framer.remote)
+        box?.keep(o, framer.remote)
+        box?.report(o, framer.remote)
     }
 
     public func wakeup(framer: NWProtocolFramer.Instance) {}

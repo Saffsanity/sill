@@ -40,6 +40,16 @@ enum SettingsPane {
     static func sideBySide(_ area: CGSize) -> Bool {
         area.width > area.height && area.width >= twoFrom.width && area.height >= twoFrom.height
     }
+    /// The card a tap on the connection's line opens (ConnectionPane).
+    enum CardPlace: Equatable { case sheet, centre, page }
+    static let maxCard: CGFloat = 430
+    static let cardGap: CGFloat = 8
+    /// A screen at least this wide and this tall has the card in its middle (an iPad's, the Duo's open flat).
+    static let cardCentres: CGFloat = 600
+    /// The least height below (and above) the laptop pose's fold for the card to be a page there.
+    static let minCardPage: CGFloat = 200
+    /// Whether a finger that lets go of the sheet closes it: drawn down far enough, or thrown there.
+    static func closesCard(drawn: CGFloat, heading: CGFloat) -> Bool { drawn > 0 && (drawn > 90 || heading > 220) }
 
     /// A scroll view's edges, from its leading one (the pure layout's names for SwiftUI's `Edge.Set`).
     struct Edges: OptionSet, Equatable {
@@ -210,6 +220,31 @@ enum SettingsPane {
         /// they share the row with Done.
         var headerWords: CGFloat? {
             arrangement == .twoColumns ? max(0, mac.width - 2 * Self.headerInset) : nil
+        }
+
+        /// Where the connection's card goes (ConnectionPane): beside a fold on this device's page, so nothing lies across it;
+        /// up from the bottom where the screen is narrow or low; in the middle of any other, over both pages too where two stand
+        /// side by side without a fold.
+        var cardPlace: SettingsPane.CardPlace {
+            if band != nil { return .page }
+            return size.width >= SettingsPane.cardCentres && size.height >= SettingsPane.cardCentres ? .centre : .sheet
+        }
+
+        /// The laptop pose's page below its fold, for the card alone: the rows are one list across it, which scrolls off it, and a
+        /// card would stand on it. Nil without a fold across the screen, or with one too near an edge.
+        func belowFold(_ fold: FoldInfo) -> CGRect? {
+            guard arrangement == .oneColumn, let across = fold.horizontalBand, across.minY >= SettingsPane.minCardPage,
+                  size.height - across.maxY - bottom >= SettingsPane.minCardPage else { return nil }
+            return CGRect(x: 0, y: across.maxY, width: size.width, height: size.height - across.maxY)
+        }
+
+        /// `cardPlace` with the laptop pose's fold counted: a page there too.
+        func cardPlace(around fold: FoldInfo) -> SettingsPane.CardPlace { belowFold(fold) == nil ? cardPlace : .page }
+
+        /// How wide the card is there: its page's column, or the screen less the gap at each side; never wider than its picture
+        /// looks right at.
+        var cardWidth: CGFloat {
+            min(SettingsPane.maxCard, cardPlace == .page ? device.width : max(0, size.width - 2 * SettingsPane.cardGap))
         }
 
         /// The edges of each part's scroll view where iOS's own scroll edge effect (iOS 26 and later: a blur that

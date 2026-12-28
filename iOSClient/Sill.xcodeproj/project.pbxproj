@@ -131,6 +131,7 @@
 		A1000001000000000000AE01 /* VersionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE01 /* VersionLabel.swift */; };
 		A1000001000000000000B154 /* ThanksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C154 /* ThanksPage.swift */; };
 		A1000001000000000000B155 /* Thanks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C155 /* Thanks.swift */; };
+		A1000001000000000000ACD2 /* ConnectionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FCD2 /* ConnectionCard.swift */; };
 		A1000001000000000000AD53 /* ColorSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD53 /* ColorSegments.swift */; };
 		A1000001000000000000A5E1 /* SettingsPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F5E1 /* SettingsPane.swift */; };
 		A1000001000000000000A64A /* TextFieldKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F64A /* TextFieldKeyboard.swift */; };
@@ -149,6 +150,7 @@
 		A1000001000000000000A6B3 /* SettingsPager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F6B3 /* SettingsPager.swift */; };
 		A1000001000000000000A7C6 /* SettingsBackDrag.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7C6 /* SettingsBackDrag.swift */; };
 		A1000001000000000000A7C7 /* SettingsBackSwipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F7C7 /* SettingsBackSwipe.swift */; };
+		A1000001000000000000ACD1 /* ConnectionPane.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FCD1 /* ConnectionPane.swift */; };
 		A1000001000000000000A6B4 /* FullRate.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F6B4 /* FullRate.swift */; };
 		A1000001000000000000A6B5 /* FullRatePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F6B5 /* FullRatePolicy.swift */; };
 		A1000001000000000000A6B6 /* FullRateAnimation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F6B6 /* FullRateAnimation.swift */; };
@@ -376,6 +378,7 @@
 		A1000001000000000000FE01 /* VersionLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionLabel.swift; sourceTree = "<group>"; };
 		A1000001000000000000C154 /* ThanksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThanksPage.swift; sourceTree = "<group>"; };
 		A1000001000000000000C155 /* Thanks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Thanks.swift; path = ../Sources/SillMenuBar/Thanks.swift; sourceTree = SOURCE_ROOT; };
+		A1000001000000000000FCD2 /* ConnectionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConnectionCard.swift; path = ../Sources/SillMenuBar/ConnectionCard.swift; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000FD53 /* ColorSegments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColorSegments.swift; path = ../Sources/SillMenuBar/ColorSegments.swift; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000F5E1 /* SettingsPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPane.swift; sourceTree = "<group>"; };
 		A1000001000000000000F64A /* TextFieldKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextFieldKeyboard.swift; sourceTree = "<group>"; };
@@ -394,6 +397,7 @@
 		A1000001000000000000F6B3 /* SettingsPager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsPager.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7C6 /* SettingsBackDrag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBackDrag.swift; sourceTree = "<group>"; };
 		A1000001000000000000F7C7 /* SettingsBackSwipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBackSwipe.swift; sourceTree = "<group>"; };
+		A1000001000000000000FCD1 /* ConnectionPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionPane.swift; sourceTree = "<group>"; };
 		A1000001000000000000F6B4 /* FullRate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullRate.swift; sourceTree = "<group>"; };
 		A1000001000000000000F6B5 /* FullRatePolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullRatePolicy.swift; sourceTree = "<group>"; };
 		A1000001000000000000F6B6 /* FullRateAnimation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FullRateAnimation.swift; sourceTree = "<group>"; };
@@ -593,6 +597,7 @@
 				A1000001000000000000FE01 /* VersionLabel.swift */,
 				A1000001000000000000C154 /* ThanksPage.swift */,
 				A1000001000000000000C155 /* Thanks.swift */,
+				A1000001000000000000FCD2 /* ConnectionCard.swift */,
 				A1000001000000000000FD53 /* ColorSegments.swift */,
 				A1000001000000000000F5E1 /* SettingsPane.swift */,
 				A1000001000000000000F64A /* TextFieldKeyboard.swift */,
@@ -611,6 +616,7 @@
 				A1000001000000000000F6B3 /* SettingsPager.swift */,
 				A1000001000000000000F7C6 /* SettingsBackDrag.swift */,
 				A1000001000000000000F7C7 /* SettingsBackSwipe.swift */,
+				A1000001000000000000FCD1 /* ConnectionPane.swift */,
 				A1000001000000000000F6B4 /* FullRate.swift */,
 				A1000001000000000000F6B5 /* FullRatePolicy.swift */,
 				A1000001000000000000F6B6 /* FullRateAnimation.swift */,
@@ -953,6 +959,7 @@
 				A1000001000000000000AE01 /* VersionLabel.swift in Sources */,
 				A1000001000000000000B154 /* ThanksPage.swift in Sources */,
 				A1000001000000000000B155 /* Thanks.swift in Sources */,
+				A1000001000000000000ACD2 /* ConnectionCard.swift in Sources */,
 				A1000001000000000000AD53 /* ColorSegments.swift in Sources */,
 				A1000001000000000000A5E1 /* SettingsPane.swift in Sources */,
 				A1000001000000000000A64A /* TextFieldKeyboard.swift in Sources */,
@@ -971,6 +978,7 @@
 				A1000001000000000000A6B3 /* SettingsPager.swift in Sources */,
 				A1000001000000000000A7C6 /* SettingsBackDrag.swift in Sources */,
 				A1000001000000000000A7C7 /* SettingsBackSwipe.swift in Sources */,
+				A1000001000000000000ACD1 /* ConnectionPane.swift in Sources */,
 				A1000001000000000000A6B4 /* FullRate.swift in Sources */,
 				A1000001000000000000A6B5 /* FullRatePolicy.swift in Sources */,
 				A1000001000000000000A6B6 /* FullRateAnimation.swift in Sources */,
