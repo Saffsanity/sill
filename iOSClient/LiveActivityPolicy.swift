@@ -111,9 +111,9 @@ enum LiveActivities {
         guard let first = transfers.first else { return nil }
         let files = transfers.reduce(0) { $0 + $1.files }
         let moved = transfers.reduce(UInt64(0)) { $0 &+ min($1.moved, $1.total) }, total = transfers.reduce(UInt64(0)) { $0 &+ $1.total }
-        let what = named(files, first: transfers.lazy.compactMap(\.name).first { !$0.isEmpty }), mac = mac.isEmpty ? "your Mac" : mac
+        let what = named(files, first: transfers.lazy.compactMap(\.name).first { !$0.isEmpty }), mac = mac.isEmpty ? String(localized: "your Mac") : mac
         let both = transfers.contains { $0.out != first.out }
-        let title = both ? "\(what) on their way" : first.out ? "Sending \(what) to \(mac)" : "Receiving \(what) from \(mac)"
+        let title = both ? String(localized: "\(what) on their way") : first.out ? String(localized: "Sending \(what) to \(mac)") : String(localized: "Receiving \(what) from \(mac)")
         let waits = moved == 0 ? transfers.compactMap(\.waits).first : nil
         let share = total == 0 ? 0 : Int((Double(moved) / Double(total) * 100).rounded(.down))
         return Words(title: title, detail: waits ?? "\(share)% · \(size(moved, of: total))",
@@ -122,8 +122,8 @@ enum LiveActivities {
 
     /// "Budget.xlsx", "Budget.xlsx and 2 more", or the count alone where no name is known: "3 files".
     private static func named(_ files: Int, first name: String?) -> String {
-        guard let name else { return files == 1 ? "1 file" : "\(files) files" }
-        return files == 1 ? short(name) : "\(short(name)) and \(files - 1) more"
+        guard let name else { return files == 1 ? String(localized: "1 file") : String(localized: "\(files) files") }
+        return files == 1 ? short(name) : String(localized: "\(short(name)) and \(files - 1) more")
     }
 
     /// The most characters of a name on the card: iOS cuts a title at its end, where the Mac's name is.
@@ -137,14 +137,14 @@ enum LiveActivities {
     }
 
     /// "1.2 GB of 2.9 GB": decimal, as Finder and the chip count.
-    static func size(_ moved: UInt64, of total: UInt64) -> String { "\(size(moved)) of \(size(total))" }
+    static func size(_ moved: UInt64, of total: UInt64) -> String { String(localized: "\(size(moved)) of \(size(total))") }
 
     private static func size(_ bytes: UInt64) -> String {
         for (scale, unit) in [(1e12, "TB"), (1e9, "GB"), (1e6, "MB"), (1e3, "KB")] where Double(bytes) >= scale {
             let v = Double(bytes) / scale
             return v < 9.95 ? String(format: "%.1f", v) + " " + unit : "\(Int(v.rounded())) \(unit)"
         }
-        return bytes == 1 ? "1 byte" : "\(bytes) bytes"
+        return bytes == 1 ? String(localized: "1 byte") : String(localized: "\(bytes) bytes")
     }
 
     /// iOS's card is told at most this often, however fast the bytes go: each word to it costs.
