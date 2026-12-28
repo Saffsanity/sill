@@ -174,7 +174,7 @@ ok("overlap: two rows of one list, by what shows of them; never a row and the ba
 ok("what its list has scrolled away is not on the screen", rules(("button", "Gone", [10, 620, 380, 20], 0), scrolls=LIST) == [])
 ok("small", rules(("switch", "Low switch", [10, 100, 60, 31])) == ["small"] and rules(("button", "Thin", [10, 100, 30, 60])) == ["small"])
 ok("small: not a row of a list, whose words alone are measured", rules(("switch", "Row", [10, 200, 380, 28], 0), scrolls=LIST) == []
-   and rules(("switch", "Row", [10, 200, 380, 28], 0), scrolls=[([0, 100, 400, 500], [400, 400])]) == [])
+   and rules(("button", "Choice", [250, 200, 110, 34], 0), scrolls=[([0, 100, 400, 500], [400, 400])]) == [])
 ok("small: nor a row in no list", rules(("button", "Row", [10, 200, 380, 20])) == [])
 made = {"elements": [{"kind": "button", "label": "60 fps", "frame": [10, 200, 64, 32], "segment": True}], "scrolls": []}
 ok("small: nor iOS's own segments", s.findings(SCREEN, made, [], 0.5) == [])
