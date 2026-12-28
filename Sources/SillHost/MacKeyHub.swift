@@ -4,6 +4,8 @@ import StreamProtocol
 /// What the keys the Mac does itself need of the Mac but its windows and apps (kind 67; MacKeyPolicy). SystemMacKeys does
 /// it, in Sill.app and on the command line's real host; RecordedMacKeys only says what it was asked, on every test host, so
 /// no test changes this Mac's sound, disks, clipboard or sleep, or runs one of the person's shortcuts.
+///
+/// Each may take as long as macOS, a disk or a person does, and holds the main thread for none of it (MacKeyAway).
 @MainActor
 protocol MacKeyDoing: AnyObject {
     typealias No = MacKeyPolicy.No
@@ -17,11 +19,11 @@ protocol MacKeyDoing: AnyObject {
     /// Whether the Mac's microphones are muted, and the names of those that cannot be.
     func microphones() async -> Result<MacMics, No>
     func mute(_ on: Bool) async -> Result<MacMics, No>
-    func stayAwake(_ on: Bool) -> Bool
+    func stayAwake(_ on: Bool) async -> Bool
     func eject() async -> Result<(gone: [String], busy: [String]), No>
     /// The person picks; the color's code is on the Mac's clipboard then.
     func pickColor() async -> Result<String, No>
-    var canSleep: Bool { get }
+    func canSleep() async -> Bool
     func sleep()
     /// Opened; the process that shows it, when it is known.
     func open(_ place: MacPlace) async -> Result<Int32?, No>
@@ -37,6 +39,10 @@ struct MacMics: Equatable, Sendable {
 /// The keys of the devices' key rows that this Mac does itself (kind 67): takes each ask, judges it (MacKeyPolicy.refusal,
 /// when it comes and again when its turn does), has it done and answers that device. Main actor, the coordinator's. What
 /// moves a window or an app is the coordinator's own (`moveWindow`, `switchApp`, `stageManager`, `opened`).
+///
+/// A press is a line in the log when it is taken and one when it ends, so that whatever stands still names its key. One that
+/// the Mac has not done within the key's time (MacKeyPolicy.within) is answered as that; it goes on, is not begun a second time
+/// meanwhile, and its end is the log's (MacKeyErrands).
 @MainActor
 final class MacKeyHub {
     typealias Why = MacKeyAnswer.Why
@@ -67,6 +73,8 @@ final class MacKeyHub {
     /// How long until a device hears that its shortcut runs, and from the answer to Sleep until the Mac sleeps. Checks say less.
     var shortcutAnswersAfter = MacKeyPolicy.Shortcuts.answersAfter
     var sleepsAfter = 1.0
+    /// How long each key may take until its device hears that the Mac has not done it yet.
+    var within: (MacKey) -> Double = MacKeyPolicy.within
 
     private(set) var awakeBy: String?
     private var recent: [ObjectIdentifier: [Double]] = [:]
@@ -78,7 +86,9 @@ final class MacKeyHub {
     /// The list being read now: whoever asks meanwhile waits for the same one.
     private var listing: Task<Result<[MacKeyAnswer.Item], No>, Never>?
     private var picking = false
-    private var ejecting = false
+    private let errands = MacKeyErrands()
+    /// What the Mac still owes an end, by name.
+    var out: Set<String> { errands.out }
     private var quitting = false
     /// The quick keys, one after the other in the order they came.
     private var turn: Task<Void, Never>?
@@ -127,10 +137,17 @@ final class MacKeyHub {
 
     /// Stay Awake turned off at the Mac, in Sill's menu.
     func endStayAwake() {
-        guard awakeBy != nil, doer.stayAwake(false) else { return }
-        awake(nil)
-        say("Stay Awake turned off at this Mac.")
-        changed(.stayAwake, false, except: nil)
+        guard awakeBy != nil else { return }
+        let off = { [weak self] (went: Bool) in
+            guard let self, went, self.awakeBy != nil else { return }
+            self.awake(nil)
+            self.say("Stay Awake turned off at this Mac.")
+            self.changed(.stayAwake, false, except: nil)
+        }
+        Task {
+            if case .back(let went) = await errands.run(MacKey.stayAwake.rawValue, within: within(.stayAwake), { await self.doer.stayAwake(false) },
+                                                        late: { went, _ in off(went) }) { off(went) }
+        }
     }
 
     func quit() {
@@ -154,6 +171,7 @@ final class MacKeyHub {
         // Its turn came later than the ask: judged again, as it stands now.
         guard !quitting, let s = standing(id) else { return }
         if let why = refusal(ask, s) { finish(ask, no(ask, No(why)), by: id, name: name); return }
+        if ask.look != true { say(MacKeyPolicy.taken(key, device: name)) }
         let answer = ask.look == true ? await looked(ask, key) : await pressed(ask, key, by: id, name: name)
         finish(ask, answer, by: id, name: name)
         if key == .sleep, answer.done == true { await fallAsleep(id, name: name) }
@@ -164,6 +182,30 @@ final class MacKeyHub {
         say(MacKeyPolicy.line(ask, answer, device: name))
         guard let s = standing(id), s.paired else { return }
         send(s.locked ? no(ask, No(.locked)) : answer, id)
+    }
+
+    /// `work`, for as long as the key may take. `after`: what is still to do for one that was done later than that.
+    private func inTime<T>(_ key: MacKey, _ name: String? = nil, for device: String, _ work: @escaping @MainActor () async -> Result<T, No>,
+                           after: @escaping @MainActor (T) -> Void = { _ in }) async -> Result<T, No> {
+        let end = await errands.run(name ?? key.rawValue, within: within(key), work) { [weak self] got, seconds in
+            guard let self, !self.quitting else { return }
+            var why: Why?
+            switch got {
+            case .success(let done): after(done)
+            case .failure(let no): why = no.why
+            }
+            self.say(MacKeyPolicy.late(key, why, after: seconds, device: device))
+        }
+        switch end {
+        case .back(let got): return got
+        case .waiting: return .failure(No(.waiting))
+        case .out: return .failure(No(.busy))
+        }
+    }
+
+    private func inTime(_ key: MacKey, _ name: String? = nil, for device: String, _ work: @escaping @MainActor () async -> No?) async -> No? {
+        let end: Result<Void, No> = await inTime(key, name, for: device, { await work().map { .failure($0) } ?? .success(()) })
+        if case .failure(let why) = end { return why } else { return nil }
     }
 
     private func overflow(at now: Double) {
@@ -230,23 +272,27 @@ final class MacKeyHub {
         case .stayAwake:
             let on = MacKeyPolicy.turned(ask, from: awakeBy != nil)
             if on != (awakeBy != nil) {
-                if doer.stayAwake(on) { awake(on ? name : nil); changed(key, on, except: id) } else { failed = No(.failed) }
+                // Done later than its time: its device hears how the key stands then, as the others do.
+                let end: Result<Void, No> = await inTime(key, for: name, { await self.doer.stayAwake(on) ? .success(()) : .failure(No(.failed)) },
+                                                         after: { self.awake(on ? name : nil); self.changed(key, on, except: nil) })
+                switch end {
+                case .success: awake(on ? name : nil); changed(key, on, except: id)
+                case .failure(let why): failed = why
+                }
             }
             a.on = awakeBy != nil
-        case .switchApp: failed = await switchApp(name)
-        case .leftHalf, .rightHalf, .fill, .nextDisplay: failed = await moveWindow(key)
+        case .switchApp: failed = await inTime(key, for: name) { await self.switchApp(name) }
+        // One name for the four: two at once would move one window to two places.
+        case .leftHalf, .rightHalf, .fill, .nextDisplay: failed = await inTime(key, "move a window", for: name) { await self.moveWindow(key) }
         case .stageManager: failed = stageManager()
         case .open:
             guard let place = MacPlace.read(ask.with) else { failed = No(.notThat); break }
-            switch await doer.open(place) {
+            switch await inTime(key, MacOpening.errand(place), for: name, { await self.doer.open(place) }) {
             case .success(let pid): await opened(pid, name)
             case .failure(let why): failed = why
             }
         case .ejectDisks:
-            guard !ejecting else { failed = No(.busy); break }
-            ejecting = true
-            defer { ejecting = false }
-            switch await doer.eject() {
+            switch await inTime(key, for: name, { await self.doer.eject() }) {
             case .success(let e):
                 a.say = MacKeyPolicy.ejected(e.gone, busy: e.busy)
                 if e.gone.isEmpty, e.busy.isEmpty { failed = No(.nothing) } else if !e.busy.isEmpty { failed = No(.failed, a.say) }
@@ -260,7 +306,7 @@ final class MacKeyHub {
             case .success(let code): a.say = code
             case .failure(let why): failed = why
             }
-        case .sleep: if !doer.canSleep { failed = No(.failed) }
+        case .sleep: failed = await inTime(key, for: name) { await self.doer.canSleep() ? nil : No(.failed) }
         }
         return failed.map { no(ask, $0) } ?? a
     }
@@ -275,6 +321,7 @@ final class MacKeyHub {
             return
         }
         runs.insert(shortcut)
+        say(MacKeyPolicy.taken(.shortcut, device: name))
         var answered = false
         Task {
             try? await Task.sleep(for: .seconds(self.shortcutAnswersAfter))

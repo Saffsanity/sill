@@ -17,13 +17,15 @@ final class MacSound: @unchecked Sendable {
     /// `work` on the queue, or nil when macOS did not answer in time or still owes the last answer.
     func ask<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T? {
         guard begin() else { return nil }
-        return try? await AnswerWithin.wait(seconds: Self.within, what: "about its sound") { (answer: @escaping (Result<T, Error>) -> Void) in
+        return try? await AnswerWithin.wait(seconds: Self.within, what: "about its sound", { (answer: @escaping (Result<T, Error>) -> Void) in
             self.queue.async {
                 let got = work()
                 self.lock.lock(); self.out = false; self.lock.unlock()
                 answer(.success(got))
             }
-        }
+        }, late: { _, behind in
+            print("Sound: macOS answered a key of a device's key row \(AnswerWithin.words(Self.within + behind.rounded())) after it was asked; the device had been told it didn't.")
+        })
     }
 
     private func begin() -> Bool {

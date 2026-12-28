@@ -124,6 +124,8 @@ public struct MacKeyAnswer: Codable, Hashable, Sendable {
         case cancelled
         /// macOS or the app did not do it.
         case failed
+        /// Not done yet: the Mac may be asking its person something. It may still be done.
+        case waiting
     }
 
     public init(key: String, n: Int? = nil, done: Bool? = nil, on: Bool? = nil, why: Why? = nil, say: String? = nil,

@@ -350,7 +350,7 @@ device keeps working with Macs from the first public build on, or each says why
   each ask with its `n` (`done`, `on`, `why`, `say`, `items` of `id` and `name`, `more`), 256 KB at most, and one without `n` when a
   toggle that connection asked about was changed by something else. A key's name is never renamed or used again; a later key is one
   more name and needs no generation, for a device asks only for what the list names and a host answers a name it does not know with
-  `why` "unknown". `why` is a string: a reason a device does not know is shown by its `say`. Honoured from a paired session on an
+  `why` "unknown". `why` "waiting": the Mac has not done it yet and still may, and nothing more comes for that `n`. `why` is a string: a reason a device does not know is shown by its `say`. Honoured from a paired session on an
   unlocked Mac alone, ten a second. An older device never asks and skips the key in the list; an older host names none and is asked
   nothing. An app to open stays kind 7, and a key that is only a combination stays kind 8, which every host takes.
 - Names (docs/names-plan.md), once a public build carries them: the hello's and the stats' `name` are

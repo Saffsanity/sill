@@ -3,7 +3,7 @@ Each changes one place, is compiled with the check as one module (../module.py) 
 module.LIMIT and counts as caught. usage: mutants.py ROOT"""
 import os, signal, subprocess, sys, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-import module
+import calls, module
 
 module.LIMIT = 60       # the check itself takes about five seconds
 
@@ -22,7 +22,7 @@ def watch_memory(most_kb=2_000_000):
 
 threading.Thread(target=watch_memory, daemon=True).start()
 W, P, H = "Sources/StreamProtocol/MacKeys.swift", "Sources/SillHost/MacKeyPolicy.swift", "Sources/SillHost/MacKeyHub.swift"
-C, L = "Sources/SillHost/CommandRun.swift", "iOSClient/MacKeyLink.swift"
+C, L, A = "Sources/SillHost/CommandRun.swift", "iOSClient/MacKeyLink.swift", "Sources/SillHost/MacKeyAway.swift"
 M = [
     # The wire
     ("kind 67 as 251", "Sources/StreamProtocol/StreamMessage.swift", "    case macKey = 67", "    case macKey = 251"),
@@ -105,7 +105,7 @@ M = [
     ("a toggle nobody else hears of", H, "for other in watching[key] ?? [] where other != id {", "for other in [ObjectIdentifier]() where other != id {"),
     ("the one that pressed hears twice", H, "where other != id {", "{"),
     ("a device that left hears on", H, "for key in watching.keys { watching[key]?.remove(id) }", ""),
-    ("awake though macOS said no", H, "if doer.stayAwake(on) { awake(on ? name : nil); changed(key, on, except: id) } else { failed = No(.failed) }", "_ = doer.stayAwake(on); awake(on ? name : nil); changed(key, on, except: id)"),
+    ("awake though macOS said no", H, "await self.doer.stayAwake(on) ? .success(()) : .failure(No(.failed))", "_ = await self.doer.stayAwake(on); return .success(())"),
     ("the menu not told", H, "        awakeBy = by\n        onStayAwake(by)", "        awakeBy = by"),
     ("anything opened", H, "guard let place = MacPlace.read(ask.with) else { failed = No(.notThat); break }", 'let place = MacPlace.read(ask.with) ?? .folder(ask.with ?? "/")'),
     ("a page not followed", H, "case .success(let pid): await opened(pid, name)", "case .success: break"),
@@ -120,6 +120,37 @@ M = [
     ("no disk is done", H, "if e.gone.isEmpty, e.busy.isEmpty { failed = No(.nothing) } else if", "if"),
     ("sleeps for a device removed", H, "guard !quitting, let s = standing(id), s.paired, !s.locked else { return }\n        doer.sleep()", "doer.sleep()"),
     ("quits and goes on", H, "guard !quitting, let s = standing(id) else { return }\n        let last", "guard let s = standing(id) else { return }\n        let last"),
+    # What macOS does not answer
+    ("a press not in the log as it begins", H, "        if ask.look != true { say(MacKeyPolicy.taken(key, device: name)) }\n", ""),
+    ("a late end not said", H, "            self.say(MacKeyPolicy.late(key, why, after: seconds, device: device))\n", ""),
+    ("a late end said as Sill quits", H, "guard let self, !self.quitting else { return }", "guard let self else { return }"),
+    ("not in time is failed", H, "case .waiting: return .failure(No(.waiting))", "case .waiting: return .failure(No(.failed))"),
+    ("still out is waited for", H, "case .out: return .failure(No(.busy))", "case .out: return .failure(No(.waiting))"),
+    ("Open without an end to its wait", H, "switch await inTime(key, MacOpening.errand(place), for: name, { await self.doer.open(place) }) {", "switch await doer.open(place) {"),
+    ("the disks without an end to theirs", H, "switch await inTime(key, for: name, { await self.doer.eject() }) {", "switch await doer.eject() {"),
+    ("a window key without one", H, 'failed = await inTime(key, "move a window", for: name) { await self.moveWindow(key) }', "failed = await moveWindow(key)"),
+    ("two window keys at once", H, 'inTime(key, "move a window", for: name)', "inTime(key, for: name)"),
+    ("on in the end and nobody told", H, "after: { self.awake(on ? name : nil); self.changed(key, on, except: nil) }", "after: { _ in }"),
+    ("on in the end, its own device not told", H, "self.changed(key, on, except: nil) }", "self.changed(key, on, except: id) }"),
+    ("a time past the device's own", P, "case .ejectDisks: return 150", "case .ejectDisks: return 200"),
+    ("Open's time past the device's", P, "        default: return 5\n", "        default: return 12\n"),
+    ("a question not pointed to", P, "case (.waiting, .open): return \"Your Mac hasn’t opened that yet. It might be asking you something, so take a look at its screen.\"", "case (.waiting, .open): return \"Your Mac hasn’t opened that yet.\""),
+    ("a no in the end said as done", P, 'why.map { "not done (\\($0)) in the end" } ?? "done in the end"', '"done in the end"'),
+    ("begun twice", A, "guard out.insert(name).inserted else { return .out }", "out.insert(name)"),
+    ("out for good", A, "                self.out.remove(name)\n", ""),
+    ("no end to the wait for the Mac", A, "try? await Task.sleep(for: .seconds(seconds))", "try? await Task.sleep(for: .seconds(seconds * 1000))"),
+    ("told late though in time", A, "                limit.cancel()\n                c.resume(returning: .back(got))", "                limit.cancel()\n                late(got, 0)\n                c.resume(returning: .back(got))"),
+    ("late and never told", A, "guard !settled else { return late(got, (ContinuousClock.now - began) / .seconds(1)) }", "guard !settled else { return }"),
+    ("on the caller's thread", A, "Thread.detachNewThread { c.resume(returning: body()) }", "c.resume(returning: body())"),
+    ("on Swift's own threads", A, "Thread.detachNewThread { c.resume(returning: body()) }", "Task.detached { c.resume(returning: body()) }"),
+    ("a folder looked at where it stands", A, "guard await MacKeyAway.run({ isFolder(path) }) else", "guard isFolder(path) else"),
+    ("an app opened", A, "            guard await !MacKeyAway.run({ isPackage(path) }) else { return .failure(No(.notThat)) }\n", "            _ = isPackage\n"),
+    ("opened by whatever opens folders", A, 'return ["-b", finder, full(typed)]', "return [full(typed)]"),
+    ("an address read as a file", A, 'return ["-u", url.absoluteString]', "return [url.absoluteString]"),
+    ("a path as it was typed", A, "URL(fileURLWithPath: (typed as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL.path", "typed"),
+    ("a folder not let have, not said", A, "if case .folder = place { return .failure(No(.failed, MacKeyPolicy.folderNotOpened)) }", ""),
+    ("not opened is opened", A, "== .exited(0) else {", "!= .noStart else {"),
+    ("an address waits for a folder", A, 'return "open an address" } else', 'return "open a folder" } else'),
     # The command's runner
     ("no end to a run", C, "timer.resume()\n", "timer.resume(); timer.suspend(); defer { timer.resume() }\n"),
     ("one that will not end is left", C, "if p.isRunning { kill(p.processIdentifier, SIGKILL) }", ""),
@@ -139,4 +170,36 @@ M = [
     ("those who wait are left waiting", L, "for (_, ask) in left { ask.then(nil) }", ""),
     ("a color given twelve seconds", L, "case .pickColor: return nil", "case .pickColor: return 12"),
 ]
-sys.exit(0 if module.mutate("mac-keys", M, sys.argv[1]) else 1)
+# The sources calls.py reads: each change must be a fault to it (nothing is compiled).
+D, S = calls.DOER, calls.COORDINATOR
+T = [
+    ("a folder opened by NSWorkspace", D, "{ await opening.open(place) }", "{ .success(NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: \"/\") ? 1 : nil) }"),
+    ("awake on the main thread", D, "assertion = await MacKeyAway.run { Calls.keepAwake() }", "assertion = Calls.keepAwake()"),
+    ("a disk on the main thread", D, "let disks = await MacKeyAway.run { MacKeyPolicy.Disks.toEject(Calls.mounted()) }", "let disks = MacKeyPolicy.Disks.toEject(Calls.mounted())"),
+    ("the clipboard on the main thread", D, "guard await MacKeyAway.run({ Calls.copy(code) }) else", "guard NSPasteboard.general.setString(code, forType: .string) else"),
+    ("Open's look on its own", D, "MacOpening(isFolder: { Calls.isFolder($0) }", "MacOpening(isFolder: { FileManager.default.fileExists(atPath: $0) }"),
+    ("sleep on the main thread", D, "func sleep() { Task { await MacKeyAway.run { Calls.sleep() } } }", "func sleep() { Calls.sleep() }"),
+    ("a window moved on the main thread", S, ": await MacKeyAway.run { MacKeyWindows.move(which, key, areas: areas) }", ": MacKeyWindows.move(which, key, areas: areas)"),
+    ("Sill's own window moved off it", S, "let why = which.pid == getpid() ? MacKeyWindows.move(which, key, areas: areas) : await", "let why = await"),
+    ("Switch App on the main thread", S, "guard pid == getpid() ? Self.bringForward(pid: pid) : await MacKeyAway.run({ Self.bringForward(pid: pid) }) else", "guard activate(pid: pid) else"),
+]
+
+
+def read_mutants(root):
+    text = {f: open(os.path.join(root, f)).read() for f in (D, S)}
+    caught = 0
+    for name, f, old, new in T:
+        if text[f].count(old) != 1: print(f"NOT APPLIED {name}: pattern found {text[f].count(old)} times"); continue
+        hit = calls.faults(*({**text, f: text[f].replace(old, new)}[x] for x in (D, S)))
+        caught += bool(hit)
+        print(f"{'caught' if hit else 'MISSED'} {name}{': ' + hit[0][:110] if hit else ''}", flush=True)
+    return caught
+
+
+# "--only TEXT…": the mutants whose names have one of these.
+only = sys.argv[3:] if sys.argv[2:3] == ["--only"] else None
+if only: M = [m for m in M if any(o in m[0] for o in only)]
+read = read_mutants(sys.argv[1])
+fine = module.mutate("mac-keys", M, sys.argv[1])
+print(f"calls.py: {read} of {len(T)}")
+sys.exit(0 if fine and read == len(T) else 1)

@@ -1,11 +1,17 @@
 import AppKit
+import ApplicationServices
 import Foundation
 import IOKit.pwr_mgt
+import os
 import StreamProtocol
 
-/// The keys the Mac does itself, done, each with Apple's public frameworks and none of them asking macOS for a permission:
-/// the Shortcuts app's own command (CommandRun), Core Audio (MacSound), a power assertion and IOKit's sleep, FileManager's
-/// unmount, NSColorSampler, and NSWorkspace for a folder or an address. Never made by a test host (RecordedMacKeys).
+/// The keys the Mac does itself, done, each with Apple's public frameworks: the Shortcuts app's own command and `open`
+/// (CommandRun), Core Audio (MacSound), a power assertion and IOKit's sleep, FileManager's unmount and NSColorSampler. None
+/// needs a permission of macOS's but Open, for a folder in Documents, Desktop or Downloads, about which macOS asks the person
+/// once. Never made by a test host (RecordedMacKeys).
+///
+/// **Nothing here waits on the main thread**: a call that another process, a disk or a person has to answer is in `Calls` and
+/// is made through MacKeyAway.run (Tests/checks/mac-keys reads this file for it). The color picker alone is AppKit's to show.
 @MainActor
 final class SystemMacKeys: MacKeyDoing {
     /// Sill.app's: where the microphones' levels wait while they are muted. Nil on the command line's host.
@@ -78,60 +84,31 @@ final class SystemMacKeys: MacKeyDoing {
 
     /// The Mac does not sleep by itself; its display still does, which a device's session does not need on. macOS lets go of
     /// it by itself when Sill ends, however it ends.
-    func stayAwake(_ on: Bool) -> Bool {
-        if let assertion {
-            guard !on else { return true }
-            self.assertion = nil
-            return IOPMAssertionRelease(assertion) == kIOReturnSuccess
+    func stayAwake(_ on: Bool) async -> Bool {
+        guard on != (assertion != nil) else { return true }
+        if let held = assertion {
+            assertion = nil
+            return await MacKeyAway.run { Calls.letSleep(held) }
         }
-        guard on else { return true }
-        var id = IOPMAssertionID(kIOPMNullAssertionID)
-        guard IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                          "Sill: Stay Awake, turned on from a device" as CFString, &id) == kIOReturnSuccess else { return false }
-        assertion = id
-        return true
+        assertion = await MacKeyAway.run { Calls.keepAwake() }
+        return assertion != nil
     }
 
-    var canSleep: Bool { IOPMSleepEnabled() != 0 }
+    func canSleep() async -> Bool { await MacKeyAway.run { Calls.canSleep() } }
 
-    func sleep() {
-        let port = IOPMFindPowerManagement(mach_port_t(MACH_PORT_NULL))
-        guard port != 0 else { return }
-        defer { IOServiceClose(port) }
-        let result = IOPMSleepSystem(port)
-        if result != kIOReturnSuccess { print("Sleep: macOS did not take it (\(String(format: "0x%08x", UInt32(bitPattern: result)))).") }
-    }
+    func sleep() { Task { await MacKeyAway.run { Calls.sleep() } } }
 
     // MARK: Eject Disks
 
     func eject() async -> Result<(gone: [String], busy: [String]), No> {
-        let disks = await Task.detached { MacKeyPolicy.Disks.toEject(Self.mounted()) }.value
+        let disks = await MacKeyAway.run { MacKeyPolicy.Disks.toEject(Calls.mounted()) }
         var gone: [String] = [], busy: [String] = []
         for disk in disks {
             // A disk of several volumes goes with its first.
-            guard await Task.detached(operation: { Self.isMounted(disk.path) }).value else { gone.append(disk.name); continue }
-            let error: Error? = await withCheckedContinuation { c in
-                FileManager.default.unmountVolume(at: URL(fileURLWithPath: disk.path, isDirectory: true),
-                                                  options: [.allPartitionsAndEjectDisk, .withoutUI]) { c.resume(returning: $0) }
-            }
-            if error == nil { gone.append(disk.name) } else { busy.append(disk.name) }
+            let went = await MacKeyAway.run { !Calls.isMounted(disk.path) || Calls.eject(disk.path) }
+            if went { gone.append(disk.name) } else { busy.append(disk.name) }
         }
         return .success((gone, busy))
-    }
-
-    nonisolated private static let volumeKeys: Set<URLResourceKey> = [.volumeLocalizedNameKey, .volumeIsLocalKey, .volumeIsInternalKey,
-                                                                      .volumeIsEjectableKey, .volumeIsRemovableKey]
-
-    nonisolated private static func mounted() -> [MacKeyPolicy.Disks.Disk] {
-        (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(volumeKeys), options: [.skipHiddenVolumes]) ?? []).map { url in
-            let v = try? url.resourceValues(forKeys: volumeKeys)
-            return MacKeyPolicy.Disks.Disk(path: url.path, name: v?.volumeLocalizedName ?? url.lastPathComponent, local: v?.volumeIsLocal ?? false,
-                                           internal: v?.volumeIsInternal, ejectable: v?.volumeIsEjectable ?? false, removable: v?.volumeIsRemovable ?? false)
-        }
-    }
-
-    nonisolated private static func isMounted(_ path: String) -> Bool {
-        (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []).contains { $0.path == path }
     }
 
     // MARK: Pick Color, Open
@@ -143,48 +120,143 @@ final class SystemMacKeys: MacKeyDoing {
         guard let picked = await sampler.sample() else { return .failure(No(.cancelled)) }
         guard let color = picked.usingColorSpace(.sRGB) else { return .failure(No(.failed)) }
         let code = MacKeyPolicy.code(red: color.redComponent, green: color.greenComponent, blue: color.blueComponent)
-        NSPasteboard.general.clearContents()
-        guard NSPasteboard.general.setString(code, forType: .string) else { return .failure(No(.failed)) }
+        guard await MacKeyAway.run({ Calls.copy(code) }) else { return .failure(No(.failed)) }
         return .success(code)
     }
 
-    func open(_ place: MacPlace) async -> Result<Int32?, No> {
-        switch place {
-        case .web(let url):
-            do {
-                return .success(try await NSWorkspace.shared.open(url, configuration: NSWorkspace.OpenConfiguration()).processIdentifier)
-            } catch { return .failure(No(.failed)) }
-        case .folder(let typed):
-            let path = URL(fileURLWithPath: (typed as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL.path
-            // Off the main thread: a folder on a server that left may not answer.
-            let isFolder = await Task.detached { () -> Bool in
-                var directory: ObjCBool = false
-                return FileManager.default.fileExists(atPath: path, isDirectory: &directory) && directory.boolValue
-            }.value
-            guard isFolder else { return .failure(No(.gone)) }
-            // An app, or a document that is a folder underneath, is shown where it is and never opened.
-            guard !NSWorkspace.shared.isFilePackage(atPath: path) else { return .failure(No(.notThat)) }
-            guard NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: path) else { return .failure(No(.failed)) }
-            return .success(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first?.processIdentifier)
+    private let opening = MacOpening(isFolder: { Calls.isFolder($0) }, isPackage: { Calls.isPackage($0) },
+                                     command: { await CommandRun.shared.run(MacOpening.path, $0, within: $1, most: 0).end },
+                                     shower: { Calls.shower($0) })
+
+    func open(_ place: MacPlace) async -> Result<Int32?, No> { await opening.open(place) }
+
+    /// Never waits: macOS lets go of the power assertion by itself as Sill ends.
+    func quit() { CommandRun.shared.stopAll() }
+
+    // MARK: The calls that wait
+
+    /// Each comes back when what it asks has answered. Only ever through MacKeyAway.run.
+    private enum Calls {
+        static func keepAwake() -> IOPMAssertionID? {
+            var id = IOPMAssertionID(kIOPMNullAssertionID)
+            guard IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
+                                              "Sill: Stay Awake, turned on from a device" as CFString, &id) == kIOReturnSuccess else { return nil }
+            return id
+        }
+        static func letSleep(_ id: IOPMAssertionID) -> Bool { IOPMAssertionRelease(id) == kIOReturnSuccess }
+
+        static func canSleep() -> Bool { IOPMSleepEnabled() != 0 }
+        static func sleep() {
+            let port = IOPMFindPowerManagement(mach_port_t(MACH_PORT_NULL))
+            guard port != 0 else { return }
+            defer { IOServiceClose(port) }
+            let result = IOPMSleepSystem(port)
+            if result != kIOReturnSuccess { print("Sleep: macOS did not take it (\(String(format: "0x%08x", UInt32(bitPattern: result)))).") }
+        }
+
+        private static let volumeKeys: Set<URLResourceKey> = [.volumeLocalizedNameKey, .volumeIsLocalKey, .volumeIsInternalKey,
+                                                              .volumeIsEjectableKey, .volumeIsRemovableKey]
+        static func mounted() -> [MacKeyPolicy.Disks.Disk] {
+            (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: Array(volumeKeys), options: [.skipHiddenVolumes]) ?? []).map { url in
+                let v = try? url.resourceValues(forKeys: volumeKeys)
+                return MacKeyPolicy.Disks.Disk(path: url.path, name: v?.volumeLocalizedName ?? url.lastPathComponent, local: v?.volumeIsLocal ?? false,
+                                               internal: v?.volumeIsInternal, ejectable: v?.volumeIsEjectable ?? false, removable: v?.volumeIsRemovable ?? false)
+            }
+        }
+        static func isMounted(_ path: String) -> Bool {
+            (FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: []) ?? []).contains { $0.path == path }
+        }
+        /// Whether it went; a disk that still writes takes as long as it writes.
+        static func eject(_ path: String) -> Bool {
+            let done = DispatchSemaphore(value: 0)
+            let failed = OSAllocatedUnfairLock(initialState: true)
+            FileManager.default.unmountVolume(at: URL(fileURLWithPath: path, isDirectory: true), options: [.allPartitionsAndEjectDisk, .withoutUI]) { error in
+                failed.withLock { $0 = error != nil }
+                done.signal()
+            }
+            done.wait()
+            return !failed.withLock { $0 }
+        }
+
+        /// As HostClipboard, which has the clipboard on a queue of its own.
+        static func copy(_ text: String) -> Bool {
+            NSPasteboard.general.clearContents()
+            return NSPasteboard.general.setString(text, forType: .string)
+        }
+
+        static func isFolder(_ path: String) -> Bool {
+            var directory: ObjCBool = false
+            return FileManager.default.fileExists(atPath: path, isDirectory: &directory) && directory.boolValue
+        }
+        /// "You can safely call this method from any thread of your app" (NSWorkspace, isFilePackage(atPath:)).
+        static func isPackage(_ path: String) -> Bool { NSWorkspace.shared.isFilePackage(atPath: path) }
+        /// Finder, or the browser the Mac opens this address with.
+        static func shower(_ place: MacPlace) -> Int32? {
+            var app = MacOpening.finder
+            if case .web(let url) = place {
+                guard let browser = NSWorkspace.shared.urlForApplication(toOpen: url), let id = Bundle(url: browser)?.bundleIdentifier else { return nil }
+                app = id
+            }
+            return NSRunningApplication.runningApplications(withBundleIdentifier: app).first?.processIdentifier
         }
     }
+}
 
-    func quit() {
-        CommandRun.shared.stopAll()
-        _ = stayAwake(false)
+/// The window keys' talk with the app that has the window, through Accessibility. Every answer is that app's to give, a second
+/// at most each, so StreamCoordinator has it done through MacKeyAway.run; a window of Sill's own only on the main thread.
+enum MacKeyWindows {
+    struct Which: Sendable {
+        struct Window: Sendable {
+            var id: CGWindowID
+            var title: String
+            var frame: CGRect
+        }
+        var pid: pid_t
+        /// Nil: the one that has the keyboard.
+        var window: Window?
+    }
+
+    /// The window put where `key` says among `areas` (each display's usable part). Nil once it is there.
+    static func move(_ which: Which, _ key: MacKey, areas: [CGRect]) -> MacKeyPolicy.No? {
+        let element: AXUIElement
+        if let w = which.window {
+            let app = AXUIElementCreateApplication(which.pid)
+            AXUIElementSetMessagingTimeout(app, 1.0)
+            guard let found = WindowSizer.axWindow(titled: w.title, id: w.id, frame: w.frame, in: app) else { return MacKeyPolicy.No(.failed) }
+            element = found
+        } else {
+            guard let found = WindowSizer.focusedWindow(of: which.pid) else { return MacKeyPolicy.No(.nothing) }
+            element = found
+        }
+        AXUIElementSetMessagingTimeout(element, 1.0)
+        guard !WindowSizer.isFullScreen(element) else { return MacKeyPolicy.No(.stays) }
+        guard let before = WindowSizer.frame(of: element) else { return MacKeyPolicy.No(.failed) }
+        let goal: CGRect
+        switch MacKeyPolicy.Windows.target(key, window: before, areas: areas) {
+        case .success(let frame): goal = frame
+        case .failure(let why): return why
+        }
+        _ = WindowSizer.move(element, to: goal)
+        guard var got = WindowSizer.frame(of: element) else { return MacKeyPolicy.No(.failed) }
+        if let area = WindowSizer.area(around: goal, in: areas), let corner = MacKeyPolicy.Windows.corner(after: got, area: area),
+           WindowSizer.set(element, position: corner) == .success { got = WindowSizer.frame(of: element) ?? got }
+        return MacKeyPolicy.Windows.went(from: before, to: got, asked: goal) ? nil : MacKeyPolicy.No(.failed)
     }
 }
 
 /// Every test host's: says in the log what it was asked, does nothing, and answers as a made-up Mac would, two shortcuts,
-/// two speakers, one microphone and two disks, one of them in use.
+/// two speakers, one microphone and two disks, one of them in use. TEST ONLY, `SILL_TEST_KEY_HOLD="<seconds>"`: a folder is
+/// opened that much later, its thread held meanwhile, as macOS holds it behind a question on the Mac's screen.
 @MainActor
 final class RecordedMacKeys: MacKeyDoing {
+    private let holds = ProcessInfo.processInfo.environment["SILL_TEST_KEY_HOLD"].flatMap(Double.init).map { min(max($0, 0), 60) } ?? 0
     static let made = [MacKeyAnswer.Item(id: "11111111-2222-3333-4444-555555555555", name: "My Day"),
                        MacKeyAnswer.Item(id: "66666666-7777-8888-9999-AAAAAAAAAAAA", name: "Lights Off (All)")]
     static let speakers = ["MacBook Pro Speakers", "Studio Display"]
     private var speaker = 0
     private var muted = false
 
+    nonisolated private static func hold(_ seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
     private func said(_ what: String) { print("Test key: would \(what).") }
 
     func shortcuts() async -> Result<[MacKeyAnswer.Item], No> { said("list the shortcuts"); return .success(Self.made) }
@@ -200,15 +272,18 @@ final class RecordedMacKeys: MacKeyDoing {
     }
     func microphones() async -> Result<MacMics, No> { .success(MacMics(muted: muted)) }
     func mute(_ on: Bool) async -> Result<MacMics, No> { muted = on; said(on ? "mute the microphones" : "unmute the microphones"); return .success(MacMics(muted: on)) }
-    func stayAwake(_ on: Bool) -> Bool { said(on ? "keep the Mac awake" : "let the Mac sleep again"); return true }
+    func stayAwake(_ on: Bool) async -> Bool { said(on ? "keep the Mac awake" : "let the Mac sleep again"); return true }
     func eject() async -> Result<(gone: [String], busy: [String]), No> { said("eject the disks"); return .success((["Photos"], ["Backup"])) }
     func pickColor() async -> Result<String, No> { said("show the color picker"); return .success("#3366FF") }
-    var canSleep: Bool { true }
+    func canSleep() async -> Bool { true }
     func sleep() { said("put the Mac to sleep") }
     func open(_ place: MacPlace) async -> Result<Int32?, No> {
         switch place {
         case .web(let url): said("open the address \(url.absoluteString)")
-        case .folder(let path): said("open the folder \(path)")
+        case .folder(let path):
+            said("open the folder \(path)")
+            let holds = holds
+            if holds > 0 { await MacKeyAway.run { Self.hold(holds) } }
         }
         return .success(nil)
     }

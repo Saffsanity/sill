@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """The keys the Mac does itself (kind 67, MacKeyHub) over real sessions on loopback: synthetic hosts that no key does anything on
 (RecordedMacKeys: each says in its log what it was asked), one at a time, and sillclient.py's devices, paired and not. Needs
-`swift build -c release` and a python3 with TLS 1.3 (/usr/local/bin/python3). About 40 s, inside the heavy lock.
+`swift build -c release` and a python3 with TLS 1.3 (/usr/local/bin/python3). About a minute, inside the heavy lock.
 
   keys     a paired device: every list names them all; every key pressed is asked of the stand-in once and answered; a look does
            nothing; the shortcuts by name; nothing but an address or a folder opened; junk skipped; the log names no shortcut and
            no address
+  waiting  a folder macOS holds behind a question for 8 s: its device hears so after 5, a second press begins nothing, the other keys
+           go on, and the end is a line in the log
   two      a second connection hears of Stay Awake turned on by the first, and only one that asked about it does
   unpaired a device that is not paired (Require pairing off): refused, nothing asked of the stand-in
   off      --no-device-shortcuts: `shortcut` in no list, its list and a run refused, the other keys as before
@@ -113,9 +115,28 @@ def keys(out):
         said = [l for l in h.all(r"^Test key: would ") if "list the shortcuts" not in l]
         # The fifteen of `asks` that reach it, and the one pressed after the junk.
         verdict(len(said) == 16 and not any("passwd" in l or "--help" in l for l in said), "the stand-in was asked for each once, for a look for nothing", "\n     ".join(said))
-        log = h.all(r"^Key from ")
+        begun = h.all(r"^Key from .*, taken\.$")
+        # Every press but the two refused before they begin (a shortcut that is none, a key it does not know), and the one after the junk.
+        verdict(len(begun) == sum(not a.endswith("?") for a in asks) - 2 + 1, "a line as each press begins", "\n     ".join(begun))
+        log = [l for l in h.all(r"^Key from ") if l not in begun]
         verdict(len(log) == len(asks) + 1 and not any(w in l for l in log for w in ("My Day", MADE, "getsill", "Downloads", "fold")), "a line in the log for each, with nothing of the person's",
                 "\n     ".join(log))
+    finally: h.stop()
+
+
+def waiting(out):
+    """A folder that macOS holds for 8 s behind a question."""
+    h = Host(out, "waiting", {"SILL_TEST_KEY_HOLD": "8"})
+    try:
+        text = h.run("a", 13, "--tls", "--mac-key=open=~/Documents@1", "--mac-key=open=~/Documents@2", "--mac-key=open=getsill.app@2.5", "--mac-key=fill@3",
+                     "--mac-key=open=~/Documents@7", identity=h.pair())
+        got = by_number(text)
+        at = {json.loads(a)["n"]: float(t) for t, a in re.findall(r"macKey at ([\d.]+)s: (\{.*\})", text) if "n" in json.loads(a)}
+        verdict([got.get(i, {}).get("why") for i in range(1, 6)] == ["waiting", "busy", None, None, "busy"], "waiting: the folder said as not opened yet, pressed again as still waiting, the other keys done", str(got))
+        verdict("take a look at its screen" in got.get(1, {}).get("say", "") and 5.5 <= at.get(1, 0) <= 7.5, "waiting: five seconds after the press, with where to look", str(at))
+        verdict(all(at.get(i, 99) < 4 for i in (2, 3, 4)), "waiting: nothing else waits with it", str(at))
+        verdict(len(h.all(r"^Test key: would open the folder")) == 1, "waiting: begun once")
+        verdict(len(h.all(r"^Key from .*: Open, done in the end, [89] s after it was taken\.$")) == 1, "waiting: its end is in the log", str(h.all(r"^Key from ")))
     finally: h.stop()
 
 
@@ -176,7 +197,7 @@ def old(out):
     finally: h.stop()
 
 
-CASES = {"keys": keys, "two": two, "unpaired": unpaired, "off": off, "locked": locked, "plain": plain, "old": old}
+CASES = {"keys": keys, "waiting": waiting, "two": two, "unpaired": unpaired, "off": off, "locked": locked, "plain": plain, "old": old}
 if __name__ == "__main__":
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
     for name in sys.argv[2:] or list(CASES): CASES[name](out)
