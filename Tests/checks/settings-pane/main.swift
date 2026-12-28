@@ -4,7 +4,8 @@
 // 1,400 pt at heights from 240 to 1,400, each without a fold, with the book pose's band down it (centred and
 // off centre) and with the laptop pose's across it, left to right and right to left: inside the screen and its
 // margins, never wider than 600, never on the fold, the Mac's part leading and above, the arrangement exactly
-// where its rule says (one column wherever no fold is kept to: Noah, 2026-11-23), each scroll view across its
+// where its rule says (two pages side by side on a screen wider than tall and at least 800 by 560, Noah, 2026-12-25;
+// else one column wherever no fold is kept to: Noah, 2026-11-23), each scroll view across its
 // page with its column inside it, out to the screen's edges through the safe area beside it (the whole screen in
 // one column: Noah, 2026-11-23, a drag anywhere scrolls), the header over the Mac's column; and what each way of
 // closing it brings.
@@ -31,6 +32,7 @@ func clear(_ a: CGRect, of b: CGRect) -> Bool {
 
 check("16 pt margins, a book page's column of 300 at least, 600 at most, pages of 200",
       SettingsPane.margin == 16 && SettingsPane.minColumn == 300 && SettingsPane.maxColumn == 600 && SettingsPane.minPage == 200)
+check("two pages side by side from 800 by 560 pt", SettingsPane.twoFrom == size(800, 560))
 check("under Disconnect: 16 pt at a screen's foot with no home indicator, 12 over the laptop pose's fold",
       SettingsPane.footGap == 16 && SettingsPane.foldGap == 12)
 // A menu's page's name under its way back (Noah, 2026-12-22: "in sub menus the titles are close to the return to main
@@ -58,6 +60,8 @@ struct Case {
     let bottom: CGFloat
     let fold: FoldInfo
     let arrangement: Layout.Arrangement
+    /// The safe area over it, which only the rule for two pages asks for.
+    let top: CGFloat
     /// The Mac's column and this device's, x and width (y and height for the pages), left to right.
     let mac: CGRect
     let device: CGRect
@@ -73,17 +77,24 @@ struct Case {
 func one(_ W: CGFloat, _ H: CGFloat) -> CGRect { let w = min(600, W - 32); return rect((W - w) / 2, 0, w, H) }
 
 var cases: [Case] = []
-func add(_ name: String, _ W: CGFloat, _ H: CGFloat, bottom: CGFloat, lead: CGFloat = 0, trail: CGFloat = 0, fold: FoldInfo = .inferred,
+func add(_ name: String, _ W: CGFloat, _ H: CGFloat, top: CGFloat = 0, bottom: CGFloat, lead: CGFloat = 0, trail: CGFloat = 0, fold: FoldInfo = .inferred,
          _ a: Layout.Arrangement, mac: CGRect? = nil, device: CGRect? = nil, macScroll: CGRect? = nil, deviceScroll: CGRect? = nil) {
     if a == .oneColumn {
         // One scroll view for both parts, the whole screen out to its edges: a drag anywhere on it scrolls the rows.
         let whole = rect(-lead, 0, W + lead + trail, H)
-        cases.append(Case(name: name, size: size(W, H), bottom: bottom, fold: fold, arrangement: a, mac: one(W, H), device: one(W, H),
+        cases.append(Case(name: name, size: size(W, H), bottom: bottom, fold: fold, arrangement: a, top: top, mac: one(W, H), device: one(W, H),
                           macScroll: whole, deviceScroll: whole, lead: lead, trail: trail))
     } else {
-        cases.append(Case(name: name, size: size(W, H), bottom: bottom, fold: fold, arrangement: a, mac: mac!, device: device!,
+        cases.append(Case(name: name, size: size(W, H), bottom: bottom, fold: fold, arrangement: a, top: top, mac: mac!, device: device!,
                           macScroll: macScroll!, deviceScroll: deviceScroll!, lead: lead, trail: trail))
     }
+}
+/// Two pages side by side with no fold between them: each half the screen, its column 16 pt in, 600 at most and then centred, its
+/// scroll view the whole half.
+func addHalves(_ name: String, _ W: CGFloat, _ H: CGFloat, top: CGFloat = 0, bottom: CGFloat, fold: FoldInfo = .inferred) {
+    let half = W / 2, w = min(600, half - 32)
+    add(name, W, H, top: top, bottom: bottom, fold: fold, .twoColumns, mac: rect((half - w) / 2, 0, w, H), device: rect(half + (half - w) / 2, 0, w, H),
+        macScroll: rect(0, 0, half, H), deviceScroll: rect(half, 0, half, H))
 }
 // Phones upright: one column, the width less 16 each side.
 add("iPhone 18 Pro Max upright", 440, 956 - 62, bottom: 34, .oneColumn)
@@ -98,26 +109,37 @@ add("iPhone 15 Pro on its side", 852 - 118, 393, bottom: 21, lead: 59, trail: 59
 add("iPhone 13 mini on its side", 812 - 88, 375, bottom: 21, lead: 44, trail: 44, .oneColumn)
 add("iPhone SE on its side", 667, 375, bottom: 0, .oneColumn)
 add("iPhone SE with Display Zoom on its side", 568, 320, bottom: 0, .oneColumn)
-// iPads (the status bar's 24 pt off the top): one column either way round, 600 pt and centred, and in narrow
-// windows the window's width less 16 each side.
-add("iPad Pro 13-inch sideways", 1376, 1032 - 24, bottom: 20, .oneColumn)
-add("iPad Pro 13-inch upright", 1032, 1376 - 24, bottom: 20, .oneColumn)
-add("iPad Pro 11-inch upright", 834, 1210 - 24, bottom: 20, .oneColumn)
-add("iPad mini sideways", 1133, 744 - 24, bottom: 20, .oneColumn)
-add("iPad mini upright", 744, 1133 - 24, bottom: 20, .oneColumn)
+// iPads (the status bar's 24 pt off the top): on their side two pages side by side, each half the screen (Noah,
+// 2026-12-25: "iPads on their side and Duo open flat on its side should work the same way"); upright one column,
+// 600 pt and centred, and in narrow windows the window's width less 16 each side.
+addHalves("iPad Pro 13-inch sideways", 1376, 1032 - 24, top: 24, bottom: 20)
+addHalves("iPad Pro 11-inch sideways", 1210, 834 - 24, top: 24, bottom: 20)
+addHalves("iPad Air 11-inch sideways", 1180, 820 - 24, top: 24, bottom: 20)
+addHalves("iPad 10.2-inch sideways", 1080, 810 - 20, top: 20, bottom: 0)
+addHalves("iPad mini sideways", 1133, 744 - 24, top: 24, bottom: 20)
+add("iPad Pro 13-inch upright", 1032, 1376 - 24, top: 24, bottom: 20, .oneColumn)
+add("iPad Pro 11-inch upright", 834, 1210 - 24, top: 24, bottom: 20, .oneColumn)
+add("iPad mini upright", 744, 1133 - 24, top: 24, bottom: 20, .oneColumn)
+// An iPad's window: two pages from 800 by 560 of it, the room over the pane counted, and only wider than tall.
+addHalves("an iPad window of 800 by 560", 800, 560 - 32, top: 32, bottom: 20)
+add("an iPad window of 799 by 560", 799, 560 - 32, top: 32, bottom: 20, .oneColumn)
+add("an iPad window of 800 by 559", 800, 559 - 32, top: 32, bottom: 20, .oneColumn)
+add("an iPad window of 900 by 900", 900, 900 - 32, top: 32, bottom: 20, .oneColumn)
+addHalves("an iPad window of 901 by 900", 901, 900 - 32, top: 32, bottom: 20)
+add("an iPad window of 900 by 950, wider than what is left of it under its top", 900, 950 - 60, top: 60, bottom: 20, .oneColumn)
 add("iPad Pro 13-inch, half of Split View sideways", 683, 1032 - 24, bottom: 20, .oneColumn)
 add("iPad Pro 13-inch, half of Split View upright", 507, 1376 - 24, bottom: 20, .oneColumn)
 add("iPad in Slide Over", 320, 1000, bottom: 20, .oneColumn)
 add("an iPad window 720 pt wide, upright", 720, 900, bottom: 20, .oneColumn)
 // The iPhone Duo (iOS 27.1): its folded poses keep to the fold, a column on each page or a page each side of
-// it; open flat and closed, one column as any screen.
+// it; open flat on its side two halves (no band: the fold is flat); upright and closed, one column as any screen.
 add("Duo, the book pose", 951, 669, bottom: 34, fold: .known(bookFold), .twoColumns,
     mac: rect(16, 0, 423.5, 669), device: rect(511.5, 0, 423.5, 669),
     macScroll: rect(0, 0, 455.5, 669), deviceScroll: rect(495.5, 0, 455.5, 669))
 add("Duo, the laptop pose", 669, 951, bottom: 34, fold: .known(laptopFold), .twoPages,
     mac: rect(34.5, 0, 600, 455.5), device: rect(34.5, 495.5, 600, 455.5),
     macScroll: rect(0, 0, 669, 455.5), deviceScroll: rect(0, 495.5, 669, 455.5))
-add("Duo, open flat sideways", 951, 669, bottom: 34, fold: .known(nil), .oneColumn)
+addHalves("Duo, open flat sideways", 951, 669, bottom: 34, fold: .known(nil))
 add("Duo, open flat upright", 669, 951, bottom: 34, fold: .known(nil), .oneColumn)
 add("Duo, the cover upright", 382, 678, bottom: 34, trail: 84, fold: .known(nil), .oneColumn)
 add("Duo, the cover on its side", 594, 466, bottom: 34, lead: 84, fold: .known(nil), .oneColumn)
@@ -133,7 +155,8 @@ add("an inferred crease (710×1000)", 710, 1000, bottom: 0, fold: .inferred, .on
 
 for c in cases {
     for rtl in [false, true] {
-        let l = Layout(size: c.size, bottomInset: c.bottom, leadingInset: c.lead, trailingInset: c.trail, fold: c.fold, rightToLeft: rtl)
+        let l = Layout(size: c.size, topInset: c.top, bottomInset: c.bottom, leadingInset: c.lead, trailingInset: c.trail, fold: c.fold,
+                       rightToLeft: rtl)
         let dir = rtl ? ", right to left" : ""
         check("\(c.name)\(dir): \(c.arrangement.rawValue) (\(l.description))", l.arrangement == c.arrangement)
         // The first screen and a menu's page: the whole screen's width each, so a page slides in from the screen's edge.
@@ -193,15 +216,31 @@ check("the laptop pose: the header over the upper page's column, beside Done",
       laptopL.header.x == 34.5 && laptopL.header.width == 600 && laptopL.headerWords == nil)
 check("the laptop pose: the upper page ends at the fold's top, the lower begins at its foot",
       laptopL.mac.maxY == 455.5 && laptopL.device.minY == 495.5 && laptopL.device.maxY == 951 && laptopL.band == laptopFold)
+// How the pages move on (SettingsBook): by one, a page goes from the trailing page's place to the leading one's, its column
+// from column to column; what has gone past the leading edge, and what has not come yet, is wholly off the screen.
+check("the book pose: the pages 495.5 pt apart, 0 and 495.5 on the screen, the ones beyond wholly off it",
+      bookL.turn == 495.5 && (-2...2).map(bookL.stands) == [-991, -495.5, 0, 495.5, 991] && bookL.stands(-1) + 455.5 <= 0 && bookL.stands(2) >= 951)
+let flatL = Layout(size: size(951, 669), bottomInset: 34, fold: .known(nil)), miniL = Layout(size: size(1133, 720), topInset: 24, bottomInset: 20, fold: .inferred)
+check("the Duo open flat on its side: columns of 443.5, 475.5 apart, no band",
+      flatL.mac.width == 443.5 && flatL.device.width == 443.5 && flatL.turn == 475.5 && flatL.band == nil && flatL.stands(1) == 475.5)
+check("an iPad mini on its side: columns of 534.5, 566.5 apart; Done at the trailing column's end, the name in the leading one",
+      miniL.mac.width == 534.5 && miniL.turn == 566.5 && miniL.header.x == 16 && miniL.header.width == 1101 && miniL.headerWords == 526.5)
 // A fold whose pages could not hold the columns is not kept to (no device has one).
 check("a book band whose pages hold columns of 274 pt: not kept to, one column as without a fold",
       Layout(size: size(652, 500), bottomInset: 0, fold: .known(rect(306, 0, 40, 500))).arrangement == .oneColumn
         && Layout(size: size(652, 500), bottomInset: 0, fold: .known(rect(306, 0, 40, 500))).band == nil
         && Layout(size: size(652, 500), bottomInset: 0, fold: .known(rect(306, 0, 40, 500))).mac == rect(26, 0, 600, 500))
-check("a book band whose pages hold columns of 300 pt: kept to; of 299.5: one column",
-      Layout(size: size(704, 500), bottomInset: 0, fold: .known(rect(332, 0, 40, 500))).arrangement == .twoColumns
-        && Layout(size: size(704, 500), bottomInset: 0, fold: .known(rect(332, 0, 40, 500))).mac == rect(16, 0, 300, 500)
-        && Layout(size: size(703, 500), bottomInset: 0, fold: .known(rect(331.5, 0, 40, 500))).arrangement == .oneColumn)
+check("a book band on a screen smaller than 800 by 560: not kept to, one column, whatever its pages hold",
+      Layout(size: size(790, 600), bottomInset: 0, fold: .known(rect(375, 0, 40, 600))).arrangement == .oneColumn
+        && Layout(size: size(951, 540), bottomInset: 0, fold: .known(rect(455.5, 0, 40, 540))).arrangement == .oneColumn)
+check("a wide book band whose pages hold columns of 300 pt: kept to; of 299.5: two halves, no band",
+      Layout(size: size(900, 600), bottomInset: 0, fold: .known(rect(332, 0, 236, 600))).band == rect(332, 0, 236, 600)
+        && Layout(size: size(900, 600), bottomInset: 0, fold: .known(rect(332, 0, 236, 600))).mac == rect(16, 0, 300, 600)
+        && Layout(size: size(900, 600), bottomInset: 0, fold: .known(rect(331.5, 0, 237, 600))).band == nil
+        && Layout(size: size(900, 600), bottomInset: 0, fold: .known(rect(331.5, 0, 237, 600))).mac == rect(16, 0, 418, 600))
+check("a book band off the middle: not kept to, two halves, so no page changes its width as it moves",
+      Layout(size: size(1000, 600), bottomInset: 0, fold: .known(rect(440, 0, 40, 600))).band == nil
+        && Layout(size: size(1000, 600), bottomInset: 0, fold: .known(rect(440, 0, 40, 600))).mac.width == 468)
 check("a laptop band 150 pt from the top: one column, no fold kept",
       Layout(size: size(669, 951), bottomInset: 34, fold: .known(rect(0, 150, 669, 40))).arrangement == .oneColumn)
 check("a laptop band whose lower page is 200 pt over the home indicator: two pages; 199: one column",
@@ -211,27 +250,26 @@ check("a laptop band whose upper page is 200 pt: two pages; 199.5: one column",
       Layout(size: size(669, 951), bottomInset: 0, fold: .known(rect(0, 200, 669, 40))).arrangement == .twoPages
         && Layout(size: size(669, 951), bottomInset: 0, fold: .known(rect(0, 199.5, 669, 40))).arrangement == .oneColumn)
 
-// Without a fold to keep to, one column however wide the screen and whichever way round (Noah, 2026-11-23:
-// "Settings should not be 2 columns, please make it 1 column"): two columns came from 652 pt sideways and 732
-// upright until then.
-check("without a fold, one column where two came until 2026-11-23: 652 pt sideways, 732 upright, a square, an iPad",
-      [size(652, 400), size(732, 1000), size(700, 700), size(1376, 1008), size(1032, 1352)].allSatisfy { s in
+// Without a fold to keep to, one column on every screen but a large one on its side (Noah, 2026-11-23: "Settings should
+// not be 2 columns, please make it 1 column"; 2026-12-25: "2 pages only when the screen is wider than tall and at least
+// 800 by 560 points"): two columns came from 652 pt sideways and 732 upright until 2026-11-23.
+check("without a fold, one column where two came until 2026-11-23: 652 pt sideways, 732 upright, a square, an iPad upright",
+      [size(652, 400), size(732, 1000), size(700, 700), size(1000, 1000), size(1032, 1352)].allSatisfy { s in
           [FoldInfo.inferred, .known(nil)].allSatisfy { Layout(size: s, bottomInset: 0, fold: $0).arrangement == .oneColumn }
       })
-check("without a fold, one column on screens wider than any device's: 2,732 by 2,048, either way round",
-      [size(2732, 2048), size(2048, 2732)].allSatisfy { s in
-          [FoldInfo.inferred, .known(nil)].allSatisfy { Layout(size: s, bottomInset: 20, fold: $0).arrangement == .oneColumn }
-      })
-check("600 pt at most, centred: an iPad Pro 13-inch sideways gives one column of 600 at 388",
-      Layout(size: size(1376, 1008), bottomInset: 20, fold: .inferred).mac == rect(388, 0, 600, 1008)
-        && Layout(size: size(1376, 1008), bottomInset: 20, fold: .inferred).device == rect(388, 0, 600, 1008))
+check("on a screen larger than any device's, 2,732 by 2,048: two pages on its side, one column upright",
+      [FoldInfo.inferred, .known(nil)].allSatisfy { Layout(size: size(2732, 2048), bottomInset: 20, fold: $0).arrangement == .twoColumns
+          && Layout(size: size(2048, 2732), bottomInset: 20, fold: $0).arrangement == .oneColumn })
+check("600 pt at most, centred on its page: an iPad Pro 13-inch sideways gives columns of 600 at 44 and 732",
+      Layout(size: size(1376, 1008), bottomInset: 20, fold: .inferred).mac == rect(44, 0, 600, 1008)
+        && Layout(size: size(1376, 1008), bottomInset: 20, fold: .inferred).device == rect(732, 0, 600, 1008))
 check("one column 600 at most, centred", Layout(size: size(669, 951), bottomInset: 0, fold: .known(nil)).mac == rect(34.5, 0, 600, 951))
 // The scroll view across the whole screen, not the column alone (Noah, 2026-11-23, of the first build with one
 // column: "on iPad in landscape, you have to touch the middle 3rd of the display to scroll instead of anywhere on
-// the screen"): his iPad mini on its side, an iPad Pro 13-inch, an iPhone 15 Pro on its side.
+// the screen"): his iPad mini upright, an iPad Pro 13-inch, an iPhone 15 Pro on its side (an iPad on its side: two pages, above).
 let wideScreens: [(name: String, size: CGSize, bottom: CGFloat, sides: CGFloat, column: CGRect)] = [
-    ("an iPad mini on its side", size(1133, 720), 20, 0, rect(266.5, 0, 600, 720)),
-    ("an iPad Pro 13-inch on its side", size(1376, 1008), 20, 0, rect(388, 0, 600, 1008)),
+    ("an iPad mini upright", size(744, 1109), 20, 0, rect(72, 0, 600, 1109)),
+    ("an iPad Pro 13-inch upright", size(1032, 1352), 20, 0, rect(216, 0, 600, 1352)),
     ("an iPhone 15 Pro on its side, the island's 59 pt each side", size(734, 393), 21, 59, rect(67, 0, 600, 393)),
 ]
 for (name, s, bottom, sides, column) in wideScreens {
@@ -251,7 +289,8 @@ check("the lines for the console, with the scroll views and the bottom the pane 
         && Layout(size: size(734, 393), bottomInset: 21, leadingInset: 59, trailingInset: 59, fold: .inferred).description
             == "one column 600 pt wide at 67, its scroll view -59–793 (734×393, 21 pt kept at the bottom)"
         && Layout(size: size(1376, 1008), bottomInset: 20, fold: .inferred, rightToLeft: true).description
-            == "one column 600 pt wide at 388, its scroll view 0–1376 (1376×1008, 20 pt kept at the bottom, right to left)")
+            == "two columns 600 pt wide, the Mac's at 44, this device's at 732, their scroll views 0–688 and 688–1376 "
+            + "(1376×1008, 20 pt kept at the bottom, right to left)")
 check("the line without a bottom: nothing said (an iPhone SE on its side)",
       Layout(size: size(667, 375), bottomInset: 0, fold: .inferred).description == "one column 600 pt wide at 33.5, its scroll view 0–667 (667×375)")
 
@@ -268,10 +307,11 @@ final class Rule {
 }
 let inside = Rule("every part inside the screen, 16 pt from its sides (a screen wider than 32 pt)")
 let widest = Rule("no part wider than 600 pt")
-let decided = Rule("the arrangement is the rule's: two pages for a laptop band with pages of 200, two columns on a book band's pages of 300 or more each, else one column")
+let decided = Rule("the arrangement is the rule's: two pages for a laptop band with pages of 200, two columns on a screen wider than tall and at least 800 by 560, else one column")
 let offFold = Rule("nothing on a fold's band: the columns on its pages, 16 pt from them; the pages above and below it")
 let leadingMac = Rule("the Mac's part leading (its column first in the leading-edge space) or above, this device's trailing or below")
-let foldsOnly = Rule("two columns or two pages only around a fold kept to (a book band, a laptop band): every other screen one column, however wide and whichever way round (Noah, 2026-11-23)")
+let foldsOnly = Rule("a fold kept to only by its own kind of two pages, and a book band in the middle with room for its columns always; without one, two columns are the screen's halves (Noah, 2026-12-25)")
+let moves = Rule("two columns: side by side, a page's place each, what is past them wholly off the screen, a page going from one column to the other, as wide")
 let single = Rule("one column: both parts in it, min(600, W − 32) wide, centred, the screen's height")
 let headerRule = Rule("the header over the Mac's part (in the book pose out to the trailing page's column's edge, its words the leading page's column less 8)")
 let mirrored = Rule("right to left mirrors left to right: the same rects on the screen, mirrored, the Mac's part on the leading side")
@@ -281,7 +321,7 @@ let scrolls = Rule("each scroll view across its page, out to the screen's edges 
                    + "the laptop pose the screen's width above the band and below it; laid out on its page, the stream screen's part of it")
 let systemEdge = Rule("iOS's own scroll edge effect off all four edges of both scroll views, in every arrangement, on every screen, "
                       + "either way round and right to left (the pane's own fade their only edge; 2026-11-24)")
-let rules = [inside, widest, decided, offFold, leadingMac, foldsOnly, single, headerRule, mirrored, footRule, scrolls, systemEdge]
+let rules = [inside, widest, decided, offFold, leadingMac, foldsOnly, moves, single, headerRule, mirrored, footRule, scrolls, systemEdge]
 
 
 var gridLayouts = 0
@@ -293,13 +333,14 @@ for w in stride(from: 200, through: 1400, by: 1) {
         // on its side, its camera's), the trailing alone.
         let lead: CGFloat = h % 60 == 0 ? 59 : (h % 60 == 20 ? 84 : 0)
         let trail: CGFloat = h % 60 == 0 ? 59 : (h % 60 == 40 ? 47 : 0)
+        let top: CGFloat = h % 40 == 0 ? 24 : 0
         // No fold; a book band centred and one off centre; a laptop band across the middle; the Duo's widths.
         let folds: [FoldInfo] = [.inferred, .known(nil), .known(rect(W / 2 - 20, 0, 40, H)), .known(rect(W * 0.4 - 20, 0, 40, H)),
                                  .known(rect(0, H / 2 - 20, W, 40))]
         for fold in folds {
             var both: [Layout] = []
             for rtl in [false, true] {
-                let l = Layout(size: size(W, H), bottomInset: bottom, leadingInset: lead, trailingInset: trail, fold: fold, rightToLeft: rtl)
+                let l = Layout(size: size(W, H), topInset: top, bottomInset: bottom, leadingInset: lead, trailingInset: trail, fold: fold, rightToLeft: rtl)
                 both.append(l)
                 gridLayouts += 1
                 let at = "\(w)×\(h), \(fold), \(rtl ? "right to left" : "left to right"): \(l.description)"
@@ -314,17 +355,24 @@ for w in stride(from: 200, through: 1400, by: 1) {
                 var want: Layout.Arrangement
                 if let b = fold.horizontalBand, b.minY >= 200, H - b.maxY - bottom >= 200 {
                     want = .twoPages
-                } else if let b = fold.verticalBand, b.minX - 2 * m >= 300, W - b.maxX - 2 * m >= 300 {
+                } else if W + lead + trail > H + top, W + lead + trail >= 800, H + top >= 560 {
                     want = .twoColumns
                 } else {
                     want = .oneColumn
                 }
                 decided.expect(l.arrangement == want, at + ", expected \(want.rawValue)")
-                // Whatever the thresholds: two parts side by side or one above the other only with a fold's band
-                // between them, of the fold's own kind; no band, one column.
-                foldsOnly.expect((l.arrangement == .oneColumn) == (l.band == nil)
-                                 && (l.arrangement != .twoColumns || fold.verticalBand != nil)
-                                 && (l.arrangement != .twoPages || fold.horizontalBand != nil), at)
+                // Whatever the thresholds: one above the other only around a laptop band; side by side around a book band
+                // in the middle whose pages hold a column of 300 each, else with nothing between; one column has no band.
+                let holds = fold.verticalBand.map { near($0.midX, W / 2, 0.5) && $0.minX - 2 * m >= 300 && W - $0.maxX - 2 * m >= 300 } ?? false
+                foldsOnly.expect((l.arrangement != .oneColumn || l.band == nil) && (l.arrangement != .twoColumns || (l.band != nil) == holds)
+                                 && (l.arrangement != .twoPages || (l.band != nil && fold.horizontalBand != nil)), at)
+                if l.arrangement == .twoColumns {
+                    moves.expect(near(l.turn, l.device.minX - l.mac.minX) && l.turn > 0 && near(l.mac.width, l.device.width) && near(l.stands(0), lead)
+                                 && near(l.stands(1), l.page(l.deviceScroll).minX + lead)
+                                 && near(l.stands(0) - l.stands(-1), l.turn) && near(l.stands(2) - l.stands(1), l.turn)
+                                 && l.stands(-1) + l.page(l.macScroll).width <= lead + 0.001 && l.mac.maxX - l.turn <= 0
+                                 && l.stands(2) >= W + lead - 0.001, at + ", \(l.turn) a page, at \(l.stands(-1)), \(l.stands(0)), \(l.stands(1)), \(l.stands(2))")
+                }
                 footRule.expect(l.arrangement == .twoPages ? l.footBottom == 12 : l.footBottom == max(16, bottom) && l.footBottom >= bottom,
                                 at + ", \(l.footBottom) under Disconnect")
                 systemEdge.expect(l.systemEdgeEffectHidden == fourEdges, at + ", the system's edge effect hidden at \(l.systemEdgeEffectHidden.rawValue)")
@@ -346,6 +394,11 @@ for w in stride(from: 200, through: 1400, by: 1) {
                                    && same(l.page(l.macScroll), rect(0, 0, band.minX, H))
                                    && same(l.page(l.deviceScroll), rect(band.maxX, 0, W - band.maxX, H))
                                    && clear(l.macScroll, of: band) && clear(l.deviceScroll, of: band), scrollsAt())
+                case (.twoColumns, nil):
+                    scrolls.expect(same(l.macScroll, rect(-lead, 0, W / 2 + lead, H)) && same(l.deviceScroll, rect(W / 2, 0, W / 2 + trail, H))
+                                   && same(l.page(l.macScroll), rect(0, 0, W / 2, H)) && same(l.page(l.deviceScroll), rect(W / 2, 0, W / 2, H))
+                                   && near(l.mac.midX, W / 4) && near(l.device.midX, W * 3 / 4) && near(l.mac.width, min(600, W / 2 - 32))
+                                   && near(l.device.width, l.mac.width), scrollsAt())
                 case (.twoPages, let band?):
                     scrolls.expect(same(l.macScroll, rect(-lead, 0, W + lead + trail, band.minY))
                                    && same(l.deviceScroll, rect(-lead, band.maxY, W + lead + trail, H - band.maxY))
@@ -387,7 +440,7 @@ for w in stride(from: 200, through: 1400, by: 1) {
             let rtl = both[1]
             // The mirror: right to left, each part is where the mirror of the same screen with the mirrored fold puts it.
             let mirroredFold: FoldInfo = fold.band.map { .known(mirror($0, W)) } ?? fold
-            let ltrOfMirror = Layout(size: size(W, H), bottomInset: bottom, leadingInset: lead, trailingInset: trail, fold: mirroredFold,
+            let ltrOfMirror = Layout(size: size(W, H), topInset: top, bottomInset: bottom, leadingInset: lead, trailingInset: trail, fold: mirroredFold,
                                      rightToLeft: false)
             mirrored.expect(rtl.arrangement == ltrOfMirror.arrangement
                             && same(rtl.onScreen(rtl.mac), mirror(ltrOfMirror.onScreen(ltrOfMirror.mac), W))

@@ -28,6 +28,15 @@ enum SettingsMotion {
     /// The first screen's darkness under the page.
     static func shade(open: Bool, pull: CGFloat) -> Double { open ? shade * Double(1 - share(pull)) : 0 }
 
+    // Two pages side by side (SettingsBook): all the pages move as one strip, `turn` a page (SettingsPane.Layout).
+
+    /// How far a finger has drawn the strip back, 0…1 of a page, `pull` of the pane's width gone: the pages stay under it.
+    static func strip(pull: CGFloat, width: CGFloat, turn: CGFloat) -> CGFloat { turn > 0 ? share(pull * width / turn) : 0 }
+
+    /// How far from where it is laid out everything is drawn, toward the trailing edge: laid out for `level`, the menus opened
+    /// one in another, and drawn as at `at`, anywhere between two (1.5: half way).
+    static func strip(level: CGFloat, at: CGFloat, turn: CGFloat) -> CGFloat { (level - at) * turn }
+
     private static func share(_ pull: CGFloat) -> CGFloat { min(max(pull, 0), 1) }
 }
 
