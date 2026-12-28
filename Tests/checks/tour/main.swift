@@ -98,6 +98,10 @@ check(TourMemory(names: [], skipped: true).skipped && TourMemory(names: [], skip
 check(TourPolicy.passed(.bar, fresh) == TourMemory(seen: [.bar, .whatsNew]), "Next saves the step it leaves")
 check(TourPolicy.passed(.bar, TourMemory(seen: [.bar])) == TourMemory(seen: [.bar]), "passing again changes nothing")
 check(TourPolicy.passed(.whatsNew, upgrader) == everything, "Done on What's New saves it")
+// Two windows of Sill on an iPad, each with the memory it read as it opened (TourStore.save): what one saved stays.
+check(TourMemory(seen: [.bar]).joining(TourMemory(seen: [.settings])) == TourMemory(seen: [.bar, .settings]), "two windows: the steps passed in both are kept")
+check(TourMemory(seen: [.bar]).joining(TourMemory(skipped: true)) == TourMemory(seen: [.bar], skipped: true), "two windows: a Skip in the other stays")
+check(TourMemory(seen: [.bar], skipped: true).joining(TourMemory()) == TourMemory(seen: [.bar], skipped: true), "two windows: a Skip here is saved")
 check(TourPolicy.passed(.laptop, sideways) == everything, "the upright card completes it")
 check(TourPolicy.skipped(sideways) == TourMemory(seen: sideways.seen, skipped: true), "Skip keeps what was seen")
 check(!TourPolicy.skipped(fresh).seen.contains(.touch) && TourPolicy.skipped(fresh).skipped, "Skip saves no step")

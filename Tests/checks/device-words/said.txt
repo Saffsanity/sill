@@ -14,3 +14,6 @@ iOSClient/Names.swift	iPad	only when the system gives no name at all, which it a
 iOSClient/StatsForNerds.swift	iPhone	a value before the first figures; the stream screen sets the device's own
 iOSClient/StatsOverlay.swift	iPhone	a value before the first figures; the stream screen sets the device's own
 iOSClient/SystemDots.swift	iOS's dot	a line of the console (DEBUG)
+iOSClient/LastClose.swift	 iOS's report: ◦.	a line for support, copied
+iOSClient/LastClose.swift	iOS's count of the last day: ◦	a line for support, copied
+iOSClient/LastClose.swift	Sill closed by itself here last time (◦◦). iOS: ◦	a line of the Mac's log
