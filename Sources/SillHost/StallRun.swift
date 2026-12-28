@@ -117,10 +117,10 @@ package struct StallRun: Equatable, Sendable {
 
     /// The menu's item while a run is said (StatusText), and the line under it: one sentence, one line. `firewallOff`: the
     /// macOS firewall is known to be off (FirewallRule), so only something else can be holding them.
-    package static let title = "Devices Can’t Finish Connecting"
+    package static let title = String(localized: "Devices Can’t Finish Connecting")
     package static func subtitle(firewallOff: Bool) -> String {
-        firewallOff ? "A network filter or security app on this Mac may be holding them."
-                    : "The macOS firewall or a network filter on this Mac may be holding them."
+        firewallOff ? String(localized: "A network filter or security app on this Mac may be holding them.")
+                    : String(localized: "The macOS firewall or a network filter on this Mac may be holding them.")
     }
     /// Where both are: System Settings › Network, which lists Firewall, and VPN & Filters. A click on the item opens it.
     package static let settings = "x-apple.systempreferences:com.apple.Network-Settings.extension"
