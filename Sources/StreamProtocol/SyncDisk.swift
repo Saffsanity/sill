@@ -19,7 +19,8 @@ import CryptoKit
 /// dates are APIs the app's privacy manifest does not declare (ITMS-91053, Scripts/release-ios.sh): there every
 /// listing reads every file again (no cache), and the folder's signature sees names, sizes and file numbers only.
 ///
-/// Threading: none of its own; its owner calls it on one queue (FileHub's on the Mac, DeviceFiles' on the device).
+/// Threading: none of its own; its owner calls it on one queue (FileHub's on the Mac, DeviceFiles' on the device), and the
+/// device `rescue` at launch, before there is one.
 public final class SyncDisk {
     /// The hidden file that holds the folder's token.
     public static let tokenName = ".sill-folder"
@@ -489,8 +490,9 @@ public final class SyncDisk {
     /// was lost), unless it is a step of one edit on the other side (`keepsOld`; `sha256`, the new file's, is remembered for
     /// that) and is deleted. Kept or not, the two change places in one move (RENAME_SWAP), so the folder never lacks the file,
     /// and what came out must be the version the plan saw: one saved here in that moment goes back, and the round after sees
-    /// it. Saved here once more while that was read, the newest stays and the one before it goes out by `away`. A volume that
-    /// cannot swap replaces, as before.
+    /// it. Saved here once more while that was read, the newest stays and the one before it goes out by `away`. Meanwhile what is
+    /// not in the folder stands in one of its own beside `staged` (`setAside`), for `rescue`. A volume that cannot swap
+    /// replaces, as before.
     public func place(_ staged: URL, as name: String, base: String?, sha256: String? = nil, away: ((URL) throws -> Void)? = nil,
                       at time: Double = ProcessInfo.processInfo.systemUptime) -> Bool {
         guard SyncPaths.valid(name, depth: SyncPaths.maxDepth), !Self.isAlias(staged) else { return false }
@@ -500,23 +502,31 @@ public final class SyncDisk {
         guard pfd >= 0 else { return false }
         defer { Darwin.close(pfd) }
         let last = SyncPaths.last(name)
-        func move(_ flags: Int32) -> Bool { renameatx_np(AT_FDCWD, staged.path, pfd, last, UInt32(flags)) == 0 }
-        beforeSwap?()
+        func move(_ from: URL, _ flags: Int32) -> Bool { renameatx_np(AT_FDCWD, from.path, pfd, last, UInt32(flags)) == 0 }
         let done: Bool
         if let base {
+            guard let aside = Self.setAside(staged, named: last) else { return false }
+            beforeSwap?()
             let keep = keepsOld(name, base, at: time) ? away : nil
-            if move(RENAME_SWAP) {
+            var ours = false        // whether what is left aside is a version saved here
+            if move(aside, RENAME_SWAP) {
                 afterSwap?()
-                done = Self.sha256(of: staged) == base && (keep.map { Self.putAway(staged, named: last, by: $0) } ?? (unlink(staged.path) == 0))
+                done = Self.sha256(of: aside) == base && (keep.map { (try? $0(aside)) != nil } ?? (unlink(aside.path) == 0))
                 if !done {
-                    let back = move(RENAME_SWAP), left = Self.sha256(of: staged)
+                    let back = move(aside, RENAME_SWAP), left = Self.sha256(of: aside)
                     if let sha256, let away, left != sha256 {       // not known to be the received file: a version saved here
-                        if back, left != nil { _ = move(RENAME_SWAP) }
-                        _ = Self.putAway(staged, named: last, by: away)
+                        if back, left != nil { _ = move(aside, RENAME_SWAP) }
+                        ours = true
+                        try? away(aside)
                     }
                 }
-            } else { done = errno == ENOTSUP && move(0) }
-        } else { done = move(RENAME_EXCL) }
+            } else { done = errno == ENOTSUP && move(aside, 0) }
+            if !done, !ours { _ = Darwin.rename(aside.path, staged.path) }
+            rmdir(aside.deletingLastPathComponent().path)       // it stays while it holds a version that could not go out
+        } else {
+            beforeSwap?()
+            done = move(staged, RENAME_EXCL)
+        }
         guard done else { return false }
         forget(name)
         came = came.filter { time - $0.value.at < Self.oneEdit }
@@ -535,19 +545,36 @@ public final class SyncDisk {
         return time - c.at >= Self.oneEdit
     }
 
-    /// The file at `url` out by `away` as `name`, from a folder of its own beside it, so that where it goes it has its own
-    /// name; back at `url` when `away` fails.
-    private static func putAway(_ url: URL, named name: String, by away: (URL) throws -> Void) -> Bool {
-        let folder = url.deletingLastPathComponent().appendingPathComponent("old-" + UUID().uuidString, isDirectory: true)
-        guard mkdir(folder.path, 0o700) == 0 else { return false }
-        defer { rmdir(folder.path) }
+    /// What the name of a folder that `setAside` makes begins with.
+    private static let asidePrefix = "old-"
+
+    /// The file at `url` moved into a folder of its own beside it, as `name`, where it changes places with the version it
+    /// replaces: so that version has its own name where it goes, and a Sill that ends before it went there finds it (`rescue`).
+    private static func setAside(_ url: URL, named name: String) -> URL? {
+        let folder = url.deletingLastPathComponent().appendingPathComponent(asidePrefix + UUID().uuidString, isDirectory: true)
+        guard mkdir(folder.path, 0o700) == 0 else { return nil }
         let named = folder.appendingPathComponent(name)
-        guard renamex_np(url.path, named.path, UInt32(RENAME_EXCL)) == 0 else { return false }
-        do { try away(named) } catch {
-            _ = renamex_np(named.path, url.path, UInt32(RENAME_EXCL))
-            return false
+        guard Darwin.rename(url.path, named.path) == 0 else { rmdir(folder.path); return nil }
+        return named
+    }
+
+    /// What `place` had set aside in `staging` when Sill ended in the middle of it (a crash, a quit), or could not put away:
+    /// out by `away`, never deleted, for it may be a version made here that is nowhere else. (Ended just before the two
+    /// changed places, it is the received file, which the next round brings again.) What cannot go now stays for the next
+    /// time. A link is not taken for such a folder. Returns how many went. Not while `place` runs.
+    @discardableResult
+    public static func rescue(in staging: URL, by away: (URL) throws -> Void) -> Int {
+        let fm = FileManager.default
+        func isFolder(_ url: URL) -> Bool { (try? fm.attributesOfItem(atPath: url.path))?[.type] as? FileAttributeType == .typeDirectory }
+        guard isFolder(staging) else { return 0 }
+        var gone = 0
+        for name in (try? fm.contentsOfDirectory(atPath: staging.path)) ?? [] where name.hasPrefix(asidePrefix) {
+            let folder = staging.appendingPathComponent(name, isDirectory: true)
+            guard isFolder(folder) else { continue }
+            for item in (try? fm.contentsOfDirectory(atPath: folder.path)) ?? [] where (try? away(folder.appendingPathComponent(item))) != nil { gone += 1 }
+            rmdir(folder.path)
         }
-        return true
+        return gone
     }
 
     /// File `rel` opened for reading, never through a link on its way or at its end; -1 when it cannot be.

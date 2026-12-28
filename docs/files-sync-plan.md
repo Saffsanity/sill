@@ -89,6 +89,10 @@ few optional fields. **No new message kind**, so nothing is taken from `next/KIN
   folder's hidden `.Sill Incoming`, checked against the SHA-256 the plan named (so a file changed while it was read
   is never kept), and moved into place only if the file there is still what the plan saw (absent, or the SHA-256 of
   `base`); on the Mac it is marked as downloaded (quarantine, Where from) as every file from a device is.
+- **Sill ended in the middle of a replacement** (2026-12-28: a crash, a kill, a quit that waits a second). The version
+  that made way stands in a folder of its own in the staging folder (`old-…`) until it has gone where decision 3a sends it.
+  What is found there later goes there then, never deleted as half written (SyncDisk.rescue): on the device at launch, on
+  the Mac at a device's next listing. What cannot go yet waits.
 
 ## 5. The protocol (all in kind 49)
 

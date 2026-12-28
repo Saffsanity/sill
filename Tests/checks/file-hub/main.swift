@@ -840,6 +840,9 @@ do {
     try! fm.createDirectory(at: staging, withIntermediateDirectories: true)
     try! Data("the Mac's".utf8).write(to: syncDir.appendingPathComponent("mac.txt"))
     try! Data(count: 1000).write(to: staging.appendingPathComponent("left-by-a-crash"))
+    let aside = staging.appendingPathComponent("old-0", isDirectory: true), kept = FolderSync.Places.test(syncDir).removed!
+    try! fm.createDirectory(at: aside, withIntermediateDirectories: true)
+    try! Data("made here".utf8).write(to: aside.appendingPathComponent("mine.txt"))
     var ctx = FileHub.Context()
     ctx.share = false; ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
     ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesFiles: true, takesSync: true, key: "own-key")
@@ -849,7 +852,9 @@ do {
     r.offer(.syncList(folder: "0123456789abcdef", entries: [SyncEntry(name: "big.bin", size: 200_000, sha256: hash)], skipped: 0), from: c)
     let out = r.sent.last { $0.knownOp == .offer && $0.sync == true }
     check(out?.files?.map(\.name) == ["mac.txt"], "Share files off, the Sill Folder on: its file offered to the device")
-    check(staged(syncDir) == ["left-by-a-crash"], "nothing looked into before a file comes")
+    check((try? Data(contentsOf: kept.appendingPathComponent("mine.txt"))) == Data("made here".utf8) && !fm.fileExists(atPath: aside.path),
+          "a version Sill was replacing as it ended: kept at the next listing, where a removed file goes: \(listing(kept))")
+    check(staged(syncDir) == ["left-by-a-crash"], "nothing else looked into before a file comes")
     r.offer(.syncOffer(transfer: 9, files: [.init(id: 1, name: "big.bin", size: 200_000, sha256: hash)]), from: c)
     check(r.last(.answer)?.accept == true, "and the device's taken")
     check(!staged(syncDir).contains("left-by-a-crash"), "what a crash left half written in the Sill Folder is deleted first: \(staged(syncDir))")

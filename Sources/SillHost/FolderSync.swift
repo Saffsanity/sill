@@ -138,6 +138,9 @@ package final class FolderSync {
             send(.syncRefused(.cantSave), c)
             return
         }
+        // What a replacement that did not finish left set aside: a launch that ended in the middle of it, or a full Trash.
+        let left = SyncDisk.rescue(in: disk.folder.appendingPathComponent(SyncDisk.stagingName, isDirectory: true), by: removeAway)
+        if left > 0 { print("Sync: \(left == 1 ? "1 file" : "\(left) files") left from a replacement that did not finish, moved to the Trash.") }
         // Folders inside it only with a device whose hello said it takes them and whose listing went that deep
         // (docs/files-sync-plan.md §11): any other round is the top level alone, as before them.
         let depth = SyncPolicy.roundDepth(hello: peer.takesFolders ? SyncPolicy.folders : SyncPolicy.generation, listed: t.depth)
