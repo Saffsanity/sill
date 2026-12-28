@@ -526,13 +526,15 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     await r.hub.openHere(.desktop)
     check(r.mac.did == ["open \(MacPlace.folder("~/Desktop"))"] && r.folderOut == [true, false] && r.sent.isEmpty && r.opened.isEmpty, "Allow… opens that folder at the Mac, and no device hears of it: \(r.mac.did)")
     check(r.log == ["Key from this Mac's Settings: Open, taken.", "Key from this Mac's Settings: Open, done."], "two lines: \(r.log)")
+    _ = await r.answer(r.ask("open", with: "getsill.app"))
+    check(r.folderOut == [true, false], "an address by itself is no folder")
     r.hub.within = { _ in 0.1 }
     r.mac.never = ["open"]
     await r.hub.openHere(.documents)
     check(r.folderOut == [true, false, true] && r.log.last == "Key from this Mac's Settings: Open, not done (waiting).", "while macOS asks, no other is begun: \(r.log.last ?? "")")
     await r.hub.openHere(.downloads)
     let x = await r.answer(r.ask("open", with: "~/Downloads"))
-    check(r.mac.did.count == 2 && x?.why == "busy" && r.log.contains("Key from this Mac's Settings: Open, not done (busy)."), "neither from Settings nor from a device")
+    check(r.mac.did.count == 3 && x?.why == "busy" && r.log.contains("Key from this Mac's Settings: Open, not done (busy)."), "neither from Settings nor from a device")
     _ = await r.answer(r.ask("open", with: "getsill.app"))
     check(r.folderOut == [true, false, true], "an address is no folder")
     r.mac.answer("open"); await r.until { r.folderOut.count == 4 }; await r.settle()
