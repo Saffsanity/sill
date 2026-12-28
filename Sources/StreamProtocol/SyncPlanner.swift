@@ -256,7 +256,7 @@ public struct SyncPlan: Equatable, Sendable {
     /// Items left out of the listings (invalid paths, case twins, too big, too many, a malformed hash).
     public var skippedMac = 0
     public var skippedDevice = 0
-    /// Files a side has but held back this round (too big, unreadable now): each left as it is on both sides.
+    /// Items a side has but held back this round (too big, unreadable now): each left as it is on both sides.
     public var held = 0
     /// Names that are a file on one side and a folder on the other: each left as it is, with all under it, on both.
     public var clashes = 0
@@ -292,8 +292,8 @@ public enum SyncPlanner {
         return (byKey, skipped)
     }
 
-    /// The keys of the files a side has but holds back this round (SyncDisk.Listing.held: over SyncPolicy.maxFileBytes,
-    /// or unreadable now): valid paths only, at most SyncPolicy.maxEntries. Never a step's or a move's name: a hostile
+    /// The keys of the items a side has but holds back this round (SyncDisk.Listing.held: a file over
+    /// SyncPolicy.maxFileBytes, a file or folder unreadable now): valid paths only, at most SyncPolicy.maxEntries. Never a step's or a move's name: a hostile
     /// one only leaves an item alone.
     public static func heldKeys(_ names: [String], depth: Int = 1) -> Set<String> {
         var out = Set<String>()
@@ -312,8 +312,8 @@ public enum SyncPlanner {
     /// renamed, SyncNames.conflict). A file deleted on one side and changed on the other comes back. A folder deleted on
     /// one side is removed whole on the other only if all it holds there is as both last agreed and it holds nothing
     /// Sill leaves out; else what is unchanged in it is removed and the rest comes back. A folder renamed or moved on
-    /// one side with all it holds the same is one rename on the other. A file a side holds back (`macHeld`,
-    /// `deviceHeld`: too big, unreadable now), and a name that is a file on one side and a folder on the other, is left
+    /// one side with all it holds the same is one rename on the other. An item a side holds back (`macHeld`,
+    /// `deviceHeld`: a file too big, a file or folder unreadable now), and a name that is a file on one side and a folder on the other, is left
     /// as it is with all under it, what was agreed on it kept, and no conflict's copy takes its name.
     public static func plan(base: [String: String], mac macEntries: [SyncEntry], device deviceEntries: [SyncEntry],
                             device deviceName: String, macHeld: [String] = [], deviceHeld: [String] = [], depth: Int = 1) -> SyncPlan {
@@ -705,13 +705,13 @@ public enum SyncCopy {
         case waiting
         /// A round runs.
         case syncing
-        /// The last round found nothing to do; `skipped` items left out (either side's), `unread` files left out of
-        /// it because they could not be read now (either side's: each syncs once it can); `folders`: folders inside it
+        /// The last round found nothing to do; `skipped` items left out (either side's), `unread` files and folders left
+        /// out of it because they could not be read now (either side's: each syncs once it can); `folders`: folders inside it
         /// sync too (the Mac takes them).
         case inSync(skipped: Int, unread: Int = 0, folders: Bool = false)
         /// The Mac refused the round, why.
         case refused(String)
-        /// The device's folder cannot be made or its token read: no listing goes until it can.
+        /// The device's folder cannot be made or read, or its token: no listing goes until it can.
         case unreadable
     }
 
@@ -731,7 +731,7 @@ public enum SyncCopy {
                                : "folders, links, aliases, hidden files and files over 2 GB aren’t synced.")
             }
             if unread > 0 {
-                line += " " + (unread == 1 ? "1 file can’t be read now and syncs once it can." : "\(unread) files can’t be read now and sync once they can.")
+                line += " " + (unread == 1 ? "1 item can’t be read now and syncs once it can." : "\(unread) items can’t be read now and sync once they can.")
             }
             return line
         case .refused(let reason):
@@ -739,11 +739,11 @@ public enum SyncCopy {
             case .locked?: return "\(m) is locked. The folder syncs once it’s unlocked."
             case .notPaired?: return "Pair with \(m) to sync the folder."
             case .off?: return "Turn on \(macSwitch) in Sill’s Settings on \(m)."
-            case .cantRead?: return "A file in the Sill Folder on \(m) can’t be read now, so nothing syncs until it can."
+            case .cantRead?: return "The Sill Folder on \(m) can’t be read now, so nothing syncs until it can."
             case .tooMany?: return "The Sill Folder here or on \(m) holds more than 1,000 items or 250 folders, so nothing syncs."
             default: return "Syncing with \(m)…"
             }
-        case .unreadable: return "A file in the Sill Folder can’t be read now, so nothing syncs until it can."
+        case .unreadable: return "The Sill Folder can’t be read now, so nothing syncs until it can."
         }
     }
 

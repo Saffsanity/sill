@@ -275,12 +275,14 @@ package struct HostStatusSnapshot: Equatable {
         package var source: String
         /// How many devices get it: 0 while it starts, and while it fails.
         package var devices: Int
-        /// Why there is none: "couldn’t capture the sound of Safari: the stream did not start within 2
-        /// s". Nil while all is well.
+        /// Why there is none: "couldn’t capture the sound of Safari: …". Nil while all is well.
         package var problem: String?
+        /// macOS left a start of the sound without an answer, and none is asked for until a device connects again
+        /// (AudioNoAnswer): the one problem that may hold up the picture too (#706).
+        package var leftOff: Bool
 
-        package init(source: String, devices: Int, problem: String? = nil) {
-            self.source = source; self.devices = devices; self.problem = problem
+        package init(source: String, devices: Int, problem: String? = nil, leftOff: Bool = false) {
+            self.source = source; self.devices = devices; self.problem = problem; self.leftOff = leftOff
         }
 
         /// The devices' words for the problem (kind 16's `audioNote`): "Couldn’t capture the sound of
@@ -404,6 +406,10 @@ package struct RemoteStatus: Equatable {
     /// DoorPolicy.olderSillTry: a TLS 1.2 client fails the same way, but once), for the menu's
     /// "An iPhone or iPad Needs Sill Updated" (10 minutes from it).
     package var olderDeviceAt: Date?
+    /// Devices' connections stall one after another before Sill sees a byte of them, with none through since
+    /// (StallRun, issue #314): the menu's "Devices Can’t Finish Connecting", until one gets in or ten minutes
+    /// pass without another.
+    package var connectionsStall = false
 
     package init(remoteAccess: Bool = false, internetAccess: Bool = false, listener: Listener = .off, addresses: [MacAddress] = [],
                  vpnDown: [String] = [], lanAddress: String? = nil, router: Router = .off, addressName: String = "",

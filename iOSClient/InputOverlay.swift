@@ -172,6 +172,15 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// The Pencil as a pen (docs/pencil-pressure-plan.md §5.2): the client's side of it, and this
     /// view's stroke and hover (PenStrokes), which say what goes to the Mac as kind 45.
     var pen = PenLink()
+    /// Native Touch (NativeTouchStroke): the fingers as fingers, for the Mac's touchscreen.
+    var native = NativeTouchLink()
+    private var nativeStroke = NativeTouchStroke()
+    /// The fingers of the stroke under way, and whether it goes as fingers: settled as its first lands, and kept until the
+    /// next stroke's first, so the recognizers' own ends (a tap, a pan) of a stroke that was fingers say nothing.
+    private var strokeTouches: Set<Int> = []
+    private var strokeIsNative = false
+    /// While a finger is down: they go again, still or not (NativeTouch.repeats), so a Mac that hears nothing lifts them.
+    private var nativeRepeat: Timer?
     private var penStrokes = PenStrokes()
     /// Smooth Pencil Lines' filter for the stroke under way (PenSmoothing), nil while it is off or between
     /// strokes.
@@ -310,11 +319,14 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         scrollPan = pan
         strokes.onSilenced = { [weak self] in self?.strokeSilenced() }
         strokes.onGesture = { [weak self] gesture, fingers in
-            guard let self, !self.palm else { return }
+            guard let self, !self.palm, !self.strokeIsNative else { return }     // as fingers, the Mac's own gesture
             _ = self.sendGesture(gesture, fingers)
         }
         strokes.onTouch = { [weak self] touch in self?.zoomTouch(touch) }
         addGestureRecognizer(strokes)
+
+        // The picture can have iPadOS's focus (PictureFocus), with no ring drawn round it.
+        focusEffect = nil
 
         // iPadOS shows no input source switch while the hardware keyboard's hold draws nothing: the
         // composition label says it instead, for a moment.
@@ -397,7 +409,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// Single tap: put the pointer there first, then click. The move matters — the Mac's cursor is
     /// wherever the last event left it, and hover state (menus, tooltips) follows it.
     @objc private func handleTap(_ gesture: UITapGestureRecognizer) {
-        guard !strokes.silent, !palm else { return }
+        guard !strokes.silent, !palm, !strokeIsNative else { return }
         tap(at: gesture.location(in: self))
     }
 
@@ -422,7 +434,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         let point = gesture.location(in: self)
         switch gesture.state {
         case .began:
-            guard !strokes.silent, !palm else { return }     // a palm's hold says nothing; one begun ends as it began
+            guard !strokes.silent, !palm, !strokeIsNative else { return }     // a palm's hold says nothing; one begun ends as it began
             setOwnPointer(nil, .none)
             guard sendPointer(.move, at: point, clamped: false) != nil else { return }
             forgetTyped()
@@ -457,7 +469,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// two on a zoomed picture, are the picture's (StreamZoom.Stroke), and their pan sends nothing,
     /// to its end, even after one of them lifts.
     @objc private func handlePan(_ gesture: UIPanGestureRecognizer) {
-        guard !strokes.silent else { return }
+        guard !strokes.silent, !strokeIsNative else { return }
         // The Pencil landed during this scroll, or the scroll is a palm's: it ends here, with no
         // coast, as a stroke that goes silent ends one.
         if palm { strokeSilenced(); return }
@@ -509,6 +521,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     /// takes it (PinchRouting, read as the stroke's first finger lands), a pinch is the Mac's instead, by
     /// the same rule: its steps go out as the Mac's pinch and turn (`sendMacSteps`), and nothing zooms.
     private func zoomTouch(_ touch: StrokeObserver.Touch) {
+        if nativeTouch(touch) { return }
         var z = zoom
         var changed = false
         switch touch {
@@ -526,6 +539,41 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         }
         if changed { zoom = z }
         sendMacSteps()
+    }
+
+    /// Native Touch: a finger as a finger, whatever it does (NativeTouchStroke). False for a stroke that is Direct Touch's,
+    /// which goes on as ever; asked once, as the stroke's first finger lands. A palm beside the Pencil's tip is no finger.
+    private func nativeTouch(_ touch: StrokeObserver.Touch) -> Bool {
+        switch touch {
+        case .down(let id, _):
+            if strokeTouches.isEmpty { strokeIsNative = native.begins() && !palm }
+            strokeTouches.insert(id)
+        case .moved: break
+        case .up(let id), .cancelled(let id): strokeTouches.remove(id)
+        }
+        guard strokeIsNative else { return false }
+        let first = nativeStroke.isEmpty
+        switch touch {
+        case .down(let id, let point):
+            if let fingers = nativeStroke.landed(id, at: normalized(point, clamped: false)) {
+                if first { setOwnPointer(nil, .none); forgetTyped() }
+                native.send(fingers, false)
+            }
+        case .moved(let moves):
+            if let fingers = nativeStroke.moved(moves.compactMapValues { normalized($0, clamped: true) }) { native.send(fingers, true) }
+        case .up(let id): if let fingers = nativeStroke.left(id, cancelled: false) { native.send(fingers, false) }
+        case .cancelled(let id): if let fingers = nativeStroke.left(id, cancelled: true) { native.send(fingers, false) }
+        }
+        if nativeStroke.isEmpty {
+            nativeRepeat?.invalidate()
+            nativeRepeat = nil
+        } else if nativeRepeat == nil {
+            nativeRepeat = Timer.scheduledTimer(withTimeInterval: NativeTouch.repeats, repeats: true) { [weak self] timer in
+                guard let self else { timer.invalidate(); return }
+                self.native.send(self.nativeStroke.fingers, true)
+            }
+        }
+        return true
     }
 
     /// What a stroke's pinch is for, as its first finger lands: the picture's zoom, or under Zoom on ‹Mac› for a
@@ -639,7 +687,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             scrollFactor = ScrollDirection.factor(source.direction, reversed: StreamClient.reverseScrollOn)
             guard let p = normalized(location, clamped: true) else { return }
             if source.phased {
-                send(.scrollGesture(.began, x: p.x, y: p.y))
+                send(.scrollGesture(.began, x: p.x, y: p.y, reversed: ScrollDirection.reversedMark(factor: scrollFactor)))
                 scrollGestureOpen = true
             }
             // A trackpad's or a wheel's first scroll event begins the pan with its delta already in the
@@ -794,9 +842,10 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Begin and end capture the send closure rather than self, so the end still goes out if
         // this view is torn down mid-coast.
         let send = self.send
+        let reversed = ScrollDirection.reversedMark(factor: scrollFactor)
         momentum.start(
             velocity: CGPoint(x: velocity.x * scrollFactor, y: velocity.y * scrollFactor), rate: FrameClock.steps(in: window),
-            onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y)) },
+            onBegin: { send(.scrollGesture(.momentumBegan, x: p.x, y: p.y, reversed: reversed)) },
             onStep: { [weak self] step in
                 guard let self else { return }
                 let rect = self.videoRect
@@ -1114,6 +1163,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         // Any new touch stops a coasting flick, the way touching a moving list does on iOS (and
         // before the Pencil clicks on content that is still sliding).
         momentum.stop()
+        takeFocus()             // the keyboard's keys go where the person is (PictureFocus)
         guard let touch = Self.pointerTouch(in: touches) else {
             super.touchesBegan(touches, with: event); return
         }
@@ -1150,6 +1200,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
         switch phase {
         case .began:
             momentum.stop()
+            takeFocus()
             pointerBegan(touch, with: event)
         case .moved: pointerMoved(touch, with: event)
         case .ended: pointerEnded(touch)
@@ -1192,6 +1243,26 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
     // MARK: - Keyboard
 
     override var canBecomeFirstResponder: Bool { true }
+
+    // iPadOS's own focus, which gets a hardware keyboard's keys before the first responder (PictureFocus, #471).
+    override var canBecomeFocused: Bool { PictureFocus.takes(holdsKeyboard: isFirstResponder) }
+
+    /// Asks iPadOS for the focus while this view holds the keyboard and has not got it: as it takes the keyboard, as a
+    /// hardware one is attached and as the picture is touched. Nothing on an iPhone, which has none.
+    func takeFocus() {
+        guard PictureFocus.asks(holdsKeyboard: isFirstResponder, hasIt: isFocused) else { return }
+        UIFocusSystem.focusSystem(for: self)?.requestFocusUpdate(to: self)
+    }
+
+    #if DEBUG
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        if context.nextFocusedItem === self { print("keyboard: iPadOS's focus is on the picture") }
+        if context.previouslyFocusedItem === self {
+            print("keyboard: iPadOS's focus left the picture for " + (context.nextFocusedItem.map { "\(type(of: $0))" } ?? "nothing"))
+        }
+    }
+    #endif
 
     /// None of iPadOS's three-finger editing gestures (undo and redo, copy, cut and paste, the edit
     /// bar): three fingers here are the Mac's (docs/trackpad-gestures-plan.md §6.5). This view is the
@@ -1630,6 +1701,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             #else
             KeyboardFrameMonitor.shared.modeChanged(to: textInputMode?.primaryLanguage)
             #endif
+            takeFocus()
             #if DEBUG
             if !holdsForHardwareKeyboard { KeyboardGhostProbe.shared.watch(window, why: "first responder") }
             #endif
@@ -1647,6 +1719,7 @@ final class InputOverlayView: UIView, UITextInput, UIGestureRecognizerDelegate {
             commitComposition("resigned")
             keyboardProxy?.resigned(self)
             KeyboardFrameMonitor.shared.holds(self, false)
+            if isFocused { setNeedsFocusUpdate() }      // the focus goes with the keyboard (PictureFocus)
         }
         return resigned
     }
@@ -2391,7 +2464,10 @@ final class InputOverlayProxy {
         change(shown ? "the person's keyboard back" : "taken down", by: .aside) { $0.shown(shown) }
     }
     /// A hardware keyboard attached or the last one went (HardwareKeyboardMonitor).
-    func update(attached: Bool) { change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) } }
+    func update(attached: Bool) {
+        change(attached ? "a keyboard attached" : "the keyboard went") { $0.keyboard(attached: attached) }
+        if attached { view?.takeFocus() }       // held already (the standing hold, or the person's own): iPadOS has a focus to give now
+    }
     /// What is open over the stream that takes the keyboard (StreamScreen).
     func update(takers: Set<HardwareKeyboardPolicy.Taker>) {
         change(takers.isEmpty ? "nothing open" : takers.map(\.rawValue).sorted().joined(separator: ", ") + " open") { $0.takers(takers) }
@@ -3376,6 +3452,8 @@ struct InputOverlay: UIViewRepresentable {
     /// view.
     var readZoom: (() -> StreamZoom)? = nil
     var writeZoom: ((StreamZoom) -> Void)? = nil
+    /// `StreamClient.nativeTouchLink`; see `InputOverlayView.native`.
+    var native = NativeTouchLink()
 
     func makeUIView(context: Context) -> InputOverlayView {
         let view = InputOverlayView(frame: .zero)
@@ -3392,6 +3470,7 @@ struct InputOverlay: UIViewRepresentable {
         uiView.latchedModifiers = latchedModifiers
         uiView.sendGesture = sendGesture
         uiView.pen = pen
+        uiView.native = native
         uiView.dictatedBreaks = dictatedBreaks
         uiView.macRepeatsKeys = macRepeatsKeys
         uiView.macHasISOKeys = macHasISOKeys

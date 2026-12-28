@@ -78,6 +78,9 @@ enum StagePlacementWait {
 /// The choice belongs to a window and its owner, not to reusable window IDs.
 struct StageSelectionHold {
     enum Reason {
+        /// The window did not go to Sill's display in two tries, or its app refused the move: it streams from its own place
+        /// until it is picked again, fitted there to the device as any window in regular mode is (until 2026-12-25 it was
+        /// not: it stayed at its Mac size, small and letterboxed, whatever the device did).
         case moveRefused
         /// Not set by the coordinator in the 0.7.1 integration (fix-071-community): a window that came
         /// home as Virtual Display was turned off is fitted as main fits it, until Noah says otherwise.
@@ -97,9 +100,12 @@ struct StageSelectionHold {
         return false
     }
 
+    /// Whether a fit that goes ahead ends the hold: not the refused move's, which lasts until the window is picked again.
+    var endsWithFit: Bool { !blocksStaging }
+
     func blocksFitting(to size: CGSize) -> Bool {
         switch reason {
-        case .moveRefused: return true
+        case .moveRefused: return false
         case .restored(let fit): return fit.map { StagePlacementWait.sameSize($0, size) } == true
         }
     }
