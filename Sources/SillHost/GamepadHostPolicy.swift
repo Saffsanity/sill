@@ -17,7 +17,8 @@ import StreamProtocol
 ///    or another user is on the Mac's screen; when its session ends and no session of the same key comes back
 ///    within `grace` (a move or a quick reconnect keeps the player, and the game sees no disconnect); and an `away` one when
 ///    four are there and a fifth controller wants its place. A device with Combine Controllers on (`PadList.combined`) has one
-///    player: any other of its players goes at once, or a game would go on seeing a second controller.
+///    player, the first it had: turned on once a person has played with any of them, a game may be running, so the others are let go and
+///    kept `away` as well, and no game sees a controller disconnect; before that they go at once, and a game started later sees one.
 /// 3. **The watchdog:** a player holding anything with no state for `quiet` goes neutral, with one line. Only silence this Mac
 ///    listened to counts: when the clock itself stood still (`stall`: the Mac busy, Sill not run), the states of that time are
 ///    waiting to be read, and a held button stays held. Such a look counts as one that came in time (`look`), so on a Mac so
@@ -69,7 +70,7 @@ package struct GamepadHostPolicy: Sendable {
         package let number: Int
         /// The paired key and the device's slot it belongs to.
         package let key: String
-        package let slot: UInt8
+        package fileprivate(set) var slot: UInt8
         /// The session it now plays through; nil while its session is gone (the grace).
         package var session: Session?
         /// Its device's name and its controller's, for the lines.
@@ -85,6 +86,8 @@ package struct GamepadHostPolicy: Sendable {
         package var quieted = false
         /// Its controller is not on its device's list now: let go, and kept for when one is again.
         package var away = false
+        /// Something on it was pressed or moved since it was made: a game may be played with it.
+        package var used = false
     }
 
     /// What PadHub does after a decision, in order.
@@ -219,8 +222,12 @@ package struct GamepadHostPolicy: Sendable {
         for pad in list.pads ?? [] { if let s = pad.slot { named[UInt8(s)] = pad.title } }
         lists[session] = named
         var effects: [Effect] = []
-        if list.combined == true {
-            for p in players where p.key == peer.key && p.slot != Gamepad.combinedSlot && named[p.slot] == nil { effects += remove(p.number) }
+        if list.combined == true, let key = peer.key {
+            let played = players.contains { $0.key == key && $0.used }
+            firstTakesCombinedSlot(key)
+            for p in players where p.key == key && p.slot != Gamepad.combinedSlot && named[p.slot] == nil {
+                effects += played ? putAway(p.number, session) : remove(p.number)
+            }
         }
         let elsewhere = Set(lists.filter { peers[$0.key]?.key == peer.key }.flatMap(\.value.keys))
         for p in players where p.key == peer.key && named[p.slot] == nil && !elsewhere.contains(p.slot) { effects += putAway(p.number, session) }
@@ -248,6 +255,7 @@ package struct GamepadHostPolicy: Sendable {
             guard let i = players.firstIndex(where: { $0.key == peer.key && $0.slot == state.slot }) else { continue }
             players[i].heardAt = now
             players[i].quieted = false
+            if state.holdsAnything || !state.tapped.isEmpty { players[i].used = true }
             let n = players[i].number
             var plain = state
             plain.tapped = []
@@ -345,6 +353,17 @@ package struct GamepadHostPolicy: Sendable {
                               state: .neutral(slot: slot), heardAt: now))
         return effects + [.make(number), .line(PadCopy.joinedLine(device: peer.name, controller: name, player: number))]
     }
+
+    /// Combined, the device's controllers are the first player it has, whichever slot that one was in: the game that listens to one
+    /// controller listens to that one, and a new player beside it would be a controller nobody holds. The player that had the slot, if
+    /// another, gets the first one's.
+    private mutating func firstTakesCombinedSlot(_ key: String) {
+        guard let first = players.filter({ $0.key == key }).map(\.number).min(), let i = index(first), players[i].slot != Gamepad.combinedSlot else { return }
+        if let other = players.firstIndex(where: { $0.key == key && $0.slot == Gamepad.combinedSlot }) { reslot(other, players[i].slot) }
+        reslot(i, Gamepad.combinedSlot)
+    }
+
+    private mutating func reslot(_ i: Int, _ slot: UInt8) { players[i].slot = slot; players[i].state.slot = slot }
 
     /// Player `number`'s controller left its device's list: let go, kept with `session`, which has the device now.
     private mutating func putAway(_ number: Int, _ session: Session) -> [Effect] {
