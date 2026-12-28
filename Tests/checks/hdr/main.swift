@@ -115,6 +115,13 @@ check(true, "a display once made as it should be stays")
 var toggled = Seen(choice: .hlg, macCan: true, shown: .sills(hdr: true), displayHDR: true, devices: [.yes])
 toggled.choice = .pq
 check(!P.remakes(toggled) && P.runs(toggled) == .pq, "between two HDR curves the display stays")
+for (choice, made) in [(HDRChoice.pq, false), (.off, true)] {
+    var s = P.Seen(choice: choice, macCan: true, displayHDR: made, devices: [.yes])
+    s.shown = .sills(hdr: made)
+    check(P.remakes(s), "Color changed to \(choice.rawValue): made anew")
+    s.staysAsMade = true
+    check(!P.remakes(s) && P.runs(s) == .off, "…another was no use: it stays as it is, and is sent in SDR (\(choice.rawValue))")
+}
 
 // MARK: White
 
@@ -248,8 +255,8 @@ check(W.noticeTitle(rate: 120) == "HDR can’t keep up at 120 fps" && W.noticeBo
 check(HDRLever.allCases.map { W.lever($0, rate: 120) } == ["HDR at 80 fps", "HDR at 60 fps", "HDR at 120 fps, Standard Resolution", "SDR at 120 fps"], "its buttons, in the row's names")
 check(["sdr", "off", "hlg", "pq", "SDR", "hdr", ""].map { HDRChoice.typed($0) } == [.off, .off, nil, .pq, nil, .pq, nil] && W.typed == "--hdr takes sdr or hdr.", "the command line's words")
 check(W.codec(.off) == "HEVC" && W.codec(.pq) == "HEVC 10-bit, HDR", "Stats for Nerds")
-check(W.room(now: 2.437, most: 8) == "Screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04) == "Screen up to 1× white now, 16× at most"
-      && W.room(now: .nan, most: .infinity) == "Screen up to ?× white now, ?× at most", "and how bright the screen goes")
+check(W.room(now: 2.437, most: 8, device: "iPhone") == "This iPhone’s screen up to 2.4× white now, 8× at most" && W.room(now: 1, most: 16.04, device: "iPad") == "This iPad’s screen up to 1× white now, 16× at most"
+      && W.room(now: .nan, most: .infinity, device: "iPhone") == "This iPhone’s screen up to ?× white now, ?× at most", "and how bright the screen goes")
 let everyWord = [W.row, W.footnote(mac: "M"), W.without("D"), W.smoothing, W.noticeTitle(rate: 1),
                  W.noticeBody(mac: "M", about: 1), W.macFootnote, W.macStatus, W.close, W.typed, W.codec(.pq)] + HDRChoice.allCases.map(W.name) + HDRLever.allCases.map { W.lever($0, rate: 1) }
 check(everyWord.allSatisfy { !$0.contains("'") && !$0.contains("—") }, "curly apostrophes, no dashes")
@@ -315,6 +322,8 @@ check(server.contains("                if hdr, !client.takesHDR {\n             
 let segments = source("Sources/SillMenuBar/ColorSegments.swift")
 check(segments.contains(".accessibilityRepresentation {\n                Picker(HDRWords.row, selection: $choice)") && segments.contains("Text(HDRWords.name($0)).tag($0)"),
       "VoiceOver meets the system's own control, with the same words whatever the colours")
+check(segments.contains("            .textSelection(.disabled)\n            .accessibilityRepresentation {") && !segments.contains(".textSelection(.enabled)"),
+      "its words can't be selected: a row of the Mac's Settings makes them so, and then a click on SDR or HDR selects the word and changes nothing")
 check(source("iOSClient/HostSettingsPanel.swift").contains("ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) }, choices: choices)")
       && source("iOSClient/HostSettingsPanel.swift").contains("let choice = HDRChoice.read(word).onRow, choices = HDRChoice.offered(by: state.hdr?.choices)")
       && source("Sources/SillMenuBar/SettingsPanes.swift").contains("LabeledContent(HDRWords.row) { ColorSegments(choice: hdr, choices: HDRChoice.offered) }"), "the same control in both apps")
@@ -328,10 +337,30 @@ let capture = source("Sources/SillHost/WindowCapture.swift")
 check(capture.contains("HDRPolicy.wrongCurve(asked, said: CVBufferCopyAttachment(pixelBuffer, kCVImageBufferTransferFunctionKey, nil) as? String)") && capture.contains("        }\n        guard !wrong else { return }\n")
       && host.contains("                self.hdrRefused = true\n                print(HDRPolicy.refusedLine(what))\n                self.lookAtHDR()"), "a capture's first frame that names another curve: none of its frames sent, and SDR in its place")
 check(host.contains("let hdr = HDRPolicy.displayHDR(hdrSeen(making: true))") && host.contains("s.remakes = HDRPolicy.remakes(hdrSeen())"), "the Virtual Desktop is made by the rule, and made anew by it")
+check(host.contains("        s.staysAsMade = hdrStaysAsMade\n") && host.contains("hdrRefused = false; hdrDisplayRefused = false; hdrStaysAsMade = false\n")
+      && host.contains("VirtualDesktopLife.swapFailedLine(hdr: hdr, why: why, changed: headlessDisplay?.hdr == hdr))\n        hdrStaysAsMade = true\n"), "another in its place that was no use is not tried again until Color is chosen again")
 check(source("Sources/SillHost/WindowCapture.swift").contains("let config = HDRPolicy.captureConfiguration(hdr)"), "the capture is set up there alone")
 check(client.contains("if HDRScreen.shows { hello.hdr = HDRWire.generation }"), "a device says it only for a screen that shows it")
 check(source("iOSClient/HDRNoticeCard.swift").contains("var now = HDRDevices.shows(model: model, room: Double(UIScreen.main.potentialEDRHeadroom))"), "by its model and its own screen, never a display plugged into it")
 check(view.contains("if let ownRenderer, !hdr.isOn {"), "Picture Smoothing's 8-bit renderer is given no HDR frame")
+
+// MARK: A Mac with no screen (Noah, 2026-12-25)
+
+for choice in HDRChoice.offered {
+    for made in [nil, false, true] as [Bool?] {
+        for device in [P.Takes.yes, .no, .waiting] {
+            for canMake in [true, false] {
+                var s = P.Seen(choice: choice, macCan: true, canMake: canMake, displayHDR: made, devices: [device])
+                s.shown = made.map { .sills(hdr: $0) } ?? .none
+                let waits = choice.isOn && made == false && device == .yes && canMake
+                check((P.noScreenLine(s) != nil) == waits, "a Mac with no screen, Color \(choice.rawValue), its display \(String(describing: made)), \(device), can \(canMake): waits \(waits)")
+                if made == true { check(P.runs(s) == (choice.isOn && device == .yes ? choice : .off), "…its HDR display sent in what Color says, at once") }
+            }
+        }
+    }
+}
+check(P.noScreenLine(P.Seen(choice: .pq, macCan: true, displayHDR: false, devices: [.yes]))
+      == "HDR: Sill's display for this Mac, which has no screen, was made without HDR, and it is the only one: the picture stays SDR until it is made again (its switch in Settings › Virtual Display off and on, or Sill opened again).", "its line")
 
 // MARK: The HDR test on the device (-SillHDRTest)
 

@@ -44,9 +44,27 @@ enum UpdateInstallPolicy {
         /// Ed25519 public keys (base64): the release's manifest must be signed with one. Empty: Update
         /// Now is not offered at all.
         let updateKeys: [String]
+        /// ML-DSA-65 public keys (base64): with any, a release needs the post-quantum file beside its manifest too, signed with
+        /// one (docs/post-quantum-plan.md, step 5). Empty: nothing of it is read.
+        var quantumKeys: [String] = []
         /// The nightly key's public halves (`UpdateManifest.nightlyKeys`): for the nightly channel's manifests
         /// only, never a release's (plan §16.2).
         var nightlyKeys: [String] = []
+    }
+
+    /// Whether a release's post-quantum signature is asked for.
+    enum QuantumNeed: Equatable, Sendable {
+        /// This Sill carries no post-quantum key: as before there was one.
+        case none
+        /// It carries one, and this macOS cannot check it: as before, and the log says so.
+        case cannotCheck
+        /// It must be there, and hold.
+        case required
+    }
+
+    /// `supported`: this macOS has ML-DSA (UpdateManifest.checksQuantum).
+    static func quantumNeed(keys: [String], supported: Bool) -> QuantumNeed {
+        keys.isEmpty ? .none : supported ? .required : .cannotCheck
     }
 
     enum RequiredEntitlement: Equatable, Sendable {
@@ -76,6 +94,9 @@ enum UpdateInstallPolicy {
         /// A stop for the release (UpdateManifest.Stop), read when the release lists it; nil reads none
         /// (the switch for the whole mechanism: plan §10, Q10).
         var stopName: String? = nil
+        /// The post-quantum signature of the release's manifest (UpdateManifest.Quantum), read only where it is needed
+        /// (`QuantumNeed.required`); nil for a channel that has none.
+        var quantumName: String? = nil
         /// The nightly channel's: its pre-release's tag ("nightly"), and the manifest kind it takes. Nil for
         /// releases (a tag "v" and a version).
         var channelTag: String? = nil
@@ -114,7 +135,7 @@ enum UpdateInstallPolicy {
     /// text"). `name` is `name(version:build:)`'s. None after an update Sill installed by itself, whose words are
     /// the automatic update's own.
     static func installedLine(_ name: String, automatic: Bool) -> String? {
-        automatic ? nil : "\(name) was installed successfully."
+        automatic ? nil : String(localized: "\(name) was installed successfully.")
     }
 
     /// The watcher's token (a UUID's text, AppUpdater): the only kind whose started note Sill makes or looks for,
@@ -135,7 +156,7 @@ enum UpdateInstallPolicy {
     /// it).
     static func assetURL(tag: String, name: String, endpoints: Endpoints) -> URL? {
         guard strictTag(tag) != nil || (endpoints.channelTag != nil && tag == endpoints.channelTag),
-              name == endpoints.assetName || name == endpoints.manifestName || name == endpoints.stopName else { return nil }
+              name == endpoints.assetName || name == endpoints.manifestName || name == endpoints.stopName || name == endpoints.quantumName else { return nil }
         return URL(string: endpoints.downloadPrefix + tag + "/" + name)
     }
 
@@ -406,23 +427,23 @@ enum UpdateInstallPolicy {
     /// The refusal's words, under the offer in Settings › General.
     static func words(_ r: Refusal) -> String {
         switch r {
-        case .notRelease: return "This copy of Sill isn’t a notarized release, so it can’t update itself."
-        case .testFeed: return "This run checks a test feed, so it doesn’t update itself."
+        case .notRelease: return String(localized: "This copy of Sill isn’t a notarized release, so it can’t update itself.")
+        case .testFeed: return String(localized: "This run checks a test feed, so it doesn’t update itself.")
         case .translocated:
-            return "macOS is running Sill from a temporary copy. Move Sill to your Applications folder, open it from there, then update."
+            return String(localized: "macOS is running Sill from a temporary copy. Move Sill to your Applications folder, open it from there, then update.")
         case .diskImage:
-            return "Sill is running from a disk image. Copy it to your Applications folder, open it from there, then update."
-        case .readOnlyVolume(let v): return "Sill is on a disk this Mac can’t change (\(v))."
-        case .networkVolume(let v): return "Sill is on a network disk (\(v)), so it doesn’t update itself there."
-        case .link(let path): return "Sill runs through a link (\(path)), so it can’t replace itself there."
-        case .notWritable(let folder): return "Sill is in a folder this account can’t change (\(folder))."
-        case .otherOwner(let name): return "Sill belongs to another account on this Mac (\(name)). Update it from that account."
-        case .changedSinceStart(let path): return "Sill at \(path) changed since it started. Quit Sill and open it again."
+            return String(localized: "Sill is running from a disk image. Copy it to your Applications folder, open it from there, then update.")
+        case .readOnlyVolume(let v): return String(localized: "Sill is on a disk this Mac can’t change (\(String(describing: v))).")
+        case .networkVolume(let v): return String(localized: "Sill is on a network disk (\(String(describing: v))), so it doesn’t update itself there.")
+        case .link(let path): return String(localized: "Sill runs through a link (\(path)), so it can’t replace itself there.")
+        case .notWritable(let folder): return String(localized: "Sill is in a folder this account can’t change (\(folder)).")
+        case .otherOwner(let name): return String(localized: "Sill belongs to another account on this Mac (\(name)). Update it from that account.")
+        case .changedSinceStart(let path): return String(localized: "Sill at \(path) changed since it started. Quit Sill and open it again.")
         case .otherAccount(let name):
-            return "Sill is open in another account on this Mac (\(name)). Quit it there first, then update."
-        case .otherInstance: return "Another copy of Sill is running. Quit it first, then update."
-        case .finishingUpdate: return "Sill was just updated. Update Now is ready again in half a minute."
-        case .lowSpace(let v, let mb): return "Not enough free space on \(v): about \(mb) MB are needed."
+            return String(localized: "Sill is open in another account on this Mac (\(name)). Quit it there first, then update.")
+        case .otherInstance: return String(localized: "Another copy of Sill is running. Quit it first, then update.")
+        case .finishingUpdate: return String(localized: "Sill was just updated. Update Now is ready again in half a minute.")
+        case .lowSpace(let v, let mb): return String(localized: "Not enough free space on \(String(describing: v)): about \(String(mb)) MB are needed.")
         }
     }
 
@@ -446,6 +467,10 @@ enum UpdateInstallPolicy {
         let manifest: Asset
         /// A stop listed beside them (read before anything is downloaded).
         var stop: Asset? = nil
+        /// The manifest's post-quantum signature, where it is needed (nil: none listed, or not asked for), and the key that
+        /// made it, once it held (for the log).
+        var quantum: Asset? = nil
+        var quantumKeyID: String? = nil
         /// A nightly's build, as its signed manifest names it (UpdateInstaller.prepare's nightly path).
         var build: Int? = nil
         var channel = UpdateManifest.Channel.release
@@ -467,7 +492,7 @@ enum UpdateInstallPolicy {
     /// nightly's own version (`overNightly`: this Sill is a nightly) goes on to its manifest, whose signed build
     /// decides (UpdateInstaller.prepare; plan §16.3). The nightly channel's answer is `nightlyListing`'s, never this.
     static func releaseToInstall(_ body: Data, offeredTag: String, running: SillVersion, endpoints: Endpoints,
-                                 overNightly: Bool = false) -> Result<Release, Failure> {
+                                 overNightly: Bool = false, quantum: QuantumNeed = .none) -> Result<Release, Failure> {
         guard endpoints.channelTag == nil else { return .failure(.releaseUnreadable("the nightly channel's answer")) }
         guard body.count <= maxReleaseBytes,
               let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
@@ -480,11 +505,12 @@ enum UpdateInstallPolicy {
             return .failure(.releaseUnreadable("a draft or a prerelease"))
         }
         guard version > running || (overNightly && version == running) else { return .failure(.releaseNotNewer) }
-        switch releaseAssets(object, tag: tag, endpoints: endpoints) {
+        switch releaseAssets(object, tag: tag, endpoints: endpoints, quantum: quantum) {
         case .failure(let f): return .failure(f)
         case .success(let a):
             guard let manifest = a.manifest else { return .failure(.notSigned) }
-            return .success(Release(tag: tag, version: version, zip: a.zip, manifest: manifest, stop: a.stop,
+            if quantum == .required, a.quantum == nil { return .failure(.notQuantumSigned) }
+            return .success(Release(tag: tag, version: version, zip: a.zip, manifest: manifest, stop: a.stop, quantum: a.quantum,
                                     publishedAt: (object["published_at"] as? String).flatMap(UpdateManifest.date),
                                     releaseID: releaseID(object)))
         }
@@ -492,8 +518,10 @@ enum UpdateInstallPolicy {
 
     /// A release's assets (the zip, its manifest, a stop) at the URLs Sill builds from `tag`, each one of its name,
     /// uploaded, of a possible size, with GitHub's digest when it sent one. No zip: unreadable; no manifest: nil
-    /// (not signed for Update Now).
-    static func releaseAssets(_ object: [String: Any], tag: String, endpoints: Endpoints) -> Result<(zip: Asset, manifest: Asset?, stop: Asset?), Failure> {
+    /// (not signed for Update Now). The manifest's post-quantum signature is looked at only where it is `required`: to a
+    /// Sill without a key for it, or on a macOS that can't check it, it is a file like any other, whatever it is.
+    static func releaseAssets(_ object: [String: Any], tag: String, endpoints: Endpoints,
+                              quantum need: QuantumNeed = .none) -> Result<(zip: Asset, manifest: Asset?, stop: Asset?, quantum: Asset?), Failure> {
         guard let assets = object["assets"] as? [[String: Any]] else { return .failure(.releaseUnreadable("no assets")) }
         func asset(_ name: String, sizes: ClosedRange<Int64>) -> Result<Asset?, Failure> {
             let matches = assets.filter { $0["name"] as? String == name }
@@ -524,6 +552,13 @@ enum UpdateInstallPolicy {
             case .success(let a): stop = a
             }
         }
+        var quantum: Asset?
+        if need == .required, let name = endpoints.quantumName {
+            switch asset(name, sizes: 1...Int64(UpdateManifest.Quantum.maxBytes)) {
+            case .failure(let f): return .failure(f)
+            case .success(let a): quantum = a
+            }
+        }
         switch (asset(endpoints.assetName, sizes: endpoints.minAssetBytes...endpoints.maxAssetBytes),
                 asset(endpoints.manifestName, sizes: 1...Int64(UpdateManifest.maxBytes))) {
         case (.failure(let f), _), (_, .failure(let f)):
@@ -531,7 +566,7 @@ enum UpdateInstallPolicy {
         case (.success(.none), _):
             return .failure(.releaseUnreadable("no \(endpoints.assetName)"))
         case (.success(let zip?), .success(let manifest)):
-            return .success((zip, manifest, stop))
+            return .success((zip, manifest, stop, quantum))
         }
     }
 
@@ -653,20 +688,20 @@ enum UpdateInstallPolicy {
     /// The bundle's words: what Settings says after "Couldn’t update: ".
     static func words(_ p: BundleProblem) -> String {
         switch p {
-        case .notABundle: return "the download isn’t a Sill app"
-        case .invalidSignature: return "the downloaded app’s code signature isn’t valid"
-        case .wrongSigner: return "the downloaded app isn’t signed with the Developer ID of Sill’s developer"
-        case .notNotarized, .noStapledTicket: return "Apple hasn’t notarized the downloaded app"
-        case .wouldLosePermissions: return "the downloaded app wouldn’t keep Sill’s permissions"
-        case .wrongIdentity: return "the downloaded app isn’t Sill"
-        case .noHardenedRuntime, .debuggable: return "the downloaded app isn’t built as Sill’s releases are"
-        case .entitlement: return "the downloaded app wouldn’t keep Sill’s paired devices"
-        case .info: return "the downloaded app’s information isn’t Sill’s"
-        case .notNewer(let v): return "the downloaded app is version \(v), not newer than this one"
-        case .notManifest: return "the downloaded app isn’t the one signed with Sill’s update key"
-        case .needsNewerMacOS(let v): return "the new version needs macOS \(v) or later"
-        case .noSliceForThisMac: return "the new version doesn’t run on this Mac"
-        case .codeChanged: return "the app changed while Sill was installing it"
+        case .notABundle: return String(localized: "the download isn’t a Sill app")
+        case .invalidSignature: return String(localized: "the downloaded app’s code signature isn’t valid")
+        case .wrongSigner: return String(localized: "the downloaded app isn’t signed with the Developer ID of Sill’s developer")
+        case .notNotarized, .noStapledTicket: return String(localized: "Apple hasn’t notarized the downloaded app")
+        case .wouldLosePermissions: return String(localized: "the downloaded app wouldn’t keep Sill’s permissions")
+        case .wrongIdentity: return String(localized: "the downloaded app isn’t Sill")
+        case .noHardenedRuntime, .debuggable: return String(localized: "the downloaded app isn’t built as Sill’s releases are")
+        case .entitlement: return String(localized: "the downloaded app wouldn’t keep Sill’s paired devices")
+        case .info: return String(localized: "the downloaded app’s information isn’t Sill’s")
+        case .notNewer(let v): return String(localized: "the downloaded app is version \(String(describing: v)), not newer than this one")
+        case .notManifest: return String(localized: "the downloaded app isn’t the one signed with Sill’s update key")
+        case .needsNewerMacOS(let v): return String(localized: "the new version needs macOS \(String(describing: v)) or later")
+        case .noSliceForThisMac: return String(localized: "the new version doesn’t run on this Mac")
+        case .codeChanged: return String(localized: "the app changed while Sill was installing it")
         }
     }
 
@@ -680,6 +715,10 @@ enum UpdateInstallPolicy {
         case releaseUnreadable(String)
         /// The release has no signed manifest: Noah has not signed it for Update Now (yet).
         case notSigned
+        /// This Sill has a post-quantum update key, and the release has no post-quantum signature.
+        case notQuantumSigned
+        /// It has one that does not hold.
+        case quantum(UpdateManifest.Problem)
         case noConnection(String)
         case github(Int)
         case manifest(UpdateManifest.Problem)
@@ -745,65 +784,80 @@ enum UpdateInstallPolicy {
     static func line(_ f: Failure, running: SillVersion, offered: SillVersion, keptAt: String?, offeredBuild: Int? = nil,
                      runningBuild: Int? = nil) -> String {
         let have = name(version: running, build: runningBuild)
-        let unchanged = "\(have) is unchanged."
-        func couldNot(_ why: String) -> String { "Couldn’t update: \(why). \(unchanged)" }
+        let unchanged = String(localized: "\(have) is unchanged.")
+        func couldNot(_ why: String) -> String { String(localized: "Couldn’t update: \(why). \(unchanged)") }
         if let build = offeredBuild {
             let nightly = name(version: offered, build: build)
             switch f {
-            case .releaseChanged: return "GitHub’s newest nightly is no longer \(nightly). Check again."
-            case .releaseNotNewer: return couldNot("the nightly isn’t newer than this Sill")
-            case .releaseUnreadable: return couldNot("GitHub’s answer wasn’t a nightly Sill can install")
-            case .notSigned: return "\(nightly) isn’t signed with Sill’s nightly key yet, so it can’t be installed from here. Try again later."
+            case .releaseChanged: return String(localized: "GitHub’s newest nightly is no longer \(nightly). Check again.")
+            case .releaseNotNewer: return couldNot(String(localized: "the nightly isn’t newer than this Sill"))
+            case .releaseUnreadable: return couldNot(String(localized: "GitHub’s answer wasn’t a nightly Sill can install"))
+            case .notSigned: return String(localized: "\(nightly) isn’t signed with Sill’s nightly key yet, so it can’t be installed from here. Try again later.")
             case .manifest(let p): return couldNot(updateKeyWords(p, nightly: true))
-            case .manifestMismatch: return couldNot("the nightly on GitHub isn’t the one signed with Sill’s nightly key")
-            case .bundle(.notManifest): return couldNot("the downloaded app isn’t the one signed with Sill’s nightly key")
-            case .didNotStart(_, true): return "\(nightly) didn’t start, so \(have) is back."
+            case .manifestMismatch: return couldNot(String(localized: "the nightly on GitHub isn’t the one signed with Sill’s nightly key"))
+            case .bundle(.notManifest): return couldNot(String(localized: "the downloaded app isn’t the one signed with Sill’s nightly key"))
+            case .didNotStart(_, true): return String(localized: "\(nightly) didn’t start, so \(have) is back.")
             default: break
             }
         }
         switch f {
         case .unavailable(let r): return words(r)
-        case .releaseChanged: return "GitHub’s latest release is no longer Sill \(offered). Check again."
-        case .releaseNotNewer: return couldNot("the release isn’t newer than this Sill")
-        case .releaseUnreadable: return couldNot("GitHub’s answer wasn’t a release Sill can install")
-        case .notSigned: return "Sill \(offered) isn’t signed with Sill’s update key yet, so it can’t be installed from here. Try again later, or open its release page."
-        case .noConnection: return couldNot("this Mac couldn’t reach GitHub")
-        case .github(let status): return couldNot("GitHub answered with an error (HTTP \(status))")
+        case .releaseChanged: return String(localized: "GitHub’s latest release is no longer Sill \(String(describing: offered)). Check again.")
+        case .releaseNotNewer: return couldNot(String(localized: "the release isn’t newer than this Sill"))
+        case .releaseUnreadable: return couldNot(String(localized: "GitHub’s answer wasn’t a release Sill can install"))
+        case .notSigned: return String(localized: "Sill \(String(describing: offered)) isn’t signed with Sill’s update key yet, so it can’t be installed from here. Try again later, or open its release page.")
+        case .notQuantumSigned: return String(localized: "Sill \(String(describing: offered)) isn’t signed with Sill’s post-quantum update key yet, so it can’t be installed from here. Try again later, or open its release page.")
+        case .quantum(let p): return couldNot(quantumWords(p))
+        case .noConnection: return couldNot(String(localized: "this Mac couldn’t reach GitHub"))
+        case .github(let status): return couldNot(String(localized: "GitHub answered with an error (HTTP \(String(status)))"))
         case .manifest(let p): return couldNot(updateKeyWords(p))
-        case .manifestMismatch: return couldNot("the release on GitHub isn’t the one signed with Sill’s update key")
-        case .redirectRefused: return couldNot("GitHub sent the download somewhere Sill doesn’t download from")
-        case .download: return couldNot("the download stopped")
-        case .sizeMismatch, .tooLarge, .hashMismatch: return couldNot("the download didn’t match the release")
-        case .lowSpace(let mb): return couldNot("there isn’t enough free space (about \(mb) MB are needed)")
-        case .disk: return couldNot("Sill couldn’t write the update")
-        case .archive: return couldNot("the download isn’t an archive Sill can install")
+        case .manifestMismatch: return couldNot(String(localized: "the release on GitHub isn’t the one signed with Sill’s update key"))
+        case .redirectRefused: return couldNot(String(localized: "GitHub sent the download somewhere Sill doesn’t download from"))
+        case .download: return couldNot(String(localized: "the download stopped"))
+        case .sizeMismatch, .tooLarge, .hashMismatch: return couldNot(String(localized: "the download didn’t match the release"))
+        case .lowSpace(let mb): return couldNot(String(localized: "there isn’t enough free space (about \(String(mb)) MB are needed)"))
+        case .disk: return couldNot(String(localized: "Sill couldn’t write the update"))
+        case .archive: return couldNot(String(localized: "the download isn’t an archive Sill can install"))
         case .bundle(let p): return couldNot(words(p))
-        case .changedSinceStart: return "Sill changed on disk since it started. Quit Sill and open it again, then update."
-        case .swapFailed: return couldNot("macOS didn’t let Sill replace itself")
+        case .changedSinceStart: return String(localized: "Sill changed on disk since it started. Quit Sill and open it again, then update.")
+        case .swapFailed: return couldNot(String(localized: "macOS didn’t let Sill replace itself"))
         case .checkAfterSwap(let p, let putBack):
             return putBack ? couldNot(words(p)) : lost(running: running, keptAt: keptAt)
         case .didNotStart(_, let putBack):
-            return putBack ? "Sill \(offered) didn’t start, so \(have) is back." : lost(running: running, keptAt: keptAt)
+            return putBack ? String(localized: "Sill \(String(describing: offered)) didn’t start, so \(have) is back.") : lost(running: running, keptAt: keptAt)
         case .noWholeSillLeft:
-            return "An update of Sill didn’t finish: the new version didn’t start the first time, and Sill’s watcher couldn’t leave a whole copy of Sill in its place. If this copy misbehaves, download Sill again from getsill.app."
+            return String(localized: "An update of Sill didn’t finish: the new version didn’t start the first time, and Sill’s watcher couldn’t leave a whole copy of Sill in its place. If this copy misbehaves, download Sill again from getsill.app.")
         case .keptUnstarted:
-            return "Sill \(running) didn’t start the first time, and the copy it replaced failed its last check, so Sill \(running) stayed. If it misbehaves, download Sill again from getsill.app."
-        case .stopped: return "Sill’s developer stopped Sill \(offered) with a stop signed with Sill’s update key, so it isn’t installed. \(unchanged)"
-        case .stopUnreadable: return couldNot("the release carries a stop that isn’t signed with Sill’s update key")
-        case .notAutomatic(let why): return "Sill didn’t install \(offered) by itself: \(why). Update Now still can."
-        case .cancelled: return "Update cancelled. \(unchanged)"
+            return String(localized: "Sill \(String(describing: running)) didn’t start the first time, and the copy it replaced failed its last check, so Sill \(String(describing: running)) stayed. If it misbehaves, download Sill again from getsill.app.")
+        case .stopped: return String(localized: "Sill’s developer stopped Sill \(String(describing: offered)) with a stop signed with Sill’s update key, so it isn’t installed. \(unchanged)")
+        case .stopUnreadable: return couldNot(String(localized: "the release carries a stop that isn’t signed with Sill’s update key"))
+        case .notAutomatic(let why): return String(localized: "Sill didn’t install \(String(describing: offered)) by itself: \(why). Update Now still can.")
+        case .cancelled: return String(localized: "Update cancelled. \(unchanged)")
         }
     }
 
     /// Why the release's signature with Sill's update key didn't hold, in Settings' words: kept apart from
     /// Apple's signature and notarization (BundleProblem), which the download is checked against too.
     static func updateKeyWords(_ p: UpdateManifest.Problem, nightly: Bool = false) -> String {
-        let (what, key) = nightly ? ("nightly", "nightly key") : ("release", "update key")
         switch p {
-        case .noKey, .badKey: return "this Sill has no usable \(key)"
-        case .unknownKey: return "the \(what) is signed with \(key == "update key" ? "an update key" : "a nightly key") this Sill doesn’t know"
-        case .badSignature: return "the \(what)’s signature with Sill’s \(key) isn’t valid"
-        default: return "the \(what)’s signature with Sill’s \(key) can’t be read"
+        case .noKey, .badKey: return nightly ? String(localized: "this Sill has no usable nightly key")
+                                             : String(localized: "this Sill has no usable update key")
+        case .unknownKey: return nightly ? String(localized: "the nightly is signed with a nightly key this Sill doesn’t know")
+                                         : String(localized: "the release is signed with an update key this Sill doesn’t know")
+        case .badSignature: return nightly ? String(localized: "the nightly’s signature with Sill’s nightly key isn’t valid")
+                                           : String(localized: "the release’s signature with Sill’s update key isn’t valid")
+        default: return nightly ? String(localized: "the nightly’s signature with Sill’s nightly key can’t be read")
+                                : String(localized: "the release’s signature with Sill’s update key can’t be read")
+        }
+    }
+
+    /// The same for its post-quantum signature.
+    static func quantumWords(_ p: UpdateManifest.Problem) -> String {
+        switch p {
+        case .noKey, .badKey: return String(localized: "this Sill has no usable post-quantum update key")
+        case .unknownKey: return String(localized: "the release is signed with a post-quantum update key this Sill doesn’t know")
+        case .badSignature, .otherManifest: return String(localized: "the release’s signature with Sill’s post-quantum update key isn’t valid")
+        default: return String(localized: "the release’s signature with Sill’s post-quantum update key can’t be read")
         }
     }
 
@@ -811,9 +865,9 @@ enum UpdateInstallPolicy {
     /// whole, any more) the download.
     private static func lost(running: SillVersion, keptAt: String?) -> String {
         guard let keptAt else {
-            return "Sill couldn’t put \(running) back in place. Download Sill again from getsill.app and put it in your Applications folder."
+            return String(localized: "Sill couldn’t put \(String(describing: running)) back in place. Download Sill again from getsill.app and put it in your Applications folder.")
         }
-        return "Sill couldn’t put \(running) back in place. It is at \(keptAt): quit Sill and move it to your Applications folder soon, as macOS empties that folder after a few days."
+        return String(localized: "Sill couldn’t put \(String(describing: running)) back in place. It is at \(keptAt): quit Sill and move it to your Applications folder soon, as macOS empties that folder after a few days.")
     }
 
     /// The log's words for a failure, with what Settings leaves out.
@@ -824,6 +878,8 @@ enum UpdateInstallPolicy {
         case .releaseNotNewer: return "the latest release is not newer"
         case .releaseUnreadable(let why): return "the release is not one to install (\(why))"
         case .notSigned: return "the release has no signed manifest yet"
+        case .notQuantumSigned: return "the release has no post-quantum signature, which this Sill has a key for"
+        case .quantum(let p): return "the manifest’s post-quantum signature: \(p.text)"
         case .noConnection(let why): return "no connection (\(why))"
         case .github(let status): return "HTTP \(status)"
         case .manifest(let p): return "the manifest: \(p.text)"
@@ -1047,7 +1103,7 @@ enum UpdateInstallPolicy {
         var spinning = false
         var updateNow = false
         var updateNowEnabled = false
-        var updateNowTitle = "Update Now"
+        var updateNowTitle = String(localized: "Update Now")
         var cancel = false
         /// The question before a disconnect, with its button's title.
         var question: String?
@@ -1087,58 +1143,58 @@ enum UpdateInstallPolicy {
                      ownLine: Bool = false, runningBuild: Int? = nil) -> Pane {
         var p = Pane()
         guard available, let running else { return p }
-        let target = offered.map { name(version: $0, build: offeredBuild) } ?? "the update"
+        let target = offered.map { name(version: $0, build: offeredBuild) } ?? String(localized: "the update")
         switch s.phase {
         case .idle:
             guard offered != nil else {
                 p.note = automatic.updated
                 return p
             }
-            if ownLine { p.line = "\(target) is available." }
+            if ownLine { p.line = String(localized: "\(target) is available.") }
             p.updateNow = true
             p.updateNowEnabled = refusal == nil
             p.note = refusal.map(words) ?? (automatic.on ? automatic.offerNote : nil)
         case .confirming(let devices):
             p.updateNow = false
-            p.question = "Updating restarts Sill and disconnects \(names(devices.map(\.name)))."
-            p.confirmTitle = "Update and Disconnect"
+            p.question = String(localized: "Updating restarts Sill and disconnects \(names(devices.map(\.name))).")
+            p.confirmTitle = String(localized: "Update and Disconnect")
             p.cancel = true
         case .fetching:
-            p.line = "Getting \(target) from GitHub…"
+            p.line = String(localized: "Getting \(target) from GitHub…")
             p.spinning = true
             p.cancel = true
         case .downloading(let received, let total):
-            p.line = "Downloading \(target)…"
-            p.detail = total > 0 ? "\(megabytes(received)) of \(megabytes(total)) MB" : nil
+            p.line = String(localized: "Downloading \(target)…")
+            p.detail = total > 0 ? String(localized: "\(megabytes(received)) of \(megabytes(total)) MB") : nil
             p.progress = total > 0 ? min(1, Double(received) / Double(total)) : nil
             p.spinning = total == 0
             p.cancel = true
         case .unpacking, .checking:
-            p.line = "Checking \(target)…"
+            p.line = String(localized: "Checking \(target)…")
             p.spinning = true
             p.cancel = true
         case .lookingAgain:
-            p.line = "Checking \(target) with GitHub again…"
+            p.line = String(localized: "Checking \(target) with GitHub again…")
             p.spinning = true
             p.cancel = true
         case .ready(let devices):
-            p.line = "\(target) is ready."
-            p.question = "Installing it restarts Sill and disconnects \(names(devices.map(\.name)))."
-            p.confirmTitle = "Install and Disconnect"
+            p.line = String(localized: "\(target) is ready.")
+            p.question = String(localized: "Installing it restarts Sill and disconnects \(names(devices.map(\.name))).")
+            p.confirmTitle = String(localized: "Install and Disconnect")
             p.cancel = true
         case .waiting:
-            p.line = "\(target) is ready."
+            p.line = String(localized: "\(target) is ready.")
             p.note = refusal.map(words)
-                ?? "Sill installs it by itself once no device has been connected for \(automatic.quietMinutes) minutes, then restarts."
+                ?? String(localized: "Sill installs it by itself once no device has been connected for \(automatic.quietMinutes) minutes, then restarts.")
             p.updateNow = true
             p.updateNowEnabled = refusal == nil
-            p.updateNowTitle = "Install Now"
+            p.updateNowTitle = String(localized: "Install Now")
             p.cancel = true
         case .installing:
-            p.line = "Installing \(target)…"
+            p.line = String(localized: "Installing \(target)…")
             p.spinning = true
         case .restarting:
-            p.line = "Restarting Sill…"
+            p.line = String(localized: "Restarting Sill…")
             p.spinning = true
         case .failed(let f):
             p.line = line(f, running: running, offered: offered ?? running, keptAt: keptAt, offeredBuild: offeredBuild,
@@ -1146,7 +1202,7 @@ enum UpdateInstallPolicy {
             p.failed = true
             p.updateNow = offered != nil
             p.updateNowEnabled = refusal == nil && f.cleanUp
-            p.updateNowTitle = "Try Again"
+            p.updateNowTitle = String(localized: "Try Again")
             p.note = refusal.map(words) ?? (s.mode == .automatic ? automatic.afterFailure : nil)
         }
         p.busy = s.phase.busy
@@ -1177,35 +1233,35 @@ enum UpdateInstallPolicy {
         let n = name(version: offered, build: offeredBuild)
         let have = runningBuild.map { "nightly \(running) (\($0))" } ?? "\(running)"
         if case .waiting = phase {
-            return ("\(n) Is Ready to Install…", "Installs by itself while no device is connected", true)
+            return (String(localized: "\(n) Is Ready to Install…"), String(localized: "Installs by itself while no device is connected"), true)
         }
         if phase.busy {
             let step: String
             switch phase {
-            case .downloading(let received, let total) where total > 0: step = "Downloading, \(Int(min(1, Double(received) / Double(total)) * 100))%"
-            case .fetching, .downloading: step = "Downloading"
-            case .unpacking, .checking, .lookingAgain: step = "Checking"
-            case .installing: step = "Installing"
-            default: step = "Restarting"
+            case .downloading(let received, let total) where total > 0: step = String(localized: "Downloading, \(Int(min(1, Double(received) / Double(total)) * 100))%")
+            case .fetching, .downloading: step = String(localized: "Downloading")
+            case .unpacking, .checking, .lookingAgain: step = String(localized: "Checking")
+            case .installing: step = String(localized: "Installing")
+            default: step = String(localized: "Restarting")
             }
-            return ("Updating to \(n)…", step, true)
+            return (String(localized: "Updating to \(n)…"), step, true)
         }
         if available, refusal == nil {
-            return ("\(n) Is Available…", "You have \(have); update it in Settings", true)
+            return (String(localized: "\(n) Is Available…"), String(localized: "You have \(have); update it in Settings"), true)
         }
-        return ("\(n) Is Available…", "You have \(have); opens its download page", false)
+        return (String(localized: "\(n) Is Available…"), String(localized: "You have \(have); opens its download page"), false)
     }
 
     /// Under "Use nightly builds" while it is on (plan §16.5): what a nightly trusts, said plainly (the third security
     /// pass's NB1: GitHub builds it and signs it, so its two signatures are one job's, with nobody in between), and
     /// that Update Now alone installs one (Noah's decision of 2026-11-12, option 4: "Automatic for releases only.
     /// Nightlies take one click on Update Now each.").
-    static let nightlyNote = "Nightly builds are built and signed by GitHub from Sill’s newest code; nobody looks at them first. They are less tested than releases and may break. Sill tells you when one is out, and Update Now installs it; a nightly never installs by itself, even with Automatically update Sill on. Turning this off doesn’t go back to the last release: Sill keeps the nightly you have until a release that is at least as new."
+    static let nightlyNote = String(localized: "Nightly builds are built and signed by GitHub from Sill’s newest code; nobody looks at them first. They are less tested than releases and may break. Sill tells you when one is out, and Update Now installs it; a nightly never installs by itself, even with Automatically update Sill on. Turning this off doesn’t go back to the last release: Sill keeps the nightly you have until a release that is at least as new.")
 
     /// Under the switch while it is off and this Sill is a nightly: no downgrade. The next release it gets is one
     /// built from its commit or a later one, its own version's included (`isNewer`, `chooseOffer`).
     static func nightlyOffNote(version: SillVersion, build: Int) -> String {
-        "You have a nightly build, \(version) (\(build)). Sill updates to the next release that is at least as new."
+        String(localized: "You have a nightly build, \(String(describing: version)) (\(String(build))). Sill updates to the next release that is at least as new.")
     }
 
     /// Settings › General's footnote in a build with an update key (UpdatePolicy.footnote otherwise, which
@@ -1215,17 +1271,17 @@ enum UpdateInstallPolicy {
     /// also asks for one each time it opens (N10 n), and Update Now alone installs it (option 4).
     static func footnote(automatic: Bool, nightly: Bool = false) -> String {
         let checks = nightly
-            ? "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it."
-            : "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key."
-        let ask = (nightly ? "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out."
-                           : "Once a day, Sill asks GitHub whether a newer version is out.")
-            + " GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent."
+            ? String(localized: "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and a release must be signed with Sill’s own update key; a nightly build is signed by GitHub, which builds it.")
+            : String(localized: "Before it installs a new version, Sill checks it two ways: it must carry Apple’s signature and notarization for Sill’s developer, and the release must be signed with Sill’s own update key.")
+        let ask = (nightly ? String(localized: "Once a day, and with nightly builds on each time Sill opens, Sill asks GitHub whether a newer version is out.")
+                           : String(localized: "Once a day, Sill asks GitHub whether a newer version is out."))
+            + sentenceGap + String(localized: "GitHub sees this Mac’s IP address and which version of Sill it has; nothing else is sent.")
         if automatic {
-            let what = nightly ? "Sill downloads a new release" : "Sill downloads a new version"
-            let nightlies = nightly ? " A nightly build installs only when you click Update Now." : ""
-            return "\(ask) Automatically update Sill is on: \(what) \(UpdateAutoPolicy.coolingOffWords), then installs it and restarts once no device has been connected for \(UpdateAutoPolicy.quietMinutes) minutes; it never disconnects anyone.\(nightlies) \(checks) Update Now checks it the same way, at once."
+            let what = nightly ? String(localized: "Sill downloads a new release") : String(localized: "Sill downloads a new version")
+            let nightlies = nightly ? sentenceGap + String(localized: "A nightly build installs only when you click Update Now.") : ""
+            return String(localized: "\(ask) Automatically update Sill is on: \(what) \(UpdateAutoPolicy.coolingOffWords), then installs it and restarts once no device has been connected for \(UpdateAutoPolicy.quietMinutes) minutes; it never disconnects anyone.\(nightlies) \(checks) Update Now checks it the same way, at once.")
         }
-        return "\(ask) Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. \(checks)"
+        return String(localized: "\(ask) Sill downloads and installs nothing by itself. Update Now downloads the new version from GitHub, puts it in place of this copy and restarts Sill; Open Release Page… shows it on GitHub instead. \(checks)")
     }
 }
 
@@ -1242,6 +1298,7 @@ extension UpdateInstallPolicy.Trust {
         // security pass's N10 a: the code refuses it, not only the check), and the tests' key, which anyone can make,
         // for nothing.
         updateKeys: UpdateManifest.releaseKeys.filter { !UpdateManifest.nightlyKeys.contains($0) && $0 != UpdateManifest.testPublicKey },
+        quantumKeys: UpdateManifest.releaseQuantumKeys,
         nightlyKeys: UpdateManifest.nightlyKeys.filter { !UpdateManifest.releaseKeys.contains($0) && $0 != UpdateManifest.testPublicKey })
 }
 
@@ -1263,7 +1320,13 @@ extension UpdateInstallPolicy.Endpoints {
         apiOrigins: ["https://api.github.com"],
         downloadPrefix: "https://github.com/Saffsanity/sill/releases/download/",
         assetName: "Sill.zip", manifestName: "Sill.zip.manifest", stopName: "Sill.zip.stop",
+        quantumName: "Sill.zip.manifest-pq",
         redirectOrigins: ["https://release-assets.githubusercontent.com", "https://objects.githubusercontent.com"],
         redirectPathPrefix: "/github-production-release-asset",
         maxRedirects: 3, minAssetBytes: 1 << 10, maxAssetBytes: 64 << 20)
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

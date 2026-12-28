@@ -56,6 +56,13 @@ MUTANTS = [
     ("V7 a keyboard afloat", "let keyboard, keyboard.width * 2 > pane.width, keyboard.maxY", "let keyboard, keyboard.maxY"),
     ("V8 a keyboard that ends over the foot", "keyboard.width * 2 > pane.width, keyboard.maxY >= pane.maxY,\n", "keyboard.width * 2 > pane.width,\n"),
     ("V9 only one as wide as the pane", "keyboard.width * 2 > pane.width", "keyboard.width >= pane.width"),
+    # Whose a touch is while the picture is up.
+    ("T1 the rows over the bar are the picture's", "    static func takesTouch(at y: Double, lifted: Double) -> Bool { y >= lifted }", "    static func takesTouch(at y: Double, lifted: Double) -> Bool { true }"),
+    ("T2 the pane's first row refused", "    static func takesTouch(at y: Double, lifted: Double) -> Bool { y >= lifted }", "    static func takesTouch(at y: Double, lifted: Double) -> Bool { y > lifted }"),
+    ("T3 one move for the whole app", "        private(set) var points: Double = 0\n", "        private static var shared: Double = 0\n        private(set) var points: Double { get { Self.shared } set { Self.shared = newValue } }\n"),
+    ("T4 the pane's move not asked", "func takesTouch(at y: Double) -> Bool { TextFieldLift.takesTouch(at: y, lifted: points) }", "func takesTouch(at y: Double) -> Bool { TextFieldLift.takesTouch(at: y, lifted: 0) }"),
+    ("T5 moved down", "        func up(by points: Double) { self.points = max(0, points) }", "        func up(by points: Double) { self.points = points }"),
+    ("T6 up and never back", "        func up(by points: Double) { self.points = max(0, points) }", "        func up(by points: Double) { self.points = max(self.points, points) }"),
     # What the Mac is told.
     ("M1 an older Mac told", "        guard hostSays else { return (nil, false) }\n", ""),
     ("M2 told again and again", "        guard switchOn == stopped else { return (nil, stopped) }\n", ""),
