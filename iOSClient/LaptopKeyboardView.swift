@@ -13,6 +13,8 @@ final class LaptopTyping: ObservableObject {
     @Published private(set) var keys = LaptopKeys()
     /// The trackpad under the keyboard, told of each key (TypingPalms).
     let hands = TypingHands()
+    /// Swipe to Type: what a finger's way over the keys makes of it (SwipeToTypeView.swift).
+    let swipe = SwipeDesk()
 
     /// What the stream screen lends it, set as the keyboard shows; each is asked at the moment it is used.
     struct Link {
@@ -22,6 +24,11 @@ final class LaptopTyping: ObservableObject {
         var setLatch: (_ latched: KeyModifiers, _ locked: KeyModifiers) -> Void = { _, _ in }
         var rules: () -> LaptopKeys.Rules = { LaptopKeys.Rules() }
         var step: (LaptopKeys.Step) -> Void = { _ in }
+        /// Swipe to Type's: its switch, and the Mac's last word on its text field (StreamClient.textField).
+        var swipes: () -> Bool = { false }
+        var field: () -> TextFocus = { TextFocus(editable: false) }
+        /// A line for the Mac's log (StreamClient.noteForMac).
+        var note: (String) -> Void = { _ in }
     }
     var link = Link()
 
@@ -37,13 +44,34 @@ final class LaptopTyping: ObservableObject {
         }
     }
 
-    func down(_ touch: Int, on key: LaptopKeyboard.Key, at time: Double) {
+    /// `place`: where on `board`, a finger's; without it the press is an assistive technology's, and no swipe begins.
+    func down(_ touch: Int, on key: LaptopKeyboard.Key, at time: Double, place: CGPoint? = nil, board: LaptopKeyboard.Board? = nil) {
         // A key that types: the hands on the trackpad are at rest. With ⌃, ⌥ or ⌘ it is a shortcut, and they are not.
         if case .key = key.code, keys.held.union(link.latch().latched).isDisjoint(with: .shortcutMakers) { hands.key(at: time) }
-        apply { $0.down(touch, on: key, at: time, $1) }
+        let first = swipe.landed(touch, on: key, at: time, place: place, board: board, keys: keys, latched: link.latch().latched,
+                                 legends: link.rules().legends, refusal: swipeRefusal)
+        if !first.typed.isEmpty { link.send(.text(first.typed)) }
+        if first.key { apply { $0.down(touch, on: key, at: time, $1) } } else { apply { keys, _ in keys.silent(touch, on: key, at: time) } }
     }
     func up(_ touch: Int, at time: Double) { apply { $0.up(touch, at: time, $1) } }
-    func slid(_ touch: Int) { apply { keys, _ in keys.slid(touch) } }
+    func slid(_ touch: Int) {
+        swipe.slid(touch)
+        apply { keys, _ in keys.slid(touch) }
+    }
+
+    private var swipeRefusal: SwipeWhy? { SwipeToType.refusal(switchOn: link.swipes(), field: link.field(), words: SwipeWordBook.shared.words != nil) }
+    /// The keys are on the screen: with Swipe to Type on, the Mac's log is told how things stand.
+    func up(missed: () -> [String]) { if link.swipes() { swipe.up(field: link.field(), missed: missed) } }
+    /// The finger that swiped lifted: its word goes to the Mac, if the cursor still stands in a text field there.
+    func swiped(_ touch: Int, to place: CGPoint, at time: Double) {
+        let word = swipe.lifted(touch, at: place, time: time, refusal: swipeRefusal)
+        if !word.typed.isEmpty { link.send(.text(word.typed)) }
+    }
+    /// Another of the three words is tapped.
+    func choose(_ place: Int) {
+        let word = swipe.choose(place)
+        if !word.typed.isEmpty { link.send(.text(word.typed)) }
+    }
 
     /// A whole press at once: an assistive technology's. The Keyboard key's is `up` alone, a tap.
     func press(_ key: LaptopKeyboard.Key) {
@@ -56,6 +84,7 @@ final class LaptopTyping: ObservableObject {
     func gone() {
         timer?.cancel()
         timer = nil
+        swipe.gone()
         keys.releaseAll().forEach(link.send)
     }
 
@@ -165,9 +194,11 @@ struct LaptopKeyboardView: View {
         .onAppear {
             guard live else { return }
             typing.link = link
+            typing.swipe.tell = link.note
             typing.prepare()
             #if DEBUG
             if let spec = UserDefaults.standard.string(forKey: "SillLaptopKeys") { typing.pose(spec) }
+            if let spec = UserDefaults.standard.string(forKey: "SillSwipe") { typing.swipe.pose(spec, board: board, legends: legends) }
             #endif
         }
         .onDisappear { if live { typing.gone() } }
@@ -273,8 +304,10 @@ private struct LaptopKeySurface: UIViewRepresentable {
         var board = LaptopKeyboard.Board(width: 0)
         /// The board's top leading corner in this view.
         var origin = CGPoint.zero
-        private var fingers: [ObjectIdentifier: (id: Int, key: LaptopKeyboard.Key)] = [:]
+        /// `slid`: it left its key, and may be swiping a word.
+        private var fingers: [ObjectIdentifier: (id: Int, key: LaptopKeyboard.Key, slid: Bool)] = [:]
         private var nextID = 0
+        private let trace = SwipeTrace()
 
         init() {
             super.init(frame: .zero)
@@ -282,8 +315,29 @@ private struct LaptopKeySurface: UIViewRepresentable {
             backgroundColor = .clear
             isAccessibilityElement = false
             accessibilityElementsHidden = true
+            layer.addSublayer(trace)
         }
         required init?(coder: NSCoder) { fatalError("not used") }
+
+        /// A moment after they came up, once their motion is over.
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.tellUp() }
+        }
+        private func tellUp() {
+            guard let window, let typing else { return }
+            typing.up { missed(in: window) }
+        }
+        /// What a finger on the middle of a few keys would touch, where that is not this view: something lies over the keys.
+        private func missed(in window: UIWindow) -> [String] {
+            ["q", "p", "g", "z", "m"].compactMap { letter in
+                guard let key = LaptopKeyboard.keys.first(where: { SwipeToType.letter($0, LaptopKeyboard.Legends()) == letter }) else { return nil }
+                let cap = board.frames[key.id]
+                let hit = window.hitTest(convert(CGPoint(x: cap.midX + origin.x, y: cap.midY + origin.y), to: window), with: nil)
+                return hit === self ? nil : letter + " " + (hit.map { String(describing: type(of: $0)) } ?? "nothing")
+            }
+        }
 
         private func place(_ touch: UITouch) -> CGPoint {
             let p = touch.location(in: self)
@@ -291,36 +345,53 @@ private struct LaptopKeySurface: UIViewRepresentable {
         }
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+            tellUp()            // the switch may have come on since
             // Two that land in one event go in the order they landed, else from left to right.
             for touch in touches.sorted(by: { ($0.timestamp, $0.location(in: self).x) < ($1.timestamp, $1.location(in: self).x) }) {
                 nextID += 1
-                let key = board.key(at: place(touch))
-                fingers[ObjectIdentifier(touch)] = (nextID, key)
-                typing?.down(nextID, on: key, at: touch.timestamp)
+                let place = place(touch), key = board.key(at: place)
+                fingers[ObjectIdentifier(touch)] = (nextID, key, false)
+                typing?.down(nextID, on: key, at: touch.timestamp, place: place, board: board)
             }
+            draw()
         }
 
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
             for touch in touches {
-                guard let finger = fingers[ObjectIdentifier(touch)], !board.holds(finger.key, at: place(touch)) else { continue }
-                fingers[ObjectIdentifier(touch)] = nil
-                typing?.slid(finger.id)
+                guard let finger = fingers[ObjectIdentifier(touch)] else { continue }
+                if typing?.swipe.follows(finger.id) == true {
+                    for step in event?.coalescedTouches(for: touch) ?? [touch] { typing?.swipe.moved(finger.id, to: place(step), at: step.timestamp) }
+                }
+                let follows = typing?.swipe.follows(finger.id) == true
+                if !finger.slid, !board.holds(finger.key, at: place(touch)) {
+                    typing?.slid(finger.id)
+                    fingers[ObjectIdentifier(touch)]?.slid = true
+                }
+                if fingers[ObjectIdentifier(touch)]?.slid == true, !follows { fingers[ObjectIdentifier(touch)] = nil }
             }
+            draw()
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
             for touch in touches {
                 guard let finger = fingers.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
-                typing?.up(finger.id, at: touch.timestamp)
+                if finger.slid { typing?.swiped(finger.id, to: place(touch), at: touch.timestamp) } else { typing?.up(finger.id, at: touch.timestamp) }
+                typing?.swipe.left(finger.id)
             }
+            draw()
         }
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
             for touch in touches {
                 guard let finger = fingers.removeValue(forKey: ObjectIdentifier(touch)) else { continue }
-                typing?.slid(finger.id)
+                typing?.swipe.taken(finger.id)
+                if !finger.slid { typing?.slid(finger.id) }
             }
+            draw()
         }
+
+        /// The finger's way while it swipes a word: drawn as it moves and gone as it lifts, nothing at rest.
+        private func draw() { trace.show(typing?.swipe.trace ?? [], from: origin) }
     }
 }
 
@@ -331,14 +402,24 @@ struct LaptopKeyboardPlace: ViewModifier {
     let folded: Bool
     let controlsHidden: Bool
     let controller: Bool
+    /// Whether the Mac is to say where its cursor stands for Swipe to Type (StreamClient.swipeAsksTextFocus).
+    let swipeAsks: (Bool) -> Void
+    /// A line for the Mac's log (StreamClient.noteForMac).
+    let note: (String) -> Void
     @AppStorage(LaptopKeyboard.switchKey) private var switchOn = LaptopKeyboard.defaultOn
+    @AppStorage(SwipeToType.switchKey) private var swipeOn = SwipeToType.defaultOn
     @ObservedObject private var hardware = HardwareKeyboardMonitor.shared
 
     func body(content: Content) -> some View {
         let now = LaptopKeyboard.Situation(switchOn: switchOn, folded: folded, controlsHidden: controlsHidden,
                                            hardwareKeyboard: hardware.attached, controller: controller)
         content
+            .onAppear { SwipeWordBook.shared.tell = note }
             .onChange(of: now.takesPlace, initial: true) { _, takes in overlay.textFields.ownKeyboard = takes }
             .onChange(of: now.clears, initial: true) { _, clears in if clears { overlay.makeWay() } }
+            .onChange(of: SwipeToType.asks(switchOn: swipeOn, laptopKeyboard: now.takesPlace), initial: true) { _, asks in
+                swipeAsks(asks)
+                if asks { SwipeWordBook.shared.want(true) }
+            }
     }
 }
