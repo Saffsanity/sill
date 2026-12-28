@@ -58,7 +58,11 @@ above, by a second reading. A drag counts as one now only after a finger's lift 
 
 ## Verified, and not
 
-CHECKS
+`native-touch` 390 cases (7 new) with the two readers' selftests (11 and 14), `lost-input` 106 and 6 of 6 rules, `repo-rules`, `wire-registry`, `mac-log`,
+`away-quality` and `lock-policy` pass; the four changed host files type-check; all patterns of both mutant lists match (160 and 45, seven new). why.py: twelve changes made to it
+by hand, eleven caught, and a case added for the twelfth. It was run on this Mac's own logs for the session of 2026-12-28.
 
-Not run: whether Sill can see such a drag by itself is still open, as is any mend. Nothing here was tried on a real Mac with a device.
+On the board of owed work (`touch-click-log`): the release build, the loopback gate (two verdicts more) and the mutants of both checks.
+
+Whether Sill can see such a drag by itself is still open, as is any mend. Nothing here was tried on a real Mac with a device.
 One mutant of `lost-input` ("a new early return as a touch comes") no longer matched its line on main since #723; it does again.
