@@ -248,6 +248,10 @@ public struct WindowList: Codable {
     /// every host before it: a device shows its Start on the Virtual Desktop dimmed, and its Desktop button counts from the
     /// main display. Set after the initializer, as `keyRepeat`.
     public var desktopStart: Int?
+    /// Whether this host takes the Virtual Desktop by name in kind 47 (`DesktopDisplays.ask`): 1
+    /// (`DesktopDisplays.byNameGeneration`), in every list, a locked Mac's too. Nil from every host before it, which would
+    /// step to the next stop: a device sends it the empty kind 47 alone. Set after the initializer, as `keyRepeat`.
+    public var desktopByName: Int?
     /// The Sill Folder (docs/files-sync-plan.md §5): 1, this host syncs it with a device that lists its own
     /// (SyncPolicy.generation: Sync the Sill Folder with Devices on); 0, the switch is off. Left out by every host
     /// before, by a host without an identity, and while the Mac is locked or another user is on its screen
@@ -280,6 +284,11 @@ public struct WindowList: Codable {
     /// before it: a device sends it no kind 65, and gets both all the time. Set after the initializer, as `keyRepeat`.
     public var deviceTakes: Int?
 
+    /// Whether this host proves a post-quantum identity on each connection and reads a device's proof (kind 66,
+    /// QuantumIdentity.swift): 1; 0 on a macOS without ML-DSA (before 26). In every list, a locked Mac's too. Nil from every
+    /// host before it. A device sends kind 66 only to one that says 1 or more. Set after the initializer, as `keyRepeat`.
+    public var pqIdentity: Int?
+
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before
     /// 2026-10-13, to which a device sends the Pencil as kind 8, the mouse. A later generation says
@@ -306,6 +315,14 @@ public struct WindowList: Codable {
     /// an identity (the CLI's plain door, where no device can pair), and while the Mac is locked or another user
     /// is on its screen (LockPolicy.list, as `files`). Set after the initializer, as `keyRepeat`.
     public var gamepads: Int?
+
+    /// Native touch (kind 57, NativeTouch.swift): 0, this host has it but not now, for what streams (its log says why);
+    /// 1, it can make a touchscreen for the display shown, for a device that asks; 2, the touchscreen is there, and that
+    /// device's fingers may go as fingers. A device offers Native Touch in Touch Mode only while its Mac says this at all, and
+    /// uses Direct Touch at anything but 2. Left out by every host before 2026-12-25, by one whose native touch is not turned
+    /// on (the host's NativeTouchPolicy.offered), and while another user is on its screen (LockPolicy.list).
+    /// Set after the initializer, as `keyRepeat`.
+    public var nativeTouch: Int?
 
     public init(macName: String, windows: [WindowInfo], active: StreamSource, launchID: String? = nil,
                 hostVersion: String? = nil, protocol: Int? = nil, gestures: Int? = nil, clipboard: Int? = nil,

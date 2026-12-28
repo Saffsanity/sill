@@ -233,6 +233,8 @@ final class StreamServer {
         /// Connection Test (kind 62): its hello said it takes the kind; and its frames wait while a speed is measured.
         var takesTest = false
         var testHolds = false
+        /// Its kind 66 came: one a connection is judged.
+        var proofSeen = false
         init(_ c: NWConnection) { connection = c }
     }
 
@@ -303,6 +305,9 @@ final class StreamServer {
     /// A device's hello (kind 23), the first of its connection, once it is registered. Called on the
     /// network queue.
     var onClientHello: ((NWConnection, Hello) -> Void)?
+    /// A paired device's proof of its post-quantum identity (kind 66, QuantumDesk): the first of its connection, and only on
+    /// a session whose key was paired as it began. Nil (no identity, a macOS without ML-DSA): dropped. On the network queue.
+    var onIdentityProof: ((NWConnection, Data) -> Void)?
     /// Kind 48 from a client (MicrophoneReceiver, docs/microphone-plan.md §6), with the lock's reading as it
     /// arrived, in arrival order, after the revoked check and never through `onMessage` or the main actor. Nil
     /// (the CLI, which takes no microphone, and the harnesses): kind 48 goes to `onMessage`, which ignores it.
@@ -639,7 +644,7 @@ final class StreamServer {
         homeDoor = door
         // TEST ONLY: SILL_TEST_LOOPBACK, on a test host alone (anywhere else TestHooks says it is ignored).
         if test, Self.testLoopback { print("Test listener: loopback only (SILL_TEST_LOOPBACK); reach this host at 127.0.0.1.") }
-        listener = try Self.makeListener(peerToPeer: false, port: nil, tls: door?.tlsOptions(), loopback: test && Self.testLoopback)
+        listener = try Self.makeListener(peerToPeer: false, port: nil, door: door, loopback: test && Self.testLoopback)
         listener.service = makeService()
         wire(listener)
         door?.server = self
@@ -813,8 +818,8 @@ final class StreamServer {
     /// given (a replacement keeps the port that test clients and resolved devices know), speaking
     /// TLS when `tls` is given (a TLS home door: the Door's options with its verify block), plain
     /// TCP otherwise, exactly as before; on 127.0.0.1 alone with `loopback` (a test host's
-    /// SILL_TEST_LOOPBACK).
-    private static func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?, tls: NWProtocolTLS.Options?,
+    /// SILL_TEST_LOOPBACK). A TLS door also logs each connection's key exchange (Door.observeKeyExchange).
+    private static func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?, door: Door?,
                                      loopback: Bool) throws -> NWListener {
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
@@ -825,10 +830,11 @@ final class StreamServer {
         tcp.keepaliveInterval = 2
         tcp.keepaliveCount = 3
         let params: NWParameters
-        if let tls {
+        if let door {
             // The remote door's TLS over the home door's own TCP (no connectionDropTime: home
             // clients keep their 4 s drain rule), the same service class and peer-to-peer flag.
-            params = RemoteTLS.parameters(tls: tls, tcp: tcp, peerToPeer: peerToPeer)
+            params = RemoteTLS.parameters(tls: door.tlsOptions(), tcp: tcp, peerToPeer: peerToPeer)
+            door.observeKeyExchange(params)
         } else {
             params = NWParameters(tls: nil, tcp: tcp)
             params.serviceClass = .interactiveVideo   // WMM video class on Wi-Fi: shorter queues, higher priority
@@ -842,7 +848,7 @@ final class StreamServer {
     /// The same, in this door's mode: a replacement speaks as the listener it replaces, on 127.0.0.1
     /// alone when that one was (SILL_TEST_LOOPBACK).
     private func makeListener(peerToPeer: Bool, port: NWEndpoint.Port?) throws -> NWListener {
-        try Self.makeListener(peerToPeer: peerToPeer, port: port, tls: homeDoor?.tlsOptions(), loopback: loopbackOnly)
+        try Self.makeListener(peerToPeer: peerToPeer, port: port, door: homeDoor, loopback: loopbackOnly)
     }
 
     /// TEST ONLY (SILL_TEST_LOOPBACK): `params` accept only on the loopback interface, bound to
@@ -895,8 +901,10 @@ final class StreamServer {
                 registered(name)
                 if !serviceIsTest { onServiceRegistered?(name) }
             } else if case .remove(let endpoint) = change {
-                // A rename's old registration going is no loss of the new one.
-                if case .service(let name, _, _, _) = endpoint, retiredServiceNames.contains(name) { return }
+                // An old name going (a rename's, or a "(2)" no longer needed) is no loss of the one registered now.
+                var name: String?
+                if case .service(let n, _, _, _) = endpoint { name = n }
+                guard ServiceRefresh.loses(name, retired: retiredServiceNames, registered: registeredServiceName) else { return }
                 registrationRemoved()
                 if !serviceIsTest { onServiceRegistered?(nil) }
             }
@@ -1568,6 +1576,18 @@ final class StreamServer {
         }
     }
 
+    /// The same for one connection alone: its peer proved to be somebody else (QuantumDesk), and another session of the same
+    /// device may be the real one. Thread-safe.
+    func refuse(_ connection: NWConnection, _ words: Goodbye) {
+        queue.async { [self] in
+            guard let client = clients[ObjectIdentifier(connection)], !client.revoked else { return }
+            client.revoked = true
+            client.endedByMac = .cutOff
+            onClientRevoked?(connection)
+            goodbye(words, to: connection)
+        }
+    }
+
     // MARK: Goodbye (kind 22)
 
     /// Tells one admitted client why it is about to be closed, then closes it once the message is
@@ -2097,13 +2117,15 @@ final class StreamServer {
     /// made it (TextFocus.tapped: said however often). The one way kind 64 leaves this host, so a connection that did not
     /// opt in gets none. Thread-safe.
     /// Recheck the live lock gate here, after the main-actor hop; never send even a reset while withheld.
-    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil) {
+    /// `why` and `joined`: for the log (TextFocusWhy, TextFocusLines).
+    func sendTextFocus(_ focus: TextFocus, to connection: NWConnection? = nil, why: String?, joined: Bool = false) {
         let target = connection.map(ObjectIdentifier.init)
         let data = StreamMessage(kind: .textFocus, timestamp: Date().timeIntervalSince1970,
                                  isKeyframe: false, payload: Wire.encode(focus)).serialized()
         queue.async { [self] in
             guard !lockGate.withholds(.textFocus) else {
                 for client in clients.values { client.lastTextFocus = nil }
+                textFocusLines.withheld()
                 return
             }
             var sent = false
@@ -2115,9 +2137,10 @@ final class StreamServer {
                 sent = true
             }
             // Log only: adding keyboard hints must not add bytes to the CLI's stdout.
-            if sent { HostLog.shared.append("Text focus: " + (focus.tap == true ? "a tap in a text field" : focus.editable ? "editable" : "none")) }
+            if sent { textFocusLines.told(focus, why: why, joined: joined, at: ProcessInfo.processInfo.systemUptime).forEach { HostLog.shared.append($0) } }
         }
     }
+    private var textFocusLines = TextFocusLines()     // on `queue`
 
     /// A transfer's message to one device (kind 49, from FileHub on `sill.files`), skipped without a word
     /// once the device is gone. While the gate withholds files (a locked Mac, the off-console view) only a
@@ -2339,6 +2362,9 @@ final class StreamServer {
     private static func wireBytes(_ n: Int) -> Int { n + 22 * (n / 16_384 + 1) }
 
     /// Client → host messages share the same framing. Small and rare, so read them one at a time.
+    /// `"touches"`, as a kind 57 that carries fingers has it (TouchFrame).
+    private static let touchesKey = Data("\"touches\"".utf8)
+
     private func receiveLoop(_ client: Client) {
         let c = client.connection
         c.receive(minimumIncompleteLength: StreamMessage.headerLength, maximumLength: StreamMessage.headerLength) { [weak self] data, _, isComplete, error in
@@ -2377,7 +2403,7 @@ final class StreamServer {
                     } else if header.kind == .pen, let pen = Wire.decode(PenInput.self, from: payload)?.checked(),
                               PenTablet.mayLetGo(pen) {
                         self.onMessage?(StreamMessage(kind: header.kind, timestamp: header.timestamp, isKeyframe: header.isKeyframe, payload: payload), c, arrived)
-                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad {
+                    } else if header.kind == .input || header.kind == .gesture || header.kind == .pen || header.kind == .gamepad || header.kind == .touches {
                         // A revoked device's controllers: nothing more of them (PadHub lets its players go as the
                         // pairing's removal reaches it).
                         Stats.shared.bump("in.revoked")
@@ -2399,9 +2425,16 @@ final class StreamServer {
                                                     : PointerControl.movesPointer(payload: payload)
                     self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: moves)
                 }
-                // A controller's state is the person's input too: it keeps the ticks going, as kind 8 does, and moves
-                // no pointer.
-                if header.kind == .gamepad {
+                // A finger as a finger (kind 57) moves the Mac's pointer to where it lands and lifts (the coordinator's
+                // pointerFollowsFinger), so its device is the one moving the pointer, as with kind 8, and is sent no kind 26
+                // meanwhile: the Mac's arrow never shows under the finger. The count kind 26's `seen` carries stays kind 8's
+                // and 45's alone, on both sides. A message that only says the device's Touch Mode moves nothing.
+                if header.kind == .touches, NativeTouchSettings.pointerFollow != .off, payload.range(of: Self.touchesKey) != nil {
+                    self.pointerWatch?.inputArrived(from: ObjectIdentifier(c), movesPointer: true)
+                }
+                // A controller's state, and a finger as a finger (kind 57), are the person's input too: they keep the ticks
+                // going, as kind 8 does.
+                if header.kind == .gamepad || header.kind == .touches {
                     self.lastInputAt = Date().timeIntervalSince1970
                     if self.tickTimer == nil { self.updateTicking() }
                 }
@@ -2466,6 +2499,11 @@ final class StreamServer {
                     if client.takesStats, let on = StatsWire.subscribes(payload), on != client.statsOn {
                         client.statsOn = on
                         self.statsSubscribersChanged()
+                    }
+                } else if header.kind == .identityProof {
+                    if !client.proofSeen, client.route.pairedName != nil {
+                        client.proofSeen = true
+                        self.onIdentityProof?(c, payload)
                     }
                 } else if header.kind == .deviceTakes {
                     // What the device takes from now on (DeviceTakes). Read here, never by the coordinator.
@@ -2892,12 +2930,12 @@ final class StreamServer {
         // While none hears it, as it would be for all of them.
         let quiet = !listeners.isEmpty && (hearing.isEmpty ? listeners : hearing).allSatisfy(\.soundRests)
         if quiet != audioQuiet { audioQuiet = quiet; onAudioQuietChanged?(quiet) }
-        let heard = listeners.isEmpty || !hearing.isEmpty
-        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
+        // The count first: when the last device leaves while muted there is nobody left to hear it, which `heard` calls heard,
+        // and heard first the coordinator could start a capture for the device that has just gone.
         let n = listeners.count
-        guard n != audioListeners else { return }
-        audioListeners = n
-        onAudioListenersChanged?(n)
+        if n != audioListeners { audioListeners = n; onAudioListenersChanged?(n) }
+        let heard = AudioIdle.heard(playing: listeners.count, hearing: hearing.count)
+        if heard != audioHeard { audioHeard = heard; onAudioHeardChanged?(heard) }
     }
 
     /// The format message of a new epoch (a whole kind 43): kept, and sent to each device before its

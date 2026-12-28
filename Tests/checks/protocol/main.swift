@@ -374,8 +374,8 @@ check("kind 45 is pen (the Pencil), 46 the camera, 47 the Desktop's next display
       header(45)?.kind == .pen && header(46)?.kind == .camera && header(47)?.kind == .nextDisplay
       && header(50)?.kind == .cursorKind && header(51)?.kind == .unlockTyping && header(52)?.kind == .unknown)
 check("kinds 16 and 17 unchanged", header(16)?.kind == .hostSettings && header(17)?.kind == .changeSettings)
-check("kind 58 is Stats for Nerds' (macStats); 57 and 59 unknown (skipped); the Mac's figures within a host's cap",
-      header(58)?.kind == .macStats && header(57)?.kind == .unknown && header(59)?.kind == .unknown
+check("kind 57 is native touch's (touches), 58 Stats for Nerds' (macStats); 59 unknown (skipped); the Mac's figures within a host's cap",
+      header(58)?.kind == .macStats && header(57)?.kind == .touches && header(59)?.kind == .unknown
       && StreamMessage.maxHostPayload(for: .macStats) >= StatsWire.maxPayload
       && StreamMessage.maxClientPayload(for: .macStats, clipboardImages: false) >= StatsWire.maxPayload)
 check("kind 62 is the Connection Test's; 61 unknown (skipped); its JSON and a piece of its padding within both caps",
@@ -383,8 +383,8 @@ check("kind 62 is the Connection Test's; 61 unknown (skipped); its JSON and a pi
       && StreamMessage.maxHostPayload(for: .connectionTest) >= ConnectionTest.Limits.piece
       && StreamMessage.maxClientPayload(for: .connectionTest, clipboardImages: false) >= ConnectionTest.Limits.piece
       && ConnectionTestWire.maxJSON < ConnectionTest.Limits.piece)
-check("kind 63 is the apps' dates (appDates), 65 what a device takes (deviceTakes); 66 unknown (skipped)",
-      header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes && header(66)?.kind == .unknown)
+check("kind 63 is the apps' dates (appDates), 65 what a device takes (deviceTakes), 66 the identity's proof (identityProof); 67 unknown (skipped)",
+      header(63)?.kind == .appDates && header(65)?.kind == .deviceTakes && header(66)?.kind == .identityProof && header(67)?.kind == .unknown)
 check("caps: 1 MiB client, 4 KiB pairing, 32 MiB frames, 4 MiB other",
       StreamMessage.maxClientPayload == 1_048_576 && StreamMessage.maxPairingPayload == 4096
       && StreamMessage.maxFramePayload == 33_554_432 && StreamMessage.maxOtherHostPayload == 4_194_304)
