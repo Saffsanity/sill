@@ -616,7 +616,9 @@ extension StreamClient {
         // Every address the dial had, the remembered ones too: a VPN off on the Mac while this device
         // connected at home is still named ("…or Tailscale may be off on the Mac").
         let vpn = savedMac(macID).flatMap { RemoteCopy.vpnName($0.allAddresses + SavedMacs.remembered($0, now: Date().timeIntervalSince1970)) }
-        let words = RemoteCopy.dialFailure(failure, mac: name, candidate: candidate, vpnName: vpn, device: Self.deviceWord)
+        // The Mac's own list and the typed addresses: with no way in from the internet but IPv6, the words say what to do (#511).
+        let onlyIPv6 = savedMac(macID).map { RemoteCopy.onlyIPv6($0.allAddresses) } ?? false
+        let words = RemoteCopy.dialFailure(failure, mac: name, candidate: candidate, vpnName: vpn, device: Self.deviceWord, onlyIPv6: onlyIPv6)
         #if DEBUG
         print("remote: dial of \(name) failed: \(failure)\(candidate.map { " (\($0.key)\($0.remembered ? ", remembered" : ""))" } ?? ""): “\(words)”")
         #endif
