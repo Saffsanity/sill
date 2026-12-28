@@ -9,4 +9,4 @@ for f in UpdatePolicy UpdateInstallPolicy UpdateManifest UpdateArchive UpdateAut
     sed '/^import StreamProtocol$/d' "$SRC/$f.swift" > "$T/$f.swift"
 done
 cp "$(dirname "$0")/main.swift" "$T/main.swift"
-swiftc -O "$T"/*.swift -o "$OUT" 2>&1 | grep -E "error" ; rm -rf "$T"
+swiftc -O -wmo "$T"/*.swift -o "$OUT" 2>&1 | grep -E "error" ; rm -rf "$T"

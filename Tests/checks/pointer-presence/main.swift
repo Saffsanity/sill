@@ -529,9 +529,9 @@ do {
 // MARK: TouchMode (issue #178: Direct Touch, or the whole picture as the Mac's trackpad)
 
 check(TouchMode.defaultsKey == "Sill.touchMode", "TouchMode defaults key")
-check(TouchMode.allCases == [.direct, .trackpad], "TouchMode cases")
+check(TouchMode.allCases == [.direct, .native, .trackpad], "TouchMode cases, Direct Touch, the default, first, then Native Touch (their rules: Tests/checks/native-touch)")
 check(TouchMode.direct.rawValue == "direct" && TouchMode.trackpad.rawValue == "trackpad", "what Sill.touchMode holds (`-Sill.touchMode trackpad`)")
-check(TouchMode.direct.title == "Direct Touch" && TouchMode.trackpad.title == "Trackpad", "TouchMode titles")
+check(TouchMode.native.title == "Native Touch" && TouchMode.direct.title == "Direct Touch" && TouchMode.trackpad.title == "Trackpad", "TouchMode titles")
 check(TouchMode.stored(nil) == .direct && TouchMode.stored("unknown") == .direct && TouchMode.stored("") == .direct
       && TouchMode.stored("Trackpad") == .direct && TouchMode.stored("direct") == .direct && TouchMode.stored("trackpad") == .trackpad,
       "TouchMode.stored: Trackpad only for \"trackpad\"; nothing, or anything else, is Direct Touch")
@@ -540,6 +540,8 @@ check(TouchMode.showsPointer(isPortrait: true, mode: .direct) == true
       && TouchMode.showsPointer(isPortrait: false, mode: .trackpad) == true
       && TouchMode.showsPointer(isPortrait: true, mode: .trackpad) == true,
       "TouchMode.showsPointer: the trackpad's arrow in the laptop layouts, and in every layout in Trackpad mode")
+check(TouchMode.showsPointer(isPortrait: false, mode: .direct, controllerTrackpad: true) && !TouchMode.showsPointer(isPortrait: false, mode: .direct, controllerTrackpad: false),
+      "TouchMode.showsPointer: in every layout with the touch controller's trackpad")
 // What the sprite then shows: the picture's trackpad's own pointer in every layout, as the on-screen one's in
 // portrait (StreamScreen hands `showsPointer` to `PointerPresence.portrait`); Direct Touch sideways hides it.
 for (portrait, mode, shows) in [(false, TouchMode.trackpad, true), (true, .trackpad, true), (true, .direct, true), (false, .direct, false)] {
@@ -584,6 +586,32 @@ check(TouchMode.taker(.pointerClick) == .picture && TouchMode.taker(.scroll) == 
 // then, each keeping its value, its footnote saying why.
 check(TouchMode.directTouchRowsAct(.direct) && !TouchMode.directTouchRowsAct(.trackpad),
       "Hold, Then Drag and Follow the Pointer act in Direct Touch alone")
+check(!TouchMode.directTouchRowsAct(.native), "nor in Native Touch, where the Mac decides what a touch does and a pinch is its")
+check(TouchMode.holdThenDragNote(.direct, mac: "Studio") == nil && TouchMode.holdThenDragNote(.trackpad, mac: "Studio") == TouchMode.holdThenDragInTrackpadMode
+      && TouchMode.holdThenDragNote(.native, mac: "Studio") == "In Native Touch, Studio decides what a touch does.", "Hold, Then Drag says why in each mode it does not act in")
+check(TouchMode.followPointerNote(.direct) == nil && TouchMode.followPointerNote(.trackpad) == TouchMode.followPointerInTrackpadMode
+      && TouchMode.followPointerNote(.native) == "In Native Touch, a pinch doesn’t zoom the picture, so it has nothing to follow.", "and Follow the Pointer")
+check(TouchMode.footnote(mac: "Studio", device: "iPhone", native: true)
+      == TouchMode.footnote(mac: "Studio", device: "iPhone").replacingOccurrences(of: "click. Trackpad: ", with:
+          "click. Native Touch: apps on Studio feel your fingers as touches and decide what they do. A pinch goes to the app and doesn’t zoom the picture. Trackpad: "),
+      "with a Mac that has native touch, its sentences stand between Direct Touch's and Trackpad's, as the choices do; with any other the words are what they were")
+// The badge after "Touch Mode" by the choice made (Noah, 2026-12-27), in the first-time setup's words, and the way out when touches stop.
+check(TouchMode.allCases.map(\.badge) == ["Recommended", "Experimental", nil], "Direct Touch is Recommended, Native Touch Experimental, Trackpad neither")
+check(TouchMode.stored("native", mac: nil).badge == "Recommended", "Native Touch chosen, with a Mac that has none: the badge of what the fingers do")
+check(TouchMode.whenTouchesStop == "If your touches ever stop working, just switch Touch Mode to Trackpad, click once in your Mac’s menu bar (tap Desktop to see it), and then switch back.",
+      "what to do when touches stop")
+check(TouchMode.whenTouchesStop.contains("Touch Mode to " + TouchMode.trackpad.title), "it names the choice as its segment does")
+// What a tap on the badge opens (Noah, 2026-12-27: "a tap on experimental or recommended should explain why").
+let whyDirect = TouchMode.direct.why(mac: "Studio"), whyNative = TouchMode.native.why(mac: "Studio")
+check(TouchMode.allCases.allSatisfy { ($0.why(mac: "Studio") != nil) == ($0.badge != nil) }, "whatever has a badge says why, and nothing else does")
+check(whyDirect?.title == "Why Recommended?" && whyNative?.title == "Why Experimental?", "each asks its own badge's word")
+check(whyDirect?.lines == ["It’s the easiest one to start with: just tap what you want to click. Your Mac sees an ordinary mouse click, so it works in every app."],
+      "why Direct Touch is recommended")
+check(whyNative?.lines.count == 3 && whyNative?.lines[1] == "It’s still pretty new, and some apps don’t act on touches. For those, just choose Direct Touch.", "why Native Touch is experimental")
+check(whyNative.map { TouchMode.footnote(mac: "Studio", device: "iPhone", native: true).contains($0.lines[0] + " Trackpad: ") } == true && whyNative?.lines[2] == TouchMode.whenTouchesStop,
+      "the rest is the notes' own sentences under the card, for the same Mac")
+check(TouchMode.stillNew.contains("choose " + TouchMode.direct.title), "it names Direct Touch as its segment does")
+check(TouchMode.whyHint == "Says why." && TouchMode.whyClose == "Close", "VoiceOver's words for the badge and the X")
 check(TouchMode.allCases.allSatisfy { TouchMode.directTouchRowsAct($0) == (TouchMode.taker(.finger) == .picture || $0 == .direct) },
       "they act exactly where a finger on the picture is the picture's own")
 check(TouchMode.directTouchRowsAct(TouchMode.stored(nil)) && TouchMode.directTouchRowsAct(TouchMode.stored("Trackpad"))
