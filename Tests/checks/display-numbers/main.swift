@@ -122,6 +122,23 @@ both.go(vd); both.go(window)
 again = both.makeSills()
 check(again.made == 3 && both.sharing(again.id!) == nil && both.number(again.id!) == 7, "with both gone: 5 and 6 taken, the third has its own")
 
+// MARK: A window's display with the Virtual Desktop's number for a moment (Noah's Mac, 2026-12-26 02:34:50)
+
+// A display older than the Virtual Desktop goes (there, the one it had taken the place of as Color changed; as well a dock's
+// monitor), and the next one of Sill's, a window's, gets the Virtual Desktop's number until one more is made beside it. macOS read
+// no mode of the Virtual Desktop from then on (SillDisplays.unread looks for it).
+var victim = Mac()
+_ = victim.plug("Built-in Retina Display", port: 0)
+let before = victim.come(nil, .sills)
+let desk = victim.come(nil, .sills)
+victim.go(before)
+check(victim.number(desk) == 4 && victim.sharing(desk) == nil, "alone with a number that goes by two: 4")
+let first = victim.come(nil, .sills)
+check(victim.sharing(first)?.id == desk && victim.sharing(desk)?.what == .sills, "the next window's display: the Virtual Desktop's 4, for the moment until one more is up")
+victim.go(first)
+let (its, twice) = victim.makeSills()
+check(twice == 2 && its.map { victim.number($0) == 5 } == true && victim.sharing(desk) == nil, "one more beside it: 5, its own, as Sill.log says it")
+
 // MARK: Never without cause: a monitor on the Mac's own ports, and the displays it does not count
 
 var real = Mac(ports: 5)

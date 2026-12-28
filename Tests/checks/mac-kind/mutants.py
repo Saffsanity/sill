@@ -31,8 +31,15 @@ M = [
     ("paired again, forgotten", S, "            mac.kind = mac.kind ?? old.kind\n", ""),
     ("paired again, the old word stays", S, "mac.kind = mac.kind ?? old.kind", "mac.kind = old.kind ?? mac.kind"),
     ("an unknown Mac is an iMac again", I, 'static let unknown = "menubar.dock.rectangle"', 'static let unknown = "desktopcomputer"'),
-    ("a MacBook Pro unknown", I, '"macbookair", "macbookpro",', '"macbookair",'),
-    ("a Mac mini drawn as a Mac Studio", I, 'return "macmini"', 'return "macstudio"'),
+    ("a MacBook Pro unknown", I, '"macbookair", "macbookpro":', '"macbookair":'),
+    ("a Mac mini drawn as a Mac Studio", I, 'return "macmini.gen3"', 'return "macstudio"'),
+    ("a notch on every MacBook", I, '"macbookneo", "macbook": return "macbook.gen1"', '"macbookneo", "macbook": return "macbook.gen2"'),
+    ("every Mac mini the small one", I, 'return "macmini.gen2"', 'return "macmini.gen3"'),
+    ("the M1 MacBook Pro with a notch", K, "major < 18", "major < 17"),
+    ("the first one with a notch without it", K, "major < 18", "major < 19"),
+    ("the 13-inch MacBook Pro of 2022 with a notch", K, ' || model == "Mac14,7"', ""),
+    ("the M2 Pro Mac mini the small one", K, ' || model == "Mac14,12"', ""),
+    ("the earlier shapes never said", K, ".map { earlier($0, model: model) ?? $0 }", ""),
     ("a name SF Symbols has not", I, 'return "desktopcomputer"', 'return "imac"'),
 ]
 C, P, N, R, H = "iOSClient/ContentView.swift", "iOSClient/ConnectionTestPage.swift", "iOSClient/HostSettingsPanel.swift", "iOSClient/StreamClient+Remote.swift", "Sources/SillHost/RemoteAccess.swift"

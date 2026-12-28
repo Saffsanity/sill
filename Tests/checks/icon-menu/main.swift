@@ -33,7 +33,7 @@ let named = IconMenu.rows([mac("A", paired: 1, kind: "macmini"), mac("B", paired
     [id("A"): "Studio", id("B"): " Den\nupstairs ", id("C"): "\n"][$0]!
 }
 check("the names this device calls them, each its own", named.map(\.name) == ["Den upstairs", "Mac", "Studio"])
-check("each its own kind, one not known no particular Mac", named.map(\.symbol) == ["menubar.dock.rectangle", "macbook", "macmini"])
+check("each its own kind, one not known no particular Mac", named.map(\.symbol) == ["menubar.dock.rectangle", "macbook.gen2", "macmini.gen3"])
 check("each its own ID", named.map(\.macID) == [id("B"), id("C"), id("A")])
 check("a row differs by its name, its kind and its Mac", named[0] != named[1] && {
     var other = named[0]; other.name = "x"; var kind = named[0]; kind.symbol = "x"; var mac = named[0]; mac.macID = "x"

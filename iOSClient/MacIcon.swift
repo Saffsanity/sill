@@ -12,11 +12,18 @@ enum MacIcon {
     /// looks like no particular Mac.
     static let unknown = "menubar.dock.rectangle"
 
-    /// The symbol for a kind as `MacKind` spells it. SF Symbols has one MacBook, and its iMac is "desktopcomputer".
+    /// The symbol for a kind as `MacKind` spells it: a MacBook with or without a notch, a Mac mini of its own height. SF Symbols has no
+    /// iMac by that name: its "desktopcomputer" is one. Its two Mac minis are told apart from iOS 18.4 on.
     static func symbol(_ kind: String?) -> String {
         switch kind {
-        case "macbookair", "macbookpro", "macbookneo", "macbook": return "macbook"
-        case "macmini": return "macmini"
+        case "macbookair", "macbookpro": return "macbook.gen2"
+        case "macbookairgen1", "macbookprogen1", "macbookneo", "macbook": return "macbook.gen1"
+        case "macmini":
+            if #available(iOS 18.4, macOS 15.4, *) { return "macmini.gen3" }
+            return "macmini"
+        case "macminigen2":
+            if #available(iOS 18.4, macOS 15.4, *) { return "macmini.gen2" }
+            return "macmini"
         case "imac": return "desktopcomputer"
         case "macstudio": return "macstudio"
         case "macpro": return "macpro.gen3"
