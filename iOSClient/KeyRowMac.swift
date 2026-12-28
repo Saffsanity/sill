@@ -64,7 +64,7 @@ enum KeyRowMac {
         switch place {
         case .folder(let path):
             let last = path.split(separator: "/").last.map(String.init) ?? "/"
-            return (typed, String((last == "~" ? String(localized: "Home") : last).prefix(KeyRowKeys.mostName)))
+            return (typed, String((last == "~" ? String(localized: "Home (the folder)", defaultValue: "Home", comment: "A person's home folder, as the word on a key: nine letters at most") : last).prefix(KeyRowKeys.mostName)))
         case .web(let url):
             var host = url.host ?? typed
             if host.hasPrefix("www.") { host.removeFirst(4) }

@@ -60,6 +60,65 @@
         }
       }
     },
+    "NSCameraUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill gibt die Kamera deines iPhone oder iPad über Sill Camera an Apps auf diesem Mac weiter. Die eigene Kamera dieses Mac verwendet es nie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill passes the camera of your iPhone or iPad to apps on this Mac through Sill Camera. It never uses this Mac’s own camera."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill pasa la cámara de tu iPhone o iPad a las apps de este Mac mediante Sill Camera. Nunca usa la cámara propia de este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill transmet la caméra de votre iPhone ou iPad aux apps de ce Mac via Sill Camera. Il n’utilise jamais la caméra de ce Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは、iPhoneやiPadのカメラをSill Cameraを通じてこのMacのAppに渡します。このMac自体のカメラを使うことはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 Sill Camera를 통해 iPhone 또는 iPad의 카메라를 이 Mac의 앱에 전달합니다. 이 Mac의 자체 카메라는 절대 사용하지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill passa a câmera do seu iPhone ou iPad para os apps deste Mac pela Sill Camera. Ele nunca usa a câmera do próprio Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会通过 Sill Camera 将你 iPhone 或 iPad 的相机提供给这台 Mac 上的 App。它从不使用这台 Mac 自己的相机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 會透過 Sill Camera 將你 iPhone 或 iPad 的相機提供給這部 Mac 上的 App。它絕不會使用這部 Mac 本身的相機。"
+          }
+        }
+      }
+    },
     "NSHumanReadableCopyright" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -207,7 +266,7 @@
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Sillは、外部ドライブにあるAppをiPhoneやiPadの「App」の一覧に表示し、選んだフォルダが外部ドライブにある場合は、デバイスから送られたファイルをそこに保存します。"
           }
         },

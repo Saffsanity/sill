@@ -63,7 +63,7 @@ enum KeyRowCopy {
     }
     static func list(_ names: [String]) -> String {
         guard let last = names.last, names.count > 1 else { return names.first ?? "" }
-        let others = names.dropLast().joined(separator: ", ")
+        let others = names.dropLast().joined(separator: String(localized: "ListSeparator", defaultValue: ", ", comment: "Between the items of a list but the last two"))
         return String(localized: "\(others) and \(last)", comment: "The end of a list of keys: “Mic, Camera and Flip”")
     }
 

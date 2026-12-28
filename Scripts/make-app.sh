@@ -214,13 +214,21 @@ if [ "$camera" = 1 ]; then
     cp Packaging/CameraExtension-Info.plist "$ext/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)" "$ext/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $build_number" "$ext/Contents/Info.plist"
+    # Its one sentence in the app's languages (macOS says it when it asks whether to allow Sill Camera): a bundle finds its
+    # own only in an InfoPlist table, which the compiler names after the catalog's file. Not in the stamp below: words alone
+    # are no reason to replace the Sill Camera a Mac runs.
+    cam_words="$(mktemp -d)"
+    cp Packaging/CameraExtension-InfoPlist.xcstrings "$cam_words/InfoPlist.xcstrings"
+    mkdir -p "$ext/Contents/Resources"
+    xcrun xcstringstool compile "$cam_words/InfoPlist.xcstrings" --output-directory "$ext/Contents/Resources"
+    rm -rf "$cam_words"
     # What it is built from, as one hash that no build number, version or commit goes into (docs/camera-plan.md §25):
     # Sill for Mac keeps the Sill Camera already installed while the two have the same one.
     cam_archs="$(lipo -archs "$ext/Contents/MacOS/$cam_exe")"
     cam_stamp="$(Scripts/camera-stamp.sh --write "$ext/Contents/Info.plist" $cam_archs)"
     # Sill for Mac feeds Sill Camera through a camera device's stream, which macOS may count as using a camera
     # (docs/camera-plan.md §17, V2, open until Noah's first try): the words macOS shows if it asks, so the ask can never
-    # end Sill for want of them. Sill asks for no camera itself, and never uses this Mac's own.
+    # end Sill for want of them (Packaging/InfoPlist.xcstrings has them in the other languages). Sill asks for no camera itself, and never uses this Mac's own.
     /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Sill passes the camera of your iPhone or iPad to apps on this Mac through Sill Camera. It never uses this Mac’s own camera." "$stage/Contents/Info.plist"
 fi
 # Signs Sill Camera before the app that seals it: "$@" are codesign's options for this build's path.
