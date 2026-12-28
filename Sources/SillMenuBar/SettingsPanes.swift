@@ -786,6 +786,10 @@ private struct VirtualDisplayPane: View {
                     Text(FillPictureWords.macSwitch)
                     Text(FillPictureWords.macNote)
                 }
+                Toggle(isOn: $settings.config.followsFullScreenApps) {
+                    Text(FullScreenPick.Handover.macSwitch)
+                    Text(FullScreenPick.Handover.macNote)
+                }
             } footer: {
                 Footnote("Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill.")
             }
