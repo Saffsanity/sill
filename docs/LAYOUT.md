@@ -2533,7 +2533,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   on the book pose's fold, right to left mirrored, the room under Disconnect, the home
   indicator's (`footBottom`), iOS's own scroll edge effect off every edge of
   each scroll view (`systemEdgeEffectHidden`, `Edges`), where the card a tapped badge opens goes (`note`); and `Close`, what each way of closing it
-  brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `AwayCopy` (every
+  brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `SettingsFold` (since 2026-12-28, where Settings' one list comes
+  to rest with the half-open Duo's fold across it: between two rows, at most half a row further; pure,
+  `Tests/checks/settings-fold`; pbxproj A7D8/F7D8) and `SettingsFoldRest` (the scroll view's question as a finger lifts,
+  `FoldMark`, a row saying where it is, asked only with a fold across the list; pbxproj A7D9/F7D9), `AwayCopy` (every
   string of away from home and the link on the device, which callout shows (60 fps first where High Frame Rate
   Away made the stream fast),
   and `LinkLine`, the stream screen's line over time; pure,

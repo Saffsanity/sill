@@ -434,6 +434,7 @@ struct HostSettingsPanel: View {
                 .accessibilityHidden(addingFavorites && layout.arrangement != .twoColumns)
                 .overlay(alignment: .topLeading) { adder(layout, topInset: geo.safeAreaInsets.top) }
                 .ignoresSafeArea(edges: .horizontal)
+                .environment(\.settingsFoldBand, layout.arrangement == .oneColumn ? fold.horizontalBand : nil)
                 // A turn or a fold goes from one list to two pages at once: neither fades over the other.
                 .transaction(value: layout.arrangement) { $0.animation = nil }
                 .accessibilityHidden(showsConnection && layout.cardPlace(around: fold) != .page && connectionDetails != nil)
@@ -453,6 +454,7 @@ struct HostSettingsPanel: View {
             .onChange(of: page, initial: true) { _, p in print("settings: page " + (p?.rawValue ?? "first")) }
             #endif
         }
+        .coordinateSpace(.named(SettingsFoldRest.pane))
         // The bars' colour over the whole screen: under the status bar and into the side insets too, as the
         // top bar's runs; the content keeps to the safe area.
         .background(Palette.bar.ignoresSafeArea())
@@ -790,6 +792,8 @@ struct HostSettingsPanel: View {
             .scrollBounceBehavior(.basedOnSize)
             .modifier(StartAnchor(atEnd: Self.startsAtEnd))
             .settingsStart(screen)
+            // Half open with the fold across them, the rows come to rest with it between two of them.
+            .modifier(SettingsFoldRest())
             .contentMargins([.leading, .bottom, .trailing], margins, for: .scrollContent)
             .modifier(SystemEdgeEffect(hidden: systemEdges))
             .modifier(ScrollEdgeFade())
@@ -1129,6 +1133,7 @@ struct HostSettingsPanel: View {
         case .lift: harnessPull = nil
         case .roll(let seconds): FullRate.roll(seconds)
         case .touch: SettingsTouch.say()
+        case .rest(let at): SettingsTouch.letGo(at)
         case .turn(let size, let fold): harnessScreen = (size, fold)
         case .seek(let words):
             sought = words
@@ -4135,6 +4140,7 @@ struct Rows<Content: View>: View {
     var body: some View {
         VStack(spacing: 0) { content }
             .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Palette.control))
+            .modifier(FoldMark(.row))
     }
 }
 
@@ -4766,7 +4772,7 @@ private struct TickRow: View {
 /// A hairline between rows, inset like the system's.
 struct RowDivider: View {
     var body: some View {
-        Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 14)
+        Rectangle().fill(Color.white.opacity(0.08)).frame(height: 0.5).padding(.leading, 14).modifier(FoldMark(.line))
     }
 }
 
@@ -4934,6 +4940,7 @@ private struct Footnote: View {
         .foregroundStyle(warning ? Color.orange : Palette.muted)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(FoldMark(.row))
         .padding(.horizontal, 14)
         .padding(.top, top)
         .padding(.bottom, 12)
@@ -4995,6 +5002,7 @@ private struct Callout: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.orange.opacity(0.14)))
         .accessibilityElement(children: .contain)
+        .modifier(FoldMark(.row))
         .padding(.bottom, 10)
     }
 }
