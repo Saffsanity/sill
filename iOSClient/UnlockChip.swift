@@ -500,7 +500,7 @@ struct UnlockPasswordRow: View {
             Toggle(isOn: Binding(get: { saved || asking }, set: { on in
                 if on { asking = true } else { UnlockPasswordStore.remove(macID: macID); saved = false; told() }
             })) {
-                Text(UnlockPolicy.Copy.rowTitle(mac: mac, method: method))
+                RowName(UnlockPolicy.Copy.rowTitle(mac: mac, method: method))
                     .foregroundStyle(Palette.text)
                     .fixedSize(horizontal: false, vertical: true)
             }
