@@ -88,7 +88,7 @@ for pattern, what in [(r"SwiftUI(?:Core)?\.withAnimation|SwiftUI(?:Core)?\.Anima
 # 2. Each SwiftUI graph has its clock kept fast: the window's, and any other's that animates.
 rule(re.search(r"ContentView\(\)(?:\s*\.\w+\(\))*\s*\.runsAtFullRate\(\)", files.get("SillApp.swift", "")), "the window's whole content runs at the full rate",
      "SillApp.swift: ContentView() … .runsAtFullRate()")
-only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"FilesOverStream.swift": 1, "HostSettingsPanel.swift": 2, "TouchPadPane.swift": 1},
+only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"FilesOverStream.swift": 1, "HostSettingsPanel.swift": 2, "TouchPadPane.swift": 1, "TrialsPage.swift": 1},
      "the sheets and hosting controllers are the ones known, nothing of Sill's animated in them but the trackpad's glass",
      "round what it shows with .runsAtFullRate() if anything in it is animated, then count it here")
 # The folder a file arrived in (Open): the sheet holds iOS's own file browser, and nothing of Sill's is animated in it.
@@ -96,6 +96,9 @@ rule(not re.search(r"withAnimation|\.animation\(|phaseAnimator", files.get("File
      "FilesOverStream.swift: .runsAtFullRate() round what its sheet shows")
 rule(not re.search(r"withAnimation|\.animation\(|phaseAnimator", files.get("ThanksPage.swift", "")), "the Thanks sheet animates nothing",
      "ThanksPage.swift: .runsAtFullRate() round its content")
+# A test build's own page (DEBUG alone).
+rule(not re.search(r"withAnimation|\.animation\(|phaseAnimator", files.get("TrialsPage.swift", "")), "the Trials sheet animates nothing",
+     "TrialsPage.swift: .runsAtFullRate() round its content")
 
 # The touch controller's trackpad: a graph of its own, for a pane that comes and goes. Its clock fast for just that long.
 pane = files.get("TouchPadPane.swift", "")

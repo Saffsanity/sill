@@ -225,6 +225,8 @@ RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build
 Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; --mutants adds the mutants, well over an hour)
 Tests/checks/harness-lists/run.sh       # the harnesses' lists of files still build (type-checked, nothing run; ~2 min; or name some: audio pacing touchrig …)
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
+Scripts/trials.py make --tree DIR        # into an assembled test tree, before the devices' app is built: DIR/iOSClient/Trials.json, the steps for Noah of every open pull request in it (--since COMMIT, --only 770,771, --mac "0.7.1 (4580)", or a hand-back's .json, a TRIAL.md); the DEBUG build then has Trials at the foot of Settings. Never push such a tree
+Scripts/trials.py read                   # what came of them: the files the devices sent, from Sill's folder for files on this Mac (Downloads/Sill), failures first (--tree COMMIT, --all, --json)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
 Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1), "Sill agents iPad mini", "Sill agents iPad Pro" (11-inch) and "Sill agents iPhone" (iPhone 17; those three iOS 27.3), shut down
@@ -950,6 +952,9 @@ toomany|own|moving` (DEBUG: that notice on the chip, docs/files-sync-plan.md §1
 `-SillSettingsScroll thanks` (the panel at Sponsors and Contributors' row over the version) and `-SillThanks 1` (with
 `-SillSettings 1`: its thank-you page open over the panel, issue #154; DEBUG only; `-SillThanks 2` the same scrolled to
 the Contributors, Sill's maker first),
+`-SillTrials sample|answered|row` (with `-SillSettings 1`, DEBUG only: a made-up list of trials, its page open over the panel
+with nothing said yet, or with a pass, a failure and a note; `row`: the page closed, its row over the version, which
+`-SillSettingsEnd 1` shows; nothing is kept or sent: `Scripts/harness-photos/trials-*.cases`),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in

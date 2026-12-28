@@ -2356,7 +2356,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
-  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `ConnectionCard` (the connection's line, card and mark, `Sources/SillMenuBar/ConnectionCard.swift`, one file for both apps;
+  Mac's folder, pbxproj B155/C155; no tip link; pbxproj B154/C154), `Trials` (what to try by hand in a test build and what was said
+  of it, in DEBUG builds alone: the list from the bundle's Trials.json, empty in the repository, the answers kept for each
+  tree and still to send, the file that goes to the Mac, every word; pure, `Tests/checks/trials`; pbxproj B7B1/C7B1) and
+  `TrialsPage` (its row over Settings' version line, its page as a sheet, `TrialsBoard`, which keeps the answers in
+  Application Support/Trials and hands them to Send Files when the page closes; pbxproj B7B2/C7B2, Trials.json B7B3/C7B3; the
+  Release configuration's `EXCLUDED_SOURCE_FILE_NAMES` leaves all three out and release-ios.sh refuses an app with them;
+  `Scripts/trials.py` writes the list and reads the answers),
+  `ConnectionCard` (the connection's line, card and mark, `Sources/SillMenuBar/ConnectionCard.swift`, one file for both apps;
   pbxproj ACD2/FCD2), `ConnectionPane` (that card over Settings: a sheet, in the middle, or a page beside the Duo's fold,
   `SettingsPane.Layout.cardPlace`; pbxproj ACD1/FCD1), `ColorSegments` (Color's control, SDR
   and HDR, HDR in colour while chosen; one file for both apps, `Sources/SillMenuBar/ColorSegments.swift`,
