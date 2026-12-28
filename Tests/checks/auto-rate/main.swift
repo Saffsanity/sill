@@ -82,6 +82,15 @@ do {
     for gone in [3, 5] { a = fresh(); eq(run(String(repeating: n("b", gone) + n("g", 60 - gone), count: 10), &a), "", "gone for \(gone) s every minute: nothing") }
 }
 
+// The device's clock and the Mac's: an age no older than the round trip.
+eq(A.usual(ageMs: 30, rttMs: 45), 30, "30 ms old, 45 there and back"); eq(A.usual(ageMs: 1030, rttMs: 45), 45, "a device's clock a second ahead")
+eq(A.usual(ageMs: 0, rttMs: 400), 400, "one that is behind"); eq(A.usual(ageMs: 300, rttMs: -1), 300, "no answer to a ping"); eq(A.usual(ageMs: -1, rttMs: 45), nil, "no picture")
+do {
+    var a = fresh([60, 30]); var m = 0
+    for _ in 0..<60 where a.close(second(60, age: A.usual(ageMs: 1030, rttMs: 45)), load: balanced) != nil { m += 1 }
+    eq(m, 0, "a clock a second ahead on a good connection: nothing")
+}
+
 // MARK: Up
 
 do {
@@ -182,7 +191,7 @@ for l in text(folder + "/runs.txt").split(separator: "\n") {
     var at: Int?
     for (i, s) in w.dropFirst().enumerated() where at == nil {
         let v = s.split(separator: "/", omittingEmptySubsequences: false).map { Int($0) }
-        if a.close(second(v[0]!, v[1]!, age: v[2]), load: balanced) != nil { at = i }
+        if a.close(second(v[0]!, v[1]!, age: v[2].flatMap { A.usual(ageMs: $0, rttMs: v[3] ?? -1) }), load: balanced) != nil { at = i }
     }
     downs[name] = .some(at)
 }

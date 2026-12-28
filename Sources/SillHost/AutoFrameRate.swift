@@ -31,10 +31,19 @@ struct AutoFrameRate: Equatable {
     struct Second: Equatable {
         /// What the Mac sent this device and kept back from it.
         var link: LinkJudge.Second
-        /// How old its usual picture was as it came, in ms; nil when it did not say, or none came.
+        /// How old its usual picture was as it came, in ms (`usual`); nil when it did not say, or none came.
         var ageMs: Int?
         /// The connection's speed as a keyframe that crossed in this second showed it, in Mbit/s (`reading`).
         var reading: Double?
+    }
+
+    /// How old the usual picture was, from the device's report. Its age is by two clocks, the Mac's as it was sent and the device's as it came, and
+    /// one of them may be wrong by a second. The round trip is by one clock, and an answer to a ping waits behind the same pictures: none is
+    /// older than that (a device's clock that runs ahead makes no connection slow), and an age of nothing, a clock that is behind, is taken from it.
+    static func usual(ageMs: Int, rttMs: Int) -> Int? {
+        guard ageMs >= 0 else { return nil }
+        guard rttMs >= 0 else { return ageMs }
+        return ageMs == 0 ? rttMs : min(ageMs, rttMs)
     }
 
     /// What the stream asks of the connection: the quality's bits a second at 60 fps, and its last keyframe's bytes, one every 4 s.
