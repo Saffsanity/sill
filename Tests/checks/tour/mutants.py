@@ -15,6 +15,13 @@ SOURCES = [F, LAYOUT] + [os.path.join(WT, p) for p in [
     "iOSClient/FullScreenPolicy.swift", "iOSClient/PointerPresence.swift", "iOSClient/AppIconChoice.swift",
     "Sources/StreamProtocol/VirtualDesktopWords.swift"]]
 MUTANTS = [
+    # The card's shadow off the buttons it points at.
+    ("shadow: on the buttons under the card", "return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius", "return false"),
+    ("shadow: gone from every card over its targets", "return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius", "return true"),
+    ("shadow: its blur not counted", "return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius", "return t.minY - cutoutOutset < card.maxY + shadowDrop"),
+    ("shadow: the lit part's edge not counted", "return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius", "return t.minY < card.maxY + shadowDrop + shadowRadius"),
+    ("shadow: gone from a card under its targets", "!t.isEmpty, t.minY >= card.maxY else { return false }", "!t.isEmpty else { return false }"),
+    ("shadow: gone from the picture's card", "guard !isStream, let t = targets, !t.isNull, !t.isEmpty, t.minY >= card.maxY", "guard let t = targets, !t.isNull, !t.isEmpty, t.minY >= card.maxY"),
     # When it shows by itself.
     ("the beat dropped", "if m.now < opens + beat { return .wait(until: opens + beat) }", "if false { return .wait(until: opens + beat) }"),
     ("activity since the picture ignored", "if let activity = m.lastActivityAt, activity >= opens { return .pass(.used) }", "if let activity = m.lastActivityAt, activity >= opens, false { return .pass(.used) }"),

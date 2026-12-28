@@ -485,6 +485,7 @@ check(!olderText.lowercased().contains("unknown") && !olderText.contains("Encode
       "an older Mac: no row it cannot fill")
 check(rows("This iPad", olderSections) == ["iPad (iPad16,6) · iPadOS 27.1"], "an iPad's system is iPadOS: \(rows("This iPad", olderSections))")
 check(olderSections.map(\.title) == ["Picture", "Network", "Mac", "This iPad"], "an older Mac on an iPad: \(olderSections.map(\.title))")
+check(rows("This iPad", olderSections).first == "iPad (iPad16,6) · iPadOS 27.1", "an iPad's system is iPadOS: \(rows("This iPad", olderSections))")
 check(!rows("Picture", olderSections).contains { $0.contains("shown") || $0.contains("dropped") || $0.contains("target") || $0.contains("age") },
       "what is not known is left out of a row, never 0: \(rows("Picture", olderSections))")
 check(S.copied(older, at: Date(timeIntervalSince1970: 0), timeZone: TimeZone(identifier: "UTC")!).contains(S.Copy.olderMac), "the copy says it too")
