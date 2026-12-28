@@ -252,6 +252,7 @@ struct PairingField: View {
 
     var body: some View {
         TextField("", text: $text, prompt: Text(prompt).foregroundColor(Palette.muted))
+            .typedOnLaptopKeyboard()
             .font(.system(size: 15).monospacedDigit())
             .foregroundStyle(Palette.text)
             .textFieldStyle(.plain)

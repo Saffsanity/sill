@@ -2460,7 +2460,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `LaptopScreen`, in the same file: Laptop Keyboard on a screen without a fold, held upright and at least the Duo's inner one, 669 × 951: where its crease would be, `place`, and which devices have the switch, `offered`; pure, `Tests/checks/laptop-flat`; pbxproj A4071/F4071), `LaptopKeys` (its fingers, and
   what goes to the Mac: each key down and up with its finger, the modifiers held or latched, fn, caps, the holds;
   pure, `Tests/checks/laptop-keys`; A403B/F403E), `LaptopKeyboardView` (`LaptopTyping`, which runs them and sends, the
-  caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which
+  caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D),
+  `OwnFieldKeys` (Sill's own text fields typed on Laptop Keyboard, `OwnField`: when its keys stand over a field and when iOS's come, `Situation`; whose a key
+  is, the Mac's or the field's, `Route`; what each key does in a field, `Typing`; the cursor, `Caret`; where the keys stand, `Place`; pure,
+  `Tests/checks/own-field-keys`; A4090/F4090), `OwnFieldKeyboard` (its glue: `OwnFieldBoard`, the small window the keys stand in, over sheets and alerts
+  too, and what goes into the field; `OwnFieldPlace` and `ConnectFields`, by which a screen says where they go; `typedOnLaptopKeyboard()`, on every text
+  field of Sill's own; A4091/F4091), `TypingPalms` (hands at rest on the trackpad under it: which
   fingers there click, which only move the pointer, which do nothing; pure, `Tests/checks/typing-palms`; A403D/F403C;
   TrackpadView.swift's `TypingHands` links the two),
   `CreaseStrip` (Controls in the Crease, `Sill.creaseStrip`, on unless turned off: the strip of icons across the bend, from the
