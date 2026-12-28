@@ -97,6 +97,8 @@ def main():
     verdict(got == want, f"fingers: {len(got)} reports as the rules say" + ("" if got == want else f": {got}"))
     verdict(all(l.endswith("64 bytes") for l in lines if "Test touch: report" in l), "fingers: each report 64 bytes")
     verdict(any("went quiet with a finger down" in l for l in lines), "fingers: the one never lifted is taken back, with a line")
+    said_cancelled = [l for l in lines if "was cancelled by the device, so macOS makes no click of it" in l]
+    verdict(len(said_cancelled) == 1, f"fingers: the one the device cancelled is said, once, and no other: {said_cancelled}")
     verdict(sum("Test touch: touchscreen for display" in l for l in lines) == 1 and sum("Test touch: touchscreen removed" in l for l in lines) == 1, "fingers: one touchscreen, made and removed")
 
     lines, text, said = play(out, "gone", 4, [(2.0, {"on": True}), (3.8, {"touches": [f(1, .5, .5)]})], log)

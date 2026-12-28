@@ -180,6 +180,8 @@ struct NativeTouchState {
         /// `WindowList.nativeTouch`, to every device.
         case say(Int)
         case line(String)
+        /// Every finger of this device's touch was taken back by the device itself: no tap of it.
+        case cancelled(Session)
     }
 
     /// For the display with this `Target.key`.
@@ -200,6 +202,8 @@ struct NativeTouchState {
     private var outside: Set<Int> = []
     private var barred: Set<Session> = []
     private var heardAt = 0.0
+    /// Of the touch under way: a finger of it was on the touchscreen, and one left in another way than taken back by its device.
+    private var stroke = (landed: false, left: false)
     /// The fingers of one device that landed while the touchscreen was being made, message by message. Its first is the
     /// landing; of moves only the newest is kept.
     private(set) var waiting: (session: Session, since: Double, frames: [(fingers: [TouchFrame.Finger], rect: CGRect)])?
@@ -332,14 +336,19 @@ struct NativeTouchState {
         for (id, was) in down where !here.contains(id) {
             next.append(Report(id: id, x: was.x, y: was.y, state: .cancelled))
             cancels = true
+            stroke.left = true
         }
         next.sort { $0.id < $1.id }
+        if next.contains(where: { $0.state == .down }) { stroke.landed = true }
+        if next.contains(where: { $0.state == .lifted }) { stroke.left = true }
+        let taken: [Effect] = left && stroke.landed && !stroke.left ? [.cancelled(session)] : []
+        if left { stroke = (false, false) }
         let was = down
         down = [:]
         for r in next where r.state == .down { down[r.id] = r }
         owner = left ? nil : session
-        guard !next.isEmpty, next != was.values.sorted(by: { $0.id < $1.id }) else { return [] }
-        return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : [])
+        guard !next.isEmpty, next != was.values.sorted(by: { $0.id < $1.id }) else { return taken }
+        return [.report(next)] + (cancels ? [.report(next.map { $0.state == .cancelled ? lifted($0) : $0 }.filter { $0.state != .lifted || wasCancelled($0.id, next) })] : []) + taken
     }
 
     private static func left(_ fingers: [TouchFrame.Finger]) -> Bool { fingers.allSatisfy { $0.end != nil } }
@@ -409,6 +418,7 @@ struct NativeTouchState {
         forgetWaiting()
         owner = nil
         outside = []
+        stroke = (false, false)
         guard !down.isEmpty else { return [] }
         let held = down.values.sorted { $0.id < $1.id }.map { r in var r = r; r.state = .cancelled; return r }
         down = [:]
@@ -419,4 +429,22 @@ struct NativeTouchState {
     private func holds(_ session: Session) -> Bool { owner == session || waiting?.session == session }
     private func lifted(_ r: Report) -> Report { var r = r; r.state = .lifted; return r }
     private func wasCancelled(_ id: Int, _ list: [Report]) -> Bool { list.contains { $0.id == id && $0.state == .cancelled } }
+}
+
+/// The fingers macOS was told of, for the log's one line a second (`touch.landed`, `touch.lifted`, `touch.cancelled`): a lift
+/// is what can be a tap, a cancel never is. A cancel is two reports, itself and its lift, and counts once. A value, the hub's.
+struct NativeTouchTally {
+    private var down: Set<Int> = []
+
+    mutating func took(_ report: [TouchscreenReports.Finger]) -> (landed: Int, lifted: Int, cancelled: Int) {
+        var n = (landed: 0, lifted: 0, cancelled: 0)
+        for f in report {
+            switch f.state {
+            case .down: if down.insert(f.id).inserted { n.landed += 1 }
+            case .lifted: if down.remove(f.id) != nil { n.lifted += 1 }
+            case .cancelled: if down.remove(f.id) != nil { n.cancelled += 1 }
+            }
+        }
+        return n
+    }
 }

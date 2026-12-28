@@ -17,3 +17,4 @@ iOSClient/SystemDots.swift	iOS's dot	a line of the console (DEBUG)
 iOSClient/LastClose.swift	 iOS's report: ◦.	a line for support, copied
 iOSClient/LastClose.swift	iOS's count of the last day: ◦	a line for support, copied
 iOSClient/LastClose.swift	Sill closed by itself here last time (◦◦). iOS: ◦	a line of the Mac's log
+iOSClient/NativeTouchStroke.swift	CANCELLED by iOS	a line of the console
