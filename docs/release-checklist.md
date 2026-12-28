@@ -523,6 +523,11 @@ with no reviewer), so this key is what tells a release Noah made from a build CI
 
 ## Part 2: every release
 
+- [ ] Rehearse it first, days before: `Scripts/release-rehearsal.sh --version <version> --ref origin/main` reads
+      everything below that can be read (versions, the permission sentences and their languages, the privacy manifests and
+      page, the App Store texts' lengths, the screenshots' sizes, the certificate's end) and runs the checks a release
+      rests on; `--heavy`, from a checkout of the commit, builds both apps as a release does. It sends nothing anywhere.
+      Its blockers come first, each with where to mend it.
 - [ ] Versions: one number for both apps. From 0.5.1 on, a release's Sill for Mac and Sill for
       iPhone and iPad carry the same version (Noah, 2026-10-09: "I want the release in the
       GitHub to line up with the app version, I want all versions to be 0.5.1"), set together

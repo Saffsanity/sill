@@ -1408,7 +1408,15 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   with `--bump` or `--upload` a working tree with changes (new files in
   iOSClient and Sources/StreamProtocol count), and an App Store address in
   `SillLinks.swift` that isn't one, and sourced it only defines its
-  functions (docs/release-checklist.md, TestFlight). `Scripts/make-app.sh`
+  functions (docs/release-checklist.md, TestFlight). `Scripts/release-rehearsal.sh`
+  tells what would stop a release, days before it: `Scripts/release-rehearsal/rehearse.py`
+  reads a tree (versions and builds, bundle IDs, entitlements, the permission sentences
+  against the code and in every language, sentences left in English, the privacy
+  manifests and page against the code, the App Store texts' lengths, the screenshots'
+  sizes, this Mac's certificate and profiles), the script runs the checks a release
+  rests on by name and, with `--heavy`, builds both apps through `release-ios.sh
+  --unsigned` and `release.sh --dry-run`; it uploads, notarizes, tags and publishes
+  nothing (`Tests/checks/release-rehearsal`). `Scripts/make-app.sh`
   builds, iconizes, signs and installs the bundle (with `SILL_UNIVERSAL=1`
   arm64 and x86_64, each in its own scratch path under `.build/universal`,
   joined with lipo, #62; off by default here, on in the nightlies and, since
