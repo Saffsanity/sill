@@ -4,8 +4,9 @@ import StreamProtocol
 
 /// The touch controller (docs/game-controller-plan.md §10): sticks, a D-pad, the face buttons, the shoulders and
 /// triggers, View and Menu, the sticks' clicks (L3, R3), for playing on the Mac without a controller. Pure: where each control goes in an area
-/// (`controls`), which touches the picture and the trackpad take while it is on (`Placement`), which control a touch
-/// lands on and what each touch makes of the controller's state (`Tracker`); where the area is, TouchPadRoom says.
+/// (`controls`), when the trackpad and a phone's key row show while it is on (`Placement`), which control a touch
+/// lands on and what each touch makes of the controller's state (`Tracker`); where the area is, and whether the picture
+/// takes touches beside it, TouchPadRoom says.
 /// TouchPadView draws it and hands each change to GamepadLink, the path a real controller's reports take. Checked with
 /// Tests/checks/gamepad.
 ///
@@ -27,8 +28,9 @@ import StreamProtocol
 /// The controls are as large as the area lets them be: the largest scale at
 /// which nothing overlaps (`fits`), from the sizes a sideways phone's pane gives down to the least that keeps every
 /// control 44 points to the touch; the shoulders and triggers side by side where the area is too short to stack them,
-/// and where it is too narrow for View and Menu beside them at the top, View and Menu between the D-pad and the face
-/// buttons (an iPhone upright, the Duo's cover upright).
+/// and where it is too narrow for View and Menu beside them at the top, View and Menu between the shoulders or, with no
+/// room there either, between the D-pad and the face buttons. Where all of them stand is found first (`arranged`); then
+/// View and Menu alone may leave the middle for the trackpad there (`cleared`, TouchPadTrackpad).
 enum TouchPadLayout {
     enum Kind: Equatable {
         case stick(right: Bool)
@@ -136,7 +138,7 @@ enum TouchPadLayout {
 
     /// How the top row goes: the trigger above the shoulder in each top corner (`stacked`) or beside it (the trigger at
     /// the edge); View and Menu at the top either side of the middle, or (`viewBetween`, an area too narrow for them
-    /// beside the tabs) level with the D-pad between it and the face buttons.
+    /// beside the tabs) level with the D-pad between it and the face buttons, from where `cleared` takes them up.
     struct Rows: Equatable {
         var stacked: Bool
         var viewBetween: Bool
@@ -150,8 +152,15 @@ enum TouchPadLayout {
     /// rows as `Style.rows`, `margins` in their order (TouchPadRoom says which). Everything fits from 375 by 220 points
     /// (350 by 260, 290 by 280), and every real area but a very small iPad window's is larger: TouchPadRoom.halves sees to
     /// that in an iPad's window. In a smaller one the whole arrangement is drawn smaller (`shrunk`): never one control on
-    /// another, never one outside the area.
+    /// another, never one outside the area. `trackpad`: with one in its middle.
     static func controls(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins,
+                         style: Style = .upright, trackpad: Bool = true) -> [Control] {
+        let cs = arranged(size: size, insets: insets, fold: fold, margins: margins, style: style)
+        return trackpad && style == .upright ? cleared(cs) : cs
+    }
+
+    /// The arrangement before View and Menu leave the middle (`cleared`), and without the trackpad.
+    static func arranged(size: CGSize, insets: Insets = Insets(), fold: CGRect? = nil, margins: [Margin] = usualMargins,
                          style: Style = .upright) -> [Control] {
         // First with the sticks no more than a third of the way in (two thumbs' room between them, as the sketch's), then
         // wherever they fit.
@@ -177,6 +186,41 @@ enum TouchPadLayout {
         }
         return []
     }
+
+    /// Upright, `cs` with View and Menu out of the middle where that leaves it to the trackpad; nothing else moves (Noah,
+    /// 2026-12-25, on the mockup: "view and menu as in the top row is drawn is good", "move view menu and menu beside LB and
+    /// RB for the taller trackpad"):
+    /// - level with the D-pad, between it and the face buttons (`Rows.viewBetween`: an iPhone SE), they go up into the
+    ///   shoulders' row, the three spaces there the same. Without `tightGap` for each space they stay.
+    /// - at the top with little height under them, down to the sticks (`lowUnder`), View goes beside LB and Menu beside RB,
+    ///   as on its side, where that leaves `clearLeast` between them: the Duo's laptop pose. The Duo's cover is too narrow
+    ///   for it, and the Duo open flat and an iPad have the height.
+    static func cleared(_ cs: [Control]) -> [Control] {
+        func at(_ k: Kind) -> Int? { cs.firstIndex { $0.kind == k } }
+        guard let v = at(.button(.view)), let m = at(.button(.menu)), let d = at(.dpad), let s = at(.stick(right: false)),
+              let l = at(.button(.leftShoulder)), let r = at(.button(.rightShoulder)) else { return cs }
+        let lb = cs[l].frame, rb = cs[r].frame, radius = cs[v].radius
+        let space: CGFloat
+        if abs(cs[v].center.y - cs[d].center.y) < 0.5 {
+            space = (rb.minX - lb.maxX - 4 * radius) / 3
+            guard space >= tightGap else { return cs }
+        } else {
+            space = gap
+            let under = cs[s].frame.minY - TouchPadTrackpad.stickMargin - cs[v].frame.maxY - TouchPadTrackpad.margin
+            guard under < lowUnder, rb.minX - lb.maxX - 2 * (gap + 2 * radius) >= clearLeast else { return cs }
+        }
+        var out = cs
+        for (i, x) in [(v, lb.maxX + space + radius), (m, rb.minX - space - radius)] {
+            let dx = x - cs[i].center.x, dy = lb.midY - cs[i].center.y
+            (out[i].frame, out[i].hit) = (cs[i].frame.offsetBy(dx: dx, dy: dy), cs[i].hit.offsetBy(dx: dx, dy: dy))
+            for j in cs.indices where j != i && j != v && j != m && apart(out[i], cs[j]) < tightGap - 0.5 { return cs }
+        }
+        return out
+    }
+    /// Little height for a trackpad under View and Menu: under half the tallest there is.
+    static let lowUnder = TouchPadTrackpad.highest / 2
+    /// The least room between View and Menu beside the shoulders: the least trackpad and its margins (TouchPadTrackpad).
+    static let clearLeast = TouchPadTrackpad.least.width + 2 * TouchPadTrackpad.margin
 
     /// The largest arrangement that fits with the sticks no more than a third of the way in (`roomyOnly`), or anywhere they
     /// fit; nil where none does.
@@ -330,12 +374,8 @@ enum TouchPadLayout {
     /// completely replace it", the typical touch controls off "until they went to settings and toggled the regular
     /// touchscreen back").
     enum Placement {
-        /// The picture takes a touch (a tap, a drag, a pinch, a scroll, a long press, a Pencil, the Touch Mode's own
-        /// gestures) only while the touch controller is off, held upright or sideways. The bar, Settings, full screen's
-        /// swipe in and the shake are not the picture's and keep working.
-        static func pictureTakesTouches(controllerOn: Bool) -> Bool { !controllerOn }
         /// The trackpad (upright) is drawn and takes touches only while the touch controller is off: it takes the
-        /// trackpad's place.
+        /// trackpad's place, with a small trackpad of its own in its middle (TouchPadTrackpad).
         static func trackpadShown(controllerOn: Bool) -> Bool { !controllerOn }
         /// A phone upright (an iPhone, the Duo's cover): the key row's place joins the trackpad's while the controller is
         /// on and the keyboard is down (row 1 keeps the Keyboard button; with the keyboard up the rows lift above it as
@@ -355,10 +395,21 @@ enum TouchPadLayout {
     }
 
     /// The control a touch at `p` lands on: of those whose `hit` holds it, the one whose edge is nearest; else none
-    /// (the touch is nobody's: the picture under the controller takes none while it is on).
+    /// (the touch is nobody's: a picture under the controller takes none, TouchPadRoom.pictureTakesTouches).
     static func control(at p: CGPoint, in controls: [Control]) -> Int? {
         let under = controls.indices.filter { controls[$0].hit.contains(p) }
         return under.min(by: { beyond(controls[$0], p) < beyond(controls[$1], p) })
+    }
+
+    /// Who a touch that begins at `p` belongs to, until it lifts.
+    enum Taker: Equatable {
+        case trackpad, control(Int), nobody
+    }
+    /// The trackpad in the middle (`pad`, TouchPadTrackpad) takes what lands on it as drawn, though a control's touch area may
+    /// reach a little into it; everything else is a control's or nobody's.
+    static func taker(at p: CGPoint, in controls: [Control], pad: TouchPadTrackpad.Shape?) -> Taker {
+        if let pad, pad.contains(p) { return .trackpad }
+        return control(at: p, in: controls).map(Taker.control) ?? .nobody
     }
 
     /// How far `p` is past the edge of what is drawn of `c`; less than nothing inside it.
@@ -382,6 +433,27 @@ enum TouchPadLayout {
 
     /// The D-pad's eight ways, counter-clockwise from the right, 45° each.
     static let dpadWays: [PadButtons] = [.right, [.right, .up], .up, [.up, .left], .left, [.left, .down], .down, [.down, .right]]
+
+    /// The D-pad's cross, in shares of its radius: half an arm's width, how far an arm reaches, the rounding of its corners.
+    static let dpadHalf: CGFloat = 0.28
+    static let dpadReach: CGFloat = 0.9
+    static let dpadRound: CGFloat = 0.1
+
+    /// What lights for `held`, round (0, 0), y down: one shape, no part of it lit twice. Each arm lights from its end to just
+    /// before the middle of the cross. Until 2026-12-25 it lit to the middle, so the two of a diagonal lay on one another there and
+    /// that part was brighter (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the rectangles overlap, so make
+    /// them smaller when selected"). Drawn beside it and not taken: the arms pointed in the middle, the two of a diagonal
+    /// meeting along a line, which made one odd shape of them.
+    static func dpadLight(_ held: PadButtons, radius r: CGFloat) -> CGPath {
+        let half = r * dpadHalf, reach = r * dpadReach, round = r * dpadRound, gap = r * 0.03
+        let arm = CGMutablePath()
+        arm.addRoundedRect(in: CGRect(x: -half, y: -reach, width: 2 * half, height: reach - half - gap), cornerWidth: round, cornerHeight: round)
+        let light = CGMutablePath()
+        for (quarters, way) in [PadButtons.up, .right, .down, .left].enumerated() where held.contains(way) {
+            light.addPath(arm, transform: CGAffineTransform(rotationAngle: CGFloat(quarters) * .pi / 2))
+        }
+        return light
+    }
 
     /// The D-pad's directions for a thumb `offset` from its centre: eight ways of 45° each, none within `dpadDead`. `was`:
     /// what the thumb holds already, kept until it is `dpadStay` past the line to the next or within `dpadRelease`.
