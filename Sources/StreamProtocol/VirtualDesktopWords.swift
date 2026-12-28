@@ -47,10 +47,10 @@ public enum VirtualDesktopWords {
     // MARK: A device's Settings panel (the Mac's group, after Virtual Display; #393's pane puts it in its Mac part)
 
     /// The footnote under the switch: off, what it is and that turning it on shows it (open decision 12 (a)); on, how to
-    /// reach it and how long it stays; then its size and rate when the Mac says them (`size`: kind 16's
+    /// reach it and that it goes by itself (when is the Mac's own setting, which no device is told); then its size and rate when the Mac says them (`size`: kind 16's
     /// `VirtualDesktopState.size` as `VirtualDesktopState.parse` reads it; `hz`).
     public static func panelFootnote(on: Bool, mac: String, size: (widthPt: Int, heightPt: Int)?, hz: Int?) -> String {
-        let what = on ? String(localized: "Tap Desktop to step to it. It is here only while a device shows it.")
+        let what = on ? String(localized: "Tap Desktop to step to it. It goes away once your devices no longer need it.")
                       : String(localized: "A desktop of its own for your devices, after \(mac)’s screens. Turning it on shows it.")
         guard on, let size else { return what }
         return what + gapBetween + sizeLine(widthPt: size.widthPt, heightPt: size.heightPt, hz: hz)
@@ -80,19 +80,28 @@ public enum VirtualDesktopWords {
 
     /// Settings › Displays' switch.
     public static var macSwitch: String { String(localized: "Add a desktop for your devices") }
-    /// Its footnote, with the wait in force (`seconds`: HostConfig.virtualDesktopWait, 5 or 30).
-    public static func macFootnote(seconds: Int) -> String {
+    /// Its footnote, with the wait in force (`seconds`: HostConfig.virtualDesktopWait, 5 or 30) and what it counts from
+    /// (`onlyShown`: HostConfig.virtualDesktopOnlyWhileShown).
+    public static func macFootnote(seconds: Int, onlyShown: Bool) -> String {
         let wait = waitChoice(seconds: seconds)
-        return String(localized: "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen \(wait) after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too.")
+        return onlyShown
+            ? String(localized: "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and is here only while a device shows it. Windows you leave on it move to your main screen \(wait) after no device shows it, and go back when it returns. Your devices can turn it on from their Settings too.")
+            : String(localized: "Your iPhone or iPad gets a desktop of its own after this Mac’s screens: tap Desktop on the device to step to it. It is the size of the device that shows it, unless you choose another, and stays until that device disconnects. Windows you leave on it move to your main screen \(wait) after that, and go back when it returns. Your devices can turn it on from their Settings too.")
     }
+    /// The switch back to the rule before 2026-12-24 (HostConfig.virtualDesktopOnlyWhileShown), off by default (Noah), above the
+    /// wait it changes the start of; and what it says under its title, which holds on and off.
+    public static var onlyShownMacSwitch: String { String(localized: "Remove it when no device shows it") }
+    public static var onlyShownMacNote: String { String(localized: "Off, it stays while your device is connected, so windows on it don’t move to this Mac’s screens when you look at something else.") }
     /// The wait's picker under the switches (HostConfig.virtualDesktopWait; Noah, 2026-11-29: "a choice in Settings of 5 or
-    /// 30 seconds, with 5 as the default"), in the form of Settings › Devices' Stay dark after the last device leaves. The
-    /// Mac's alone: a device's panel shows no wait.
-    public static var waitMacPicker: String { String(localized: "Keep it after no device shows it") }
+    /// 30 seconds"; 30 by default since 2026-12-26), in the form of Settings › Devices' Stay dark after the last device leaves: it says
+    /// what the wait counts from (`onlyShown`, as macFootnote's). The Mac's alone: a device's panel shows no wait.
+    public static func waitMacPicker(onlyShown: Bool) -> String {
+        onlyShown ? String(localized: "Keep it after no device shows it") : String(localized: "Keep it after your device disconnects")
+    }
     /// Its choices: "5 seconds", "30 seconds".
     public static func waitChoice(seconds: Int) -> String { seconds == 1 ? String(localized: "1 second") : String(localized: "\(seconds) seconds") }
     /// Under the Resolution and Refresh Rate pickers.
-    public static let pickersFootnote = String(localized: "A new size applies the next time the Virtual Desktop is made. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad.")
+    public static let pickersFootnote = String(localized: "A new size applies the next time a device steps to the Virtual Desktop. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad.")
     /// Beside a size more than 4096 pixels wide.
     public static var wideFootnote: String { String(localized: "Some Macs’ video encoders take no picture wider than 4096 pixels; on those Sill streams it scaled down, or more slowly.") }
     /// Its status while it can be made and nothing shows it.
@@ -100,23 +109,29 @@ public enum VirtualDesktopWords {
     /// Without Accessibility: it works, but Sill moves no window off it or back.
     public static var withoutAccessibility: String { String(localized: "Without Accessibility, windows left on it go where macOS puts them") }
 
-    /// "Showing on iPad mini: 1218 × 800, 60 Hz" (Settings › Displays' status), or "1218 × 800, 60 Hz, for iPad mini, until
-    /// no device has shown it for 5 seconds" while it exists and no device shows it (`seconds`: the wait in force).
-    public static func status(widthPt: Int, heightPt: Int, hz: Int, device: String?, shown: Bool, seconds: Int) -> String {
+    /// "Showing on iPad mini: 1218 × 800, 60 Hz" (Settings › Displays' status), or while it exists and no device shows it
+    /// "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 30 seconds" (`seconds`: the wait in force), or
+    /// with `onlyShown` "…, until no device has shown it for 30 seconds".
+    public static func status(widthPt: Int, heightPt: Int, hz: Int, device: String?, shown: Bool, seconds: Int, onlyShown: Bool) -> String {
         let size = String(localized: "\(String(widthPt)) × \(String(heightPt)), \(String(hz)) Hz")
         if shown { return device.map { String(localized: "Showing on \($0): \(size)") } ?? String(localized: "Showing: \(size)") }
         let wait = waitChoice(seconds: seconds)
-        return device.map { String(localized: "\(size), for \($0), until no device has shown it for \(wait)") }
-            ?? String(localized: "\(size), until no device has shown it for \(wait)")
+        if onlyShown {
+            return device.map { String(localized: "\(size), for \($0), until no device has shown it for \(wait)") }
+                ?? String(localized: "\(size), until no device has shown it for \(wait)")
+        }
+        return device.map { String(localized: "\(size), for \($0), until its devices have been gone for \(wait)") }
+            ?? String(localized: "\(size), until its devices have been gone for \(wait)")
     }
 
     /// The status menu's item.
     public static var menuItem: String { String(localized: "Virtual Desktop") }
-    /// Its subtitle: off; on, not made or not shown; shown ("On iPad mini: 1218 × 800, 60 Hz"); or why it cannot be made.
+    /// Its subtitle: off; on, not made; made and not shown (`size` with no device); shown ("On iPad mini: 1218 × 800, 60 Hz"); or why it cannot be made.
     public static func menuSubtitle(on: Bool, note: String?, shownOn device: String?, size: (widthPt: Int, heightPt: Int)?, hz: Int?) -> String {
         guard on else { return String(localized: "A desktop for your devices, after your screens") }
         if let note { return note }
         if let size, let hz, let device { return String(localized: "On \(device): \(String(size.widthPt)) × \(String(size.heightPt)), \(String(hz)) Hz") }
+        if size != nil { return String(localized: "Not shown now: tap Desktop on your device to go back to it") }
         return String(localized: "Tap Desktop on your device to step to it")
     }
 

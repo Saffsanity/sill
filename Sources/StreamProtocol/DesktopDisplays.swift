@@ -39,6 +39,9 @@ import Foundation
 ///   begin with it, the Mac's screens follow in their order. The Mac's cycle is the same circle for every device (the
 ///   Virtual Desktop comes before the main display as much as after the last screen), so a step (kind 47) and "Desktop 2"
 ///   mean what they did, and two devices with the switch set differently agree on every stop.
+/// - The Virtual Desktop by name (`Ask`, `toVirtual`; Noah, 2026-12-27: a widget's Virtual "only works from Desktop 2"): a
+///   quick launch wants that stop and not the next one. Kind 47 with `{"stop":"virtual"}` goes there from any stop and any
+///   window, waits for a change of the picture under way instead of being lost in it, and does nothing where it shows.
 ///
 /// Pure (CoreGraphics and Foundation); checked by Tests/checks/desktop-displays.
 public enum DesktopDisplays {
@@ -228,6 +231,10 @@ public enum DesktopDisplays {
     /// device whose switch is on in its hello (`Hello.desktopStart`).
     public static let startGeneration = 1
 
+    /// The same from a quick launch, which was asked for the Virtual Desktop just now: started there whatever stop still
+    /// stands (`outright`). A host from before it reads it as the switch.
+    public static let startOutright = 2
+
     /// The Mac takes the switch: its window list says `desktopStart` 1 or more. Else the row shows dimmed and nothing of it
     /// acts: the device starts on the main display, and its button counts as before.
     public static func startOffered(host: Int?) -> Bool { (host ?? 0) >= startGeneration }
@@ -237,9 +244,58 @@ public enum DesktopDisplays {
     /// two stops or more (its switch on, this Mac able to make it), and no other stop was chosen that still stands
     /// (`chosen`, kept 30 s after the last device left: a device back within them returns to it, as before; the Virtual
     /// Desktop itself chosen is a start on it too). Locked, the choice is taken and the main display shows until the unlock.
-    public static func startsOnVirtual(asked: Bool, idle: Bool, chosen: String?, among candidates: [Display]) -> Bool {
-        asked && idle && virtualNumber(in: candidates) != nil && (chosen == nil || chosen == virtualDesktopChoice)
+    /// `outright` (its hello said `startOutright`): whatever was chosen.
+    public static func startsOnVirtual(asked: Bool, idle: Bool, chosen: String?, among candidates: [Display], outright: Bool = false) -> Bool {
+        asked && idle && virtualNumber(in: candidates) != nil && (outright || chosen == nil || chosen == virtualDesktopChoice)
     }
+
+    // MARK: The Virtual Desktop by name
+
+    /// What a host that takes a stop by its name in kind 47 says in its window list (`WindowList.desktopByName`). A device
+    /// sends a name to no other: one from before this would step to the next stop.
+    public static let byNameGeneration = 1
+
+    /// Kind 47's payload when it names a stop.
+    private struct Named: Codable { var stop: String }
+    private static let virtualName = "virtual"
+
+    /// What a kind 47 asks for.
+    public enum Ask: Equatable {
+        /// The Desktop button's next stop: nothing in it, as every device has sent it.
+        case next
+        case virtualDesktop
+        /// A name this host does not know, from a later device: nothing is done.
+        case unknown
+    }
+
+    public static func ask(_ payload: Data) -> Ask {
+        guard !payload.isEmpty else { return .next }
+        guard payload.count <= 256, let named = try? JSONDecoder().decode(Named.self, from: payload) else { return .unknown }
+        return named.stop == virtualName ? .virtualDesktop : .unknown
+    }
+
+    /// The payload that asks for the Virtual Desktop.
+    public static var virtualDesktopAsk: Data { (try? JSONEncoder().encode(Named(stop: virtualName))) ?? Data() }
+
+    /// Where an ask for the Virtual Desktop goes.
+    public enum ToVirtual: Equatable {
+        /// It shows already: nothing.
+        case stays
+        /// To its stop, whatever streams, its display made if need be.
+        case goes
+        /// It is no stop now (its switch off, this Mac cannot make it): the Desktop.
+        case desktop
+    }
+
+    /// `desktop`: the Desktop streams, on the stop `streaming`.
+    public static func toVirtual(desktop: Bool, streaming id: UInt32?, among candidates: [Display]) -> ToVirtual {
+        guard let virtual = virtualNumber(in: candidates) else { return desktop ? .stays : .desktop }
+        return desktop && number(of: id, in: candidates) == virtual ? .stays : .goes
+    }
+
+    /// The longest such an ask waits for a change of the picture under way: a display's rate is read just after it starts,
+    /// and the Desktop starts again at that rate (0.17 s on Noah's 75 Hz screen, 2026-12-27), or the display is being made.
+    public static let askWaits: Double = 5
 
     /// The stop the window list names (`WindowList.desktopDisplay`): the one streaming (`streaming`); while nothing streams
     /// (`idle`), the one the Desktop starts on, so a device's button says "Virtual" while the Virtual Desktop is made, not

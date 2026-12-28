@@ -196,9 +196,16 @@ for (i, block) in configs.enumerated() {
     check("configuration \(i + 1): not every icon set at once (only the named alternates ship)",
           setting("ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS", in: block) != ["YES"])
 }
+/// The app's own resources phase: the one that holds its asset catalog. The project has one for each
+/// target (the widget extension's comes first in the file since 2026-12-15), so the first is not it.
 let resourcesPhase: String = {
-    guard let r = pbx.range(of: "isa = PBXResourcesBuildPhase;"), let e = pbx[r.upperBound...].range(of: "};") else { return "" }
-    return String(pbx[r.upperBound..<e.lowerBound])
+    var rest = pbx[...]
+    while let r = rest.range(of: "isa = PBXResourcesBuildPhase;"), let e = rest[r.upperBound...].range(of: "};") {
+        let phase = String(rest[r.upperBound..<e.lowerBound])
+        if phase.contains("/* Assets.xcassets in Resources */") { return phase }
+        rest = rest[e.upperBound...]
+    }
+    return ""
 }()
 
 /// A PNG's width, height and bits a channel, from its header (IHDR), or nil.

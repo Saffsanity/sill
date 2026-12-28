@@ -63,7 +63,7 @@ shared = sorted(glob.glob("Sources/StreamProtocol/**/*.swift", root_dir=root, re
 mac = sorted(glob.glob("Sources/SillHost/**/*.swift", root_dir=root, recursive=True)
              + glob.glob("Sources/SillMenuBar/**/*.swift", root_dir=root, recursive=True))
 device = sorted(glob.glob("iOSClient/*.swift", root_dir=root))
-both = ["Sources/SillMenuBar/Thanks.swift", "Sources/SillMenuBar/ColorSegments.swift"]      # the iOS project compiles them too
+both = ["Sources/SillMenuBar/Thanks.swift", "Sources/SillMenuBar/ColorSegments.swift", "Sources/SillMenuBar/ConnectionCard.swift"]      # the iOS project compiles them too
 SIDES = {"Sill for Mac": ("Packaging/Localizable.xcstrings", shared + mac),
          "Sill for iPhone and iPad": ("iOSClient/Localizable.xcstrings", shared + device + both)}
 PROMPTS = {"Packaging/InfoPlist.xcstrings": "Packaging/Info.plist", "iOSClient/InfoPlist.xcstrings": "iOSClient/Info.plist"}

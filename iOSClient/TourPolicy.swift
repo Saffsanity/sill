@@ -73,6 +73,12 @@ struct TourMemory: Equatable {
         self.init(seen: Set(names.compactMap(TourTopic.init(rawValue:))), skipped: skipped)
     }
 
+    /// This memory and what is stored, which another window of Sill may have added to since this one read it: a step passed
+    /// or a Skip there stays. A memory only grows, but for a new version's one clearing (`TourPolicy.upgraded`), done before.
+    func joining(_ stored: TourMemory) -> TourMemory {
+        TourMemory(seen: seen.union(stored.seen), skipped: skipped || stored.skipped)
+    }
+
     /// What is saved: the topics seen, in the tour's order.
     var names: [String] { TourTopic.allCases.filter { seen.contains($0) }.map(\.rawValue) }
 }
@@ -222,6 +228,9 @@ struct TourFeatures: Equatable {
     /// whose own card the picture's step then shows; nil where it is not offered (the iPad app on a Mac). Direct
     /// Touch unless chosen.
     var trackpadMode: Bool? = false
+    /// Native Touch acts here (TouchMode.native chosen, and the Mac can): the fingers are touches on the Mac, so the picture's step
+    /// has a card of its own.
+    var nativeTouch = false
     /// This device's Hold to Lock Modifiers (ModifierLock, #268): off unless turned on.
     var holdToLock = false
     /// Settings offers the App Icon group here (AppIconChoice.offered).
@@ -242,6 +251,8 @@ struct TourCopy: Equatable {
     var rows: [TourRow]
     /// Where the lit part is, as VoiceOver's hint on the title.
     var hint: String
+    /// After the title: what the card is about is still being tried (TouchMode.badge).
+    var badge: String? = nil
 }
 
 // MARK: - The rules
@@ -598,6 +609,18 @@ enum TourPolicy {
         return TourPlacement(card: rect, tail: nil, coversTargets: rect.intersects(lit))
     }
 
+    /// The card's shadow: how far it is blurred, and how far down it falls.
+    static let shadowRadius: CGFloat = 30
+    static let shadowDrop: CGFloat = 24
+
+    /// Whether a card at `card` would throw its shadow on what its step lights: it stands over its targets and the
+    /// shadow falls as far as their lit part. Such a card has no shadow (TourCard), or the buttons it points at would
+    /// look switched off. The picture's card lies in its lit part, and one under the bar throws it away from there.
+    static func shades(card: CGRect, targets: CGRect?, isStream: Bool) -> Bool {
+        guard !isStream, let t = targets, !t.isNull, !t.isEmpty, t.minY >= card.maxY else { return false }
+        return t.minY - cutoutOutset < card.maxY + shadowDrop + shadowRadius
+    }
+
     // MARK: The words (§7)
 
     static var skipTitle: String { String(localized: "Skip") }
@@ -623,10 +646,13 @@ enum TourPolicy {
 
     /// The picture's card in Trackpad mode (TouchMode.trackpad).
     static let trackpadCardTitle = String(localized: "The Picture Is a Trackpad")
+    /// Native Touch's (TourFeatures.nativeTouch).
+    static let nativeCardTitle = String(localized: "The Picture Is a Touchscreen")
 
     /// The title as VoiceOver reads it: its place in the run, when the run has more than one card.
     static func spokenTitle(_ copy: TourCopy, index: Int, count: Int) -> String {
-        count > 1 ? String(localized: "\(copy.title), step \(index + 1) of \(count)") : copy.title
+        let title = copy.badge.map { "\(copy.title), \($0)" } ?? copy.title
+        return count > 1 ? String(localized: "\(title), step \(index + 1) of \(count)") : title
     }
 
     /// A step's card. ‹Mac› is the Mac's name ("your Mac" when there is none yet); ‹device› is
@@ -667,6 +693,19 @@ enum TourPolicy {
                         row("hand.draw", [strong("Touch and hold"), plain(", "), strong("then drag"), plain(", to move a window or select text.")])]
             if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" still clicks and drags where it touches.")])) }
             return TourCopy(title: trackpadCardTitle, subtitle: touch.subtitle, rows: rows, hint: touch.hint)
+        case .touch where features.nativeTouch:
+            // Native Touch (TouchMode.native; the setup of 2026-12-26 offers it before any tour): the apps on the Mac get the fingers
+            // and decide what they do, so the card promises no click, scroll or right-click; a pinch is the app's and zooms no picture;
+            // and the way out for an app that doesn't act on touches. The Pencil is the mouse it always is.
+            var direct = features
+            direct.nativeTouch = false
+            let touch = copy(.touch, layout, mac: mac, device: device, voiceOver: voiceOver, firstOfRun: firstOfRun,
+                             keysOnItsSide: keysOnItsSide, thumbnails: thumbnails, features: direct)
+            var rows = [row("hand.tap", [strong("Tap"), plain(" and "), strong("drag"), plain(" as on a touchscreen: the app decides what they do.")]),
+                        row("plus.magnifyingglass", [strong("Pinch"), plain(" goes to the app and doesn’t zoom the picture.")]),
+                        row("gearshape", [plain("Some apps don’t act on touches. For those, choose "), strong(verbatim: TouchMode.direct.title), plain(" in Settings.")])]
+            if iPad { rows.append(row("applepencil", [strong("Apple Pencil"), plain(" works as a mouse.")])) }
+            return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: rows, hint: touch.hint, badge: TouchMode.native.badge)
         case .touch:
             // The hold's row follows this device's Hold, Then Drag (TouchHold, PR #292): on, the default since
             // Noah's 2026-11-20, the drag after the scroll; off, the drag's row is the scroll's alone.

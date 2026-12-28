@@ -17,6 +17,8 @@ struct SettingsPane: View {
     var previewClipboardAccess: ClipboardPolicy.MacAccess?
     /// …and what the macOS firewall does as given (FirewallRule), never asked.
     var previewFirewall: FirewallRule.Verdict?
+    /// …and the language General's row says: the bare binary the previews come from has none, so no row.
+    var previewLanguage: String?
     /// …and Virtual Display's with this host status (Sill's display for a Mac with no screen, the guard for #380).
     var previewStatus: HostStatusSnapshot?
 
@@ -24,7 +26,8 @@ struct SettingsPane: View {
         Group {
             switch tab {
             case .general: GeneralPane(model: model, settings: model.settings, previewUpdates: previewUpdates,
-                                       previewClipboardAccess: previewClipboardAccess, previewFirewall: previewFirewall)
+                                       previewClipboardAccess: previewClipboardAccess, previewFirewall: previewFirewall,
+                                       previewLanguage: previewLanguage)
             case .devices: LiveDevicesPane(model: model, settings: model.settings)
             case .streaming: StreamingPane(model: model, settings: model.settings)
             case .virtualDisplay: VirtualDisplayPane(model: model, settings: model.settings, previewStatus: previewStatus)
@@ -97,6 +100,7 @@ private struct GeneralPane: View {
     var previewUpdates: UpdatePolicy.Pane?
     var previewClipboardAccess: ClipboardPolicy.MacAccess?
     var previewFirewall: FirewallRule.Verdict?
+    var previewLanguage: String?
 
     private static let runsFromApplications = Bundle.main.bundlePath.hasPrefix("/Applications/")
     /// Sponsors and Contributors' sheet (ThanksView).
@@ -121,6 +125,8 @@ private struct GeneralPane: View {
             // How Sill shows on this Mac, beside whether it starts with it (issue #495): at once, no restart.
             MenuBarIconSection(follows: $settings.menuBarIconFollows, chosen: $settings.menuBarIconChosen,
                                shown: settings.menuBarIcon, said: settings.deviceIcons.latest?.icon, device: model.menuBarIconDevice)
+            // The language Sill is in, only while it has more than one; macOS keeps the choice.
+            if let language = previewLanguage ?? AppLanguage.ofThisApp { LanguageSection(language: language) }
             Section {
                 LabeledContent("Running from") {
                     Text(Bundle.main.bundlePath)
@@ -235,6 +241,30 @@ private struct GeneralPane: View {
         case .failed: return String(localized: "Not visible (the listener failed)")
         case .waiting: return String(localized: "Not yet (waiting for the network)")
         case .starting, .registering: return String(localized: "Registering…")
+        }
+    }
+}
+
+// MARK: Language
+
+/// Settings › General's Language (AppLanguage; Noah, 2026-12-25): the language Sill is in, in its own name, and the way to
+/// macOS's own choice of it: Language & Region has no link to its list of apps, so the footnote says where that is.
+struct LanguageSection: View {
+    let language: String
+
+    var body: some View {
+        Section {
+            LabeledContent(AppLanguage.title) { Text(language) }
+        } footer: {
+            // As the Mac's name has its link, under the footnote.
+            VStack(alignment: .leading, spacing: 4) {
+                Footnote(String(localized: "macOS keeps this under Applications in Language & Region: click +, then choose Sill and a language. Sill changes the next time it opens."))
+                Button("Change It in Language & Region…") {
+                    if let url = URL(string: AppLanguage.macSettings) { NSWorkspace.shared.open(url) }
+                }
+                .buttonStyle(.link)
+                .font(.footnote)
+            }
         }
     }
 }
@@ -671,12 +701,15 @@ private struct StreamingPane: View {
             // (Q8 as Noah revised it on 2026-10-27).
             Section {
                 Toggle("Send audio (beta)", isOn: $settings.config.sendAudio)
-                if settings.config.sendAudio, let problem = model.coordinator?.status.snapshot.audio?.problem {
-                    Warning(String(localized: "Sill \(problem). The picture is unaffected."))
+                if settings.config.sendAudio, let sound = model.coordinator?.status.snapshot.audio, let problem = sound.problem {
+                    Warning(sound.leftOff ? String(localized: "Sill couldn’t get the sound: macOS didn’t answer. It’s off until a device connects again.") : String(localized: "Sill \(problem). The picture is unaffected."))
                 }
             } footer: {
                 Footnote(String(localized: "Beta. Devices play the sound of what you stream: all of the streamed window’s app, or every app for the Desktop. The Mac keeps playing it too. A connected iPhone or iPad can also turn this on or off from Sill’s settings there, and mute it for itself alone. Nothing is recorded."))
             }
+            // Devices' fingers as touches (NativeTouchHub): at once, no restart; off removes the touchscreen.
+            NativeTouchSection(on: $settings.config.nativeTouch, macOSTakesIt: NativeTouchSettings.macOSTakesIt,
+                               canMake: PadEntitlement.present(), accessibility: model.permissions.accessibility)
             // Devices' game controllers (PadHub, docs/game-controller-plan.md), a beta: at once, no restart; off removes
             // every player.
             ControllersSection(on: $settings.config.deviceControllers, canMake: PadEntitlement.present(),
@@ -787,6 +820,10 @@ private struct VirtualDisplayPane: View {
                     Text(FillPictureWords.macSwitch)
                     Text(FillPictureWords.macNote)
                 }
+                Toggle(isOn: $settings.config.followsFullScreenApps) {
+                    Text(FullScreenPick.Handover.macSwitch)
+                    Text(FullScreenPick.Handover.macNote)
+                }
             } footer: {
                 Footnote(String(localized: "Sill moves the window you pick onto an invisible display made for your device, so it keeps updating when other windows cover it and text is drawn at your device’s scale. The window leaves this screen while it streams and comes back when you stop streaming or quit Sill."))
             }
@@ -824,7 +861,7 @@ private struct VirtualDisplayPane: View {
             // by default): a desktop of Sill's own after this Mac's screens, its size and rate by default the device's (Noah,
             // 2026-11-18), which the person may choose instead ("allow the user to select resolution"); its status.
             VirtualDesktopSection(on: $settings.config.virtualDesktop,
-                                  wait: $settings.config.virtualDesktopWait,
+                                  onlyShown: $settings.config.virtualDesktopOnlyWhileShown, wait: $settings.config.virtualDesktopWait,
                                   size: $settings.config.virtualDesktopSize, hz: $settings.config.virtualDesktopHz, snapshot: snapshot,
                                   accessibility: model.permissions.accessibility,
                                   tryAgain: model.coordinator.map { c in { c.tryDisplaysAgain() } },
@@ -877,11 +914,14 @@ private struct VirtualDisplayPane: View {
 /// or scaled for it), and what this Mac's encoder carries of the size in use (`encoderNote`). Open apps on the Virtual
 /// Desktop's row (HostConfig.virtualDesktopApps, 2026-11-29) is gone: a device's own Bring Windows to the Desktop took its
 /// place (Noah, 2026-12-15), and the footnote after the section's own says it (DesktopPick.macFootnote); the setting stays,
-/// unseen, for devices on Sill 0.7.x. Under the switch, Keep it after no device shows it (HostConfig
-/// .virtualDesktopWait: 5 seconds by default, or 30; Noah, 2026-11-29), in the form of Settings › Devices' Stay dark after
-/// the last device leaves, disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen.
+/// unseen, for devices on Sill 0.7.x. Under the switch, Remove it when no device shows it (HostConfig
+/// .virtualDesktopOnlyWhileShown, off by default: it stays while its device is connected; Noah, 2026-12-24) and the wait,
+/// Keep it after your device disconnects, or with that switch on after no device shows it (.virtualDesktopWait: 30 seconds
+/// by default, or 5; Noah, 2026-11-29 and 2026-12-26), in the form of Settings › Devices' Stay dark after the last device leaves, both
+/// disabled while the Virtual Desktop is off; the footnote and the status say the wait chosen and what it counts from.
 struct VirtualDesktopSection: View {
     @Binding var on: Bool
+    @Binding var onlyShown: Bool
     @Binding var wait: HostConfig.VirtualDesktopWait
     @Binding var size: String
     @Binding var hz: Int
@@ -906,10 +946,10 @@ struct VirtualDesktopSection: View {
 
     /// `draft`: Custom…'s fields as given (the previews: width, height, Retina, rate; "" for one not typed); nil: from the
     /// size in use when it is one typed, else empty.
-    init(on: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
+    init(on: Binding<Bool>, onlyShown: Binding<Bool>, wait: Binding<HostConfig.VirtualDesktopWait>, size: Binding<String>, hz: Binding<Int>,
          snapshot: HostStatusSnapshot, accessibility: Bool, tryAgain: (() -> Void)?, known: [VirtualDesktopBudget.Device] = [],
          hdr: Binding<HDRChoice>? = nil, draft: (width: String, height: String, retina: Bool, hz: String)? = nil) {
-        _on = on; _wait = wait; _size = size; _hz = hz
+        _on = on; _onlyShown = onlyShown; _wait = wait; _size = size; _hz = hz
         self.snapshot = snapshot; self.accessibility = accessibility; self.tryAgain = tryAgain; self.known = known
         self.hdr = hdr
         let typed = Self.isCustom(size.wrappedValue) ? VirtualDesktopBudget.fields(size.wrappedValue) : nil
@@ -923,7 +963,12 @@ struct VirtualDesktopSection: View {
     var body: some View {
         Section {
             Toggle(VirtualDesktopWords.macSwitch, isOn: $on)
-            Picker(VirtualDesktopWords.waitMacPicker, selection: $wait) {
+            Toggle(isOn: $onlyShown) {
+                Text(VirtualDesktopWords.onlyShownMacSwitch)
+                Text(VirtualDesktopWords.onlyShownMacNote)
+            }
+            .disabled(!on)
+            Picker(VirtualDesktopWords.waitMacPicker(onlyShown: onlyShown), selection: $wait) {
                 ForEach(HostConfig.VirtualDesktopWait.allCases, id: \.self) { choice in
                     Text(VirtualDesktopWords.waitChoice(seconds: choice.rawValue)).tag(choice)
                 }
@@ -962,7 +1007,7 @@ struct VirtualDesktopSection: View {
             Text(VirtualDesktopWords.name)
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
-                Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue))
+                Footnote(VirtualDesktopWords.macFootnote(seconds: wait.rawValue, onlyShown: onlyShown))
                 Footnote(DesktopPick.macFootnote)
                 Footnote(VirtualDesktopWords.pickersFootnote)
                 if snapshot.hdrAvailable, hdr != nil { Footnote(HDRWords.macFootnote) }
@@ -1100,7 +1145,7 @@ struct VirtualDesktopSection: View {
         if let note = vd.note { return note }
         if let d = snapshot.sillDisplay, d.virtualDesktop {
             return VirtualDesktopWords.status(widthPt: d.widthPt, heightPt: d.heightPt, hz: d.hz, device: d.device, shown: vd.shown,
-                                              seconds: wait.rawValue)
+                                              seconds: wait.rawValue, onlyShown: onlyShown)
                 + (vd.shown && snapshot.hdr.runs.isOn ? HDRWords.macStatus : "")
         }
         if !accessibility { return VirtualDesktopWords.withoutAccessibility }
@@ -1159,10 +1204,9 @@ private struct PermissionsPane: View {
                 ControllersRow(canMake: PadEntitlement.present()) {
                     if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }
                 }
-                // AGENT-RULES rule 16: Native Touch, while its hidden switch is on (NativeTouchPolicy).
-                if NativeTouchSettings.on {
-                    NativeTouchRow(status: NativeTouchPermission.status(canMake: PadEntitlement.present(), macOSTakesIt: NativeTouchSettings.macOSTakesIt,
-                                                                        accessibility: permissions.accessibility)) {
+                // AGENT-RULES rule 16: Native Touch, on a macOS that has it.
+                if NativeTouchPermission.rowShown(macOSTakesIt: NativeTouchSettings.macOSTakesIt) {
+                    NativeTouchRow(canMake: PadEntitlement.present(), accessibility: permissions.accessibility) {
                         permissions.openPrivacyPane("Privacy_Accessibility")
                     }
                 }
@@ -1290,15 +1334,40 @@ struct ControllersRow: View {
     }
 }
 
+/// Native Touch's name with its badge, on both of its rows: the first-time setup's badge on the device, amber in a thin capsule, in
+/// this window's smaller type and in light and dark.
+struct NativeTouchName: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let amber = scheme == .dark ? Color(.sRGB, red: 1, green: 196 / 255, blue: 107 / 255) : Color(.sRGB, red: 138 / 255, green: 75 / 255, blue: 0)
+        HStack(spacing: 6) {
+            Text(NativeTouchPermission.title)
+            Text(NativeTouchPermission.badge)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(amber)
+                .padding(.horizontal, 7)
+                .frame(minHeight: 16)
+                .background {
+                    Capsule().fill(Color(.sRGB, red: 1, green: 180 / 255, blue: 80 / 255, opacity: 0.15))
+                    Capsule().strokeBorder(amber.opacity(0.62), lineWidth: 1)
+                }
+                .fixedSize()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(NativeTouchPermission.spoken)
+    }
+}
+
 /// Native Touch's row (Settings › Permissions; AGENT-RULES rule 16) in the form of Game Controllers' (NativeTouchPermission).
 struct NativeTouchRow: View {
-    let status: NativeTouchPermission.Status
+    let canMake: Bool
+    let accessibility: Bool
     let open: () -> Void
 
     var body: some View {
         LabeledContent {
             HStack(spacing: 6) {
-                switch status {
+                switch NativeTouchPermission.status(canMake: canMake, accessibility: accessibility) {
                 case .allowed:
                     Label(RemovableVolumesPermission.allowed, systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
@@ -1309,8 +1378,32 @@ struct NativeTouchRow: View {
                 Button(NativeTouchPermission.openSettings, action: open)
             }
         } label: {
-            Text(NativeTouchPermission.title)
-            Text(NativeTouchPermission.explanation)
+            NativeTouchName()
+            Text(NativeTouchPermission.explanation(accessibility: accessibility))
+        }
+    }
+}
+
+/// Settings › Streaming's Native Touch: the switch, what is missing, and the footnote (NativeTouchPermission's words). Before
+/// macOS 27.3 the switch is dimmed and reads off, and what is saved stays.
+struct NativeTouchSection: View {
+    @Binding var on: Bool
+    let macOSTakesIt: Bool
+    let canMake: Bool
+    let accessibility: Bool
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding(get: { NativeTouchPermission.switchOn(on, macOSTakesIt: macOSTakesIt) }, set: { on = $0 })) { NativeTouchName() }
+                .disabled(!macOSTakesIt)
+            if let line = NativeTouchPermission.line(on: on, macOSTakesIt: macOSTakesIt, canMake: canMake, accessibility: accessibility) {
+                if line.warns { Warning(line.words) } else { Text(line.words).foregroundStyle(.secondary) }
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Footnote(NativeTouchPermission.footnote)
+                if macOSTakesIt { Footnote(NativeTouchPermission.whenTouchesStop) }
+            }
         }
     }
 }
