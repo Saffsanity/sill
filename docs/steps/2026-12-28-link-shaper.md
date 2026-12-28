@@ -23,4 +23,27 @@ Decisions:
 - Left out: the TLS handshake and the hello read before a device is served, two devices sharing one link, and macOS growing
   its send buffer by itself (it may, to 4 MB; `buffer=` tries other sizes).
 
+What it found, in the first runs (2026-12-28, the working tree's real StreamServer in the pacing harness, fake frames, 40 ms;
+main's home rules unchanged). THE DROP IS REAL, on this link. At home, 119 icons and the lists go before the first picture:
+
+| At home, 60 fps | 0.5 Mbit/s | 1 Mbit/s | 2 Mbit/s |
+|---|---|---|---|
+| a window (250 KB first picture) | dropped at 10.2 s, no picture ever | picture at 9.0 s, then 5.7 s behind | picture at 4.5 s, 2.6 s behind |
+| Pro at Retina (1.5 MB) | dropped at 10.5 s, no picture ever | dropped at 9.9 s, no picture ever | dropped at 8.0 s, no picture ever |
+
+Each dropped device connected again 3 s later and was dropped again, four times in 40 s. 2 % loss moved these by at most
+0.3 s; it costs more in how far behind (6.2 s at 1 Mbit/s, 3.5 s at 2). The lines were "too far behind (… its oldest frame
+waiting 10 s)" (Backlog.ceilingWait) at 0.5 and "not draining for 4 s" (Backlog.deadAfter) at 1 and 2.
+
+Streams below Low (30 fps, a keyframe of 56, 75 or 90 KB every 4 s), first picture / how far behind (the median), no loss and
+2 % lost; none was dropped:
+
+| Stream | Away, 1 Mbit/s | Away, 2 Mbit/s | At home, 1 Mbit/s | At home, 2 Mbit/s |
+|---|---|---|---|---|
+| 0.5 Mbit/s | 0.9 / 0.1 s; 1.3 / 0.2 s | 0.7 / 0.0 s; 0.7 / 0.1 s | 7.4 / 0.0 s; 7.5 / 0.1 s | 3.7 / 0.0 s; 3.8 / 0.0 s |
+| 0.75 Mbit/s | 1.1 / 0.3 s; 1.3 / 0.3 s | 0.8 / 0.0 s; 0.8 / 0.1 s | 7.6 / 1.0 s; 7.7 / 1.3 s | 3.8 / 0.0 s; 3.9 / 0.1 s |
+| 1 Mbit/s | 1.2 / 1.9 s; 1.2 / 2.1 s | 0.9 / 0.0 s; 0.9 / 0.2 s | 7.7 / 1.8 s; 7.9 / 1.9 s | 3.9 / 0.0 s; 3.9 / 0.1 s |
+
+One run of each, so a tenth of a second between two of them says nothing. No sound was sent with them.
+
 Verified, and not: the pull request's description.
