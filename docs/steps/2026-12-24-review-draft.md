@@ -21,3 +21,15 @@ Not verified: anything on a device. What the texts name that Noah has not tried 
 are built with Sill Camera (#648), so a reviewer's Mac download exists. New is section 5's "What changes in these blocks when more
 lands": Live Activities (#725) and the first-time setup (#724) each make sentences of the reviewer's notes untrue, and each other part
 gets its words, measured, with room for all of them. What's New 2,388 characters, the notes 3,902 bytes; with every part 3,713 and 3,944.
+
+**Made 0.8.0's (2026-12-28, main merged in at d46c44fd0).** The blocks now describe everything meant for 0.8.0, where they described
+main of 2026-12-24 with a list of what to add: the list turned round, "If a part isn't in the build" says what to take out.
+
+- **What's New** is in Noah's voice (`VOICE.md`), from version A of the release notes' draft of 2026-12-26, with his own key row, Laptop
+  Keyboard, Swipe to Type, Autocorrect and Suggestions, the tour, his sentence on post-quantum cryptography, and no version number.
+- **The description** gained Laptop Keyboard, the row of keys, HDR, widgets, and the two links Apple wants with a subscription.
+- **The review notes** gained Native Touch, the Tip Jar (and the short paragraph for a version whose products come later), the microphone
+  after leaving, and what can be seen without a Mac: only the setup and the list of Macs, so the video has to show the rest.
+- `{VERSION}` is gone. `{MAC-DOWNLOAD}` stays, with its two answers beside it: which one depends on whether the Mac app is published
+  before the submission.
+- App Privacy's reasons took in what #783 had said of the microphone and the camera; that draft no longer changes this file.
