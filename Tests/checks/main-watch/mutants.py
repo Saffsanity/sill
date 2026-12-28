@@ -48,7 +48,7 @@ M = [
     ("asked every second for good", R, "        if close, !stillClose {\n            close = false\n            schedule()\n        }\n", ""),
     # What Sill was doing.
     ("the outer call named", P, "if let c = inside.last {", "if let c = inside.first {"),
-    ("a call left still named", P, "    mutating func leave() { if !inside.isEmpty { inside.removeLast() } }", "    mutating func leave() { }"),
+    ("a call left still named", P, "if inside.popLast()?.mayAsk == true { askedUntil = now }", "if inside.last?.mayAsk == true { askedUntil = now }"),
     ("a call entered not the last thing", P, "            inside.append(c)\n            last = c\n", "            inside.append(c)\n"),
     ("a handler's start not kept", P, "{ last = Crumb(what: what, at: now) }", "{ if last == nil { last = Crumb(what: what, at: now) } }"),
     # The calls.
@@ -73,7 +73,7 @@ M = [
     ("the calls never printed", R, "            if readsStack { Self.printCalls() }\n", ""),
     ("its answer never said", R, "                if let after { print(MainWatchPolicy.backLine(after)) }\n", "                _ = after\n"),
     ("started twice", R, "            guard timer == nil else { return }\n", ""),
-    ("what Sill is in never noted", R, "        crumbs.withLock { $0.enter(what, at: now, mayAsk: mayAsk) }\n        defer { crumbs.withLock { $0.leave() } }\n", ""),
+    ("what Sill is in never noted", R, "        crumbs.withLock { $0.enter(what, at: now, mayAsk: mayAsk) }\n        defer {\n            let now = uptime()\n            crumbs.withLock { $0.leave(at: now) }\n        }\n", ""),
     # The wiring.
     ("W1 a call of the sink's without its bound", SINK, "        call(.devices) { [self] in\n", "        cmio.async { [self] in\n"),
     ("W2 a call queued behind a stuck one", SINK, "        guard calls.withLock({ $0.takes(what) }) else { return false }\n", ""),
@@ -138,6 +138,13 @@ M = [
     ("R33 looked at before it is said", R, "        guard said, !settled, let reopening else { return }", "        guard !settled, let reopening else { return }"),
     ("R34 the answer not told to the time", R, "                    s.seen.answered(at: now)\n", ""),
     ("R35 what macOS may ask lost", R, "$0.enter(what, at: now, mayAsk: mayAsk)", "$0.enter(what, at: now)"),
+    # A question that is over: what comes after it has its own 60 s.
+    ("R57 stuck since before the question", A, "            self.from = t\n            lost = 0\n", ""),
+    ("R58 a question before the last answer counts", A, "guard let from, t > from else { return }", "guard from != nil else { return }"),
+    ("R59 what was lost before the question kept", A, "            self.from = t\n            lost = 0\n", "            self.from = t\n"),
+    ("R60 the end of macOS's question not told to the time", R, "            if let end = question.until { s.seen.question(until: end) }\n", ""),
+    ("R61 the end of a panel's not told to the time", R, "            if l.runs { s.seen.question(until: now) }\n", ""),
+    ("R62 any call's end is a question's", P, "if inside.popLast()?.mayAsk == true {", "if inside.popLast() != nil {"),
     # Its wiring.
     ("R36 any host opened again", COORD, "        isSillApp = PrivacyPolicy.locksForReal(synthetic: synthetic, bundled: !testHooks)\n", "        isSillApp = true\n"),
     ("R37 the lock owed never taken over", COORD, "        if let away = reopened.owed { privacy.takeOver(away: away) }\n", ""),

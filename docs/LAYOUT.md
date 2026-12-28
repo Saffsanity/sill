@@ -728,7 +728,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   walk up the frames and the lines are `MainWatchPolicy`'s; pure,
   `Tests/checks/main-watch`, which also runs both for real). Since 2026-12-22 a Sill.app
   stuck for 60 s then opens itself again: when, how often (3 in an hour), when not (a question
-  on the screen, an update still watched) and its lines are `ReopenPolicy`'s (pure, the same
+  on the screen, whose time never counts, an update still watched) and its lines are `ReopenPolicy`'s (pure, the same
   check); `Reopener` does it for this watch and for `PrivacyWatchdog`'s, on their queues, with
   the count in ~/Library/Application Support/Sill/reopenings; `LeftBehind` (Reopener.swift) keeps
   what only the main actor knows and an end must put right (a device's held keys and buttons, the
@@ -766,7 +766,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/door-policy`), `StallRun` (devices' connections that never
   finish their TLS handshake one after another, issue #314: when the menu and the
   log say so, when the home door's listener is replaced, what ends a run, the
-  words; pure, `Tests/checks/stall-run`), `CableLink`
+  words; pure, `Tests/checks/stall-run`), `FilterSigns` (which lines of macOS's own
+  log say that its network filter failed inside Sill, counted, and Sill.log's one
+  line about it after such a run, #314; pure, `Tests/checks/filter-signs`) and
+  `FilterLog` (reads them, of this process alone, with OSLogStore), `CableLink`
   Remove at both doors; names the sessions each cut-off closes to the
   coordinator as it decides, `onCutOff`, and says whether a session that
   registers later is still served, `stillServes`). Pairing at home (docs/home-pairing-plan.md): `Door`
@@ -1713,7 +1716,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   pick, a capture that keeps stopping and the six tries' spacing, starts that never
   answer and the quit-and-reopen words, a failed try then one that streams, a display
   read asleep, a lock between tries (they go on) and another user on the screen (they end);
-  a verdict per rule.
+  a verdict per rule. `Scripts/capture-check/macos.py` (docs/steps/2026-12-26-log-readers.md; its README.md) reads
+  macOS's own log and Sill's afterwards and lists each start and stop the capture service was asked for, and what stood
+  still; `Scripts/keyboard-check/macos.py` the same for the app in front, the text cursor, the keys (counted) and what Sill
+  told a device, on one clock with the device's record. Both on `Scripts/maclog.py`; `Tests/checks/mac-log`.
   `Scripts/direct-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-23-direct-off.md) runs three synthetic test
   hosts on loopback, with no Bonjour service, so never AWDL: Direct Wireless resting under a device, offered again
   after it, left alone under a direct one, and silent while off; `Scripts/direct-check/hop.py` measures this Mac's own
@@ -2474,12 +2480,16 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   and the touch controller's states, sent through
   `SessionLink.sendPad`, never kept behind a fence, and the list, tried again until a move's fence is down; `PadReadings`, the live lines for Settings; the switch
   `Sill.gameController`, off), `TouchPadLayout` (pure: the touch controller's arrangement A at the largest scale that
-  fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the picture and the
-  trackpad take no touches while it is on), which control a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
+  fits an area, upright or on its side (`Style`, `Side`), `Placement` (where it goes upright and that the
+  trackpad takes no touches while it is on), View and Menu out of the middle for the trackpad (`cleared`), which control or the trackpad a touch takes, the sticks, the D-pad's eight ways, L3 and R3 beside their sticks, and the fingers' tracker; `Tests/checks/gamepad`),
   `TouchPadRoom` (pure: where the touch controller stands on every screen, the same in and out of Full Screen, what it
-  keeps clear of there, from edge to edge on the Duo's cover but for the camera, and where the line that says why no game has it goes; `Tests/checks/gamepad`) and
-  `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it is on,
-  `TouchPadView` its UIKit view; the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
+  keeps clear of there, from edge to edge on the Duo's cover but for the camera, whether the picture takes touches beside it (`pictureTakesTouches`: upright yes, on its side and in Full Screen no), and where the line that says why no game has it goes; `Tests/checks/gamepad`),
+  `TouchPadTrackpad` (pure: the outline of the trackpad in the controller's middle, one trapezoid above the sticks and away from
+  every control, and when its pane of glass is drawn, from the fingers and the clock (`Pane`); the switch `Sill.touchControllerTrackpad`, on; `Scripts/trackpad-mockup/build.sh` draws it on every device;
+  `Tests/checks/gamepad`) and
+  `TouchPadView` (`TouchPadLayer`, which StreamScreen draws over its layouts, `PictureTouchSink` over the picture while it lies over it (`PictureTouchGate`),
+  `TouchPadView` its UIKit view, with a `TrackpadSurface` for its trackpad and `TouchPadPane`, that trackpad's pane (the system's Liquid Glass
+  in the pad's shape from iOS 26 on, drawn before, and the light that spreads through it and follows the finger); the switch `Sill.touchController`, off; docs/game-controller-plan.md §10). The Apple Pencil as a pen
   (docs/pencil-pressure-plan.md §5): `PenStrokes` (whether a stroke goes to the
   Mac as a pen's, kind 45, or the mouse's, kind 8, fixed as the tip lands: this
   device's switch `Sill.pencilPressure` and the Mac's `pencil`; a touch's force
@@ -2669,14 +2679,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
 - `.github/workflows/` — GitHub Actions on the `xcode-27` runner (macOS 27
   with Xcode 27, a public preview; the only image with Xcode 27). `ci.yml`:
   pull requests and pushes to main that touch more than documents or the site
-  (`design/` counts: `dmg-layout` reads its SVG), and by hand; `swift build -c release`,
+  (`design/` counts: `dmg-layout` reads its SVG), and by hand; a newer push to a pull request
+  cancels its older commit's run, waiting or going, and nothing cancels a run of main
+  (`repo-rules` holds both); `swift build -c release`,
   `Tests/checks/run-all.sh`, the iOS app for the generic simulator (Debug,
   arm64, `CODE_SIGNING_ALLOWED=NO`; with Xcode 27.1, its beta while the image
   has no 27.1 release), and the CLI's paths that exit before the
   host starts (`--internet` alone, exit 2; `--print-reachability`); by hand
   with "mutants", each check's mutants in a job of its own (up to 120 minutes), the checks read
   from the folders by `Tests/checks/mutant-checks.py`, which stops the run on a list that is empty
-  or leaves one out. `release.yml`: a
+  or leaves one out. A draft pull request is checked only when asked (marked ready, by hand, or the
+  label `run-checks`): `draft.yml`, seconds of a Linux machine, puts a waiting commit status on its commits
+  until then and starts `ci.yml` for the label (`ci.yml` then puts its result in that status), but not for a fork's (GitHub lets those only read); its token
+  may write, so it fetches nothing of the pull request's (`repo-rules` holds all of it). `release.yml`: a
   pushed tag `v*`, or by hand with one; verify only (the tag, the checks,
   `make-app.sh` signed ad hoc, zipped, and `make-dmg.sh`'s image of it, ad hoc
   too, as two artifacts) unless the repository
@@ -2743,6 +2758,19 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   list kept by hand (`check.py`'s `HARNESSES`; a new one is added there), through its own script;
   `HISTORY.md` is the old README with its table, frozen. A change to a checked file updates its
   check (and a mutant's pattern) in the same commit.
+- `Tests/checks/wire-registry/` — the wire's registry and its check (2026-12-26): `registry.tsv`, one line for every kind
+  number (those held for work named there too), every field of every Codable type in `Sources/StreamProtocol`, every case of an
+  enum a peer decodes, every generation number and every key the two apps keep in UserDefaults, each with its owner, the
+  release it first shipped in and what an older peer does with it; `check.py` (Python, compiles nothing) reads the source as
+  text and fails what has no line, a number or a name taken twice, a field retyped or renamed, a required field added to a
+  message that shipped, a later case without its gate and a stored key dropped; `run.sh --lines` prints the lines a change
+  needs; `mutants.py` changes the source and the registry in memory. A new kind, field, case, generation or stored key adds
+  its line there first, in the same pull request (docs/COMPATIBILITY.md, "The registry").
+- `Tests/checks/wire-floor/` — the first public build's readers against everything this build can say (2026-12-26):
+  `floor.swift`, Sill 0.3.0's Codable types exactly as the tag v0.3.0 has them, frozen and never edited; `main.swift` gives
+  them each message that build had as this build writes it with every registered field set at once, and gives this build
+  the messages of 0.3.0, then the enums 0.3.0 decoded, case by case. The samples are made from the registry
+  (`wire-registry/check.py --samples`), so a new field is in them from the day it has its line.
 - `Tests/update-harness/` — Update Now's mechanism end to end (docs/one-click-update-plan.md
   §11, G2): `run.sh` compiles UpdateInstaller and the pure update files with `main.swift`,
   makes ad hoc test apps (`me.saffer.sill.updater-test`) and their zips (ditto's, and

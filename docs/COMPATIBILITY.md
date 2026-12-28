@@ -357,6 +357,18 @@ device keeps working with Macs from the first public build on, or each says why
   device never sends it, and its words may change with any version.
 - `SillProtocol.current` (1) rises only with a change an older peer cannot skip, and the floor
   rises with it.
+- The registry (`Tests/checks/wire-registry/registry.tsv`, 2026-12-26): every kind number, every field of every message, every
+  case of an enum a peer decodes, every generation number and every key the apps keep in UserDefaults has ONE line there, with
+  its owner, the release it first shipped in and what an older peer does with it (`floor`, `skipped`, `gated:` and the field a
+  peer says first, or `answer`). A number or a name is claimed there first, in the pull request that adds it (`claimed`, then
+  `main`), and its check fails the source that has one without its line, a second line for one number or name, a held number
+  made a case, a field retyped or renamed, a required field added to a message that shipped, a case added without its gate,
+  and anything that was on main and is gone: such a line says `never`, and its number or name is not used again. The numbers
+  held for work being built are lines there too (29 to 31, 33 and 35 to 42, 52 and 53, 59, 60 and 61); the list in
+  StreamMessage.swift stays for the reader of that file and is not what is checked. And what the first public build does
+  with all of it is compiled, not only argued: `Tests/checks/wire-floor` keeps Sill 0.3.0's own readers (`floor.swift`, the
+  tag's types, never edited) and gives them each of that build's messages as this build writes it with every registered
+  field set at once: it must read each exactly as it reads one of its own time, and this build must read 0.3.0's.
 - Decided (Noah, 2026-09-25; the plan's open question 14): home pairing ships before 1.0, so the
   floor is the TLS home door with pairing, and no 1.0 device speaks plain TCP to Sill.app.
   Settled at the merge of main into `home-pairing` (2026-09-27, d11aa60; home pairing landed
