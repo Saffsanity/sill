@@ -12,7 +12,7 @@ import Foundation
 /// short of memory or power): the connection and its pings. The picture and the sound's data stop `settle` after Sill left
 /// (kind 65, DeviceTakes), and the Mac encodes none while no other device takes them; the picture comes back with a full
 /// frame as Sill does. A Mac from before that sends them all along, over cellular away from Wi-Fi. The sound is silent as
-/// Sill leaves (PictureInPicturePolicy.soundHeard), so no audio session or background mode keeps Sill running. Nothing is
+/// Sill leaves (PictureInPicturePolicy.soundHeard), so no audio session or background mode keeps Sill running (but in a call, LiveActivities.hearsMac). Nothing is
 /// asked for while Picture in Picture keeps Sill running anyway. As the time runs out the session ends from this side, the
 /// Mac stops at once, and Sill connects again on the return.
 ///

@@ -38,6 +38,7 @@ MUTANTS = [
     ("M17 watched while paused", "sceneForegroundActive || (pip.active && !pip.paused)", "sceneForegroundActive || pip.active"),
     ("M18 heard with this window's scene away", "(appForeground && sceneForeground) || (pip.active && !pip.paused)",
         "appForeground || (pip.active && !pip.paused)"),
+    ("M18b silent in a call with Sill away", " || (pip.active && !pip.paused) || inCall\n", " || (pip.active && !pip.paused)\n"),
     ("M19 heard while paused", "(appForeground && sceneForeground) || (pip.active && !pip.paused)",
         "(appForeground && sceneForeground) || pip.active"),
     ("M20 not running while paused", "static func running(appForeground: Bool, pip: State) -> Bool { appForeground || pip.active }",

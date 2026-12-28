@@ -114,9 +114,10 @@ enum PictureInPicturePolicy {
     }
 
     /// The Mac's sound is heard: the app and this window's scene in the foreground, as before Picture in
-    /// Picture, or Picture in Picture playing. (Muted and Send Audio are the sound's own: AudioOutput.)
-    static func soundHeard(appForeground: Bool, sceneForeground: Bool, pip: State) -> Bool {
-        (appForeground && sceneForeground) || (pip.active && !pip.paused)
+    /// Picture, or Picture in Picture playing, or `inCall`: this window's microphone goes on with Sill away, and whoever
+    /// is heard there hears too (LiveActivities.hearsMac). (Muted and Send Audio are the sound's own: AudioOutput.)
+    static func soundHeard(appForeground: Bool, sceneForeground: Bool, pip: State, inCall: Bool = false) -> Bool {
+        (appForeground && sceneForeground) || (pip.active && !pip.paused) || inCall
     }
 
     /// Sill runs as in the foreground for what it does by itself only there (the automatic reconnect's dials

@@ -1151,6 +1151,11 @@ check(DeviceTakes.now(muted: false, recording: false, left: false) == .everythin
       "a muted device takes no sound, unless it records")
 check([false, true].allSatisfy { m in [false, true].allSatisfy { DeviceTakes.now(muted: m, recording: $0, left: true) == DeviceTakes(picture: false, sound: false) } },
       "once its person has left Sill it takes nothing")
+check([false, true].allSatisfy { r in DeviceTakes.now(muted: false, recording: r, left: true, inCall: true) == DeviceTakes(picture: false, sound: true)
+          && DeviceTakes.now(muted: true, recording: r, left: true, inCall: true) == DeviceTakes(picture: false, sound: false) },
+      "but in a call that goes on through its microphone the sound, not muted, and no picture")
+check(DeviceTakes.now(muted: false, recording: false, left: false, inCall: true) == .everything && DeviceTakes.now(muted: true, recording: false, left: false, inCall: true) == quietOne
+      && DeviceTakes.now(muted: true, recording: true, left: false, inCall: true) == .everything, "in front a call changes nothing")
 // A sound that wakes a device's output (AudioRest): the hello's `soundRests`.
 var rests = Hello(appVersion: "0.7.1")
 check(!json(rests).contains("soundRests") && AudioRest.generation == 1, "a hello without it says nothing")
