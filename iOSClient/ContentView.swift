@@ -192,6 +192,10 @@ struct ContentView: View {
 ///   `-SillLaptopKeys '<what>[,<what>…]'` its keys as fingers leave them for a photo: `fn` and `caps` tapped, any other by
 ///   what stands on it (`g`, `esc`, `space`) held down, nothing sent (LaptopTyping.pose). `-Sill.creaseStrip 0` its Controls
 ///   in the Crease off, `-Sill.creaseStripTrial down4,low8` that strip and its icons moved, kept until `drawn` (CreaseStrip.Trial).
+/// * `-SillOwnFieldType '<s> <what>[; …]'` — with Laptop Keyboard over a text field of Sill's own (OwnFieldBoard): its keys pressed s seconds after
+///   they came, with no hand: letters (`saf`), `<return>`, `<delete>`, `<left>`, `<all>` (⌘A), `<iphone>` (the Keyboard key held, for iOS's own),
+///   `<keyboard>` (tapped, which leaves the field); the console says what the field has then. `-SillOwnFieldFocus <s>` gives the first text field
+///   on the screen the cursor s seconds after it shows, as a tap does (a card's address or code, which nothing else in the harness taps).
 /// * `-Sill.swipeToType 1` — Swipe to Type on for one run (SwipeToType), in the normal app too, on Laptop Keyboard;
 ///   `-SillSwipe '<word>[,<word>…]'` for a photo: the first word swiped straight from key to key, the line still there, and all of
 ///   them its choices, nothing sent (SwipeDesk.pose); `-SillSwipeHunt 1` asks iOS's spelling checker for the words anew, with no
@@ -1678,6 +1682,7 @@ struct ConnectScreen: View {
             .duoCoverLog(DuoPosture.coverReport(geo, posture), screen: "connect screen", known: posture.hinge != .unknown)
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .modifier(ConnectFields())
         // After a session ended while this window recorded (#284): where the movie went, for a moment.
         .overlay(alignment: .top) {
             if let note = client.recordingNote {

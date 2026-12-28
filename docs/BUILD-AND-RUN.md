@@ -882,6 +882,9 @@ taken as in the way, open flat`), `-Sill.laptopKeyboard 1` (Laptop Keyboard
 on for one run, in the normal app too: Sill's own keyboard over the trackpad on an iPhone Duo half folded upright,
 `-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403; `-SillLaptopKeys fn,g`
 (DEBUG) with fn and caps tapped and any other key by what stands on it under a finger, nothing sent;
+`-SillOwnFieldType '1 saf; 2 <return>'` (DEBUG) its keys pressed over a text field of Sill's own, s seconds after they came there: letters,
+`<return>`, `<delete>`, `<left>`, `<all>`, `<iphone>` (iOS's keyboard, the hold) and `<keyboard>` (the field left); `-SillOwnFieldFocus 1` (DEBUG) the first text field on the screen given the cursor; `own field:` lines (DEBUG) say
+which keyboard types into a field and what it has;
 `-Sill.swipeToType 1` its Swipe to Type on, `-SillSwipe hello,hollow,hero` (DEBUG) a word swiped and its choices for a photo,
 `-SillSwipe waiting` a swipe before there are words, `swipe:` lines (DEBUG) what the Mac's log is told, among them whether a finger reaches the keys;
 `-SillSwipeHunt 1` (DEBUG) iOS's words asked for anew and printed; a person's swipes, which a Debug build keeps in

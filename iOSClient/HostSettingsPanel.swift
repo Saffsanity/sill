@@ -256,6 +256,9 @@ struct HostSettingsPanel: View {
     @State private var rowsRoom = RowsRoom()
     /// The keyboard's top edge in the window, while there is one: the pane is laid out under it (StreamScreen ignores its room).
     @State private var keyboardTop: CGFloat?
+    /// Laptop Keyboard's keys over a field of the pane (OwnField), which end the rows as iOS's keyboard does: whichever is up.
+    @ObservedObject private var ownFields = OwnFieldBoard.shared
+    private var keysTop: CGFloat? { ownFields.top ?? keyboardTop }
     /// The setting a menu was opened at, from its row in Favorites: scrolled to and lit for a moment.
     @State private var landing: Landing?
     private struct Landing: Equatable {
@@ -626,7 +629,7 @@ struct HostSettingsPanel: View {
             } else {
                 rowsWithFoot(leaf == .first, footBottom: l.footBottom, bottom: l.bottom, column: column, scroll: scroll, page: page,
                              screen: screen, systemEdges: l.systemEdgeEffectHidden) { rows(list) }
-                    .modifier(ClearOfKeyboard(top: leaf == .menus && seeking ? keyboardTop : nil))
+                    .modifier(ClearOfKeyboard(top: leaf == .menus && seeking ? keysTop : ownFields.top))
             }
         }
         .frame(width: page.width, height: l.size.height)
@@ -764,7 +767,7 @@ struct HostSettingsPanel: View {
         // newest above the keyboard; Disconnect stays right under them.
         let scrolling = VStack(spacing: 0) {
             part(bottom: 0, column: column, scroll: scroll, page: page, screen: screen, systemEdges: systemEdges) { rows }
-                .modifier(ClearOfKeyboard(top: addingFavorites ? keyboardTop : nil))
+                .modifier(ClearOfKeyboard(top: addingFavorites ? keysTop : ownFields.top))
                 .modifier(HugsRows(on: addingFavorites, room: rowsRoom))
             foot.inColumn(x: x, width: column.width).padding(.bottom, footBottom)
             if addingFavorites { Spacer(minLength: 0) }
@@ -847,7 +850,7 @@ struct HostSettingsPanel: View {
             .onChange(of: sought) { reader.scrollTo(SettingsFound.top, anchor: .top) }
             .onChange(of: favoritesAdded) { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }
             // And Add a Favorite whole over the keyboard as it comes up with the menu.
-            .onChange(of: keyboardTop) { _, top in
+            .onChange(of: keysTop) { _, top in
                 if addingFavorites, top != nil { DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) } }
             }
             #if DEBUG
@@ -876,7 +879,7 @@ struct HostSettingsPanel: View {
                 .environment(\.settingsSought, SettingsSought(typed: sought, mac: mac))
         }
         .scrollDismissesKeyboard(.immediately)
-        .modifier(ClearOfKeyboard(top: seeking ? keyboardTop : nil))
+        .modifier(ClearOfKeyboard(top: seeking ? keysTop : ownFields.top))
     }
 
     /// A setting among them: its row as Favorites have it, and App Icon and Around the Camera with their pictures, in one row that
@@ -2652,7 +2655,7 @@ struct HostSettingsPanel: View {
         #else
         let typed: String? = nil
         #endif
-        return FavoritePicker(place: place, entries: SettingsMenus.settings(h).map(entry), mac: mac, chosen: favoritesKept, keyboardTop: keyboardTop,
+        return FavoritePicker(place: place, entries: SettingsMenus.settings(h).map(entry), mac: mac, chosen: favoritesKept, keyboardTop: keysTop,
                               typedByHarness: typed, largestRows: Self.largestRowType, largestPinned: Self.largestPinnedType,
                               state: state, toggle: toggleFavorite, close: closeAdding)
     }
@@ -5112,6 +5115,7 @@ private struct NameRow: View {
                 .foregroundStyle(Palette.text)
             Spacer(minLength: 8)
             TextField(device, text: Binding(get: { draft ?? name }, set: { draft = $0 }))
+                .typedOnLaptopKeyboard()
                 .multilineTextAlignment(.trailing)
                 .foregroundStyle(Palette.text)
                 .submitLabel(.done)

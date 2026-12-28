@@ -214,6 +214,8 @@ struct PortraitStreamScreen: View {
     /// Its fingers, and the trackpad under it (held, not watched: a key redraws the keyboard alone).
     @State private var typing = LaptopTyping()
     @ObservedObject private var hardwareKeyboards = HardwareKeyboardMonitor.shared
+    /// A text field of Sill's own that has the cursor (OwnField): Laptop Keyboard's keys stand over it, or make way for iOS's.
+    @ObservedObject private var ownFields = OwnFieldBoard.shared
 
     var body: some View {
         GeometryReader { geo in
@@ -263,6 +265,7 @@ struct PortraitStreamScreen: View {
         // know) the Keyboard toggle on the picture's corner (#215).
         let standIn = keyboardStandIn(size, origin: origin, split: split)
         let crease = creasePlace(size, split: split)
+        let overBend = OwnField.listOverBend(keys: laptopKeyboard, field: ownFields.situation)
         // What the picture's input view carries of the key row's modifiers: nothing while no key row is on
         // screen to show them (full screen; the toggle, or nothing yet, in the row's place), #268.
         let keys = ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: standIn.map { $0.row == nil } ?? false)
@@ -346,9 +349,10 @@ struct PortraitStreamScreen: View {
                     .frame(maxHeight: .infinity)
                     .padding(.leading, 22)
                     // Hangs from just under the window bar, so the button that opened it stays visible. From the strip in the
-                    // crease it opens over the bend, where iOS's keyboard, asked for at its search box, covers none of it.
-                    .padding(.top, crease == nil ? split.controls + metrics.padTop + metrics.barHeight + 8 : 2 * DuoPosture.paneInset)
-                    .padding(.bottom, crease == nil ? metrics.padBottom : size.height - split.picture + 2 * DuoPosture.paneInset)
+                    // crease it opens over the bend, where iOS's keyboard, asked for at its search box, covers none of it; and so it
+                    // does wherever Laptop Keyboard's keys are up or its search box has the cursor, which would lie under them.
+                    .padding(.top, overBend ? 2 * DuoPosture.paneInset : split.controls + metrics.padTop + metrics.barHeight + 8)
+                    .padding(.bottom, overBend ? size.height - split.picture + 2 * DuoPosture.paneInset : metrics.padBottom)
                     .transition(.opacity.lettingGo)
             }
         }
@@ -553,7 +557,7 @@ struct PortraitStreamScreen: View {
     /// Whether it shows, and whether the key row's Keyboard cap is its (LaptopKeyboard.Situation).
     private var laptopKeyboard: LaptopKeyboard.Situation {
         LaptopKeyboard.Situation(switchOn: laptopKeyboardOn, folded: !metrics.phone && duoFold.horizontalBand != nil, controlsHidden: hidden,
-                                 systemKeyboard: keyboardShown, hardwareKeyboard: hardwareKeyboards.attached, controller: touchPadOn,
+                                 systemKeyboard: keyboardShown || ownFields.situation.systemShows, hardwareKeyboard: hardwareKeyboards.attached, controller: touchPadOn,
                                  tour: tour, away: laptopKeyboardAway)
     }
 
@@ -585,7 +589,7 @@ struct PortraitStreamScreen: View {
     /// key row's and the trackpad's.
     private var laptopLink: LaptopTyping.Link {
         LaptopTyping.Link(
-            send: { client.sendFromKeyRow($0) },
+            send: { event in OwnFieldBoard.shared.fromStream(event) { client.sendFromKeyRow($0) } },
             latch: { (latched, locked) },
             setLatch: { latched = $0; locked = $1 },
             rules: {
