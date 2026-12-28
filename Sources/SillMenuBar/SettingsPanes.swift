@@ -1200,6 +1200,13 @@ private struct PermissionsPane: View {
                 RemovableVolumesRow(access: permissions.removableVolumes) {
                     permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
                 }
+                // AGENT-RULES rule 16: Documents, Desktop and Downloads, for a device's Open key (MacFolders). What Sill saw last:
+                // showing it asks macOS nothing.
+                let host = model.coordinator?.status.snapshot
+                OpenFoldersRow(folders: host?.openFolders ?? MacFolders(), busy: host?.folderOut ?? true,
+                               allow: { model.coordinator?.openFolder($0) }) {
+                    permissions.openPrivacyPane(RemovableVolumesPermission.anchor)
+                }
                 // AGENT-RULES rule 16: Game Controllers, Apple's approval for devices' controllers (PadHub).
                 ControllersRow(canMake: PadEntitlement.present()) {
                     if let url = URL(string: ControllerPermission.settingsURL) { NSWorkspace.shared.open(url) }

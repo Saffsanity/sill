@@ -873,6 +873,12 @@ the package reference. Nothing else. A new source file needs its four
   such a drive, so until then the row says "Not asked yet" and Sill is not in
   Files & Folders. `tccutil reset SystemPolicyRemovableVolumes
   me.saffer.sill.mac` makes macOS ask again.
+- Documents, Desktop and Downloads have a row for the Open key of a device's key
+  row. macOS has no public way to say how that permission stands, so the row
+  says how opening each went last time (`openKeyFolders` in Sill's settings);
+  Allow… opens the folder on the Mac, which makes macOS ask. `tccutil reset
+  SystemPolicyDocumentsFolder me.saffer.sill.mac` makes it ask again
+  (`SystemPolicyDesktopFolder`, `SystemPolicyDownloadsFolder`).
 
 ## Settings from a device
 

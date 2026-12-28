@@ -37,6 +37,15 @@ combination are another branch's (`key-row-build`); a third joins the two. Nothi
     It goes on, a second press begins nothing, and a late end is one line in the log. The picture does not jump to a folder that opened late.
   - A press is a line as it is taken ("Open, taken.") and one as it ends.
   - A window of Sill's own is moved on the main thread as before: AppKit stopped Sill for that on 2026-12-27 at 06:43 (build 4403).
+- **The folders' row** (night of 2026-12-27; Noah: "Open with Documents Desktop and Downloads. Should do A.", A being: keep the three, macOS
+  asks once for each, and Settings › Permissions gets a row). One row, "Documents, Desktop, and Downloads", with a line for each: they are one
+  feature's and one place's in System Settings, but macOS asks about each by itself.
+  - macOS has no public call for this permission's state, so the row says what Sill saw last (`MacFolders`, kept as `openKeyFolders`): Not
+    opened yet, Opened last time, Didn't open last time. Not "allowed" and "refused": Apple's `open` says only whether it opened. An open that
+    nobody answered within 120 s changes nothing. Removable Volumes' row beside it reads TCC's private preflight; this one doesn't.
+  - Allow… and Try Again open the folder at the Mac by the key's own steps (`MacKeyHub.openHere`), for macOS to ask while the person is there,
+    as Screen Recording's and Accessibility's Allow… have it ask. One folder at a time, a device's included.
+  - Showing the row asks nothing; `calls.py` reads its files for that. Info.plist now says why for each folder, in macOS's own question.
 - **The watch** holds a reopening while macOS asks something, but knows a question only by a call marked `mayAsk` or a loop that turns; Open's
   call was neither. Nothing changed there: with Open off the main thread the case is gone.
 

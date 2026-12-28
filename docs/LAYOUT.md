@@ -446,7 +446,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Note's, Notification Center's and Control Center's, `HotKeys`, the words and the log's line; pure), `MacKeyHub`
   (each ask judged, done in turn and answered, or said to be waited for),
   `MacKeyAway` (what can wait on macOS, a disk or a person, off the main thread
-  and with an end to the wait; Open's steps; pure), `MacKeyDoer` (`SystemMacKeys`
+  and with an end to the wait; Open's steps; pure), `MacFolders` (Documents,
+  Desktop and Downloads, about which macOS asks: what Sill saw the last time each
+  was opened, kept, and the words of their row in Settings › Permissions; pure), `MacKeyDoer` (`SystemMacKeys`
   with Apple's frameworks; `MacKeyWindows`, the window keys' talk with an app; `RecordedMacKeys`, every test host's, which does
   nothing), `MacSound` (Core Audio on its own queue, with an end to every wait),
   `CommandRun` (Apple's `shortcuts` command run to its end or stopped);
@@ -1297,7 +1299,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Use iPhone and iPad controllers with its line; pure, `Tests/checks/permission-rows`; `ControllersRow` and
   `ControllersSection` in SettingsPanes.swift), `NativeTouchPermission` (Native Touch's row there, from
   macOS 27.3, and Settings › Streaming's Native Touch with its line; pure, the same check; `NativeTouchRow`,
-  `NativeTouchSection` and `NativeTouchName`, the name with its Experimental badge), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
+  `NativeTouchSection` and `NativeTouchName`, the name with its Experimental badge), `OpenFoldersRow` (the row of Documents, Desktop and Downloads there,
+  for a device's Open key: SillHostCore's `MacFolders`, never a look at a folder; `Tests/checks/mac-keys`), `MicrophoneSettings` (Sill Microphone: `MicrophoneSection`, Settings ›
   Streaming's switch and setup after Send audio; `MicrophoneRow`, its row in Settings › Permissions;
   `MicrophoneInstaller`, which runs MicrophoneSetup's scripts through `osascript … with administrator privileges`
   off the main actor, only on a click; words in `MicrophoneSetup.Copy`, `Tests/checks/mic-setup`), `LoginItem`,
