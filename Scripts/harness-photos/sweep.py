@@ -280,7 +280,7 @@ def part(out, key):
                 p.set_pose(udid, x["duo"])
                 folded = x["duo"]
             said = p.run([*launch, "-SillScreenReport", word, "-SillScreenReportAfter", str(x["wait"])] if says else launch).stdout
-            report = report_of(os.path.join(data, "Documents/screen-report.json"), word, x["wait"] + 14) if says else None
+            report = report_of(os.path.join(data, "tmp/screen-report.json"), word, x["wait"] + 14) if says else None
             time.sleep(0.3 if report else max(4.0, x["wait"] + 2))
             raw = os.path.join(raws, f"{x['name']}.png")
             p.shoot(udid, raw, x["duo"])

@@ -2,7 +2,7 @@
 import UIKit
 
 /// DEBUG `-SillScreenReport <word>` (Scripts/harness-photos.sh --sweep; ContentView's contract): once the harness's screen
-/// has come to rest the app writes what is on it to Documents/screen-report.json, so that the sweep takes its photo then
+/// has come to rest the app writes what is on it to screen-report.json in its tmp folder, so that the sweep takes its photo then
 /// instead of after a fixed wait, and can say what looks wrong with the layout without a picture to compare: every
 /// accessibility element (its words, what it is, its place in the window's points) and every scroll view. `<word>` is the
 /// launch's own, written back, so that a report of the launch before is never taken for this one's.
@@ -33,9 +33,9 @@ import UIKit
         report["atRest"] = atRest
         report["screen"] = [screen.width, screen.height]
         report["languages"] = Bundle.main.preferredLocalizations
-        guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]),
-              let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-        try? data.write(to: folder.appendingPathComponent("screen-report.json"), options: .atomic)
+        guard let data = try? JSONSerialization.data(withJSONObject: report, options: [.sortedKeys]) else { return }
+        // The app's own tmp: Documents is what the person sees in Files, and SillDocuments' alone.
+        try? data.write(to: FileManager.default.temporaryDirectory.appendingPathComponent("screen-report.json"), options: .atomic)
         print("screen report: \((report["elements"] as? [Any])?.count ?? 0) elements" + (atRest ? "" : ", still moving"))
     }
 

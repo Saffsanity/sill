@@ -1167,7 +1167,7 @@ Sill as iOS would, `-SillCameraCorner` and `-SillMockBattery` as above; `-SillIs
 simulator's too (`-SillLayout device`, iOS 27.1 or later), it is what iOS reports, and the console prints `island: top
 (138.3,14.0 125.3×36.7), depth 62.0` (or `leading`, `trailing`, `…, something on it`, `none`) each time that changes:
 `Scripts/harness-photos/camera-island-iphone.cases`.
-`-SillScreenReport <word>` writes what is on the mock's screen, once it is at rest, to Documents/screen-report.json
+`-SillScreenReport <word>` writes what is on the mock's screen, once it is at rest, to tmp/screen-report.json
 (ScreenReport: every accessibility element's words, kind and frame, the scroll views, the safe area; the elements only
 after the `defaults write` below), `-SillScreenReportAfter S` not before S seconds: the sweep's, which times its photos by it.
 `-SillAXDump <s>` lists the stream screen's accessibility elements in the
