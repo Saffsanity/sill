@@ -197,7 +197,7 @@ for s in screens {
                         if let bend = s.bend, c.minY < bend.maxY, c.maxY > bend.minY, lit.maxY + 12 < bend.maxY, !p.coversTargets, p.tail?.edge == .up {
                             check("over the fold only where there is no room under it: \(label)", room.bottom - bend.maxY - 12 < min(h, P.least))
                         }
-                        check("placed again as tall as it was given, it stays: \(label)", P.place(card: CGSize(width: w, height: c.height), lit: lit, room: room) == p || p.tail?.edge == .down || s.bend != nil)
+                        check("placed again as tall as it was given, it stays: \(label)", P.place(card: CGSize(width: w, height: c.height), lit: lit, room: room) == p)
                     }
                 }
             }
