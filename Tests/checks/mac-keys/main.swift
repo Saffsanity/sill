@@ -289,6 +289,10 @@ check(end(.gameOverlay, desk, desk + [notice], over: true) == .nothing, "that no
 let hanging = CGRect(x: -480, y: -436, width: 656, height: 934)
 check(MacPanel.on(sills, hanging, displays: screens) && !MacPanel.on(main, hanging, displays: screens) && !MacPanel.on(beside, hanging, displays: screens), "where most of it is")
 check(MacPanel.on(main, CGRect(x: -1920, y: 0, width: 4480, height: 1440), displays: [beside, main]), "one that covers every display is on each")
+// The same window on the display that is NOT where most of it lies: only "it covers it" can say yes there (a mutant that took
+// that rule out was missed, 2026-12-28). And one whose home is the main display but that covers half of the one beside: no.
+check(MacPanel.on(beside, CGRect(x: -1920, y: 0, width: 4480, height: 1440), displays: [beside, main]), "one that covers every display is on the smaller one too")
+check(!MacPanel.on(beside, CGRect(x: -960, y: 0, width: 3520, height: 1440), displays: [beside, main]), "one that covers half of a display that is not its home is not on it")
 check(!MacPanel.on(main, CGRect(x: 9000, y: 0, width: 10, height: 10), displays: screens), "one on no display is on none")
 
 func said(_ key: MacKey, _ e: MacPanel.End, _ p: MacPanel.Place) -> String? {
