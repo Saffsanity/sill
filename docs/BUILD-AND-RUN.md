@@ -1104,7 +1104,13 @@ Tour) and
 app's scene for that orientation (a phone simulator sideways with its real
 safe areas); the console's "tour: …" lines say what happened, a card's
 line gives its frame and tail, and "tour: card …" its rows and what they
-looked at (TourFeatures). `xcrun simctl launch --console-pty` streams the
+looked at (TourFeatures). `-SillTourMac new|old`, in both tours, is a Mac that has all of 0.8's or none of it. The Settings
+Tour (SettingsTourPolicy), with `-SillSettings 1`: `-SillSettingsTour offer` its offer at the top of Settings, whatever is
+stored; a card's name (`favorites|calls|keyRow|laptop|clipboard|games|files|unlock|away|skipped`, `start` the first) starts it
+there as Settings opens, where this Mac and this device have that card (`unlock` needs a device with Face ID or Touch ID set up,
+so no simulator has it); `saved` offers and stores as a Release build does (`Sill.settingsTour`); without it no Debug build offers
+it or writes that. `-SillSetupSkipped touch,keyboard,sound,desktop,icon,camera` says which of the setup's questions were passed
+over (`Sill.setupSkipped`). The console's "settings tour: …" lines give each card's frame and tail. `xcrun simctl launch --console-pty` streams the
 console; `--stdout=PATH` writes inside the simulated device's own file system.
 A fake screen wider than the
 simulator but fitting on its side (1133x744 on an upright iPad Pro 13") is

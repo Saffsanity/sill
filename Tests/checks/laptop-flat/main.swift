@@ -295,7 +295,7 @@ check(halves.contains("openFlat: duoBentFold.horizontalBand == nil)") && halves.
       && halves.contains("return duoBentFold.horizontalBand != nil\n"), "so do its readings")
 check(halves.contains("DuoPosture.portraitSplit(size, duoFold,") && halves.contains("DuoPosture.keyboardStandIn(size: size, fold: duoFold,")
       && halves.contains("folded: !metrics.phone && laptopPlace != nil,"), "the halves, the row over the keyboard and Laptop Keyboard by the layout's")
-check(screen.contains("laptopPlace: hidden ? nil : LaptopScreen.place(size, fold: posture.info(in: size)))") && screen.contains("tour: tour != nil, laptopPlace: laptopPlace,\n"),
+check(screen.contains("laptopPlace: hidden ? nil : LaptopScreen.place(size, fold: posture.info(in: size)))") && screen.contains("tourReads: tour != nil, laptopPlace: laptopPlace,\n"),
       "the upright half is told where the crease is, by its own size, the swipe in's too")
 check(halves.contains("{ duoFold.horizontalBand == nil ? laptopPlace?.height ?? 0 : 0 }") && halves.contains("laptop ? keysTop ?? creaseOver + LaptopKeyboard.top : metrics.padTop\n")
       && halves.contains(".padding(.top, top)\n"), "without a fold the keyboard leaves the crease's room itself, and only while it shows")

@@ -51,7 +51,7 @@ RULES = [
     ("R: a row by its tag alone", R, "ConnectionList.tileMac(macID: mac.macID, savedByName: mac.savedByName)", "mac.macID"),
     ("R: the Mac never says it", H, "kind: ThisMac.kind)", "kind: nil)"),
 ]
-FILES = sorted({m[1] for m in M + RULES} | {"iOSClient/TourPolicy.swift"})
+FILES = sorted({m[1] for m in M + RULES} | {"iOSClient/TourPolicy.swift", "iOSClient/SettingsTourPolicy.swift"})
 text = {f: open(os.path.join(ROOT, f), encoding="utf-8").read() for f in FILES}
 for name, f, old, new in M + RULES:
     if text[f].count(old) != 1 or old == new: sys.exit(f"error: {name}: its pattern is in {f} {text[f].count(old)} times")

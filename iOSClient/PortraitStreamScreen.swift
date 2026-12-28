@@ -176,8 +176,11 @@ struct PortraitStreamScreen: View {
     /// sit on and nothing of the picture's place (RevealCut.halves, RevealCut.phone), its trackpad only the well,
     /// no viewport and no console lines.
     var preview = false
-    /// The tour points at the window bar and the key row, so Sill's own keyboard never stands in their place meanwhile.
+    /// The tour points at the window bar and the key row, so Sill's own keyboard never stands in their place meanwhile, but on the
+    /// keys' card, which is about that keyboard where it is on (TourPolicy.clearsLaptopKeyboard).
     var tour = false
+    /// A card of the tour is up, whose words ask what the key row has (TourKeyRowKey).
+    var tourReads = false
     /// Where the laptop layout has its crease, in this screen's space: the Duo's fold, or the same room on a screen without one
     /// that is large enough (LaptopScreen.place, StreamScreen's say); nil: no laptop layout here, and in Full Screen.
     var laptopPlace: CGRect? = nil
@@ -532,7 +535,12 @@ struct PortraitStreamScreen: View {
                 .opacity(laptop ? 0 : 1)
                 .allowsHitTesting(!laptop)
                 .accessibilityHidden(while: laptop)
-                if laptop { laptopKeys(width: row, keyHeight: key, crease: keysTop != nil).transition(.opacity.lettingGo) }
+                if laptop {
+                    laptopKeys(width: row, keyHeight: key, crease: keysTop != nil)
+                        .frame(height: LaptopKeyboard.height(keys: key))
+                        .tourTarget(.keys)
+                        .transition(.opacity.lettingGo)
+                }
             }
             .frame(height: laptop ? LaptopKeyboard.height(keys: key) : nil, alignment: .top)
             // The touch controller, while it is on, in the trackpad's place, which stays empty here (StreamScreen draws it
@@ -550,6 +558,8 @@ struct PortraitStreamScreen: View {
                 Color.clear
             }
         }
+        // Said on every card, so the keys' card has its own words from its first frame.
+        .background { if tourReads { Color.clear.preference(key: TourKeyRowKey.self, value: TourKeyRow(laptop: laptopKeyboard(tour: false).shows)) } }
         .padding(.top, top)
         .padding(.horizontal, metrics.padSide)
         .padding(.bottom, metrics.padBottom)
@@ -566,7 +576,8 @@ struct PortraitStreamScreen: View {
     private var creaseOver: CGFloat { duoFold.horizontalBand == nil ? laptopPlace?.height ?? 0 : 0 }
 
     /// Whether it shows, and whether the key row's Keyboard cap is its (LaptopKeyboard.Situation).
-    private var laptopKeyboard: LaptopKeyboard.Situation {
+    private var laptopKeyboard: LaptopKeyboard.Situation { laptopKeyboard(tour: tour) }
+    private func laptopKeyboard(tour: Bool) -> LaptopKeyboard.Situation {
         LaptopKeyboard.Situation(switchOn: laptopKeyboardOn, folded: !metrics.phone && laptopPlace != nil, controlsHidden: hidden,
                                  systemKeyboard: keyboardShown || ownFields.situation.systemShows, hardwareKeyboard: hardwareKeyboards.attached, controller: touchPadOn,
                                  tour: tour, away: laptopKeyboardAway)
@@ -1000,8 +1011,9 @@ struct PortraitStreamScreen: View {
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden,
                mac: client.macKeys, tell: { client.tell($0) },
                launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
-               pictureNow: { client.pictureNow($0) })
-            .tourTarget(.keys)
+               pictureNow: { client.pictureNow($0) }, tourReads: tourReads)
+            // Under Sill's own keyboard the row is out of sight, and the keyboard is what the card lights.
+            .tourTarget(laptopKeyboard.shows ? nil : .keys)
             #if DEBUG
             .keyboardTrapProbe("the key row")
             #endif
@@ -1410,6 +1422,8 @@ struct KeyRow: View {
     /// The picture held still, for Copy Text (StreamClient.pictureNow), and whether its page shows.
     var pictureNow: ((@escaping (CGImage?) -> Void) -> Void)? = nil
     @State var copyingText = false
+    /// The tour is up and asks what the row has (`tourSays`).
+    var tourReads = false
 
     /// Sound Key (Settings › Bar and Keys › Keys; SoundKey.switchKey): on unless turned off.
     @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn
@@ -1497,6 +1511,9 @@ struct KeyRow: View {
         // The row changed in Settings, or another key's place taken: the same.
         .onChange(of: own) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
         .frame(height: metrics.keyBlockHeight)
+        .background {
+            if tourReads { GeometryReader { geo in Color.clear.preference(key: TourKeyRowKey.self, value: tourSays(width: geo.size.width)) } }
+        }
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
         // comes up here, and a modifier's hold under way locks nothing; and hidden under the key row
         // alone, whose caps are now the ones to touch.
@@ -1506,6 +1523,26 @@ struct KeyRow: View {
         .onAppear(perform: showPreset)
         .onAppear(perform: runInputTest)
         #endif
+    }
+
+    /// What the row has at `width`, for the tour's words: whether there is more of it than shows, and Mic and Camera.
+    private func tourSays(width: CGFloat) -> TourKeyRow {
+        guard !hidden else { return TourKeyRow() }
+        if let own {
+            let here = here, has = Set(own.all.filter { !here.hides($0) }.map(\.key))
+            return TourKeyRow(pages: own.fit(width: width, lines: metrics.splitKeys ? 2 : 1, hidden: here.hides).pages.count > 1,
+                              mic: has.contains("mic"), camera: has.contains("cam"))
+        }
+        let pages: Bool
+        if keys == .phone, PhoneKeyRow.scrolls(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys) {
+            pages = !PhoneKeyRow.Strip(rowWidth: width, gap: PhoneKeyRow.gap(rowWidth: width, gap: metrics.keyGap, groups: groups), groups: groups).still
+        } else if keys == .full, !toggles.isEmpty, !metrics.splitKeys {
+            pages = !PhoneKeyRow.Pinned(rowWidth: width, gap: metrics.keyGap,
+                                        groups: PhoneKeyRow.halves(toggles: toggles, spotlight: showSpotlight, functionKeys: functionKeys)).strip.still
+        } else {
+            pages = keys == .full && functionKeys
+        }
+        return TourKeyRow(pages: pages, mic: toggles.contains(.microphone), camera: toggles.contains(.camera))
     }
 
     /// The caps of `groups` in one line that slides where they do not all fit (PhoneKeyRow.Strip).

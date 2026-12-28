@@ -1,0 +1,21 @@
+# Compiled as one module by ../module.py with main.swift: the Settings Tour's rules and words, and what they go by, Settings'
+# own rows and menus, the first-time setup's pages and the stream screen's tour, whose card this one is.
+flags: -package-name sill
+iOSClient/SettingsTourPolicy.swift
+iOSClient/SettingsMenus.swift
+iOSClient/SettingsFavorites.swift
+iOSClient/SettingsPane.swift
+iOSClient/TourPolicy.swift
+iOSClient/SetupPolicy.swift
+iOSClient/SetupCopy.swift
+iOSClient/PointerPresence.swift
+iOSClient/TextFieldKeyboard.swift
+iOSClient/TouchHold.swift
+iOSClient/FullScreenPolicy.swift
+iOSClient/AppIconChoice.swift
+iOSClient/CameraCorner.swift
+iOSClient/CameraIsland.swift
+iOSClient/DuoPosture.swift
+iOSClient/PhonePortraitLayout.swift
+iOSClient/SillLinks.swift
+Sources/StreamProtocol/MacBattery.swift
