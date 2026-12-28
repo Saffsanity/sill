@@ -41,11 +41,15 @@ enum MacPanel {
     }
 
     /// Whether `window` is what the key opens. Notification Center's program also owns the widgets on the desktop, far below every
-    /// window, and the notifications that come and go: Notification Center itself is one window as big as its display.
+    /// window, and the notifications that come and go: Notification Center itself is one window as big as its display. Control
+    /// Center's program may show small things too (a volume's picture): Control Center was 934 points high.
     static func shows(_ key: MacKey, _ window: Window, displays: [CGRect]) -> Bool {
         guard let owner = owner(key), window.owner == owner else { return false }
-        guard key == .notificationCenter else { return true }
-        return window.layer > 0 && displays.contains { MacKeyPolicy.Windows.near($0, window.frame) }
+        switch key {
+        case .notificationCenter: return window.layer > 0 && displays.contains { MacKeyPolicy.Windows.near($0, window.frame) }
+        case .controlCenter: return window.frame.height >= 300
+        default: return true
+        }
     }
 
     /// What became of a press.
@@ -63,7 +67,7 @@ enum MacPanel {
     static func end(_ key: MacKey, before: [Window], now: [Window], displays: [CGRect], over: Bool) -> End? {
         let was = before.filter { shows(key, $0, displays: displays) }, isThere = now.filter { shows(key, $0, displays: displays) }
         if let new = isThere.first(where: { one in !was.contains { $0.id == one.id } }) { return .opened(new) }
-        if let gone = was.first, isThere.isEmpty { return .closed(gone) }
+        if let gone = was.first(where: { one in !isThere.contains { $0.id == one.id } }) { return .closed(gone) }
         if key == .askSiri, let said = now.first(where: { one in one.owner == notices && !before.contains { $0.id == one.id } }) { return .refused(said) }
         // Its shortcut never closes it, so there is nothing to wait for.
         if let there = isThere.first, over || key == .forceQuit { return .opened(there) }

@@ -403,7 +403,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   with Apple's frameworks; `MacKeyWindows`, the window keys' talk with an app; `RecordedMacKeys`, every test host's, which does
   nothing), `MacPanel` (whether Force Quit's window, Notification Center, Control Center, Game Overlay or Siri's
   selection came, by the windows on screen, what the device hears of it and the log's line; the looks around a press,
-  `MacPanelWatch`; pure) and `MacPanelCalls` (the window list, and Force Quit chosen in the Apple menu), `MacSound` (Core Audio on its own queue, with an end to every wait),
+  `MacPanelWatch`; pure) and `MacPanelCalls` (the window list, and Force Quit chosen in the Apple menu), `MacAppearance` (Dark Mode's
+  steps around a private call, docs/PRIVATE-CALLS.md, `Tests/checks/private-calls`; pure), `MacSound` (Core Audio on its own queue, with an end to every wait),
   `CommandRun` (Apple's `shortcuts` command run to its end or stopped);
   `Tests/checks/mac-keys`, `Scripts/mac-keys-check`), `InstalledApps`
   (where those are found: each applications folder and the folders inside it,
@@ -2680,6 +2681,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   until 2026-11-12, in their old order, frozen. `Scripts/steps.sh` makes this branch's (`new`), lists
   the newest (`list`) and finds one (`find 349`); `Scripts/migrate-notes.py` moves the notes of a
   branch opened before then out of CLAUDE.md, the checks' table and ci.yml once it merges main.
+- `docs/PRIVATE-CALLS.md` — the calls of macOS's Apple does not publish that Sill for Mac looks up by name, and how to tell that one
+  broke (`Tests/checks/private-calls`).
 - `docs/DEVELOPMENT.md` — building, running and testing from source; the
   README's developer material until 2026-09-25, so a plan's "README" means a
   section there: the toolchain, make-app.sh, Sill.app's menu and Quality, the

@@ -8881,10 +8881,14 @@ package final class StreamCoordinator {
 
     private var macKeysOffered: [String]? {
         MacKeyPolicy.offered(identity: filesIdentity, appKit: appKitLoop || synthetic, shortcuts: target.shortcutsByDevices,
-                             macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+                             macOS: ProcessInfo.processInfo.operatingSystemVersion.majorVersion, darkMode: macKeys.switchesAppearance)
     }
 
     private func startMacKeys() {
+        if appKitLoop, !macKeys.switchesAppearance {
+            let v = ProcessInfo.processInfo.operatingSystemVersion
+            print(MacAppearance.missing(macOS: "\(v.majorVersion).\(v.minorVersion)"))
+        }
         macKeys.standing = { [weak self] id in
             guard let self, self.routes[id] != nil, !self.revoked.contains(id), !self.shuttingDown else { return nil }
             let dark = self.status.snapshot.privacyDark

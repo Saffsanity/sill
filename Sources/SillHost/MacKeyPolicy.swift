@@ -25,8 +25,8 @@ enum MacKeyPolicy {
     /// The keys this host does now, by name, for its window list. Nil where no device can pair (`identity`), as from a host
     /// before the keys. The color picker and the keys that are
     /// macOS's own need the AppKit loop (`appKit`: Sill.app); Shortcut its switch; Game Overlay and Ask Siri a `macOS`
-    /// that has them (26 and 27: before it ⇧⌘6 was a picture of the Touch Bar).
-    static func offered(identity: Bool, appKit: Bool, shortcuts: Bool, macOS: Int) -> [String]? {
+    /// that has them (26 and 27: before it ⇧⌘6 was a picture of the Touch Bar); Dark Mode one with the call for it (MacAppearance).
+    static func offered(identity: Bool, appKit: Bool, shortcuts: Bool, macOS: Int, darkMode: Bool) -> [String]? {
         guard identity else { return nil }
         return MacKey.allCases.filter { key in
             switch key {
@@ -34,6 +34,7 @@ enum MacKeyPolicy {
             case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter, .forceQuit: return appKit
             case .gameOverlay: return appKit && macOS >= 26
             case .askSiri: return appKit && macOS >= 27
+            case .darkMode: return appKit && darkMode
             default: return true
             }
         }.map(\.rawValue)
@@ -419,6 +420,7 @@ enum MacKeyPolicy {
         case (.failed, .controlCenter): return "Your Mac didn’t open Control Center. Try again in a moment."
         case (.failed, .gameOverlay): return "Your Mac didn’t open Game Overlay. Try again in a moment."
         case (.failed, .askSiri): return "Siri didn’t open on your Mac. Make sure Siri AI is on in your Mac’s System Settings."
+        case (.failed, .darkMode): return "This version of macOS doesn’t let Sill switch between light and dark anymore."
         case (.unknown, _), (.failed, _): return "Your Mac couldn’t do that."
         }
     }
@@ -465,6 +467,7 @@ enum MacKeyPolicy {
         case .forceQuit: return "Force Quit"
         case .gameOverlay: return "Game Overlay"
         case .askSiri: return "Ask Siri"
+        case .darkMode: return "Dark Mode"
         }
     }
 

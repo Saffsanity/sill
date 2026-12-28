@@ -6,7 +6,8 @@ import os
 import StreamProtocol
 
 /// The keys the Mac does itself, done, each with Apple's public frameworks: the Shortcuts app's own command and `open`
-/// (CommandRun), Core Audio (MacSound), a power assertion and IOKit's sleep, FileManager's unmount and NSColorSampler. None
+/// (CommandRun), Core Audio (MacSound), a power assertion and IOKit's sleep, FileManager's unmount and NSColorSampler; but Dark
+/// Mode, by a private one (MacAppearance). None
 /// needs a permission of macOS's but Open, for a folder in Documents, Desktop or Downloads, about which macOS asks the person
 /// once. Never made by a test host (RecordedMacKeys).
 ///
@@ -25,6 +26,24 @@ final class SystemMacKeys: MacKeyDoing {
     init(defaults: UserDefaults?) {
         self.defaults = defaults
         kept = defaults?.dictionary(forKey: Self.levelsKey) as? MacKeyPolicy.Mics.Kept ?? [:]
+    }
+
+    // MARK: Dark Mode
+
+    /// Looked up once, by its name, and never called but by a press (MacAppearance; docs/PRIVATE-CALLS.md).
+    private let appearanceCall: (@convention(c) (Bool) -> Void)? = {
+        guard let sky = dlopen(MacAppearance.library, RTLD_NOW), let call = dlsym(sky, MacAppearance.name) else { return nil }
+        return unsafeBitCast(call, to: (@convention(c) (Bool) -> Void).self)
+    }()
+    var switchesAppearance: Bool { appearanceCall != nil }
+
+    func switchAppearance() async -> No? {
+        guard let call = appearanceCall else { return No(.unknown) }
+        let appearance = MacAppearance(isDark: { NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua },
+                                       set: { dark in await MacKeyAway.run { Calls.appearance(call, dark) } })
+        let end = await appearance.flip()
+        print(end.line)
+        return end.no
     }
 
     // MARK: Shortcut
@@ -137,6 +156,7 @@ final class SystemMacKeys: MacKeyDoing {
 
     /// Each comes back when what it asks has answered. Only ever through MacKeyAway.run.
     private enum Calls {
+        static func appearance(_ call: @convention(c) (Bool) -> Void, _ dark: Bool) { call(dark) }
         static func keepAwake() -> IOPMAssertionID? {
             var id = IOPMAssertionID(kIOPMNullAssertionID)
             guard IOPMAssertionCreateWithName(kIOPMAssertPreventUserIdleSystemSleep as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn),
@@ -277,6 +297,8 @@ final class RecordedMacKeys: MacKeyDoing {
     func pickColor() async -> Result<String, No> { said("show the color picker"); return .success("#3366FF") }
     func canSleep() async -> Bool { true }
     func sleep() { said("put the Mac to sleep") }
+    let switchesAppearance = true
+    func switchAppearance() async -> No? { said("switch between light and dark"); return nil }
     func open(_ place: MacPlace) async -> Result<Int32?, No> {
         switch place {
         case .web(let url): said("open the address \(url.absoluteString)")

@@ -26,6 +26,13 @@ what do Alerts and Controls do? macOS's own log of those minutes says what becam
 - **On the wire**: `forceQuit`, `gameOverlay` (macOS 26 and later) and `askSiri` (27 and later) among kind 67's names. The device sent these three as keys before;
   on a Mac that does not name them they are not in More Keys. Before macOS 27 ⇧⌘6 was a picture of the Touch Bar.
 
+- **Dark Mode** joined the same evening. Noah: "I think you can use the private call for now, and if it breaks in a future version, we should have tooling that
+  checks that and figure out a new solution." `SLSSetAppearanceThemeLegacy(BOOL)`, looked up by name (`MacAppearance`): the one whose arguments are written down
+  (Saagar Jha, 2018, and several projects since). `…Notifying` is said to fade more nicely, but nobody has written its arguments down, so it is not
+  called blind. Its own getter is not used: after the press AppKit's effective appearance says what the Mac looks like, and only that is "done".
+  The tooling: no call, no key and a line at the start; no change, a line and the device told; and `Tests/checks/private-calls`, which looks the name up on
+  every run of the checks. docs/PRIVATE-CALLS.md is the list.
+
 Looked at and left: IOHIDPostEvent for ⌥⌘esc (deprecated, and it would be a second way to post keys); pressing the menu bar's clock or Control Center's
 icon on the display that shows (on 27 the icons are MenuBarAgent's, and what it says to Accessibility could not be read here).
 

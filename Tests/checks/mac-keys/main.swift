@@ -20,7 +20,7 @@ func data(_ s: String) -> Data { Data(s.utf8) }
 
 check(MacKey.allCases.map(\.rawValue) == ["shortcut", "soundOutput", "muteMic", "switchApp", "leftHalf", "rightHalf", "fill", "nextDisplay",
                                           "open", "stayAwake", "ejectDisks", "pickColor", "sleep", "stageManager",
-                                          "quickNote", "notificationCenter", "controlCenter", "forceQuit", "gameOverlay", "askSiri"], "the names, which never change")
+                                          "quickNote", "notificationCenter", "controlCenter", "forceQuit", "gameOverlay", "askSiri", "darkMode"], "the names, which never change")
 check(Why.allCases.map(\.rawValue) == ["unknown", "notPaired", "locked", "off", "busy", "noAccess", "notThat", "gone", "nothing", "stays", "dark",
                                        "noKeys", "cancelled", "failed", "waiting"], "the reasons, which never change")
 check(MacKey.allCases.filter(\.isToggle) == [.muteMic, .stayAwake], "the two toggles")
@@ -98,11 +98,12 @@ check(!MacKey.fill.offered(by: nil) && !MacKey.fill.offered(by: []) && MacKey.fi
 // MARK: - Whose press counts
 
 let all = MacKey.allCases.map(\.rawValue)
-check(P.offered(identity: true, appKit: true, shortcuts: true, macOS: 27) == all, "Sill for Mac offers all of them")
-check(P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27) == all.filter { $0 != "shortcut" }, "all but Shortcut with its switch off")
-check(P.offered(identity: true, appKit: false, shortcuts: true, macOS: 27) == all.filter { !["pickColor", "stageManager", "quickNote", "notificationCenter", "controlCenter", "forceQuit", "gameOverlay", "askSiri"].contains($0) }, "eight need the app")
-check([26, 25].map { v in all.filter { !P.offered(identity: true, appKit: true, shortcuts: true, macOS: v)!.contains($0) } } == [["askSiri"], ["gameOverlay", "askSiri"]], "no Ask Siri before macOS 27, no Game Overlay before 26")
-check(P.offered(identity: false, appKit: true, shortcuts: true, macOS: 27) == nil, "none where no device can pair")
+check(P.offered(identity: true, appKit: true, shortcuts: true, macOS: 27, darkMode: true) == all, "Sill for Mac offers all of them")
+check(P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27, darkMode: true) == all.filter { $0 != "shortcut" }, "all but Shortcut with its switch off")
+check(P.offered(identity: true, appKit: false, shortcuts: true, macOS: 27, darkMode: true) == all.filter { !["pickColor", "stageManager", "quickNote", "notificationCenter", "controlCenter", "forceQuit", "gameOverlay", "askSiri", "darkMode"].contains($0) }, "nine need the app")
+check(P.offered(identity: true, appKit: true, shortcuts: true, macOS: 28, darkMode: false) == all.filter { $0 != "darkMode" }, "no Dark Mode on a macOS without the call for it")
+check([26, 25].map { v in all.filter { !P.offered(identity: true, appKit: true, shortcuts: true, macOS: v, darkMode: true)!.contains($0) } } == [["askSiri"], ["gameOverlay", "askSiri"]], "no Ask Siri before macOS 27, no Game Overlay before 26")
+check(P.offered(identity: false, appKit: true, shortcuts: true, macOS: 27, darkMode: true) == nil, "none where no device can pair")
 func refusal(_ ask: MacKeyAsk, offered: [String]? = all, paired: Bool = true, locked: Bool = false, shortcuts: Bool = true, recent: Int = 0, dark: Bool = false,
              silenced: Bool = false) -> Why? {
     P.refusal(ask, offered: offered, paired: paired, locked: locked, shortcuts: shortcuts, recent: recent, dark: dark, silenced: silenced)
@@ -118,7 +119,7 @@ for key in MacKey.allCases { for look in [nil, true, false] as [Bool?] {
     check(refusal(ask, dark: true, silenced: true) == ([.pickColor, .soundOutput].contains(key) && look != true ? .dark : nil), "\(key), the speakers silenced too")
 } }
 check(refusal(MacKeyAsk(key: "fold", n: 1)) == .unknown, "a key of later is not known")
-check(refusal(MacKeyAsk(key: "shortcut", n: 1), offered: P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27), shortcuts: false) == .off, "the switch off is said as that")
+check(refusal(MacKeyAsk(key: "shortcut", n: 1), offered: P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27, darkMode: true), shortcuts: false) == .off, "the switch off is said as that")
 check(P.turned(MacKeyAsk(key: "muteMic", n: 1), from: false) && !P.turned(MacKeyAsk(key: "muteMic", n: 1), from: true)
       && P.turned(MacKeyAsk(key: "muteMic", n: 1, on: true), from: true) && !P.turned(MacKeyAsk(key: "muteMic", n: 1, on: false), from: false), "a toggle: as said, else the other way")
 
@@ -262,13 +263,15 @@ let widget = win(69, "NotificationCenter", CGRect(x: 2192, y: 218, width: 360, h
 let center = win(47, "NotificationCenter", main, level: 23), menuBar = win(5, "", CGRect(x: 0, y: 0, width: 2560, height: 30), level: 24), desk = [widget, menuBar]
 func end(_ key: MacKey, _ before: [W], _ now: [W], over: Bool = false) -> MacPanel.End? { MacPanel.end(key, before: before, now: now, displays: screens, over: over) }
 check(MacPanel.keys.allSatisfy { MacPanel.owner($0) != nil } && MacKey.allCases.filter { MacPanel.owner($0) != nil }.count == 5, "five open something of macOS's")
+let volume = win(8, "ControlCenter", CGRect(x: 2200, y: 40, width: 300, height: 80))
+check(end(.controlCenter, desk, desk + [volume], over: true) == .nothing && end(.controlCenter, desk + [volume, win(9, "ControlCenter")], desk + [volume]) == .closed(win(9, "ControlCenter")), "a volume's picture is not Control Center")
 let owners: [MacKey: String] = [.forceQuit: "loginwindow", .controlCenter: "ControlCenter", .gameOverlay: "GameOverlayUI", .askSiri: "screencapture"]
 for (key, owner) in owners {
     let own = win(9, owner)
     check(end(key, desk, desk + [own]) == .opened(own), "\(key): its window came")
     check(end(key, desk, desk + [win(9, "Sill")]) == nil && end(key, desk, desk + [win(9, "")]) == nil, "\(key): another program's window is none")
     check(end(key, desk, desk) == nil && end(key, desk, desk, over: true) == .nothing, "\(key): nothing came, said only at the end")
-    check(end(key, desk + [own], desk) == .closed(own), "\(key): the press closed it")
+    check(end(key, desk + [own], desk) == .closed(own) && end(key, desk + [own, win(12, owner)], desk + [win(12, owner)]) == .closed(own), "\(key): the press closed it, whatever else of that program stays")
     check(end(key, desk + [own], desk + [win(10, owner)]) == .opened(win(10, owner)), "\(key): one in place of another")
     check(end(key, desk + [own], desk + [own], over: true) == .opened(own), "\(key): there all along is open")
     check(end(key, desk + [own], desk + [own]) == (key == .forceQuit ? .opened(own) : nil), "\(key): still there, so its closing is waited for, but for Force Quit's")
@@ -333,6 +336,24 @@ final class Screen: @unchecked Sendable {
     let watch = MacPanelWatch(look: { (s.now(), screens) }, pause: { s.paused += $0 })
     return (await watch.run(key) { s.pressedAt = s.looks; return no }, s)
 }
+/// A made-up Mac's look: it turns `after` so many looks from the call, or never.
+@MainActor final class Look { var dark: Bool, turnsAfter: Int?, looks = 0, askedFor: [Bool] = []; init(_ dark: Bool, _ after: Int?) { self.dark = dark; turnsAfter = after }
+    func now() -> Bool { looks += 1; if let n = turnsAfter, let to = askedFor.last, looks > n + 1 { dark = to }; return dark }
+    func asked(_ dark: Bool) { askedFor.append(dark) } }
+@MainActor func appearanceChecks() async {
+    for dark in [true, false] {
+        let mac = Look(dark, 3)
+        let end = await MacAppearance(isDark: { mac.now() }, set: { await mac.asked($0) }, pause: { _ in }).flip()
+        check(end.no == nil && mac.askedFor == [!dark] && mac.dark == !dark && mac.looks == 5, "asked for the other look once, and waited until the Mac has it")
+        check(end.line == "Dark Mode: SLSSetAppearanceThemeLegacy asked for \(dark ? "light" : "dark"), and the Mac is \(dark ? "light" : "dark") after 0.3 s.", end.line)
+        let deaf = Look(dark, nil)
+        var paused = 0.0
+        let not = await MacAppearance(isDark: { deaf.now() }, set: { await deaf.asked($0) }, pause: { s in await MainActor.run { paused += s } }).flip()
+        check(not.no?.why == .failed && deaf.askedFor == [!dark] && paused > 2 && paused + 1 < P.within(.darkMode), "a Mac that stays as it is: not done, in time")
+        check(not.line.contains("still \(dark ? "dark" : "light")") && not.line.contains(MacAppearance.name) && not.line.contains("docs/PRIVATE-CALLS.md"), not.line)
+    }
+    check(MacAppearance.missing(macOS: "28.0") == "Dark Mode: macOS 28.0 has no SLSSetAppearanceThemeLegacy, so no device is offered the Dark Mode key. It needs a new way (docs/PRIVATE-CALLS.md).", "a macOS without it")
+}
 @MainActor func panelChecks() async {
     let mine = win(9, "ControlCenter")
     var (got, s) = await watched(.controlCenter) { $0 < 3 ? desk : desk + [mine] }
@@ -395,6 +416,8 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     func eject() async -> Result<(gone: [String], busy: [String]), No> { did.append("eject"); await hold("eject"); await pause(); return .success(disks) }
     func pickColor() async -> Result<String, No> { did.append("pick"); await pause(); return pick }
     func canSleep() async -> Bool { sleeps }
+    var switchesAppearance = true, appearance: No?
+    func switchAppearance() async -> No? { did.append("appearance"); await hold("appearance"); return appearance }
     func sleep() { did.append("sleep") }
     func open(_ place: MacPlace) async -> Result<Int32?, No> { did.append("open \(place)"); await hold("open"); return opens }
     func quit() { did.append("quit") }
@@ -611,6 +634,9 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     x = await r.answer(r.ask("fill", look: true)); check(x?.why == nil && x?.done == nil && r.mac.did.last == "open askSiri for iPhone", "a look at a key with nothing to say")
     x = await r.answer(r.ask("fold")); check(x?.why == "unknown" && x?.key == "fold", "a key of later is answered")
 
+    x = await r.answer(r.ask("darkMode")); check(x?.done == true && x?.say == nil && r.mac.did.last == "appearance" && r.hub.switchesAppearance, "Dark Mode, done once the Mac looks so")
+    r.mac.appearance = MacKeyPolicy.No(.failed)
+    x = await r.answer(r.ask("darkMode")); check(x?.done == false && x?.say?.contains("light and dark") == true, "a macOS that no longer does it: said")
     // Open: only a place, and the device follows it.
     x = await r.answer(r.ask("open", with: "getsill.app")); check(x?.done == true && r.mac.did.last?.contains("https://getsill.app") == true && r.opened == [42], "an address opened, and followed")
     let opened = r.mac.did.count
@@ -686,7 +712,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     check(r.sent.filter { $0.answer.n == long }.count == 1 && r.log.contains { $0.contains("stopped before it was done") }, "answered once; what became of it is in the log")
     let more = ["1", "2", "3", "4", "5"].map { r.ask("shortcut", with: "\($0)" + id.dropFirst()) }
     x = await r.answer(more[4]); check(x?.why == "busy" && x?.say?.contains("4") == true, "four at once")
-    r.standing[r.a]?.shortcuts = false; r.standing[r.a]?.offered = P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27)
+    r.standing[r.a]?.shortcuts = false; r.standing[r.a]?.offered = P.offered(identity: true, appKit: true, shortcuts: false, macOS: 27, darkMode: true)
     x = await r.answer(r.ask("shortcut", look: true)); check(x?.why == "off" && x?.items == nil, "the switch off: no list")
     x = await r.answer(r.ask("shortcut", with: id)); check(x?.why == "off", "and none run")
     check(!r.log.contains { $0.contains(id) || $0.contains("é") }, "no shortcut in the log")
@@ -765,6 +791,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
 }
 
 Task { @MainActor in
+    await appearanceChecks()
     await panelChecks()
     await hubChecks()
     print("\(checks) checks, \(failures) failed")

@@ -23,7 +23,7 @@ def watch_memory(most_kb=2_000_000):
 threading.Thread(target=watch_memory, daemon=True).start()
 W, P, H = "Sources/StreamProtocol/MacKeys.swift", "Sources/SillHost/MacKeyPolicy.swift", "Sources/SillHost/MacKeyHub.swift"
 C, L, A = "Sources/SillHost/CommandRun.swift", "iOSClient/MacKeyLink.swift", "Sources/SillHost/MacKeyAway.swift"
-N = "Sources/SillHost/MacPanel.swift"
+N, Q = "Sources/SillHost/MacPanel.swift", "Sources/SillHost/MacAppearance.swift"
 M = [
     # The wire
     ("kind 67 as 251", "Sources/StreamProtocol/StreamMessage.swift", "    case macKey = 67", "    case macKey = 251"),
@@ -100,11 +100,13 @@ M = [
     ("a game not asked for", P, "Game Overlay only opens while you’re playing a game on your Mac.", "Game Overlay didn’t open on your Mac."),
     ("a time too short for the looks", P, ".askSiri: return 9", ".askSiri: return 4"),
     ("any program's window", N, "guard let owner = owner(key), window.owner == owner else { return false }", "guard owner(key) != nil else { return false }"),
-    ("a notification is Notification Center", N, "guard key == .notificationCenter else { return true }", "return true"),
-    ("one under the windows is Notification Center", N, "window.layer > 0 && displays", "displays"),
+    ("a notification is Notification Center", N, "&& displays.contains { MacKeyPolicy.Windows.near($0, window.frame) }", ""),
+    ("a volume's picture is Control Center", N, "return window.frame.height >= 300", "return true"),
+    ("one under the windows is Notification Center", N, "window.layer > 0 && displays.contains", "displays.contains"),
     ("one that came is not seen", N, "return .opened(new) }", "return nil }"),
     ("one that went is not seen", N, "return .closed(gone) }", "return nil }"),
-    ("closed as another came", N, "if let gone = was.first, isThere.isEmpty {", "if let gone = was.first {"),
+    ("closed though it is there", N, "was.first(where: { one in !isThere.contains { $0.id == one.id } })", "was.first"),
+    ("closed only as all of that program's go", N, "was.first(where: { one in !isThere.contains { $0.id == one.id } })", "isThere.isEmpty ? was.first : nil"),
     ("macOS's no not heard", N, "return .refused(said) }", "return nil }"),
     ("an old notice heard", N, "one.owner == notices && !before.contains { $0.id == one.id }", "one.owner == notices"),
     ("a notice for any key", N, "if key == .askSiri, let said", "if let said"),
@@ -133,6 +135,19 @@ M = [
     ("two of macOS's own at once", H, "inTime(key, \"open something of macOS's\", for: name", "inTime(key, for: name"),
     ("what there is to say left out", H, "case .success(let words): a.say = words", "case .success: break"),
     ("macOS's own wait their turn", H, ".open, .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri:\n            Task {", ".open:\n            Task {"),
+    # Dark Mode
+    ("Dark Mode without the call for it", P, "case .darkMode: return appKit && darkMode", "case .darkMode: return appKit"),
+    ("Dark Mode without the app", P, "case .darkMode: return appKit && darkMode", "case .darkMode: return darkMode"),
+    ("a macOS that no longer does it, said as any failure", P, "        case (.failed, .darkMode): return \"This version of macOS doesn’t let Sill switch between light and dark anymore.\"\n", ""),
+    ("always dark", Q, "let dark = await !isDark()", "let dark = true"),
+    ("the look it has asked for", Q, "let dark = await !isDark()", "let dark = await isDark()"),
+    ("the call taken at its word", Q, "if await isDark() == dark {", "if true {"),
+    ("not asked at all", Q, "        await set(dark)\n", ""),
+    ("one look and no more", Q, "for n in 0...Self.looks {", "for n in 0...0 {"),
+    ("still light said as done", Q, "return (No(.failed), \"Dark Mode", "return (nil, \"Dark Mode"),
+    ("no pause between the looks", Q, "if n > 0 { await pause(Self.every) }", ""),
+    ("looks past the key's time", Q, "looks = 30", "looks = 60"),
+    ("Dark Mode not done", H, "case .darkMode: failed = await inTime(key, for: name) { await self.doer.switchAppearance() }", "case .darkMode: break"),
     # Disks, apps, shortcuts, colors
     ("a server ejected", P, "&& $0.local && (", "&& ("),
     ("a disk inside the Mac ejected", P, "$0.internal == false)", "$0.internal != nil)"),
@@ -233,6 +248,7 @@ T = [
     ("a window moved on the main thread", S, ": await MacKeyAway.run { MacKeyWindows.move(which, key, areas: areas) }", ": MacKeyWindows.move(which, key, areas: areas)"),
     ("Sill's own window moved off it", S, "let why = which.pid == getpid() ? MacKeyWindows.move(which, key, areas: areas) : await", "let why = await"),
     ("Switch App on the main thread", S, "guard pid == getpid() ? Self.bringForward(pid: pid) : await MacKeyAway.run({ Self.bringForward(pid: pid) }) else", "guard activate(pid: pid) else"),
+    ("Dark Mode's call on the main thread", D, "set: { dark in await MacKeyAway.run { Calls.appearance(call, dark) } })", "set: { dark in Calls.appearance(call, dark) })"),
     ("the window list on the main thread", S, "look: { await MacKeyAway.run { MacPanelCalls.look() } }", "look: { MacPanelCalls.look() }"),
     ("the Apple menu on the main thread", S, "let menu = await MacKeyAway.run { MacPanelCalls.forceQuit(", "let menu = ({ $0() }) { MacPanelCalls.forceQuit("),
     ("an item pressed without its rule", K, "guard MacPanel.isForceQuit(raw) else { continue }", "guard MacPanel.isEscape(raw) else { continue }"),

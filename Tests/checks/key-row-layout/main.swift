@@ -437,7 +437,7 @@ check("R10 its words", C.hint.hasPrefix("Tap a key") && C.back == "Bar and Keys"
 
 typealias M = KeyRowMac
 for (id, name) in waits { eq(M.key(KeyRowKeys.byID[id]!), MacKey(rawValue: name), "R11 \(id) is the Mac's \(name)") }
-eq(waits.values.filter { MacKey(rawValue: $0) == nil }, ["darkMode"], "R11 a Mac can do each but Dark Mode, which stays out")
+eq(waits.values.filter { MacKey(rawValue: $0) == nil }, [], "R11 a Mac can do each")
 eq(Set(MacKey.allCases).subtracting(waits.values.compactMap(MacKey.init)), [.switchApp], "R11 and Switch App has a key of its own")
 check("R11 no other key is the Mac's", KeyRowKeys.all.allSatisfy { waits[$0.id] != nil || M.key($0) == nil })
 eq([M.does(nil), M.does(["fill", "later"])], [[], ["fill", "later"]], "R11 what a Mac says")

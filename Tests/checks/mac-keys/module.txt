@@ -9,6 +9,7 @@ Sources/StreamProtocol/StreamMessage.swift
 Sources/StreamProtocol/Switcher.swift
 Sources/SillHost/CommandRun.swift
 Sources/SillHost/GestureChords.swift
+Sources/SillHost/MacAppearance.swift
 Sources/SillHost/MacKeyAway.swift
 Sources/SillHost/MacKeyHub.swift
 Sources/SillHost/MacKeyPolicy.swift

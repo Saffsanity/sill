@@ -25,6 +25,9 @@ protocol MacKeyDoing: AnyObject {
     func pickColor() async -> Result<String, No>
     func canSleep() async -> Bool
     func sleep()
+    /// Whether this macOS has the call that switches between light and dark, and the switch: nil once the Mac looks so.
+    var switchesAppearance: Bool { get }
+    func switchAppearance() async -> No?
     /// Opened; the process that shows it, when it is known.
     func open(_ place: MacPlace) async -> Result<Int32?, No>
     /// Sill quits.
@@ -90,6 +93,7 @@ final class MacKeyHub {
     private var listing: Task<Result<[MacKeyAnswer.Item], No>, Never>?
     private var picking = false
     private let errands = MacKeyErrands()
+    var switchesAppearance: Bool { doer.switchesAppearance }
     /// What the Mac still owes an end, by name.
     var out: Set<String> { errands.out }
     private var quitting = false
@@ -288,6 +292,7 @@ final class MacKeyHub {
         // One name for the four: two at once would move one window to two places.
         case .leftHalf, .rightHalf, .fill, .nextDisplay: failed = await inTime(key, "move a window", for: name) { await self.moveWindow(key) }
         case .stageManager, .quickNote: failed = pressHotKey(key)
+        case .darkMode: failed = await inTime(key, for: name) { await self.doer.switchAppearance() }
         // One name for the five: a second one while the first is looked for would take the first one's window for its own.
         case .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri:
             switch await inTime(key, "open something of macOS's", for: name, { await self.openPanel(key, name) }) {
