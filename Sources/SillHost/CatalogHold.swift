@@ -9,8 +9,8 @@ import StreamProtocol
 /// installed apps' names, the cursor.
 ///
 /// At home (since 2026-12-28; docs/steps/2026-12-28-weak-home.md) the link shows first what it is (`Pace`): a few go at once,
-/// twice as many each time they have arrived, and all the rest as soon as some arrived at `openRate`, a few hundredths of a
-/// second on a good link, where nothing ever waits again. A few that are not there within `tryBack` say a weak link: from
+/// twice as many each time they have arrived, and all the rest as soon as the link has shown that it takes them within
+/// `openWithin`, a few hundredths of a second later on a good one, where nothing ever waits again. A few that are not there within `tryBack` say a weak link: from
 /// then on the rules below, as away, so its first picture waits behind those few and not behind a megabyte.
 ///
 /// - What waits: a newer icon of an app, or thumbnail of a window, takes the older one's place, so the hold is never
@@ -85,8 +85,9 @@ struct CatalogHold {
     /// Not there after this long, the lists ahead of them with them: a weak link (under about 5 Mbit/s), or one that answers
     /// late, which the rules for a weak one also suit. What went to try it holds the picture back by less than half a second.
     static let tryBack: Double = 0.125
-    /// There at this many bytes a second: a good one (20 Mbit/s; everything is there within half a second).
-    static let openRate: Double = 2_500_000
+    /// All that still waits would be there within this long, as fast as the last few came: a good one. 0.8 MB of icons at
+    /// 20 Mbit/s are, at 8 not.
+    static let openWithin: Double = 0.5
     /// Something else kept them from going for this long (a keyframe on its way): the rules for a weak link, which a good one
     /// also does well by.
     static let tryFor: Double = 1
@@ -102,7 +103,8 @@ struct CatalogHold {
         if let t = trial {
             if reached >= t.end {
                 trial = nil
-                if Double(t.bytes) >= Self.openRate * max(now - t.went, Self.lookTrying) { return open() }
+                let rest = messages.values.reduce(0) { $0 + $1.count }
+                if Double(rest) * max(now - t.went, Self.lookTrying) <= Double(t.bytes) * Self.openWithin { return open() }
                 tries *= 2
             } else if now - t.went >= Self.tryBack {
                 pace = .paced

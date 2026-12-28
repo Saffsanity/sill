@@ -302,8 +302,10 @@ for m in [0.5, 1.0] {
 }
 let two = atHome(rate: mbit(2), rtt: 0.04)
 check("home, 2 Mbit/s: the same (\(two.went.map(\.n)))", two.h.pace == .paced && two.went.map(\.n) == [H.tryFirst])
-let eight = atHome(rate: mbit(8), rtt: 0.02)
-check("home, 8 Mbit/s: \(eight.went.map(\.n)) go before it is known for no good one, a fifth of a second of it", eight.h.pace == .paced && (H.tryFirst...34).contains(eight.went.map(\.n).reduce(0, +)))
+let twenty = atHome(rate: mbit(20), rtt: 0.01)
+check("home, 20 Mbit/s: all went within \(f(twenty.went.last!.t)) s (\(twenty.went.map(\.n)))", twenty.h.pace == .open && twenty.h.isEmpty && twenty.went.last!.t <= 0.2)
+let eightMbit = atHome(rate: mbit(8), rtt: 0.02)
+check("home, 8 Mbit/s: \(eightMbit.went.map(\.n)) go before it is known for no good one, a fifth of a second of it", eightMbit.h.pace == .paced && (H.tryFirst...34).contains(eightMbit.went.map(\.n).reduce(0, +)))
 h = H(now: 0, home: true)
 for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 6000), now: 0) }
 check("home, TCP says nothing of what arrived: all at once, as ever", h.ready(link(picture: true, reached: nil), now: 0) == 50 && h.pace == .open)
@@ -323,7 +325,9 @@ check("home, there after 0.12 s, no good link by its rate: twice as many", h.rea
 h = H(now: 0, home: true)
 for i in 0..<50 { h.hold(.icon("app\(i)"), Data(count: 30_000), now: 0) }
 for _ in 0..<h.ready(link(reached: 0), now: 0) { _ = h.next(); h.went(end: 120_000, now: 0) }
-check("home, 120 KB there within 48 ms (20 Mbit/s): a good link, the other 46 at once", h.ready(link(reached: 120_000), now: 0.048) == 46 && h.pace == .open)
+var brisk = h
+check("home, 120 KB there within 43 ms, so the other 1.4 MB within half a second: a good link, all 46 at once", brisk.ready(link(reached: 120_000), now: 0.043) == 46 && brisk.pace == .open)
+check("…within 44 ms, so not quite: twice as many", h.ready(link(reached: 120_000), now: 0.044) == 8 && h.pace == .trying)
 
 // MARK: The log's line
 
