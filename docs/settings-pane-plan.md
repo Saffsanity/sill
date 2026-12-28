@@ -419,4 +419,5 @@ the mockup's, and his to confirm.
 - **A row stays while its switch is turned**, though its note, by which it was found, may read otherwise then: what is found changes
   only with what is typed and with which settings there are.
 - **Nothing found**: "No settings match “…”." Cleared, by its button or by Esc, the list is back. Scrolling puts the keyboard away,
-  and so does opening a menu.
+  and so does opening a menu. A turn or a fold does not (`SettingsSearch.Keyboard`); from two pages to one list it goes to the first
+  page, so that a menu open beside the search does not lie over it.
