@@ -210,11 +210,14 @@ enum RemoteDialPolicy {
     /// Why a dial failed, for the status line (§7.8), most telling first in `priority`.
     enum Failure: String, CaseIterable, Equatable {
         case wrongMac, revoked, remoteOff, busy, refused, vpnOff, nameNotFound, localNetwork, notSill, noAnswer
+        /// Nothing was dialed: this device has no address of the Mac's (`failed`; SavedMacs.hasAddress).
+        case noAddress
     }
 
     /// Wrong Mac first (the pin failed: acting on anything else would be wrong), then the Mac's own
-    /// answers, then what this device can fix, then silence.
-    static let priority: [Failure] = [.wrongMac, .revoked, .remoteOff, .busy, .refused, .vpnOff, .nameNotFound, .localNetwork, .notSill, .noAnswer]
+    /// answers, then what this device can fix, then silence. A dial with no address has no other failure.
+    static let priority: [Failure] = [.wrongMac, .revoked, .remoteOff, .busy, .refused, .vpnOff, .nameNotFound, .localNetwork, .notSill, .noAnswer,
+                                      .noAddress]
 
     static func worst(_ failures: [Failure]) -> Failure? {
         priority.first { failures.contains($0) }
@@ -222,8 +225,11 @@ enum RemoteDialPolicy {
 
     /// A dial every attempt of which failed (RemoteConnector): its most telling failure, no answer
     /// when none counted, and the address that failure came from (the first attempt that ended so;
-    /// with none, the first address dialed), for the status line (RemoteCopy.dialFailure).
+    /// with none, the first address dialed), for the status line (RemoteCopy.dialFailure). A dial with
+    /// nothing to dial never asked the Mac anything, so it must not say that the Mac didn't answer: a Mac
+    /// paired at home while its Remote Access was off has given this device no address (2026-12-21).
     static func failed(_ results: [(Failure, Candidate)], candidates: [Candidate]) -> (failure: Failure, candidate: Candidate?) {
+        guard !candidates.isEmpty else { return (.noAddress, nil) }
         let failure = Self.worst(results.map(\.0)) ?? .noAnswer
         return (failure, results.first { $0.0 == failure }?.1 ?? candidates.first)
     }
@@ -311,8 +317,9 @@ enum RemoteDialPolicy {
 
 /// The status line's words for a remote dial that failed and for a goodbye (§7.8).
 enum RemoteCopy {
+    /// `onlyIPv6`: the dial had no way in from the internet but IPv6 addresses (`onlyIPv6(_:)`).
     static func dialFailure(_ failure: RemoteDialPolicy.Failure, mac: String, candidate: RemoteDialPolicy.Candidate?,
-                            vpnName: String?, device: String) -> String {
+                            vpnName: String?, device: String, onlyIPv6: Bool = false) -> String {
         let at = candidate?.display ?? "its address"
         switch failure {
         case .wrongMac:
@@ -339,10 +346,31 @@ enum RemoteCopy {
             return "Something answered at \(at), but it isn’t Sill. Your home’s internet address may have changed."
         case .noAnswer:
             if let c = candidate, c.kind == MacAddress.internet, !c.isName {
+                // The Mac's own IPv6 address and nothing else: its router did not say its internet address and nobody
+                // typed one (issue #511). Most routers let nothing in from outside to such an address, and a port
+                // forward opens the router's other one, which this device was never given. Or the router did say, and
+                // the Mac gives no device that address: a provider's that many homes share, which no forward opens
+                // (HostStatus.Router.carrierNAT), or another router's. This device is not told which.
+                if c.isIPv6, onlyIPv6 {
+                    return "\(mac) didn’t answer at \(at). Most routers let nothing in to an address like this. In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once. If your provider shares that address among homes, use a VPN instead."
+                }
                 return "\(mac) didn’t answer at \(at). If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac."
             }
             return vpnName.map { "\(mac) didn’t answer. It may be asleep, or \($0) may be off on the Mac." } ?? "\(mac) didn’t answer. It may be asleep."
+        case .noAddress:
+            // The Mac tells a device its addresses while Remote Access is on, over any connection at home (kind 18).
+            return "This \(device) has no address for \(mac) away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."
         }
+    }
+
+    /// Whether the only ways in from the internet among `addresses` (every address the dial had: the Mac's list and the
+    /// typed ones) are IPv6 addresses: no name and no IPv4 address, which is what a Mac tells whose Address name is
+    /// empty and whose router did not say its internet address (issue #511), or said one that many homes share or that is
+    /// another router's. False with no internet address at all. A VPN's and a
+    /// home network's addresses are no way in from the internet, whatever kind they were saved with.
+    static func onlyIPv6(_ addresses: [MacAddress]) -> Bool {
+        let internet = addresses.filter { $0.kind == MacAddress.internet && !RemoteDialPolicy.isVPNAddress($0.host) }
+        return !internet.isEmpty && internet.allSatisfy { $0.host.contains(":") }
     }
 
     /// The VPN that a dial's "didn't answer" names on the Mac ("…or Tailscale may be off on the

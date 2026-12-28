@@ -1267,6 +1267,23 @@ own in its place." Not tried on a real Mac.
 a kept one is still there after a restart of the Mac, when the Sill that installed it is long gone; where the button lands;
 and 25.4's replacement.
 
+## 26. A feed Sill Camera lost is seen and begun again (2026-12-25)
+
+The review of 2026-12-21: Sill judged Sill Camera's demand only until it named Sill as its feeder. When macOS stopped the
+feed's stream by itself (a user switch did on 2026-12-21; §22 stops the feed first in that case), Sill Camera forgot Sill
+and what it was told to show, and Sill read that every second and passed over it: Settings said Ready, devices were still
+offered the camera, and apps saw Sill Camera's words until the switch was turned off and on.
+
+- `CameraSinkPolicy.lost`: a demand that names no feeder, or another one, while Sill feeds it. A demand that could not be
+  read is no such word: it is not known.
+- Sill ends its side of the feed (the devices are no longer offered the camera, Settings no longer says Ready), looks for
+  Sill Camera again after 1 s and feeds it anew; lost again at once, after 2 s, 4 s, a minute at most (`feedsAgain`), so
+  two Sills that take the feed from each other never loop fast. A feed kept for a minute starts the count again.
+- The sink's queue is held to the two frames the rules count on (`Slots`): CoreMediaIO makes it for ten, whatever Sill
+  Camera asks (`sinkQueueSize`), so ten old frames stood in it once Sill Camera stopped taking them. The two that can still
+  be left in it as the feed stops are not taken out by hand: whether CoreMediaIO gives them back is not known, and two
+  readers of one queue would be worse than two frames.
+
 ## Progress
 
 **2026-11-18, the first building run** (branch `camera`, pull request #401; notes in

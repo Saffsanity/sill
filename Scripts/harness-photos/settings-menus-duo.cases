@@ -20,7 +20,7 @@ flat-row-thanks   -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSetti
 flat-thanks       -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillThanks 1
 flat-thanks-contributors -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillThanks 2
 flat-touch-ax3    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
-# The book pose: the Mac's part on the leading page, this device's on the other.
+# The book pose: the first screen's two parts side by side, then the menus beside the open one's page.
 book-first        -SillLayout 951x669 -SillHinge half -SillSettings 1 --pose=book
 book-picture      -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage picture --pose=book
 book-touch        -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch --pose=book
