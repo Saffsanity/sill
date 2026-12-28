@@ -471,7 +471,8 @@ the cable or to Wi-Fi keeps the same `StreamScreen` and its `pictureAt`.
   stays bright and only the bar (or the laptop half) dims.
 - **The card:** the drawer's and the panel's material (HostSettingsPanel.swift:58-61):
   `Palette.bar`, 20 pt corners, a 1 pt white border at 10 %, the shadow (black 65 %, radius 30,
-  y 24), 14 pt padding as the panel's, `.tint(Palette.accent)`; dark like the rest of the app.
+  y 24; none on a card over its targets that would throw it on them, `TourPolicy.shades`, since
+  2026-12-24), 14 pt padding as the panel's, `.tint(Palette.accent)`; dark like the rest of the app.
   - **Title:** `.headline`, `Palette.text`, a header for VoiceOver.
   - **Subtitle,** on two cards only (§7): `.footnote`, `Palette.muted`.
   - **Rows:** a symbol column 22 pt wide (`@ScaledMetric(relativeTo: .subheadline)`) in

@@ -9,6 +9,8 @@ struct ConnectionPane<Done: View>: View {
     /// Nil: closed.
     let details: ConnectionDetails?
     let layout: SettingsPane.Layout
+    /// The Duo's fold: in the laptop pose, where Settings is one list, the card is still a page below it.
+    let fold: FoldInfo
     /// Reduce Motion: it fades in and out where it stands.
     let fades: Bool
     let motion: Animation
@@ -21,7 +23,7 @@ struct ConnectionPane<Done: View>: View {
     @State private var pull: CGFloat = 0
 
     var body: some View {
-        let place = layout.cardPlace
+        let place = layout.cardPlace(around: fold)
         ZStack(alignment: .topLeading) {
             if let details {
                 if place == .page {
@@ -99,7 +101,7 @@ struct ConnectionPane<Done: View>: View {
 
     /// Beside the fold: this device's page, the way back and the name as a menu's page has them.
     private func page(_ details: ConnectionDetails) -> some View {
-        let room = layout.page(layout.deviceScroll), column = layout.device
+        let room = layout.belowFold(fold) ?? layout.page(layout.deviceScroll), column = layout.device
         return VStack(alignment: .leading, spacing: 0) {
             SettingsPageHeader(title: ConnectionDetails.page, words: nil, focus: focus, back: back) {
                 if layout.arrangement == .twoColumns { done() }

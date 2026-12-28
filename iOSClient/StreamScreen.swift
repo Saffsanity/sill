@@ -215,6 +215,8 @@ struct StreamScreen: View {
     /// The part of `latched` a use does not spend: a modifier locked by a long press on its cap
     /// (ModifierLock, with Hold to Lock Modifiers on). Lives here with `latched`, for the same reason.
     @State private var locked: KeyModifiers = []
+    /// The page the key row was left on, for the row another way up or on the iPhone Duo's other display makes.
+    @State private var keyRowPlace = KeyRowPlace()
     /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): turned off, every lock
     /// is let go (ModifierLock.switchedOff).
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
@@ -323,6 +325,8 @@ struct StreamScreen: View {
     @AppStorage(StreamFrameRate.highFrameRateAwayKey) private var highFrameRateAway = StreamFrameRate.highFrameRateAwayDefault
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178): Direct Touch by default.
     @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
+    /// The trackpad in the middle of the touch controller (`touchPad`): on unless turned off.
+    @AppStorage(GamepadPolicy.touchTrackpadKey) private var controllerTrackpad = GamepadPolicy.touchTrackpadDefaultOn
     /// Larger Picture as it was in effect when the Settings panel opened (`largerPictureNow`), which
     /// the arrangement keeps until the panel closes; nil while it is closed. The panel hangs under row
     /// 1, which the arrangement moves by the picture's growth (157 pt on an 18 Pro Max), so a change
@@ -521,10 +525,13 @@ struct StreamScreen: View {
                                                           height: geo.size.height + readerTop + geo.safeAreaInsets.bottom),
                                              pictureTop: sideTop + readerTop)
             } ?? hiddenRoomPlain
+            // Where the touch controller stands while it is on, and so whether the picture takes touches beside it.
+            let controller = touchPadPlace(geo, posture: read, insets: insets, hidden: hidden)
             ZStack {
                 Group {
                     layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room,
                             cover: cover.map { ($0, hidden ? geo.size.width : geo.size.width + $0.width) }, side: side, discTop: discTop)
+                        .environment(\.pictureTakesTouches, TouchPadRoom.pictureTakesTouches(controller?.standing))
                 }
                 // The bar around iOS's pill, the picture clear of its disc: one move each way; at once under Reduce Motion.
                 .animation(reduceMotion ? nil : chromeMotion, value: dotShows)
@@ -535,10 +542,11 @@ struct StreamScreen: View {
                 // Under Settings, which covers all of it, nothing for VoiceOver either (the pane is modal too).
                 .modifier(HiddenUnderSettings(hidden: settingsOpen))
                 // The pointer sprite follows the layout and touch mode: the trackpad's arrow shows in
-                // the laptop layout (unless full screen hides the trackpad) or when Trackpad mode is chosen
-                // (#178), and a rotation or mode change re-renders it at once; the Mac's arrow stays.
+                // the laptop layout (unless full screen hides the trackpad), when Trackpad mode is chosen (#178) or while
+                // the touch controller has its trackpad, and a rotation or mode change re-renders it at once; the Mac's arrow stays.
                 .onChange(of: TouchMode.showsPointer(isPortrait: DuoLayout.of(geo.size).isPortrait && !hidden,
-                                                     mode: TouchMode.stored(touchModeRaw)), initial: true) { _, show in
+                                                     mode: TouchMode.stored(touchModeRaw),
+                                                     controllerTrackpad: controllerTrackpad && TouchPadDebug.shows(client.touchPadShown)), initial: true) { _, show in
                     client.setPointerLayout(portrait: show)
                 }
                 // The clipboard's chip on screen or not: its 20 s run only while it is, and VoiceOver
@@ -561,7 +569,7 @@ struct StreamScreen: View {
                 }
                 // The touch controller (TouchPadLayer; off unless turned on): over the layouts and the swipe in's preview,
                 // so it stands still while the controls come and go around it.
-                touchPad(geo, posture: read, insets: insets, hidden: hidden, sideways: layout == .landscape)
+                touchPad(controller, hidden: hidden, sideways: layout == .landscape)
                 // Settings › Full Screen hid nothing: why, on the hint's card in the middle of the picture (`refuseHide`).
                 if !hidden, let refusedLine {
                     let panel = tourTargets[.stream] ?? room
@@ -749,6 +757,7 @@ struct StreamScreen: View {
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
             // And the function row's icons, for every key row on it (KeyRow: Function Keys).
             .environment(\.macTakesSpecialKeys, SpecialKey.macTakes(client.hostSpecialKeys))
+            .environment(\.keyRowPlace, keyRowPlace)
             #if DEBUG
             // The console's line for the gates: what Larger Picture's rule made of the switch and of
             // what streams, on a phone held upright, each time one of them or the outcome changes.
@@ -902,7 +911,7 @@ struct StreamScreen: View {
             drawerSearchPending = open && AppDrawer.searchesOnOpen(personsKeyboardUp: keyboardShown, hardwareKeyboard: overlay.policy.attached, client: client)
         }
         .onChange(of: settingsOpen) { _, _ in client.noteAction() }
-        .modifier(SettingsCovers(client: client, open: settingsOpen))
+        .modifier(SettingsCovers(client: client, open: settingsOpen, quickOpened: quickOpenShown))
         .modifier(UnlockFollows(client: client, model: unlockModel, settingsOpen: settingsOpen))
         .modifier(AaFollows(client: client, held: $aaHeld))
         .onChange(of: keyboardShown) { _, _ in client.noteAction() }
@@ -1584,6 +1593,15 @@ struct StreamScreen: View {
         keyboardBeforeSettings = false
     }
 
+    /// A widget or the Control Center button asked for something on the Mac that streams here: what was left open over the
+    /// picture goes, so what was asked for is what shows.
+    private func quickOpenShown() {
+        closeSettings(.done)
+        windowMenu = nil
+        scaleOpen = false
+        withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
+    }
+
     /// The bars' way to Settings (TopBar, PortraitStreamScreen): open, or close; `restoreKeyboard` false from
     /// the Apps and Keyboard buttons, which decide about the keyboard themselves (a bar's control), true from
     /// the Settings button (the person's own close; under the pane, as are they).
@@ -2078,14 +2096,14 @@ struct StreamScreen: View {
     @ViewBuilder
     private func layouts(_ duo: DuoLayout, size: CGSize, posture: DuoPosture, largerKeyboard: CGFloat?, hidden: Bool,
                          room: CGRect, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil,
-                         side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
+                         side: CoverSide? = nil, discTop: CGFloat = 0, beside: EdgeInsets = EdgeInsets()) -> some View {
         switch duo {
         case .innerLandscape:
             landscape(bar: .regular, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
-                      room: room, preview: preview)
+                      room: room, preview: preview, beside: beside)
         case .outerLandscape:
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
-                      room: room, preview: preview, side: side, discTop: discTop)
+                      room: room, preview: preview, side: side, discTop: discTop, beside: beside)
         case .innerPortrait:
             portrait(metrics: .regular, hidden: hidden, room: room, preview: preview)
         case .outerPortrait:
@@ -2111,7 +2129,9 @@ struct StreamScreen: View {
             ? PhonePortraitLayout.keyboard(for: shown.size, largerPicture: largerPictureNow, foldable: posture.hinge != .unknown) : nil
         // The Duo's cover upright: the rows over the camera's column past the safe area, as when shown.
         return layouts(duo, size: shown.size, posture: posture, largerKeyboard: keyboard, hidden: false, room: .zero, preview: true,
-                       cover: duo == .outerPortrait ? cover.map { ($0, shown.width + $0.width) } : nil)
+                       cover: duo == .outerPortrait ? cover.map { ($0, shown.width + $0.width) } : nil,
+                       // The sides the bar's colour reaches into when it lands: no safe area is left here to say them.
+                       beside: EdgeInsets(top: 0, leading: insets.left, bottom: 0, trailing: insets.right))
             .frame(width: shown.width, height: shown.height)
             .transformPreference(TourTargetsKey.self) { $0 = [:] }
             .transformPreference(KeyboardToggleFrameKey.self) { $0 = nil }
@@ -2136,31 +2156,74 @@ struct StreamScreen: View {
 
     // MARK: The touch controller
 
-    /// The touch controller where TouchPadRoom.standing puts it: the place the layout with the controls shown gives it, in
-    /// Full Screen too, so hiding them moves none of it (Noah, 2026-12-22). `posture`: as read, not as Full Screen's
-    /// layouts take it. A locked Mac's cover hides it where it lies over the picture, as it hides the picture.
-    @ViewBuilder private func touchPad(_ geo: GeometryProxy, posture: DuoPosture, insets now: FullScreenPolicy.Insets, hidden: Bool,
+    /// Where TouchPadRoom.standing puts the touch controller, and the layout that gives it that place: the one with the
+    /// controls shown, in Full Screen too, so hiding them moves none of it (Noah, 2026-12-22). `posture`: as read, not as
+    /// Full Screen's layouts take it. Nil while the controller does not show.
+    private func touchPadPlace(_ geo: GeometryProxy, posture: DuoPosture, insets now: FullScreenPolicy.Insets,
+                               hidden: Bool) -> (layout: TouchPadRoom.Layout, standing: TouchPadRoom.Standing)? {
+        guard TouchPadDebug.shows(client.touchPadShown) else { return nil }
+        let aspect = client.duoPaneAspect(textScale: textScale), insets = insetsWhenShown(now)
+        let safe = TouchPadLayout.Insets(top: insets.top, left: insets.left, bottom: insets.bottom, right: insets.right)
+        let read = DuoPosture.occlusions(geo, duoEnvironment), whole = DuoPosture.screen(geo, duoEnvironment)
+        let closed = posture.hinge == .closed && CameraCorner.camera(read, screen: whole) != nil
+        let screen = TouchPadRoom.Screen(size: geo.size, hidden: hidden, safe: safe, posture: posture,
+                                         camera: closed ? CameraCorner.kept(read, screen: whole) : nil)
+        let layout = touchPadLayout(screen, aspect: hidden ? shownAspect ?? aspect : aspect)
+        var standing = TouchPadRoom.standing(screen, layout, side: TouchPadDebug.side, video: client.videoSize)
+        standing.trackpad = controllerTrackpad
+        return (layout, standing)
+    }
+
+    /// The touch controller at its place (`touchPadPlace`). A locked Mac's cover hides it where it lies over the picture, as
+    /// it hides the picture.
+    @ViewBuilder private func touchPad(_ placed: (layout: TouchPadRoom.Layout, standing: TouchPadRoom.Standing)?, hidden: Bool,
                                        sideways: Bool) -> some View {
         let aspect = client.duoPaneAspect(textScale: textScale)
         Group {
-            if TouchPadDebug.shows(client.touchPadShown), !drawerOpen, client.lockShade == nil || !(sideways || hidden) {
-                let insets = insetsWhenShown(now)
-                let safe = TouchPadLayout.Insets(top: insets.top, left: insets.left, bottom: insets.bottom, right: insets.right)
-                let read = DuoPosture.occlusions(geo, duoEnvironment), whole = DuoPosture.screen(geo, duoEnvironment)
-                let closed = posture.hinge == .closed && CameraCorner.camera(read, screen: whole) != nil
-                let screen = TouchPadRoom.Screen(size: geo.size, hidden: hidden, safe: safe, posture: posture,
-                                                 camera: closed ? CameraCorner.kept(read, screen: whole) : nil)
-                TouchPadLayer(shown: client.touchPadShown,
-                              standing: TouchPadRoom.standing(screen, touchPadLayout(screen, aspect: hidden ? shownAspect ?? aspect : aspect),
-                                                              side: TouchPadDebug.side),
-                              waiting: client.controllersWaiting, onState: { [client] in client.gamepads.touch($0) })
+            if let (place, standing) = placed, !drawerOpen, client.lockShade == nil || !(sideways || hidden) {
+                TouchPadLayer(shown: client.touchPadShown, standing: standing,
+                              waiting: client.controllersWaiting,
+                              trackpad: touchPadTrackpad(standing.travel, keys: touchPadKeys(place, hidden: hidden)),
+                              onState: { [client] in client.gamepads.touch($0) })
                     .allowsHitTesting(!overlayShown && tour == nil && !settingsOpen)
                     .modifier(HiddenUnderSettings(hidden: settingsOpen))
+                    // Follow the Pointer, as for the trackpad upright (PortraitStreamScreen).
+                    .environment(\.trackpadFollow, TrackpadFollow(
+                        zoom: { [zoom] in zoom.zoom },
+                        follow: { [zoom, client, screenScale] point in
+                            zoom.followTrackpadPointer(point, videoSize: client.videoSize, screenScale: screenScale)
+                        }))
             }
         }
         // The Duo open flat, upright: the trackpad begins under the picture's own shape, and a Virtual Desktop takes
         // another in Full Screen. The controller keeps the place it had.
         .onChange(of: hidden ? shownAspect : aspect, initial: true) { _, now in if !hidden { shownAspect = now } }
+    }
+
+    /// Whether a key row is on screen beside the touch controller, so its latch and lock ride a click there as on the usual
+    /// trackpad (ModifierLock.carried): upright, a phone's only with the keyboard up.
+    private func touchPadKeys(_ place: TouchPadRoom.Layout, hidden: Bool) -> Bool {
+        switch place {
+        case .side: return ModifierLock.keyRowOnScreen(upright: false, controlsHidden: hidden, rowDisplaced: false)
+        case .halves: return ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: false)
+        case .phone(_, let keyRow): return ModifierLock.keyRowOnScreen(upright: true, controlsHidden: hidden, rowDisplaced: !keyRow)
+        }
+    }
+
+    /// The trackpad in the touch controller's middle: the usual one (TrackpadView, as PortraitStreamScreen's `trackpad` hands
+    /// it on), a finger's travel on it measured as there (`travel`).
+    private func touchPadTrackpad(_ travel: CGSize, keys: Bool) -> TrackpadView {
+        TrackpadView(send: { client.sendInput($0) },
+                     setPointer: { client.setOwnPointer($0, from: .trackpad) },
+                     feed: { let f = client.pointerFeedState; return (f.anchor, f.reseeds) },
+                     onFingers: { client.trackpadFingers($0) },
+                     latched: ModifierLock.carried(latched, keyRowOnScreen: keys),
+                     onModifiersConsumed: { latched = ModifierLock.spent(locked: locked) },
+                     locked: ModifierLock.carried(locked, keyRowOnScreen: keys),
+                     verticalSpan: travel.height,
+                     horizontalSpan: travel.width,
+                     sendGesture: { client.sendGesture($0, fingers: $1) },
+                     fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
     }
 
     /// The layout with the controls shown, as the touch controller's place needs it: the numbers `layouts` draws it by.
@@ -2558,9 +2621,11 @@ struct StreamScreen: View {
     /// `preview`: the swipe in's picture of the shown layout: the bar alone, which carries its own background;
     /// nothing under it, the picture's place (RevealCut.landscape), is drawn. `side`: the Duo's cover sideways, the
     /// camera's column the area under the bar reaches into while the bar shows (StreamScreen's `coverSide`). `discTop`: there
-    /// too, how much lower the picture starts while iOS's disc hangs from the camera (CameraCorner.discInset).
+    /// too, how much lower the picture starts while iOS's disc hangs from the camera (CameraCorner.discInset). `beside`: the
+    /// preview's sides past the safe area, which the bar's colour covers there as it does once it has landed.
     private func landscape(bar plain: BarMetrics, width: CGFloat, fold: FoldInfo, screen: CGSize, hidden: Bool = false,
-                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil, discTop: CGFloat = 0) -> some View {
+                           room: CGRect = .zero, preview: Bool = false, side: CoverSide? = nil, discTop: CGFloat = 0,
+                           beside: EdgeInsets = EdgeInsets()) -> some View {
         // Spotlight on its side (issue #549): a button after Keyboard where the bar holds it at no cost, else the Menus
         // pull-down's first item (DuoPosture.spotlightPlace; DEBUG `-SillSpotlightPlace bar|menus` puts it there anyway).
         let aa = aaInBar
@@ -2589,7 +2654,9 @@ struct StreamScreen: View {
         let edgeToEdge = !hidden && !preview && side?.edgeToEdge(barBottom: Self.sidePictureTop) == true
         return VStack(spacing: 0) {
             if !hidden {
-                TopBar(client: client, metrics: bar, stripWidth: stripWidth, parting: parting, drawerOpen: $drawerOpen,
+                TopBar(client: client, metrics: bar, stripWidth: stripWidth, parting: parting,
+                       colourEdges: fold.barReachesEnds ? [.top, .horizontal] : .top,
+                       colourBeside: fold.barReachesEnds ? beside : EdgeInsets(), drawerOpen: $drawerOpen,
                        keyboardShown: $keyboardShown,
                        textScale: $textScale, scaleOpen: $scaleOpen, windowMenu: $windowMenu,
                        settingsOpen: settingsOpen, aaInBar: aa,
@@ -2729,12 +2796,10 @@ struct StreamScreen: View {
                                  // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
                                  fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
                 }
-                // While the touch controller is on (`touchPad`, over the layouts) the picture under it takes no touch: this
-                // lies over the input view and the trackpad, and only the controller's controls answer. The bar, Settings,
-                // full screen's swipe in and the shake are not the picture's.
-                if !TouchPadLayout.Placement.pictureTakesTouches(controllerOn: TouchPadDebug.shows(client.touchPadShown)) {
-                    PictureTouchSink()
-                }
+                // While the touch controller is on (`touchPad`, over the layouts) the picture under it takes no touch
+                // (TouchPadRoom.pictureTakesTouches): this lies over the input view and the trackpad, and only the
+                // controller's controls answer. The bar, Settings, full screen's swipe in and the shake are not the picture's.
+                PictureTouchGate()
             }
             // Keyboard for Text Fields: on its side, a field tapped low on the picture comes into view over the keyboard.
             .modifier(TextFieldInView(overlay.textFields))
@@ -2986,6 +3051,10 @@ private struct TopBar: View {
     var stripWidth: CGFloat? = nil
     /// Around iOS's pill (BarParting): the thumbnails take what the buttons before it leave.
     var parting: BarParting? = nil
+    /// The edges its colour runs to past the safe area (FoldInfo.barReachesEnds), and the swipe in's preview's sides,
+    /// where there is no safe area to run past.
+    var colourEdges: Edge.Set = .top
+    var colourBeside = EdgeInsets()
     @Binding var drawerOpen: Bool
     @Binding var keyboardShown: Bool
     @Binding var textScale: Double?
@@ -3109,8 +3178,15 @@ private struct TopBar: View {
         .animation(.easeOut(duration: 0.18), value: aaInBar)
         .frame(height: metrics.height)
         .padding(.horizontal, metrics.padding)
-        // The bar's colour runs to the screen edge; its contents stay inside the safe area.
-        .background(Palette.bar.ignoresSafeArea(edges: .top))
+        // The bar's colour runs to the screen's edges, the top and, on an iPhone on its side, both ends; its contents
+        // stay inside the safe area.
+        .background(Palette.bar
+            .padding(.leading, -colourBeside.leading)
+            .padding(.trailing, -colourBeside.trailing)
+            .ignoresSafeArea(edges: colourEdges))
+        #if DEBUG
+        .keyboardTrapProbe("the bar")       // where it is drawn, for the keyboard trap's record (KeyboardTrap)
+        #endif
     }
 
     private func button(open: Bool, symbol: String, label: String, accessibilityLabel: String,
