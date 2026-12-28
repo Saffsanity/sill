@@ -17,4 +17,4 @@ for o in "$@"; do
     [ -f "$WT/Sources/StreamProtocol/$f" ] && cp "${o#*=}" "$T/$f"
 done
 cp "$(dirname "$0")/main.swift" "$T/main.swift"
-swiftc -O -package-name sill "$T"/*.swift -o "$OUT" 2>&1 | grep -E "error" ; rm -rf "$T"
+swiftc -O -wmo -package-name sill "$T"/*.swift -o "$OUT" 2>&1 | grep -E "error" ; rm -rf "$T"
