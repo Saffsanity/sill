@@ -58,12 +58,14 @@ final class FilePanels {
         case .refuse: coordinator?.refuseFilesPick(device: id, transfer: transfer); return
         }
         let panel = Self.panel(title: FilesMenu.panelTitle(device: name),
-                               message: FilesMenu.pickMessage(device: name) + " " + FilesMenu.panelNote)
+                               message: FilesMenu.pickMessage(device: name) + sentenceGap + FilesMenu.panelNote)
         Self.aboveAll(panel)
         open[key] = panel
+        DeviceKeyGuard.picks.add(panel)         // the devices see this one, and type in it
         before[key] = NSWorkspace.shared.frontmostApplication
         bringForward(nil)
         panel.begin { [weak self, weak coordinator] response in
+            DeviceKeyGuard.picks.remove(panel)
             // Closed by `close` (the host's reasons) or below as nobody could see it: the device has its answer already.
             guard let self, self.open.removeValue(forKey: key) != nil else { return }
             coordinator?.answerFilesPick(device: id, transfer: transfer, urls: response == .OK ? panel.urls : [])
@@ -136,6 +138,7 @@ final class FilePanels {
 
     private func end(_ key: Key) {
         guard let panel = open.removeValue(forKey: key) else { return }
+        DeviceKeyGuard.picks.remove(panel)
         panel.cancel(nil)
         giveBack(key)
     }
@@ -164,15 +167,13 @@ final class FilePanels {
     }
 
     /// Sill the active app though no click led to it, which macOS may refuse an app that asks for itself: by Accessibility, as
-    /// the host activates a streamed window's app. Off the main thread, since the question comes back to it.
+    /// the host activates a streamed window's app. On the main thread: for its own process that call sends nothing, it runs
+    /// AppKit's code where it was made, which off the main thread can end Sill (2026-12-27, OwnApp).
     private static func activateSill() {
         guard AXIsProcessTrusted() else { return }
-        let pid = getpid()
-        DispatchQueue.global(qos: .userInitiated).async {
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 1)
-            AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
-        }
+        let app = AXUIElementCreateApplication(getpid())
+        AXUIElementSetMessagingTimeout(app, 1)
+        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
     }
 
     // MARK: The panel

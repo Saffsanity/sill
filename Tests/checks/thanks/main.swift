@@ -135,6 +135,9 @@ check("the private line: none, one, sixteen, 120", Thanks.Copy.privateLine(0) ==
       && Thanks.Copy.privateLine(1) == "And one more who sponsors privately."
       && Thanks.Copy.privateLine(16) == "And sixteen more who sponsor privately."
       && Thanks.Copy.privateLine(120) == "And 120 more who sponsor privately.")
+check("the private line in another language: the count in digits, one still a sentence of its own",
+      Thanks.Copy.privateLine(16, english: false) == "And 16 more who sponsor privately." && Thanks.Copy.privateLine(2, english: false) == "And 2 more who sponsor privately."
+      && Thanks.Copy.privateLine(1, english: false) == "And one more who sponsors privately." && Thanks.Copy.privateLine(0, english: false) == nil)
 check("the private line says the page's count", Thanks.Copy.privateLine(Thanks.privateSponsors).map { $0.contains(" " + privateOnPage + " more") } ?? false)
 check("the sponsors' footnote", Thanks.Copy.sponsorsFootnote(asOf: Thanks.asOf)
       == "As of December 2026. Sponsors who make their sponsorship public on GitHub are listed by the name they show there.")
