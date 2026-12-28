@@ -443,6 +443,9 @@ struct PortraitStreamScreen: View {
                keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
+               showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt),
+               launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
+               pictureNow: { client.pictureNow($0) })
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt))
             #if DEBUG
             .keyboardTrapProbe("the key row alone over the keyboard")       // for the keyboard trap's record (KeyboardTrap)
@@ -969,6 +972,10 @@ struct PortraitStreamScreen: View {
     private func keyRow(_ keys: KeyRow.Keys, hidden: Bool = false) -> some View {
         KeyRow(metrics: metrics, keys: keys, latched: $latched, locked: $locked, keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
+               toggleKeyboard: { overlay.toggleKeyboard() },
+               showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden,
+               launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
+               pictureNow: { client.pictureNow($0) })
                toggleKeyboard: { if laptopKeyboard.bringsBack { laptopKeyboardAway = false } else { overlay.toggleKeyboard() } },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden)
             .tourTarget(.keys)
@@ -1254,7 +1261,7 @@ private struct HeldCapStyle: ButtonStyle {
 }
 
 /// One cap in the key row, as data, so each layout can pick its own set and fold it.
-private enum Key {
+enum KeyRowCap {
     /// A key that types itself: the cap's text, its HID usage, its accessibility label.
     case press(String, UInt16, String)
     /// An arrow: SF Symbol, HID usage, label.
@@ -1269,13 +1276,15 @@ private enum Key {
     case function(FunctionKey)
     /// Mic, Sound, Camera or Flip: this device's Share Microphone, the Mac's sound here, its Share Camera, and which camera that is (ShareKeys).
     case toggle(PhoneKeyRow.Toggle)
+    /// A key of a row of one's own (KeyRow.ownKey), by its number there.
+    case own(Int)
 
     #if DEBUG
     /// What the cap says, for `-SillInputTest` to find it by.
     var title: String? {
         switch self {
         case .press(let title, _, _), .modifier(let title, _, _): return title
-        case .arrow, .keyboard, .spotlight, .function, .toggle: return nil
+        case .arrow, .keyboard, .spotlight, .function, .toggle, .own: return nil
         }
     }
     #endif
@@ -1318,7 +1327,7 @@ struct KeyRow: View {
     /// it would leaving the screen, not when the finger that held it lifts.
     var hidden: Bool = false
     /// Escape, tab or an arrow held down (HeldCap): its key is down on the Mac until the finger leaves.
-    @State private var heldCap = HeldCap()
+    @State var heldCap = HeldCap()
     /// Hold to Lock Modifiers (Settings › This iPad › Keys; ModifierLock.switchKey): off unless turned on.
     /// Off, the modifiers' caps act on their tap alone, as before the lock, and VoiceOver offers no lock.
     @AppStorage(ModifierLock.switchKey) private var holdToLock = ModifierLock.defaultOn
@@ -1332,7 +1341,7 @@ struct KeyRow: View {
     /// Whether escape, tab and the arrows are held from the touch to the release: everywhere but where a
     /// long press shows a cap large (the phone's caps at the accessibility text sizes), so that long press
     /// stays a look, a tap at its release as before, and never a key held down and repeating on the Mac.
-    private var capsHold: Bool { !(keys == .phone && dynamicTypeSize.isAccessibilitySize) }
+    var capsHold: Bool { !(keys == .phone && dynamicTypeSize.isAccessibilitySize) }
     /// Arrow Keys (Settings › This iPhone › Keys; PhoneKeyRow.arrowKeysKey): off unless turned on. On, a
     /// phone's row adds the four arrows and scrolls; an iPad's rows (`.full`) have them either way.
     @AppStorage(PhoneKeyRow.arrowKeysKey) private var arrowKeys = PhoneKeyRow.arrowKeysDefault
@@ -1347,10 +1356,32 @@ struct KeyRow: View {
     @State private var functionTimers: [FunctionKey: Task<Void, Never>] = [:]
     @State private var functionsHeld: Set<FunctionKey> = []
 
-    /// Sound Key (Settings › Keyboard and Dictation › Keys; SoundKey.switchKey): on unless turned off.
+    /// The rows this person made (KeyRowStore), and this one's: nil is the row as Sill draws it, below.
+    @ObservedObject var kept = KeyRowStore.shared
+    var slot: KeyRowLayout.Slot { keys == .phone ? .phone : .halves }
+    var own: KeyRowLayout? {
+        #if DEBUG
+        if metrics.keyColumns != nil { return nil }
+        #endif
+        return kept.layouts[slot]
+    }
+    /// Switch App held (AppSwitchHold), its timer, and the second step of a key that has two.
+    @State var switching = AppSwitchHold()
+    @State var switchTimer: Task<Void, Never>?
+    @State var secondStep: Task<Void, Never>?
+    /// Brings an app of the Mac forward (StreamClient.launch): Hidden Files' and AirDrop's, Finder; nil in the mockups' rows.
+    var launch: ((String) -> Void)? = nil
+    /// Saves the picture to Photos (StreamClient.savePicture), and the word its key has meanwhile; nil in the mockups' rows.
+    var savePicture: ((@escaping (StreamClient.SavedPicture) -> Void) -> Void)? = nil
+    @State var saveWord: String?
+    /// The picture held still, for Copy Text (StreamClient.pictureNow), and whether its page shows.
+    var pictureNow: ((@escaping (CGImage?) -> Void) -> Void)? = nil
+    @State var copyingText = false
+
+    /// Sound Key (Settings › Bar and Keys › Keys; SoundKey.switchKey): on unless turned off.
     @AppStorage(SoundKey.switchKey) private var soundKey = SoundKey.defaultOn
     /// The toggles in the row: what the Mac takes or has, Sound with its switch on.
-    private var toggles: [PhoneKeyRow.Toggle] { soundKey ? share.shown : share.shown.filter { $0 != .sound } }
+    var toggles: [PhoneKeyRow.Toggle] { soundKey ? share.shown : share.shown.filter { $0 != .sound } }
 
     private static let all: [Key] = [
         .press("esc", HIDKey.escape, String(localized: "Escape")),
@@ -1372,10 +1403,10 @@ struct KeyRow: View {
             : PhoneKeyRow.own(spotlight: showSpotlight)
     }
 
-    private var shown: [Key] { groups.flatMap(\.list).map(Self.key) }
+    private var shown: [KeyRowCap] { groups.flatMap(\.list).map(Self.key) }
 
     /// What a cap of the row is.
-    private static func key(_ cap: PhoneKeyRow.Cap) -> Key {
+    static func key(_ cap: PhoneKeyRow.Cap) -> KeyRowCap {
         switch cap {
         case .named(let i): return all[i]
         case .arrow(let i): return all[PhoneKeyRow.named + i]
@@ -1383,17 +1414,18 @@ struct KeyRow: View {
         case .keyboard: return .keyboard
         case .spotlight: return .spotlight
         case .function(let i): return functions[i]
+        case .own(let id): return .own(id)
         }
     }
 
-    private static let functions: [Key] = FunctionKey.allCases.map(Key.function)
+    private static let functions: [KeyRowCap] = FunctionKey.allCases.map(KeyRowCap.function)
 
     /// One row, or the compact halves' split: the six that name a key, then the four arrows, Spotlight
     /// and the keyboard. The break falls where the row changes job, not merely where it runs
     /// out of width.
-    private var rows: [[Key]] { split(shown) }
+    private var rows: [[KeyRowCap]] { split(shown) }
 
-    private func split(_ keys: [Key]) -> [[Key]] {
+    private func split(_ keys: [KeyRowCap]) -> [[KeyRowCap]] {
         #if DEBUG
         if let n = metrics.keyColumns { return stride(from: 0, to: keys.count, by: n).map { Array(keys[$0..<min($0 + n, keys.count)]) } }
         #endif
@@ -1403,7 +1435,10 @@ struct KeyRow: View {
 
     var body: some View {
         Group {
-            if keys == .phone && PhoneKeyRow.scrolls(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys) {
+            if let own {
+                // A row of one's own (KeyRowLayout): nothing below is asked. Without one, every line below is as it was.
+                ownRow(own)
+            } else if keys == .phone && PhoneKeyRow.scrolls(toggles: toggles, arrowKeys: arrowKeys, functionKeys: functionKeys) {
                 strip(groups)
             } else if keys == .full, !toggles.isEmpty, !metrics.splitKeys {
                 // The halves' one line with Mic or Camera: a phone's row, sliding, and Keyboard beside it, which stands still.
@@ -1423,14 +1458,17 @@ struct KeyRow: View {
         // gone, and no release comes from it, so it comes up here.
         .onChange(of: [arrowKeys, functionKeys, standardFunctionKeys, macTakesSpecialKeys]) { _, _ in heldCap.releaseAll().forEach(send); stopFunctions() }
         // The same as Mic, Sound or Camera comes or goes (the Mac's switch, Sound Key), which may lay the row out afresh; a modifier's hold too.
-        .onChange(of: toggles) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
+        .onChange(of: toggles) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
+        // The row changed in Settings, or another key's place taken: the same.
+        .onChange(of: own) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
         .frame(height: metrics.keyBlockHeight)
         // Gone from the screen (a turn, the stream's end) with a cap held: no release comes, so it
         // comes up here, and a modifier's hold under way locks nothing; and hidden under the key row
         // alone, whose caps are now the ones to touch.
-        .onDisappear { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() }
-        .onChange(of: hidden) { _, now in if now { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions() } }
+        .onDisappear { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
+        .onChange(of: hidden) { _, now in if now { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() } }
         #if DEBUG
+        .onAppear(perform: showPreset)
         .onAppear(perform: runInputTest)
         #endif
     }
@@ -1483,7 +1521,7 @@ struct KeyRow: View {
     }
 
     /// Rows of equal caps. `action`: VoiceOver's on every one of them, to the row's other page.
-    private func capRows(_ rows: [[Key]], action: (name: String, perform: () -> Void)? = nil) -> some View {
+    private func capRows(_ rows: [[KeyRowCap]], action: (name: String, perform: () -> Void)? = nil) -> some View {
         VStack(spacing: metrics.keyRowGap) {
             ForEach(rows.indices, id: \.self) { row in
                 HStack(spacing: metrics.keyGap) {
@@ -1515,7 +1553,7 @@ struct KeyRow: View {
         }
     }
 
-    @ViewBuilder private func key(_ key: Key) -> some View {
+    @ViewBuilder func key(_ key: KeyRowCap) -> some View {
         switch key {
         case .press(let title, let usage, let label):
             cap(open: false, label: label, largeContent: title, held: capsHold ? { touch(usage, down: $0) } : nil,
@@ -1545,6 +1583,7 @@ struct KeyRow: View {
         case .function(let function): functionCap(function)
         case .toggle(.sound): soundCap(share.sound ?? .off)
         case .toggle(let toggle): toggleCap(toggle)
+        case .own: EmptyView()     // drawn by ownKey, which draws with this: neither type can hold the other
         }
     }
 
@@ -1566,7 +1605,7 @@ struct KeyRow: View {
     }
 
     /// A toggle's symbol over its word: `tint` both, or the row's own text and grey.
-    private func toggleFace(_ symbol: String, _ word: String, tint: Color?) -> some View {
+    func toggleFace(_ symbol: String, _ word: String, tint: Color?) -> some View {
         ZStack {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .medium))
@@ -1686,7 +1725,7 @@ struct KeyRow: View {
 
     /// A finger landed on escape, tab or an arrow, or left it (HeldCap): its key down with what is
     /// latched, which is spent, or its key up.
-    private func touch(_ usage: UInt16, down: Bool) {
+    func touch(_ usage: UInt16, down: Bool) {
         let now = ProcessInfo.processInfo.systemUptime
         guard down else {
             let ups = heldCap.touchUp(usage, at: now)
@@ -1704,7 +1743,7 @@ struct KeyRow: View {
     /// with it; or its up, if the press's end was not told yet); from a quick tap in a row that slides, whose
     /// press is told after it (`HeldCap.latePress`), from VoiceOver, Switch Control, Voice Control or a
     /// keyboard, or where the caps do not hold (`capsHold`), the whole press, as `tap`.
-    private func activate(_ usage: UInt16) {
+    func activate(_ usage: UInt16) {
         let events = heldCap.activated(usage, latched: latched, at: ProcessInfo.processInfo.systemUptime)
         note("key \(usage)'s action", events)
         events.forEach(send)
@@ -1713,7 +1752,7 @@ struct KeyRow: View {
 
     /// DEBUG `-SillKeyRowLog 1`: a console line for each thing a held cap is told (its press begun, its press ended, its
     /// action), in the order told, with what is latched and locked then and what the cap sends for it.
-    private func note(_ told: @autoclosure () -> String, _ events: [InputEvent] = []) {
+    func note(_ told: @autoclosure () -> String, _ events: [InputEvent] = []) {
         #if DEBUG
         guard UserDefaults.standard.bool(forKey: "SillKeyRowLog") else { return }
         let sent = events.map { event -> String in
@@ -1730,7 +1769,7 @@ struct KeyRow: View {
 
     /// What a tap on each cap does (escape, tab and the arrows: a whole press at once, as an assistive
     /// technology's activation sends it).
-    private func tap(_ key: Key) {
+    private func tap(_ key: KeyRowCap) {
         switch key {
         case .press(_, let usage, _), .arrow(_, let usage, _):
             press(usage)
@@ -1750,6 +1789,7 @@ struct KeyRow: View {
             functionActivated(function, FunctionKey.presses(macTakes: macTakesSpecialKeys, standard: standardFunctionKeys))
         case .toggle(let toggle):
             share.tap(toggle)
+        case .own: break     // its own cap acts (ownKey)
         }
     }
 
@@ -1759,7 +1799,7 @@ struct KeyRow: View {
     /// large on a long press at the accessibility text sizes. `held`: told when a finger's press on the
     /// cap begins and ends (escape, tab and the arrows: HeldCap); the other caps act on their tap alone.
     @ViewBuilder
-    private func cap<Content: View>(open: Bool, label: String, largeContent: String? = nil, lit: Bool = false,
+    func cap<Content: View>(open: Bool, label: String, largeContent: String? = nil, lit: Bool = false,
                                     held: ((Bool) -> Void)? = nil,
                                     action: @escaping () -> Void,
                                     @ViewBuilder content: () -> Content) -> some View {
@@ -1785,7 +1825,7 @@ struct KeyRow: View {
         }
     }
 
-    private func text(_ title: String) -> some View {
+    func text(_ title: String) -> some View {
         Text(title)
             .font(.system(size: 13, weight: .medium))
             .foregroundStyle(Palette.text)
@@ -1796,7 +1836,7 @@ struct KeyRow: View {
     /// the cap) and stays lit through every use until it is tapped (#268). Where a long press shows the
     /// cap large (`capsHold`) the hold is that look's; the lock is then the accessibility action, as it is
     /// for anyone who cannot hold a cap. With the switch off the cap is a tap alone, as before the lock.
-    private func latchKey(_ key: Key, _ title: String, _ flag: KeyModifiers, label: String) -> some View {
+    private func latchKey(_ key: KeyRowCap, _ title: String, _ flag: KeyModifiers, label: String) -> some View {
         let isLocked = locked.contains(flag)
         let on = latched.contains(flag)
         return cap(open: on,
@@ -1843,7 +1883,7 @@ struct KeyRow: View {
 
     /// Every hold under way stopped (the row gone from the screen, or hidden under the row alone): none
     /// locks, and a finger still on a cap there is no longer one this row hears lift.
-    private func stopHolds() {
+    func stopHolds() {
         lockTimers.values.forEach { $0.cancel() }
         lockTimers = [:]
         modifierHold = ModifierHold()
@@ -1864,7 +1904,7 @@ struct KeyRow: View {
     }
 
     /// A key has used what is latched: a tapped modifier is gone, a locked one stays (ModifierLock).
-    private func spendLatch() { latched = ModifierLock.spent(locked: locked) }
+    func spendLatch() { latched = ModifierLock.spent(locked: locked) }
 
     #if DEBUG
     /// DEBUG `-SillInputTest 1` (ContentView's contract), the key row's half: once per launch, taps
@@ -2018,7 +2058,7 @@ extension EnvironmentValues {
 /// stands in the room under it, the one it is on or going to lit (PhoneKeyRow.Paging). After a change of its width or its
 /// caps it is on the page with the cap that was first when a person last turned it (`holds`). With Reduce Motion a page
 /// changes at once. `keys` is handed the page and the step to another.
-private struct SlidingKeys<Content: View>: View {
+struct SlidingKeys<Content: View>: View {
     let rests: [CGFloat]
     /// Each page's first cap, which is the id of a view of `keys` that begins there.
     let firsts: [PhoneKeyRow.Cap]
@@ -2181,7 +2221,7 @@ private struct KeyRowDots: View {
 }
 
 /// VoiceOver's action on a cap, where there is one.
-private struct NamedAction: ViewModifier {
+struct NamedAction: ViewModifier {
     let action: (name: String, perform: () -> Void)?
 
     @ViewBuilder func body(content: Content) -> some View {

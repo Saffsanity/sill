@@ -299,6 +299,10 @@ struct HostSettingsPanel: View {
     @State private var photosPickerShown = false
     /// The thank-you page (ThanksPage, issue #154) over the pane. DEBUG `-SillThanks 1` opens it at once, for a photo.
     @State private var thanksShown = HostSettingsPanel.thanksAtStart
+    /// The key row's editor (KeyRowEditor) over Bar and Keys, from its first row; and the rows it makes, which the
+    /// switches of that group turn too (`rowSwitch`). DEBUG `-SillKeyRowEditor <words>` opens it at once, for a photo.
+    @State private var keyRowShown = HostSettingsPanel.keyRowAtStart
+    @ObservedObject private var keyRows = KeyRowStore.shared
     /// Files from the Mac (docs/files-plan.md §9): Ask Before Receiving Files, on unless turned off; Save Photos and
     /// Videos to Photos, off unless turned on (it asks for add-only access as it goes on). Read by StreamClient+Files.
     @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
@@ -369,6 +373,14 @@ struct HostSettingsPanel: View {
     private static var thanksAtStart: Bool {
         #if DEBUG
         UserDefaults.standard.integer(forKey: "SillThanks") != 0
+        #else
+        false
+        #endif
+    }
+
+    private static var keyRowAtStart: Bool {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "SillKeyRowEditor") != nil
         #else
         false
         #endif
@@ -680,8 +692,15 @@ struct HostSettingsPanel: View {
         }
     }
 
-    /// A menu's page; Connection and Security with the test over it, and All Figures over that, each in a pager of its own.
+    /// A menu's page; Bar and Keys with the key row's editor over it; Connection and Security with the test over it, and All Figures over that, each in a pager of its own.
     private func pageOver(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page) -> AnyView {
+        if page == .bar {
+            // Bar and Keys, with the key row's editor over it (KeyRowEditor), which moves by itself: a key glides to where it goes.
+            let editor = keyRowShown ? AnyView(KeyRowEditor(client: client, fold: duoFold, bottomInset: bottomInset, lead: -l.span.x,
+                                                            trail: l.span.width + l.span.x - l.size.width, back: goBack, close: close)) : nil
+            return AnyView(SettingsPager(page: keyRowShown ? AnyHashable(KeyRowCopy.title) : nil, first: AnyView(spanned(l, page)), over: editor,
+                                         width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, nests: true))
+        }
         guard page == .connection else { return AnyView(spanned(l, page)) }
         func pager(_ under: AnyView, _ i: Int, over: AnyView?, nests: Bool) -> AnyView {
             AnyView(SettingsPager(page: deep.count > i ? deep[i] : nil, first: under, over: deep.count > i ? over : nil,
@@ -1115,6 +1134,10 @@ struct HostSettingsPanel: View {
     private func goBack() {
         guard page != nil else { return }
         client.noteAction()
+        if keyRowShown {
+            withAnimation(pageMotion) { keyRowShown = false }
+            return
+        }
         if let top = deep.last {
             if top == .test { client.connectionTester.stop() }
             withAnimation(pageMotion) { _ = deep.removeLast() }
@@ -1554,6 +1577,8 @@ struct HostSettingsPanel: View {
         case .textFields: return AnyView(textFieldsRow)
         case .hideThumbnails: return AnyView(hideThumbnailsRow)
         case .clipboard: return AnyView(clipboardRows)
+        case .keyRow: return AnyView(keyRowRow)
+        case .rowKeys: return AnyView(rowKeys)
         case .keys: return AnyView(keys)
         case .gameController: return AnyView(gameController)
         case .pencil: return AnyView(pencil)
@@ -3735,17 +3760,20 @@ struct HostSettingsPanel: View {
                              combined: combineControllersOn)
     }
 
-    /// Keys, this device's key row: on an iPhone Duo, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
-    /// on, with what it does under it, and while it is on Swipe to Type under it (SwipeToType), off unless turned on; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
+    /// Key Row, first on Bar and Keys (KeyRowEditor; Noah, 2026-12-27): which keys, in which order, how wide, which are pinned.
+    @ViewBuilder private var keyRowRow: some View {
+        Rows {
+            MenuRow(title: KeyRowCopy.title, lines: [KeyRowCopy.rowNote]) { withAnimation(pageMotion) { keyRowShown = true } }
+        }
+        .padding(.bottom, 12)
+    }
+
+    /// Keys, the switches of this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
-    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on, and Sound Key (SoundKey), on unless turned off; on every
-    /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
-    /// (ModifierLock.Copy); on every device, Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless turned
-    /// on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129, MacKeyCommands), on
-    /// unless turned off, which is about a hardware keyboard's ⌘ shortcuts there. Its own group under This ‹device›,
-    /// after the gestures and before Take the Tour, where the key row's switches join it. For every Mac: the row is
-    /// this device's own, and the Mac sees only the keys it sends.
-    @ViewBuilder private var keys: some View {
+    /// device, Function Keys (#297, `functionKeyRows`), off unless turned on, Sound Key (SoundKey), on unless turned off, and
+    /// Hold to Lock Modifiers (#268, ModifierLock), off unless turned on. For every Mac: the row is this device's own, and the
+    /// Mac sees only the keys it sends.
+    @ViewBuilder private var rowKeys: some View {
         Text(ModifierLock.Copy.group)
             .font(.footnote.weight(.medium))
             .foregroundStyle(Palette.muted)
@@ -3769,15 +3797,36 @@ struct HostSettingsPanel: View {
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
                 one(.arrowKeys)
+                Toggle(isOn: rowSwitch($arrowKeys, KeyRowKeys.arrowKeys, slots: [.phone])) {
+                    Text(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
             }
             Footnote(text: PhoneKeyRow.Copy.footnote)
         }
         functionKeyRows
         // Sound Key (SoundKey), on every device and for every Mac: one without sound has no key, whatever this says.
         Rows {
+            Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey)) {
+                Text(SoundKey.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
             one(.soundKey)
         }
         Footnote(text: SoundKey.Copy.footnote(device: device))
+        Rows {
+            Toggle(isOn: $holdToLock) {
+                Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+        }
+        Footnote(text: ModifierLock.Copy.footnote)
+    }
+
+    /// The rest of the keyboard: Keyboard When Apps Opens, and Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless
+    /// turned on, with what it does under it (SoftNewlines.Copy); on a Mac running the iPad app, Send ⌘ Shortcuts to ‹Mac› (#129,
+    /// MacKeyCommands), on unless turned off, which is about a hardware keyboard's ⌘ shortcuts there.
+    @ViewBuilder private var keys: some View {
         // Keyboard When Apps Opens (AppsKeyboard), on every device.
         Rows {
             one(.appsKeyboard)
@@ -3789,6 +3838,10 @@ struct HostSettingsPanel: View {
         Footnote(text: ModifierLock.Copy.footnote)
         Rows {
             one(.dictatedLineBreaks)
+            Toggle(isOn: $dictatedLineBreaks) {
+                Text(SoftNewlines.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
         }
         Footnote(text: SoftNewlines.Copy.footnote)
         #if DEBUG
@@ -3820,10 +3873,35 @@ struct HostSettingsPanel: View {
         HardwareKeyRows(mac: mac, device: device, onAMac: Self.onAMac, macSwitches: client.hostCapsLockSwitches) { AnyView(one($0)) }
     }
 
+    /// The key row on screen: a phone's, or the halves' (an iPad's, and the iPhone Duo's inner screen).
+    private var keyRowSlot: KeyRowLayout.Slot {
+        guard DuoLayout.phoneArrangement else { return .halves }
+        return duoEnvironment.hinge == .unknown || duoEnvironment.hinge == .closed ? .phone : .halves
+    }
+
+    /// A switch that adds keys to the row: `kept` for the row as Sill draws it, and in one a person made (KeyRowStore) whether it
+    /// has those keys, put in and taken out there.
+    private func rowSwitch(_ kept: Binding<Bool>, _ keys: [String], slots: [KeyRowLayout.Slot] = KeyRowLayout.Slot.allCases) -> Binding<Bool> {
+        let slot = slots.contains(keyRowSlot) ? keyRowSlot : slots[0]
+        return Binding(get: { keyRows.has(keys, in: slot) ?? kept.wrappedValue }, set: { on in
+            kept.wrappedValue = on
+            keyRows.turn(keys, on: on, in: slots)
+        })
+    }
+
     /// Function Keys (#297, FunctionKeys.swift), on every device, off unless turned on, and while it is on and the Mac takes
     /// what the icons show, Standard Function Keys. The words say what a tap does with this Mac: a locked one, whose list
     /// offers nothing, is not taken for an older one.
     @ViewBuilder private var functionKeyRows: some View {
+        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys) || client.lockWhy != nil
+        // In a row of one's own, any of them.
+        let functionKeys = keyRows.layouts[keyRowSlot].map { $0.all.contains { KeyRowKeys.functionKeys.contains($0.key) } } ?? functionKeys
+        Rows {
+            Toggle(isOn: rowSwitch($functionKeys, KeyRowKeys.functionKeys)) {
+                Text(FunctionKey.Copy.title).foregroundStyle(Palette.text)
+            }
+            .rowFrame()
+            if functionKeys, macTakes {
         Rows {
             one(.functionKeys)
             if functionKeys, macTakesSpecialKeys {
@@ -5233,7 +5311,7 @@ private extension View {
 /// A part's top and bottom edges, where its rows scroll out of sight under the header or Disconnect:
 /// 12 pt over which they fade, so a row cut there reads as scrolled away rather than cut off (the panel cut them
 /// sharply). The rows begin 12 pt down and end in a footnote's 12 pt, so at rest nothing shows faded.
-private struct ScrollEdgeFade: ViewModifier {
+struct ScrollEdgeFade: ViewModifier {
     static let height: CGFloat = 12
     @ViewBuilder func body(content: Content) -> some View {
         #if DEBUG
@@ -5264,7 +5342,7 @@ private struct ScrollEdgeFade: ViewModifier {
 /// simulator, the scroll view lay along the simulator's own top and bottom edges, and the effect took its whole
 /// height for the top's (docs/steps/2026-11-18-settings-pane.md). DEBUG `-SillSettingsSystemEdge 1` leaves it on,
 /// as before, for photos of what it does. Before iOS 26 there is no such effect.
-private struct SystemEdgeEffect: ViewModifier {
+struct SystemEdgeEffect: ViewModifier {
     let hidden: SettingsPane.Edges
     private static var keptForPhotos: Bool {
         #if DEBUG

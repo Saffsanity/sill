@@ -67,6 +67,9 @@ RULES = [
     ("Debug Mode's key in every build", "HostSettingsPanel.swift", "    #if DEBUG\n    /// DEBUG ONLY: this device's Debug Mode", "    #if !RELEASE\n    /// DEBUG ONLY: this device's Debug Mode"),
     ("Debug Mode's words in every build", "SettingsMenus.swift", "        case statsForNerds\n", "        case statsForNerds\n        case debugMode\n"),
     ("Debug Mode with no switch", "HostSettingsPanel.swift", "Toggle(isOn: $debugMode)", "Toggle(isOn: $statsForNerds)"),
+    ("the key row's set-up sheet animated", "KeyRowEditor.swift", "private struct KeyRowSetUp: View {\n", "private struct KeyRowSetUp: View {\n    func lit() { withAnimation(.snappy(duration: 0.2)) {} }\n"),
+    ("the key row editor's hint taking touches as it goes", "KeyRowEditor.swift", "                    .allowsHitTesting(false)\n                    .accessibilityHidden(true)\n                    .transition(.opacity)", "                    .accessibilityHidden(true)\n                    .transition(.opacity)"),
+    ("one more sheet in the key row", "KeyRowOwn.swift", ".sheet(isPresented: $copyingText)", ".sheet(isPresented: $copyingText) { EmptyView() }.sheet(isPresented: $copyingText)"),
     ("the style at rest beside a moving picture", "FrameClock.swift", "link?.isPaused = false; say()", "link?.isPaused = false"),
 ]
 P, A, C = "iOSClient/FullRatePolicy.swift", "iOSClient/FullRateAnimation.swift", "iOSClient/CameraCorner.swift"
