@@ -85,6 +85,27 @@ do {
     eq(c?.text, "The link to Mac mini is too slow for a steady picture, even at Low.", "nothing lower")
     check(c?.button == nil, "…no button")
 }
+// Very Low (2026-12-28): at Low the Mac names it in a field of its own.
+do {
+    var at = link(bitrate: 4_000_000, suggested: nil, scale: nil)
+    at.belowLow = 1_500_000
+    let c = AwayCopy.callout(link: at, away: away(), mac: "Mac mini")
+    eq(c?.text, "The link can’t carry Low. Very\(nb)Low is recommended.", "at Low: Very Low")
+    eq(c?.button?.title, "Use Very\(nb)Low", "…its button")
+    eq(c?.button?.spoken, "Use Very Low", "…spoken")
+    eq(c?.button?.change, HostSettingsChange(bitrate: 1_500_000), "…sends Very Low alone: Resolution stays as chosen")
+    eq(AwayCopy.streamLine(link: at, away: away(), mac: "Mac mini"), "The link can’t keep up with Low. Lower it in Settings.", "…and the stream's line points to it")
+    eq(AwayCopy.callout(link: at, away: away(), mac: "Mac mini", rateFromSwitch: 120)?.button?.title, "Use 60\(nb)fps", "fast by the switch: 60 fps still first")
+    at.belowLow = 700_000
+    eq(AwayCopy.callout(link: at, away: away(), mac: "Mac mini")?.text, "The link to Mac mini is too slow for a steady picture, even at Low.", "a later Mac's quality this device does not know: not offered")
+    at = link(); at.belowLow = 1_500_000
+    eq(AwayCopy.callout(link: at, away: away(), mac: "Mac mini")?.button?.title, "Use Low\(nb)·\(nb)Standard", "a suggestion of old comes before it")
+    let least = AwayCopy.callout(link: link(bitrate: 1_500_000, suggested: nil, scale: nil), away: away(away: (1_500_000, 1)), mac: "Mac mini")
+    eq(least?.text, "The link to Mac mini is too slow for a steady picture, even at Very Low.", "at Very Low: nothing lower")
+    check(least?.button == nil, "…no button")
+    eq(AwayCopy.title(1_500_000, 2), "Very Low · Standard", "Very Low is Standard whatever Resolution says")
+    eq(AwayCopy.spoken(1_500_000, 2), "Very Low, Standard", "…spoken too")
+}
 do {
     let c = AwayCopy.callout(link: link(), away: away(run: false), mac: "Mac mini")
     eq(c?.text, "The link can’t carry Pro, which Mac mini keeps while a device at home is connected.",

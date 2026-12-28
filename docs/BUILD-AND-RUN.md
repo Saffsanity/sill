@@ -255,7 +255,7 @@ Scripts/pacing/run.sh                   # pacing away and at home and the link's
 Scripts/pacing/run.sh --home --max-seconds 53   # every case at home (issues #359 and #442, good links, two devices, the sound), no host past a minute (~70 min)
 Scripts/pacing/run.sh --icons           # the picture before the icons, away (issue #427's table: 0.3, 1 and 4 Mbit/s at 380 ms, streams that fit, a late pick, nothing streaming, a good link; ~16 min)
 Scripts/pacing/run.sh --weak            # a weak link at home, by the server's own TestLink and no relay: 0.5, 1 and 2 Mbit/s with and without 2 % loss, a window and a Retina picture; when the first picture comes and whether the Mac drops the device (this tree alone, 12 runs, ~10 min)
-Scripts/pacing/run.sh --below-low       # streams of 0.5, 0.75 and 1 Mbit/s on links of 1 and 2, at home and away, with and without 2 % loss: the first picture and how far behind (24 runs, ~16 min)
+Scripts/pacing/run.sh --below-low       # streams of 0.5, 0.75 and 1 Mbit/s on links of 1 and 2, at home and away, with and without 2 % loss: the first picture and how far behind; 0.75 (Very Low) also with the Mac's sound and on a link of 50 (30 runs, ~20 min; --cases weakH075at1,weakA075at1snd,… for some)
 DOOR=Home RELAY=none python3 Scripts/pacing/run.py NAME new 40 --home --kf 250000 --delta 31000 --link down=1,delay=40,loss=2,seed=7,buffer=524288 -- -- --plain --reconnect --liveness-bytes   # one weak run by hand, another seed, a bigger send buffer
 SILL_TEST_LINK=down=1,delay=40,jitter=10,loss=2,seed=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 .build/release/SillHost --synthetic   # TEST ONLY: a slow, late and lossy link between a synthetic host and each device, both ways, inside the host (TestLink.swift): `down` (Mbit/s, needed), `up` (as down), `delay` (ms there and back, 40), `jitter` (ms at most, 0), `loss` (percent of the segments each way, 0; the same for the same `seed`), `buffer` (bytes TCP takes ahead of the acknowledged, 131072), `queue` (bytes that wait before the link, 262144). Refused with one line by any host that is not --synthetic with SILL_TEST_LOOPBACK=1. Nothing of the Mac's network changes; the TLS handshake and the first hello do not cross it
 DEVICES=5 RSS_STOP_MB=400 DOOR=Home python3 Scripts/pacing/run.py NAME new 30 --home -- --rate-mbps 6 -- --plain   # one run by hand: five devices, the host's memory each second (NAME.rss.txt), stopped past 400 MB
@@ -703,7 +703,7 @@ directlink|nodirect|wired|noroute` (the mock Mac's settings; it answers a pick
 after 0.35 s; the readout's route is Wi-Fi except `directlink` Direct, `wired`
 Wired, `noroute` none, and `remote`, `remoteinternet` and `remoteslow` none,
 where the route line says how), away from home's and the link's settings cases
-`away|awaymixed|awayhome|linkbehind|linkmixed|linklow|linkstalled` (the header's
+`away|awaymixed|awayhome|linkbehind|linkmixed|linklow|linkleast|verylow|linkstalled` (the header's
 away line, the footnote, the callout; `linkstalled` shows none) and
 `-SillLinkLine behind` (the mock reports the link behind: the stream's line),
 the Mac's sound's `-SillSound on|muted|off|failed` (the mock Mac sends it, Send Audio on:

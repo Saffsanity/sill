@@ -83,6 +83,36 @@ do {
     check(c.effective(away: false) == (40_000_000, 2), "effective(away: false) is the home pair")
 }
 
+// What each quality asks of the pipeline (HostConfig.runs): Very Low Standard and at most 30 fps, every other what is chosen.
+do {
+    for raw in SettingsChoices.bitrate + [1_000_000, 2_000_000, 12_000_000, 200_000_000] {
+        for scale in [1.0, 2.0] {
+            for fps in SettingsChoices.maxFPS + [24] {
+                var c = standard
+                c.maxFPS = fps
+                c.bitrate = raw; c.captureScale = CGFloat(scale); c.awayBitrate = 40_000_000; c.awayCaptureScale = 2
+                let least = raw == 1_500_000
+                check(c.runs(away: false) == (raw, least ? 1 : CGFloat(scale), least ? min(30, fps) : fps), "\(raw) at \(scale), \(fps) fps: \(c.runs(away: false))")
+                check(c.runs(away: true) == (40_000_000, 2, fps), "…and nothing of it away")
+                c.awayBitrate = raw; c.awayCaptureScale = CGFloat(scale); c.bitrate = 40_000_000; c.captureScale = 2
+                check(c.runs(away: true) == (raw, least ? 1 : CGFloat(scale), least ? min(30, fps) : fps), "the same away: \(c.runs(away: true))")
+                check(c.runs(away: false) == (40_000_000, 2, fps), "…and nothing of it at home")
+            }
+        }
+    }
+    var c = standard
+    c.awayBitrate = 1_500_000; c.awayCaptureScale = 2
+    check(c.validated().awayBitrate == 1_500_000, "Very Low is within what the pipeline takes")
+    check(c.streamSettings(away: true).captureScale == 2 && c.streamSettings(away: true).maxFPS == 120 && c.streamSettings(away: true).bitrate == 1_500_000,
+          "a device is told what is chosen, so Retina and 120 fps are back with the next quality")
+    eq(AwayPolicy.awayLine(c), "Away from home: every connected device is away; streaming at Very Low · Standard (1.5 Mbps per 60 fps, points). The home quality stays Balanced · Retina.",
+       "the line away names what runs")
+    check(standard.bitrate != 1_500_000 && standard.awayBitrate == 4_000_000, "never a default, at home or away")
+    eq([HostConfig.mbps(750_000), HostConfig.mbps(1_500_000), HostConfig.mbps(8_000_000)], ["0.75", "1.5", "8"], "figures under a megabit")
+    let took = DeviceSettings.accepted(HostSettingsChange(bitrate: 1_500_000), virtualDisplayAvailable: true, virtualDesktopAvailable: true, fromRemote: true, paired: true)
+    check(took.0.bitrate == 1_500_000 && took.refused.isEmpty, "a device may pick it, away too")
+}
+
 // Share clipboard with devices (docs/clipboard-plan.md), HostConfig's other knob since: on in
 // `standard`, named in the log's line, and the Mac's alone, so no change a device sends moves it.
 do {

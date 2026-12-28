@@ -380,6 +380,7 @@ field	HostSettingsState.hdr	HDRState?	main	main	skipped
 field	HostSettingsState.link	LinkReport?	0.5.1	main	skipped
 field	HostSettingsState.microphone	MicrophoneState?	main	main	skipped
 field	HostSettingsState.persistent	Bool	0.3.0	main	floor
+field	HostSettingsState.qualities	[Int]?	claimed	#0 very-low	skipped
 field	HostSettingsState.sessionPaired	Bool?	0.6.0	main	skipped
 field	HostSettingsState.settings	StreamSettings	0.3.0	main	floor
 field	HostSettingsState.softwareEncoder	Bool	0.3.0	main	floor
@@ -395,6 +396,7 @@ field	IdentityProof.v	Int?	claimed	#666 pqc-identity	skipped
 field	KeyLegends.bare	[String]	claimed	#597 laptop-keyboard	skipped
 field	KeyLegends.shifted	[String]	claimed	#597 laptop-keyboard	skipped
 field	LaunchApp.bundleID	String	0.3.0	main	floor
+field	LinkReport.belowLow	Int?	claimed	#0 very-low	skipped
 field	LinkReport.bitrate	Int	0.5.1	main	skipped
 field	LinkReport.carriedKbps	Int?	0.5.1	main	skipped
 field	LinkReport.state	String	0.5.1	main	skipped
@@ -522,6 +524,7 @@ field	PressMenuItem.token	Int?	0.4.0	main	skipped
 field	PressMenuItem.version	Int?	0.4.0	main	skipped
 field	RunningStream.fps	Int	0.3.0	main	floor
 field	RunningStream.height	Int	0.3.0	main	floor
+field	RunningStream.kbps	Int?	claimed	#0 very-low	skipped
 field	RunningStream.mbps	Int	0.3.0	main	floor
 field	RunningStream.onVirtualDisplay	Bool	0.3.0	main	floor
 field	RunningStream.width	Int	0.3.0	main	floor

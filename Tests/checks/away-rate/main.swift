@@ -141,6 +141,7 @@ eq(F.awayWarning(bitrate: 12_000_000),
    "Uses up to twice the data, which counts toward a phone plan: 10.8 GB an hour instead of 5.4 at 12 Mbps." + steady, "… at a quality set by hand")
 eq(F.awayWarning(bitrate: nil), "Uses up to twice the data, which counts toward a phone plan." + steady, "… before the Mac has said its quality")
 eq(F.awayWarning(bitrate: 0), "Uses up to twice the data, which counts toward a phone plan." + steady, "… or for one that is no quality")
+eq(F.awayWarning(bitrate: 1_500_000), "Uses up to twice the data, which counts toward a phone plan." + steady, "… and at Very Low, which keeps to 30 fps: no figures of 60 and 120")
 // The figures are the encoder's own target, over an hour: bits a second at that rate, times 3600, in bytes, in 10^9s.
 for q in QualityPreset.allCases {
     for fps in [60, 120] {

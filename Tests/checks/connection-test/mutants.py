@@ -63,6 +63,10 @@ MUTANTS = [
     ("a cellular kind of any words", R, "if ![\"5G\", \"LTE\", \"3G\"].contains(cellular) { s.cellular = nil }", ""),
     ("a picture for hours", M, ".map { min($0, ConnectionTest.Limits.picture) }", ""),
     ("more lost than sent", R, " && (0...sent).contains(lost)", ""),
+    ("Very Low from a fast stream, before its rate", R, " && ($0 != .veryLow || fps <= 60)", ""),
+    ("Very Low counted at the stream's own rate", R, "let frames = QualityPreset.maxFPS(max(fps, 1), bitrate: $0.rawValue)", "let frames = max(fps, 1)"),
+    ("a quality the Mac does not take", W, "fits(r, of: v.qualities)", "fits(r, of: QualityPreset.allCases)"),
+    ("the copy's qualities another Mac's", W, "            v.qualities = qualities\n", ""),
     ("the copy with the screen's names", W, "let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model), frameRates: frameRates)", "let v = Viewer.device(Viewer.kind(ofModel: clean.device.model), mac: \"Mac mini\")"),
     # The words.
     ("a skipped part looks judged", W, "case (nil, _): return skipped", "case (nil, _): return \"Good\""),

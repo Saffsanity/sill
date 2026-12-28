@@ -61,7 +61,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `HostSettingsChange`, `VirtualDesktopState` (phase 2b: the Virtual Desktop as one
   connection sees it, `HostSettingsState.virtualDesktopState`, beside the settings'
   `virtualDesktop` switch; its size's words "1218x800@2"), `SettingsChoices` (the Mac menu's values) and
-  `QualityPreset` (Low, Efficient, Balanced, High, Pro, Ultra, Extreme). `StreamRate.swift` — the rate a Mac
+  `QualityPreset` (Very Low, which has a resolution and a most frames a second of its own, Low, Efficient, Balanced, High, Pro, Ultra, Extreme). `StreamRate.swift` — the rate a Mac
   streams at from every device's request and its own Frame Rate (`stream`), and the bits a rate costs (`bitrate`),
   which the coordinator runs by and a device words its warning from; pure, `Tests/checks/away-rate`. Remote access:
   `SharpIcons.swift` (larger icons of the few apps a paired device's widgets show: what it asks in its stats, what the Mac

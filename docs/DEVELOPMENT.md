@@ -107,7 +107,8 @@ its arithmetic in `SettingsWindowFit`, checked by
 Quality is the stream's bitrate per 60 fps (an 80 fps stream gets a third
 more, a 120 fps one twice as much): Low 4 Mbps (for a slow link away from home), Efficient 8, Balanced 15
 (the default, and the command-line host's), High 25, Pro 40, Ultra 80 and
-Extreme 150. Ultra and Extreme need the
+Extreme 150. Under Low is Very Low, for a weak connection: 0.75 Mbps, always at Standard resolution and
+at most 30 fps, whatever Resolution and Frame Rate say; it is chosen by hand alone. Ultra and Extreme need the
 USB cable or very fast Wi-Fi; if the picture lags (the device's frame age in
 the menu climbs), step down. Any other value from 1 to 200 Mbps can be set by
 hand (quit Sill, `defaults write me.saffer.sill.mac bitrate -int 60000000`,
@@ -3354,7 +3355,7 @@ simulator:
   in a phone simulator. The console's `tour:` lines say what happened;
   ContentView's comment has the whole contract.
 - Away from home and the link: `-SillSettingsCase away`, `awaymixed`,
-  `awayhome`, `linkbehind`, `linkmixed`, `linklow` or `linkstalled` (the
+  `awayhome`, `linkbehind`, `linkmixed`, `linklow`, `linkleast`, `verylow` or `linkstalled` (the
   Settings panel's header, callout and footnote in each case), and
   `-SillLinkLine behind` (the line over the stream). In a live session,
   `-SillSettingsScript '3 set bitrate=15000000; 20 suggestion'` changes a

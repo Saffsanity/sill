@@ -186,7 +186,7 @@ do {
 
 func sug(_ carried: Int?, _ bitrate: Int, fps: Int = 60, scale: Double = 2) -> String {
     guard let s = LinkJudge.suggestion(carriedKbps: carried, bitrate: bitrate, fps: fps, captureScale: scale) else { return "nil" }
-    return "\(s.bitrate / 1_000_000)/\(s.captureScale.map { "\(Int($0))" } ?? "-")"
+    return "\(QualityPreset.mbps(s.bitrate))/\(s.captureScale.map { "\(Int($0))" } ?? "-")"
 }
 eq(sug(30_000, 40_000_000), "15/-", "Pro on a link that carried 30 Mbps: Balanced (the highest ≤ 21 Mbps at 60 fps)")
 eq(sug(30_000, 40_000_000, fps: 120), "8/-", "…at 120 fps: Efficient (16 Mbps ≤ 21; Balanced would be 30)")
@@ -201,8 +201,20 @@ eq(sug(nil, 8_000_000, scale: 1), "4/-", "…Low alone from Efficient at Standar
 eq(sug(20_000, 15_000_000), "8/-", "Balanced on 20 Mbps: Efficient, no resolution named")
 eq(sug(nil, 4_000_000), "4/1", "Low · Retina: the same bitrate at Standard")
 eq(sug(nil, 2_000_000), "2/1", "a hand-set 2 Mbps at Retina: the same bitrate at Standard")
-eq(sug(5_000, 4_000_000, scale: 1), "nil", "Low · Standard: nothing lower")
-eq(sug(nil, 2_000_000, scale: 1), "nil", "2 Mbps · Standard: nothing lower")
+eq(sug(5_000, 4_000_000, scale: 1), "1.5/-", "Low · Standard: Very Low, no resolution named (it has its own)")
+eq(sug(nil, 4_000_000, scale: 1), "1.5/-", "…without a measure too")
+eq(sug(nil, 2_000_000, scale: 1), "1.5/-", "2 Mbps · Standard: Very Low")
+eq(sug(400, 1_500_000, fps: 30, scale: 1), "nil", "Very Low: nothing lower")
+eq(sug(nil, 1_000_000, scale: 1), "nil", "a hand-set 1 Mbps, under Very Low: nothing, never a higher one")
+// What each quality is offered on a link that carried next to nothing: Low from every one above it, never Very Low straight.
+eq(QualityPreset.allCases.map { sug(500, $0.rawValue, scale: 1) }, ["nil", "1.5/-", "4/-", "4/-", "4/-", "4/-", "4/-", "4/-"], "0.5 Mbps carried, from each quality at Standard")
+eq(QualityPreset.allCases.dropFirst().map { sug(500, $0.rawValue) }, ["4/1", "4/1", "4/1", "4/1", "4/1", "4/1", "4/1"], "…and at Retina: Low · Standard, from Low too")
+// The report's fields: Very Low where a device that does not know it never looks.
+func sent(_ s: (bitrate: Int, captureScale: Double?)?) -> String { let f = LinkJudge.fields(s); return "\(f.bitrate ?? 0) \(f.captureScale ?? 0) \(f.belowLow ?? 0)" }
+eq(sent(LinkJudge.suggestion(carriedKbps: nil, bitrate: 4_000_000, fps: 60, captureScale: 1)), "0 0.0 1500000", "Very Low goes in belowLow alone")
+eq(sent(LinkJudge.suggestion(carriedKbps: nil, bitrate: 8_000_000, fps: 60, captureScale: 2)), "4000000 1.0 0", "Low · Standard where it always went")
+eq(sent(LinkJudge.suggestion(carriedKbps: nil, bitrate: 80_000_000, fps: 60, captureScale: 2)), "40000000 0.0 0", "…a quality alone too")
+eq(sent(nil), "0 0.0 0", "nothing to suggest: neither")
 eq(sug(1_000_000, 40_000_000), "25/-", "never above the running bitrate: a gigabit link from Pro is High")
 eq(sug(1_000_000, 30_000_000), "25/-", "a hand-set 30 Mbps: High is the highest below it")
 eq(sug(nil, 30_000_000, scale: 1), "25/-", "…one step down from it without a measure")
@@ -220,6 +232,9 @@ eq(LinkJudge.behindLine(device: "iPad (iPad14,1)", bitrate: 150_000_000, withhel
 eq(LinkJudge.behindLine(device: "iPad (iPad14,1)", bitrate: 4_000_000, withheld: 20, offered: 45, carriedKbps: 2_100, suggestion: nil),
    "Link to iPad (iPad14,1): cannot carry Low (withheld 20 of 45 frames in the last second; the link carried about 2.1 Mbps); nothing lower to suggest.",
    "the behind line with nothing lower")
+eq(LinkJudge.behindLine(device: "iPad (iPad14,1)", bitrate: 4_000_000, withheld: 20, offered: 45, carriedKbps: 1_000, suggestion: (1_500_000, nil)),
+   "Link to iPad (iPad14,1): cannot carry Low (withheld 20 of 45 frames in the last second; the link carried about 1 Mbps); suggesting Very Low.",
+   "the behind line at Low")
 eq(LinkJudge.stalledLine(device: "iPad (iPad14,1)", waiting: 1_200_000),
    "Link to iPad (iPad14,1): nothing has got through for 3 s, and nothing has come from it (1.2 MB waiting).", "the stalled line")
 eq(LinkJudge.fineLine(device: "iPad (iPad14,1)"), "Link to iPad (iPad14,1): keeping up again.", "the fine line")

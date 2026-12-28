@@ -16,6 +16,8 @@ struct ConnectionTestRows: View {
     let macSymbol: String
     /// The Frame Rates its Mac takes from this device (SettingsChoices.frameRates).
     let frameRates: [Int]
+    /// The qualities it takes (SettingsChoices.qualities).
+    let qualities: [QualityPreset]
     /// Opens All Figures.
     let openFigures: () -> Void
     /// All Figures is open: on two pages side by side it is beside this row, which is marked.
@@ -28,7 +30,11 @@ struct ConnectionTestRows: View {
 
     private typealias Test = ConnectionTest
     private typealias Words = ConnectionTest.Words
-    private var viewer: Test.Viewer { .device(device, mac: mac, frameRates: frameRates) }
+    private var viewer: Test.Viewer {
+        var v = Test.Viewer.device(device, mac: mac, frameRates: frameRates)
+        v.qualities = qualities
+        return v
+    }
 
     var body: some View {
         if let live = tester.live {
@@ -195,7 +201,7 @@ struct ConnectionTestRows: View {
             .padding(.bottom, 12)
             TestCard {
                 TestButton(title: copied ? Words.copied : Words.copy, symbol: copied ? "checkmark" : "doc.on.doc") {
-                    UIPasteboard.general.string = Words.copyText(r, when: Self.stamp(r), frameRates: frameRates)
+                    UIPasteboard.general.string = Words.copyText(r, when: Self.stamp(r), frameRates: frameRates, qualities: qualities)
                     copied = true
                     UIAccessibility.post(notification: .announcement, argument: Words.copied)
                 }

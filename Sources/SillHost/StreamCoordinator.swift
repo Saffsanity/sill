@@ -41,10 +41,10 @@ package final class StreamCoordinator {
     private var wantedFPS: Int { ruling(software: nil).rate }
     /// What the next pipeline will run at: the software encoder is not asked for more than 60.
     private var effectiveFPS: Int { ruling(software: useSoftwareEncoder ? softwareMost : nil).rate }
-    /// The rate the devices ask, held to the Frame Rate limit, to the software encoder's most while it carries the stream
+    /// The rate the devices ask, held to the Frame Rate limit (and to Very Low's 30, HostConfig.runs), to the software encoder's most while it carries the stream
     /// and, when given, to a display's refresh rate, and which of them holds it (StreamRate.ruling).
     private func ruling(software: Int?, displayHz: Double? = nil) -> StreamRate.Ruling {
-        StreamRate.ruling(asked: streamAsked, limit: maxFPS, software: software, displayHz: displayHz)
+        StreamRate.ruling(asked: streamAsked, limit: config.runs(away: awayRunning).maxFPS, software: software, displayHz: displayHz)
     }
     /// The refresh rate of the display the running stream shows (`shownHz`), read as its capture started; nil for none
     /// known. Stats for Nerds says when it holds the stream (`sendMacStats`).
@@ -79,9 +79,9 @@ package final class StreamCoordinator {
     /// keeps its share of bits.
     private var streamBitrate: Int { StreamBits.bitrate(per60: bitrate, fps: fps) }
     /// The quality the pipeline runs: the away pair while it runs the away quality (`awayRunning`),
-    /// else the home pair (HostConfig.effective).
-    private var scale: CGFloat { config.effective(away: awayRunning).captureScale }
-    private var bitrate: Int { config.effective(away: awayRunning).bitrate }
+    /// else the home pair (HostConfig.runs: at Very Low, Standard).
+    private var scale: CGFloat { config.runs(away: awayRunning).captureScale }
+    private var bitrate: Int { config.runs(away: awayRunning).bitrate }
     private var prioritizeSpeed: Bool { config.prioritizeSpeed }
 
     let server: StreamServer
@@ -2324,11 +2324,11 @@ package final class StreamCoordinator {
     /// low-latency rate control follow a live change.
     private func restartNeeded(for new: HostConfig, away: Bool) -> Bool {
         guard active != .none else { return false }
-        let wanted = StreamRate.ruling(asked: streamAsked, limit: new.maxFPS, software: nil, displayHz: nil).rate
+        let pair = new.runs(away: away)
+        let wanted = StreamRate.ruling(asked: streamAsked, limit: pair.maxFPS, software: nil, displayHz: nil).rate
         let effective = useSoftwareEncoder ? min(wanted, softwareMost) : wanted
         if active == .desktop, new.headlessDisplay, headlessRaise(wanted: effective) != nil { return true }
         let newFPS = streamRate(for: active, wanted: effective)
-        let pair = new.effective(away: away)
         let newScale = useSoftwareEncoder ? min(pair.captureScale, 1.0) : pair.captureScale
         if newFPS != fps || newScale != captureScale { return true }
         if pair.bitrate != bitrate || new.prioritizeSpeed != config.prioritizeSpeed { return true }
@@ -2943,14 +2943,16 @@ package final class StreamCoordinator {
             let fps = status.snapshot.stream?.fps ?? self.fps
             // Against what the capture runs at: on a 1x display Standard would change nothing.
             let suggestion = LinkJudge.suggestion(carriedKbps: v.carriedKbps, bitrate: bitrate, fps: fps, captureScale: Double(streamPixelScale))
-            let report = LinkReport(state: behind ? LinkReport.behind : LinkReport.stalled, withheldPerSecond: v.withheld,
+            let fields = LinkJudge.fields(suggestion)
+            var report = LinkReport(state: behind ? LinkReport.behind : LinkReport.stalled, withheldPerSecond: v.withheld,
                                     bitrate: bitrate, carriedKbps: v.carriedKbps,
-                                    suggestedBitrate: suggestion?.bitrate, suggestedCaptureScale: suggestion?.captureScale)
+                                    suggestedBitrate: fields.bitrate, suggestedCaptureScale: fields.captureScale)
+            report.belowLow = fields.belowLow
             let previous = linkReports[id]
             // The same state with the same suggestion (the judge reporting its rate as it moves): the
             // device and the card have nothing new to show, so nothing is published.
             if let previous, previous.state == report.state, previous.suggestedBitrate == report.suggestedBitrate,
-               previous.suggestedCaptureScale == report.suggestedCaptureScale { return }
+               previous.suggestedCaptureScale == report.suggestedCaptureScale, previous.belowLow == report.belowLow { return }
             linkReports[id] = report
             let shown = HostStatusSnapshot.LinkStatus(state: behind ? .behind : .stalled, withheld: v.withheld, bitrate: bitrate,
                                                       carriedKbps: v.carriedKbps, suggestedBitrate: suggestion?.bitrate,
@@ -5459,14 +5461,15 @@ package final class StreamCoordinator {
         streamDisplayScale = displayScale
         streamDisplayHz = displayHz
         injector.displayScale = displayScale
-        print("Streaming \(describe) at \(width)×\(height), \(fps) fps, \(streamBitrate / 1_000_000) Mbps" + (hdr.isOn ? ", \(HDRPolicy.words(hdr))" : ""))
+        print("Streaming \(describe) at \(width)×\(height), \(fps) fps, \(streamBitrate < 1_000_000 ? HostConfig.mbps(streamBitrate) : "\(streamBitrate / 1_000_000)") Mbps" + (hdr.isOn ? ", \(HDRPolicy.words(hdr))" : ""))
         if config.hdr.isOn, hdrMacCan, picture != .placeholder, let line = HDRPolicy.screenLine(shown, runs: hdr) { print(line) }
         // The card names Sill's own display when the Desktop shows it (a Mac with no working screen).
         let onSills = kind == .desktop && picture == .display && headlessDisplay != nil && desktopOnSills(desktopStreamDisplay)
         status.update {
             $0.stream = HostStatusSnapshot.Stream(kind: kind, title: title, width: width, height: height, fps: fps,
-                                                  mbps: streamBitrate / 1_000_000, onVirtualDisplay: sourceRect != nil && asItIs == nil,
+                                                  mbps: max(1, streamBitrate / 1_000_000), onVirtualDisplay: sourceRect != nil && asItIs == nil,
                                                   softwareEncoder: useSoftwareEncoder, onSillDisplay: onSills)
+            $0.stream?.kbps = streamBitrate < 1_000_000 ? streamBitrate / 1000 : nil
         }
         // Frames can reach the encoder while `capture.start` is still awaiting, so its watchdog
         // may already have fired, and that report was ignored (no current encoder yet).
@@ -10382,6 +10385,7 @@ package final class StreamCoordinator {
         if let stream = state.stream, let asks = clientFPS[id], encoder?.leavesFrames == true {
             state.stream?.fps = DevicePace.sent(asks: asks, stream: stream.fps, layers: true)
         }
+        state.qualities = SettingsChoices.bitrate     // Very Low too: a device offers it only to a Mac that says so
         state.frameRates = SettingsChoices.maxFPS     // 30 (#489), 40 and 80 too: a device offers them only to a Mac that says so
         // The microphone's word for this connection (MicrophoneReceiver), while the list says `microphone`.
         if micAdvertised != nil { state.microphone = micStates[id] }

@@ -88,6 +88,8 @@ enum StatsForNerds {
         /// The refresh rate of the Mac's display that streams, as the Mac says it this second (MacStats.displayHz).
         var macDisplay: Int?
         var targetMbps: Int?
+        /// The same where it is under 1 Mbps, as a figure: "0.75" (Very Low; RunningStream.kbps).
+        var targetUnder1: String?
         /// The screen's refreshes a second while the picture moved, as its clock ticked them (FrameClock); from a frame's
         /// arriving to its being on the screen, and to its being decoded (with Picture Smoothing, whose renderer knows).
         var screenRate: Int?
@@ -240,6 +242,7 @@ enum StatsForNerds {
         /// After "Mac at 60": why it is no more.
         static func reason(_ r: FramePace.Reason, device: String) -> String {
             switch r {
+            case .veryLow: return String(localized: "Very Low", comment: "The name of a Quality of the stream, the one under Low, for weak connections")
             case .setting: return String(localized: "its Frame Rate setting")
             case .lowPower: return String(localized: "this \(device)’s Low Power Mode")
             case .away: return String(localized: "away from home")
@@ -358,7 +361,8 @@ enum StatsForNerds {
         }
         var data = "\(mbps(f.mbps)) Mbps"
         var dataSpoken = "\(mbps(f.mbps)) megabits a second"
-        if let t = f.targetMbps { data += " · " + targetText(t, asked: f.askedMbps); dataSpoken += ", " + targetText(t, asked: f.askedMbps) }
+        if let t = f.targetUnder1 { data += " · target \(t)"; dataSpoken += ", target \(t)" }
+        else if let t = f.targetMbps { data += " · " + targetText(t, asked: f.askedMbps); dataSpoken += ", " + targetText(t, asked: f.askedMbps) }
         if let age = f.frameAge {
             data += " · age \(age.typical) ms, worst \(age.worst)"
             dataSpoken += ", frame age \(age.typical) milliseconds, worst \(age.worst)"

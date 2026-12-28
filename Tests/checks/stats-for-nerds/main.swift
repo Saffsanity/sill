@@ -432,7 +432,7 @@ evenly.even = .init()
 check(S.sections(evenly)[0].rows.count == 6, "a second in which the picture did not run at the screen's rate says nothing of it")
 func copiedLines(_ figures: S.Figures) -> [String] { S.copied(figures, at: Date(timeIntervalSince1970: 0)).split(separator: "\n").map(String.init) }
 let reasons: [(FramePace.Reason, String)] = [(.setting, "its Frame Rate setting"), (.lowPower, "this iPad’s Low Power Mode"), (.away, "away from home"),
-                                             (.softwareEncoder, "its software encoder"), (.display, "its display")]
+                                             (.softwareEncoder, "its software encoder"), (.display, "its display"), (.veryLow, "Very Low")]
 for (reason, words) in reasons { check(S.Copy.reason(reason, device: "iPad") == words, "why: \(S.Copy.reason(reason, device: "iPad"))") }
 var noRate = f; noRate.macRate = nil; noRate.rateReason = .setting
 check(rows("Picture", S.sections(noRate))[1] == "116 fps arriving · 115 shown", "no rate of the Mac's, no reason for it")
@@ -441,6 +441,8 @@ check(rows("Picture", S.sections(noRate))[1] == "116 fps arriving · 115 shown",
 var linked = f
 linked.route = "Wired"; linked.link = "cable"; linked.linkMbps = 480
 linked.captured = 76; linked.encoded = 31; linked.sent = 29; linked.skipped = 45; linked.linkDropped = 2
+var least = f; least.targetMbps = 1; least.targetUnder1 = "0.75"
+check(rows("Picture", S.sections(least)).contains { $0.contains(" · target 0.75") && !$0.contains("target 1") }, "a target under 1 Mbps in its own figure: \(rows("Picture", S.sections(least)))")
 linked.targetMbps = 160; linked.askedMbps = 300
 check(rows("Network", S.sections(linked))[0] == "Wired, 480 Mb/s", "the cable's speed: \(rows("Network", S.sections(linked)))")
 check(S.sections(linked).first { $0.title == "Network" }!.rows[0].spoken == "Wired, 480 megabits a second", "and spoken")

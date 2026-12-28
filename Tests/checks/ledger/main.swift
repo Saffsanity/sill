@@ -448,13 +448,14 @@ do {   // wire shapes and tolerance
 
 do {   // the presets (2026-09-24): Maximum is Pro, Ultra and Extreme are new; the raw values are the bitrates.
        // The merge with remote access (2026-09-25) adds Low (4 Mbps) first: seven presets.
+       // Very Low (2026-12-28) before it, whose title is what it takes at its 30 fps: eight.
     let presets: [(QualityPreset, Int, String)] = [
-        (.low, 4_000_000, "Low — 4 Mbps"),
+        (.veryLow, 1_500_000, "Very Low — 0.75 Mbps"), (.low, 4_000_000, "Low — 4 Mbps"),
         (.efficient, 8_000_000, "Efficient — 8 Mbps"), (.balanced, 15_000_000, "Balanced — 15 Mbps"),
         (.high, 25_000_000, "High — 25 Mbps"), (.pro, 40_000_000, "Pro — 40 Mbps"),
         (.ultra, 80_000_000, "Ultra — 80 Mbps"), (.extreme, 150_000_000, "Extreme — 150 Mbps")]
-    check(QualityPreset.allCases == presets.map(\.0), "seven presets, in ascending order: " + QualityPreset.allCases.map(\.title).joined(separator: ", "))
-    check(SettingsChoices.bitrate == presets.map(\.1), "a device may pick exactly the seven bitrates: \(SettingsChoices.bitrate)")
+    check(QualityPreset.allCases == presets.map(\.0), "eight presets, in ascending order: " + QualityPreset.allCases.map(\.title).joined(separator: ", "))
+    check(SettingsChoices.bitrate == presets.map(\.1), "a device may pick exactly the eight bitrates: \(SettingsChoices.bitrate)")
     for (preset, raw, title) in presets {
         check(preset.rawValue == raw && QualityPreset(rawValue: raw) == preset && preset.title == title
               && QualityPreset.title(forBitrate: raw) == title, "\(title): raw value \(raw) and title")
@@ -481,7 +482,7 @@ do {   // the presets (2026-09-24): Maximum is Pro, Ultra and Extreme are new; t
     for bad in [12_000_000, 100_000_000, 200_000_000, 250_000_000] {
         check(accepted(HostSettingsChange(bitrate: bad), virtualDisplayAvailable: true).bitrate == nil, "a device's \(bad) is refused: not a preset")
     }
-    for raw in [80_000_000, 150_000_000] {   // a host from before this change knows 8, 15, 25 and 40 only
+    for raw in [1_500_000, 80_000_000, 150_000_000] {   // a host from before this change knows 8, 15, 25 and 40 only
         var l = SettingsLedger(); _ = l.receive(st(base))
         _ = l.pick(HostSettingsChange(bitrate: raw), token: 1, now: 0)
         check(l.receive(st(base, answering: 1)) == [.bitrate] && l.displayed?.bitrate == 15_000_000,
@@ -496,8 +497,8 @@ do {   // the presets (2026-09-24): Maximum is Pro, Ultra and Extreme are new; t
 
 // Remote access's step 7: the Low preset (4 Mbps), first of the presets on both sides.
 do {
-    check(QualityPreset.allCases.first == .low && QualityPreset.low.title == "Low — 4 Mbps", "Low comes first, titled as the Mac's menu shows it")
-    check(SettingsChoices.bitrate == [4_000_000, 8_000_000, 15_000_000, 25_000_000, 40_000_000, 80_000_000, 150_000_000], "a device may pick Low")
+    check(QualityPreset.allCases.dropFirst().first == .low && QualityPreset.low.title == "Low — 4 Mbps", "Low comes after Very Low, titled as the Mac's menu shows it")
+    check(SettingsChoices.bitrate == [1_500_000, 4_000_000, 8_000_000, 15_000_000, 25_000_000, 40_000_000, 80_000_000, 150_000_000], "a device may pick Low")
     var l = SettingsLedger(); _ = l.receive(st(base))
     check(l.pick(HostSettingsChange(bitrate: 4_000_000), token: 1, now: 0) == HostSettingsChange(token: 1, bitrate: 4_000_000), "a Low pick sends its field")
     var h = base; h.bitrate = 4_000_000
@@ -642,11 +643,11 @@ final class Host {
         if betaSound, ok.sendAudio != nil { ok.sendAudio = nil; betaRefused += 1 }   // the beta's refusal: the device's switch goes back
         // An older host (before Direct Wireless) knows 8, 15, 25 and 40 Mbps only: Low, Ultra and
         // Extreme are not among its choices (the union of the two branches' rules).
-        if old, let b = ok.bitrate, [QualityPreset.low, .ultra, .extreme].map(\.rawValue).contains(b) {
+        if old, let b = ok.bitrate, [QualityPreset.veryLow, .low, .ultra, .extreme].map(\.rawValue).contains(b) {
             ok.bitrate = nil
             newRefusedByOld += 1
         }
-        if let b = ok.bitrate, [QualityPreset.low, .ultra, .extreme].map(\.rawValue).contains(b) { newAccepted += 1 }
+        if let b = ok.bitrate, [QualityPreset.veryLow, .low, .ultra, .extreme].map(\.rawValue).contains(b) { newAccepted += 1 }
         for f in touched where ok.fields.contains(f) { intended[f] = ok.only(f) }
         let before = target
         if !ok.isEmpty { setTarget(ok.applied(to: target)) }
@@ -675,7 +676,7 @@ final class Host {
         if noSound { change.sendAudio = nil }
         if !vdHost { change.virtualDesktop = nil }   // nor this switch
         if !appsHost { change.virtualDesktopApps = nil }   // nor this one
-        if old, let b = change.bitrate, [QualityPreset.low, .ultra, .extreme].map(\.rawValue).contains(b) { change.bitrate = nil }   // nor these items
+        if old, let b = change.bitrate, [QualityPreset.veryLow, .low, .ultra, .extreme].map(\.rawValue).contains(b) { change.bitrate = nil }   // nor these items
         guard !change.isEmpty else { return }
         for f in change.fields { intended[f] = change.only(f) }
         setTarget(change.applied(to: target))
@@ -926,7 +927,7 @@ func run(seed: UInt64) -> (steps: Int, answers: Int, broadcasts: Int, expiries: 
     }
     if !app, host.target.virtualDisplay { fail("CLI without the AppKit loop ended with the virtual display on") }
     if !SettingsChoices.maxFPS.contains(host.target.maxFPS) { fail("maxFPS \(host.target.maxFPS) left the menu's choices") }
-    if ![4_000_000, 8_000_000, 12_000_000, 15_000_000, 25_000_000, 40_000_000, 80_000_000, 150_000_000].contains(host.target.bitrate) { fail("bitrate \(host.target.bitrate) accepted") }
+    if ![1_500_000, 4_000_000, 8_000_000, 12_000_000, 15_000_000, 25_000_000, 40_000_000, 80_000_000, 150_000_000].contains(host.target.bitrate) { fail("bitrate \(host.target.bitrate) accepted") }
     if old, [4_000_000, 80_000_000, 150_000_000].contains(host.target.bitrate) { fail("an older host ended at \(host.target.bitrate) (seed \(seed))") }
     for f in SettingsField.allCases {
         let want = host.intended[f]?.applied(to: intentBase) ?? intentBase

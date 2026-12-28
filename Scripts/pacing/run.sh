@@ -34,7 +34,8 @@
 #   Scripts/pacing/run.sh --weak           a weak link at home (0.5, 1 and 2 Mbit/s, with and without 2 % loss): when the
 #                                          first picture comes and whether the Mac drops the device (12 runs, about 10 minutes)
 #   Scripts/pacing/run.sh --below-low      streams of 0.5, 0.75 and 1 Mbit/s on links of 1 and 2, at home and away: the first
-#                                          picture and how far behind (24 runs, about 16 minutes)
+#                                          picture and how far behind; and the 0.75 (Very Low) with the sound
+#                                          on, and on a link of 50 (30 runs, about 20 minutes)
 #   Scripts/pacing/run.sh --list           the cases and their arguments
 #   Scripts/pacing/run.sh --max-seconds 53 every case at most 53 s, so no host runs a minute (run.py gives
 #                                          it 6 s more); gates that count a minute count what ran
@@ -262,6 +263,13 @@ for lossy in "" l; do
         done
     done
 done
+# Very Low (docs/steps/2026-12-28-very-low.md): its stream with the Mac's sound on, and on a link with room to spare.
+for rate in 1 2; do
+    low_cases+=("weakH075at${rate}snd|30|1|Home|none|--audio --kf 75000 --delta 2521 --fps 30 --home --link down=$rate,delay=40 -- -- --plain --reconnect --liveness-bytes --audio")
+    low_cases+=("weakA075at${rate}snd|30|1|Remote|none|--audio --kf 75000 --delta 2521 --fps 30 --link down=$rate,delay=40 -- -- --reconnect --liveness-bytes --audio")
+done
+low_cases+=("weakH075at50|30|1|Home|none|--kf 75000 --delta 2521 --fps 30 --home --link down=50,delay=5 -- -- --plain --reconnect --liveness-bytes")
+low_cases+=("weakA075at50|30|1|Remote|none|--kf 75000 --delta 2521 --fps 30 --link down=50,delay=5 -- -- --reconnect --liveness-bytes")
 # How many devices a case runs at once behind its one relay (run.py's DEVICES); one unless named here.
 devices_for() { case "$1" in homefive|r359five6) echo 5 ;; *) echo 1 ;; esac; }
 all=("${cases[@]}" "${home_cases[@]}" "${icons_cases[@]}" "${full_cases[@]}" "${weak_cases[@]}" "${low_cases[@]}")

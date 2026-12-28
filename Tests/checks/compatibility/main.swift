@@ -821,6 +821,35 @@ check(SettingsChoices.even(SettingsChoices.maxFPS, screen: 60, phone: true) == [
 check(SettingsChoices.even(SettingsChoices.maxFPS, screen: nil, phone: true) == [30, 40, 60, 80, 120] && SettingsChoices.even(SettingsChoices.maxFPS, screen: 100, phone: false) == [30, 60], "a screen not known counts as ProMotion's")
 check(SettingsChoices.even(SettingsChoices.frameRates(offered: nil), screen: 120, phone: true) == [60, 120], "an older Mac's two")
 check(SettingsChoices.frameRates(offered: []) == [], "a Mac that takes none from a device is offered none")
+// 2026-12-28: Very Low. Kind 16's `qualities`, the bitrates a Mac takes from a device; a device offers those it knows of them, and with
+// none said the seven every Mac took, so an older Mac, which refuses 1500000, is never asked for it.
+var qualityState = ratesState
+qualityState.qualities = SettingsChoices.bitrate
+check(json(qualityState).contains(#""qualities":[1500000,4000000,8000000,15000000,25000000,40000000,80000000,150000000]"#), "kind 16 says the Mac takes Very Low: \(json(qualityState))")
+check(Wire.decode(HostSettingsState.self, from: Wire.encode(qualityState)) == qualityState, "…and round-trips whole")
+check(!json(ratesState).contains("qualities"), "a Mac that says nothing: no key (every Mac before)")
+let beforeVeryLow = [4_000_000, 8_000_000, 15_000_000, 25_000_000, 40_000_000, 80_000_000, 150_000_000]
+check(SettingsChoices.qualities(offered: nil).map(\.rawValue) == beforeVeryLow, "a Mac that says nothing is offered the seven, never Very Low")
+check(SettingsChoices.qualities(offered: SettingsChoices.bitrate) == QualityPreset.allCases, "a Mac that takes it is offered all eight")
+check(SettingsChoices.qualities(offered: [300_000, 15_000_000, 1_500_000, 4_000_000]) == [.veryLow, .low, .balanced], "a later Mac's own: only those this device knows, ascending")
+check(SettingsChoices.qualities(offered: []) == [], "a Mac that takes none is offered none")
+// An older device with a Mac at Very Low, chosen from another device: it reads the state, the running stream and the link's report as
+// plain numbers, finds nothing suggested, and offers its own seven.
+var veryLowState = qualityState
+veryLowState.settings.bitrate = 1_500_000
+veryLowState.stream = RunningStream(width: 1440, height: 900, fps: 30, mbps: 1, onVirtualDisplay: false)
+veryLowState.stream?.kbps = 750
+veryLowState.link = LinkReport(state: LinkReport.behind, withheldPerSecond: 20, bitrate: 4_000_000, carriedKbps: 900)
+veryLowState.link?.belowLow = 1_500_000
+let heardVeryLow = Wire.decode(OldState.self, from: Wire.encode(veryLowState))
+check(heardVeryLow?.settings.bitrate == 1_500_000, "the first public build's device reads it")
+struct LinkBefore: Decodable, Equatable { var state: String; var withheldPerSecond: Int; var bitrate: Int; var carriedKbps: Int?; var suggestedBitrate: Int?; var suggestedCaptureScale: Double? }
+struct RunningBefore: Decodable, Equatable { var width: Int; var height: Int; var fps: Int; var mbps: Int; var onVirtualDisplay: Bool }
+struct StateBeforeVeryLow: Decodable, Equatable { var link: LinkBefore?; var stream: RunningBefore? }
+check(Wire.decode(StateBeforeVeryLow.self, from: Wire.encode(veryLowState))
+      == StateBeforeVeryLow(link: LinkBefore(state: "behind", withheldPerSecond: 20, bitrate: 4_000_000, carriedKbps: 900, suggestedBitrate: nil, suggestedCaptureScale: nil),
+                            stream: RunningBefore(width: 1440, height: 900, fps: 30, mbps: 1, onVirtualDisplay: false)),
+      "a device before Very Low finds nothing suggested at Low, as ever, and a whole figure of megabits")
 let roomy = Viewport(width: 1376, height: 950, scale: nil, fps: 120, room: ViewportRoom(width: 1376, height: 1032))
 check(json(roomy) == #"{"fps":120,"height":950,"room":{"height":1032,"width":1376},"width":1376}"#, "kind 9 with the room: \(json(roomy))")
 check(Wire.decode(Viewport.self, from: Wire.encode(roomy)) == roomy, "…round-trips")

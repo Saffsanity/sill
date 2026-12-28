@@ -104,7 +104,12 @@ struct ConnectionTestResult: View {
 
     private typealias Words = ConnectionTest.Words
     private var report: ConnectionTest.Report { note.report }
-    private var viewer: ConnectionTest.Viewer { .mac(device: note.device, kind: ConnectionTest.Viewer.kind(ofModel: report.device.model), frameRates: rates) }
+    /// Every quality: this Mac's own Settings have them all.
+    private var viewer: ConnectionTest.Viewer {
+        var v = ConnectionTest.Viewer.mac(device: note.device, kind: ConnectionTest.Viewer.kind(ofModel: report.device.model), frameRates: rates)
+        v.qualities = QualityPreset.allCases
+        return v
+    }
     /// What the tested device's own Frame Rate row has.
     private var rates: [Int] { SettingsChoices.even(SettingsChoices.maxFPS, screen: nil, phone: ConnectionTest.Viewer.kind(ofModel: report.device.model) == "iPhone") }
 
@@ -122,7 +127,7 @@ struct ConnectionTestResult: View {
             HStack {
                 Button(copied ? Words.copied : Words.copy) {
                     NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(Words.copyText(report, when: Self.stamp(report), frameRates: rates), forType: .string)
+                    NSPasteboard.general.setString(Words.copyText(report, when: Self.stamp(report), frameRates: rates, qualities: QualityPreset.allCases), forType: .string)
                     copied = true
                 }
                 .help(Words.copyNote)

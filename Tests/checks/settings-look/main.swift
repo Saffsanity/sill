@@ -393,6 +393,8 @@ check("a rate set by hand on the Mac: no share claimed", now(100, false, nil) ==
 check("120 fps, not shown here: what this device shows instead", now(120, false, "This iPhone shows up to 60 fps.") == "This iPhone shows up to 60 fps. " + applies)
 check("a quality that needs the cable: that", now(60, true, nil) == fast + " " + applies)
 check("all of it, in order", now(120, true, "This iPhone shows up to 60 fps.") == fast + " This iPhone shows up to 60 fps. " + applies)
+check("Very Low: its own sentence, and nothing of 120 fps or of what this device shows, which do nothing then",
+      Look.qualityNow(fps: 120, fastLink: false, fastLinkNote: fast, showsNote: "This iPhone shows up to 60 fps.", veryLowNote: "Very Low note.", applies: applies) == "Very Low note. " + applies)
 
 // MARK: - The two files that draw it, as text
 

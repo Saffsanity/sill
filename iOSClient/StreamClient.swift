@@ -6743,7 +6743,7 @@ extension StreamClient {
     /// "link: keeping up".
     private func logLink(from old: LinkReport?, to new: LinkReport?) {
         guard old?.state != new?.state || old?.suggestedBitrate != new?.suggestedBitrate
-                || old?.suggestedCaptureScale != new?.suggestedCaptureScale else { return }
+                || old?.suggestedCaptureScale != new?.suggestedCaptureScale || old?.belowLow != new?.belowLow else { return }
         guard let new else {
             print("link: keeping up")
             return
@@ -6818,9 +6818,12 @@ extension StreamClient {
             let before = state.settings
             state.settings = ok.applied(to: before)
             if var stream = state.stream {
-                stream.mbps = state.settings.bitrate * stream.fps / 60 / 1_000_000
-                if !state.softwareEncoder, state.settings.captureScale != before.captureScale {
-                    let f = state.settings.captureScale / before.captureScale
+                stream.fps = QualityPreset.maxFPS(state.settings.maxFPS, bitrate: state.settings.bitrate)
+                let bits = state.settings.bitrate * stream.fps / 60
+                stream.mbps = max(1, bits / 1_000_000); stream.kbps = bits < 1_000_000 ? bits / 1000 : nil
+                func runs(_ s: StreamSettings) -> Double { QualityPreset.captureScale(s.captureScale, bitrate: s.bitrate) }
+                if !state.softwareEncoder, runs(state.settings) != runs(before) {
+                    let f = runs(state.settings) / runs(before)
                     stream.width = Int(Double(stream.width) * f) & ~1
                     stream.height = Int(Double(stream.height) * f) & ~1
                 }

@@ -58,8 +58,10 @@ enum SettingsLook: String, CaseIterable, Sendable {
 
     /// The one footnote of `b` and `c`: only what matters for what is chosen now. `fps`, the rate chosen; `fastLink`, the
     /// quality chosen needs the cable or very fast Wi-Fi (`fastLinkNote`, its words); `shows`, what this device shows where
-    /// that is less than the rate chosen (`showsNote`, its words).
-    static func qualityNow(fps: Int, fastLink: Bool, fastLinkNote: String, showsNote: String?, applies: String) -> String {
+    /// that is less than the rate chosen (`showsNote`, its words); `veryLowNote`, Very Low is chosen (its words), which says all there is to say of the
+    /// frames too.
+    static func qualityNow(fps: Int, fastLink: Bool, fastLinkNote: String, showsNote: String?, veryLowNote: String? = nil, applies: String) -> String {
+        if let veryLowNote { return [veryLowNote, applies].joined(separator: sentenceGap) }
         var parts: [String] = []
         if fps > 60, showsNote == nil { parts.append(share(fps)) }
         if fastLink { parts.append(fastLinkNote) }

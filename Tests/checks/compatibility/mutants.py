@@ -211,6 +211,11 @@ MUTANTS = [
     ("frame rates: a Mac that says nothing offered 30", "HostSettings.swift", "let takes = Set(offered ?? maxFPSBefore080)", "let takes = Set(offered ?? maxFPS)"),
     ("frame rates: a Mac's own list offered whole", "HostSettings.swift", "return maxFPS.filter(takes.contains)", "return offered ?? maxFPSBefore080"),
     ("frame rates: the key never sent", "HostSettings.swift", "    public var frameRates: [Int]?\n", "    public var frameRates: [Int]? { get { nil } set {} }\n"),
+    # Very Low (2026-12-28): kind 16's qualities, the running stream's kbps, the link report's belowLow.
+    ("qualities: an older Mac asked for Very Low", "HostSettings.swift", "qualitiesBeforeVeryLow: [QualityPreset] = [.low,", "qualitiesBeforeVeryLow: [QualityPreset] = [.veryLow, .low,"),
+    ("qualities: every one offered, whatever the Mac says", "HostSettings.swift", "return QualityPreset.allCases.filter { offered.contains($0.rawValue) }", "return offered.isEmpty ? [] : QualityPreset.allCases"),
+    ("qualities: the key never sent", "HostSettings.swift", "    public var qualities: [Int]?\n", "    public var qualities: [Int]? { get { nil } set {} }\n"),
+    ("qualities: Very Low under another bitrate", "HostSettings.swift", "case veryLow = 1_500_000", "case veryLow = 1_000_000"),
     # Bring Windows to the Desktop (DesktopPick): kind 54, the list's and the hello's desktopPick, kind 54's payload.
     ("kind 54 as 52 (#486's)", "StreamMessage.swift", "case bringToDesktop = 54", "case bringToDesktop = 52"),
     ("desktopPick not on the wire", "Switcher.swift", "    public var desktopPick: Int?\n", "    public var desktopPick: Int? { get { nil } set {} }\n"),

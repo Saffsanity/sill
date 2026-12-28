@@ -390,6 +390,17 @@ device keeps working with Macs from the first public build on, or each says why
   lists it (`SettingsChoices.frameRates(offered:)`; none said: 60 and 120), because a Mac before
   0.7.1 refuses it ("frame rate limit 30") and answers with its old value. An older device skips
   the key and shows a 30 the Mac holds with no segment selected, as any value it does not offer.
+- Very Low (2026-12-28), a quality under Low: the bitrate 1500000 per 60 fps, which a Mac streams at
+  Standard and at most 30 fps (0.75 Mbps) whatever Resolution and Frame Rate say; the state keeps
+  what was chosen there. A Mac says which qualities it takes in kind 16's optional `qualities`, by
+  their bitrates. A device offers those it knows (`SettingsChoices.qualities(offered:)`; none said:
+  the seven before Very Low), as with `frameRates`, because an older Mac refuses it ("bitrate
+  1500000"). An older device skips the key, offers no Very Low, and names one that was chosen
+  elsewhere by its bitrate ("1.5 Mbps"), as any it does not know. At Low, what the link's report
+  suggests goes in a field of its own, `LinkReport.belowLow`, never in `suggestedBitrate`: an older
+  device skips it and says what it always said there. `RunningStream.kbps`, optional, is the target
+  where it is under 1 Mbps; `mbps` is then 1, which an older device shows. The Mac's figures (kind
+  58's `heldBy`) say "limit" of Very Low's 30 fps, a word every device with them knows.
 - What a new person picked before any Mac (the first-time setup's Desktop page, 2026-12-26; SetupCarry.swift), once a public build
   carries it: no new kind. Kind 16's `unchosen`, optional: the settings nobody has chosen at this Mac, by their names in kind 16
   ("virtualDesktop", the only one so far; a name a device does not know says nothing to it), an empty list once all were chosen; from

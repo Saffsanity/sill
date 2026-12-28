@@ -20,6 +20,7 @@ M = [
     ("A6 Low Power Mode gives way to the switch", D, WANTED, "        return min(screenMaximum, own ?? 120, (lowPowerMode && !highFrameRateAway) || cappedAway ? 60 : 120)\n"),
     ("A7 the screen does not count", D, WANTED, "        return min(own ?? 120, lowPowerMode || cappedAway ? 60 : 120)\n"),
     ("A8 no ceiling of 120", D, WANTED, "        return min(screenMaximum, own ?? 240, lowPowerMode || cappedAway ? 60 : 240)\n"),
+    ("A8b Very Low's hour given at 60 and 120", D, ", bitrate != QualityPreset.veryLow.rawValue {", " {"),
     ("A9 on by default", D, "static let highFrameRateAwayDefault = false", "static let highFrameRateAwayDefault = true"),
     ("A10 another stored name", D, 'static let highFrameRateAwayKey = "Sill.highFrameRateAway"', 'static let highFrameRateAwayKey = "SillHighFrameRateAway"'),
     ("A11 by address capped too", R, "var capsFrameRateByDefault: Bool { self != .address }", "var capsFrameRateByDefault: Bool { true }"),

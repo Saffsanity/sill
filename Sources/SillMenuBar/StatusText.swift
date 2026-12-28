@@ -411,7 +411,7 @@ enum StatusText {
         // window stopped or started changing.
         let rate = s.encodedFPS > 0 ? String(localized: "\(min(s.encodedFPS, stream.fps)) of \(stream.fps) fps")
             : String(localized: "\(stream.fps) fps, still")
-        var detail = String(localized: "\(String(stream.width))×\(String(stream.height)) · \(rate) · \(stream.mbps) Mbps")
+        var detail = String(localized: "\(String(stream.width))×\(String(stream.height)) · \(rate) · \(stream.wire.rate) Mbps")
         if s.devices.count == 1, let route = routeWord(s.devices[0]) { detail += " · \(route)" }
         if stream.onVirtualDisplay {
             detail += " · " + String(localized: "virtual display")

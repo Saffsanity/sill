@@ -1,0 +1,8 @@
+# Very Low (docs/steps/2026-12-28-very-low.md) on an iPhone, upright and on its side: the Quality row with it chosen, and the
+# link's notice that offers it at Low.
+#   Scripts/harness-photos.sh Scripts/harness-photos/very-low-iphone.cases --device iphone
+up-chosen         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsCase verylow
+up-offered        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsCase linklow
+up-least-fr       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSettings 1 -SillSettingsCase linkleast -AppleLanguages '(fr)' -AppleLocale fr_FR
+side-chosen       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSettings 1 -SillSettingsCase verylow
+side-offered      -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSettings 1 -SillSettingsCase linklow

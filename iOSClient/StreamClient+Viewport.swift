@@ -125,6 +125,9 @@ extension StreamClient {
                                     phone: UIDevice.current.userInterfaceIdiom == .phone)
     }
 
+    /// What this device's Quality row has: what the Mac takes (Very Low only on one that says so).
+    var qualities: [QualityPreset] { SettingsChoices.qualities(offered: settings.host?.qualities) }
+
     /// This device's High Frame Rate Away switch, for what reads it outside a view.
     static var highFrameRateAwayOn: Bool {
         let key = StreamFrameRate.highFrameRateAwayKey, stored = UserDefaults.standard

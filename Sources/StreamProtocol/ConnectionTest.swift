@@ -425,11 +425,13 @@ public enum ConnectionTest {
         return Overall(verdict: worst, weak: weak, partly: partly)
     }
 
-    /// The best quality below the running one that fits what got through at this rate; nil when none does, or nothing says.
-    public static func fits(_ r: Report) -> QualityPreset? {
+    /// The best of `qualities` (those the Mac takes: SettingsChoices.qualities) below the running one that fits what got through at
+    /// this rate, Very Low at its own 30 fps, and only of a stream at 60 or fewer (from a faster one the rate goes first); nil when none does, or nothing says.
+    public static func fits(_ r: Report, of qualities: [QualityPreset]) -> QualityPreset? {
         guard let bitrate = r.picture.bitrate, let fps = r.picture.fps, let down = r.between.down else { return nil }
-        return QualityPreset.allCases.filter {
-            $0.rawValue < bitrate && Double($0.rawValue) * Double(max(fps, 1)) / 60 <= down * 1_000_000 * LimitsOfFit.most
+        return qualities.filter {
+            let frames = QualityPreset.maxFPS(max(fps, 1), bitrate: $0.rawValue)
+            return $0.rawValue < bitrate && ($0 != .veryLow || fps <= 60) && Double($0.rawValue) * Double(frames) / 60 <= down * 1_000_000 * LimitsOfFit.most
         }.max { $0.rawValue < $1.rawValue }
     }
 

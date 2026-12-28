@@ -137,8 +137,17 @@ check("the way between: what it needs and what gets through", W.answer(slow, pho
       && W.advice(slow, phone) == ["Choose Balanced: Pro at 120 fps needs 80 Mbps, and 61 get through."], W.advice(slow, phone))
 check("Direct Wireless costs nothing on Ethernet", !T.directWirelessCosts(with { $0.mac?.directWireless = true; $0.between.trips = long }) && T.directWirelessCosts(weak))
 check("nor is it named where all is well", W.advice(with { $0.mac?.link = "wifi"; $0.mac?.directWireless = true }, phone).isEmpty)
+let seven = SettingsChoices.qualitiesBeforeVeryLow
 let low = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 4; $0.picture.fps = 60; $0.between.down = 5; $0.picture.arrived = 80; $0.picture.shown = 80 }
-check("nothing lower than Low", T.fits(low) == nil && W.advice(low, phone).first?.hasPrefix("Use the USB cable") == true, W.advice(low, phone))
+check("nothing lower than Low, from a Mac without Very Low", T.fits(low, of: seven) == nil && W.advice(low, phone).first?.hasPrefix("Use the USB cable") == true, W.advice(low, phone))
+// Very Low (2026-12-28): only for a viewer whose row has it, at its own 30 fps, and never before a fast stream's rate.
+let phoneAll: V = { var v = V.device("iPhone", mac: "Mac mini"); v.qualities = QualityPreset.allCases; return v }()
+let lowest = with { $0 = low; $0.between.down = 1.08 }
+check("Very Low below Low: 0.75 of the 0.756 there are at most", T.fits(lowest, of: QualityPreset.allCases) == .veryLow && T.fits(with { $0 = low; $0.between.down = 1.06 }, of: QualityPreset.allCases) == nil
+      && W.advice(lowest, phoneAll).first?.hasPrefix("Choose Very Low: Low at 60 fps needs 4 Mbps") == true, W.advice(lowest, phoneAll))
+check("…never from a Mac without it", T.fits(lowest, of: seven) == nil && !W.advice(lowest, phone).joined().contains("Very Low"))
+check("…in the copied text the same", W.copyText(lowest, when: "", qualities: QualityPreset.allCases).contains("Choose Very Low") && !W.copyText(lowest, when: "").contains("Very Low"))
+check("…nor from 120 fps, whose rate goes first", T.fits(with { $0 = low; $0.picture.fps = 120; $0.picture.mbps = 8 }, of: QualityPreset.allCases) == nil)
 let fast = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 8; $0.between.down = 10; $0.picture.arrived = 80; $0.picture.shown = 80 }
 check("then 60 fps first", W.advice(fast, phone).first?.hasPrefix("Choose 60 fps: ") == true)
 // 80 fps (2026-12-27; 90 before), from a Mac that takes it: only where the test's own figures say it would do.
@@ -147,8 +156,8 @@ check("80 fps where that fits the link: 5.3 of the 7 Mbps there are at most", W.
 let faster = with { $0.picture.bitrate = 4_000_000; $0.picture.mbps = 8; $0.between.down = 7.4; $0.picture.arrived = 80; $0.picture.shown = 80 }
 check("…else 60", W.advice(faster, phone80).first?.hasPrefix("Choose 60 fps: ") == true && T.rateThatFits(fast, of: [30, 60, 120]) == 60, W.advice(faster, phone80))
 check("a lower quality still comes first", W.advice(slow, phone80) == W.advice(slow, phone))
-check("a quality that fits: at most 70% of what gets through, never a higher one", T.fits(slow) == .balanced && T.fits(good) == .high
-      && T.fits(with { $0.between.down = 71.5 }) == .high && T.fits(with { $0.between.down = 71.3 }) == .balanced)
+check("a quality that fits: at most 70% of what gets through, never a higher one", T.fits(slow, of: seven) == .balanced && T.fits(good, of: seven) == .high
+      && T.fits(with { $0.between.down = 71.5 }, of: seven) == .high && T.fits(with { $0.between.down = 71.3 }, of: seven) == .balanced)
 let encoder = with { $0.picture.shown = 60; $0.picture.arrived = 60; $0.picture.encoded = 60; $0.picture.encodeMs = 15.2 }
 check("an encoder too slow", W.answer(encoder, phone) == "Only 60 of 120 frames a second reach the screen."
       && W.advice(encoder, phone) == ["Choose Standard resolution, or turn on Prioritize Encoding Speed: Mac mini keeps up with 60 of 120 frames a second."], W.advice(encoder, phone))
