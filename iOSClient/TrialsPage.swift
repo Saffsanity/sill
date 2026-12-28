@@ -257,11 +257,11 @@ struct TrialsPage: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityValue(answer?.verdict.map(Trials.Copy.verdict) ?? "Not done")
+            .accessibilityValue(answer?.verdict.map(Trials.Copy.verdict) ?? Trials.Copy.notDone)
             if isOpen {
                 if !trial.steps.isEmpty { Text(trial.steps).font(.subheadline).foregroundStyle(Palette.text) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("What failure looks like").font(.footnote.weight(.medium)).foregroundStyle(Palette.muted)
+                    Text(Trials.Copy.failure).font(.footnote.weight(.medium)).foregroundStyle(Palette.muted)
                     Text(trial.wrong.isEmpty ? Trials.Copy.noWrong : trial.wrong).font(.subheadline).foregroundStyle(Palette.text)
                 }
                 TextField(Trials.Copy.note, text: Binding(get: { board.record.answer(trial)?.note ?? "" }, set: { board.note($0, of: trial) }), axis: .vertical)

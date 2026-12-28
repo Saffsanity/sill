@@ -236,6 +236,8 @@ enum Trials {
         static let noWrong = "Nobody wrote down what failure looks like here. Say what you saw in the note."
         static let note = "Note: what you saw, and when"
         static let copy = "Copy Answers"
+        static let failure = "What failure looks like"
+        static let notDone = "Not done"
 
         static func verdict(_ v: Verdict) -> String {
             switch v {
