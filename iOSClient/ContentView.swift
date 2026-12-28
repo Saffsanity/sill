@@ -731,7 +731,7 @@ struct ContentView: View {
 ///   0.6's whole tour (What's New alone owed), each for this run only and never written; `saved`
 ///   reads and writes `Sill.tourSeen`, `Sill.tourSkipped` and `Sill.tourVersion`, as a Release build
 ///   does: an older tour version's memory is read once as this one has it and stored with it
-///   (TourPolicy.upgraded, the console's "tour: memory of … read as version 3's"). Without `saved` no
+///   (TourPolicy.upgraded, the console's "tour: memory of … read as version 4's"). Without `saved` no
 ///   Debug build writes `Sill.tourVersion`, so none uses up the What's New that a TestFlight or App
 ///   Store build shows once. In the mock the picture counts from launch. Each card's rows, and what
 ///   they looked at (TourFeatures), are a "tour: card …" line. `-SillTour
@@ -744,7 +744,14 @@ struct ContentView: View {
 ///   after the picture of the app run's first session (the automatic reconnect's session after
 ///   it gets none); `-SillTakeTourAt S` opens the Settings panel S seconds after the picture and
 ///   presses its Take the Tour a second later; `-SillTourVoiceOver 1` gives the run and its words
-///   as under VoiceOver. The console says what happened ("tour: …").
+///   as under VoiceOver. The console says what happened ("tour: …"). `-SillTourMac new|old` is a Mac with all of 0.8's (the
+///   camera, the microphone, its files, games, its own keys) or none, to the words of both tours.
+/// * The Settings Tour (SettingsTourPolicy, SettingsTourOverlay), with `-SillSettings 1`: `-SillSettingsTour offer` shows the
+///   offer at the top of Settings' first screen, whatever is stored, and writes nothing; a card's name (`favorites`, `calls`,
+///   `keyRow`, `laptop`, `clipboard`, `games`, `files`, `unlock`, `away`, `skipped`; `start` the first) begins the tour there as
+///   Settings opens, where this Mac and this device have it; `saved`, in the normal app, offers and stores as a Release build does.
+///   `-SillSetupSkipped touch,keyboard,sound,desktop,icon,camera` is what the setup's Not Now left. Without the first no Debug
+///   build offers it.
 /// * `-SillOrientation landscape|portrait` — the normal app only: asks the window scene for that
 ///   orientation at launch (a phone simulator sideways, with its real safe areas). The Duo's inner
 ///   display refuses it (UISceneErrorDomain 101): fold and turn its simulator with Tests/duorig.

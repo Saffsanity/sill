@@ -908,8 +908,9 @@ struct HostSettingsPanel: View {
 
     /// What its cards go by, now.
     private var tourFacts: SettingsTourFacts {
-        let method = UnlockPasswordStore.availability().method
-        return SettingsTourFacts(here: here, mac: client.tourMac, unlockName: method?.name,
+        // Where its row can be turned on: Face ID or Touch ID there and set up.
+        let unlock = UnlockPasswordStore.availability()
+        return SettingsTourFacts(here: here, mac: client.tourMac, unlockName: UnlockPolicy.Copy.unavailable(unlock, device: device) == nil ? unlock.method?.name : nil,
                                  unlockOn: client.session?.macID.map(UnlockPasswordStore.isSaved) == true, laptopOn: laptopKeyboard, skipped: SettingsTourStore.skipped)
     }
 

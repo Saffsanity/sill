@@ -420,3 +420,11 @@ the mockup's, and his to confirm.
   only with what is typed and with which settings there are.
 - **Nothing found**: "No settings match “…”." Cleared, by its button or by Esc, the list is back. Scrolling puts the keyboard away,
   and so does opening a menu.
+
+## The offer of the Settings Tour (2026-12-28, branch `tour-080`)
+
+Noah: "Everyone should get the settings tour offer, and it should be at the top next to the search bar, not on the bottom near
+disconnect." It is the first thing in the first screen's list, under the search field (on two pages at the top of the left one,
+level with the field on the right), in room of its own, once. Settings decides as it opens, never while it is open, and begins at
+its top then. As the offer goes the rows glide up to its place. On a screen under 520 pt tall it is one line. The tour itself:
+docs/first-run-walkthrough-plan.md, "The tour of Settings, for 0.8".
