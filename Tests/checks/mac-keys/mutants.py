@@ -23,6 +23,7 @@ def watch_memory(most_kb=2_000_000):
 threading.Thread(target=watch_memory, daemon=True).start()
 W, P, H = "Sources/StreamProtocol/MacKeys.swift", "Sources/SillHost/MacKeyPolicy.swift", "Sources/SillHost/MacKeyHub.swift"
 C, L, A = "Sources/SillHost/CommandRun.swift", "iOSClient/MacKeyLink.swift", "Sources/SillHost/MacKeyAway.swift"
+F = "Sources/SillHost/MacFolders.swift"
 M = [
     # The wire
     ("kind 67 as 251", "Sources/StreamProtocol/StreamMessage.swift", "    case macKey = 67", "    case macKey = 251"),
@@ -135,6 +136,30 @@ M = [
     ("a late end said as Sill quits", H, "guard let self, !self.quitting else { return }", "guard let self else { return }"),
     ("not in time is failed", H, "case .waiting: return .failure(No(.waiting))", "case .waiting: return .failure(No(.failed))"),
     ("still out is waited for", H, "case .out: return .failure(No(.busy))", "case .out: return .failure(No(.waiting))"),
+    # Documents, Desktop and Downloads, as Sill saw them last
+    ("a folder beside it is it", F, 'path.hasPrefix(own + "/")', "path.hasPrefix(own)"),
+    ("a folder in it is not it", F, ' || path.hasPrefix(own + "/")', ""),
+    ("the disk's reading of names", F, "let path = path.lowercased()", "let path = path"),
+    ("one nobody answered did not open", F, "guard case .exited(let code) = end, let", "let code: Int32 = if case .exited(let c) = end { c } else { 1 }\n        guard let"),
+    ("any end is a good one", F, "code == 0 ? .opened : .failed", ".opened"),
+    ("one that opened stays so", F, "        last[folder] = code == 0 ?", "        last[folder] = code == 0 || last[folder] == .opened ?"),
+    ("nothing is kept", F, "        keep(next.kept)\n", ""),
+    ("nobody is told", F, "        changed(next)\n", ""),
+    ("kept again and again", F, "        guard next != now else { return }\n", ""),
+    ("what was kept is not read", F, "        now = MacFolders(kept: kept)\n", "        now = MacFolders()\n"),
+    ("a new folder says it opened", F, 'case nil: return Line(words: String(localized: "Not opened yet"), mark: .none', 'case nil: return Line(words: String(localized: "Opened last time"), mark: .good'),
+    ("no way to try again", F, 'button: String(localized: "Try Again")', "button: nil"),
+    ("the place not said", F, "last.values.contains(.failed) ?", "last.values.contains(.opened) && false ?"),
+    ("another place than the device's words", F, '"Privacy & Security › Files & Folders"', '"Privacy & Security › Full Disk Access"'),
+    ("a line's button opens another", F, '.folder("~/\\(name)")', '.folder("~/Documents")'),
+    ("an address seen as a folder", A, "        if case .folder(let typed) = place { await saw(Self.full(typed), end) }\n", '        await saw("/usr", end)\n'),
+    ("a folder's end not told", A, "        if case .folder(let typed) = place { await saw(Self.full(typed), end) }\n", ""),
+    ("told as it was typed", A, "await saw(Self.full(typed), end)", "await saw(typed, end)"),
+    ("the row never hears one is out", H, "            self.onFolderOut(self.folderOut)\n", ""),
+    ("an address counts as a folder out", H, "self.errands.out.contains(MacOpening.folderErrand)", "!self.errands.out.isEmpty"),
+    ("Allow… without an end to its wait", H, "let end = await inTime(.open, MacOpening.folderErrand, for: me) { await self.doer.open(folder.place) }", "let end = await doer.open(folder.place)"),
+    ("Allow… beside a key's folder", H, "inTime(.open, MacOpening.folderErrand, for: me)", 'inTime(.open, "from Settings", for: me)'),
+    ("Allow… as Sill quits", H, "    func openHere(_ folder: MacFolders.Folder) async {\n        guard !quitting else { return }\n", "    func openHere(_ folder: MacFolders.Folder) async {\n"),
     ("Open without an end to its wait", H, "switch await inTime(key, MacOpening.errand(place), for: name, { await self.doer.open(place) }) {", "switch await doer.open(place) {"),
     ("the disks without an end to theirs", H, "switch await inTime(key, for: name, { await self.doer.eject() }) {", "switch await doer.eject() {"),
     ("a window key without one", H, 'failed = await inTime(key, "move a window", for: name) { await self.moveWindow(key) }', "failed = await moveWindow(key)"),
@@ -180,9 +205,14 @@ M = [
     ("a color given twelve seconds", L, "case .pickColor: return nil", "case .pickColor: return 12"),
 ]
 # The sources calls.py reads: each change must be a fault to it (nothing is compiled).
-D, S = calls.DOER, calls.COORDINATOR
+D, S, R, N = calls.DOER, calls.COORDINATOR, calls.ROW, calls.PANES
 T = [
-    ("a folder opened by NSWorkspace", D, "{ await opening.open(place) }", "{ .success(NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: \"/\") ? 1 : nil) }"),
+    ("a folder opened by NSWorkspace", D, "{ await opening.open(place) { folders.saw($0, $1) } }", "{ .success(NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: \"/\") ? 1 : nil) }"),
+    ("the folders forgotten at the end", D, "{ defaults?.set($0, forKey: Self.foldersKey) }", "{ _ in }"),
+    ("a key's folder not seen", D, "{ await opening.open(place) { folders.saw($0, $1) } }", "{ await opening.open(place) }"),
+    ("a look at the folder for its line", F, "        switch last[folder] {", "        _ = try? FileManager.default.contentsOfDirectory(atPath: folder.name)\n        switch last[folder] {"),
+    ("opened as the row shows", R, "        VStack(alignment: .leading, spacing: 8) {", "        VStack(alignment: .leading, spacing: 8) { let _ = allow(.documents)"),
+    ("opened as the pane shows", N, "                let host = model.coordinator?.status.snapshot\n                OpenFoldersRow(", "                let host = model.coordinator?.status.snapshot\n                let _ = model.coordinator?.openFolder(.documents)\n                OpenFoldersRow("),
     ("awake on the main thread", D, "assertion = await MacKeyAway.run { Calls.keepAwake() }", "assertion = Calls.keepAwake()"),
     ("a disk on the main thread", D, "let disks = await MacKeyAway.run { MacKeyPolicy.Disks.toEject(Calls.mounted()) }", "let disks = MacKeyPolicy.Disks.toEject(Calls.mounted())"),
     ("the clipboard on the main thread", D, "guard await MacKeyAway.run({ Calls.copy(code) }) else", "guard NSPasteboard.general.setString(code, forType: .string) else"),
@@ -195,11 +225,11 @@ T = [
 
 
 def read_mutants(root):
-    text = {f: open(os.path.join(root, f)).read() for f in (D, S)}
+    text = {f: open(os.path.join(root, f)).read() for f in calls.FILES}
     caught = 0
     for name, f, old, new in T:
         if text[f].count(old) != 1: print(f"NOT APPLIED {name}: pattern found {text[f].count(old)} times"); continue
-        hit = calls.faults(*({**text, f: text[f].replace(old, new)}[x] for x in (D, S)))
+        hit = calls.faults(*({**text, f: text[f].replace(old, new)}[x] for x in calls.FILES))
         caught += bool(hit)
         print(f"{'caught' if hit else 'MISSED'} {name}{': ' + hit[0][:110] if hit else ''}", flush=True)
     return caught

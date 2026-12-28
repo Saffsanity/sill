@@ -248,6 +248,10 @@ package struct HostStatusSnapshot: Equatable {
     /// The device that turned Stay Awake on with a key of its row (kind 67), while this Mac is kept awake by it; Sill's menu
     /// has a line to turn it off. Nil otherwise.
     package var stayAwake: String?
+    /// How Documents, Desktop and Downloads went the last time the Open key had them opened (MacFolders), and whether a folder
+    /// is being opened now: Settings › Permissions' row.
+    package var openFolders = MacFolders()
+    package var folderOut = false
 
     /// Sill's own display for the Desktop, as the card and Settings show it: a Mac with no working screen's, or the Virtual
     /// Desktop (one display in two roles, docs/virtual-desktop-plan.md §1; `virtualDesktop`).

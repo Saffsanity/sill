@@ -27,6 +27,8 @@ protocol MacKeyDoing: AnyObject {
     func sleep()
     /// Opened; the process that shows it, when it is known.
     func open(_ place: MacPlace) async -> Result<Int32?, No>
+    /// How Documents, Desktop and Downloads went last (MacFolders).
+    var folders: MacFolderMemory { get }
     /// Sill quits.
     func quit()
 }
@@ -69,6 +71,9 @@ final class MacKeyHub {
     var opened: (Int32?, String) async -> Void = { _, _ in }
     /// Stay Awake turned on from a device (its name) or off (nil), for the Mac's menu.
     var onStayAwake: (String?) -> Void = { _ in }
+    /// A folder is being opened, or none is: until then no other is begun (Settings › Permissions' buttons).
+    var onFolderOut: (Bool) -> Void = { _ in }
+    private var folderOut = false
     var say: (String) -> Void = { print($0) }
 
     /// How long until a device hears that its shortcut runs, and from the answer to Sleep until the Mac sleeps. Checks say less.
@@ -94,7 +99,16 @@ final class MacKeyHub {
     /// The quick keys, one after the other in the order they came.
     private var turn: Task<Void, Never>?
 
-    init(doer: MacKeyDoing) { self.doer = doer }
+    init(doer: MacKeyDoing) {
+        self.doer = doer
+        errands.changed = { [weak self] in
+            guard let self, self.folderOut != self.errands.out.contains(MacOpening.folderErrand) else { return }
+            self.folderOut.toggle()
+            self.onFolderOut(self.folderOut)
+        }
+    }
+
+    var folders: MacFolderMemory { doer.folders }
 
     // MARK: Asks
 
@@ -149,6 +163,19 @@ final class MacKeyHub {
             if case .back(let went) = await errands.run(MacKey.stayAwake.rawValue, within: within(.stayAwake), { await self.doer.stayAwake(false) },
                                                         late: { went, _ in off(went) }) { off(went) }
         }
+    }
+
+    /// Settings › Permissions' Allow… and Try Again: one of the three folders opened as the Open key opens it, for macOS to ask
+    /// while the person is at the Mac. Its lines in the log are the key's.
+    func openHere(_ folder: MacFolders.Folder) async {
+        guard !quitting else { return }
+        let me = "this Mac's Settings", ask = MacKeyAsk(key: MacKey.open.rawValue, n: 0)
+        say(MacKeyPolicy.taken(.open, device: me))
+        let end = await inTime(.open, MacOpening.folderErrand, for: me) { await self.doer.open(folder.place) }
+        guard !quitting else { return }
+        var answer = MacKeyAnswer(key: ask.key, done: true)
+        if case .failure(let why) = end { answer = no(ask, why) }
+        say(MacKeyPolicy.line(ask, answer, device: me))
     }
 
     func quit() {

@@ -21,10 +21,14 @@ final class SystemMacKeys: MacKeyDoing {
     private let sound = MacSound()
     private var assertion: IOPMAssertionID?
     private var sampler: NSColorSampler?
+    /// How the three folders macOS asks about went last, for Settings › Permissions.
+    static let foldersKey = "openKeyFolders"
+    let folders: MacFolderMemory
 
     init(defaults: UserDefaults?) {
         self.defaults = defaults
         kept = defaults?.dictionary(forKey: Self.levelsKey) as? MacKeyPolicy.Mics.Kept ?? [:]
+        folders = MacFolderMemory(kept: defaults?.dictionary(forKey: Self.foldersKey)) { defaults?.set($0, forKey: Self.foldersKey) }
     }
 
     // MARK: Shortcut
@@ -128,7 +132,7 @@ final class SystemMacKeys: MacKeyDoing {
                                      command: { await CommandRun.shared.run(MacOpening.path, $0, within: $1, most: 0).end },
                                      shower: { Calls.shower($0) })
 
-    func open(_ place: MacPlace) async -> Result<Int32?, No> { await opening.open(place) }
+    func open(_ place: MacPlace) async -> Result<Int32?, No> { await opening.open(place) { folders.saw($0, $1) } }
 
     /// Never waits: macOS lets go of the power assertion by itself as Sill ends.
     func quit() { CommandRun.shared.stopAll() }
@@ -252,6 +256,7 @@ final class RecordedMacKeys: MacKeyDoing {
     static let made = [MacKeyAnswer.Item(id: "11111111-2222-3333-4444-555555555555", name: "My Day"),
                        MacKeyAnswer.Item(id: "66666666-7777-8888-9999-AAAAAAAAAAAA", name: "Lights Off (All)")]
     static let speakers = ["MacBook Pro Speakers", "Studio Display"]
+    let folders = MacFolderMemory()
     private var speaker = 0
     private var muted = false
 
@@ -283,6 +288,7 @@ final class RecordedMacKeys: MacKeyDoing {
             said("open the folder \(path)")
             let holds = holds
             if holds > 0 { await MacKeyAway.run { Self.hold(holds) } }
+            folders.saw(MacOpening.full(path), .exited(0))
         }
         return .success(nil)
     }
