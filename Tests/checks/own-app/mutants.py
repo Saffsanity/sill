@@ -5,6 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 O, I = "Sources/SillHost/OwnApp.swift", "Sources/StreamProtocol/SillItself.swift"
 E, F, C, W, K = (f"Sources/SillHost/{n}.swift" for n in ("AppElement", "TextFocusReader", "StreamCoordinator", "WindowCatalog", "TextFocusWatcher"))
+Y = "Sources/SillHost/EmptyMenuBar.swift"
 Z, M, P = "Sources/SillHost/WindowSizer.swift", "Sources/SillHost/MenuReader.swift", "Sources/SillMenuBar/FilePanels.swift"
 MUTANTS = [
     ("another app's name", I, '"me.saffer.sill.mac"', '"me.saffer.sill"'),
@@ -31,10 +32,13 @@ MUTANTS = [
     ("R: the focus asked at once", F, "guard OwnApp.asksFocus(front: ask.app, ownKey: ask.ownKey), let app", "guard let app"),
     ("R: Sill's own field asked on", F, "focused = AppElement.isOwn(e) ? nil : e", "focused = e"),
     ("R: what lies there asked at once", F, "OwnApp.asksWhatLies(at: point, windows: Self.onScreen()) ? [system, app] : [app]", "[system, app]"),
+    ("R: the menu bar asked over Sill's window", Y, "OwnApp.asksWhatLies(at: probe, windows: windows) && isBar(probe)", "isBar(probe)"),
+    ("R: Sill's own menus read", Y, "guard let app = AppElement.of(pid, timeout: timeout) else { return [] }", "let app = AXUIElementCreateApplication(pid)"),
     ("R: Sill's key window not said", K, "ownKey: NSApp?.keyWindow != nil", "ownKey: false"),
     ("R: Sill opened for a device", C, "            if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }\n", ""),
     ("R: Sill brought for a device", C, "            if let app = req.app, await refusesItself(app, brings: true, asker: ObjectIdentifier(connection)) { return }\n", ""),
     ("R: refused by one name alone", C, "OwnApp.refuses(bundleID, own: Bundle.main.bundleIdentifier)", "(bundleID == Bundle.main.bundleIdentifier)"),
+    ("R: a way round for the window keys", Z, "guard let app = AppElement.of(pid, timeout: 1.0) else { return nil }\n        for attribute in [kAXFocused", "let app = AXUIElementCreateApplication(pid)\n        for attribute in [kAXFocused"),
     ("R: Sill in the Apps list", W, "all.filter { !SillItself.isIt($0.bundleID) }", "all"),
     ("R: Sill.app asks itself off the main thread", P, "        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)\n",
      "        DispatchQueue.global().async { AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) }\n"),

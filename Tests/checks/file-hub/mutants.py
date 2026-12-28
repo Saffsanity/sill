@@ -4,7 +4,20 @@ import os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 F = "Sources/SillHost/FileHub.swift"
+Y, K = "Sources/SillHost/FolderSync.swift", "Sources/StreamProtocol/SyncDisk.swift"
 M = [
+    # The folder read a slice at a time (2026-12-25).
+    ("a large folder read in one go", Y, "        if disk.readAhead(&ahead, depth: depth, seconds: slice) { return true }", "        _ = disk.readAhead(&ahead, depth: depth, seconds: 1e9); return true"),
+    ("a device that waits never asked again", Y, "            if let c = connections[id] { send(.syncAsk, c) }\n        }\n    }\n\n    /// The device's sync offer", "        }\n    }\n\n    /// The device's sync offer"),
+    ("a file that never reads keeps the plan away for good", Y, "            devices[id]?.readFor = true\n", ""),
+    ("the second device that waits forgotten", Y, "            r.waiting.insert(id)\n", ""),
+    ("the folders in it not read ahead", K, "                    guard walk(rel, level: level + 1) else { return false }\n                } else if", "                } else if"),
+    ("a file that never reads tried for good", K, "                    ahead.tried.insert(rel)\n", ""),
+    ("read again though the cache has it", K, "!ahead.tried.contains(rel), !cached(rel, m)", "!ahead.tried.contains(rel)"),
+    ("a slice without an end", K, "                    guard read == 0 || ProcessInfo.processInfo.systemUptime < end else { return false }\n", ""),
+    # The review of 2026-12-25: a wait used up by a listing that was refused, and a folder over a listing's limit.
+    ("a listing refused after its wait keeps the wait", Y, "        devices[id] = dev\n        guard waited || readFirst(id, depth: depth) else {", "        guard waited || readFirst(id, depth: depth) else {"),
+    ("a listing at its limit forgets what it did not come to", K, "            if !l.overflow { cache = cache.filter { live.contains($0.key) } }\n", "            cache = cache.filter { live.contains($0.key) }\n"),
     ("a person's files wait behind the Sill Folder's (refused busy)", F, "        yieldSync(id)\n        if let why = FilePolicy.macOffers(", "        if let why = FilePolicy.macOffers("),
     ("the Sill Folder's transfer counted as a person's", F, "    private func personSending(_ id: ObjectIdentifier) -> Bool { outgoing[id].map { !$0.sync } ?? false }",
      "    private func personSending(_ id: ObjectIdentifier) -> Bool { outgoing[id] != nil }"),
@@ -14,11 +27,18 @@ M = [
      "            // A part that came while the Mac read locked, or is handled while it does, writes nothing.\n            if refusedLocked(arrived, cancels: false) { stop(id, .locked, tellPeer: true); return }\n",
      "            // A part that came while the Mac read locked, or is handled while it does, writes nothing.\n"),
     ("an unpaired session's offer taken", F, "let paired = context.peers[id]?.paired == true", "let paired = context.peers[id] != nil"),
-    ("the switch going off stops nothing", F, "                if !new.share { stop(id, .off, tellPeer: true) }", "                if false { stop(id, .off, tellPeer: true) }"),
+    ("the switch going off stops nothing", F, "                else if !new.share {\n                    if let i", "                else if false {\n                    if let i"),
+    ("Share files off stops the Sill Folder's file from a device", F, "if let i = incoming[id], i.sync == nil { perform(", "if let i = incoming[id] { perform("),
+    ("Share files off stops the Sill Folder's file to a device", F, "if let o = outgoing[id], !o.sync { perform(o.sender.stop(.off, tellPeer: true), o, id: id) }\n                }", "if let o = outgoing[id] { perform(o.sender.stop(.off, tellPeer: true), o, id: id) }\n                }"),
+    ("Share files off leaves a person's file to a device", F, "                    if let o = outgoing[id], !o.sync { perform(o.sender.stop(.off, tellPeer: true), o, id: id) }\n                }", "                }"),
+    ("the Sill Folder's leftovers never deleted", F, "        cleanOnce(store)\n        do { try store.prepare() } catch {\n            refuse(o.transfer,", "        do { try store.prepare() } catch {\n            refuse(o.transfer,"),
+    ("the leftovers deleted at every offer", F, "        guard cleaned.insert(store.destination).inserted else { return }\n", "        cleaned.insert(store.destination)\n"),
+    ("a quit leaves the Sill Folder's partials", F, "            for folder in cleaned { FileStore(destination: folder).cleanLeftovers() }\n", "            if cleaned.contains(store.destination) { store.cleanLeftovers() }\n"),
     ("a session no longer paired keeps its transfer", F,
      "                else if new.peers[id]?.paired != true { stop(id, .notPaired, tellPeer: true) }\n", ""),
     ("a session no longer listed keeps its transfer", F,
-     "                else if new.peers[id] == nil { stop(id, .lost, tellPeer: false) }\n", ""),
+     "                if new.peers[id] == nil { stop(id, .lost, tellPeer: false) }\n                else if new.peers[id]?.paired != true {",
+     "                if let p = new.peers[id], p.paired != true {"),
     ("partials kept at a stop", F, "            case .deletePartials:\n                if let s = i.staging { i.store.discard(s) }",
      "            case .deletePartials:\n                if let s = i.staging, false { i.store.discard(s) }"),
     ("the free space never read", F, "freeSpace: { [self] in testFree ?? store.freeSpace() })", "freeSpace: { nil })"),

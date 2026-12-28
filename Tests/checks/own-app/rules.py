@@ -12,7 +12,10 @@ makers = sorted(f for f, t in host.items() if "AXUIElementCreateApplication" in 
 rule(makers == ["AppElement.swift"] and host["AppElement.swift"].count("AXUIElementCreateApplication") == 1
      and "OwnApp.element(pid, AXUIElementCreateApplication)" in host["AppElement.swift"], f"an app's element is made by AppElement.of alone, which asks OwnApp first: {makers}")
 wide = sorted(f for f, t in host.items() if "AXUIElementCreateSystemWide" in t)
-rule(wide == ["TextFocusReader.swift"], f"the system-wide element is TextFocusReader's alone: {wide}")
+rule(wide == ["EmptyMenuBar.swift", "TextFocusReader.swift"], f"the system-wide element is TextFocusReader's and EmptyMenuBar's alone: {wide}")
+bar = host["EmptyMenuBar.swift"]
+rule("where !(OwnApp.asksWhatLies(at: probe, windows: windows) && isBar(probe))" in bar and bar.count("isBar(probe)") == 1 and "guard let app = AppElement.of(pid, timeout: timeout) else { return [] }" in bar,
+     "EmptyMenuBar's, never with Sill in front or where a window of its own is")
 focus = host["TextFocusReader.swift"]
 look = part(focus, "func look(_ ask: Ask)", "\n    }\n")
 rule(look.index("guard OwnApp.asksFocus(front: ask.app, ownKey: ask.ownKey)") < look.index("element(app,") < look.index("element(system,"), "nobody is asked for the focus before OwnApp")

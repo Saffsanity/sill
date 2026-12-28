@@ -6,6 +6,7 @@ iOSClient/StatsForNerds.swift
 iOSClient/FramePace.swift
 iOSClient/FrameCushion.swift
 Sources/StreamProtocol/AddressParser.swift
+Sources/StreamProtocol/MacKind.swift
 Sources/StreamProtocol/Pairing.swift
 Sources/StreamProtocol/Remote.swift
 Sources/StreamProtocol/RemoteIdentity.swift

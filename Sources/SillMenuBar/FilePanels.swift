@@ -61,9 +61,11 @@ final class FilePanels {
                                message: FilesMenu.pickMessage(device: name) + " " + FilesMenu.panelNote)
         Self.aboveAll(panel)
         open[key] = panel
+        DeviceKeyGuard.picks.add(panel)         // the devices see this one, and type in it
         before[key] = NSWorkspace.shared.frontmostApplication
         bringForward(nil)
         panel.begin { [weak self, weak coordinator] response in
+            DeviceKeyGuard.picks.remove(panel)
             // Closed by `close` (the host's reasons) or below as nobody could see it: the device has its answer already.
             guard let self, self.open.removeValue(forKey: key) != nil else { return }
             coordinator?.answerFilesPick(device: id, transfer: transfer, urls: response == .OK ? panel.urls : [])
@@ -136,6 +138,7 @@ final class FilePanels {
 
     private func end(_ key: Key) {
         guard let panel = open.removeValue(forKey: key) else { return }
+        DeviceKeyGuard.picks.remove(panel)
         panel.cancel(nil)
         giveBack(key)
     }
