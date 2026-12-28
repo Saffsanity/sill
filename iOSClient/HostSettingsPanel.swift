@@ -476,6 +476,10 @@ struct HostSettingsPanel: View {
         }
         // Sponsors and Contributors' page, here once for the same reason.
         .sheet(isPresented: $thanksShown) { ThanksPage() }
+        #if DEBUG
+        // What to try by hand in a test build (Trials), once here for the same reason. Never in Release.
+        .modifier(TrialsSheet(client: client))
+        #endif
         .sheet(isPresented: $photosPickerShown) {
             PhotosPickerSheet { results in
                 photosPickerShown = false
@@ -2957,6 +2961,9 @@ struct HostSettingsPanel: View {
     /// in the footnotes' size, colour and inset, the gap between groups above it (the footnote's own)
     /// and below it. In the part that scrolls, so the header and Disconnect stay as they are.
     @ViewBuilder private var versionLine: some View {
+        #if DEBUG
+        TrialsRow()
+        #endif
         if let label = VersionLabel.shown {
             VersionLine(label: label)
                 .font(.footnote)

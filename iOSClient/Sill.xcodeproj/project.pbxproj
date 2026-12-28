@@ -141,6 +141,9 @@
 		A1000001000000000000A8B3 /* UnsentInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000F8B3 /* UnsentInput.swift */; };
 		A1000001000000000000AE01 /* VersionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FE01 /* VersionLabel.swift */; };
 		A1000001000000000000B154 /* ThanksPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C154 /* ThanksPage.swift */; };
+		A1000001000000000000B7B1 /* Trials.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C7B1 /* Trials.swift */; };
+		A1000001000000000000B7B2 /* TrialsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C7B2 /* TrialsPage.swift */; };
+		A1000001000000000000B7B3 /* Trials.json in Resources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C7B3 /* Trials.json */; };
 		A1000001000000000000B155 /* Thanks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000C155 /* Thanks.swift */; };
 		A1000001000000000000ACD2 /* ConnectionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FCD2 /* ConnectionCard.swift */; };
 		A1000001000000000000AD53 /* ColorSegments.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000001000000000000FD53 /* ColorSegments.swift */; };
@@ -412,6 +415,9 @@
 		A1000001000000000000F8B3 /* UnsentInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UnsentInput.swift; sourceTree = "<group>"; };
 		A1000001000000000000FE01 /* VersionLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VersionLabel.swift; sourceTree = "<group>"; };
 		A1000001000000000000C154 /* ThanksPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThanksPage.swift; sourceTree = "<group>"; };
+		A1000001000000000000C7B1 /* Trials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Trials.swift; sourceTree = "<group>"; };
+		A1000001000000000000C7B2 /* TrialsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrialsPage.swift; sourceTree = "<group>"; };
+		A1000001000000000000C7B3 /* Trials.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Trials.json; sourceTree = "<group>"; };
 		A1000001000000000000C155 /* Thanks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Thanks.swift; path = ../Sources/SillMenuBar/Thanks.swift; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000FCD2 /* ConnectionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ConnectionCard.swift; path = ../Sources/SillMenuBar/ConnectionCard.swift; sourceTree = SOURCE_ROOT; };
 		A1000001000000000000FD53 /* ColorSegments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ColorSegments.swift; path = ../Sources/SillMenuBar/ColorSegments.swift; sourceTree = SOURCE_ROOT; };
@@ -650,6 +656,9 @@
 				A1000001000000000000F8B3 /* UnsentInput.swift */,
 				A1000001000000000000FE01 /* VersionLabel.swift */,
 				A1000001000000000000C154 /* ThanksPage.swift */,
+				A1000001000000000000C7B1 /* Trials.swift */,
+				A1000001000000000000C7B2 /* TrialsPage.swift */,
+				A1000001000000000000C7B3 /* Trials.json */,
 				A1000001000000000000C155 /* Thanks.swift */,
 				A1000001000000000000FCD2 /* ConnectionCard.swift */,
 				A1000001000000000000FD53 /* ColorSegments.swift */,
@@ -908,6 +917,7 @@
 				A1000001000000000000A1CB /* AppIconHouseplant.icon in Resources */,
 				A1000001000000000000A1CC /* AppIconPointAndTouch.icon in Resources */,
 				A1000001000000000000A101 /* PrivacyInfo.xcprivacy in Resources */,
+				A1000001000000000000B7B3 /* Trials.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1033,6 +1043,8 @@
 				A1000001000000000000A8B3 /* UnsentInput.swift in Sources */,
 				A1000001000000000000AE01 /* VersionLabel.swift in Sources */,
 				A1000001000000000000B154 /* ThanksPage.swift in Sources */,
+				A1000001000000000000B7B1 /* Trials.swift in Sources */,
+				A1000001000000000000B7B2 /* TrialsPage.swift in Sources */,
 				A1000001000000000000B155 /* Thanks.swift in Sources */,
 				A1000001000000000000ACD2 /* ConnectionCard.swift in Sources */,
 				A1000001000000000000AD53 /* ColorSegments.swift in Sources */,
@@ -1346,6 +1358,7 @@
 				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_ASSET_PATHS = "";
 				ENABLE_PREVIEWS = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = "Trials.swift TrialsPage.swift Trials.json";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Sill;
