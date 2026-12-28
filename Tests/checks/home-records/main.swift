@@ -210,5 +210,42 @@ check("pinningQuantum: round trip", SavedMacs.decode(SavedMacs.encode(pinnedMacs
 check("adding: a new pairing takes the Mac's post-quantum key afresh", SavedMacs.adding(fresh, to: SavedMacs.pinningQuantum(quantumKeyFP, on: fresh.macID, in: [fresh])!)
       .first { $0.macID == fresh.macID }?.quantumPin == nil)
 
+let wakeMAC = "02:1A:2B:3C:4D:5E"
+check("wake: canonical unicast MAC address",
+      WakeOnLAN.hardwareAddress("02-1a-2b-3c-4d-5e") == wakeMAC
+      && WakeOnLAN.hardwareAddress("021a2b3c4d5e") == wakeMAC
+      && WakeOnLAN.hardwareAddress("ff:ff:ff:ff:ff:ff") == nil
+      && WakeOnLAN.hardwareAddress("00:00:00:00:00:00") == nil)
+let magicBytes = Array(WakeOnLAN.packet(for: wakeMAC) ?? Data())
+check("wake: magic packet copies the address 16 times behind six sync bytes",
+      magicBytes == Array(repeating: 255, count: 6) + Array(repeating: [2, 26, 43, 60, 77, 94], count: 16).flatMap { $0 })
+check("wake: only numeric, non-multicast LAN addresses are considered",
+      WakeOnLAN.ipAddress("192.168.1.20") == "192.168.1.20"
+      && WakeOnLAN.ipAddress("fe80::1234%en0") != nil
+      && WakeOnLAN.ipAddress("fe80::1234%awdl0") == nil
+      && WakeOnLAN.ipAddress("224.0.0.1") == nil
+      && WakeOnLAN.ipAddress("mac.local") == nil)
+let localIP: [UInt8] = [192, 168, 1, 10], subnetMask: [UInt8] = [255, 255, 255, 0]
+check("wake: send only to an on-link unicast peer",
+      WakeOnLAN.isPeer([192, 168, 1, 20], local: localIP, mask: subnetMask)
+      && !WakeOnLAN.isPeer([192, 168, 2, 20], local: localIP, mask: subnetMask)
+      && !WakeOnLAN.isPeer([192, 168, 1, 255], local: localIP, mask: subnetMask)
+      && !WakeOnLAN.isPeer(localIP, local: localIP, mask: subnetMask))
+var wake = SavedWakeOnLAN(manualMAC: "02:00:00:00:00:02")
+wake.learn(wakeMAC, host: "192.168.1.20", port: 59000)
+check("wake: an old MAC-only override cannot mix with the detected IP", wake.target == nil)
+wake.manualHost = "192.168.1.24"
+var withWake = macs[0]
+withWake.wakeOnLAN = wake
+let reloaded = SavedMacs.decode(SavedMacs.encode(SavedMacs.adding(macs[0], to: [withWake])))
+check("wake: same-key re-pair and reload preserve manual priority", reloaded[0].wakeOnLAN == wake
+      && wake.target == .init(hardware: "02:00:00:00:00:02", host: "192.168.1.24") && wake.learnedPort == 59000)
+wake.manualMAC = nil
+check("wake: an IP-only override cannot mix with the detected MAC", wake.target == nil)
+wake.manualHost = nil
+check("wake: clearing the manual pair restores the detected pair", wake.target == .init(hardware: wakeMAC, host: "192.168.1.20"))
+wake.learn("02:00:00:00:00:03", host: nil)
+check("wake: a different detected adapter clears a stale IP and port", wake.target == nil && wake.learnedPort == nil)
+
 print(fails == 0 ? "ALL PASS (\(passes))" : "\(fails) FAIL, \(passes) pass")
 if fails > 0 { exit(1) }

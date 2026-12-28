@@ -197,6 +197,10 @@ public struct WindowList: Codable {
     /// locked, and by every host before; an older device skips it and picks the Desktop, which leaves the Mac where it is, as
     /// it did. Set after the initializer, as `keyRepeat`.
     public var desktopReturns: Bool?
+    /// The hardware address of the adapter a paired device on this network reached the Mac at ("02:1A:2B:3C:4D:5E"), for that
+    /// device's Wake Mac (WakeOnLAN.swift in the iOS app). In its first list alone; left out for every other device, over
+    /// Remote Access, by a synthetic host and by every host before. Set after the initializer, as `keyRepeat`.
+    public var wakeOnLANAddress: String?
     /// This Mac shows nothing of itself to devices (the host's LockPolicy, docs/locked-mac-plan.md): its
     /// screen is locked, or another user, the login window or nobody is on its console. True, with no
     /// windows and no `clipboard` in the list, while the host streams a placeholder (a black frame) and

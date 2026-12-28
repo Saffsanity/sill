@@ -35,6 +35,40 @@ final class InterfaceSnapshot: @unchecked Sendable {
     /// Every address of every interface.
     func entries() -> [Entry] { current().entries }
 
+    /// Use the interface that owns the session's local IP only when the peer is on that interface's link.
+    static func wakeInterface(local: String, peer: String, interfaces: OriginPolicy.Interfaces) -> String? {
+        guard let localIP = IPBytes.parse(local), let peerIP = IPBytes.parse(peer), localIP != peerIP,
+              let name = interfaces.owner[localIP], interfaces.kind[name] == .lan,
+              name.hasPrefix("en"), !name.dropFirst(2).isEmpty,
+              name.dropFirst(2).allSatisfy({ $0.isASCII && $0.isNumber }),
+              interfaces.prefixes.contains(where: {
+                  $0.interface == name && $0.bits > 0 && IPBytes.contains(network: $0.network, bits: $0.bits, address: peerIP)
+              }) else { return nil }
+        return name
+    }
+
+    /// The current link-layer address, including the address a Wi-Fi interface uses on this network.
+    static func wakeAddress(on name: String) -> String? {
+        var ifap: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifap) == 0, let first = ifap,
+              let offset = MemoryLayout<sockaddr_dl>.offset(of: \.sdl_data) else { return nil }
+        defer { freeifaddrs(ifap) }
+        for p in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            let ifa = p.pointee
+            guard String(cString: ifa.ifa_name) == name, let sa = ifa.ifa_addr,
+                  Int32(sa.pointee.sa_family) == AF_LINK, Int(sa.pointee.sa_len) >= offset,
+                  ifa.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
+            let raw = UnsafeRawPointer(sa)
+            let link = raw.assumingMemoryBound(to: sockaddr_dl.self)
+            let start = offset + Int(link.pointee.sdl_nlen)
+            guard link.pointee.sdl_alen == 6, start + 6 <= Int(sa.pointee.sa_len) else { continue }
+            let bytes = UnsafeRawBufferPointer(start: raw.advanced(by: start), count: 6)
+            guard bytes[0] & 1 == 0, bytes.contains(where: { $0 != 0 }) else { continue }
+            return bytes.map { String(format: "%02X", $0) }.joined(separator: ":")
+        }
+        return nil
+    }
+
     /// Forget the cache (a network change the caller has heard of).
     func invalidate() {
         lock.lock(); cached = nil; lock.unlock()

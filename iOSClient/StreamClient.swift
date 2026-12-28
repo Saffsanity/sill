@@ -1179,6 +1179,7 @@ final class StreamClient: ObservableObject {
     var reconnectCheck: DispatchWorkItem?
     /// A remote session's first window list must come within 10 s of `.ready`.
     var firstListDeadline: DispatchWorkItem?
+    var wakeConfirmation: Task<Void, Never>?
     /// A kind 22 on the current connection: why the Mac is about to close it, and what to do then
     /// (GoodbyePolicy). One that does not decode reads as reason "", a reason this build does not know.
     var goodbye: Goodbye?
@@ -6153,6 +6154,9 @@ final class StreamClient: ObservableObject {
                 // not at `.ready`: the Mac has admitted this device's key.
                 self.remoteSessionReady()
                 self.homeSessionReady()
+                if let hardware = list.wakeOnLANAddress, let from {
+                    self.learnWakeAddress(hardware, from: from)
+                }
                 // The host this session runs on, which a move to the network must reach again
                 // (`moveProbed`); its first list is what lets a move start.
                 self.sessionHost = list.launchID

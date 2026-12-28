@@ -1568,6 +1568,9 @@ struct ConnectScreen: View {
     /// The saved Mac whose Rename… alert is up, and the name typed there (MacTitles: this device's only).
     @State private var renameFor: String?
     @State private var renameText = ""
+    @State private var wakeEditFor: String?
+    @State private var wakeHardware = ""
+    @State private var wakeHost = ""
 
     private var style: ConnectionList.Style {
         #if DEBUG
@@ -1703,6 +1706,30 @@ struct ConnectScreen: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? String(localized: "Mac"), device: device))
+        }
+        .alert("Wake-on-LAN", isPresented: Binding(get: { wakeEditFor != nil }, set: { if !$0 { wakeEditFor = nil } })) {
+            TextField("MAC address", text: $wakeHardware)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            TextField("Local IP address", text: $wakeHost)
+                .textInputAutocapitalization(.never).autocorrectionDisabled()
+            Button("Save") {
+                if let id = wakeEditFor {
+                    client.setWakeAddress(WakeOnLAN.hardwareAddress(wakeHardware), host: WakeOnLAN.ipAddress(wakeHost), for: id)
+                }
+            }
+            .disabled(WakeOnLAN.hardwareAddress(wakeHardware) == nil || WakeOnLAN.ipAddress(wakeHost) == nil)
+            if let settings = wakeSettings, settings.manualMAC != nil || settings.manualHost != nil {
+                Button(settings.learnedMAC == nil ? "Remove" : "Use Automatic") {
+                    if let id = wakeEditFor { client.setWakeAddress(nil, host: nil, for: id) }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let detected = wakeSettings?.learnedMAC {
+                Text("Automatically detected: \(detected). Enter both the MAC address and the local IP assigned to the same adapter to override it.")
+            } else {
+                Text("Connect to the awake Mac on this network to find its address, or enter its MAC and local IP addresses.")
+            }
         }
         // The switch beside the title or a saved Mac's menu: the list hides the pictures and keeps their
         // files, and tiles show them again at once (ConnectionList.previewPlan); none is taken while the
@@ -1993,6 +2020,8 @@ struct ConnectScreen: View {
     /// A saved Mac's row or tile: Connect (a Remote row) or Connect Remotely (its network row, to
     /// try the VPN path at home), Group, Show as Tiles/List, Remove Preview Picture, and Forget.
     /// Other Macs' rows have no menu.
+    private var wakeSettings: SavedWakeOnLAN? { wakeEditFor.flatMap { client.savedMac($0)?.wakeOnLAN } }
+
     @ViewBuilder private func menu(for mac: FoundMac) -> some View {
         if let id = mac.macID {
             if mac.route == .remote {
@@ -2003,6 +2032,19 @@ struct ConnectScreen: View {
             // Only a saved Mac's record can take one, and the card needs the record to name it.
             if client.savedMac(id) != nil {
                 Button { unfoldAddress(id) } label: { Label("Add an Address…", systemImage: "plus.circle") }
+            }
+            if let saved = client.savedMac(id), saved.revoked != true, saved.newKey != true {
+                if saved.wakeOnLAN?.hardwareAddress != nil {
+                    Button { client.wakeMac(id) } label: { Label("Wake Mac", systemImage: "power") }
+                }
+                Button {
+                    wakeHardware = saved.wakeOnLAN?.manualMAC ?? ""
+                    wakeHost = saved.wakeOnLAN?.manualHost ?? ""
+                    wakeEditFor = id
+                } label: {
+                    Label(saved.wakeOnLAN?.hardwareAddress == nil ? "Set Up Wake-on-LAN…" : "Edit Wake-on-LAN…",
+                          systemImage: "network")
+                }
             }
             let currentGroup = ConnectionList.cleanGroup(client.macGroups[id])
             Menu {

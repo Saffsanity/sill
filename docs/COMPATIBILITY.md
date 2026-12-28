@@ -177,6 +177,11 @@ device keeps working with Macs from the first public build on, or each says why
   not known. A JSON past 16 KB is dropped whole. A host takes each step once and in order, one device's test at a time, and ends
   the test at padding it did not ask for or past its limit (100 MB, 5 MB for a device away from home); it never closes the
   connection for it. A later step an older host does not know is ignored, so a later device must not wait for its answer for good.
+- The address Wake Mac needs (WakeOnLAN.swift in the iOS app; branch wake-on-lan), once a public build carries it: the window
+  list's `wakeOnLANAddress`, the hardware address of the adapter the device reached the Mac at, as "02:1A:2B:3C:4D:5E". Only in
+  the first list to a paired device on that adapter's own network; left out by every host before, to every other device, over
+  Remote Access and by a synthetic host. An older device skips it. A device reads any other form as none, and has the typed
+  address for a Mac that never sends one. The packet itself goes to the Mac's network adapter, not to Sill.
 - When the Mac's apps were last used and updated (kind 63, AppDates.swift; branch apps-favorites), once a public build carries it:
   the window list's `appDates` (1), left out by every host before and while the Mac is locked; a device's kind 63, JSON
   `{"of":"used"}` or `{"of":"updated"}`, only to a host whose list says 1 or more, and only while its Apps list is open and

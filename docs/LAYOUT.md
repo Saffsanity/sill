@@ -2639,6 +2639,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   with `DeviceKeyPolicy`, the device key's rules: when the launch clears the saved
   Macs, when a key is made, when a key made is used; `Tests/checks/remote-rules`'
   `launch.swift`, #140; and its `kind`, what kind of Mac it is, from its verified kind 18),
+  `WakeOnLAN` (Wake Mac on a saved Mac's row: the address read and checked, the packet, the interface it goes over; what a
+  record keeps of it is `SavedWakeOnLAN` in SavedMacs.swift, and the host's half is `InterfaceSnapshot.wakeInterface` and
+  `wakeAddress`; `Tests/checks/home-records` and `origin`; pbxproj A090/F090),
   `MacIcon` (the shape that stands for a Mac everywhere the app draws one: the connect screen's rows and tiles, Connection
   Test; Foundation alone; pure, `Tests/checks/mac-kind`; pbxproj A4C1/F4C1),
   `StoredList` (pure: a list this device keeps, with several of Sill's windows open: what one window stores

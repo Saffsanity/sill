@@ -789,6 +789,15 @@ final class StreamServer {
         return addressText(host).text
     }
 
+    /// The hardware address of the adapter this connection came in on, for the device's Wake Mac; nil unless the device is on
+    /// that adapter's own network (Wi-Fi or Ethernet).
+    func wakeAddress(for connection: NWConnection) -> String? {
+        guard let local = Self.pathLocal(connection), case .hostPort(let host, _) = connection.endpoint,
+              let interface = InterfaceSnapshot.wakeInterface(local: local, peer: Self.addressText(host).text,
+                                                               interfaces: InterfaceSnapshot.shared.interfaces()) else { return nil }
+        return InterfaceSnapshot.wakeAddress(on: interface)
+    }
+
     private func arrival(remote: String, scope: String?, local: String?, remoteDoor: Bool) -> (origin: OriginPolicy.Origin, interface: String?) {
         let interfaces = InterfaceSnapshot.shared.interfaces()
         var o = OriginPolicy.classify(remote: remote, localAddress: local, scope: scope, interfaces: interfaces)

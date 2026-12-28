@@ -4,6 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import module
 H = "Sources/SillHost/HostIdentity.swift"
 S = "iOSClient/SavedMacs.swift"
+W = "iOSClient/WakeOnLAN.swift"
 M = [
     ("cableDevice required (older lists no longer decode)", H, ["    package var cableDevice: String?\n", "        self.cableDevice = cableDevice\n"],
      ["    package var cableDevice: String\n", "        self.cableDevice = cableDevice ?? \"\"\n"]),
@@ -53,5 +54,15 @@ M = [
      "        return next\n    }\n}"),
     ("applyingLink: any port taken (#140)", S, "        if (1...65535).contains(port) { next.remotePort = port }\n        return next\n    }\n}",
      "        next.remotePort = port\n        return next\n    }\n}"),
+    ("Wake Mac: a group address taken", W, "bytes[0] & 1 == 0, ", ""),
+    ("Wake Mac: the address 15 times", W, "count: 16).joined()", "count: 15).joined()"),
+    ("Wake Mac: a multicast IP taken", W, "bytes[0] > 0, bytes[0] < 224,", "bytes[0] > 0,"),
+    ("Wake Mac: a peer to peer interface taken", W, "guard isAdapter(String(scope)), isLinkLocalV6(bytes)", "guard isLinkLocalV6(bytes)"),
+    ("Wake Mac: a Mac on another network taken", W, "peer.indices.allSatisfy({ (peer[$0] & mask[$0]) == (local[$0] & mask[$0]) })", "true"),
+    ("Wake Mac: the network's broadcast address taken", W, " && !host.indices.allSatisfy { host[$0] == ~mask[$0] }", ""),
+    ("Wake Mac: a typed address mixed with the learned one", S, "hasManualOverride ? (manualMAC, manualHost) : (learnedMAC, learnedHost)",
+     "(manualMAC ?? learnedMAC, manualHost ?? learnedHost)"),
+    ("Wake Mac: another adapter keeps the old IP", S, "            learnedHost = nil\n            learnedPort = nil\n", ""),
+    ("Wake Mac: pairing again drops the addresses", S, "            mac.wakeOnLAN = mac.wakeOnLAN ?? old.wakeOnLAN\n", ""),
 ]
 sys.exit(0 if module.mutate("home-records", M, sys.argv[1]) else 1)
