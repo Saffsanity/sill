@@ -1,5 +1,4 @@
 import SwiftUI
-import QuickLook
 import StreamProtocol
 
 /// The chip over the stream for files and photos (docs/files-plan.md §10), in the clipboard chip's corner, which
@@ -7,15 +6,13 @@ import StreamProtocol
 /// its percentage and Cancel; its end for a moment ("Saved in Downloads › Sill on ‹Mac›.", or why it stopped);
 /// and a file shared into Sill, "Send ‹name› to ‹Mac›?" with Send and Cancel. From the Mac: its question ("‹Mac›
 /// wants to send you…", Accept, Decline), this device's Get Files waiting for the Mac's panel, the percentage and
-/// Cancel, and the end with Show (Quick Look, which carries the system's Share) and Save to Photos. Which transfer
+/// Cancel, and the end with Preview, Open (both FilesOverStream's) and Save to Photos. Which transfer
 /// shows when both directions have one is DeviceFilesCopy.chip's. While no transfer has it, what the Sill Folder's sync
 /// did (SyncNotices, docs/files-sync-plan.md §12). Placed and hidden by StreamScreen; takes no touch outside itself.
 struct FileChip: View {
     @ObservedObject var client: StreamClient
-    /// The kept file Quick Look shows (Show).
-    @State private var preview: URL?
 
-    private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
+    private var mac: String { client.macName.isEmpty ? String(localized: "the Mac") : client.macName }
 
     /// Whether the chip shows: a transfer, its end, or a file shared into Sill, asked about while the session
     /// takes files and said why not while it cannot (an older Sill, its switch off, not paired). A locked Mac's
@@ -62,13 +59,6 @@ struct FileChip: View {
         .animation(.easeOut(duration: 0.2), value: client.fileIn?.isOver)
         .animation(.easeOut(duration: 0.2), value: client.filesShared)
         .animation(.easeOut(duration: 0.2), value: client.syncNotice?.id)
-        .quickLookPreview($preview, in: keptURLs)
-    }
-
-    /// The last transfer from the Mac's kept files, for Quick Look.
-    private var keptURLs: [URL] {
-        guard let i = client.fileIn, let folder = i.folder, case .done(let kept) = i.phase else { return [] }
-        return kept.map { folder.appendingPathComponent($0) }
     }
 
     /// A transfer from the Mac, in its phase.
@@ -179,43 +169,99 @@ struct FileChip: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// Files from the Mac are kept: on one row where the words fit beside the buttons, else (an iPhone, the iPhone Duo's
+    /// cover) the words above them, whole.
     private func incomingDone(_ i: IncomingFiles) -> some View {
-        let photos = i.photos
-        return HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Palette.accent)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(DeviceFilesCopy.incomingTitle(i, mac: mac, device: StreamClient.deviceWord))
-                    .font(.footnote)
-                    .foregroundStyle(Palette.text)
+        let buttons = DeviceFilesCopy.receivedButtons(i, photosAnswered: client.photosResult != nil)
+        let icon = Image(systemName: "checkmark.circle.fill")
+            .foregroundStyle(Palette.accent)
+            .accessibilityHidden(true)
+        let words = VStack(alignment: .leading, spacing: 3) {
+            Text(DeviceFilesCopy.incomingTitle(i, mac: mac, device: StreamClient.deviceWord))
+                .font(.footnote)
+                .foregroundStyle(Palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+            if let r = client.photosResult {
+                Text(DeviceFilesCopy.photosLine(r))
+                    .font(.caption)
+                    .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
-                if let r = client.photosResult {
-                    Text(DeviceFilesCopy.photosLine(r))
-                        .font(.caption)
-                        .foregroundStyle(Palette.muted)
-                        .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                icon
+                words.layoutPriority(-1)
+                HStack(spacing: 8) { receivedFolder(buttons, icon: false); receivedPhotos(buttons) }
+            }
+            .padding(.leading, 14)
+            .padding(.trailing, buttons.open ? 6 : 14)
+            .padding(.vertical, buttons.open ? 6 : 9)
+            .chipBackground()
+            VStack(alignment: .trailing, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    icon
+                    words
+                    Spacer(minLength: 0)
+                }
+                if buttons.open {
+                    ViewThatFits(in: .horizontal) {
+                        ForEach(DeviceFilesCopy.receivedRows(buttons), id: \.self) { row in
+                            VStack(alignment: .trailing, spacing: 8) {
+                                HStack(spacing: 8) {
+                                    receivedFolder(buttons, icon: row.icon)
+                                    if !row.photosBelow { receivedPhotos(buttons) }
+                                }
+                                if row.photosBelow {
+                                    // Alone on its row it says nothing about the width: the longest words may take two lines here.
+                                    receivedPhotos(buttons, lines: 2).frame(idealWidth: 0, maxWidth: .infinity, alignment: .trailing)
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            .layoutPriority(-1)
-            Button(DeviceFilesCopy.show) { preview = keptURLs.first }
+            .padding(.leading, 14)
+            .padding(.trailing, 8)
+            .padding(.vertical, 10)
+            .chipBackground(corner: 20)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Preview, the first file over the stream, and Open, the folder they are all in: its word, or with `icon` a folder.
+    @ViewBuilder private func receivedFolder(_ buttons: DeviceFilesCopy.ReceivedButtons, icon: Bool) -> some View {
+        if buttons.preview != nil {
+            Button(action: { client.previewReceived() }) { Text(DeviceFilesCopy.preview).lineLimit(1).fixedSize() }
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .tint(Palette.accent)
-            if !photos.isEmpty, client.photosResult == nil {
-                Button(DeviceFilesCopy.saveToPhotos(count: photos.count)) { client.saveToPhotos() }
-                    .font(.footnote.weight(.semibold))
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(Palette.accent)
-            }
         }
-        .padding(.leading, 14)
-        .padding(.trailing, 6)
-        .padding(.vertical, 6)
-        .chipBackground()
-        .accessibilityElement(children: .contain)
+        if buttons.open {
+            Button(action: { client.openReceived() }) {
+                if icon { FolderIcon() } else { Text(DeviceFilesCopy.open).lineLimit(1).fixedSize() }
+            }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(Palette.accent)
+                .accessibilityLabel(DeviceFilesCopy.openSpoken)
+                .accessibilityInputLabels([DeviceFilesCopy.open])
+        }
+    }
+
+    @ViewBuilder private func receivedPhotos(_ buttons: DeviceFilesCopy.ReceivedButtons, lines: Int = 1) -> some View {
+        if buttons.photos > 0 {
+            Button(action: { client.saveToPhotos() }) {
+                Text(DeviceFilesCopy.saveToPhotos(count: buttons.photos)).lineLimit(lines).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: lines == 1, vertical: true)
+            }
+            .font(.footnote.weight(.semibold))
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .tint(Palette.accent)
+        }
     }
 
     private func incomingStopped(_ i: IncomingFiles) -> some View {
@@ -449,6 +495,41 @@ struct FileChip: View {
         .padding(.vertical, 6)
         .chipBackground()
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// A folder in outline, as high as a line of the button's text beside it and growing with it: Open's icon.
+private struct FolderIcon: View {
+    @ScaledMetric(relativeTo: .footnote) private var width = 17.0
+
+    var body: some View {
+        // The line gives the button the height of its neighbor.
+        Text(verbatim: " ").hidden().frame(width: width).overlay {
+            Outline()
+                .stroke(style: StrokeStyle(lineWidth: width * 0.095, lineCap: .round, lineJoin: .round))
+                .frame(width: width, height: width * 0.78)
+        }
+    }
+
+    struct Outline: Shape {
+        func path(in rect: CGRect) -> Path {
+            // The stroke stays inside: its half width at each edge.
+            let r = rect.insetBy(dx: rect.width * 0.05, dy: rect.width * 0.05)
+            let corner = r.width * 0.14, top = r.minY + r.height * 0.18, lip = r.minY + r.height * 0.42
+            var p = Path()
+            // The folder's edge with its tab at the leading end of the top.
+            p.move(to: CGPoint(x: r.minX + r.width * 0.36, y: r.minY))
+            p.addLine(to: CGPoint(x: r.minX + r.width * 0.50, y: top))
+            p.addArc(tangent1End: CGPoint(x: r.maxX, y: top), tangent2End: CGPoint(x: r.maxX, y: r.maxY), radius: corner)
+            p.addArc(tangent1End: CGPoint(x: r.maxX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.maxY), radius: corner)
+            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.maxY), tangent2End: CGPoint(x: r.minX, y: r.minY), radius: corner)
+            p.addArc(tangent1End: CGPoint(x: r.minX, y: r.minY), tangent2End: CGPoint(x: r.maxX, y: r.minY), radius: corner)
+            p.closeSubpath()
+            // The front's upper edge.
+            p.move(to: CGPoint(x: r.minX, y: lip))
+            p.addLine(to: CGPoint(x: r.maxX, y: lip))
+            return p
+        }
     }
 }
 

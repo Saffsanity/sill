@@ -50,6 +50,7 @@ MUTANTS = {
     "M24 a gesture said as a menu item": ("            case .gesture: return .gesture\n", "            case .gesture: return .menuItem\n"),
     "M24b the Desktop's next display does not count (#173's rule)": ("            case .nextDisplay: return .nextDisplay\n", ""),
     "M24e Unlock with Face ID does not count (kind 51)": ("            case .unlockTyping: return .input\n", ""),
+    "M24f a key the Mac does itself does not count (kind 67)": ("            case .macKey: return .input\n", ""),
     "M24c the Desktop's next display said as a gesture": ("            case .nextDisplay: return .nextDisplay\n", "            case .nextDisplay: return .gesture\n"),
     "M24d the next display's words those of a gesture": ('case .nextDisplay: return "stepped the Desktop to the next display"',
                                                        'case .nextDisplay: return "made a trackpad gesture"'),

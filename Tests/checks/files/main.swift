@@ -885,6 +885,83 @@ eq(DC.photosLine(.denied), "Sill can’t add to Photos. Allow it in Settings ›
 eq(DC.photosLine(.failed("a.heic")), "Photos couldn’t take “a.heic”.", "refused by Photos")
 eq(inc(.done(["a.heic", "b.pdf", "c.mov"]), names: ["a.heic", "b.pdf", "c.mov"]).photos, ["a.heic", "c.mov"], "Save to Photos takes the photos and videos")
 eq(inc(.receiving, names: ["a.heic"]).photos, [], "nothing to save before it is kept")
+// The notice's buttons: Preview and Open while a kept file is still where it was saved, Save to Photos until it was used.
+eq(DC.preview, "Preview", "Preview"); eq(DC.open, "Open", "Open"); eq(DC.openSpoken, "Open the folder", "Open, as VoiceOver reads it, the word and the icon")
+typealias Buttons = DeviceFilesCopy.ReceivedButtons
+var threeKept = inc(.done(["a.heic", "b.pdf", "c.mov"]), names: ["a.heic", "b.pdf", "c.mov"])
+eq(DC.receivedButtons(threeKept, photosAnswered: false), Buttons(), "no folder: no button")
+threeKept.folder = URL(fileURLWithPath: "/tmp/From Mac mini", isDirectory: true)
+eq(DC.receivedButtons(threeKept, photosAnswered: false), Buttons(preview: "a.heic", open: true, photos: 2), "three kept: all three buttons, the first file shown")
+eq(DC.receivedButtons(threeKept, photosAnswered: true), Buttons(preview: "a.heic", open: true, photos: 0), "Photos answered: Preview and Open stay")
+var looked: [String] = []
+threeKept.look { looked.append($0.path); return $0.lastPathComponent == "b.pdf" }
+eq(looked, ["/tmp/From Mac mini/a.heic", "/tmp/From Mac mini/b.pdf", "/tmp/From Mac mini/c.mov"], "looked for in their folder")
+eq(threeKept.here, ["b.pdf"], "the photo and the video went to Photos")
+eq(DC.receivedButtons(threeKept, photosAnswered: false), Buttons(preview: "b.pdf", open: true, photos: 0), "Preview opens the one still there; none left for Photos")
+threeKept.look { _ in false }
+eq(DC.receivedButtons(threeKept, photosAnswered: false), Buttons(), "none left: neither Preview nor Open, which would show a folder without them")
+threeKept.look { _ in true }
+eq(threeKept.here.count, 3, "back again: looked at anew")
+var notYet = inc(.receiving, names: ["a.heic"])
+notYet.folder = threeKept.folder
+notYet.look { _ in false }
+check(notYet.gone.isEmpty && notYet.here.isEmpty, "nothing looked for before the files are kept")
+eq(DC.receivedButtons(notYet, photosAnswered: false), Buttons(), "nor a button")
+// Which row shows, the word Open or its folder icon: the first of receivedRows that fits, as ViewThatFits picks it in FileChip
+// (Save to Photos on its own row says nothing about the width). In each language, at the default text size and at the notice's
+// largest: Preview, Open, the icon, "Save to Photos" and "Save 12 to Photos", in points, their buttons' 32 of padding in
+// them (the system's font, measured 2026-12-27; Preview and Open in Apple's own words for them).
+let noticeWidths: [(String, Double, Double, Double, Double, Double)] = [
+    ("en 13", 82, 66, 49, 127, 144),
+    ("en 17", 95, 75, 55, 151, 173),
+    ("de 13", 92, 76, 49, 146, 163),
+    ("de 17", 107, 87, 55, 175, 197),
+    ("fr 13", 78, 72, 49, 184, 264),
+    ("fr 17", 90, 82, 55, 223, 323),
+    ("es 13", 114, 64, 49, 141, 159),
+    ("es 17", 134, 72, 55, 169, 192),
+    ("pt-BR 13", 120, 64, 49, 130, 147),
+    ("pt-BR 17", 142, 72, 55, 154, 177),
+    ("ja 13", 94, 58, 49, 122, 162),
+    ("ja 17", 113, 65, 55, 150, 201),
+    ("ko 13", 77, 55, 49, 107, 147),
+    ("ko 17", 91, 62, 55, 129, 181),
+    ("zh-Hans 13", 58, 58, 49, 110, 157),
+    ("zh-Hans 17", 66, 66, 55, 134, 194),
+    ("zh-Hant 13", 58, 58, 49, 123, 170),
+    ("zh-Hant 17", 66, 66, 55, 150, 211)]
+/// The buttons' room: the chip's width less its own edges, on each screen.
+let noticeRooms: [(String, Double)] = [("320 wide", 282), ("375 wide", 337), ("402 wide", 364), ("440 wide", 402), ("the Duo closed", 428), ("the Duo as a laptop", 565)]
+typealias Row = DeviceFilesCopy.ReceivedRow
+func noticeRow(_ w: (String, Double, Double, Double, Double, Double), photos: Int, room: Double) -> Row? {
+    let all = DC.receivedRows(Buttons(preview: "a", open: true, photos: photos))
+    return all.first { row in
+        let folder = w.1 + 8 + (row.icon ? w.3 : w.2)
+        return folder + (row.photosBelow || photos == 0 ? 0 : 8 + (photos == 1 ? w.4 : w.5)) <= room
+    }
+}
+eq(DC.receivedRows(Buttons(preview: "a", open: true)), [Row(icon: false, photosBelow: false), Row(icon: true, photosBelow: false)], "without Save to Photos: the word, then the icon")
+eq(DC.receivedRows(Buttons(preview: "a", open: true, photos: 1)),
+   [Row(icon: false, photosBelow: false), Row(icon: true, photosBelow: false), Row(icon: false, photosBelow: true), Row(icon: true, photosBelow: true)],
+   "with it: the word, the icon, then Save to Photos below, the word again")
+var iconShows: [String] = []
+for w in noticeWidths {
+    check(w.3 < w.2, "\(w.0): the icon is narrower than the word")
+    for (screen, room) in noticeRooms {
+        eq(noticeRow(w, photos: 0, room: room), Row(icon: false, photosBelow: false), "\(w.0), \(screen): Preview and Open alone always have room for both words")
+        for photos in [1, 12] {
+            guard let row = noticeRow(w, photos: photos, room: room) else { check(false, "\(w.0), \(screen), \(photos): no row fits"); continue }
+            let save = photos == 1 ? w.4 : w.5
+            eq(row.icon, w.1 + w.2 + save + 16 > room && w.1 + w.3 + save + 16 <= room, "\(w.0), \(screen), \(photos): the icon only where it keeps all three on one row")
+            if row.icon { iconShows.append("\(w.0) \(photos), \(screen)") }
+        }
+    }
+}
+eq(iconShows, ["en 13 1, 320 wide", "de 13 12, 375 wide", "de 17 1, 402 wide", "de 17 12, 440 wide", "fr 13 1, 375 wide", "fr 13 12, the Duo closed",
+               "fr 17 1, 440 wide", "es 17 12, 440 wide", "pt-BR 13 12, 375 wide", "pt-BR 17 12, 440 wide", "ja 13 1, 320 wide", "ja 17 1, 375 wide",
+               "zh-Hans 13 12, 320 wide", "zh-Hans 17 12, 375 wide"], "where the folder icon shows")
+eq(noticeRow(("a long word", 200, 90, 49, 0, 0), photos: 0, room: 282), Row(icon: true, photosBelow: false), "two words too long for one row: the icon")
+eq(noticeRow(("a long word", 200, 90, 49, 127, 0), photos: 1, room: 282), Row(icon: true, photosBelow: true), "and with Save to Photos below them")
 eq(inc(.receiving, total: 0).fraction, 0, "no bytes: 0 while it runs"); eq(inc(.done([]), total: 0).fraction, 1, "and 1 once done")
 eq(inc(.receiving, total: 10, written: 30).fraction, 1, "never past 1")
 check(!IncomingFiles.holdsMoves(nil) && IncomingFiles.holdsMoves(inc(.asking)) && IncomingFiles.holdsMoves(inc(.receiving))
@@ -988,6 +1065,12 @@ eq(FM.dropChoices(names: ["iPad", "iPhone", "iPad"]), [FM.Choice(index: 0, title
    FM.Choice(index: 2, title: "iPad (2)")], "the drop's choices: names, no ellipsis, a name twice numbered")
 eq(FM.dropTitle, "Send Files To", "the drop's menu title")
 eq(C.reasonLine("tookTooLong", mac: "Mac mini", device: "iPad"), "Nobody chose files on Mac mini for 3 minutes, so it stopped asking.", "the panel's time")
+// What goes over the wire with a reason an older device does not know: the same sentence, in English on every Mac.
+for r in FileReason.allCases {
+    let said = C.wireLine(r, mac: "Mac mini")
+    check((said != nil) == (r == .dark || r == .tookTooLong), "words go with \(r.rawValue) only if a device needs them")
+    if let said { eq(said, C.reasonLine(r.rawValue, mac: "Mac mini", device: "iPad"), "the wire's words for \(r.rawValue)") }
+}
 eq(C.logReason("tookTooLong"), "nobody chose for 3 minutes", "the panel's time in the log")
 eq(FM.why("tookTooLong", byPeer: false, way: .toDevice, device: "iPad"), "Nobody chose files for 3 minutes.", "the panel's time in the menu")
 eq(C.reasonLine("dark", mac: "Mac mini", device: "iPad"),

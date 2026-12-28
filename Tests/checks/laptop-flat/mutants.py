@@ -57,8 +57,8 @@ WIRING = [
     ("the readings as in the pose", P, "openFlat: duoBentFold.horizontalBand == nil)", "openFlat: duoFold.horizontalBand == nil)"),
     ("a bend not told", P, ".onChange(of: duoBentFold) {", ".onChange(of: duoFold) {"),
     ("the halves by the display", P, "DuoPosture.portraitSplit(size, duoFold,", "DuoPosture.portraitSplit(size, duoBentFold,"),
-    ("its row always there", H, "        if laptopKeyboard {\n            RowDivider()\n            Toggle(isOn: $laptopFlat)", "        if true {\n            RowDivider()\n            Toggle(isOn: $laptopFlat)"),
-    ("its line always there", H, "if laptopKeyboard { Footnote(text: LaptopFlat.Copy.footnote) }", "Footnote(text: LaptopFlat.Copy.footnote)"),
+    ("its row always there", H, "                if laptopKeyboard {\n                    RowDivider()\n                    one(.laptopFlat)", "                if true {\n                    RowDivider()\n                    one(.laptopFlat)"),
+    ("its line always there", H, "            if laptopKeyboard {\n                Footnote(text: LaptopFlat.Copy.footnote)\n", "            Footnote(text: LaptopFlat.Copy.footnote)\n            if laptopKeyboard {\n"),
 ]
 
 
