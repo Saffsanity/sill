@@ -411,7 +411,7 @@ device keeps working with Macs from the first public build on, or each says why
 - The keys of a device's key row that the Mac does itself (kind 67, MacKeys.swift; branch key-row-mac-keys), once a public build
   carries it: the window list's `macKeys`, the names of those this host does now (`shortcut`, `soundOutput`, `muteMic`, `switchApp`,
   `leftHalf`, `rightHalf`, `fill`, `nextDisplay`, `open`, `stayAwake`, `ejectDisks`, `pickColor`, `sleep`, `stageManager`, `quickNote`, `notificationCenter`,
-  `controlCenter`), left out
+  `controlCenter`, `forceQuit`, `gameOverlay` on macOS 26 and later, `askSiri` on 27 and later, `darkMode` on a macOS that has the call for it), left out
   by every host before, by one no device can pair with and while the Mac is locked. A device's kind 67, JSON `MacKeyAsk` (`key`, `n`
   its own number for the ask, `look` true to ask how a key stands or what it can be given and do nothing, `with` what it is done with,
   `on` for a toggle), only for a key the last list names, 8 KB at most; the host's, JSON `MacKeyAnswer` to that device alone, one for

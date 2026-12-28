@@ -19236,54 +19236,54 @@
         }
       }
     },
-    "Asks about the part of the screen you pick." : {
+    "Asks Siri about the part of the screen you pick. Your Mac needs Siri AI turned on." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Fragt nach dem Teil des Bildschirms, den du auswählst."
+            "value" : "Fragt Siri nach dem Teil des Bildschirms, den du auswählst. Auf deinem Mac muss Siri AI eingeschaltet sein."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pregunta por la parte de la pantalla que elijas."
+            "value" : "Pregunta a Siri por la parte de la pantalla que elijas. Tu Mac necesita tener Siri AI activado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pose une question sur la partie de l’écran que vous choisissez."
+            "value" : "Interroge Siri sur la partie de l’écran que vous choisissez. Siri AI doit être activé sur votre Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "画面の選んだ部分についてSiriに質問します。"
+            "value" : "選んだ画面の部分についてSiriに質問します。MacでSiri AIをオンにしておく必要があります。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "화면에서 선택한 부분에 대해 물어봅니다."
+            "value" : "선택한 화면 영역에 관해 Siri에게 물어봅니다. Mac에서 Siri AI가 켜져 있어야 합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Pergunta sobre a parte da tela que você escolher."
+            "value" : "Pergunta à Siri sobre a parte da tela que você escolher. A Siri AI precisa estar ativada no seu Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "就你在屏幕上选取的部分提问。"
+            "value" : "就你所选的屏幕区域询问 Siri。Mac 需要打开 Siri AI。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "就你在螢幕上選擇的部分提問。"
+            "value" : "針對你選取的螢幕區域詢問 Siri。Mac 需要開啟 Siri AI。"
           }
         }
       }
@@ -51197,110 +51197,6 @@
         }
       }
     },
-    "Opens Control Center." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Öffnet das Kontrollzentrum."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Abre el centro de control."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ouvre le centre de contrôle."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "コントロールセンターを開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "제어 센터를 엽니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Abre a Central de Controle."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "打开“控制中心”。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "打開「控制中心」。"
-          }
-        }
-      }
-    },
-    "Opens Notification Center." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Öffnet die Mitteilungszentrale."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Abre el centro de notificaciones."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Ouvre le centre de notifications."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "通知センターを開きます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "알림 센터를 엽니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Abre a Central de Notificações."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "打开“通知中心”。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "打開「通知中心」。"
-          }
-        }
-      }
-    },
     "Opens Sill’s page in the Settings app, where you choose its language. If Language isn’t there, first add a second language in the Settings app under General › Language & Region." : {
       "localizations" : {
         "de" : {
@@ -51821,54 +51717,54 @@
         }
       }
     },
-    "Opens the Mac’s Game Overlay." : {
+    "Opens the Mac’s Game Overlay. It only works while you’re playing a game on your Mac." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Öffnet die Spielüberlagerung des Mac."
+            "value" : "Öffnet das Spiel-Overlay des Mac. Das geht nur, während du auf deinem Mac ein Spiel spielst."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Abre la superposición de juego del Mac."
+            "value" : "Abre la superposición de juego del Mac. Solo funciona mientras juegas a un juego en tu Mac."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Ouvre l’incrustation dans les jeux du Mac."
+            "value" : "Ouvre l’incrustation dans les jeux du Mac. Cela ne fonctionne que lorsque vous jouez à un jeu sur votre Mac."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Macのゲームオーバーレイを開きます。"
+            "value" : "Macのゲームオーバーレイを開きます。Macでゲームをプレイしているときだけ使えます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Mac의 게임 오버레이를 엽니다."
+            "value" : "Mac의 게임 오버레이를 엽니다. Mac에서 게임을 하는 동안에만 작동합니다."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "Abre a sobreposição de jogo do Mac."
+            "value" : "Abre a Sobreposição de Jogo do Mac. Só funciona enquanto você joga no seu Mac."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打开 Mac 的游戏叠层。"
+            "value" : "打开 Mac 的游戏叠层。仅当你在 Mac 上玩游戏时可用。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "needs_review",
-            "value" : "打開 Mac 的遊戲覆疊。"
+            "value" : "打開 Mac 的「遊戲覆疊」。只有在你用 Mac 玩遊戲時才能使用。"
           }
         }
       }
@@ -67622,6 +67518,110 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "顯示 Sill %@ 新增的內容。"
+          }
+        }
+      }
+    },
+    "Shows your Mac’s Wi-Fi, sound and other controls. Press it again to close them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zeigt WLAN, Ton und andere Steuerelemente deines Mac. Drücke noch einmal, um sie zu schließen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Muestra el Wi-Fi, el sonido y otros controles de tu Mac. Púlsala otra vez para cerrarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Affiche le Wi-Fi, le son et d’autres commandes de votre Mac. Appuyez de nouveau pour les fermer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "MacのWi-Fi、サウンド、その他のコントロールを表示します。もう一度押すと閉じます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac의 Wi-Fi, 사운드 및 기타 제어 항목을 표시합니다. 다시 누르면 닫힙니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostra o Wi-Fi, o som e outros controles do seu Mac. Pressione de novo para fechar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "显示 Mac 的 Wi-Fi、声音和其他控制项。再按一次即可关闭。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示 Mac 的 Wi-Fi、聲音和其他控制項目。再按一次即可關閉。"
+          }
+        }
+      }
+    },
+    "Shows your Mac’s notifications and widgets. Press it again to close them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zeigt die Mitteilungen und Widgets deines Mac. Drücke noch einmal, um sie zu schließen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Muestra las notificaciones y los widgets de tu Mac. Púlsala otra vez para cerrarlos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Affiche les notifications et les widgets de votre Mac. Appuyez de nouveau pour les fermer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macの通知とウィジェットを表示します。もう一度押すと閉じます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac의 알림과 위젯을 표시합니다. 다시 누르면 닫힙니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostra as notificações e os widgets do seu Mac. Pressione de novo para fechar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "显示 Mac 的通知和小组件。再按一次即可关闭。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示 Mac 的通知和小工具。再按一次即可關閉。"
           }
         }
       }

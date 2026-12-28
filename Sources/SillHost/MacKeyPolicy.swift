@@ -24,13 +24,17 @@ enum MacKeyPolicy {
 
     /// The keys this host does now, by name, for its window list. Nil where no device can pair (`identity`), as from a host
     /// before the keys. The color picker and the keys that are
-    /// macOS's own shortcuts need the AppKit loop (`appKit`: Sill.app); Shortcut its switch.
-    static func offered(identity: Bool, appKit: Bool, shortcuts: Bool) -> [String]? {
+    /// macOS's own need the AppKit loop (`appKit`: Sill.app); Shortcut its switch; Game Overlay and Ask Siri a `macOS`
+    /// that has them (26 and 27: before it ⇧⌘6 was a picture of the Touch Bar); Dark Mode one with the call for it (MacAppearance).
+    static func offered(identity: Bool, appKit: Bool, shortcuts: Bool, macOS: Int, darkMode: Bool) -> [String]? {
         guard identity else { return nil }
         return MacKey.allCases.filter { key in
             switch key {
             case .shortcut: return shortcuts
-            case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter: return appKit
+            case .pickColor, .stageManager, .quickNote, .notificationCenter, .controlCenter, .forceQuit: return appKit
+            case .gameOverlay: return appKit && macOS >= 26
+            case .askSiri: return appKit && macOS >= 27
+            case .darkMode: return appKit && darkMode
             default: return true
             }
         }.map(\.rawValue)
@@ -71,6 +75,9 @@ enum MacKeyPolicy {
         case .leftHalf, .rightHalf, .fill, .nextDisplay: return 8
         case .switchApp: return 10
         case .ejectDisks: return 150
+        // A switch of the picture waited for, two seconds in the app's menu, two and a half of looking (MacPanelWatch), and the
+        // picture following it to another display.
+        case .forceQuit, .notificationCenter, .controlCenter, .gameOverlay, .askSiri: return 9
         default: return 5
         }
     }
@@ -325,7 +332,8 @@ enum MacKeyPolicy {
 
     /// Each by its numbers in macOS's table of keyboard shortcuts (KeyboardSettings.appex's DefaultShortcutsTable and the window
     /// server's own values, read on 27.3), the first that is on. Stage Manager has a place with no key until the person sets one,
-    /// and so does Notification Center beside its own fn N; Quick Note is fn Q and Control Center fn C, unless changed.
+    /// and so does Notification Center beside its own fn N; Quick Note is fn Q and Control Center fn C, unless changed. Game Overlay
+    /// is ⌘esc and Ask Siri ⇧⌘6. Force Quit is not here: macOS drops ⌥⌘esc when an app posts it (MacPanelCalls.forceQuit).
     enum HotKeys {
         static func ids(_ key: MacKey) -> [Int] {
             switch key {
@@ -333,6 +341,8 @@ enum MacKeyPolicy {
             case .quickNote: return [190]
             case .notificationCenter: return [163, 212]
             case .controlCenter: return [211]
+            case .gameOverlay: return [260]
+            case .askSiri: return [261]
             default: return []
             }
         }
@@ -342,6 +352,8 @@ enum MacKeyPolicy {
             190: HotKey(enabled: true, keyCode: 12, modifiers: 0x80_0000),
             211: HotKey(enabled: true, keyCode: 8, modifiers: 0x80_0000),
             212: HotKey(enabled: true, keyCode: 45, modifiers: 0x80_0000),
+            260: HotKey(enabled: true, keyCode: 53, modifiers: 0x10_0000),
+            261: HotKey(enabled: true, keyCode: 22, modifiers: 0x12_0000),
         ]
 
         /// The shortcut to press; nil when none is on.
@@ -350,6 +362,7 @@ enum MacKeyPolicy {
         }
 
         static let noAccess = "Sill needs Accessibility on your Mac to press keys. It’s in Sill’s settings, under Permissions."
+        static let noAccessForMenus = "Sill needs Accessibility on your Mac to open that. It’s in Sill’s settings, under Permissions."
     }
 
     // MARK: Words
@@ -388,6 +401,7 @@ enum MacKeyPolicy {
         case (.nothing, .switchApp): return "There’s no other app open."
         case (.nothing, .nextDisplay): return "Your Mac only has one display right now."
         case (.nothing, .ejectDisks): return "There’s nothing to eject."
+        case (.nothing, .gameOverlay): return "Game Overlay only opens while you’re playing a game on your Mac."
         case (.nothing, _): return "There’s no window to move."
         case (.stays, _): return "That window already fills the whole screen, so it stays where it is."
         case (.dark, .soundOutput): return "Your Mac’s speakers stay quiet while its screen is dark."
@@ -395,10 +409,18 @@ enum MacKeyPolicy {
         case (.noKeys, .quickNote): return "The shortcut for Quick Note is off. You can turn it on, on your Mac, in System Settings › Keyboard › Keyboard Shortcuts › Mission Control."
         case (.noKeys, .notificationCenter): return "Notification Center needs a keyboard shortcut first. You can set one on your Mac in System Settings › Keyboard › Keyboard Shortcuts › Mission Control."
         case (.noKeys, .controlCenter): return "Sill can’t open Control Center on this Mac."
+        case (.noKeys, .gameOverlay): return "The shortcut for Game Overlay is off. You can turn it on, on your Mac, in System Settings › Keyboard › Keyboard Shortcuts."
+        case (.noKeys, .askSiri): return "Siri’s shortcut for your screen is off. You can turn it on, on your Mac, in System Settings › Keyboard › Keyboard Shortcuts."
         case (.noKeys, _): return "Stage Manager needs a keyboard shortcut first. You can set one on your Mac in System Settings › Keyboard › Keyboard Shortcuts › Mission Control."
         case (.failed, .shortcut): return "Your shortcut stopped before it was done."
         case (.failed, .soundOutput), (.failed, .muteMic): return "Your Mac’s sound isn’t answering. Try again in a moment."
         case (.failed, .leftHalf), (.failed, .rightHalf), (.failed, .fill), (.failed, .nextDisplay): return "That app doesn’t let Sill move its window."
+        case (.failed, .forceQuit): return "Your Mac didn’t open the Force Quit window. Try again in a moment."
+        case (.failed, .notificationCenter): return "Your Mac didn’t open Notification Center. Try again in a moment."
+        case (.failed, .controlCenter): return "Your Mac didn’t open Control Center. Try again in a moment."
+        case (.failed, .gameOverlay): return "Your Mac didn’t open Game Overlay. Try again in a moment."
+        case (.failed, .askSiri): return "Siri didn’t open on your Mac. Make sure Siri AI is on in your Mac’s System Settings."
+        case (.failed, .darkMode): return "This version of macOS doesn’t let Sill switch between light and dark anymore."
         case (.unknown, _), (.failed, _): return "Your Mac couldn’t do that."
         }
     }
@@ -442,6 +464,10 @@ enum MacKeyPolicy {
         case .quickNote: return "Quick Note"
         case .notificationCenter: return "Notification Center"
         case .controlCenter: return "Control Center"
+        case .forceQuit: return "Force Quit"
+        case .gameOverlay: return "Game Overlay"
+        case .askSiri: return "Ask Siri"
+        case .darkMode: return "Dark Mode"
         }
     }
 

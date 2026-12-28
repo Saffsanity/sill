@@ -18287,6 +18287,58 @@
         }
       }
     },
+    "Game Overlay only opens while you’re playing a game on your Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Spiel-Overlay öffnet sich nur, während du auf deinem Mac ein Spiel spielst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La superposición de juego solo se abre mientras juegas a un juego en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’incrustation dans les jeux ne s’ouvre que lorsque vous jouez à un jeu sur votre Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ゲームオーバーレイは、Macでゲームをプレイしているときだけ開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "게임 오버레이는 Mac에서 게임을 하는 동안에만 열립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A Sobreposição de Jogo só abre enquanto você joga no seu Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "游戏叠层仅在你用 Mac 玩游戏时才会打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「遊戲覆疊」只會在你用 Mac 玩遊戲時打開。"
+          }
+        }
+      }
+    },
     "General" : {
       "localizations" : {
         "de" : {
@@ -40744,6 +40796,58 @@
         }
       }
     },
+    "Sill needs Accessibility on your Mac to open that. It’s in Sill’s settings, under Permissions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill braucht „Bedienungshilfen“ auf deinem Mac, um das zu öffnen. Du findest es in den Einstellungen von Sill unter „Berechtigungen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill necesita Accesibilidad en tu Mac para abrir eso. Está en los ajustes de Sill, en Permisos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill a besoin d’Accessibilité sur votre Mac pour ouvrir cela. C’est dans les réglages de Sill, sous Autorisations."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "これを開くには、Macでアクセシビリティの許可が必要です。Sillの設定の「アクセス権」にあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 항목을 열려면 Mac에서 Sill에 손쉬운 사용 권한이 필요합니다. Sill 설정의 ‘권한’에 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill precisa de Acessibilidade no seu Mac para abrir isso. Está nos ajustes do Sill, em Permissões."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 需要 Mac 的辅助功能权限才能打开它。可在 Sill 设置的“权限”中找到。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 需要 Mac 的「輔助使用」權限才能打開它。可在 Sill 設定的「權限」中找到。"
+          }
+        }
+      }
+    },
     "Sill needs Accessibility to notice a key pressed on this Mac; a click still locks it. Allow it in Settings › Permissions." : {
       "localizations" : {
         "de" : {
@@ -41752,6 +41856,110 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "首先是 Sill 的作者，然後是其他人貢獻的程式碼。按一下名字可打開此人的 GitHub 頁面。"
+          }
+        }
+      }
+    },
+    "Siri didn’t open on your Mac. Make sure Siri AI is on in your Mac’s System Settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri wurde auf deinem Mac nicht geöffnet. Prüfe, ob Siri AI in den Systemeinstellungen deines Mac eingeschaltet ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri no se ha abierto en tu Mac. Comprueba que Siri AI esté activado en los Ajustes del Sistema de tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri ne s’est pas ouvert sur votre Mac. Vérifiez que Siri AI est activé dans les Réglages Système de votre Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "MacでSiriが開きませんでした。Macの「システム設定」でSiri AIがオンになっていることを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 Siri가 열리지 않았습니다. Mac의 시스템 설정에서 Siri AI가 켜져 있는지 확인하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A Siri não abriu no seu Mac. Verifique se a Siri AI está ativada nos Ajustes do Sistema do Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri 未能在 Mac 上打开。请确认 Mac 的“系统设置”中已打开 Siri AI。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri 未能在 Mac 上打開。請確認 Mac 的「系統設定」中已開啟 Siri AI。"
+          }
+        }
+      }
+    },
+    "Siri’s shortcut for your screen is off. You can turn it on, on your Mac, in System Settings › Keyboard › Keyboard Shortcuts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siris Kurzbefehl für deinen Bildschirm ist aus. Du kannst ihn auf deinem Mac unter „Systemeinstellungen“ › „Tastatur“ › „Tastaturkurzbefehle“ einschalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La función rápida de Siri para la pantalla está desactivada. Puedes activarla en tu Mac, en Ajustes del Sistema › Teclado › Funciones rápidas de teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le raccourci de Siri pour l’écran est désactivé. Vous pouvez l’activer sur votre Mac dans Réglages Système › Clavier › Raccourcis clavier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "画面についてSiriに質問するショートカットがオフになっています。Macの「システム設定」›「キーボード」›「キーボードショートカット」でオンにできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "화면에 관해 Siri에게 묻는 단축키가 꺼져 있습니다. Mac의 시스템 설정 › 키보드 › 키보드 단축키에서 켤 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O atalho da Siri para a tela está desativado. Você pode ativá-lo no seu Mac, em Ajustes do Sistema › Teclado › Atalhos de Teclado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri 的屏幕提问快捷键已关闭。你可以在 Mac 的“系统设置”›“键盘”›“键盘快捷键”中将其打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Siri 的螢幕提問快速鍵已關閉。你可以在 Mac 的「系統設定」›「鍵盤」›「鍵盤快速鍵」中開啟。"
           }
         }
       }
@@ -44904,6 +45112,58 @@
         }
       }
     },
+    "The Force Quit window" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das Fenster „Sofort beenden“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La ventana Forzar salida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La fenêtre Forcer à quitter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "強制終了ウインドウ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "강제 종료 윈도우"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A janela Forçar Encerrar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "“强制退出”窗口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「強制結束」視窗"
+          }
+        }
+      }
+    },
     "The Mac" : {
       "localizations" : {
         "de" : {
@@ -46252,6 +46512,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "畫面執行時間太短，無法判斷。"
+          }
+        }
+      }
+    },
+    "The shortcut for Game Overlay is off. You can turn it on, on your Mac, in System Settings › Keyboard › Keyboard Shortcuts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Kurzbefehl für das Spiel-Overlay ist aus. Du kannst ihn auf deinem Mac unter „Systemeinstellungen“ › „Tastatur“ › „Tastaturkurzbefehle“ einschalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La función rápida de la superposición de juego está desactivada. Puedes activarla en tu Mac, en Ajustes del Sistema › Teclado › Funciones rápidas de teclado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le raccourci de l’incrustation dans les jeux est désactivé. Vous pouvez l’activer sur votre Mac dans Réglages Système › Clavier › Raccourcis clavier."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ゲームオーバーレイのショートカットがオフになっています。Macの「システム設定」›「キーボード」›「キーボードショートカット」でオンにできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "게임 오버레이의 단축키가 꺼져 있습니다. Mac의 시스템 설정 › 키보드 › 키보드 단축키에서 켤 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O atalho da Sobreposição de Jogo está desativado. Você pode ativá-lo no seu Mac, em Ajustes do Sistema › Teclado › Atalhos de Teclado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "游戏叠层的快捷键已关闭。你可以在 Mac 的“系统设置”›“键盘”›“键盘快捷键”中将其打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「遊戲覆疊」的快速鍵已關閉。你可以在 Mac 的「系統設定」›「鍵盤」›「鍵盤快速鍵」中開啟。"
           }
         }
       }
@@ -49171,6 +49483,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "此版本的 Sill 沒有那邊所選圖像的圖樣，所以顯示的是 %@。更新後可能會有。"
+          }
+        }
+      }
+    },
+    "This version of macOS doesn’t let Sill switch between light and dark anymore." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "In dieser macOS-Version kann Sill nicht mehr zwischen Hell und Dunkel wechseln."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esta versión de macOS ya no permite que Sill cambie entre claro y oscuro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cette version de macOS ne permet plus à Sill de passer du clair au sombre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このバージョンのmacOSでは、Sillからライトとダークを切り替えられなくなりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 버전의 macOS에서는 더 이상 Sill이 라이트와 다크를 전환할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esta versão do macOS não permite mais que o Sill alterne entre claro e escuro."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此版本的 macOS 不再允许 Sill 切换浅色和深色外观。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "此版本的 macOS 不再允許 Sill 切換淺色和深色外觀。"
           }
         }
       }
@@ -53789,6 +54153,266 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你目前使用的是每夜建置版 %1$@（%2$@）。Sill 會更新到下一個至少同樣新的發行版本。"
+          }
+        }
+      }
+    },
+    "Your Mac didn’t open Control Center. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac hat das Kontrollzentrum nicht geöffnet. Versuch es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no ha abierto el centro de control. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac n’a pas ouvert le centre de contrôle. Réessayez dans un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macでコントロールセンターが開きませんでした。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 제어 센터가 열리지 않았습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não abriu a Central de Controle. Tente de novo em instantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打开控制中心。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打開「控制中心」。請稍後再試一次。"
+          }
+        }
+      }
+    },
+    "Your Mac didn’t open Game Overlay. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac hat das Spiel-Overlay nicht geöffnet. Versuch es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no ha abierto la superposición de juego. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac n’a pas ouvert l’incrustation dans les jeux. Réessayez dans un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macでゲームオーバーレイが開きませんでした。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 게임 오버레이가 열리지 않았습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não abriu a Sobreposição de Jogo. Tente de novo em instantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打开游戏叠层。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打開「遊戲覆疊」。請稍後再試一次。"
+          }
+        }
+      }
+    },
+    "Your Mac didn’t open Notification Center. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac hat die Mitteilungszentrale nicht geöffnet. Versuch es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no ha abierto el centro de notificaciones. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac n’a pas ouvert le centre de notifications. Réessayez dans un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macで通知センターが開きませんでした。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 알림 센터가 열리지 않았습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não abriu a Central de Notificações. Tente de novo em instantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打开通知中心。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打開「通知中心」。請稍後再試一次。"
+          }
+        }
+      }
+    },
+    "Your Mac didn’t open the Force Quit window. Try again in a moment." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac hat das Fenster „Sofort beenden“ nicht geöffnet. Versuch es gleich noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac no ha abierto la ventana Forzar salida. Inténtalo de nuevo en un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac n’a pas ouvert la fenêtre Forcer à quitter. Réessayez dans un instant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macで強制終了ウインドウが開きませんでした。少し待ってからもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac에서 강제 종료 윈도우가 열리지 않았습니다. 잠시 후 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac não abriu a janela Forçar Encerrar. Tente de novo em instantes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打开“强制退出”窗口。请稍后再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 未能打開「強制結束」視窗。請稍後再試一次。"
+          }
+        }
+      }
+    },
+    "Your Mac says Siri isn’t available right now. It might still be getting ready, so try again in a few minutes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dein Mac sagt, dass Siri gerade nicht verfügbar ist. Vielleicht wird Siri noch vorbereitet, also versuch es in ein paar Minuten noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tu Mac dice que Siri no está disponible ahora mismo. Puede que aún se esté preparando, así que inténtalo de nuevo en unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Votre Mac indique que Siri n’est pas disponible pour le moment. Siri est peut-être encore en préparation : réessayez dans quelques minutes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Macによると、Siriは現在利用できません。まだ準備中の可能性があるので、数分後にもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "지금은 Mac에서 Siri를 사용할 수 없다고 합니다. 아직 준비 중일 수 있으니 몇 분 후에 다시 시도하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Seu Mac diz que a Siri não está disponível agora. Ela pode ainda estar se preparando, então tente de novo em alguns minutos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 提示 Siri 目前不可用。它可能仍在准备，请过几分钟再试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mac 表示 Siri 目前無法使用。它可能仍在準備中，請過幾分鐘再試一次。"
           }
         }
       }
