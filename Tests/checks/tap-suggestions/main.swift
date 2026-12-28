@@ -339,8 +339,9 @@ d.press(0x2A)
 check(d.shown.first == "the", "and the word goes on with the next tap")
 d = desk { $0.type("the "); }
 check(d.tap.shelf.shows && !d.tap.shelf.live && d.tap.shelf.words == ["there", "then", "they"], "between two words they stay, deaf: no flash of the controls")
+let faded = d.tap.shelf
 d.choose(0)
-check(d.text == "the ", "a tap on one then does nothing")
+check(d.text == "the " && d.tap.shelf == faded, "a tap on one then does nothing: nothing typed, and the controls do not flash up")
 d.tap.due(at: d.time + TapShelf.between)
 check(!d.tap.shelf.shows, "for a moment only")
 d = desk { $0.type("the"); $0.tap.putAway() }
