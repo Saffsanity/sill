@@ -3,7 +3,8 @@ import UIKit
 import StreamProtocol
 
 // The iPhone Duo's cover, closed: Sill's style around the camera (CameraCorner.swift, the rules; Noah, 2026-12-20). The
-// stream screen puts it over its layouts and under its panels, in the two closed poses only.
+// stream screen puts it over its layouts and under its panels, in the two closed poses only, and since 2026-12-26 round the
+// Dynamic Island of an iPhone that has one, upright and sideways (CameraIsland.swift, the rules).
 //
 // Efficiency first (Noah: "I want them to run as efficiently as possible"): a moving style is Core Animation layers with
 // repeating animations, which the render server runs: at the screen's full rate while that runs at it for something else,
@@ -12,12 +13,14 @@ import StreamProtocol
 // while the stream screen is in front, never with Reduce Motion or in Low Power Mode (then the style is still).
 
 /// The column's style, placed from what iOS reports (DuoPosture.occlusions) over the whole window: nothing at all off
-/// the closed poses, or when nothing can be read.
+/// the closed poses, or when nothing can be read. On an iPhone with a Dynamic Island, round it, as iOS reports it.
 struct CameraCornerLayer: View {
     /// The Mac's battery as its window list says it (`WindowList.macBattery`); nil from a Mac that says nothing.
     let battery: MacBattery?
     /// The stream screen is in front: no Settings, tour or pairing overlay over it.
     let front: Bool
+    /// The first-time setup's page (SetupScreen): this style, whatever is stored, over that page's own colour, taking no swipe.
+    var preview: CameraCorner.Style? = nil
     /// Measured down from the screen's top (StreamScreen's `cornerEnds`): on its side where the area ends (the bar's
     /// bottom edge; in Full Screen the picture's top beside the camera), upright the bottom of what is beside the column
     /// (the picture's bottom edge; Full Screen's room's), where the style ends. Nil: the box iOS reports; upright the
@@ -26,9 +29,16 @@ struct CameraCornerLayer: View {
     var freeTo: CGFloat? = nil
     /// Full Screen: nothing is drawn round the camera and a swipe there changes nothing (CameraCorner.placement).
     var fullScreen = false
+    /// Round a Dynamic Island: the safe area at the island's edge, the home bar's, and upright how far down the picture starts
+    /// (all from the screen's edges).
+    var safe: CGFloat = 0
+    var foot: CGFloat = 0
+    var pictureTop: CGFloat? = nil
 
     @Environment(\.duoEnvironment) private var duoEnvironment
     @Environment(\.scenePhase) private var scenePhase
+    /// The setup is over the stream screen (Set Up Sill Again): its own layer moves, not the one under it.
+    @Environment(\.underSetup) private var covered
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(CameraCorner.key) private var storedRaw = CameraCorner.defaultStyle.rawValue
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -43,7 +53,9 @@ struct CameraCornerLayer: View {
             if let place = CameraCorner.placement(closed: posture.hinge == .closed,
                                                   occlusions: DuoPosture.occlusions(geo, duoEnvironment), screen: geo.size,
                                                   bottom: bottom.map { $0 + top }, freeTo: freeTo.map { $0 + top },
-                                                  fullScreen: fullScreen) {
+                                                  fullScreen: fullScreen)
+                ?? CameraCorner.placement(island: posture.hinge == .unknown ? DuoPosture.island(geo, duoEnvironment) : nil,
+                                          screen: geo.size, safe: safe, foot: foot, pictureTop: pictureTop, fullScreen: fullScreen) {
                 // Stats for Nerds keeps off the camera itself, its lens and the pill iOS draws over it upright, whatever
                 // style shows (docs/stats-plan.md, "Wiring for the drafts"); not the style's whole area, which on its
                 // side reaches into the picture's top and pushed the overlay off its corner (photo cover-side-battery).
@@ -55,12 +67,13 @@ struct CameraCornerLayer: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
-                let style = CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
+                let style = preview ?? CameraCorner.shown(CameraCorner.stored(storedRaw), battery: battery)
                 if style != .none {
                     corner(style, place)
                         .frame(width: place.area.width, height: place.area.height)
                         .clipped()
-                        .contentShape(Rectangle())
+                        .contentShape(SwipeShape(rects: place.swipes))
+                        .allowsHitTesting(place.swipes?.isEmpty != true)
                         .gesture(DragGesture(minimumDistance: 10).onEnded { drag in
                             if let by = CameraCorner.swipeStep(dx: drag.translation.width, dy: drag.translation.height) { step(by) }
                         })
@@ -114,10 +127,10 @@ struct CameraCornerLayer: View {
     }
 
     @ViewBuilder private func corner(_ style: CameraCorner.Style, _ place: CameraCorner.Placement) -> some View {
-        let animates = CameraCorner.animates(style, front: front && scenePhase == .active, reduceMotion: reduceMotion,
+        let animates = CameraCorner.animates(style, front: front && (preview != nil || !covered) && scenePhase == .active, reduceMotion: reduceMotion,
                                              lowPower: lowPower)
         ZStack(alignment: .topLeading) {
-            Color.black
+            if preview == nil { Color.black }
             // Upright nothing under iOS's pill: every shape lies outside its outline (CameraCorner's halo rules, checked),
             // so no mask is needed (a mask costs a pass of its own every frame).
             if style == .macBattery, let battery, let percent = battery.percent {
@@ -128,7 +141,8 @@ struct CameraCornerLayer: View {
                 }
             } else if style.moves {
                 CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
-                                              lensRadius: place.lensRadius, pill: place.pillInArea, animates: animates))
+                                              lensRadius: place.lensRadius, pill: place.pillInArea, halo: place.halo,
+                                              beyond: place.beyond, animates: animates))
             }
             if place.pill == nil { words(style, place) }
         }
@@ -148,17 +162,7 @@ struct CameraCornerLayer: View {
                     .background(Capsule().fill(Color.black.opacity(0.78)))
                     .transition(.opacity)
             } else if style == .macBattery, let percent = battery?.percent {
-                HStack(spacing: 2) {
-                    if battery?.charging == true {
-                        Image(systemName: "bolt.fill").font(.system(size: 14, weight: .bold))
-                    }
-                    Text(CameraCorner.Copy.percent(percent))
-                        .font(.system(size: 20, weight: .semibold))
-                        .monospacedDigit()
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .padding(.horizontal, 3)
+                PercentUnder(percent: percent, charging: battery?.charging == true)
             }
         }
         .foregroundStyle(.white)
@@ -181,15 +185,8 @@ struct CameraCornerLayer: View {
                     .shadow(color: .black, radius: 1)
                     .transition(.opacity)
             } else if style == .macBattery, let percent = battery?.percent {
-                HStack(spacing: 1) {
-                    Text(CameraCorner.Copy.percent(percent))
-                        .font(.system(size: 9, weight: .medium))
-                        .monospacedDigit()
-                    if battery?.charging == true {
-                        Image(systemName: "bolt.fill").font(.system(size: 7, weight: .bold))
-                    }
-                }
-                .foregroundStyle(.white)
+                PercentBeside(percent: percent, charging: battery?.charging == true)
+                    .foregroundStyle(.white)
             }
         }
         .lineLimit(1)
@@ -213,6 +210,34 @@ struct CameraCornerLayer: View {
         print("camera corner: swiped to \(now.rawValue)")
         #endif
     }
+}
+
+/// The start on an iPhone Duo that showed Dots before the start became the Mac Battery: what it showed stays (CameraCorner.sawDots).
+@MainActor enum CameraCornerStart {
+    /// Read as the app starts, before anything of Sill's is stored (SillApp's own property), from Sill's own stored settings alone.
+    static let sawDots: Bool = {
+        let own = Bundle.main.bundleIdentifier.flatMap(UserDefaults.standard.persistentDomain(forName:)) ?? [:]
+        return CameraCorner.sawDots(raw: own[CameraCorner.key] as? String, settled: own[CameraCorner.settledKey] != nil,
+                                    savedMac: !SavedMacs.decode(own[SavedMacs.defaultsKey] as? String).isEmpty,
+                                    setUp: own["Sill.setup"] != nil)
+    }()
+
+    /// The hinge is known, so this is a Duo: once, and never over a choice.
+    static func settle() {
+        let defaults = UserDefaults.standard
+        #if DEBUG   // no harness photo and no gate stores anything
+        if defaults.volatileDomain(forName: UserDefaults.argumentDomain).keys.contains(where: { $0.hasPrefix("Sill") }) { return }
+        #endif
+        guard defaults.object(forKey: CameraCorner.settledKey) == nil else { return }
+        if sawDots, defaults.object(forKey: CameraCorner.key) == nil { defaults.set(CameraCorner.Style.dots.rawValue, forKey: CameraCorner.key) }
+        defaults.set(true, forKey: CameraCorner.settledKey)
+    }
+}
+
+/// Where the area takes a swipe (`Placement.swipes`; nil: all of it).
+private struct SwipeShape: Shape {
+    let rects: [CGRect]?
+    func path(in rect: CGRect) -> Path { Path { $0.addRects(rects ?? [rect]) } }
 }
 
 /// The Mac Battery: still, drawn again only when the percent or its colour changes. The ring is the level, from the top clockwise, in
@@ -274,6 +299,9 @@ private struct CornerAnimation: UIViewRepresentable {
         var lensRadius: CGFloat
         /// Upright, the pill (in the area's space): the style is a halo round it.
         var pill: CGRect? = nil
+        /// Which way the halo runs on from it, and how far (CameraCorner.Placement).
+        var halo: CameraCorner.Halo = .down
+        var beyond: CGFloat = 0
         var animates: Bool
     }
     let config: Config
@@ -298,6 +326,8 @@ private final class CornerLayersView: UIView {
     /// The animations that run, each with its layer, to ask for another rate in their place (`paced`).
     private var running: [(layer: CALayer, key: String, animation: CAAnimation)] = []
     private var pace = CameraCorner.Pace.rest
+    /// The rate its animations ask for now.
+    private var paces: Float?
     /// When the layers were built: every animation counts from it, so one put in another's place stands where that stood.
     private var epoch = 0.0
     private var slowing: DispatchWorkItem?
@@ -333,8 +363,11 @@ private final class CornerLayersView: UIView {
 
     /// The same animations at another rate, each where it was.
     private func paced(_ now: CameraCorner.Pace) {
-        guard now != pace else { return }
+        let hz = Self.range(now).preferred
+        // At the full rate still, but the screen at another: 80 for the picture after a finger's 120. Left at 120 it would hold it there.
+        guard now != pace || hz != paces else { return }
         pace = now
+        paces = hz
         for i in running.indices {
             guard let next = running[i].animation.copy() as? CAAnimation else { continue }
             next.preferredFrameRateRange = Self.range(now)
@@ -365,11 +398,20 @@ private final class CornerLayersView: UIView {
         running = []
         epoch = root.convertTime(CACurrentMediaTime(), from: nil)
         pace = CameraCorner.pace(fast: ScreenPace.fast, since: CameraCorner.paceHolds)
+        paces = Self.range(pace).preferred
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
-        if let config {
+        root.setAffineTransform(.identity)
+        if var config {
             root.frame = CGRect(origin: .zero, size: config.size)
+            // A pill that lies on its side: drawn standing, the whole drawing turned a quarter turn.
+            if config.halo == .lying, let pill = config.pill {
+                let standing = CameraCorner.standing(size: config.size, pill: pill)
+                (config.size, config.pill) = (standing.size, standing.pill)
+                root.bounds = CGRect(origin: .zero, size: standing.size)
+                root.setAffineTransform(CGAffineTransform(rotationAngle: -.pi / 2))
+            }
             root.contentsScale = traitCollection.displayScale > 0 ? traitCollection.displayScale : 3
             switch (config.style, config.pill) {
             case (.ripples, nil): ripples(config)
@@ -541,7 +583,7 @@ private final class CornerLayersView: UIView {
     /// Ripples: rings in the pill's shape, growing outward from just outside it down through the room below as they fade,
     /// spreading apart on the way (CameraCorner.haloRipples).
     private func haloRipples(_ c: CornerAnimation.Config, _ pill: CGRect) {
-        let plan = CameraCorner.haloRipples(below: c.size.height - pill.maxY)
+        let plan = CameraCorner.haloRipples(below: c.beyond)
         let n = plan.count, period = plan.period
         let t = CameraCorner.haloRippleTiming(plan)
         for i in 0..<n {
@@ -577,7 +619,7 @@ private final class CornerLayersView: UIView {
         let format = UIGraphicsImageRendererFormat()
         format.scale = root.contentsScale
         format.opaque = false
-        for part in CameraCorner.dotLayers(CameraCorner.haloDots(size: c.size, pill: pill)) {
+        for part in CameraCorner.dotLayers(CameraCorner.haloDots(size: c.size, pill: pill, centred: c.halo != .down)) {
             let band = part.band
             let renderer = UIGraphicsImageRenderer(size: part.frame.size, format: format)
             let layer = CALayer()
@@ -611,7 +653,6 @@ private final class CornerLayersView: UIView {
     private func haloRays(_ c: CornerAnimation.Config, _ pill: CGRect) {
         let n = CameraCorner.haloRayCount
         let start = CameraCorner.grown(pill, by: CameraCorner.rayGap)
-        let below = c.size.height - pill.maxY
         let width: CGFloat = 1.6
         for i in 0..<n {
             let at = CameraCorner.around(start, CGFloat(i) / CGFloat(n))
@@ -620,7 +661,7 @@ private final class CornerLayersView: UIView {
             holder.position = at.point
             holder.setAffineTransform(CGAffineTransform(rotationAngle: at.angle))
             let ray = CALayer()
-            let reach = CameraCorner.haloRayReach(i, angle: at.angle, below: below)
+            let reach = CameraCorner.haloRayReach(i, angle: at.angle, below: c.beyond, both: c.halo == .both)
             ray.anchorPoint = CGPoint(x: 0, y: 0.5)
             ray.bounds = CGRect(x: 0, y: 0, width: reach, height: width)
             ray.position = CGPoint(x: 0.5, y: 0.5)
@@ -650,11 +691,93 @@ private final class CornerLayersView: UIView {
     }
 }
 
+/// The Mac Battery's percent under the pill, upright, its bolt before it while charging.
+private struct PercentUnder: View {
+    let percent: Int
+    let charging: Bool
+    var body: some View {
+        HStack(spacing: 2) {
+            if charging { Image(systemName: "bolt.fill").font(.system(size: 14, weight: .bold)) }
+            Text(CameraCorner.Copy.percent(percent))
+                .font(.system(size: 20, weight: .semibold))
+                .monospacedDigit()
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        .padding(.horizontal, 3)
+    }
+}
+
+/// The same in the area's corner beside a lens.
+private struct PercentBeside: View {
+    let percent: Int
+    let charging: Bool
+    var body: some View {
+        HStack(spacing: 1) {
+            Text(CameraCorner.Copy.percent(percent))
+                .font(.system(size: 9, weight: .medium))
+                .monospacedDigit()
+            if charging { Image(systemName: "bolt.fill").font(.system(size: 7, weight: .bold)) }
+        }
+    }
+}
+
+/// A style as this device's screen has it, at `place` of a screen that is only drawn: the first-time setup's pictures of the
+/// device (SetupCameraPicture; Noah, 2026-12-26: "We want the tutorial to look like what's exactly in the app"). The same
+/// views and layers as CameraCornerLayer's, in their own size; whoever shows it scales it as a whole. No swipe, no name.
+struct CameraCornerPicture: View {
+    let style: CameraCorner.Style
+    let place: CameraCorner.Placement
+    let battery: MacBattery
+    let moves: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if style == .macBattery, let percent = battery.percent {
+                if let pill = place.pillInArea {
+                    BatteryOutline(percent: percent, tint: CameraCorner.tint(battery), pill: pill)
+                } else {
+                    BatteryRing(percent: percent, tint: CameraCorner.tint(battery), place: place)
+                }
+                percentText(percent)
+            } else if style.moves {
+                CornerAnimation(config: .init(style: style, size: place.area.size, centre: place.centre,
+                                              lensRadius: place.lensRadius, pill: place.pillInArea, halo: place.halo,
+                                              beyond: place.beyond, animates: moves))
+            }
+        }
+        .frame(width: place.area.width, height: place.area.height)
+        .clipped()
+        .foregroundStyle(.white)
+    }
+
+    @ViewBuilder private func percentText(_ percent: Int) -> some View {
+        if place.pill == nil {
+            let corner: Alignment = switch place.corner {
+            case .topLeading: .topLeading
+            case .topTrailing: .topTrailing
+            case .bottomLeading: .bottomLeading
+            case .bottomTrailing: .bottomTrailing
+            }
+            PercentBeside(percent: percent, charging: battery.charging == true)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(3)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: corner)
+        } else if let words = place.words {
+            PercentUnder(percent: percent, charging: battery.charging == true)
+                .frame(width: words.width, height: words.height)
+                .offset(x: words.minX - place.area.minX, y: words.minY - place.area.minY)
+        }
+    }
+}
+
 /// Settings' Around the Camera group (HostSettingsPanel's `cameraCorner`, under App Icon; Noah, 2026-12-20): each style a
 /// tile as App Icon's are, its picture over its name, the one the cover shows ringed and checked; a tap chooses it, the
 /// same choice a swipe on the cover makes. Each picture is the style itself, still, drawn by the cover's own code round a
 /// lens, scaled down. None and the Mac Battery included, the Mac Battery only while the Mac says its battery
-/// (CameraCorner.offered). One row that scrolls sideways when the tiles do not fit (larger text, a narrow screen).
+/// (CameraCorner.offered). One row that scrolls sideways when the tiles do not fit (larger text, a narrow screen), and
+/// starts with the one in use in sight.
 struct CameraCornerPicker: View {
     let battery: MacBattery?
     @Binding var stored: String
@@ -667,17 +790,21 @@ struct CameraCornerPicker: View {
 
     var body: some View {
         let shown = CameraCorner.shown(CameraCorner.stored(stored), battery: battery)
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 8) {
-                ForEach(CameraCorner.offered(battery: battery), id: \.self) { style in
-                    tile(style, selected: style == shown)
-                        .frame(width: column)
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(CameraCorner.offered(battery: battery), id: \.self) { style in
+                        tile(style, selected: style == shown)
+                            .frame(width: column)
+                    }
                 }
+                .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
             }
-            .padding(.horizontal, max(0, 14 - (column - side - 10) / 2))
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            // The one in use may lie past the row's end (the Mac Battery is the last, and an iPhone held upright shows four).
+            .onAppear { DispatchQueue.main.async { reader.scrollTo(shown, anchor: .center) } }
         }
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         // Never wider than the group: asked its ideal width (the Settings pane measures its column so), the row says
         // none, so five tiles on the narrow cover scroll inside the group instead of widening the pane.
         .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)

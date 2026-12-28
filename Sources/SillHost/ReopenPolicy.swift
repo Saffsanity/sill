@@ -5,9 +5,11 @@ import Foundation
 /// carries out. In every state, not only behind the black (there PrivacyWatchdog ends it after 10 s, its own rule).
 ///
 /// - **60 s, as the watch itself saw them** (`Seen`): on a clock that stops while the Mac sleeps, afresh from each wake,
-///   and a gap in which this process did not run (stopped, App Nap) counts as one tick at most.
+///   and a gap in which this process did not run (stopped, App Nap) counts as one tick at most. Afresh from the end of a
+///   question too: the time a person took to answer it is none of Sill's, and what the main thread does next has its 60 s.
 /// - **Never a loop** (`most` in `within`): the times are kept in a file, written before Sill ends; the fourth hang in an
 ///   hour is only said, and that Sill stays as it is, also once the hour is over. With no file written, nothing ends.
+///   A reopening after a crash counts here too, and one of these there (CrashReopenPolicy).
 /// - **Never while a question holds the main thread** (`Hold.question`): the main run loop still turns (a panel, an alert or
 ///   a menu run from within the main queue, against the modal-loop rule), or Sill is in a call that macOS may answer with a
 ///   question of its own (MainWork.run's `mayAsk`: the permissions', the login keychain's).
@@ -16,7 +18,7 @@ import Foundation
 ///
 /// Pure (Foundation only), checked with swiftc (Tests/checks/main-watch).
 enum ReopenPolicy {
-    /// At most this many reopenings (the black's among them) in this many seconds.
+    /// At most this many reopenings (the black's and a crash's among them) in this many seconds.
     static let most = 3
     static let within: Double = 3600
     /// How much further the clock that counts sleep went than the one that does not, between two ticks, for a sleep.
@@ -48,6 +50,12 @@ enum ReopenPolicy {
             lost += max(0, now - max(lastTick, from) - every)
         }
         mutating func answered(at now: Double) { from = now; lost = 0 }
+        /// A question held the main thread until `t` (`Hold.question`): counted from there, never from before it.
+        mutating func question(until t: Double) {
+            guard let from, t > from else { return }
+            self.from = t
+            lost = 0
+        }
         func stuck(at now: Double) -> Double { from.map { now - $0 - lost } ?? 0 }
     }
 
@@ -122,7 +130,7 @@ enum ReopenPolicy {
     /// One reopening, a line of the file: when, which rule's, and whether Lock this Mac when the last device leaves was
     /// owed a lock (PrivacyPolicy.State.owed: a device was connected; whether one away from home), for the next Sill.
     struct Record: Equatable, Sendable {
-        enum Why: String, Sendable { case stuck, dark }
+        enum Why: String, Sendable { case stuck, dark, crash }
         var at: Double
         var why: Why
         var owed: Bool?
@@ -145,15 +153,16 @@ enum ReopenPolicy {
         (past.filter { $0.at <= r.at && r.at - $0.at < within } + [r]).map { $0.text + "\n" }.joined()
     }
 
-    /// The reopening a launch at `now` is, if it is one.
+    /// The reopening a launch at `now` is, if it is one. Never a crash's: that has a record of its own, read by one launch alone
+    /// (CrashReopenPolicy.launched).
     static func launched(_ past: [Record], now: Double) -> Record? {
-        past.last.flatMap { now >= $0.at && now - $0.at <= launchedWithin ? $0 : nil }
+        past.last.flatMap { $0.why != .crash && now >= $0.at && now - $0.at <= launchedWithin ? $0 : nil }
     }
 
     // MARK: The lines
 
     private static let byHand = "Quit Sill and open it again."
-    private static let bound = "at most \(most) in an hour"
+    static let bound = "at most \(most) in an hour"
 
     static func goLine(_ n: Int) -> String { "Watch: Sill quits and opens itself again now, so devices can connect again (\(n) of \(bound))." }
 

@@ -1,8 +1,9 @@
 """The rules that keep branches out of each other's way (2026-11-12, branch `tooling-speedup`): every
 check folder describes itself, no table or list of the checks is kept by hand, CI reads the checks
 with mutants from the folders, and the notes of a piece of work go in its own docs/steps file, not
-back into CLAUDE.md; CLAUDE.md stays lean (2026-11-18, branch `lean-claude-md`); and no property list
-in git names a key twice in one dict (2026-12-08, branch `permissions-removable-volumes`). Prints `ok` or
+back into CLAUDE.md; CLAUDE.md stays lean (2026-11-18, branch `lean-claude-md`); no property list
+in git names a key twice in one dict (2026-12-08, branch `permissions-removable-volumes`); and no Xcode
+project gives one number to two things (2026-12-25, branch `settings-swipe-back`). Prints `ok` or
 `FAIL` per rule, exits 1 on any FAIL. usage: rules.py ROOT"""
 import glob
 import importlib.util
@@ -67,6 +68,24 @@ rule("check: ${{ fromJSON(needs.mutant-checks.outputs.checks) }}" in ci
      "the mutants job must take `check: ${{ fromJSON(needs.mutant-checks.outputs.checks) }}` from the "
      "mutant-checks job, whose step runs `python3 Tests/checks/mutant-checks.py --github-output`")
 
+# 3b. A newer push cancels the older commit's run on a pull request, never on main; and no workflow that
+#     signs, uploads or publishes ever cancels a run of its own (GitHub's `concurrency`, one a file).
+def concurrency(text):
+    """The `group` and `cancel-in-progress` of the workflow's own `concurrency`, or None twice."""
+    m = re.search(r"^concurrency:\n((?:[ \t]+.*\n|[ \t]*#.*\n)+)", text, re.M)
+    found = dict(re.findall(r"^  (group|cancel-in-progress): (.+?)\s*$", m.group(1), re.M)) if m else {}
+    return found.get("group"), found.get("cancel-in-progress")
+
+rule(concurrency(ci) == ("ci-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}",
+                         "${{ github.event_name != 'push' }}"),
+     "ci.yml: a newer push cancels a pull request's older run, and never one of main",
+     f"its concurrency is {concurrency(ci)}: a push (main) needs a group of its own, a pull request its ref's")
+others = sorted(p for p in glob.glob(os.path.join(root, ".github/workflows/*.y*ml")) if os.path.basename(p) != "ci.yml")
+cancelling = [f"{os.path.basename(p)}: {concurrency(read(p))}" for p in others
+              if concurrency(read(p))[1] != "false" or read(p).count("cancel-in-progress:") != 1]
+rule(others and not cancelling, f"the other {len(others)} workflows (they sign, upload or publish) never cancel a run",
+     "; ".join(cancelling) + " (each needs its own `concurrency` with `cancel-in-progress: false`)")
+
 # 4. The listing CI uses: every folder with a run.sh and a mutants.py, as JSON that reads back, and
 #    the guard passing on it (an untracked mutants.py is only a warning here: CI never sees one).
 spec = importlib.util.spec_from_file_location("mutant_checks", os.path.join(checks, "mutant-checks.py"))
@@ -90,8 +109,9 @@ for name in sorted(untracked_names):
 rule(not real, "mutant-checks.py's guard passes on that list", "; ".join(real))
 
 # 4b. A draft pull request is checked only when asked (2026-12-26, branch `ci-on-request`), shows that it was not
-#     checked, and everything else is checked as before. draft.yml's token may write, on pull requests from forks
-#     too, so it fetches and runs nothing of theirs.
+#     checked, and everything else is checked as before. draft.yml's token may write on a branch of this
+#     repository, so it fetches and runs nothing of the pull request's; on a fork's it may not, so its jobs
+#     skip those. No workflow asks for pull_request_target, which GitHub does not start here (2026-12-27).
 def job(text, name):
     """One job of a workflow, its comment lines left out, each run of spaces one space."""
     m = re.search(rf"^  {name}:\n((?:(?:    .*)?\n)+)", re.sub(r"^ *#.*\n", "", text, flags=re.M), re.M)
@@ -100,28 +120,53 @@ def job(text, name):
 draft_path = os.path.join(root, ".github/workflows/draft.yml")
 draft = read(draft_path) if os.path.isfile(draft_path) else ""
 rule("    types: [opened, synchronize, reopened, ready_for_review]\n" in ci
-     and " if: github.event_name != 'pull_request' || !github.event.pull_request.draft runs-on:" in job(ci, "build"),
+     and all(" if: github.event_name != 'pull_request' || !github.event.pull_request.draft runs-on:" in job(ci, part) for part in ("mac", "checks", "ios"))
+     and " if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) runs-on:" in job(ci, "build"),
      "ci.yml checks a pull request that is not a draft at every push, and a draft when it is marked ready",
-     "its pull_request types, or the `if` of its build job")
+     "its pull_request types, or the `if` of one of its jobs mac, checks, ios and build")
 ignored = re.findall(r"^    paths-ignore: (.*)$", ci + draft, re.M)
 rule(len(ignored) == 3 and len(set(ignored)) == 1, "ci.yml and draft.yml leave out the same files", str(ignored))
-waits, asked, by_hand = job(draft, "not-checked"), job(draft, "asked"), job(ci, "asked")
+waits, asked = job(draft, "not-checked"), job(draft, "asked")
+by_hand, answered = job(ci, "asked"), job(ci, "answered")
+ours = "github.event.pull_request.head.repo.full_name == github.repository"
 status = lambda text, state: f'-f state={state} -f context="Check asked for"' in text
+said = lambda state, words: ('gh api --silent "repos/$REPO/statuses/$SHA" -f state=%s -f context="Check asked for" \\ '
+                             '-f description="%s') % (state, words)
 rule("types: [opened, synchronize, reopened, labeled, ready_for_review]" in draft
-     and "github.event.pull_request.draft && contains(fromJSON('[\"opened\", \"synchronize\", \"reopened\"]'), github.event.action)" in waits
+     and f"if: >- {ours} && github.event.pull_request.draft && contains(fromJSON('[\"opened\", \"synchronize\", \"reopened\"]'), github.event.action) runs-on:" in waits
+     and '(.description | startswith("NOT CHECKED") | not))] | length' in waits
      and status(waits, "pending") and "NOT CHECKED" in waits and not status(waits, "success"),
      "a push to a draft leaves a status that waits, never a green tick alone", "draft.yml's not-checked job")
-rule("github.event.action == 'ready_for_review' || (github.event.action == 'labeled' && github.event.label.name == "
-     "'run-checks' && github.event.pull_request.draft)" in asked and "actions/workflows/ci.yml/dispatches" in asked
-     and status(asked, "success") and status(by_hand, "success")
-     and "if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'" in by_hand,
-     "asking (ready, the label run-checks, by hand) ends that wait", "the asked jobs of draft.yml and ci.yml")
+rule(f"if: >- {ours} && (github.event.action == 'ready_for_review' || (github.event.action == 'labeled' && "
+     "github.event.label.name == 'run-checks' && github.event.pull_request.draft)) runs-on:" in asked and "actions/workflows/ci.yml/dispatches" in asked
+     and "if: github.event.action == 'labeled' run: | " + said("pending", "Asked for: ") in asked
+     and "if: github.event.action == 'ready_for_review' run: | " + said("success", "Asked for. ") in asked
+     and asked.count("state=") == 2,
+     "asking (ready, or the label run-checks, which starts ci.yml) ends that wait", "the asked job of draft.yml")
+by_hand_only = "if: %sgithub.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' runs-on:"
+rule(by_hand_only % "" in by_hand and said("pending", "Asked for: ") in by_hand and by_hand.count("state=") == 1
+     and "needs: [asked, mac, checks, ios, build] " + by_hand_only % "always() && " in answered
+     and "RESULT: ${{ needs.build.result }}" in answered and 'case "$RESULT, $PARTS" in success,*) state=success; ' in answered
+     and "failure,*failure*) state=failure; " in answered and "*) state=pending; " in answered
+     and answered.count("state=success") == 1 and '-f state="$state" -f context="Check asked for"' in answered,
+     "a check asked for by hand or by the label shows as passed only when it has passed",
+     "ci.yml's jobs asked and answered (GitHub leaves such a run out of the pull request's own list)")
+writes = [name for name in re.findall(r"^  ([\w-]+):\n    name:", ci, re.M) if ": write" in job(ci, name)]
+rule(writes == ["asked", "answered"] and ci.count(": write") == 2
+     and not re.search(r"\buses:|secrets\.|\bgit |contents:", by_hand + answered)
+     and not any("${{" in text.split("run: |", 1)[-1] for text in (by_hand, answered)),
+     "ci.yml's token may write only in its two jobs that fetch and run nothing of the branch's", str(writes))
 runs = re.findall(r"^( +)run: \|\n((?:\1  .*\n|\n)+)", draft, re.M)
 code = re.sub(r"^ *#.*\n", "", draft, flags=re.M)
 rule(code.count("run: ") == len(runs) > 0 and not any("${{" in body for _, body in runs)
      and not re.search(r"\buses:|secrets|\bgit |gh pr checkout|contents:", code) and "\npermissions: {}\n" in code,
      "draft.yml fetches and runs nothing of a pull request's (its token may write)",
      "no `uses:`, no checkout, no `${{ }}` inside a script, no permission but its jobs'")
+flows = sorted(glob.glob(os.path.join(root, ".github/workflows/*.y*ml")))
+target = [os.path.basename(p) for p in flows if "pull_request_target" in re.sub(r"#.*", "", read(p))]
+rule("\non:\n  pull_request:\n" in code and flows and not target,
+     "draft.yml starts at a pull_request, and no workflow at a pull_request_target (GitHub starts none here)",
+     ", ".join(target) or "draft.yml's `on:`")
 
 # 5. The notes: CLAUDE.md keeps the pointer and no step entries; docs/steps holds them, well named.
 claude = read(os.path.join(root, "CLAUDE.md"))
@@ -209,6 +254,37 @@ for rel in lists:
 rule(lists and not doubled and not unread,
      f"none of the {len(lists)} property lists in git names a key twice in one dict",
      "; ".join(doubled + unread) + " (keep one of each: macOS and iOS take the last without a word)")
+
+# 8. No Xcode project gives one number to two things (2026-12-25, branch `settings-swipe-back`). The app's
+#    project is kept by hand, a new file four lines with two numbers of its own choosing. Two branches that
+#    choose the same numbers for different files merge without a conflict, each line being its own, and
+#    Xcode then builds one of the two files and not the other: settings-swipe-back and pad-trackpad both
+#    took A7D1, A7D2, F7D1 and F7D2. A number is a thing's own where it is defined, at the objects' depth.
+def doubled_numbers(text):
+    """Each number an Xcode project `text` defines twice, "A7D1: this, that" (its last four letters)."""
+    seen, found = {}, []
+    for m in re.finditer(r"^\t\t([0-9A-F]{24})(?: /\* (.*?) \*/)? = \{", text, re.M):
+        number, what = m.group(1), m.group(2) or "no name"
+        if number in seen:
+            found.append(f"{number[-4:]}: {seen[number]}, {what}")
+        seen.setdefault(number, what)
+    return found
+
+
+# The rule finds what it is for: a number given to two files, and none in a number used where its file is listed.
+PROJECT = ("\t\tAAAAAAAAAAAAAAAAAAAAA7D1 /* A.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAF7D1 /* A.swift */; };\n"
+           "\t\tAAAAAAAAAAAAAAAAAAAAA7D1 /* B.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAAAAAAAAAAAAAAAAAAAF7D2 /* B.swift */; };\n"
+           "\t\tAAAAAAAAAAAAAAAAAAAAF7D1 /* A.swift */ = {isa = PBXFileReference; path = A.swift; };\n"
+           "\t\tAAAAAAAAAAAAAAAAAAAAF7D2 /* B.swift */ = {isa = PBXFileReference; path = B.swift; };\n"
+           "\t\tAAAAAAAAAAAAAAAAAAAAE001 /* Sources */ = {\n\t\t\tfiles = (\n\t\t\t\tAAAAAAAAAAAAAAAAAAAAA7D1 /* A.swift in Sources */,\n\t\t\t);\n\t\t};\n"
+           "\t\t\t\t\tAAAAAAAAAAAAAAAAAAAAE001 = {\n\t\t\t\t\t\tCreatedOnToolsVersion = 27.0;\n\t\t\t\t\t};\n")
+rule(doubled_numbers(PROJECT) == ["A7D1: A.swift in Sources, B.swift in Sources"],
+     "the doubled-number rule finds a number given to two files, and none where a number is only used",
+     repr(doubled_numbers(PROJECT)))
+projects = subprocess.run(["git", "-C", root, "ls-files", "--", "*.pbxproj"], capture_output=True, text=True).stdout.split()
+twice = [f"{rel} ({d})" for rel in projects for d in doubled_numbers(read(os.path.join(root, rel)))]
+rule(projects and not twice, f"none of the {len(projects)} Xcode projects in git gives one number to two things",
+     "; ".join(twice) + " (give one of the two new numbers that no branch has: all four of its lines)")
 
 print(f"repo-rules: {passed} of {passed + failed} rules hold")
 sys.exit(1 if failed else 0)

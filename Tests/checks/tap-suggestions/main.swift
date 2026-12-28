@@ -417,8 +417,8 @@ check(view.contains("func caretMayMove() { if !sending { swipe.moved() } }") && 
 check(glue.contains("tap { $0.settled() }") && glue.contains("tap { $0 = TapSession() }") && glue.contains("if !shelf.shows { return tap { $0.choose("), "the field gone, the keyboard gone, a tap on one")
 check(glue.contains("tapsTimer = next.until.map") && glue.components(separatedBy: "tapsTimer = ").count == 2 && !rules.contains("Timer") && !rules.contains("Task"), "one wait, and only while they show")
 for name in ["print(", "UserDefaults.", "write(", "note(", "Log"] { check(!rules.contains(name), "the letters are never stored nor logged: \(name)") }
-check(panel.contains("if laptopKeyboard { TapSuggestionsRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }") && panel.contains("book.want(now || swipe)")
-      && panel.contains("swipe: now) || now) }"), "its row, and the words stay while either wants them")
+check(panel.contains("Rows { one(.wordSuggestions) }.padding(.top, 10)\n                TapSuggestionsNotes()") && panel.contains("SwipeWordBook.shared.want(now || swipe)")
+      && panel.contains("swipe: now) || now)\n"), "its row, and the words stay while either wants them")
 
 print(failures == 0 ? "tap-suggestions: \(checks) checks passed" : "tap-suggestions: \(failures) of \(checks) checks FAILED")
 exit(failures == 0 ? 0 : 1)
