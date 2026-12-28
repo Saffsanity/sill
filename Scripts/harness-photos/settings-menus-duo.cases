@@ -26,7 +26,7 @@ book-picture      -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSetti
 book-touch        -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch --pose=book
 book-about        -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage about --pose=book
 book-touch-rtl    -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=book
-# The laptop pose: a page's two halves above and below the fold.
+# The laptop pose: one list over the whole screen, across the fold, as open flat upright (Noah, 2026-12-25).
 laptop-touch      -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillSettingsPage touch --pose=laptop
 laptop-first      -SillLayout 669x951 -SillHinge half -SillSettings 1 --pose=laptop
 # Closed: the cover, upright.

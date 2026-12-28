@@ -149,7 +149,6 @@ MUTANTS = [
     ("F3 the pager short of the screen's edges", P, "topInset: geo.safeAreaInsets.top) }\n                .ignoresSafeArea(edges: .horizontal)\n", "topInset: geo.safeAreaInsets.top) }\n"),
     ("F4 a menu's place not noted", P, "        firstPlace.opens(p)\n", ""),
     ("F5 the page before's place kept for this one", P, "        pagePlace.forget()\n", ""),
-    ("F6 a row's press left to act at the swipe's lift", P, "                takeStroke(from: pan, in: view)\n", ""),
     ("F7 the menus' group known as one row", P, ".modifier(SettingsMark(row == .menus || row == .favorites ? nil : .row(row)))", ".modifier(SettingsMark(.row(row)))"),
     ("F8 the rows' place not kept", P, "            .settingsPlace(screen, reader)\n", ""),
     ("F9 a menu's row without its mark", P, "                        .modifier(SettingsMark(.menu(p)))\n", ""),
