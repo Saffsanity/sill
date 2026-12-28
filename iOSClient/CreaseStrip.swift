@@ -262,6 +262,9 @@ enum CreaseStrip {
         /// Settings › Keyboard and Dictation, under Laptop Keyboard.
         static let title = String(localized: "Controls in the Crease")
         static let footnote = String(localized: "Puts your apps, open windows, menus, mic, camera, and settings right in the crease, so you don’t have to put the keyboard away to get to them.")
+        /// On an iPad, which has no crease: the strip is between the picture and the keys all the same.
+        static let titleIPad = String(localized: "Controls Above the Keys")
+        static let footnoteIPad = String(localized: "Puts your apps, open windows, menus, mic, camera, and settings right above the keys, so you don’t have to put the keyboard away to get to them.")
         /// An icon's name, large, for a finger held on it at the accessibility text sizes: the bar's and the key row's own words.
         static func word(_ item: Item) -> String {
             switch item {

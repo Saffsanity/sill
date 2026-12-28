@@ -715,7 +715,9 @@ does nothing; under both in Settings, Swipe to Type (a trial, off unless turned 
 types the word a finger swipes from letter to letter, in text fields alone (`SwipeToType`), and Word
 Suggestions offers three words there for the letters tapped, none put in without a tap on it (`TapSuggestions`); open flat upright, the
 picture takes its own shape across the width and the trackpad the rest, or, with Use When Open Flat
-on (under Laptop Keyboard, off unless turned on, `LaptopFlat`), it has the laptop pose's layout. Closed, the cover is a phone (below) beside its
+on (under Laptop Keyboard, off unless turned on, `LaptopFlat`), it has the laptop pose's layout. An iPad
+held upright has it too with Laptop Keyboard on, in any window at least as large as the Duo's inner screen (669 × 951 points,
+`LaptopScreen`), its keys larger with the width. Closed, the cover is a phone (below) beside its
 camera's strip. Folding moves the session to the other display, and every
 layout is what it was on any other device.
 

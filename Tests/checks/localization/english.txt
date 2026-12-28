@@ -312,4 +312,4 @@ iOSClient/SwipeWords.swift	"November"
 iOSClient/SwipeWords.swift	"December"
 
 # A Debug build's line in Settings (Swipe to Type's recorder)
-iOSClient/SwipeToType.swift	"This test build saves the shape of your swipes on this iPhone so they can be measured. Nothing gets sent anywhere."
+iOSClient/SwipeToType.swift	"This test build saves the shape of your swipes on this device so they can be measured. Nothing gets sent anywhere."

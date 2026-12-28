@@ -2450,20 +2450,21 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   compiled in as `Thanks` is; VoiceOver meets the system's own segmented control; its words can't be
   selected, which a Form's `LabeledContent` would allow on the Mac; pbxproj AD53/FD53),
   `LaptopKeyboard` (Sill's own keyboard over the trackpad in the iPhone
-  Duo's laptop pose, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`, and while the
+  Duo's laptop pose and on an iPad upright, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`, and while the
   keyboard of the place is its (`takesPlace`) nothing but the person's hold brings iOS's up;
-  the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, which one a finger is for; what stands on the caps, `Face`, by the
+  the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, how large on a larger screen, `keyHeight(width:room:)`, which one a finger is for; what stands on the caps, `Face`, by the
   Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F),
   `LaptopFlat` (Use When Open Flat under it, `Sill.laptopKeyboardFlat`, off unless turned on and nothing without Laptop Keyboard: the Duo open
   flat and upright takes the laptop pose's posture, `DuoPosture.asLaptop`, before any layout reads it, so both are one layout; iOS's own
-  keyboard and Settings go by the display itself, `bentInfo`, `\.duoBentFold`; `PanelSizes`, the size the Mac is told by the layout on screen and not one on its way out; pure, `Tests/checks/laptop-flat`; pbxproj A4071/F4071), `LaptopKeys` (its fingers, and
+  keyboard and Settings go by the display itself, `bentInfo`, `\.duoBentFold`; `PanelSizes`, the size the Mac is told by the layout on screen and not one on its way out;
+  `LaptopScreen`, in the same file: Laptop Keyboard on a screen without a fold, held upright and at least the Duo's inner one, 669 × 951: where its crease would be, `place`, and which devices have the switch, `offered`; pure, `Tests/checks/laptop-flat`; pbxproj A4071/F4071), `LaptopKeys` (its fingers, and
   what goes to the Mac: each key down and up with its finger, the modifiers held or latched, fn, caps, the holds;
   pure, `Tests/checks/laptop-keys`; A403B/F403E), `LaptopKeyboardView` (`LaptopTyping`, which runs them and sends, the
   caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which
   fingers there click, which only move the pointer, which do nothing; pure, `Tests/checks/typing-palms`; A403D/F403C;
   TrackpadView.swift's `TypingHands` links the two),
   `CreaseStrip` (Controls in the Crease, `Sill.creaseStrip`, on unless turned off: the strip of icons across the bend, from the
-  picture to the keys, while Laptop Keyboard shows; where it is, `Place`, moved for a try by `Trial`; what is on it and what a finger is for, `Layout`; Aa's `Ruler`; the
+  picture to the keys, while Laptop Keyboard shows, on an iPad too, which has no bend and calls it Controls Above the Keys; where it is, `Place`, moved for a try by `Trial`; what is on it and what a finger is for, `Layout`; Aa's `Ruler`; the
   words; pure, `Tests/checks/crease-strip`; pbxproj A4051/F4051), `CreaseStripFace` (its look, SwiftUI alone; A4052/F4052),
   `CreaseStripView` (its icons at work, the ground that takes every miss, a held window's card, which PortraitStreamScreen draws;
   A4053/F4053),

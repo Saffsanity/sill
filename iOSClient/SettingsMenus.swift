@@ -321,8 +321,10 @@ enum SettingsMenus {
         /// Full Screen's rows (the stream screen gives them).
         var fullScreen = true
         var appIcon = false
-        /// An iPhone Duo (Hinge Down When Sideways, Laptop Keyboard and its Controls in the Crease).
+        /// An iPhone Duo (Hinge Down When Sideways, Use When Open Flat).
         var duo = false
+        /// Laptop Keyboard and what hangs on it (an iPhone Duo's and an iPad's: LaptopScreen.offered).
+        var laptopKeyboard = false
         /// Around the Camera: an iPhone Duo, or an iPhone whose Dynamic Island iOS reports (CameraCorner.offers).
         var aroundCamera = false
         /// Sill has more than one language (AppLanguage), on an iPhone or iPad: iOS's page for it is not on a Mac.
@@ -378,7 +380,8 @@ enum SettingsMenus {
         case .liveActivities: return h.liveActivities
         case .appIcon: return h.appIcon
         case .cameraCorner: return h.aroundCamera
-        case .hingeDown, .laptopKeys: return h.duo
+        case .hingeDown: return h.duo
+        case .laptopKeys: return h.laptopKeyboard
         case .language: return h.language
         }
     }
@@ -483,7 +486,7 @@ enum SettingsMenus {
             add(String(localized: "text fields"))
             add(String(localized: "autocorrect"))
             add(String(localized: "the clipboard"), h.clipboard)
-            add(String(localized: "Laptop Keyboard"), h.duo)
+            add(String(localized: "Laptop Keyboard"), h.laptopKeyboard)
             add(String(localized: "the Apps list"))
             add(String(localized: "dictated line breaks"))
             add(String(localized: "⌘ shortcuts"), h.macKeyCommands)
