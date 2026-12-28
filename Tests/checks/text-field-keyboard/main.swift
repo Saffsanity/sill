@@ -307,10 +307,37 @@ check(up(400, CGRect(x: 300, y: 330, width: 320, height: 339)) == 0, "a small ke
 check(up(400, keys(330, foot: 560)) == 0, "nor one that ends over the picture's foot")
 check(up(400, keys(330, width: 800)) == up(400), "one drawn narrower than the pane, beside the cover's camera, does")
 check(L.clearance >= 20 && L.clearance <= 60, "room for the rest of the field and a line under it")
+// iOS's suggestions over the keyboard, 44 pt more of it (Autocorrect and Suggestions), coming and going under a tapped field.
+check(up(400, keys(330 - 44)) == up(400) + 44 && up(100, keys(330 - 44)) == 0 && up(570, keys(330 - 44)) == 661 - 330 + 44, "a keyboard taller by the suggestions: up by as much, where the field needs it")
 for tapped in stride(from: 0.0, through: 579, by: 7) { for top in stride(from: 90.0, through: 660, by: 19) {
     let y = up(tapped, keys(top))
     if y < 0 || y > 661 - top + 1 || (y > 0 && 82 + tapped - y > top) { check(false, "a tap at \(tapped) with the keyboard at \(top): \(y)") }
 } }
+
+// MARK: - Whose a touch is while the picture is up
+
+check(L.takesTouch(at: 0, lifted: 0) && L.takesTouch(at: 300, lifted: 0), "nothing moved: every row of a view over the picture is its own")
+check(!L.takesTouch(at: 0, lifted: 216) && !L.takesTouch(at: 215.5, lifted: 216), "moved up 216 points: the rows past the pane's top take nothing")
+check(L.takesTouch(at: 216, lifted: 216) && L.takesTouch(at: 500, lifted: 216), "from the pane's top down they are the view's")
+// Noah's Duo on its side, 2026-12-25: the keyboard from 428, a field tapped at the picture's foot.
+let duo = up(540, keys(428))
+check(duo == 82 + 540 + L.clearance - 428 && duo > 82, "there the picture goes up 230 points: further than the bar is tall")
+check(!L.takesTouch(at: 41 - (82 - duo), lifted: duo), "the bar's Keyboard button, 41 points down the screen, is not the picture's then")
+check(!L.takesTouch(at: 78 - (82 - duo), lifted: duo), "nor the margin between the bar and the picture")
+check(L.takesTouch(at: 100 - (82 - duo), lifted: duo), "and a touch 18 points into the pane is, at the row drawn there")
+let mine = L.Moved(), other = L.Moved()       // two of Sill's windows on an iPad, a pane each
+check(mine.points == 0 && mine.takesTouch(at: 0), "no pane is moved before it says so")
+mine.up(by: 216)
+check(mine.points == 216 && !mine.takesTouch(at: 215) && mine.takesTouch(at: 216), "a pane moved up keeps the rows that still show, no more")
+check(other.points == 0 && other.takesTouch(at: 0) && other.takesTouch(at: 100), "another window's picture, not moved, keeps its first rows")
+other.up(by: 0)
+check(!mine.takesTouch(at: 100), "nor does the other's layout, as it comes, put the picture back over the first one's bar")
+other.up(by: 120)
+check(mine.points == 216 && other.points == 120, "each by its own move")
+mine.up(by: 0)
+check(mine.takesTouch(at: 0) && !other.takesTouch(at: 100), "the keyboard gone: back, and the other as it was")
+mine.up(by: -5)
+check(mine.points == 0, "never down")
 
 // MARK: - What the Mac is told
 
@@ -341,10 +368,23 @@ check(link.contains("hardwareKeyboard: proxy.policy.attached") && link.contains(
       "the situation is the proxy's own, and Full Screen's")
 check(screen.contains("""
                 if open, overlay.textFields.rule.ours {
-                    let searches = AppDrawer.searchesOnOpen(personsKeyboardUp: false, hardwareKeyboard: overlay.policy.attached, client: client)
+                    let searches = AppDrawer.searchesOnOpen(personsKeyboardUp: false, overlay: overlay, client: client)
                     drawerSearchPending = searches
                     if !searches { overlay.byItself(up: false) }
 """), "a keyboard that came up by itself goes to the Apps list's search box, or goes")
+// Laptop Keyboard's place (Noah, 2026-12-27). `ownKeyboard` was in the rule from the start and nothing set it.
+let laptop = text("LaptopKeyboardView.swift")
+check(link.contains("ownKeyboard: ownKeyboard)"), "the situation says whether Laptop Keyboard is the keyboard here")
+check(laptop.contains(".onChange(of: now.takesPlace, initial: true) { _, takes in overlay.textFields.ownKeyboard = takes }\n            .onChange(of: now.clears, initial: true) { _, clears in if clears { overlay.makeWay() } }"),
+      "which its place says, before a keyboard that is up goes")
+check(screen.contains(".modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) != nil,"),
+      "for the whole stream screen, by the pose as it is without Full Screen (LaptopFlat: open flat as the laptop pose too; LaptopScreen: an iPad upright)")
+check(proxy.contains("if shown, textFields.ownKeyboard { return }") && proxy.contains("func makeWay() { change(\"Laptop Keyboard's place\", by: .rule) { $0.madeWay() } }"),
+      "nothing put aside comes back over it, and what is up makes way")
+check(screen.contains("ownKeyboard: overlay.textFields.ownKeyboard)"), "the Apps list takes no keyboard by itself there")
+check(panel.contains("TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields : LaptopKeyboard.Copy.textFieldsIPad)")
+      && panel.contains("AppsKeyboard.Copy.footnote + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps : LaptopKeyboard.Copy.appsIPad)")
+      && panel.contains("laptopKeyboard && offersLaptopKeyboard ? sentenceGap + line : \"\""), "both switches say so, on a Duo and an iPad with Laptop Keyboard on alone, each in its own words")
 check(proxy.contains("textFields.keyboard(up: policy.isOwn, by: mover)"), "the proxy tells every change of the person's keyboard")
 check(proxy.contains("if shown, !textFields.rule.comesBack { return }"), "a text field's keyboard whose field is gone is not brought back")
 check(proxy.contains("\"taken down\", by: .aside)") && proxy.contains("\"put aside with the controls\", by: .aside)") && proxy.contains("by: .rule)"),
@@ -357,6 +397,18 @@ check(client.contains("hello.textFocus = TextFocus.generation") && client.contai
 check(client.contains("textFocusStopped = false\n        updateTextFocusAsk()"), "a new connection is told of a switch that is off")
 check(screen.contains(".modifier(TextFieldInView(overlay.textFields))") && link.contains(".offset(y: -lift)"), "the picture and the input view move together, on its side alone")
 check(panel.contains(".onChange(of: textFieldKeyboard) { _, _ in client.updateTextFocusAsk() }"), "the switch tells the Mac at once")
+check(link.contains("@State private var moved = TextFieldLift.Moved()") && link.contains(".environment(\\.movedPane, moved)\n            .transformEnvironment(\\.trackpadFollow) { $0.pane = moved }\n            .offset(y: -lift)")
+      && link.contains(".onChange(of: lift, initial: true) { _, now in moved.up(by: now) }"), "each pane says how far it moved, at every change, to the views in it alone")
+let padFile = text("TrackpadView.swift"), sinkFile = text("TouchPadView.swift")
+let asks = "        if let movedPane, !movedPane.takesTouch(at: point.y) { return false }"
+check(proxy.contains(asks + "\n        return super.point(inside: point, with: event)") && proxy.contains("        uiView.movedPane = context.environment.movedPane\n"),
+      "the picture's input view takes no touch in the rows that left its pane")
+check(padFile.contains("        if overPicture, let pane = picture.pane, !pane.takesTouch(at: point.y) { return false }") && padFile.contains("environment.trackpadFollow\n"),
+      "nor Trackpad mode's pad over the picture")
+check(sinkFile.contains("            movedPane?.takesTouch(at: point.y) != false && super.point(inside: point, with: event)")
+      && sinkFile.contains("{ view.movedPane = context.environment.movedPane }"), "nor the touch controller's sink")
+check(![link, proxy, padFile, sinkFile, text("TextFieldKeyboard.swift")].contains { $0.contains("static var moved") || $0.contains("TextFieldLift.moved") },
+      "no one move for the whole app: an iPad can show two windows")
 
 print("\(passes) checks passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

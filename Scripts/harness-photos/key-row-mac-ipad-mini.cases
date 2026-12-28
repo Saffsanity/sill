@@ -1,0 +1,8 @@
+# The keys the Mac does itself in a key row of one's own (KeyRowMac) on the agents' iPad mini, iOS 27.3.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-mac-ipad-mini.cases --device ipad-mini --sheet
+editor-mac            -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,mac --wait=5
+editor-mac-old        -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,mac -SillMacKeysOld 1 --wait=5
+shortcut              -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,shortcut --wait=6
+open-app              -SillLayout device -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,open --wait=6
+row-power             -SillLayout device -SillActive desktop -SillSound on -SillKeyRowPreset power
+says-sound            -SillLayout device -SillActive desktop -SillSound on -SillKeyRowPreset watch -SillKeyNotice soundOutput

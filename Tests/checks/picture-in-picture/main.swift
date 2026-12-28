@@ -181,6 +181,7 @@ for pip in states {
         for scene in [false, true] {
             check("heard, the app \(front ? "in front" : "away"), the scene \(scene ? "in front" : "away"), \(pip)",
                   P.soundHeard(appForeground: front, sceneForeground: scene, pip: pip) == ((front && scene) || plays))
+            check("heard in a call whatever shows, \(front), \(scene), \(pip)", P.soundHeard(appForeground: front, sceneForeground: scene, pip: pip, inCall: true))
         }
     }
     check("frozen \(pip): \(P.frozen(pip))", P.frozen(pip) == (pip.active && pip.paused))
@@ -232,13 +233,15 @@ eq(P.pauseEnds(pip: paused, pausedAt: 700, now: 100), false, "a clock gone back:
 
 // MARK: The words
 
-let footnote = P.Copy.footnote(mac: "Mac mini")
+let footnote = P.Copy.footnote(mac: "Mac mini", device: "iPhone"), onPad = P.Copy.footnote(mac: "Mac mini", device: "iPad")
 eq(P.Copy.title, "Picture in Picture", "the switch's title, iOS's own name for it")
 check("the footnote names the Mac: \(footnote)", footnote.hasPrefix("Leave Sill while Mac mini’s picture shows"))
 check("the footnote says the sound comes with Send Audio", footnote.contains("with its sound when Send Audio is on"))
 check("the footnote says nothing goes to the Mac from it", footnote.contains("only shows the picture"))
 check("the footnote names iOS's own switch, and no path to it (an iPhone's and an iPad's differ)",
       footnote.contains("its own Start PiP Automatically setting is on") && !footnote.contains("Settings ›"))
+check("the footnote says iOS on an iPhone and iPadOS on an iPad, and is else the same",
+      footnote.contains(" iOS starts it only") && onPad.contains(" iPadOS starts it only") && onPad.replacingOccurrences(of: "iPadOS", with: "iOS") == footnote)
 check("the footnote has no straight apostrophe", !footnote.contains("'"))
 
 // MARK: The Lifecycle by cases

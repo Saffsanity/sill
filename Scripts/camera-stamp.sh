@@ -9,6 +9,8 @@
 #   Scripts/camera-stamp.sh --list [ARCH…]          print what goes into it, one line each (what the stamp is the hash of)
 #   Scripts/camera-stamp.sh --write PLIST [ARCH…]   put it into PLIST as SillCameraStamp, and read it back
 #
+# Not in it either: Sill Camera's sentence in the other languages (Packaging/CameraExtension-InfoPlist.xcstrings), for words
+# alone replace no camera; they come with the next one that is replaced.
 # In it: every file of Sources/SillCameraExtension and Sources/CameraFeed (but the ones below), the extension's
 # entitlements and Info.plist template (before a build's versions go in), Package.swift's lines for its targets, the
 # lines of make-app.sh that compile, join and sign it, and the slices. Not in it: the version of Xcode or its SDK, so a

@@ -177,7 +177,7 @@ jobs:
     # environment without them gives empty strings: the mode step names what is missing.
     environment: nightly
     runs-on: xcode-27
-    timeout-minutes: 180 # the pure checks took 85 minutes in CI on 2026-12-24; then two builds and Apple, twice
+    timeout-minutes: 330 # as release.yml's publish job: the pure checks, one after another here, took 74 to 121 minutes in 0.8's waves (2026-12-28)
     permissions:
       contents: write # the pre-release "nightly", with this repository's own token
     env:

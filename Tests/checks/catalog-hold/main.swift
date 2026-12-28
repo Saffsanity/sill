@@ -451,9 +451,14 @@ check("wiring: a hold starts the look, every CatalogHold.look", ordered(holds, "
 check("wiring: the catalog's messages meet the hold, behind the lock's gate",
       ordered(body("    func send(_ message: StreamMessage, to connection: NWConnection) {"), "lockGate.withholds(kind)", "if let item, holds(item, data, for: client) { return }", "send(data, to: client)"))
 check("wiring: …the unlock's too", ordered(body("    func send(each messages:"), "lockGate.withholds(kind)", "if let item, holds(item, data, for: client) { continue }", "send(data, to: client)"))
+// A broadcast's body is `pass` since a device can ask for fewer frames (DevicePace): every message goes through it, and so does the one
+// frame kept for a single device. The rules read it there (they read `broadcast` itself until then, and GitHub's check of the fifth wave
+// failed on that, 2026-12-28).
+let pass = body("    private func pass(_ message: StreamMessage, _ data: Data, picture:")
 check("wiring: …and every broadcast, before a message is sent to anyone away",
-      ordered(body("    func broadcast(_ message: StreamMessage, picture:"), "lockGate.withholds(message.kind", "let item = CatalogHold.item(message.kind, message.payload)",
-              "for client in clients.values where client.connection.state == .ready && !client.evicted {\n                if let item, holds(item, data, for: client) { continue }"))
+      ordered(body("    func broadcast(_ message: StreamMessage, picture:"), "self.pass(message, data, picture: picture, hdr: hdr, note: note, only: nil)")
+      && ordered(pass, "lockGate.withholds(message.kind", "let item = CatalogHold.item(message.kind, message.payload)",
+              "for (id, client) in clients where client.connection.state == .ready && !client.evicted && (only == nil || only == id) {\n                if let item, holds(item, data, for: client) { continue }"))
 let look = body("    private func lookAtCatalogs() {")
 check("wiring: the lock is asked before anything goes, drops what waits, and has the unlock send the icons again",
       ordered(look, "if lockGate.withholds(.appIcon) || lockGate.withholds(.thumbnail) {", "withheld(client.catalog.drop() ? .appIcon : .thumbnail, for: id)", "continue", "client.catalog.ready("))
@@ -471,7 +476,7 @@ check("wiring: what TCP has not had acknowledged, and what the connection has no
       ordered(body("    private func reached(_ client: Client) -> Int? {"), "NWProtocolTCP.definition", "return client.handed - client.pendingBytes - Int(tcp.availableSendBuffer)"))
 let handed = server.components(separatedBy: "client.handed += Self.wireBytes(data.count)").count - 1
 check("wiring: every message a connection is handed is counted: the tick, the pointer, a file's part, an image, the sound, the rest (\(handed) of 6)", handed == 6)
-check("wiring: …a Connection Test's padding too", ordered(body("    private func pumpTest("), "client.handed += Self.wireBytes(count)", "client.connection.send(content: b.piece"))
+check("wiring: …a Connection Test's padding too", ordered(body("    private func pumpTest("), "client.handed += Self.wireBytes(count)", "client.send(content: b.piece"))
 check("wiring: nothing goes while a Connection Test measures the connection", ordered(look, "!client.evicted, !client.testHolds else { continue }", "client.catalog.ready("))
 check("wiring: the keyframe a picture comes back with is due before any frame goes (the device took none, DeviceTakes)",
       ordered(look, "let framesGo = lastFrameAt.map { now - $0 < FileFlow.keyframeWait } ?? false\n                || now - client.pictureBackAt < CatalogHold.pictureWait\n", "client.catalog.ready("))
@@ -479,7 +484,7 @@ check("wiring: the list a device is sent orders its icons, in every way a list g
       ordered(body("    func sendList(view: StreamMessage"), "listed(client.viewsOffConsole ? view : plain, to: [client])", "send(")
       && ordered(body("    func send(_ message: StreamMessage, to connection: NWConnection) {"), "if kind == .windowList { listed(message, to: [client]) }", "send(data, to: client)")
       && ordered(body("    func broadcastList(view: StreamMessage"), "listed(view, to: ready.filter { $0.viewsOffConsole", "listed(plain, to: ready.filter { !$0.viewsOffConsole", "send(")
-      && body("    func broadcast(_ message: StreamMessage, picture:").contains("if message.kind == .windowList { listed(message, to:"))
+      && pass.contains("if message.kind == .windowList { listed(message, to:"))
 check("wiring: at home nothing is asked of a list", ordered(body("    private func listed(_ list: StreamMessage"), "devices.filter { $0.route.isRemote }", "guard !away.isEmpty, let l = Wire.decode(WindowList.self"))
 
 print(failures == 0 ? "ALL PASS (\(passes))" : "\(failures) FAILED of \(passes + failures)")

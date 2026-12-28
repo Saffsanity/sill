@@ -223,7 +223,8 @@ extension StreamClient {
         d.list = hostMicrophone
         d.locked = lockWhy != nil
         d.state = micState
-        d.foreground = sceneInFront
+        // In front, or away under its card, which began in front (LiveActivities.Board).
+        d.foreground = sceneInFront || LiveActivityKeeper.shared.goesOn(self)
         d.chosen = micChosen
         d.interrupted = micHold.interrupted
         d.inputAvailable = !micHold.failed && !micHold.rests && (MicrophoneCapture.source == .tone || AVAudioSession.sharedInstance().isInputAvailable)
@@ -286,6 +287,7 @@ extension StreamClient {
         micDeviceLink = MicrophonePolicy.DeviceLink()
         micState = nil
         hostMicrophone = nil
+        LiveActivityKeeper.shared.look()
     }
 
     /// The device rule's inputs as the offer and the row say them (DeviceMicrophone.Hold.told): `microphoneInputs`, with
@@ -323,6 +325,7 @@ extension StreamClient {
             let why = d.foreground ? (d.interrupted ? "a call" : !d.switchOn ? "the switch" : "the Mac's word") : "in the background"
             stopMicrophone(why: why)
         }
+        LiveActivityKeeper.shared.look()
     }
 
     /// A type 1 or 3 on the session's link, in order with everything else this device sends; an offer while a
@@ -388,6 +391,7 @@ extension StreamClient {
         }
         DeviceIdleTimer.shared.used()
         micCapture?.start()
+        LiveActivityKeeper.shared.look()
     }
 
     /// When the microphone last counted as the person's use (DeviceIdlePolicy.Uses.microphone). Main thread.
@@ -418,6 +422,7 @@ extension StreamClient {
             self.microphoneLooksLater()
         }
         sound.onMicrophoneStarted = { [weak self] in self?.microphoneRunning() }
+        sound.onMicrophoneNote = { [weak self] line in self?.noteForMac(line) }     // to a paired Mac's log
         // iOS may never say that an interruption ended (a call, Siri), so the microphone is tried again whenever it may
         // be free: the switch turned on, Sill back in front, a headset come or gone; a new session does it itself
         // (`microphoneSessionStarted`); and every now and then while Sill stays in front (`microphoneLooksLater`).
@@ -494,13 +499,16 @@ extension StreamClient {
     /// The row as the rules word it, for the Settings panel: MicrophonePolicy's, a call it is being tried again after
     /// still said until the engine runs, and that this device stays awake while the Mac hears it
     /// (DeviceMicrophone.footnote). Main thread.
-    var microphoneRow: MicrophonePolicy.Row {
+    var microphoneRow: MicrophonePolicy.Row { microphoneRow(mac: macName) }
+
+    /// The same with the Mac called so: Settings' search asks with its name marked (SettingsSearch.naming).
+    func microphoneRow(mac macName: String) -> MicrophonePolicy.Row {
         let row = MicrophonePolicy.row(microphoneTold(starting: micRecording && !micRuns), hostVersion: hostVersion,
-                                       mac: macName.isEmpty ? "the Mac" : macName,
+                                       mac: macName.isEmpty ? String(localized: "the Mac") : macName,
                                        device: StreamClient.deviceWord, otherWindow: micOtherWindow)
         guard case .shown(let enabled, let words) = row else { return row }
         if enabled, sharesMicrophone, micHold.told(starting: micRecording && !micRuns) == .restless {
-            return .shown(enabled: true, footnote: DeviceMicrophone.restless(mac: macName.isEmpty ? "The Mac" : macName))
+            return .shown(enabled: true, footnote: DeviceMicrophone.restless(mac: macName.isEmpty ? String(localized: "The Mac") : macName))
         }
         return .shown(enabled: enabled, footnote: DeviceMicrophone.footnote(words, heard: microphoneHeard,
                                                                             device: StreamClient.deviceWord))

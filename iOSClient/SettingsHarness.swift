@@ -16,10 +16,29 @@ import UIKit
 ///   (FullRate.roll), for the frames' count (`-SillMoveFrames 1`);
 /// * `touch` — says whose rows a finger in the middle of the screen would land on now (`SettingsTouch`): the first screen's from
 ///   the moment a page is told to go;
+/// * `rest <pt>` — those rows let go of by a finger so that they would stop that far down (past the end: at it), through the
+///   scroll view's own question of where to stop (SettingsFold): the console says where they do;
 /// * `turn <W>x<H> [laptop|book]` — the pane laid out as on a stream screen that size, folded across the middle of its longer
 ///   side as those poses are, at the top leading corner of this one: a turn or a fold while a page is open, on a still
-///   simulator.
+///   simulator;
+/// * the search (SettingsSearch): `seek <words>` — typed in it (nothing: cleared); `reach <setting>` — the name over what was found
+///   tapped, so its menu opens at that setting;
+/// * Favorites (SettingsFavorites): `add` — Add a Favorite; `type <words>` — typed in its search; `pick <setting>` — a line of it
+///   tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…); `shut` — its Done; `edit` — Edit, and Done again; `minus <setting>` —
+///   that row's minus, so Delete shows; `carry <setting> <pt>` — that row held by its handle so far from its place;
+///   `finger <setting> <pt>[ <pt>…]` — a finger on that row's handle, by the handle's own code: down, so far in turn (up negative),
+///   half a second's rest after each, and it stays; the console says where it and the row are; `up` — it lifts.
 enum SettingsHarness {
+    /// `-SillFavorites none|three|many|<names>`: Favorites for this run alone, nothing kept; a setting's name each, a comma between.
+    static let favorites: String? = UserDefaults.standard.string(forKey: "SillFavorites").map {
+        switch $0 {
+        case "none": return ""
+        case "three": return "touchMode,touchController,functionKeys"
+        case "many": return "touchMode,touchController,functionKeys,mute,trackpadSpeed,textFields,smoothing,statsForNerds,microphone,recording,connectionTest,appIcon"
+        default: return $0
+        }
+    }
+
     enum Step: Equatable {
         case open(SettingsMenus.Page)
         case back
@@ -29,7 +48,17 @@ enum SettingsHarness {
         case lift
         case roll(Double)
         case touch
+        case rest(CGFloat)
         case turn(CGSize, FoldInfo)
+        case seek(String)
+        case reach(SettingsMenus.Setting)
+        case add, shut, edit
+        case type(String)
+        case pick(SettingsMenus.Setting)
+        case minus(SettingsMenus.Setting)
+        case carry(SettingsMenus.Setting, CGFloat)
+        case finger(SettingsMenus.Setting, [CGFloat])
+        case up
     }
 
     struct Timed: Equatable {
@@ -41,7 +70,7 @@ enum SettingsHarness {
     static func parse(_ raw: String) -> [Timed] {
         raw.split(separator: ";").compactMap { part -> Timed? in
             let words = part.split(separator: " ").map(String.init)
-            guard words.count >= 2, let at = Double(words[0]), let step = reading(words[1], words.count > 2 ? words[2] : nil, folded: words.count > 3) else {
+            guard words.count >= 2, let at = Double(words[0]), let step = reading(words[1], Array(words.dropFirst(2))) else {
                 print("harness: -SillSettingsGo: not a step: \(part)")
                 return nil
             }
@@ -50,8 +79,21 @@ enum SettingsHarness {
         .sorted { $0.at < $1.at }
     }
 
-    private static func reading(_ verb: String, _ what: String?, folded: Bool) -> Step? {
+    private static func reading(_ verb: String, _ rest: [String]) -> Step? {
+        let what = rest.first, folded = rest.count > 1
+        let setting = what.flatMap(SettingsMenus.Setting.init(rawValue:))
         switch verb {
+        case "seek": return .seek(rest.joined(separator: " "))
+        case "reach": return setting.map(Step.reach)
+        case "add": return .add
+        case "shut": return .shut
+        case "edit": return .edit
+        case "type": return .type(rest.joined(separator: " "))
+        case "pick": return setting.map(Step.pick)
+        case "minus": return setting.map(Step.minus)
+        case "carry": return setting.map { .carry($0, CGFloat(rest.count > 1 ? Double(rest[1]) ?? 0 : 0)) }
+        case "finger": return setting.map { .finger($0, rest.dropFirst().compactMap { Double($0) }.map { CGFloat($0) }) }
+        case "up": return .up
         case "open": return what.flatMap(SettingsMenus.Page.init(rawValue:)).map(Step.open)
         case "back": return .back
         case "scroll":
@@ -60,6 +102,7 @@ enum SettingsHarness {
         case "swipe": return what.flatMap { Double($0) }.map { Step.swipe(CGFloat($0)) }
         case "lift": return .lift
         case "touch": return .touch
+        case "rest": return what.flatMap { Double($0) }.map { Step.rest(CGFloat($0)) }
         case "roll": return what.flatMap { Double($0) }.map(Step.roll)
         case "turn":
             let sides = (what ?? "").split(separator: "x").compactMap { Double($0) }
@@ -93,12 +136,32 @@ enum SettingsHarness {
 @MainActor enum SettingsTouch {
     private static var met: [ObjectIdentifier] = []
 
-    static func say() {
-        guard let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return }
+    /// The scroll view under the middle of the window, and that place.
+    private static func rows() -> (at: CGPoint, view: UIScrollView?)? {
+        guard let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return nil }
         let at = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
         var view = window.hitTest(at, with: nil)
         while let here = view, !(here is UIScrollView) { view = here.superview }
-        guard let rows = view as? UIScrollView else { print("touch: at \(at): no rows"); return }
+        return (at, view as? UIScrollView)
+    }
+
+    /// `rest`: a finger drags them, lifts at rest, and they go where the scroll view's delegate, SwiftUI, says.
+    static func letGo(_ down: CGFloat) {
+        guard let rows = rows()?.view else { print("rest: no rows"); return }
+        let furthest = max(0, rows.contentSize.height + rows.adjustedContentInset.bottom - rows.bounds.height)
+        let would = min(max(0, down), furthest)
+        var to = CGPoint(x: rows.contentOffset.x, y: would)
+        let asked = rows.delegate?.responds(to: #selector(UIScrollViewDelegate.scrollViewWillEndDragging(_:withVelocity:targetContentOffset:))) == true
+        rows.delegate?.scrollViewWillBeginDragging?(rows)
+        rows.delegate?.scrollViewWillEndDragging?(rows, withVelocity: .zero, targetContentOffset: &to)
+        rows.delegate?.scrollViewDidEndDragging?(rows, willDecelerate: false)
+        rows.setContentOffset(to, animated: false)
+        print("rest: would stop at \(Int(would)) of \(Int(furthest)), stops at \(String(format: "%.1f", Double(to.y)))\(asked ? "" : ", nobody asked")")
+    }
+
+    static func say() {
+        guard let (at, view) = rows() else { return }
+        guard let rows = view else { print("touch: at \(at): no rows"); return }
         let id = ObjectIdentifier(rows)
         if !met.contains(id) { met.append(id) }
         print("touch: at \(at): rows \(met.firstIndex(of: id)! + 1), \(Int(rows.contentSize.height)) pt of them")

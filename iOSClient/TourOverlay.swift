@@ -25,17 +25,28 @@ struct TourTargetsKey: PreferenceKey {
     }
 }
 
+/// What the key row on screen has, while the tour shows (PortraitStreamScreen).
+struct TourKeyRowKey: PreferenceKey {
+    static let defaultValue = TourKeyRow()
+    static func reduce(value: inout TourKeyRow, nextValue: () -> TourKeyRow) {
+        let next = nextValue()
+        value = TourKeyRow(pages: value.pages || next.pages, mic: value.mic || next.mic, camera: value.camera || next.camera, laptop: value.laptop || next.laptop)
+    }
+}
+
 extension View {
     /// Reports this view's frame, less `inset`, as one of the tour's targets. A clear background:
-    /// nothing drawn, nothing hit-tested.
-    func tourTarget(_ target: TourTarget, inset: EdgeInsets = EdgeInsets()) -> some View {
+    /// nothing drawn, nothing hit-tested. Nil: it is none of them now.
+    func tourTarget(_ target: TourTarget?, inset: EdgeInsets = EdgeInsets()) -> some View {
         background {
-            GeometryReader { g in
-                let f = g.frame(in: .named(TourSpace.name))
-                Color.clear.preference(key: TourTargetsKey.self, value: [target: CGRect(
-                    x: f.minX + inset.leading, y: f.minY + inset.top,
-                    width: max(0, f.width - inset.leading - inset.trailing),
-                    height: max(0, f.height - inset.top - inset.bottom))])
+            if let target {
+                GeometryReader { g in
+                    let f = g.frame(in: .named(TourSpace.name))
+                    Color.clear.preference(key: TourTargetsKey.self, value: [target: CGRect(
+                        x: f.minX + inset.leading, y: f.minY + inset.top,
+                        width: max(0, f.width - inset.leading - inset.trailing),
+                        height: max(0, f.height - inset.top - inset.bottom))])
+                }
             }
         }
     }
@@ -114,12 +125,14 @@ final class TourStore {
     }
 
     /// Next, Done and Skip save as they go, so a session that ends mid-tour keeps what was passed.
-    /// The version is the upgrade's alone.
+    /// The version is the upgrade's alone. What another window saved meanwhile stays (`joining`).
     func save(_ m: TourMemory) {
         memory = m
         guard persists else { return }
-        UserDefaults.standard.set(m.names, forKey: Self.seenKey)
-        UserDefaults.standard.set(m.skipped, forKey: Self.skippedKey)
+        let d = UserDefaults.standard
+        memory = m.joining(TourMemory(names: d.stringArray(forKey: Self.seenKey) ?? [], skipped: d.bool(forKey: Self.skippedKey)))
+        d.set(memory.names, forKey: Self.seenKey)
+        d.set(memory.skipped, forKey: Self.skippedKey)
     }
 
     /// Whether what is saved outlives this run, for the console.
@@ -263,6 +276,7 @@ struct TourOverlay: View {
     /// screen's leading or trailing edge, so the touch step's lit part may too; nil everywhere else.
     var side: CoverSide? = nil
     let next: () -> Void
+    var back: () -> Void = {}
     let skip: () -> Void
     /// What's New's Open Settings: its card passed, then Settings.
     var openSettings: () -> Void = {}
@@ -307,12 +321,15 @@ struct TourOverlay: View {
             // A card that had to cover its targets (a room too small beside them) leaves no cutout
             // and no ring: what showed of them would be slivers beside the card.
             TourDim(cutout: card?.coversTargets == true ? nil : cutout,
-                    radius: TourPolicy.radius(run.at), card: card?.frame, step: run.at, nudge: nudge)
+                    radius: TourPolicy.radius(run.at), card: card?.frame, step: run.at.rawValue, nudge: nudge)
                 // Reduce Motion: the lit part cross-fades to the next instead of travelling.
                 .id(reduceMotion ? run.at.rawValue : "dim")
                 .transition(.opacity.lettingGo)
             TourCardLayout {
-                TourCard(copy: copy, run: run, geometry: g, nudges: nudges, next: next, skip: skip, openSettings: openSettings)
+                TourCard(copy: copy, place: TourCardPlace(run), geometry: g, shadow: card?.shades == false, nudges: nudges, next: next, back: back,
+                         // What's New is always a run's last card: Open Settings where Skip would be.
+                         aside: run.at == .whatsNew ? TourCardAside(title: TourPolicy.openSettingsTitle, hint: TourPolicy.openSettingsHint, act: openSettings)
+                             : run.isLast ? nil : TourCardAside(title: TourPolicy.skipTitle, hint: TourPolicy.skipHint, act: skip))
                     .layoutValue(key: TourGeometryKey.self, value: g)
                     .id(reduceMotion ? run.at.rawValue : "card")
                     .transition(.opacity.lettingGo)
@@ -363,8 +380,11 @@ struct TourGeometry: Equatable {
     var fold: FoldInfo = .inferred
     /// The Duo's cover upright (TourOverlay's `cover`): the camera's column past the screen's trailing edge.
     var cover: PhonePortraitLayout.Column? = nil
+    /// Over Settings (SettingsTourOverlay): the card goes by that tour's rules, and nothing above but `targets` and `width` is asked.
+    var settings: SettingsTourPolicy.Room? = nil
 
     func place(height: CGFloat) -> TourPlacement {
+        if let settings { return SettingsTourPolicy.place(card: CGSize(width: width, height: height), lit: targets, room: settings) }
         let placed = place(height: height, width: screen.width)
         // The Duo's cover upright: a card below what iOS keeps of the camera's column goes on over the column too,
         // toward targets that reach into it (Settings), while it stays below.
@@ -380,7 +400,7 @@ struct TourGeometry: Equatable {
     }
 }
 
-private struct TourGeometryKey: LayoutValueKey {
+struct TourGeometryKey: LayoutValueKey {
     static let defaultValue = TourGeometry(screen: .zero, layout: .landscape, stream: .zero, bottomInset: 0,
                                            targets: nil, isStream: true, width: 0)
 }
@@ -388,7 +408,7 @@ private struct TourGeometryKey: LayoutValueKey {
 /// Measures each card at its width and puts it where TourPolicy.place says: as tall as its words,
 /// or as the room allows (its words then scroll). Two cards only while Reduce Motion cross-fades
 /// one step into the next, each where its own step puts it.
-private struct TourCardLayout: Layout {
+struct TourCardLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         proposal.replacingUnspecifiedDimensions()
     }
@@ -413,9 +433,11 @@ struct TourCardReport: Equatable {
     var frame: CGRect
     var tail: TourTail?
     var coversTargets = false
+    /// Its shadow would fall on what the step lights (TourPolicy.shades).
+    var shades = false
 }
 
-private struct TourCardReportKey: PreferenceKey {
+struct TourCardReportKey: PreferenceKey {
     static let defaultValue: TourCardReport? = nil
     static func reduce(value: inout TourCardReport?, nextValue: () -> TourCardReport?) {
         value = nextValue() ?? value
@@ -430,11 +452,12 @@ private struct TourCardReportKey: PreferenceKey {
 /// that space and moves the cutout by it: unmoved, the ring would sit an inset away from its
 /// controls on every phone. Its tap area is the screen less the card, so it can never take a tap
 /// meant for the card's buttons (a backdrop's tap gesture did, in the pairing overlay).
-private struct TourDim: View {
+struct TourDim: View {
     let cutout: CGRect?
     let radius: CGFloat
     let card: CGRect?
-    let step: TourTopic
+    /// The step's name: the ring grows once as it changes.
+    let step: String
     let nudge: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -501,7 +524,7 @@ private struct RingShape: Shape {
 private struct RingPulse: ViewModifier {
     let hole: CGRect
     let size: CGSize
-    let step: TourTopic
+    let step: String
     let on: Bool
 
     func body(content: Content) -> some View {
@@ -531,18 +554,44 @@ private struct TapArea: Shape {
 
 // MARK: - The card
 
+/// Where a card is in its run: its step's name, its place and how many there are.
+struct TourCardPlace: Equatable {
+    var step: String
+    var index: Int
+    var count: Int
+    var isLast: Bool { index == count - 1 }
+    var isFirst: Bool { index == 0 }
+
+    init(step: String, index: Int, count: Int) {
+        self.step = step
+        self.index = index
+        self.count = count
+    }
+    init(_ run: TourRun) { self.init(step: run.at.rawValue, index: run.index, count: run.count) }
+}
+
+/// The button at a card's leading edge: Skip, or what the last card has in its place.
+struct TourCardAside {
+    let title: String
+    let hint: String
+    let act: () -> Void
+}
+
 /// One step's card, in the drawer's and the panel's material: the title, a subtitle on some cards,
 /// the rows (a symbol, then words with the control's name semibold), and Skip (What's New: Open
-/// Settings), the dots and Next or Done. Only the title and rows scroll, when the card is taller than
+/// Settings), the dots, Back and Next or Done. Only the title and rows scroll, when the card is taller than
 /// its room; the footer stays in reach. Every text size, the accessibility sizes included.
-private struct TourCard: View {
+struct TourCard: View {
     let copy: TourCopy
-    let run: TourRun
+    let place: TourCardPlace
     let geometry: TourGeometry
+    /// Whether it throws a shadow: not on the buttons it points at (TourPolicy.shades).
+    let shadow: Bool
     let nudges: Int
     let next: () -> Void
-    let skip: () -> Void
-    let openSettings: () -> Void
+    let back: () -> Void
+    /// Nil: nothing there on the last card of a run; Skip's room is kept, so the dots stay where they were.
+    let aside: TourCardAside?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -564,8 +613,8 @@ private struct TourCard: View {
                         // Each step's words start at their top, and show there is more below: the card
                         // keeps its identity from step to step (it slides), and so would the place a
                         // reader scrolled the last step's words to.
-                        .scrollIndicatorsFlash(trigger: run.at)
-                        .onChange(of: run.at) { _, _ in
+                        .scrollIndicatorsFlash(trigger: place.step)
+                        .onChange(of: place.step) { _, _ in
                             var top = Transaction()
                             top.disablesAnimations = true
                             withTransaction(top) { reader.scrollTo(Self.wordsTop, anchor: .top) }
@@ -587,7 +636,7 @@ private struct TourCard: View {
         .padding(14)
         .background(Self.shape.fill(Palette.bar))
         .overlay(Self.shape.strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
-        .shadow(color: .black.opacity(0.65), radius: 30, x: 0, y: 24)
+        .shadow(color: .black.opacity(shadow ? 0.65 : 0), radius: TourPolicy.shadowRadius, x: 0, y: TourPolicy.shadowDrop)
         .overlay { tail }
         .contentShape(Self.shape)
         .tint(Palette.accent)
@@ -598,15 +647,16 @@ private struct TourCard: View {
             titleFocused = true
         }
         // Each step: VoiceOver's focus on the new title, and a tick on an iPhone.
-        .onChange(of: run.at) { _, _ in
+        .onChange(of: place.step) { _, _ in
             titleFocused = true
             AccessibilityNotification.LayoutChanged().post()
         }
-        .sensoryFeedback(.selection, trigger: run.at)
+        .sensoryFeedback(.selection, trigger: place.step)
     }
 
     private var appearAnchor: UnitPoint {
         if geometry.isStream { return .center }
+        if geometry.settings != nil { return .top }
         return geometry.layout == .landscape ? .top : .bottom
     }
 
@@ -614,12 +664,19 @@ private struct TourCard: View {
 
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(copy.title)
-                .font(.headline)
-                .foregroundStyle(Palette.text)
-                .fixedSize(horizontal: false, vertical: true)
-                .contentTransition(.opacity)
-                .accessibilityLabel(TourPolicy.spokenTitle(copy, index: run.index, count: run.count))
+            // The badge right after the title on its line, or under it where the two do not fit.
+            Group {
+                if copy.badge == nil {
+                    title
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { title }.fixedSize()
+                        VStack(alignment: .leading, spacing: 4) { title }
+                    }
+                }
+            }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(TourPolicy.spokenTitle(copy, index: place.index, count: place.count))
                 .accessibilityHint(copy.hint)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityFocused($titleFocused)
@@ -638,6 +695,15 @@ private struct TourCard: View {
             .padding(.top, 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var title: some View {
+        Text(copy.title)
+            .font(.headline)
+            .foregroundStyle(Palette.text)
+            .fixedSize(horizontal: false, vertical: true)
+            .contentTransition(.opacity)
+        if let badge = copy.badge { ExperimentalBadge(text: badge) }
     }
 
     /// A symbol, then the words; at accessibility sizes the symbol above them. Read by VoiceOver as
@@ -671,7 +737,7 @@ private struct TourCard: View {
             .font(.subheadline)
             .foregroundStyle(Palette.accent)
             .contentTransition(.symbolEffect(.replace))
-            .symbolEffect(.bounce, value: run.at)
+            .symbolEffect(.bounce, value: place.step)
             .symbolEffectsRemoved(reduceMotion)
             .accessibilityHidden(true)
     }
@@ -690,44 +756,71 @@ private struct TourCard: View {
 
     // MARK: Footer
 
-    /// Skip, the dots and Next or Done on one line while it fits; else Next over Skip, full width.
-    /// The buttons' words never wrap (fixed size), so the line is measured as it would draw, and a
-    /// line that would squeeze them gives way to the stack. What's New, always a run's last card, has
-    /// Open Settings where Skip is.
+    /// Skip, the dots, Back and Next or Done on one line while it fits, closer together where a language's words are longer, then
+    /// without the dots; else Next over the other two, full width. The buttons' words never wrap (fixed size), so the line is
+    /// measured as it would draw, and a line that would squeeze them gives way to the next.
     private var footer: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                if run.at == .whatsNew {
-                    openSettingsButton
-                } else {
-                    // Kept on the last card, hidden, so the dots stay where they were.
-                    skipButton
-                        .opacity(run.isLast ? 0 : 1)
-                        .disabled(run.isLast)
-                        .accessibilityHidden(run.isLast)
-                }
-                Spacer(minLength: 4)
-                dots
-                Spacer(minLength: 4)
-                nextButton(wide: false)
-            }
+            line(gap: 12, close: false, dotted: true)
+            line(gap: 6, close: true, dotted: true)
+            line(gap: 6, close: true, dotted: false)
             VStack(spacing: 4) {
                 nextButton(wide: true)
-                if run.at == .whatsNew {
-                    openSettingsButton.frame(maxWidth: .infinity)
-                } else if !run.isLast {
-                    skipButton.frame(maxWidth: .infinity)
+                if aside != nil || !place.isFirst {
+                    HStack(spacing: 12) {
+                        asideButton
+                        Spacer(minLength: 0)
+                        if !place.isFirst { backButton }
+                    }
                 }
             }
         }
     }
 
-    private var skipButton: some View {
-        textButton(TourPolicy.skipTitle, hint: TourPolicy.skipHint, action: skip)
+    private func line(gap: CGFloat, close: Bool, dotted: Bool) -> some View {
+        HStack(spacing: gap) {
+            // Kept on the last card, hidden, so the dots stay where they were.
+            if aside == nil {
+                textButton(TourPolicy.skipTitle, hint: "", action: {}).opacity(0).disabled(true).accessibilityHidden(true)
+            } else {
+                asideButton
+            }
+            Spacer(minLength: 4)
+            if dotted {
+                dots
+                Spacer(minLength: 4)
+            }
+            // Back's room on the first card too, for the same reason; none on a card alone.
+            if place.count > 1 {
+                HStack(spacing: 8) {
+                    backButton
+                        .opacity(place.isFirst ? 0 : 1)
+                        .disabled(place.isFirst)
+                        .accessibilityHidden(place.isFirst)
+                    nextButton(wide: false, close: close)
+                }
+            } else {
+                nextButton(wide: false, close: close)
+            }
+        }
     }
 
-    private var openSettingsButton: some View {
-        textButton(TourPolicy.openSettingsTitle, hint: TourPolicy.openSettingsHint, action: openSettings)
+    @ViewBuilder private var asideButton: some View {
+        if let aside { textButton(aside.title, hint: aside.hint, action: aside.act) }
+    }
+
+    private var backButton: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        return Button(action: back) {
+            Image(systemName: "chevron.backward")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(Palette.accent)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(shape.fill(Palette.control))
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(TourPolicy.backTitle)
     }
 
     private func textButton(_ title: String, hint: String, action: @escaping () -> Void) -> some View {
@@ -744,18 +837,18 @@ private struct TourCard: View {
         .accessibilityHint(hint)
     }
 
-    private func nextButton(wide: Bool) -> some View {
+    private func nextButton(wide: Bool, close: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return Button(action: next) {
-            Text(run.isLast ? TourPolicy.doneTitle : TourPolicy.nextTitle)
+            Text(place.isLast ? TourPolicy.doneTitle : TourPolicy.nextTitle)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(Color.black)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.vertical, 4)
-                .frame(minWidth: 88, minHeight: 44)
+                .frame(minWidth: close ? 60 : 88, minHeight: 44)
                 .frame(maxWidth: wide ? .infinity : nil)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, close ? 10 : 12)
                 .background(shape.fill(Palette.accent))
                 .contentShape(shape)
         }
@@ -771,14 +864,16 @@ private struct TourCard: View {
         }
     }
 
-    /// The step's place in the run: none on a one-card run. The title says it to VoiceOver.
+    /// The card's place among them all: none on a card alone. The title says it to VoiceOver.
     @ViewBuilder private var dots: some View {
-        if run.count > 1 {
-            HStack(spacing: 6) {
-                ForEach(0..<run.count, id: \.self) { i in
+        if place.count > 1 {
+            // The tour of Settings has up to nine cards: smaller dots, closer together.
+            let many = place.count > 6
+            HStack(spacing: many ? 3.5 : 6) {
+                ForEach(0..<place.count, id: \.self) { i in
                     Circle()
-                        .fill(i == run.index ? Palette.accent : Palette.muted.opacity(0.4))
-                        .frame(width: 6, height: 6)
+                        .fill(i == place.index ? Palette.accent : Palette.muted.opacity(0.4))
+                        .frame(width: many ? 5 : 6, height: many ? 5 : 6)
                 }
             }
             .accessibilityHidden(true)
@@ -806,7 +901,8 @@ private struct TourCard: View {
             }
             .frame(width: g.size.width, height: g.size.height)
             .preference(key: TourCardReportKey.self,
-                        value: TourCardReport(frame: placed.card, tail: placed.tail, coversTargets: placed.coversTargets))
+                        value: TourCardReport(frame: placed.card, tail: placed.tail, coversTargets: placed.coversTargets,
+                                              shades: TourPolicy.shades(card: placed.card, targets: geometry.targets, isStream: geometry.isStream)))
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)

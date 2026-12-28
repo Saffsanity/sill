@@ -84,12 +84,12 @@ MUTANTS = [
     # The words.
     ("E1 a monthly tip that does not say it renews", J, "then \\(offer.shown) each month until you cancel.", "then nothing."),
     ("E2 the one-time page without its amount", J, "Tip \\(offer.shown) once?", "Tip once?"),
-    ("E3 the yes without the amount", J, '"Yes, Tip \\(offer.shown)" :', '"Yes" :'),
+    ("E3 the yes without the amount", J, 'String(localized: "Yes, Tip \\(offer.shown)") :', '"Yes" :'),
     ("E4 the monthly yes as if once", J, '"Yes, Tip \\(offer.shown) a Month"', '"Yes, Tip \\(offer.shown)"'),
     ("E5 where to cancel, unsaid", J, "under your name › Subscriptions.", "somewhere."),
     ("E6 a cancel that does not say nothing was charged", J, "You didn’t tip, and you weren’t charged.", "You didn’t tip."),
-    ("E7 another tip page named", J, 'static let refund = "Ask Apple for a Refund"', 'static let refund = "Tip on Ko-fi"'),
-    ("E8 a price in the words", J, 'static let rowFootnote = "Totally optional.', 'static let rowFootnote = "From $1.00.'),
+    ("E7 another tip page named", J, 'static let refund = String(localized: "Ask Apple for a Refund")', 'static let refund = "Tip on Ko-fi"'),
+    ("E8 a price in the words", J, 'static let rowFootnote = String(localized: "Totally optional.', 'static let rowFootnote = String(localized: "From $1.00.'),
     ("E9 the one-time page as it was", J, "Nothing gets unlocked. Sill is free either way.", "It doesn’t unlock anything."),
     ("E10 the subscription without its name", J, '"Monthly Tip, every month"', '"every month"'),
     # A tip unlocks nothing.

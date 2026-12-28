@@ -8,7 +8,8 @@ import Foundation
 /// Kind 65, device → host, only to a host whose window list says `deviceTakes` 1 or more: what the device wants sent from
 /// now on, whole each time. `{}` is everything, as each connection starts; `{"sound":false}` no sound (kind 43),
 /// `{"picture":false}` no picture (kind 1). Everything else of the session goes on, and each comes back with the message
-/// that no longer says it: the picture with a keyframe, the sound with the next packet.
+/// that no longer says it: the picture with a keyframe, the sound with the next packet (after a while with none, once the Mac
+/// captures it again).
 public struct DeviceTakes: Codable, Sendable, Equatable {
     public static let generation = 1
     /// False, or left out.
@@ -37,9 +38,10 @@ public struct DeviceTakes: Codable, Sendable, Equatable {
     public static func hostSays(_ listed: Int?) -> Bool { (listed ?? 0) >= generation }
 
     /// What a device takes now. No sound while it is `muted`, unless it is `recording` the stream (its movie has the sound
-    /// whatever Mute says). Nothing at all once its person has `left` Sill: nobody sees the picture or hears the sound.
-    public static func now(muted: Bool, recording: Bool, left: Bool) -> DeviceTakes {
-        DeviceTakes(picture: !left, sound: !left && (recording || !muted))
+    /// whatever Mute says). Once its person has `left` Sill nobody sees the picture, and nobody hears the sound but in a call:
+    /// `inCall`, an app on the Mac listens to this device's microphone, which goes on (LiveActivities.hearsMac).
+    public static func now(muted: Bool, recording: Bool, left: Bool, inCall: Bool = false) -> DeviceTakes {
+        DeviceTakes(picture: !left, sound: left ? inCall && !muted : recording || !muted)
     }
 
     /// What a device says next: nothing (nil) to a host that does not read it, or when it said the same last.

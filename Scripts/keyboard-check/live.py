@@ -131,17 +131,28 @@ def held(out, name, scenes, before=False):
             t, e = line.split("\t")
             args.append("--input=%s@%.3f" % (e, at - 0.7 + float(t)))
     lines, _ = run(out, name, args, 3 + 3 * len(scenes), {"sources": [ABC, PINYIN], "current": "pinyin", "shortcut": "off"})
+    parts, timing = held_parts(lines)
+    return dict(zip(scenes, parts)), timing
+
+
+def held_parts(lines):
+    """What each scene of `held` came to in a host's lines, and how a held key repeats. A key the device pressed is followed
+    by the line that says how it repeats; typed text is not, whether it went out on its characters' own keys (since #258) or
+    on key 0 (what this Mac's layout has no key for)."""
     parts, timing = [], None
-    for l in lines:
+    for i, l in enumerate(lines):
         m = re.search(r"Test input: key 35 repeats after ([\d.]+) s, every ([\d.]+) s", l)
         if m: timing = (float(m.group(1)), float(m.group(2)))
         if re.search(r"Test input: key 53 down ", l): parts.append({"P": 0, "again": 0, "J": 0, "text": 0, "source": []})
         if not parts: continue
-        for what, pattern in [("P", r"key 35 down "), ("again", r"key 35 repeat "), ("J", r"key 38 down "), ("text", r"key 0 down ")]:
-            if re.search("Test input: " + pattern, l): parts[-1][what] += 1
+        m = re.search(r"Test input: key (0|35|38) down ", l)
+        if m:
+            pressed = any(re.search(rf"Test input: key {m.group(1)} repeats after ", x) for x in lines[i + 1:i + 3])   # two: a second's report may come between
+            parts[-1][{"35": "P", "38": "J"}.get(m.group(1), "text") if pressed else "text"] += 1
+        if re.search(r"Test input: key 35 repeat ", l): parts[-1]["again"] += 1
         m = re.search(r"Input source: (.*)$", l)
         if m: parts[-1]["source"].append(m.group(1))
-    return dict(zip(scenes, parts)), timing
+    return parts, timing
 
 
 def main(out, only=()):

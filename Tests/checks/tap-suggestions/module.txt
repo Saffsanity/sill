@@ -1,0 +1,17 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift: Word Suggestions, with the
+# board, the fingers, the words and Swipe to Type's rules they stand on, and the Mac's look before it puts a word there (CaretCheck).
+Sources/StreamProtocol/*.swift
+iOSClient/KeyChords.swift
+iOSClient/TextComposition.swift
+iOSClient/FunctionKeys.swift
+iOSClient/LaptopKeyboard.swift
+iOSClient/LaptopKeys.swift
+iOSClient/SwipeWords.swift
+iOSClient/SwipeMatcher.swift
+iOSClient/SwipeToType.swift
+iOSClient/TapSuggestions.swift
+Sources/SillHost/TextFocusPolicy.swift
+Sources/SillHost/TextPlacePolicy.swift
+Sources/SillHost/TextFocusWhy.swift
+Sources/SillHost/LineBudget.swift
+flags: -package-name sill

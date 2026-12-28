@@ -281,7 +281,9 @@ let allowed: [String: Set<String>] = [
         ".sheet(isPresented: $tipsShown) { TipJarPage(device: device) }",
         "tipStore.settingsOpened()",
         "h.tips = tipStore.offered",
-        "Text(TipJar.Copy.rowTitle).foregroundStyle(Palette.accent)",
+        "RowName(TipJar.Copy.rowTitle).foregroundStyle(Palette.accent)",
+        "case .tips: return TipJar.Copy.rowTitle",
+        "case .tips: return [TipJar.Copy.rowFootnote]",
         "Footnote(text: TipJar.Copy.rowFootnote)",
     ],
 ]

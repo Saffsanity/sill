@@ -1,0 +1,892 @@
+# The wire's registry: ONE line for every kind number, every field of every message, every case of an enum a peer decodes, every
+# generation number and every stored key. Checked by check.py (Tests/checks/wire-registry/run.sh); the rules are in README.md here
+# and in docs/COMPATIBILITY.md, "The registry".
+#
+# Six cells, a TAB between them:
+#   what    kind | held | number | field | case | key | mackey
+#   name    a kind's number; "Type.field"; "Enum.case"; "Type.generation"; a stored key as it is written
+#   is      a kind's case name; a field's Swift type; a case's payload or raw value; a number's value; for a key, where it is written
+#   since   the release that first shipped it (0.3.0 to 0.7.0); main; claimed (work not on main yet); held; never
+#   owner   main, or the pull request and branch that claimed it or that a number is held for
+#   older   what a peer from before it does: floor (the first public build has it); skipped (an unknown key or kind, harmless);
+#           gated: the field a peer says before it is sent one; answer (sent only in answer to the peer's own)
+#
+# To take a number, add a field, a case or a stored key: add its line here FIRST, in the same pull request, with since `claimed`
+# and the pull request as owner (`main` once it is merged). Tests/checks/wire-registry/run.sh --lines prints what is missing.
+# Never delete the line of something that was on main: its since becomes `never`, and the number or the name is not used again.
+# A held number becomes a case only in the work it is held for, which rewrites its line: what `kind`, its name, since `claimed`.
+#
+# key and mackey: what Sill for iPhone and iPad, and Sill for Mac, keep in UserDefaults (every key written, and every "Sill.x"
+# name, a few of which are no stored keys: a queue's label, a file's name). Files, Keychain items and the saved records' fields
+# are not here yet (docs/LAYOUT.md has them).
+kind	0	parameterSets	0.3.0	main	floor
+kind	1	frame	0.3.0	main	floor
+kind	2	windowList	0.3.0	main	floor
+kind	3	thumbnail	0.3.0	main	floor
+kind	4	appIcon	0.3.0	main	floor
+kind	5	appList	0.3.0	main	floor
+kind	6	selectSource	0.3.0	main	floor
+kind	7	launchApp	0.3.0	main	floor
+kind	8	input	0.3.0	main	floor
+kind	9	viewport	0.3.0	main	floor
+kind	10	ping	0.3.0	main	floor
+kind	11	pong	0.3.0	main	floor
+kind	12	clientStats	0.3.0	main	floor
+kind	13	tick	0.3.0	main	floor
+kind	14	cursorShape	0.3.0	main	floor
+kind	15	windowCommand	0.3.0	main	floor
+kind	16	hostSettings	0.3.0	main	floor
+kind	17	changeSettings	0.3.0	main	floor
+kind	18	macInfo	0.3.0	main	floor
+kind	19	pairRequest	0.3.0	main	floor
+kind	20	pairResult	0.3.0	main	floor
+kind	21	pairingWanted	0.3.0	main	floor
+kind	22	goodbye	0.3.0	main	floor
+kind	23	hello	0.3.0	main	floor
+kind	24	macMenu	0.4.0	main	answer: only to a device that asked with kind 27
+kind	25	pressMenuItem	0.4.0	main	skipped
+kind	26	macPointer	0.3.1	main	skipped
+kind	27	fetchMenu	0.4.0	main	skipped
+kind	28	gesture	0.4.0	main	gated: list.gestures
+held	29	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	30	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	31	-	held	#66 (Sill Viewer, with #72 and #73)	
+kind	32	clipboard	0.6.0	main	gated: list.clipboard; from a host only to a connection that subscribed
+held	33	-	held	#66 (Sill Viewer); #158 writes `editableFocus` here too: theirs to settle	
+kind	34	fileChunk	0.7.0	main	gated: list.files, hello.files
+held	35	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	36	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	37	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	38	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	39	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	40	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	41	-	held	#66 (Sill Viewer, with #72 and #73)	
+held	42	-	held	#66 (Sill Viewer, with #72 and #73)	
+kind	43	audio	0.6.0	main	gated: hello.audio
+kind	44	keyframeRequest	0.6.0	main	skipped
+kind	45	pen	0.7.0	main	gated: list.pencil
+kind	46	camera	main	main	gated: list.camera, hello.camera
+kind	47	nextDisplay	0.6.2	main	gated: list.desktopDisplays 2 or more, or list.desktopReturns
+kind	48	microphone	main	main	gated: list.microphone
+kind	49	fileTransfer	0.7.0	main	gated: list.files, hello.files
+kind	50	cursorKind	0.7.0	main	skipped
+kind	51	unlockTyping	main	main	gated: list.unlockTyping
+held	52	-	held	#486 (the Mac's menu bar items), asked on 2026-12-15 to move here from 48	
+held	53	-	held	#486 (the Mac's menu bar items), asked on 2026-12-15 to move here from 49	
+kind	54	bringToDesktop	main	main	gated: list.desktopPick
+kind	55	gamepad	main	main	gated: list.gamepads, hello.gamepads
+kind	56	dictatedBreak	main	main	gated: list.dictatedBreaks; from a host only in answer
+kind	57	touches	main	main	gated: list.nativeTouch
+kind	58	macStats	main	main	gated: list.stats, hello.stats
+kind	59	trackpadOnly	claimed	#558 feat/trackpad-only (Trackpad Only; 51 there)	gated: list.trackpad
+held	60	-	held	#195 (the relay)	
+held	61	-	held	#195 (the relay)	
+kind	62	connectionTest	main	main	gated: list.connectionTest, hello.connectionTest
+kind	63	appDates	main	main	gated: list.appDates; from a host only in answer
+kind	64	textFocus	main	main	gated: hello.textFocus, list.textFocus
+kind	65	deviceTakes	main	main	gated: list.deviceTakes
+kind	66	identityProof	claimed	#666 pqc-identity	gated: hello.pqIdentity, list.pqIdentity
+kind	67	macKey	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+held	250	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
+held	251	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
+held	252	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
+held	253	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
+held	254	-	never	the checks' mutants renumber kinds onto these (docs/audio-plan.md §3.1)	
+kind	255	unknown	0.3.0	main	floor
+number	AppDates.generation	1	main	main	
+number	AudioRest.generation	1	main	main	
+number	CameraCodec.generation	1	main	main	
+number	ClipboardPolicy.generation	2	0.6.0	main	
+number	ClipboardPolicy.imageGeneration	2	0.7.0	main	
+number	ConnectionTestWire.generation	1	main	main	
+number	DesktopDisplays.byNameGeneration	1	claimed	#765 virtual-by-name	
+number	DesktopDisplays.startGeneration	1	main	main	
+number	DesktopPick.generation	1	main	main	
+number	DeviceTakes.generation	1	main	main	
+number	DictatedBreak.checkedGeneration	2	claimed	#774 ios-suggestions	
+number	DictatedBreak.completionGeneration	3	claimed	#779 tap-suggestions-mac	
+number	DictatedBreak.generation	1	main	main	
+number	Gamepad.generation	1	main	main	
+number	HDRWire.generation	1	main	main	
+number	ISOKeys.generation	2	0.7.0	main	
+number	InputSource.generation	1	main	main	
+number	KeyCombination.generation	1	claimed	key-row-join	said in WindowList.combinations
+number	LanguageKeys.generation	3	main	main	
+number	LockedMac.viewGeneration	1	0.6.1	main	
+number	MicrophoneCodec.generation	1	main	main	
+number	PairRequest.version	1	0.4.0	main	
+number	PenInput.generation	1	0.7.0	main	
+number	Pinch.generation	1	0.7.0	main	
+number	QuantumIdentity.generation	1	claimed	#666 pqc-identity	
+number	SillProtocol.current	1	0.3.0	main	
+number	SpecialKey.generation	1	main	main	
+number	StatsWire.generation	1	main	main	
+number	SyncPolicy.current	2	main	main	
+number	SyncPolicy.generation	1	main	main	
+number	TextFocus.generation	1	main	main	
+number	TextFocus.placesGeneration	2	claimed	#774 ios-suggestions	
+number	TrackpadGesture.generation	1	0.4.0	main	
+number	UnlockTyping.followsGeneration	2	main	main	
+number	UnlockTyping.generation	2	main	main	
+field	AppDates.dates	[String: Double]	main	main	skipped
+field	AppDates.of	String	main	main	skipped
+field	AppDates.system	[String]?	main	main	skipped
+field	AppDatesAsk.of	String	main	main	skipped
+field	AppInfo.bundleID	String	0.3.0	main	floor
+field	AppInfo.name	String	0.3.0	main	floor
+field	AudioFormat.app	String?	0.6.0	main	skipped
+field	AudioFormat.bitrate	Int?	0.6.0	main	skipped
+field	AudioFormat.channels	Int?	0.6.0	main	skipped
+field	AudioFormat.codec	String?	0.6.0	main	skipped
+field	AudioFormat.cookie	Data?	0.6.0	main	skipped
+field	AudioFormat.epoch	Int?	0.6.0	main	skipped
+field	AudioFormat.framesPerPacket	Int?	0.6.0	main	skipped
+field	AudioFormat.primingFrames	Int?	0.6.0	main	skipped
+field	AudioFormat.sampleRate	Int?	0.6.0	main	skipped
+field	AudioFormat.source	String?	0.6.0	main	skipped
+field	AwayQuality.awayBitrate	Int	0.5.1	main	skipped
+field	AwayQuality.awayCaptureScale	Double	0.5.1	main	skipped
+field	AwayQuality.awayRunning	Bool	0.5.1	main	skipped
+field	AwayQuality.homeBitrate	Int	0.5.1	main	skipped
+field	AwayQuality.homeCaptureScale	Double	0.5.1	main	skipped
+field	AwayQuality.thisConnectionAway	Bool	0.5.1	main	skipped
+field	BringToDesktop.app	String?	main	main	skipped
+field	BringToDesktop.fill	Bool?	main	main	skipped
+field	BringToDesktop.window	UInt32?	main	main	skipped
+field	CameraDemand.fps	Int?	main	main	skipped
+field	CameraDemand.height	Int?	main	main	skipped
+field	CameraDemand.keyframe	Bool?	main	main	skipped
+field	CameraDemand.maxBitrate	Int?	main	main	skipped
+field	CameraDemand.token	Int?	main	main	skipped
+field	CameraDemand.width	Int?	main	main	skipped
+field	CameraFormat.bitrate	Int?	main	main	skipped
+field	CameraFormat.claim	Bool?	main	main	skipped
+field	CameraFormat.codec	String?	main	main	skipped
+field	CameraFormat.epoch	Int?	main	main	skipped
+field	CameraFormat.fps	Int?	main	main	skipped
+field	CameraFormat.height	Int?	main	main	skipped
+field	CameraFormat.parameterSets	Data?	main	main	skipped
+field	CameraFormat.pause	String?	main	main	skipped
+field	CameraFormat.position	String?	main	main	skipped
+field	CameraFormat.stop	Bool?	main	main	skipped
+field	CameraFormat.width	Int?	main	main	skipped
+field	CameraState.app	String?	main	main	skipped
+field	CameraState.holder	String?	main	main	skipped
+field	CameraState.state	String	main	main	skipped
+field	ClientStats.appIcon	String?	main	main	skipped
+field	ClientStats.audioBehindMs	Int?	0.6.0	main	skipped
+field	ClientStats.audioLate	Int?	0.6.0	main	skipped
+field	ClientStats.cameraDropped	Int?	main	main	skipped
+field	ClientStats.cameraFps	Int?	main	main	skipped
+field	ClientStats.cameraKbps	Int?	main	main	skipped
+field	ClientStats.cameraPause	String?	main	main	skipped
+field	ClientStats.device	String	0.3.0	main	floor
+field	ClientStats.fps	Int	0.3.0	main	floor
+field	ClientStats.frameAgeMaxMs	Int?	0.3.0	main	floor
+field	ClientStats.frameAgeMs	Int	0.3.0	main	floor
+field	ClientStats.held	Int?	main	main	skipped
+field	ClientStats.longestMs	Int?	main	main	skipped
+field	ClientStats.macSkips	Int?	main	main	skipped
+field	ClientStats.name	String?	main	main	skipped
+field	ClientStats.note	String?	main	main	skipped
+field	ClientStats.overtaken	Int?	main	main	skipped
+field	ClientStats.recording	Bool?	0.7.0	main	skipped
+field	ClientStats.repeats	Int?	main	main	skipped
+field	ClientStats.rttMaxMs	Int?	0.3.0	main	floor
+field	ClientStats.rttMs	Int	0.3.0	main	floor
+field	ClientStats.screenHz	Int?	main	main	skipped
+field	ClientStats.sharpIcons	[String]?	claimed	#710 widgets-build, #725 live-activities	skipped
+field	ClientStats.showMaxMs	Int?	main	main	skipped
+field	ClientStats.showMs	Int?	main	main	skipped
+field	ClientStats.shown	Int?	main	main	skipped
+field	Clipboard.accepts	Int?	0.7.0	main	skipped
+field	Clipboard.image	Data?	0.6.0	main	skipped
+field	Clipboard.stop	Bool?	0.6.0	main	skipped
+field	Clipboard.text	String?	0.6.0	main	skipped
+field	ConnectionTest.Between.away	Bool?	main	main	skipped
+field	ConnectionTest.Between.busy	Trips?	main	main	skipped
+field	ConnectionTest.Between.down	Double?	main	main	skipped
+field	ConnectionTest.Between.resent	Double?	main	main	skipped
+field	ConnectionTest.Between.trips	Trips?	main	main	skipped
+field	ConnectionTest.Between.up	Double?	main	main	skipped
+field	ConnectionTest.Picture.arrived	Double?	main	main	skipped
+field	ConnectionTest.Picture.arrivedOnly	Bool?	main	main	skipped
+field	ConnectionTest.Picture.bitrate	Int?	main	main	skipped
+field	ConnectionTest.Picture.encodeMaxMs	Double?	main	main	skipped
+field	ConnectionTest.Picture.encodeMs	Double?	main	main	skipped
+field	ConnectionTest.Picture.encoded	Double?	main	main	skipped
+field	ConnectionTest.Picture.first	Double?	main	main	skipped
+field	ConnectionTest.Picture.firstMs	Double?	main	main	skipped
+field	ConnectionTest.Picture.fps	Int?	main	main	skipped
+field	ConnectionTest.Picture.give	Double?	main	main	skipped
+field	ConnectionTest.Picture.height	Int?	main	main	skipped
+field	ConnectionTest.Picture.lead	Double?	main	main	skipped
+field	ConnectionTest.Picture.mbps	Int?	main	main	skipped
+field	ConnectionTest.Picture.prioritized	Bool?	main	main	skipped
+field	ConnectionTest.Picture.sent	Double?	main	main	skipped
+field	ConnectionTest.Picture.shown	Double?	main	main	skipped
+field	ConnectionTest.Picture.slowest	Double?	main	main	skipped
+field	ConnectionTest.Picture.software	Bool?	main	main	skipped
+field	ConnectionTest.Picture.standard	Bool?	main	main	skipped
+field	ConnectionTest.Picture.toScreen	Double?	main	main	skipped
+field	ConnectionTest.Picture.width	Int?	main	main	skipped
+field	ConnectionTest.Report.at	Double	main	main	skipped
+field	ConnectionTest.Report.mac	Side?	main	main	skipped
+field	ConnectionTest.Report.macAlone	Bool?	main	main	skipped
+field	ConnectionTest.Report.pictureSkip	String?	main	main	skipped
+field	ConnectionTest.Report.speedSkip	String?	main	main	skipped
+field	ConnectionTest.Side.app	String?	main	main	skipped
+field	ConnectionTest.Side.band	String?	main	main	skipped
+field	ConnectionTest.Side.cellular	String?	main	main	skipped
+field	ConnectionTest.Side.channel	Int?	main	main	skipped
+field	ConnectionTest.Side.directWireless	Bool?	main	main	skipped
+field	ConnectionTest.Side.firewall	String?	main	main	skipped
+field	ConnectionTest.Side.heat	String?	main	main	skipped
+field	ConnectionTest.Side.link	String?	main	main	skipped
+field	ConnectionTest.Side.lowData	Bool?	main	main	skipped
+field	ConnectionTest.Side.lowPower	Bool?	main	main	skipped
+field	ConnectionTest.Side.model	String?	main	main	skipped
+field	ConnectionTest.Side.noise	Int?	main	main	skipped
+field	ConnectionTest.Side.online	Bool?	main	main	skipped
+field	ConnectionTest.Side.quality	String?	main	main	skipped
+field	ConnectionTest.Side.rate	Int?	main	main	skipped
+field	ConnectionTest.Side.router	Trips?	main	main	skipped
+field	ConnectionTest.Side.routerSilent	Bool?	main	main	skipped
+field	ConnectionTest.Side.signal	Int?	main	main	skipped
+field	ConnectionTest.Side.speed	Int?	main	main	skipped
+field	ConnectionTest.Side.system	String?	main	main	skipped
+field	ConnectionTest.Side.vpn	Bool?	main	main	skipped
+field	ConnectionTest.Side.width	Int?	main	main	skipped
+field	ConnectionTest.Side.wifi	Int?	main	main	skipped
+field	ConnectionTest.Side.wifiOn	Bool?	main	main	skipped
+field	ConnectionTest.Trips.jitter	Double	main	main	skipped
+field	ConnectionTest.Trips.lost	Int	main	main	skipped
+field	ConnectionTest.Trips.middle	Double	main	main	skipped
+field	ConnectionTest.Trips.most	Double	main	main	skipped
+field	ConnectionTest.Trips.sent	Int	main	main	skipped
+field	ConnectionTest.Trips.worst	Double	main	main	skipped
+field	ConnectionTestWire.Answer.away	Bool?	main	main	skipped
+field	ConnectionTestWire.Answer.mac	ConnectionTest.Side?	main	main	skipped
+field	ConnectionTestWire.Answer.mbps	Double?	main	main	skipped
+field	ConnectionTestWire.Answer.picture	ConnectionTest.Picture?	main	main	skipped
+field	ConnectionTestWire.Answer.pictureSkip	String?	main	main	skipped
+field	ConnectionTestWire.Answer.resent	Double?	main	main	skipped
+field	ConnectionTestWire.Answer.seconds	Double?	main	main	skipped
+field	ConnectionTestWire.Answer.speedSkip	String?	main	main	skipped
+field	ConnectionTestWire.Answer.test	Int?	main	main	skipped
+field	ConnectionTestWire.Answer.to	String?	main	main	skipped
+field	ConnectionTestWire.Ask.away	Bool?	main	main	skipped
+field	ConnectionTestWire.Ask.report	ConnectionTest.Report?	main	main	skipped
+field	ConnectionTestWire.Ask.step	String?	main	main	skipped
+field	ConnectionTestWire.Ask.test	Int?	main	main	skipped
+field	CursorKind.standard	Bool?	0.7.0	main	skipped
+field	DesktopDisplays.Named.stop	String	claimed	#765 virtual-by-name	gated
+field	DeviceTakes.picture	Bool?	main	main	skipped
+field	DeviceTakes.sound	Bool?	main	main	skipped
+field	DictatedBreak.after	String?	claimed	#774 ios-suggestions	skipped
+field	DictatedBreak.answer	Int?	main	main	skipped
+field	DictatedBreak.ask	Int?	main	main	skipped
+field	DictatedBreak.backspaces	Int?	main	main	skipped
+field	DictatedBreak.blind	Bool?	claimed	#779 tap-suggestions-mac	skipped
+field	DictatedBreak.dropped	Int?	main	main	skipped
+field	DictatedBreak.field	Int?	main	main	skipped
+field	DictatedBreak.otherwise	String?	claimed	#774 ios-suggestions	skipped
+field	DictatedBreak.text	String?	main	main	skipped
+field	FetchMenu.id	String?	0.4.0	main	skipped
+field	FetchMenu.title	String?	0.4.0	main	skipped
+field	FetchMenu.token	Int?	0.4.0	main	skipped
+field	FetchMenu.version	Int?	0.4.0	main	skipped
+field	FileTransfer.File.base	String?	main	main	skipped
+field	FileTransfer.File.id	UInt32	0.7.0	main	skipped
+field	FileTransfer.File.name	String	0.7.0	main	skipped
+field	FileTransfer.File.sha256	String?	main	main	skipped
+field	FileTransfer.File.size	UInt64	0.7.0	main	skipped
+field	FileTransfer.File.type	String?	0.7.0	main	skipped
+field	FileTransfer.Point.x	Double	0.7.0	main	skipped
+field	FileTransfer.Point.y	Double	0.7.0	main	skipped
+field	FileTransfer.accept	Bool?	0.7.0	main	skipped
+field	FileTransfer.asked	Bool?	0.7.0	main	skipped
+field	FileTransfer.depth	Int?	main	main	skipped
+field	FileTransfer.did	[SyncStep]?	main	main	skipped
+field	FileTransfer.drop	Point?	0.7.0	main	skipped
+field	FileTransfer.dropRefused	String?	0.7.0	main	skipped
+field	FileTransfer.droppedInto	String?	0.7.0	main	skipped
+field	FileTransfer.entries	[SyncEntry]?	main	main	skipped
+field	FileTransfer.file	UInt32?	0.7.0	main	skipped
+field	FileTransfer.files	[File]?	0.7.0	main	skipped
+field	FileTransfer.folder	String?	main	main	skipped
+field	FileTransfer.held	[String]?	main	main	skipped
+field	FileTransfer.inPicture	Bool?	main	main	skipped
+field	FileTransfer.kept	[String]?	0.7.0	main	skipped
+field	FileTransfer.message	String?	0.7.0	main	skipped
+field	FileTransfer.offset	UInt64?	0.7.0	main	skipped
+field	FileTransfer.op	String	0.7.0	main	skipped
+field	FileTransfer.place	String?	0.7.0	main	skipped
+field	FileTransfer.reason	String?	0.7.0	main	skipped
+field	FileTransfer.sha256	String?	0.7.0	main	skipped
+field	FileTransfer.skipped	Int?	main	main	skipped
+field	FileTransfer.steps	[SyncStep]?	main	main	skipped
+field	FileTransfer.sync	Bool?	main	main	skipped
+field	FileTransfer.transfer	UInt32?	0.7.0	main	skipped
+field	FileTransfer.unreadable	Int?	main	main	skipped
+field	Goodbye.message	String?	0.3.0	main	floor
+field	Goodbye.minimumVersion	String?	0.3.0	main	floor
+field	Goodbye.reason	String	0.3.0	main	floor
+field	Goodbye.reconnect	Bool?	0.3.0	main	floor
+field	HDRState.choices	[String]?	main	main	skipped
+field	HDRState.keepsUpAt	Int?	main	main	skipped
+field	HDRState.running	String?	main	main	skipped
+field	HDRState.without	String?	main	main	skipped
+field	Hello.appIcon	String?	main	main	skipped
+field	Hello.appVersion	String?	0.3.0	main	floor
+field	Hello.audio	[String]?	0.6.0	main	skipped
+field	Hello.build	String?	0.3.0	main	floor
+field	Hello.camera	Int?	main	main	skipped
+field	Hello.connectionTest	Int?	main	main	skipped
+field	Hello.desktopPick	Int?	main	main	skipped
+field	Hello.desktopStart	Int?	main	main	skipped
+field	Hello.device	String?	0.3.0	main	floor
+field	Hello.files	Int?	0.7.0	main	skipped
+field	Hello.gamepads	Int?	main	main	skipped
+field	Hello.hdr	Int?	main	main	skipped
+field	Hello.name	String?	main	main	skipped
+field	Hello.offConsoleView	Int?	0.6.1	main	skipped
+field	Hello.pqIdentity	Int?	claimed	#666 pqc-identity	skipped
+field	Hello.protocol	Int?	0.3.0	main	floor
+field	Hello.soundRests	Int?	main	main	skipped
+field	Hello.stats	Int?	main	main	skipped
+field	Hello.sync	Int?	main	main	skipped
+field	Hello.textFocus	Int?	main	main	skipped
+field	HostSettingsChange.bitrate	Int?	0.3.0	main	floor
+field	HostSettingsChange.captureScale	Double?	0.3.0	main	floor
+field	HostSettingsChange.directWireless	Bool?	0.3.0	main	floor
+field	HostSettingsChange.fillPicture	Bool?	main	main	skipped
+field	HostSettingsChange.firstSetup	Bool?	claimed	#726 first-run-desktop	skipped
+field	HostSettingsChange.hdr	String?	main	main	skipped
+field	HostSettingsChange.maxFPS	Int?	0.3.0	main	floor
+field	HostSettingsChange.prioritizeSpeed	Bool?	0.3.0	main	floor
+field	HostSettingsChange.sendAudio	Bool?	0.6.0	main	skipped
+field	HostSettingsChange.token	Int?	0.3.0	main	floor
+field	HostSettingsChange.virtualDesktop	Bool?	0.7.0	main	skipped
+field	HostSettingsChange.virtualDesktopApps	Bool?	0.7.0	main	skipped
+field	HostSettingsChange.virtualDisplay	Bool?	0.3.0	main	floor
+field	HostSettingsState.answering	Int?	0.3.0	main	floor
+field	HostSettingsState.audioNote	String?	0.6.0	main	skipped
+field	HostSettingsState.away	AwayQuality?	0.5.1	main	skipped
+field	HostSettingsState.cameInOn	String?	main	main	skipped
+field	HostSettingsState.camera	CameraState?	main	main	skipped
+field	HostSettingsState.frameRates	[Int]?	main	main	skipped
+field	HostSettingsState.hdr	HDRState?	main	main	skipped
+field	HostSettingsState.link	LinkReport?	0.5.1	main	skipped
+field	HostSettingsState.microphone	MicrophoneState?	main	main	skipped
+field	HostSettingsState.persistent	Bool	0.3.0	main	floor
+field	HostSettingsState.sessionPaired	Bool?	0.6.0	main	skipped
+field	HostSettingsState.settings	StreamSettings	0.3.0	main	floor
+field	HostSettingsState.softwareEncoder	Bool	0.3.0	main	floor
+field	HostSettingsState.stream	RunningStream?	0.3.0	main	floor
+field	HostSettingsState.unchosen	[String]?	claimed	#726 first-run-desktop	skipped
+field	HostSettingsState.virtualDesktopState	VirtualDesktopState?	0.7.0	main	skipped
+field	HostSettingsState.virtualDisplayAvailable	Bool	0.3.0	main	floor
+field	HostSettingsState.virtualDisplayNote	String?	0.3.0	main	floor
+field	IdentityProof.alg	String?	claimed	#666 pqc-identity	skipped
+field	IdentityProof.key	String?	claimed	#666 pqc-identity	skipped
+field	IdentityProof.sig	String?	claimed	#666 pqc-identity	skipped
+field	IdentityProof.v	Int?	claimed	#666 pqc-identity	skipped
+field	KeyLegends.bare	[String]	claimed	#597 laptop-keyboard	skipped
+field	KeyLegends.shifted	[String]	claimed	#597 laptop-keyboard	skipped
+field	LaunchApp.bundleID	String	0.3.0	main	floor
+field	LinkReport.bitrate	Int	0.5.1	main	skipped
+field	LinkReport.carriedKbps	Int?	0.5.1	main	skipped
+field	LinkReport.state	String	0.5.1	main	skipped
+field	LinkReport.suggestedBitrate	Int?	0.5.1	main	skipped
+field	LinkReport.suggestedCaptureScale	Double?	0.5.1	main	skipped
+field	LinkReport.withheldPerSecond	Int	0.5.1	main	skipped
+field	MacAddress.host	String	0.3.0	main	floor
+field	MacAddress.kind	String	0.3.0	main	floor
+field	MacAddress.port	Int?	0.3.0	main	floor
+field	MacAddress.via	String	0.3.0	main	floor
+field	MacBattery.charging	Bool?	main	main	skipped
+field	MacBattery.lowPower	Bool?	main	main	skipped
+field	MacBattery.percent	Int?	main	main	skipped
+field	MacInfo.addresses	[MacAddress]	0.3.0	main	floor
+field	MacInfo.internet	Bool	0.3.0	main	floor
+field	MacInfo.issuedAt	Double	0.3.0	main	floor
+field	MacInfo.kind	String?	claimed	#702 mac-kind, #707 home-quick-actions, #710 widgets-build, #725 live-activities	skipped
+field	MacInfo.macID	String	0.3.0	main	floor
+field	MacInfo.name	String	0.3.0	main	floor
+field	MacInfo.remoteAccess	Bool	0.3.0	main	floor
+field	MacInfo.remotePort	Int	0.3.0	main	floor
+field	MacInfo.v	Int	0.3.0	main	floor
+field	MacKeyAnswer.Item.id	String	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.Item.name	String	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.done	Bool?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.items	[Item]?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.key	String	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.more	Bool?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.n	Int?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.on	Bool?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.say	String?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAnswer.why	String?	claimed	#763 key-row-mac-keys	answer
+field	MacKeyAsk.key	String	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacKeyAsk.look	Bool?	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacKeyAsk.n	Int	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacKeyAsk.on	Bool?	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacKeyAsk.with	String?	claimed	#763 key-row-mac-keys	gated: WindowList.macKeys
+field	MacMenu.answering	Int?	0.4.0	main	skipped
+field	MacMenu.app	String?	0.4.0	main	skipped
+field	MacMenu.bundleID	String?	0.4.0	main	skipped
+field	MacMenu.items	[MacMenuItem]?	0.4.0	main	skipped
+field	MacMenu.menu	String?	0.4.0	main	skipped
+field	MacMenu.menus	[MacMenuItem]?	0.4.0	main	skipped
+field	MacMenu.more	Int?	0.4.0	main	skipped
+field	MacMenu.note	String?	0.4.0	main	skipped
+field	MacMenu.pressed	Bool?	0.4.0	main	skipped
+field	MacMenu.stale	Bool?	0.4.0	main	skipped
+field	MacMenu.version	Int?	0.4.0	main	skipped
+field	MacMenuItem.enabled	Bool?	0.4.0	main	skipped
+field	MacMenuItem.id	String?	0.4.0	main	skipped
+field	MacMenuItem.key	String?	0.4.0	main	skipped
+field	MacMenuItem.mark	String?	0.4.0	main	skipped
+field	MacMenuItem.separator	Bool?	0.4.0	main	skipped
+field	MacMenuItem.submenu	Bool?	0.4.0	main	skipped
+field	MacMenuItem.title	String?	0.4.0	main	skipped
+field	MacPointer.inside	Bool?	0.3.1	main	skipped
+field	MacPointer.seen	Int?	0.3.1	main	skipped
+field	MacPointer.x	Double?	0.3.1	main	skipped
+field	MacPointer.y	Double?	0.3.1	main	skipped
+field	MacStats.ageMaxMs	Double?	main	main	skipped
+field	MacStats.ageMs	Double?	main	main	skipped
+field	MacStats.asked	Int?	main	main	skipped
+field	MacStats.askedMbps	Int?	main	main	skipped
+field	MacStats.captured	Int?	main	main	skipped
+field	MacStats.displayHz	Int?	main	main	skipped
+field	MacStats.dropped	Int?	main	main	skipped
+field	MacStats.encodeMaxMs	Double?	main	main	skipped
+field	MacStats.encodeMs	Double?	main	main	skipped
+field	MacStats.encoded	Int?	main	main	skipped
+field	MacStats.encoder	String?	main	main	skipped
+field	MacStats.heldBy	String?	main	main	skipped
+field	MacStats.link	String?	main	main	skipped
+field	MacStats.linkMbps	Int?	main	main	skipped
+field	MacStats.macOS	String?	main	main	skipped
+field	MacStats.model	String?	main	main	skipped
+field	MacStats.sent	Int?	main	main	skipped
+field	MacStats.skipped	Int?	main	main	skipped
+field	MicrophoneFormat.claim	Bool?	main	main	skipped
+field	MicrophoneFormat.format	AudioFormat	main	main	skipped
+field	MicrophoneFormat.pause	String?	main	main	skipped
+field	MicrophoneState.codecs	[String]?	main	main	skipped
+field	MicrophoneState.device	String?	main	main	skipped
+field	MicrophoneState.state	String	main	main	skipped
+field	PadList.Pad.has	[String]?	main	main	skipped
+field	PadList.Pad.kind	String?	main	main	skipped
+field	PadList.Pad.name	String?	main	main	skipped
+field	PadList.Pad.parts	[String]?	claimed	#675 controllers-1224	skipped
+field	PadList.Pad.slot	Int?	main	main	skipped
+field	PadList.combined	Bool?	claimed	#675 controllers-1224	skipped
+field	PadList.pads	[Pad]?	main	main	skipped
+field	PadStatus.Player.player	Int?	main	main	skipped
+field	PadStatus.Player.slot	Int?	main	main	skipped
+field	PadStatus.players	[Player]?	main	main	skipped
+field	PadStatus.state	String?	main	main	skipped
+field	PairRequest.cable	Bool?	0.4.0	main	skipped
+field	PairRequest.plugged	Bool?	claimed	#772 cable-ask	skipped
+field	PairRequest.waits	Bool?	claimed	#772 cable-ask	skipped
+field	PairRequest.method	String	0.3.0	main	floor
+field	PairRequest.model	String?	0.3.0	main	floor
+field	PairRequest.name	String	0.3.0	main	floor
+field	PairRequest.proof	String	0.3.0	main	floor
+field	PairRequest.v	Int	0.3.0	main	floor
+field	PairResult.macID	String?	0.3.0	main	floor
+field	PairResult.message	String?	0.4.0	main	skipped
+field	PairResult.waiting	Bool?	claimed	#772 cable-ask	skipped
+field	PairResult.method	String?	0.4.0	main	skipped
+field	PairResult.name	String?	0.3.0	main	floor
+field	PairResult.ok	Bool	0.3.0	main	floor
+field	PairResult.proof	String?	0.3.0	main	floor
+field	PairResult.reason	String?	0.3.0	main	floor
+field	PairResult.recognitionKey	String?	0.3.0	main	floor
+field	PairResult.retryAfter	Double?	0.3.0	main	floor
+field	PairResult.triesLeft	Int?	0.3.0	main	floor
+field	PenInput.phase	String	0.7.0	main	skipped
+field	PenInput.samples	[PenSample]?	0.7.0	main	skipped
+field	PenSample.alt	Double?	0.7.0	main	skipped
+field	PenSample.az	Double?	0.7.0	main	skipped
+field	PenSample.p	Double?	0.7.0	main	skipped
+field	PenSample.t	Double?	0.7.0	main	skipped
+field	PenSample.x	Double	0.7.0	main	skipped
+field	PenSample.y	Double	0.7.0	main	skipped
+field	PressMenuItem.id	String?	0.4.0	main	skipped
+field	PressMenuItem.title	String?	0.4.0	main	skipped
+field	PressMenuItem.token	Int?	0.4.0	main	skipped
+field	PressMenuItem.version	Int?	0.4.0	main	skipped
+field	RunningStream.fps	Int	0.3.0	main	floor
+field	RunningStream.height	Int	0.3.0	main	floor
+field	RunningStream.mbps	Int	0.3.0	main	floor
+field	RunningStream.onVirtualDisplay	Bool	0.3.0	main	floor
+field	RunningStream.width	Int	0.3.0	main	floor
+field	SignedMacInfo.info	String	0.3.0	main	floor
+field	SignedMacInfo.key	String	0.3.0	main	floor
+field	SignedMacInfo.sig	String	0.3.0	main	floor
+field	StatsAsk.stop	Bool?	main	main	skipped
+field	StreamSettings.bitrate	Int	0.3.0	main	floor
+field	StreamSettings.captureScale	Double	0.3.0	main	floor
+field	StreamSettings.directWireless	Bool?	0.3.0	main	floor
+field	StreamSettings.fillPicture	Bool?	main	main	skipped
+field	StreamSettings.hdr	String?	main	main	skipped
+field	StreamSettings.maxFPS	Int	0.3.0	main	floor
+field	StreamSettings.prioritizeSpeed	Bool	0.3.0	main	floor
+field	StreamSettings.sendAudio	Bool?	0.6.0	main	skipped
+field	StreamSettings.virtualDesktop	Bool?	0.7.0	main	skipped
+field	StreamSettings.virtualDesktopApps	Bool?	0.7.0	main	skipped
+field	StreamSettings.virtualDisplay	Bool	0.3.0	main	floor
+field	SyncEntry.folder	Bool?	main	main	skipped
+field	SyncEntry.leftOut	Bool?	main	main	skipped
+field	SyncEntry.name	String	main	main	skipped
+field	SyncEntry.sha256	String	main	main	skipped
+field	SyncEntry.size	UInt64	main	main	skipped
+field	SyncIndex.base	[String: String]	main	main	skipped
+field	SyncIndex.deviceFolder	String?	main	main	skipped
+field	SyncIndex.macFolder	String?	main	main	skipped
+field	SyncStep.folder	Bool?	main	main	skipped
+field	SyncStep.name	String	main	main	skipped
+field	SyncStep.op	String	main	main	skipped
+field	SyncStep.sha256	String	main	main	skipped
+field	SyncStep.to	String?	main	main	skipped
+field	TextFocus.editable	Bool	main	main	skipped
+field	TextFocus.empty	Bool?	claimed	#774 ios-suggestions	skipped
+field	TextFocus.place	String?	claimed	#774 ios-suggestions	skipped
+field	TextFocus.secure	Bool	main	main	skipped
+field	TextFocus.tap	Bool?	main	main	skipped
+field	TextFocusAsk.places	Bool?	claimed	#774 ios-suggestions	skipped
+field	TextFocusAsk.stop	Bool?	main	main	skipped
+field	TouchFrame.Finger.end	String?	main	main	skipped
+field	TouchFrame.Finger.id	Int	main	main	skipped
+field	TouchFrame.Finger.x	Double	main	main	skipped
+field	TouchFrame.Finger.y	Double	main	main	skipped
+field	TouchFrame.on	Bool?	main	main	skipped
+field	TouchFrame.touches	[Finger]?	main	main	skipped
+field	TrackpadGesture.fingers	Int?	0.4.0	main	skipped
+field	TrackpadGesture.gesture	String	0.4.0	main	skipped
+field	UnlockAnswer.follow	String?	main	main	skipped
+field	UnlockAnswer.result	String	main	main	skipped
+field	UnlockAnswer.token	Int	main	main	skipped
+field	UnlockRequest.password	String	main	main	skipped
+field	UnlockRequest.token	Int	main	main	skipped
+field	Viewport.fps	Int?	0.3.0	main	floor
+field	Viewport.height	Double	0.3.0	main	floor
+field	Viewport.localCursor	Bool?	0.3.0	main	floor
+field	Viewport.room	ViewportRoom?	0.7.0	main	skipped
+field	Viewport.scale	Double?	0.3.0	main	floor
+field	Viewport.screen	ViewportScreen?	0.7.0	main	skipped
+field	Viewport.width	Double	0.3.0	main	floor
+field	ViewportRoom.height	Double	0.7.0	main	skipped
+field	ViewportRoom.width	Double	0.7.0	main	skipped
+field	ViewportScreen.hz	Int?	main	main	skipped
+field	ViewportScreen.phone	Bool?	0.7.0	main	skipped
+field	ViewportScreen.pixelHeight	Int	0.7.0	main	skipped
+field	ViewportScreen.pixelWidth	Int	0.7.0	main	skipped
+field	ViewportScreen.scale	Double	0.7.0	main	skipped
+field	VirtualDesktopState.available	Bool	0.7.0	main	skipped
+field	VirtualDesktopState.hz	Int?	0.7.0	main	skipped
+field	VirtualDesktopState.matchesDevice	Bool?	main	main	skipped
+field	VirtualDesktopState.note	String?	0.7.0	main	skipped
+field	VirtualDesktopState.shown	Bool	0.7.0	main	skipped
+field	VirtualDesktopState.size	String?	0.7.0	main	skipped
+field	WindowCommand.action	Action	0.3.0	main	floor
+field	WindowCommand.id	UInt32	0.3.0	main	floor
+field	WindowInfo.appName	String	0.3.0	main	floor
+field	WindowInfo.bundleID	String	0.3.0	main	floor
+field	WindowInfo.fullScreen	Bool?	main	main	skipped
+field	WindowInfo.height	Int	0.3.0	main	floor
+field	WindowInfo.id	UInt32	0.3.0	main	floor
+field	WindowInfo.minimized	Bool?	main	main	skipped
+field	WindowInfo.title	String	0.3.0	main	floor
+field	WindowInfo.width	Int	0.3.0	main	floor
+field	WindowList.active	StreamSource	0.3.0	main	floor
+field	WindowList.appDates	Int?	main	main	skipped
+field	WindowList.camera	Int?	main	main	skipped
+field	WindowList.capsLockSwitches	Bool?	main	main	skipped
+field	WindowList.clipboard	Int?	0.6.0	main	skipped
+field	WindowList.combinations	Int?	claimed	key-row-join	skipped
+field	WindowList.connectionTest	Int?	main	main	skipped
+field	WindowList.desktopByName	Int?	claimed	#765 virtual-by-name	skipped
+field	WindowList.desktopDisplay	Int?	0.6.2	main	skipped
+field	WindowList.desktopDisplayNames	[String]?	0.6.2	main	skipped
+field	WindowList.desktopDisplays	Int?	0.6.2	main	skipped
+field	WindowList.desktopPick	Int?	main	main	skipped
+field	WindowList.desktopReturns	Bool?	main	main	skipped
+field	WindowList.desktopStart	Int?	main	main	skipped
+field	WindowList.desktopVirtual	Int?	0.7.0	main	skipped
+field	WindowList.deviceTakes	Int?	main	main	skipped
+field	WindowList.dictatedBreaks	Int?	main	main	skipped
+field	WindowList.files	Int?	0.7.0	main	skipped
+field	WindowList.gamepads	Int?	main	main	skipped
+field	WindowList.gestures	Int?	0.4.0	main	skipped
+field	WindowList.hostVersion	String?	0.3.0	main	floor
+field	WindowList.inputSource	Int?	main	main	skipped
+field	WindowList.keyLegends	KeyLegends?	claimed	#597 laptop-keyboard	skipped
+field	WindowList.keyRepeat	Int?	0.6.0	main	skipped
+field	WindowList.launchID	String?	0.3.0	main	floor
+field	WindowList.lockOnSills	Bool?	main	main	skipped
+field	WindowList.locked	Bool?	0.6.0	main	skipped
+field	WindowList.macBattery	MacBattery?	main	main	skipped
+field	WindowList.macKeys	[String]?	claimed	#763 key-row-mac-keys	skipped
+field	WindowList.macName	String	0.3.0	main	floor
+field	WindowList.microphone	Int?	main	main	skipped
+field	WindowList.nativeTouch	Int?	main	main	skipped
+field	WindowList.offConsole	Bool?	0.6.0	main	skipped
+field	WindowList.offConsoleView	Bool?	0.6.1	main	skipped
+field	WindowList.pencil	Int?	0.7.0	main	skipped
+field	WindowList.pinch	Int?	0.7.0	main	skipped
+field	WindowList.pqIdentity	Int?	claimed	#666 pqc-identity	skipped
+field	WindowList.protocol	Int?	0.3.0	main	floor
+field	WindowList.recordings	Int?	0.7.0	main	skipped
+field	WindowList.specialKeys	Int?	main	main	skipped
+field	WindowList.stats	Int?	main	main	skipped
+field	WindowList.sync	Int?	main	main	skipped
+field	WindowList.textFocus	Int?	main	main	skipped
+field	WindowList.unlockTyping	Int?	main	main	skipped
+field	WindowList.windows	[WindowInfo]	0.3.0	main	floor
+case	InputEvent.inputSource	(language: String?)	main	main	gated: list.inputSource
+case	InputEvent.combination	(character: String, modifiers: UInt64)	claimed	key-row-join	gated: WindowList.combinations
+case	InputEvent.key	(hidUsage: UInt16, down: Bool, modifiers: UInt64)	0.3.0	main	floor
+case	InputEvent.magnify	(PinchPhase, x: Double, y: Double, amount: Double)	0.7.0	main	gated: list.pinch
+case	InputEvent.pointer	(PointerAction, x: Double, y: Double)	0.3.0	main	floor
+case	InputEvent.rotate	(PinchPhase, x: Double, y: Double, degrees: Double)	0.7.0	main	gated: list.pinch
+case	InputEvent.scroll	(x: Double, y: Double, dx: Double, dy: Double)	0.3.0	main	floor
+case	InputEvent.scrollGesture	(ScrollPhase, x: Double, y: Double, reversed: Bool? = nil)	0.3.0	main	floor
+case	InputEvent.specialKey	(name: String, modifiers: UInt64)	main	main	gated: list.specialKeys
+case	InputEvent.text	(String)	0.3.0	main	floor
+case	PadStatus.State.full		main	main	born with its enum
+case	PadStatus.State.locked		main	main	born with its enum
+case	PadStatus.State.notReady		main	main	born with its enum
+case	PadStatus.State.off		main	main	born with its enum
+case	PadStatus.State.offConsole		main	main	born with its enum
+case	PadStatus.State.on		main	main	born with its enum
+case	PadStatus.State.unpaired		main	main	born with its enum
+case	PinchPhase.began		0.7.0	main	born with its enum
+case	PinchPhase.changed		0.7.0	main	born with its enum
+case	PinchPhase.ended		0.7.0	main	born with its enum
+case	PointerAction.leftDown		0.3.0	main	floor
+case	PointerAction.leftUp		0.3.0	main	floor
+case	PointerAction.move		0.3.0	main	floor
+case	PointerAction.rightDown		0.3.0	main	floor
+case	PointerAction.rightUp		0.3.0	main	floor
+case	ScrollPhase.began		0.3.0	main	floor
+case	ScrollPhase.ended		0.3.0	main	floor
+case	ScrollPhase.momentumBegan		0.3.0	main	floor
+case	ScrollPhase.momentumEnded		0.3.0	main	floor
+case	StreamSource.desktop		0.3.0	main	floor
+case	StreamSource.none		0.3.0	main	floor
+case	StreamSource.window	(UInt32)	0.3.0	main	floor
+case	UnlockTyping.Follow.stillLocked		main	main	born with its enum
+case	UnlockTyping.Follow.unlocking		main	main	born with its enum
+case	UnlockTyping.Result.capsLock		main	main	born with its enum
+case	UnlockTyping.Result.invalid		main	main	born with its enum
+case	UnlockTyping.Result.notPaired		main	main	born with its enum
+case	UnlockTyping.Result.off		main	main	born with its enum
+case	UnlockTyping.Result.offConsole		main	main	born with its enum
+case	UnlockTyping.Result.tooSoon		main	main	born with its enum
+case	UnlockTyping.Result.typed		main	main	born with its enum
+case	UnlockTyping.Result.unlocked		main	main	born with its enum
+case	UnlockTyping.Result.untypable		main	main	born with its enum
+case	WindowCommand.Action.close		0.3.0	main	floor
+case	WindowCommand.Action.fullScreen		0.3.0	main	floor
+case	WindowCommand.Action.minimize		0.3.0	main	floor
+key	Sill.appsKeyboard	HardwareKeyboardPolicy.swift, HostSettingsPanel.swift	main	main	
+key	Sill.appsSort	AppsList.swift, StreamScreen.swift	main	main	
+key	Sill.arrowKeys	HostSettingsPanel.swift, PhoneKeyRow.swift, PortraitStreamScreen.swift	0.7.0	main	
+key	Sill.askBeforeReceiving	HostSettingsPanel.swift, StreamClient+Files.swift	0.7.0	main	
+key	Sill.cameraMirrored	HostSettingsPanel.swift, StreamClient+Camera.swift	main	main	
+key	Sill.cameraPosition	HostSettingsPanel.swift, StreamClient+Camera.swift	main	main	
+key	Sill.capsLock	HardwareKeyMap.swift, HostSettingsPanel.swift	main	main	
+key	Sill.clipboardHandled	StreamClient+Clipboard.swift	0.6.0	main	
+key	Sill.clipboardImages	ClipboardChip.swift, HostSettingsPanel.swift, StreamClient+Clipboard.swift	0.7.0	main	
+key	Sill.clipboardWroteUntil	StreamClient+Clipboard.swift	main	main	
+key	Sill.combineControllers	GamepadPolicy.swift, HostSettingsPanel.swift	claimed	#675 controllers-1224	
+key	Sill.connectionStyle	ConnectionList.swift, ContentView.swift	0.6.0	main	
+key	Sill.connectionTest	ConnectionTester.swift	main	main	
+key	Sill.coverHingeDownOnly	CoverTurning.swift, CoverTurningKeeper.swift, HostSettingsPanel.swift	main	main	
+key	Sill.creaseStrip	CreaseStrip.swift, HostSettingsPanel.swift, PortraitStreamScreen.swift	claimed	#754 crease-strip	
+key	Sill.creaseStripTrial	CreaseStrip.swift	claimed	#754 crease-strip	
+key	Sill.customDeviceName	HostSettingsPanel.swift, Names.swift	main	main	
+key	Sill.dictatedLineBreaks	HostSettingsPanel.swift, SoftNewlines.swift	main	main	
+key	Sill.directWirelessMacs	StreamClient.swift	0.3.0	main	
+key	Sill.evenMotion	FrameCushion.swift, HostSettingsPanel.swift	main	main	
+key	Sill.favoriteApps	AppsList.swift, AppsSortButton.swift	main	main	
+key	Sill.followPointer	HostSettingsPanel.swift, StreamZoom.swift	0.7.0	main	
+key	Sill.fullScreenHints	StreamScreen.swift	0.6.2	main	
+key	Sill.functionKeys	HostSettingsPanel.swift, PhoneKeyRow.swift, PortraitStreamScreen.swift	main	main	
+key	Sill.gameController	GamepadPolicy.swift, HostSettingsPanel.swift	main	main	
+key	Sill.hideAaUnusable	AaButton.swift, HostSettingsPanel.swift, StreamScreen.swift	main	main	
+key	Sill.hideThumbnailsWhileTyping	HostSettingsPanel.swift, PhoneKeyboardLift.swift, PortraitStreamScreen.swift	0.7.0	main	
+key	Sill.frameRate	HostSettingsPanel.swift, StreamFrameRate.swift, StreamScreen.swift	claimed	#635 fps-90	
+key	Sill.highFrameRateAway	ContentView.swift, HostSettingsPanel.swift, StreamFrameRate.swift, StreamScreen.swift	main	main	
+key	Sill.holdThenDrag	HostSettingsPanel.swift, TouchHold.swift	0.7.0	main	
+key	Sill.holdToLockModifiers	HostSettingsPanel.swift, KeyChords.swift, PortraitStreamScreen.swift, StreamScreen.swift	0.7.0	main	
+key	Sill.iOSExits	LastCloseKeeper.swift	claimed	#674 cellular-close	
+key	Sill.iconMenuKnocked	IconMenuDoor.swift	claimed	#707 home-quick-actions	
+key	Sill.keepInBackground	BackgroundStay.swift, HostSettingsPanel.swift	main	main	
+key	Sill.keyRow.	KeyRowStore: a key row of one's own, .phone and .halves	claimed	#762 key-row-customize	left alone
+key	Sill.keyRowTapped	KeyRowHint: a key of the editor was tapped once	claimed	#762 key-row-customize	left alone
+key	Sill.keyboardHints	InputOverlay.swift	0.6.1	main	
+key	Sill.laptopKeyboard	HostSettingsPanel.swift, LaptopKeyboard.swift, PortraitStreamScreen.swift, StreamScreen.swift	claimed	#597 laptop-keyboard	
+key	Sill.laptopKeyboardFlat	HostSettingsPanel.swift, LaptopFlat.swift, StreamScreen.swift	claimed	#770 laptop-flat	
+key	Sill.largerPicture	HostSettingsPanel.swift, StreamClient.swift, StreamScreen.swift	0.6.0	main	
+key	Sill.lastClose	LastCloseKeeper.swift	claimed	#674 cellular-close	
+key	Sill.liveActivities	HostSettingsPanel.swift, LiveActivityPolicy.swift	claimed	#725 live-activities	
+key	Sill.liveActivity.files	LiveActivityPolicy.swift	claimed	#725 live-activities	
+key	Sill.liveActivity.microphone	LiveActivityPolicy.swift	claimed	#725 live-activities	
+key	Sill.liveActivity.wayBack	LiveActivityPolicy.swift	claimed	#725 live-activities	
+key	Sill.macGroups	ConnectionList.swift, StreamClient+Remote.swift	0.6.0	main	
+key	Sill.macKeyCommands	HardwareKeyboardPolicy.swift, HostSettingsPanel.swift	0.7.0	main	
+key	Sill.macNicknames	Names.swift, StreamClient+Remote.swift	main	main	
+key	Sill.optionAsCommand	HardwareKeyMap.swift, HostSettingsPanel.swift	main	main	
+key	Sill.pasteRightAway	ClipboardChip.swift, HostSettingsPanel.swift, StreamClient+Clipboard.swift	0.6.0	main	
+key	Sill.pencilBrushOutline	HostSettingsPanel.swift, PenStrokes.swift	0.7.0	main	
+key	Sill.pencilIgnoreFingers	HostSettingsPanel.swift, PenStrokes.swift	0.7.0	main	
+key	Sill.pencilPressure	HostSettingsPanel.swift, PenStrokes.swift	0.7.0	main	
+key	Sill.pencilSmoothing	HostSettingsPanel.swift, PenStrokes.swift	0.7.0	main	
+key	Sill.photosAutoSave	HostSettingsPanel.swift, StreamClient+Files.swift	0.7.0	main	
+key	Sill.pictureInPicture	HostSettingsPanel.swift, StreamClient.swift	0.6.2	main	
+key	Sill.pictureSmoothing	HostSettingsPanel.swift, PictureSmoothing.swift	main	main	
+key	Sill.pinchZoomsMac	HostSettingsPanel.swift, PinchRouting.swift, StreamScreen.swift	0.7.0	main	
+key	Sill.protectLater	DeviceFiles.swift	claimed	#725 live-activities	
+key	Sill.quantumKeyNote	DeviceQuantumIdentity.swift	claimed	#666 pqc-identity	
+key	Sill.recordSound	HostSettingsPanel.swift, StreamClient+Recording.swift	0.7.0	main	
+key	Sill.reverseScroll	HostSettingsPanel.swift, StreamClient.swift	0.6.0	main	
+key	Sill.rotateOnMac	HostSettingsPanel.swift, PinchRouting.swift, StreamScreen.swift	0.7.0	main	
+key	Sill.savedMacs	SavedMacs.swift, StreamClient+Remote.swift	0.3.0	main	
+key	Sill.settings.favorites	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
+key	Sill.settings.favorites.foot	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
+key	Sill.settings.favorites.pick	SettingsFavoritesView.swift	claimed	#680 settings-favorites, #681 settings-search	
+key	Sill.settings.found	SettingsSearchView.swift	claimed	#681 settings-search	
+key	Sill.settings.pane	SettingsFoldRest.swift	claimed	#791 settings-fold-rest	
+key	Sill.settings.rows	SettingsPager.swift	main	main	
+key	Sill.settingsFavorites	HostSettingsPanel.swift, SettingsFavorites.swift	claimed	#680 settings-favorites, #681 settings-search	
+key	Sill.settingsTour	SettingsTourOverlay.swift, SettingsTourPolicy.swift	claimed	#778 tour-080	
+key	Sill.setup	SetupPolicy.swift, SetupScreen.swift	claimed	#724 first-run, #726 first-run-desktop, #727 first-run-island	
+key	Sill.setupDesktop	SetupPolicy.swift, SetupScreen.swift	claimed	#724 first-run, #726 first-run-desktop, #727 first-run-island	
+key	Sill.setupSkipped	SettingsTourOverlay.swift, SetupPolicy.swift	claimed	#778 tour-080	
+key	Sill.shakeToShowControls	FullScreenPolicy.swift, HostSettingsPanel.swift, StreamScreen.swift	0.6.2	main	
+key	Sill.shareCamera	HostSettingsPanel.swift, StreamClient+Camera.swift	main	main	
+key	Sill.shareClipboard	HostSettingsPanel.swift, StreamClient+Clipboard.swift	0.6.0	main	
+key	Sill.showFavorites	AppsList.swift, StreamScreen.swift	main	main	
+key	Sill.soundKey	CreaseStripView.swift, HostSettingsPanel.swift, PortraitStreamScreen.swift, SoundKey.swift	claimed	#753 sound-key	
+key	Sill.soundMuted	StreamClient+Audio.swift	0.6.0	main	
+key	Sill.standardFunctionKeys	FunctionKeys.swift, HostSettingsPanel.swift, PortraitStreamScreen.swift	main	main	
+key	Sill.startInFullScreen	FullScreenPolicy.swift, HostSettingsPanel.swift, StreamScreen.swift	main	main	
+key	Sill.swipeToType	HostSettingsPanel.swift, LaptopKeyboardView.swift, PortraitStreamScreen.swift, SwipeToType.swift	claimed	#755 swipe-typing	
+key	Sill.syncFolder	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
+key	Sill.syncNotices	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
+key	Sill.syncOwnNotices	HostSettingsPanel.swift, StreamClient+Files.swift	main	main	
+key	Sill.systemSuggestions	HostSettingsPanel.swift, SystemSuggestions.swift	claimed	#774 ios-suggestions	
+key	Sill.tapSuggestions	HostSettingsPanel.swift, LaptopKeyboardView.swift, TapSuggestions.swift	claimed	#773 tap-suggestions	
+key	Sill.textFieldKeyboard	HostSettingsPanel.swift, TextFieldKeyboard.swift	main	main	
+key	Sill.thisRun	LastCloseKeeper.swift	claimed	#674 cellular-close	
+key	Sill.thumbnailHold	HostSettingsPanel.swift, StreamScreen.swift, ThumbnailHold.swift	0.6.0	main	
+key	Sill.touchController	GamepadPolicy.swift, HostSettingsPanel.swift	main	main	
+key	Sill.touchControllerTrackpad	GamepadPolicy.swift, HostSettingsPanel.swift, StreamScreen.swift	claimed	#671 pad-trackpad	
+key	Sill.touchMode	HostSettingsPanel.swift, PointerPresence.swift, PortraitStreamScreen.swift, StreamScreen.swift	0.7.0	main	
+key	Sill.tourSeen	TourOverlay.swift	0.4.0	main	
+key	Sill.tourSkipped	TourOverlay.swift	0.4.0	main	
+key	Sill.tourVersion	TourOverlay.swift	0.6.0	main	
+key	Sill.trackpadGestures	HostSettingsPanel.swift, StreamClient.swift	0.4.0	main	
+key	Sill.trackpadSpeed	PointerPresence.swift, TrackpadSpeedRow.swift	main	main	
+key	Sill.widgetsTold2	StreamClient+QuickOpen.swift	claimed	#710 widgets-build, #725 live-activities	
+key	Sill.windowOrder.	Names.swift, StreamClient.swift	0.3.0	main	
+key	Sill.windowOrder.id.	Names.swift	main	main	
+key	SillCameraCorner	CameraCornerView.swift, HostSettingsPanel.swift	main	main	
+key	SillCameraCornerSettled	CameraCornerView.swift	claimed	#719 camera-island	
+key	SillIslandAtRest	DuoPostureReader.swift	claimed	#719 camera-island, #727 first-run-island	
+key	bringWindowsFill	HostSettingsPanel.swift	main	main	
+key	bringWindowsToDesktop	HostSettingsPanel.swift, StreamClient.swift	main	main	
+key	bringWindowsToDesktopSeeded	HostSettingsPanel.swift, StreamClient.swift	main	main	
+key	debugMode	HostSettingsPanel.swift, MoveCount.swift	claimed	#678 debug-mode	
+key	startOnVirtualDesktop	HostSettingsPanel.swift, StreamClient.swift	main	main	
+key	statsForNerds	HostSettingsPanel.swift, MoveCount.swift, StreamScreen.swift	main	main	
+key	statsForNerdsSize	StatsOverlay.swift	main	main	
+mackey	Sill.NoAnswer	AnswerWithin.swift	0.7.0	main	
+mackey	Sill.app	UpdateInstallPolicy.swift	0.6.2	main	
+mackey	Sill.connectionTest	HostStatus.swift, StreamCoordinator.swift	main	main	
+mackey	Sill.encoderExpectedRate	HEVCLevel.swift	main	main	
+mackey	Sill.encoderSecondPlace	EncoderSecondPlace.swift	main	main	
+mackey	Sill.settingsScreenCap	SettingsWindow.swift	0.6.0	main	
+mackey	Sill.zip	UpdateInstallPolicy.swift	0.6.2	main	
+mackey	Sill.zip.manifest	UpdateInstallPolicy.swift, UpdatePolicy.swift	0.6.2	main	
+mackey	Sill.zip.manifest-pq	UpdateInstallPolicy.swift	claimed	#667 pqc-update-key	
+mackey	Sill.zip.stop	UpdateInstallPolicy.swift	0.6.2	main	
+mackey	SillNativeTouch	HostSettings.swift	claimed	#720 native-touch-next, #721 native-touch-stops, #723 native-touch-ghost	
+mackey	appsLastUsed	AppDatesReader.swift	main	main	
+mackey	askedAccessibility	HostSettings.swift	0.3.0	main	
+mackey	askedScreenRecording	HostSettings.swift	0.3.0	main	
+mackey	awayBitrate	HostSettings.swift	0.5.1	main	
+mackey	awayCaptureScale	HostSettings.swift	0.5.1	main	
+mackey	bitrate	HostSettings.swift	0.3.0	main	
+mackey	cameraExtensionBuild	CameraExtensionManager.swift	main	main	
+mackey	cameraFillsUpright	HostSettings.swift	main	main	
+mackey	captureScale	HostSettings.swift	0.3.0	main	
+mackey	darkenCoversDrops	HostSettings.swift	0.7.0	main	
+mackey	darkenHidesPointer	HostSettings.swift	0.7.0	main	
+mackey	darkenKeysLock	HostSettings.swift	0.7.0	main	
+mackey	darkenOnlyAway	HostSettings.swift	0.7.0	main	
+mackey	darkenScreen	HostSettings.swift	0.7.0	main	
+mackey	darkenSilencesSpeakers	HostSettings.swift	0.7.0	main	
+mackey	darkenVoiceOverLocks	HostSettings.swift	0.7.0	main	
+mackey	darkenWait	HostSettings.swift	0.7.0	main	
+mackey	deviceCamera	HostSettings.swift	main	main	
+mackey	deviceControllers	HostSettings.swift	main	main	
+mackey	deviceIcons	HostSettings.swift	main	main	
+mackey	deviceMicrophone	HostSettings.swift	main	main	
+mackey	directHintAnswered	HostSettings.swift	main	main	
+mackey	directUnusedSince	HostSettings.swift	main	main	
+mackey	directWireless	HostSettings.swift	0.3.0	main	
+mackey	displayMakeStops	DisplayMakeGuard.swift	0.7.0	main	
+mackey	filesFolder	HostSettings.swift	0.7.0	main	
+mackey	fillPicture	HostSettings.swift	main	main	
+mackey	followsFullScreenApps	HostSettings.swift	claimed	#668 fs-follow-app	
+mackey	hdr	HostSettings.swift	main	main	
+mackey	headlessDisplay	HostSettings.swift	0.7.0	main	
+mackey	internetAccess	HostSettings.swift	0.3.0	main	
+mackey	lastBuiltInDisplayPoints	WindowCatalog.swift	0.7.0	main	
+mackey	lockAfterSession	HostSettings.swift	0.7.0	main	
+mackey	lockNotAfterUnlockHere	HostSettings.swift	0.7.0	main	
+mackey	lockOnlyAfterAway	HostSettings.swift	0.7.0	main	
+mackey	lockSleepsDisplay	HostSettings.swift	0.7.0	main	
+mackey	lockWait	HostSettings.swift	0.7.0	main	
+mackey	logShowsStats	HostSettings.swift	0.3.0	main	
+mackey	macMicLevels	MacKeyDoer: the levels of the microphones it muted	claimed	#763 key-row-mac-keys	left alone
+mackey	openKeyFolders	MacKeyDoer: how Documents, Desktop and Downloads went when the Open key last opened them	claimed	#763 key-row-mac-keys	left alone
+mackey	macName	HostSettings.swift	main	main	
+mackey	maxFPS	HostSettings.swift	0.3.0	main	
+mackey	menuBarIcon	HostSettings.swift	main	main	
+mackey	menuBarIconFollows	HostSettings.swift	main	main	
+mackey	nativeTouch	HostSettings.swift	claimed	#720 native-touch-next, #721 native-touch-stops, #723 native-touch-ghost	
+mackey	offConsoleView	HostSettings.swift	0.6.1	main	
+mackey	permissionsOnboardingDismissed	HostSettings.swift	0.3.0	main	
+mackey	prioritizeSpeed	HostSettings.swift	0.3.0	main	
+mackey	remoteAccess	HostSettings.swift	0.3.0	main	
+mackey	remoteAddressName	HostSettings.swift	0.3.0	main	
+mackey	remoteDevicesSeen	HostSettings.swift	0.3.0	main	
+mackey	remotePort	HostSettings.swift	0.3.0	main	
+mackey	sendAudio	HostSettings.swift	0.6.0	main	
+mackey	sendAudioSettled	HostSettings.swift	0.7.0	main	
+mackey	settingsTab	HostSettings.swift	0.3.0	main	
+mackey	shareClipboard	HostSettings.swift	0.6.0	main	
+mackey	shareClipboardImages	HostSettings.swift	0.7.0	main	
+mackey	shareFiles	HostSettings.swift	0.7.0	main	
+mackey	shortcutsByDevices	HostSettings: Devices Can Run Your Shortcuts	claimed	#763 key-row-mac-keys	left alone
+mackey	showPairingWindowToScreenSharing	HostSettings.swift	0.6.0	main	
+mackey	syncFolder	HostSettings.swift	main	main	
+mackey	terminalPairing	HostSettings.swift	main	main	
+mackey	unlockByDevices	HostSettings.swift	main	main	
+mackey	updateCheck	HostSettings.swift	0.3.0	main	
+mackey	virtualDesktop	HostSettings.swift	0.7.0	main	
+mackey	virtualDesktopApps	HostSettings.swift	0.7.0	main	
+mackey	virtualDesktopDevices	HostSettings.swift	0.7.0	main	
+mackey	virtualDesktopHz	HostSettings.swift	0.7.0	main	
+mackey	virtualDesktopOnlyWhileShown	HostSettings.swift	claimed	#638 vd-stays	
+mackey	virtualDesktopSize	HostSettings.swift	0.7.0	main	
+mackey	virtualDesktopWait	HostSettings.swift	0.7.0	main	
+mackey	virtualDisplay	HostSettings.swift	0.3.0	main	

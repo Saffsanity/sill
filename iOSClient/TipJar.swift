@@ -279,79 +279,79 @@ struct TipFlow: Equatable {
 extension TipJar {
     /// Every word of the Tip Jar. Prices are only ever the App Store's (`TipOffer.shown`), handed in.
     enum Copy {
-        static let rowTitle = "Tip Jar"
-        static let rowFootnote = "Totally optional. A tip doesn’t unlock anything."
+        static let rowTitle = String(localized: "Tip Jar")
+        static let rowFootnote = String(localized: "Totally optional. A tip doesn’t unlock anything.")
 
-        static let pageTitle = "Tip Jar"
-        static let intro = "Sill is free, and a tip doesn’t unlock anything. It just really helps me keep working on it. Thank you so much!"
-        static let test = "This is a test version, so you won’t be charged."
-        static func tab(_ kind: Kind) -> String { kind == .once ? "One Time" : "Monthly" }
+        static let pageTitle = String(localized: "Tip Jar")
+        static let intro = String(localized: "Sill is free, and a tip doesn’t unlock anything. It just really helps me keep working on it. Thank you so much!")
+        static let test = String(localized: "This is a test version, so you won’t be charged.")
+        static func tab(_ kind: Kind) -> String { kind == .once ? String(localized: "One Time") : String(localized: "Monthly") }
         static func amountsFootnote(_ kind: Kind) -> String? {
-            kind == .monthly ? "A monthly tip renews every month until you cancel." : nil
+            kind == .monthly ? String(localized: "A monthly tip renews every month until you cancel.") : nil
         }
         /// VoiceOver on an amount's button.
         static func amountLabel(_ offer: TipOffer) -> String {
-            offer.kind == .once ? "Tip \(offer.shown), one time" : "Tip \(offer.shown) every month"
+            offer.kind == .once ? String(localized: "Tip \(offer.shown), one time") : String(localized: "Tip \(offer.shown) every month")
         }
         /// For a page that is open while the tips are taken off sale.
-        static let noneNow = "Tips aren’t available right now."
-        static let cancelled = "No problem! You didn’t tip, and you weren’t charged."
+        static let noneNow = String(localized: "Tips aren’t available right now.")
+        static let cancelled = String(localized: "No problem! You didn’t tip, and you weren’t charged.")
 
-        static let other = "Other Amount"
+        static let other = String(localized: "Other Amount")
         /// Over the prices a typed amount found; nil where it found itself, or nothing.
         static func found(_ match: Match) -> String? {
             switch match {
             case .exact, .notAnAmount: return nil
-            case .between: return "I don’t have that exact amount. These are the closest:"
-            case .below(let smallest): return "The smallest tip here is \(smallest.shown)."
-            case .above(let largest): return "That’s so generous! The most you can tip here is \(largest.shown)."
+            case .between: return String(localized: "I don’t have that exact amount. These are the closest:")
+            case .below(let smallest): return String(localized: "The smallest tip here is \(smallest.shown).")
+            case .above(let largest): return String(localized: "That’s so generous! The most you can tip here is \(largest.shown).")
             }
         }
-        static func tipButton(_ offer: TipOffer) -> String { "Tip \(offer.shown)" }
+        static func tipButton(_ offer: TipOffer) -> String { String(localized: "Tip \(offer.shown)") }
 
-        static let sureTitle = "Are You Sure?"
+        static let sureTitle = String(localized: "Are You Sure?")
         /// Under the amount in large type. A subscription's page has to say its name (Apple's agreement, Schedule 2, 3.8).
-        static func sureLength(_ kind: Kind) -> String { kind == .once ? "one time" : "Monthly Tip, every month" }
+        static func sureLength(_ kind: Kind) -> String { kind == .once ? String(localized: "one time") : String(localized: "Monthly Tip, every month") }
         static func sure(_ offer: TipOffer) -> String {
             offer.kind == .once
-                ? "Tip \(offer.shown) once? Nothing gets unlocked. Sill is free either way."
-                : "Just making sure! You’re about to tip \(offer.shown) every month. You’ll pay \(offer.shown) today, then \(offer.shown) each month until you cancel."
+                ? String(localized: "Tip \(offer.shown) once? Nothing gets unlocked. Sill is free either way.")
+                : String(localized: "Just making sure! You’re about to tip \(offer.shown) every month. You’ll pay \(offer.shown) today, then \(offer.shown) each month until you cancel.")
         }
         /// Where to cancel, on a monthly tip's "Are You Sure?".
         static func whereToCancel(device: String) -> String {
-            "You can cancel any time, right here in the Tip Jar or in your \(device)’s Settings app, under your name › Subscriptions."
+            String(localized: "You can cancel any time, right here in the Tip Jar or in your \(device)’s Settings app, under your name › Subscriptions.")
         }
         /// For someone who has a monthly tip already.
         static func replaces(_ active: ActiveTip) -> String {
-            active.shown.map { "This replaces your \($0) a month." } ?? "This replaces the monthly tip you have now."
+            active.shown.map { String(localized: "This replaces your \($0) a month.") } ?? String(localized: "This replaces the monthly tip you have now.")
         }
         static func yes(_ offer: TipOffer) -> String {
-            offer.kind == .once ? "Yes, Tip \(offer.shown)" : "Yes, Tip \(offer.shown) a Month"
+            offer.kind == .once ? String(localized: "Yes, Tip \(offer.shown)") : String(localized: "Yes, Tip \(offer.shown) a Month")
         }
-        static let goBack = "Go Back"
-        static let buying = "Waiting for the App Store"
-        static let privacy = "Privacy Policy"
-        static let terms = "Terms"
+        static let goBack = String(localized: "Go Back")
+        static let buying = String(localized: "Waiting for the App Store")
+        static let privacy = String(localized: "Privacy Policy")
+        static let terms = String(localized: "Terms")
 
-        static let thanksTitle = "Thank You"
-        static let thanks = "Thank you so much! This genuinely means a lot."
+        static let thanksTitle = String(localized: "Thank You (tip)", defaultValue: "Thank You", comment: "The title over the thanks for a tip just given")
+        static let thanks = String(localized: "Thank you so much! This genuinely means a lot.")
         static func thanksDetail(_ offer: TipOffer) -> String {
-            offer.kind == .once ? "You tipped \(offer.shown), one time."
-                : "You tip \(offer.shown) every month now. You can change or cancel it here any time."
+            offer.kind == .once ? String(localized: "You tipped \(offer.shown), one time.")
+                : String(localized: "You tip \(offer.shown) every month now. You can change or cancel it here any time.")
         }
-        static let waitingTitle = "Almost There"
-        static let waiting = "Waiting for approval. Nothing has been charged yet."
-        static let failedTitle = "Something Went Wrong"
-        static let failed = "That didn’t go through, and I don’t think you were charged. Your receipts from Apple will tell you for sure."
-        static let changedTitle = "The Price Changed"
-        static let changed = "The price just changed, so I stopped before anything was charged. Please pick your amount again."
+        static let waitingTitle = String(localized: "Almost There")
+        static let waiting = String(localized: "Waiting for approval. Nothing has been charged yet.")
+        static let failedTitle = String(localized: "Something Went Wrong")
+        static let failed = String(localized: "That didn’t go through, and I don’t think you were charged. Your receipts from Apple will tell you for sure.")
+        static let changedTitle = String(localized: "The Price Changed")
+        static let changed = String(localized: "The price just changed, so I stopped before anything was charged. Please pick your amount again.")
 
         static func active(_ tip: ActiveTip) -> String {
-            tip.shown.map { "You tip \($0) every month. Thank you so much!" } ?? "You tip every month. Thank you so much!"
+            tip.shown.map { String(localized: "You tip \($0) every month. Thank you so much!") } ?? String(localized: "You tip every month. Thank you so much!")
         }
-        static func ends(on day: String) -> String { "You canceled it, so it ends on \(day)." }
-        static let manage = "Change or Cancel"
-        static let restore = "Restore Purchases"
-        static let refund = "Ask Apple for a Refund"
+        static func ends(on day: String) -> String { String(localized: "You canceled it, so it ends on \(day).") }
+        static let manage = String(localized: "Change or Cancel")
+        static let restore = String(localized: "Restore Purchases")
+        static let refund = String(localized: "Ask Apple for a Refund")
     }
 }

@@ -53,12 +53,15 @@ public struct MacInfo: Codable, Hashable, Sendable {
     public var internet: Bool
     /// In dial order; empty while Remote Access is off and no pairing window is open.
     public var addresses: [MacAddress]
+    /// What kind of Mac it is, in MacKind's words ("macmini"), so a device draws that Mac's own shape. Since 2026-12-25;
+    /// absent from an older Mac and from one that cannot tell, and then no particular Mac is drawn.
+    public var kind: String?
 
     public init(v: Int = 1, macID: String, name: String, issuedAt: Double, remoteAccess: Bool, remotePort: Int,
-                internet: Bool, addresses: [MacAddress]) {
+                internet: Bool, addresses: [MacAddress], kind: String? = nil) {
         self.v = v; self.macID = macID; self.name = name; self.issuedAt = issuedAt
         self.remoteAccess = remoteAccess; self.remotePort = remotePort; self.internet = internet
-        self.addresses = addresses
+        self.addresses = addresses; self.kind = kind
     }
 }
 
@@ -129,9 +132,17 @@ public struct PairRequest: Codable, Sendable {
     /// (DiscoveryPolicy.onCable); absent otherwise. The Mac pairs by itself only when its own rule
     /// (CableLink) agrees as well, so the claim can only narrow what the Mac does.
     public var cable: Bool?
+    /// "ask" with `cable` only: true when the device keeps this connection open for the answer of the person at the Mac,
+    /// and takes a kind 20 with `waiting` before the last one. A Mac from before the question skips it and answers once.
+    public var waits: Bool?
+    /// "ask" with `cable` only: true when nobody tapped: the device asked as it was plugged in. Sent only to a Mac whose
+    /// record says it asks (CableTXT); a Mac that would not ask answers "closed" and pairs nothing.
+    public var plugged: Bool?
 
-    public init(v: Int = PairRequest.version, method: String, proof: String, name: String, model: String?, cable: Bool? = nil) {
+    public init(v: Int = PairRequest.version, method: String, proof: String, name: String, model: String?, cable: Bool? = nil,
+                waits: Bool? = nil, plugged: Bool? = nil) {
         self.v = v; self.method = method; self.proof = proof; self.name = name; self.model = model; self.cable = cable
+        self.waits = waits; self.plugged = plugged
     }
 
     public static let qr = "qr", code = "code", ask = "ask"
@@ -145,7 +156,7 @@ public struct PairRequest: Codable, Sendable {
     public static let version = 1
 }
 
-/// Kind 20: the Mac's answer to kind 19. The Mac closes the connection after sending it.
+/// Kind 20: the Mac's answer to kind 19. The Mac closes the connection after sending it, unless it carries `waiting`.
 public struct PairResult: Codable, Sendable {
     public var ok: Bool
     /// ok: base64url(proof_M), checked by the device before it saves anything.
@@ -176,18 +187,27 @@ public struct PairResult: Codable, Sendable {
     /// public build (`knownReasons`, which its devices word themselves): a later host sends one
     /// with any reason it adds, as a new goodbye carries its `message`.
     public var message: String?
+    /// True only to a device whose ask said `waits`: the person at the Mac has not answered yet, `reason` says what they
+    /// have to do ("asking": click Allow; "locked": unlock the Mac first), and another kind 20 follows on this connection.
+    /// Nil, and left out of the JSON, in every other kind 20.
+    public var waiting: Bool?
 
     public init(ok: Bool, proof: String? = nil, macID: String? = nil, name: String? = nil, recognitionKey: String? = nil,
                 reason: String? = nil, triesLeft: Int? = nil, retryAfter: Double? = nil, method: String? = nil,
-                message: String? = nil) {
+                message: String? = nil, waiting: Bool? = nil) {
         self.ok = ok; self.proof = proof; self.macID = macID; self.name = name; self.recognitionKey = recognitionKey
         self.reason = reason; self.triesLeft = triesLeft; self.retryAfter = retryAfter; self.method = method
+        self.waiting = waiting
         self.message = message
     }
 
     public static let code = "code", closed = "closed", expired = "expired", stopped = "stopped", busy = "busy"
     public static let shown = "shown", openOnMac = "openOnMac", locked = "locked"
-    /// `method`'s one value: paired by itself over the USB cable.
+    /// After an ask over the USB cable, from a Mac that asks its person first: the question is up on its screen, and Don't
+    /// Allow was clicked (with `retryAfter`: too often, so not again for that long). Not in `knownReasons`: each goes with
+    /// `message` to a device that did not say `waits`, and "declined" always does.
+    public static let asking = "asking", declined = "declined"
+    /// `method`'s one value: paired over the USB cable, by itself or after Allow on the Mac.
     public static let cable = "cable"
 
     /// The refusals a device from the first public build words itself, after an ask or a proof: the

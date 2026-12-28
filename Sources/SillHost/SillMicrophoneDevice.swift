@@ -25,6 +25,13 @@ package enum SillMicrophoneDevice {
         return Reading(state: state, feed: feed, microphone: microphone, appUses: microphone.map(runningSomewhere) ?? false)
     }
 
+    /// What the two bundles alone say, with nothing asked of the Mac's sound service, whose answer has no time limit: before
+    /// the first `read`, on the main thread. Installed reads as not started until that says the feed is there.
+    package static func stateByFiles(app: URL?) -> MicrophoneSetup.State {
+        MicrophoneSetup.state(installed: version(URL(fileURLWithPath: MicrophoneSetup.installedPath)),
+                              bundled: app.flatMap { version($0.appendingPathComponent(MicrophoneSetup.bundledSubpath)) }, feedFound: false)
+    }
+
     /// A plug-in bundle's CFBundleVersion as a build number; nil when it is not there or says none.
     package static func version(_ bundle: URL) -> Int? {
         let plist = bundle.appendingPathComponent("Contents/Info.plist")

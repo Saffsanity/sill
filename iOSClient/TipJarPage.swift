@@ -261,6 +261,7 @@ private struct TipAmounts: View {
         return Section {
             HStack(spacing: 10) {
                 TextField(TipJar.Copy.other, text: field)
+                    .typedOnLaptopKeyboard()
                     .keyboardType(.numberPad)
                     .onSubmit { if case .exact(let offer) = match { choose(offer) } }
                 if let currency = choices.first?.currency {
