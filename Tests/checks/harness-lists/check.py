@@ -33,10 +33,10 @@ HARNESSES = {
     "restore-probe": ("Scripts/restore-probe/run.sh", ["Scripts/restore-probe/run.sh"], 2, "stop"),
     "away-rate": ("Scripts/away-rate-check/live.py", ["python3", "-c", CALL, "Scripts/away-rate-check/live.py", "rule", "OUT"], 1),
     "ethernet": ("Scripts/ethernet-check/live.py", ["python3", "-c", CALL, "Scripts/ethernet-check/live.py", "tool", "OUT"], 1),
-    "trackpad-mockup": ("Scripts/trackpad-mockup/build.sh", ["Scripts/trackpad-mockup/build.sh", "OUT/page.html"], 1),
-    "tls-check": ("Scripts/tls-check/build.sh", ["Scripts/tls-check/build.sh"], 1),
     "identity-check": ("Scripts/identity-check/build.sh", ["Scripts/identity-check/build.sh"], 1),
     "identity-old": ("Scripts/identity-check/old.sh", ["Scripts/identity-check/old.sh", ".", "OUT/old"], 1),
+    "tls-check": ("Scripts/tls-check/build.sh", ["Scripts/tls-check/build.sh"], 1),
+    "trackpad-mockup": ("Scripts/trackpad-mockup/build.sh", ["Scripts/trackpad-mockup/build.sh", "OUT/page.html"], 1),
     "sign-nightly": ("Scripts/sign-nightly.sh", ["Scripts/sign-nightly.sh", "--new-key", "--key-file", "OUT/none"], 1, "stop"),
     "sign-update": ("Scripts/sign-update.sh", ["Scripts/sign-update.sh", "--install-signer", "--yes"], 1, "stop"),
     "touchrig": ("Tests/touchrig/run.sh", ["Tests/touchrig/run.sh", "lists"], 1, "stop"),
@@ -45,6 +45,7 @@ HARNESSES = {
 # What compiles the apps' files but keeps no list this check could try: each with what does try it.
 ELSEWHERE = {
     "Scripts/release-ios.sh": "the Xcode project (CI builds it) and Scripts/asc.swift alone (Tests/checks/asc)",
+    "Scripts/sync-strings.sh": "each module whole, as the package's and the Xcode project's own builds have it (CI builds both)",
     "Scripts/harness-photos/photos.py": "the Xcode project (CI builds it) and its own two files alone",
 }
 TOOLS = ("swiftc", "swift", "xcrun", "codesign", "otool", "nm", "clang", "open", "osascript", "xcodebuild", "hdiutil", "killall", "pkill")

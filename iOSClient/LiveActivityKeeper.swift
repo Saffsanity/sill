@@ -153,6 +153,7 @@ final class LiveActivityKeeper: ObservableObject {
         for e in entries {
             guard let client = e.client else { continue }
             client.liveCardChanged(board.goesOn(e.id))
+            client.liveSoundChanged()
             client.liveKeepChanged()
         }
     }

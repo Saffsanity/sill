@@ -1,0 +1,3 @@
+# Trials.swift is inside `#if DEBUG` as a whole, so it is compiled with it.
+flags: -D DEBUG
+iOSClient/Trials.swift

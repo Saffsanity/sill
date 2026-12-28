@@ -24,10 +24,20 @@ MUTANTS = [
     ("the highest free number", P, "let number = (1...Gamepad.maxPads).first { n in", "let number = (1...Gamepad.maxPads).reversed().first { n in"),
     ("a missing slot removed, as until 2026-12-24", P, "!elsewhere.contains(p.slot) { effects += putAway(p.number, session) }", "!elsewhere.contains(p.slot) { effects += remove(p.number) }"),
     ("a missing slot keeps its buttons", P, "for p in players where p.key == peer.key && named[p.slot] == nil && !elsewhere.contains(p.slot) { effects += putAway(p.number, session) }", "for p in players where false { effects += putAway(p.number, session) }"),
-    ("combined, a second controller kept for a game to see", P, "        if list.combined == true {\n", "        if false {\n"),
-    ("a second player goes though nothing is combined", P, "        if list.combined == true {\n", "        if true {\n"),
-    ("combined, the one player goes with its last controller", P, "p.slot != Gamepad.combinedSlot && named[p.slot] == nil { effects += remove", "named[p.slot] == nil { effects += remove"),
-    ("combined, another device's players go", P, "for p in players where p.key == peer.key && p.slot != Gamepad.combinedSlot", "for p in players where p.slot != Gamepad.combinedSlot"),
+    ("combined, a second controller kept for a game started later", P, "effects += played ? putAway(p.number, session) : remove(p.number)", "effects += putAway(p.number, session)"),
+    ("combined in a game, its second controller disconnects, as until 2026-12-28", P, "effects += played ? putAway(p.number, session) : remove(p.number)", "effects += remove(p.number)"),
+    ("a second player goes though nothing is combined", P, "        if list.combined == true, let key = peer.key {\n", "        if let key = peer.key {\n"),
+    ("combined, the one player goes with its last controller", P, "p.slot != Gamepad.combinedSlot && named[p.slot] == nil {\n", "named[p.slot] == nil {\n"),
+    ("combined, another device's players go", P, "for p in players where p.key == key && p.slot != Gamepad.combinedSlot", "for p in players where p.slot != Gamepad.combinedSlot"),
+    ("another device's game keeps this one's", P, "players.contains { $0.key == key && $0.used }", "players.contains { $0.used }"),
+    ("no press is ever a use", P, "{ players[i].used = true }", "{}"),
+    ("a tap is no use", P, "if state.holdsAnything || !state.tapped.isEmpty { players[i].used", "if state.holdsAnything { players[i].used"),
+    ("a report at rest is a use", P, "if state.holdsAnything || !state.tapped.isEmpty { players[i].used", "if true { players[i].used"),
+    ("combined, the player in the first slot, whichever it is", P, "            firstTakesCombinedSlot(key)\n", ""),
+    ("combined, the last player is the one", P, ".map(\\.number).min(), let i", ".map(\\.number).max(), let i"),
+    ("combined, another device's first player is the one", P, "guard let first = players.filter({ $0.key == key }).map", "guard let first = players.map"),
+    ("two players in the first slot", P, "{ reslot(other, players[i].slot) }", "{ _ = other }"),
+    ("a player's state in its old slot", P, "players[i].slot = slot; players[i].state.slot = slot", "players[i].slot = slot"),
     ("another controller in the same place not said", P, "                effects.append(.line(PadCopy.joinedLine(device: peer.name, controller: named[slot]!, player: players[i].number)))\n", ""),
     ("a new name not taken", P, "                players[i].name = named[slot]!\n", ""),
     ("a controller back said twice", P, "            players[i].name = lists[session]?[slot] ?? players[i].name\n            return [.line(PadCopy.joinedLine(device: peer.name, controller: players[i].name,", "            return [.line(PadCopy.joinedLine(device: peer.name, controller: lists[session]?[slot] ?? players[i].name,"),
@@ -217,6 +227,9 @@ MUTANTS = [
     ("its sensors without a measure", I, "540, 540, 8192, -8192", "0, 0, 8192, -8192"),
     ("Sill's own serial for it", I, "self == .playstation ? DualShockReports.address(number).map", "self == .plain ? DualShockReports.address(number).map"),
 ]
+# MUTANTS_NAMED=<text>[,<text>]: only the mutants whose name holds one of them.
+if os.environ.get("MUTANTS_NAMED"):
+    MUTANTS = [m for m in MUTANTS if any(t in m[0] for t in os.environ["MUTANTS_NAMED"].split(","))]
 # MUTANTS_ONLY=<text>[,<text>]: only the mutants of the files whose path holds one of them; MUTANTS_JOBS=<n>: that many at a time.
 if os.environ.get("MUTANTS_ONLY"):
     MUTANTS = [m for m in MUTANTS if any(t in m[1] for t in os.environ["MUTANTS_ONLY"].split(","))]

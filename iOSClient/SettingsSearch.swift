@@ -6,19 +6,21 @@ import Foundation
 ///
 /// Every word typed must begin a word of the setting: of its name, else of its choices and the everyday words people have for it
 /// (`everyday`), else of its menu's name, else, from three letters on, of the notes under it. It stands as high as the worst
-/// of its words does; within that, settings keep their menus' order. The Mac's own name is no word of any setting's.
+/// of its words does; within that, settings keep their menus' order. The Mac's own name is no word of any setting's; the words it is
+/// given have that name between two marks (`naming`), so it is known by its place, whatever the Mac is called.
 ///
 /// Pure (Foundation), so Tests/checks/settings-favorites compiles it with SettingsMenus.swift and SettingsFavorites.swift.
 struct SettingsSearch {
     typealias Setting = SettingsMenus.Setting
 
-    /// A setting in words, as they are shown now.
+    /// A setting in words, as they are shown now but for the marks round the Mac's name (`naming`); `shown`, its name as it is read.
     struct Entry: Equatable {
         let setting: Setting
         let title: String
         var choices: [String] = []
         /// The sentences under its row that are about it.
         var notes: [String] = []
+        var shown: String { SettingsSearch.shown(title) }
     }
 
     /// Where a word was found, the best first.
@@ -49,12 +51,11 @@ struct SettingsSearch {
     private let all: [Indexed]
     let entries: [Entry]
 
-    /// `mac`: the Mac's name, wherever it stands in a title or a note.
-    init(_ entries: [Entry], mac: String) {
+    init(_ entries: [Entry]) {
         self.entries = entries
         func without(_ text: String, _ instead: String) -> String {
             var out = "", at = text.startIndex
-            for name in Self.names(mac, in: text) {
+            for name in Self.names(in: text) {
                 out += text[at..<name.lowerBound] + instead
                 at = name.upperBound
             }
@@ -124,23 +125,32 @@ struct SettingsSearch {
         text.filter { $0 != "’" && $0 != "'" }.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil).lowercased()
     }
 
-    /// Where the Mac's name stands in `text` as a name. Not as letters of a longer word: a Mac called "M" is not in "Mute", nor
-    /// one called "Desk" in "Desktop", and taken out of them the setting was no longer found by its own name.
-    static func names(_ mac: String, in text: String) -> [Range<String.Index>] {
-        guard !mac.isEmpty else { return [] }
-        return text.ranges(of: mac).filter { name in
-            let before = name.lowerBound > text.startIndex ? text[text.index(before: name.lowerBound)] : " "
-            let after = name.upperBound < text.endIndex ? text[name.upperBound] : " "
-            return !(before.isLetter || before.isNumber) && !(after.isLetter || after.isNumber)
+    // Round the Mac's name in the words a search looks through: two characters of Unicode's private use, no letters, never drawn.
+    private static let opens: Character = "\u{E000}", closes: Character = "\u{E001}"
+
+    /// The Mac's name as the panel puts it into those words, so that the search knows it by where it stands. By its letters alone a Mac
+    /// called "Desktop" was taken out of "Virtual Desktop", which was then found by neither word nor marked.
+    static func naming(_ mac: String) -> String { "\(opens)\(mac)\(closes)" }
+
+    /// Those words as a person reads them.
+    static func shown(_ text: some StringProtocol) -> String { String(text.filter { $0 != opens && $0 != closes }) }
+
+    /// Where the Mac's name stands in `text`, its marks with it; to an end of a text that was cut within it.
+    static func names(in text: String) -> [Range<String.Index>] {
+        var out: [Range<String.Index>] = [], from: String.Index?
+        for i in text.indices {
+            if text[i] == opens { from = i }
+            if text[i] == closes { out.append((from ?? text.startIndex)..<text.index(after: i)); from = nil }
         }
+        return from.map { out + [$0..<text.endIndex] } ?? out
     }
 
-    /// A note's sentences, each with its stop.
+    /// A note's sentences, each with its stop; a stop in the Mac's name ends none.
     static func sentences(_ text: String) -> [String] {
         var out: [String] = [], now = ""
         for word in text.split(separator: " ", omittingEmptySubsequences: true) {
             now += (now.isEmpty ? "" : " ") + word
-            if let last = word.last, ".!?".contains(last) { out.append(now); now = "" }
+            if let last = word.last, ".!?".contains(last), now.lastIndex(of: opens) ?? now.startIndex <= now.lastIndex(of: closes) ?? now.startIndex { out.append(now); now = "" }
         }
         return now.isEmpty ? out : out + [now]
     }
@@ -157,10 +167,10 @@ struct SettingsSearch {
 
     /// Where the words typed stand in `text`, to be marked: the letters typed of each word that begins with them, the Mac's name
     /// left out.
-    static func marks(_ text: String, _ typed: String, mac: String) -> [Range<String.Index>] {
+    static func marks(_ text: String, _ typed: String) -> [Range<String.Index>] {
         let words = words(typed)
         guard !words.isEmpty else { return [] }
-        let names = Self.names(mac, in: text)
+        let names = Self.names(in: text)
         var out: [Range<String.Index>] = [], at = text.startIndex
         while at < text.endIndex {
             guard text[at].isLetter || text[at].isNumber else { at = text.index(after: at); continue }
@@ -180,19 +190,46 @@ struct SettingsSearch {
     }
 
     /// A long sentence for one line, begun near the first word that was found and ended at a whole one.
-    static func excerpt(_ line: String, _ typed: String, mac: String) -> String {
+    static func excerpt(_ line: String, _ typed: String) -> String {
         var text = line
-        if let first = marks(line, typed, mac: mac).first?.lowerBound, line.distance(from: line.startIndex, to: first) > 34 {
+        if let first = marks(line, typed).first?.lowerBound, shown(line[..<first]).count > 34 {
             let from = line.index(first, offsetBy: -26)
             if let space = line[from..<first].firstIndex(of: " ") { text = "… " + line[line.index(after: space)...] }
         }
-        guard text.count > longest else { return text }
-        let cut = text.prefix(longest - 1)
+        let over = shown(text).count - longest
+        guard over > 0 else { return text }
+        let cut = text.prefix(text.count - over - 1)
         var short = cut.lastIndex(of: " ").map { String(cut[..<$0]) } ?? String(cut)
         while let last = short.last, ",.:;".contains(last) { short.removeLast() }
         return short + " …"
     }
     static let longest = 62
+
+    // MARK: - Its keyboard
+
+    /// Whether the search still has the keyboard after a turn or a fold. One list and two pages have a field each: as one takes the
+    /// other's place the focus goes with the old one, and the new one is given it. A fold lays the pane out more than once on its way
+    /// (flat, half open, closed), and the next layout can come before the field of the one before it has the keyboard, so one lost
+    /// within `fold` was lost to the fold.
+    struct Keyboard: Equatable {
+        static let fold = 1.0
+        private var has = false
+        private var lostAt: Double?
+
+        init() {}
+
+        /// The field has it now, or not any more.
+        mutating func changed(_ now: Bool, at time: Double) {
+            if has, !now { lostAt = time }
+            has = now
+        }
+
+        /// The person went elsewhere: it is not for the next layout's field.
+        mutating func putAway() { has = false; lostAt = nil }
+
+        /// Another layout's field takes the place of the last one's at `time`: whether the keyboard is for it.
+        func comesBack(at time: Double) -> Bool { has || lostAt.map { time - $0 <= Self.fold } ?? false }
+    }
 
     // MARK: - The everyday words
 
@@ -215,8 +252,13 @@ struct SettingsSearch {
         .followPointer: "mouse cursor zoom pan", .thumbnailHold: "thumbnail long press close minimize delay",
         .gestures: "swipe mission control app expose spaces show desktop spread", .pinch: "zoom magnify gesture",
         .rotate: "turn gesture two fingers",
-        .textFields: "typing type automatic", .hideThumbnails: "keyboard windows", .clipboard: "copy paste pasteboard",
+        .textFields: "typing type automatic", .suggestions: "predictive autocomplete spelling typo typing words", .hideThumbnails: "keyboard windows", .clipboard: "copy paste pasteboard",
         .pasteRightAway: "copy clipboard", .paste: "copy clipboard", .clipboardImages: "copy paste clipboard photos pictures",
+        .laptopKeyboard: "duo ipad fold hinge typing trackpad mac keys fn", .laptopFlat: "duo laptop keyboard layout unfolded upright",
+        .creaseStrip: "duo fold hinge strip icons buttons apps windows",
+        .swipeToType: "duo fold glide words gesture experimental", .wordSuggestions: "duo fold predictive autocomplete typing autocorrect",
+        .soundKey: "mute volume speaker quiet button row",
+        .keyRow: "customize arrange order width wide pin preset shortcut snippet toolbar buttons keyboard",
         .arrowKeys: "cursor keyboard", .functionKeys: "f1 f12 fn keyboard", .standardFunctionKeys: "f1 f12 fn keyboard",
         .appsKeyboard: "search apps typing", .holdToLock: "sticky keys command option control shift keyboard",
         .dictatedLineBreaks: "voice return enter newline chat", .macKeyCommands: "command keyboard",
@@ -233,7 +275,7 @@ struct SettingsSearch {
         .pairDevice: "remote code vpn internet", .highFrameRateAway: "fps 120 cellular data remote", .name: "device rename",
         .keepInBackground: "battery disconnect app switch", .liveActivities: "lock screen dynamic island background microphone files progress", .unlock: "password lock fingerprint face security login",
         .appIcon: "logo home screen", .cameraCorner: "cover ring dots animation dynamic island", .hingeDown: "rotate rotation landscape",
-        .hideAa: "text size font", .tour: "help how tutorial guide", .whatsNew: "help changes update release",
+        .hideAa: "text size font", .language: "english japanese translation locale region", .tour: "help how tutorial guide", .settingsTour: "help how tutorial guide tips", .whatsNew: "help changes update release", .tips: "donate support money sponsor coffee",
         .setUpAgain: "first time setup start over begin wizard help",
         .thanks: "thanks credits donate",
     ]

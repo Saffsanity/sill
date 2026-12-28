@@ -1,0 +1,5 @@
+# `mutants-once`
+
+**Checks:** the runner every check's `run.sh --mutants` goes through (`Tests/checks/mutants_once.py`, with `Tests/checks/swift_bodies.py`), which compiles all the mutants that can be a switch once instead of one by one: the places it finds in a Swift source (`sample.swift`: bodies, first values, defaults; braces in strings and comments, accessors, nested functions, protocols), each mutant put in the smallest place that holds it, the switched text with a mutant on being that mutant's own text token for token and with none on the original's, a declaration or a raw value left to a compile of its own, a compiler's error taking out the mutants it stands in and no others, the script that stands for a mutant's binary (its number, arguments, exit status, time limit, 2 GB of memory); then a toy check (`toy/`) with a mutant of each sort run both ways: the same words for each, which shared the build and which did not, a mutant that survives still said to survive, nothing left behind, and a build that fails the check with no mutant on not used
+
+**Compiles:** `toy/Toy.swift` with `toy/main.swift`, about twenty times (`check.py --text` compiles nothing)

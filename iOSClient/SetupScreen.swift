@@ -196,7 +196,7 @@ struct SetupScreen: View {
                                desktop: again ? client.settings.displayed?.virtualDesktop : defaults.object(forKey: SetupPolicy.desktopKey) as? Bool, iconName: AppIconNow.alternateName(), camera: defaults.string(forKey: CameraCorner.key), again: again)
         var page: SetupPage = again ? .touch : .welcome
         if let asked = SetupHarness.asked { asked.apply(&page, &picks) }
-        _run = State(initialValue: SetupRun(page: page, again: again, picks: picks))
+        _run = State(initialValue: SetupRun(page: page, again: again, picks: picks, skipped: SettingsTourStore.skipped))
         _finds = State(initialValue: SetupFinds.of(macs: SetupHarness.macs ?? client.macsForSetup, holdsSearch: SetupMemory.shared.holdsSearch || SetupHarness.mock))
         _macTakesDesktop = State(initialValue: client.takesDesktopNow)
         _iconFailed = State(initialValue: SetupHarness.iconFailed)
@@ -586,7 +586,7 @@ struct SetupScreen: View {
     private func badgeFace(_ badge: SetupCopy.Badge) -> some View {
         let recommended = badge == .recommended
         let ink = recommended ? Color(hex: look.light ? 0x1A6638 : 0x84DDA3) : Color(hex: look.light ? 0x8A4B00 : 0xFFC46B)
-        return Text(badge.rawValue)
+        return Text(badge.title)
             .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.6)
@@ -851,6 +851,8 @@ struct SetupScreen: View {
     }
 
     private func follow(_ next: SetupRun.Next) {
+        // The questions passed over so far, for the Settings Tour's last card; a run left by quitting has kept its own.
+        if !SetupHarness.mock { SettingsTourStore.keep(skipped: run.skipped) }
         switch next {
         case .page(let page): show(page, forward: true)
         case .over(let done): finish(done: done)

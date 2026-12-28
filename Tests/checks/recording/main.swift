@@ -481,6 +481,88 @@ noSound.audioFormat(epoch: 1, F)
 _ = noSound.begin(.atLight(.lastKeyframe), sets: 1, preroll: [], lastKeyframe: K(1, 100, 10, key: true), seeds: [(100, 10)], light: 11)
 check(noSound.audio(epoch: 1, seq: 0, index: 0, segmentStart: true, stamp: 101.5) == (.skip, []), "no sound track: nothing decoded")
 
+// MARK: - The end goes the light's way (#776; the mend is notlikki's, #777)
+
+// The light reaches the timeline by the network queue, then the recorder's. A Stop that went to the recorder's straight
+// from the main thread overtook a light still in line, and no movie was made. First what each order does:
+let last776 = [K(1, 100.2, 10.2, key: true), K(2, 100.3, 10.3)], seeds776 = [(stamp: 100.2, arrival: 10.2), (stamp: 100.3, arrival: 10.3)]
+var overtaken = TL(withSound: false)
+check(overtaken.stop(arrival: 10.9).isEmpty
+      && overtaken.begin(.atLight(.sinceAsk), sets: 1, preroll: last776, lastKeyframe: nil, seeds: seeds776, light: 11).isEmpty
+      && overtaken.parts == 0, "#776: a stop ahead of its light makes no movie")
+// In order, the light's moment is still after the tap's (it is read as the network queue gets to it), so the end lies
+// before 0:00: at the tap, or a tick after a still picture. AVAssetWriter then plays what the pre-roll kept, its end the
+// tap (measured on a Mac, docs/steps/2026-12-28-recording-stop-check.md).
+var inOrder = TL(withSound: true)
+acts = inOrder.begin(.atLight(.sinceAsk), sets: 1, preroll: last776, lastKeyframe: nil, seeds: seeds776, light: 11)
+check(acts.count == 3 && acts[0] == .open(part: 1, sets: 1), "#776: the light first: a movie with the pre-roll: \(acts)")
+acts = inOrder.stop(arrival: 10.9)
+check(acts.count == 1 && closeAt(acts[0]).map { $0.part == 1 && near($0.at, -0.1, 1e-6) } == true,
+      "#776: its stop closes it once, at the tap, no sound written: \(acts)")
+var inOrderStill = TL(withSound: false)
+_ = inOrderStill.begin(.atLight(.lastKeyframe), sets: 1, preroll: [], lastKeyframe: K(9, 50, 5, key: true), seeds: [(50, 5)], light: 65)
+acts = inOrderStill.stop(arrival: 64.9)
+check(acts.count == 1 && closeAt(acts[0]).map { $0.part == 1 && near($0.at, Clock.tick) } == true, "#776: a still window's too: \(acts)")
+// Pictures in line ahead of the stop are kept, and the end stays the tap's own time when that is later.
+var inLine = TL(withSound: false)
+_ = inLine.begin(.atLight(.sinceAsk), sets: 1, preroll: last776, lastKeyframe: nil, seeds: seeds776, light: 11)
+check(inLine.frame(id: 3, stamp: 101.9, isKeyframe: false, arrival: 12.1).count == 1, "#776: a picture ahead of the stop is written")
+acts = inLine.stop(arrival: 12)
+check(acts.count == 1 && closeAt(acts[0]).map { near($0.at, 1.0, 1e-6) } == true, "#776: the end is the tap's time: \(acts)")
+var inLineStarting = TL(withSound: false)
+_ = inLineStarting.begin(.atNextKeyframe, sets: 1, preroll: [], lastKeyframe: nil, seeds: [], light: 5)
+check(inLineStarting.stop(arrival: 6).isEmpty && inLineStarting.parts == 0, "#776: a stop before any whole picture: still nothing to keep")
+
+// Then that the app keeps that order, read in its source.
+let root = ProcessInfo.processInfo.environment["SILL_CHECK_ROOT"] ?? FileManager.default.currentDirectoryPath
+func source(_ path: String) -> String { (try? String(contentsOfFile: root + "/" + path, encoding: .utf8)) ?? "" }
+/// `text` without its comments (a `//` and what follows it; none of the strings read here holds one).
+func code(_ text: String) -> String {
+    text.split(separator: "\n", omittingEmptySubsequences: false).map { l in l.range(of: "//").map { String(l[..<$0.lowerBound]) } ?? String(l) }
+        .joined(separator: "\n")
+}
+/// What stands between the braces after each `head` in `text`, in order.
+func blocks(_ head: String, in text: String) -> [String] {
+    var out: [String] = [], from = text.startIndex
+    while let h = text.range(of: head, range: from..<text.endIndex), let open = text[h.upperBound...].firstIndex(of: "{") {
+        var depth = 0, i = open
+        while i < text.endIndex {
+            if text[i] == "{" { depth += 1 } else if text[i] == "}" { depth -= 1; if depth == 0 { break } }
+            i = text.index(after: i)
+        }
+        out.append(String(text[text.index(after: open)..<i]))
+        from = open
+    }
+    return out
+}
+check(blocks("q.async", in: "q.async { [self] in a { b } c }; d; q.async { e }") == [" [self] in a { b } c ", " e "], "the blocks of a call are read")
+check(code("a // b {\nc") == "a \nc", "comments are not")
+func holds(_ text: String, _ words: [String]) -> Bool {      // each once, in this order
+    var from = text.startIndex
+    for w in words {
+        guard text.components(separatedBy: w).count == 2, let r = text.range(of: w, range: from..<text.endIndex) else { return false }
+        from = r.upperBound
+    }
+    return true
+}
+let recordingCode = code(source("iOSClient/StreamClient+Recording.swift")), recorderCode = code(source("iOSClient/StreamRecorder.swift"))
+let stopBody = blocks("func stopRecording(", in: recordingCode).first ?? "", lightBody = blocks("func recordingLightCame(", in: recordingCode).first ?? ""
+let onNetwork = "\n        queue.async"      // the client's own queue, sill.net, at the function's own level
+check(blocks(onNetwork, in: lightBody).filter { holds($0, ["recordingLight(rec)"]) }.count == 1 && holds(recordingCode, ["= recordingLight(rec)"]),
+      "#776: the light is taken on the network queue")
+check(blocks(onNetwork, in: stopBody).filter { holds($0, ["rec.closeTaps()", "rec.stop(arrival: at"]) }.count == 1 && holds(recordingCode, ["rec.stop("]),
+      "#776: the stop goes to the recorder from the network queue, behind the light, once the taps are closed")
+check(holds(stopBody, ["let at = CACurrentMediaTime()", onNetwork]) && holds(recordingCode, ["let at = CACurrentMediaTime()"]),
+      "#776: the stop's time is the tap's, read before it waits in line")
+check(source("iOSClient/StreamClient.swift").contains("    let queue = DispatchQueue(label: \"sill.net\", qos: .userInteractive)\n")
+      && recorderCode.contains("    private let queue = DispatchQueue(label: \"sill.recorder\", qos: .userInitiated)\n"),
+      "#776: both queues take their work one at a time, in order")
+for (name, step) in [("light", "timeline.begin("), ("stop", "timeline.stop(")] {
+    let body = blocks("func \(name)(", in: recorderCode).first ?? ""
+    check(blocks("queue.async", in: body).filter { holds($0, [step]) }.count == 1 && holds(recorderCode, [step]),
+          "#776: the recorder's \(name) waits its turn on the recorder's queue")
+}
+
 // MARK: - 20,000 random recordings
 
 // The mutants (mutants.py) stop here when a case above already failed: the random recordings take most of the run.
@@ -970,8 +1052,6 @@ do {
 
 // MARK: - The source rules
 
-let root = ProcessInfo.processInfo.environment["SILL_CHECK_ROOT"] ?? FileManager.default.currentDirectoryPath
-func source(_ path: String) -> String { (try? String(contentsOfFile: root + "/" + path, encoding: .utf8)) ?? "" }
 let iosFiles = ((try? FileManager.default.contentsOfDirectory(atPath: root + "/iOSClient")) ?? []).filter { $0.hasSuffix(".swift") }.sorted()
 check(iosFiles.count > 50, "the iOS app's sources read: \(iosFiles.count) in \(root)/iOSClient")
 /// The files that name the Documents directory.

@@ -24,6 +24,8 @@ struct SillApp: App {
         NotificationCenter.default.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
             DeviceFiles.protectOwed()
         }
+        // Tips that come through later (approved by a parent, renewed): it waits, and takes no time at rest.
+        TipStore.shared.listen()
     }
 
     var body: some Scene {
