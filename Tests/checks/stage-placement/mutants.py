@@ -32,8 +32,10 @@ MUTANTS = [
      "        return true\n"),
     ("H3 a restored window never fitted again", "case .restored(let fit): return fit.map { StagePlacementWait.sameSize($0, size) } == true",
      "case .restored: return true"),
-    ("H4 a refused move fitted all the same", "        case .moveRefused: return true\n        case .restored(let fit)",
-     "        case .moveRefused: return false\n        case .restored(let fit)"),
+    ("H4 a refused move never fitted", "        case .moveRefused: return false\n        case .restored(let fit)",
+     "        case .moveRefused: return true\n        case .restored(let fit)"),
+    ("H5 a fit ends a refused move's hold", "var endsWithFit: Bool { !blocksStaging }", "var endsWithFit: Bool { true }"),
+    ("H6 a fit never ends a restored window's hold", "var endsWithFit: Bool { !blocksStaging }", "var endsWithFit: Bool { false }"),
 ]
 caught = 0
 for name, old, new in MUTANTS:
