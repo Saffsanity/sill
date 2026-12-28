@@ -528,38 +528,45 @@ package enum PrivacyPolicy {
 
     package enum Words {
         // Settings › Devices
-        package static let toggle = "Lock this Mac when the last device leaves"
+        package static let toggle = String(localized: "Lock this Mac when the last device leaves")
         /// The two switches under it, shown while it is on.
-        package static let sleepToggle = "Turn off its display too"
-        package static let awayToggle = "Only after a device away from home"
+        package static let sleepToggle = String(localized: "Turn off its display too")
+        package static let awayToggle = String(localized: "Only after a device away from home")
         /// Run 9 of PR #400: shown while Darken this Mac's screen is on too.
-        package static let unlockHereToggle = "Not if you unlocked it here meanwhile"
+        package static let unlockHereToggle = String(localized: "Not if you unlocked it here meanwhile")
         /// Noah, 2026-12-08: the wait's picker, shown while the switch is on; its choices `seconds(5)` and `seconds(30)`.
-        package static let waitPicker = "Wait before locking"
-        package static let footnoteOff = "For a Mac you use from afar: once you’re done, it locks itself, so whoever walks up to it finds its lock screen."
+        package static let waitPicker = String(localized: "Wait before locking")
+        package static let footnoteOff = String(localized: "For a Mac you use from afar: once you’re done, it locks itself, so whoever walks up to it finds its lock screen.")
         /// `unlockHere`: Not if you unlocked it here meanwhile is on, with darkening on (run 9). `wait`: Wait before locking;
         /// `drop`: a dropped connection's wait, said when it is longer.
         package static func footnoteOn(_ wait: Double, drop: Double? = nil, sleeps: Bool = true, onlyAway: Bool = false,
                                        unlockHere: Bool = false) -> String {
-            "This Mac locks \(seconds(wait)) after the last iPhone or iPad leaves"
-                + (longer(drop, than: wait).map { " (\(seconds($0)) if its connection drops, so one that comes back by then doesn’t lock it)" }
-                    ?? " (a connection that drops and comes back within that time doesn’t lock it)")
-                + (sleeps ? ", and its display goes to sleep." : ".")
-                + (onlyAway ? " Only when one of them connected from away from home, through a VPN or over the internet: devices used only at home leave it as it is." : "")
-                + (unlockHere ? " Not when you unlocked it here at the Mac while one was connected: you’re at it." : "")
-                + " A paired device can unlock it again with your password."
+            // Whole sentences, for translation (the English as before).
+            let w = seconds(wait)
+            var text: String
+            if let d = longer(drop, than: wait).map(seconds) {
+                text = sleeps
+                    ? String(localized: "This Mac locks \(w) after the last iPhone or iPad leaves (\(d) if its connection drops, so one that comes back by then doesn’t lock it), and its display goes to sleep.")
+                    : String(localized: "This Mac locks \(w) after the last iPhone or iPad leaves (\(d) if its connection drops, so one that comes back by then doesn’t lock it).")
+            } else {
+                text = sleeps
+                    ? String(localized: "This Mac locks \(w) after the last iPhone or iPad leaves (a connection that drops and comes back within that time doesn’t lock it), and its display goes to sleep.")
+                    : String(localized: "This Mac locks \(w) after the last iPhone or iPad leaves (a connection that drops and comes back within that time doesn’t lock it).")
+            }
+            if onlyAway { text += sentenceGap + String(localized: "Only when one of them connected from away from home, through a VPN or over the internet: devices used only at home leave it as it is.") }
+            if unlockHere { text += sentenceGap + String(localized: "Not when you unlocked it here at the Mac while one was connected: you’re at it.") }
+            return text + sentenceGap + String(localized: "A paired device can unlock it again with your password.")
         }
         /// Rule 10 before any wait ends: what is missing, and where a person sets it right. Nil for what the next device's
         /// session may bring by itself (Sill's display, a paired device), which is said only once a wait ended without it
         /// (`missed`): said before, it would be untrue on every Mac with no screen that no device has used yet.
         package static func noDisplayWarning(_ why: NoDisplay) -> String? {
-            let cannot = "so Sill won’t lock it: you couldn’t type its password from a device."
             switch why {
-            case .cannotMake: return "This Mac has no display to show its lock screen on, \(cannot)"
-            case .switchedOff: return "This Mac has no screen, and Sill’s own display for it is turned off, \(cannot) Turn on Make a display when this Mac has no screen in Settings › Displays."
-            case .held: return "This Mac has no screen, and Sill stopped twice while making its display, \(cannot) Choose Try Again in Settings › Displays."
-            case .noScreenRecording: return "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions."
-            case .noAccessibility: return "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions."
+            case .cannotMake: return String(localized: "This Mac has no display to show its lock screen on, so Sill won’t lock it: you couldn’t type its password from a device.")
+            case .switchedOff: return String(localized: "This Mac has no screen, and Sill’s own display for it is turned off, so Sill won’t lock it: you couldn’t type its password from a device. Turn on Make a display when this Mac has no screen in Settings › Displays.")
+            case .held: return String(localized: "This Mac has no screen, and Sill stopped twice while making its display, so Sill won’t lock it: you couldn’t type its password from a device. Choose Try Again in Settings › Displays.")
+            case .noScreenRecording: return String(localized: "This Mac has no screen, and Sill needs Screen Recording to show its lock screen on a device, so Sill won’t lock it. Allow it in Settings › Permissions.")
+            case .noAccessibility: return String(localized: "This Mac has no screen, and Sill needs Accessibility to type its password from a device, so Sill won’t lock it. Allow it in Settings › Permissions.")
             case .unpaired, .notThere: return nil
             }
         }
@@ -567,14 +574,14 @@ package enum PrivacyPolicy {
         /// `noDisplayWarning` says.
         package static func missed(_ why: NoDisplay) -> String? {
             switch why {
-            case .unpaired: return "it has no screen, and no paired device used it, so none could type its password again"
-            case .notThere: return "it has no screen, and Sill’s display for it wasn’t there, so no device could type its password"
+            case .unpaired: return String(localized: "it has no screen, and no paired device used it, so none could type its password again")
+            case .notThere: return String(localized: "it has no screen, and Sill’s display for it wasn’t there, so no device could type its password")
             case .cannotMake, .switchedOff, .held, .noScreenRecording, .noAccessibility: return nil
             }
         }
-        package static func failedWarning(_ why: String) -> String { "Sill couldn’t lock this Mac the last time: \(why)." }
-        package static let unavailableReason = "this version of macOS doesn’t let Sill lock it"
-        package static let stillUnlockedReason = "it was still unlocked \(seconds(PrivacyPolicy.lockConfirm)) after Sill asked"
+        package static func failedWarning(_ why: String) -> String { String(localized: "Sill couldn’t lock this Mac the last time: \(why).") }
+        package static let unavailableReason = String(localized: "this version of macOS doesn’t let Sill lock it")
+        package static let stillUnlockedReason = String(localized: "it was still unlocked \(seconds(PrivacyPolicy.lockConfirm)) after Sill asked")
 
         // Sill.log
         /// `dry`: not Sill.app itself (`locksForReal`), which only says what it would do. `drop`: a dropped connection's
@@ -643,10 +650,16 @@ package enum PrivacyPolicy {
         /// A dropped connection's wait when it is longer than the choice, else nil (nothing to say of it).
         static func longer(_ drop: Double?, than wait: Double) -> Double? { drop.flatMap { $0 > wait ? $0 : nil } }
         /// "30 seconds", "1 second", "1.5 seconds".
-        package static func seconds(_ s: Double) -> String { "\(number(s)) second\(s == 1 ? "" : "s")" }
+        package static func seconds(_ s: Double) -> String { s == 1 ? String(localized: "1 second") : String(localized: "\(number(s)) seconds") }
         /// "30", "1.5".
         package static func number(_ s: Double) -> String {
             s == s.rounded() ? String(Int(s)) : String(format: "%.1f", s)
         }
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Japanese or Chinese (the same key as
+/// the iOS app's HostSettingsPanel).
+package var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

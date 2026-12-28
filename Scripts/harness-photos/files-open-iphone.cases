@@ -1,0 +1,10 @@
+# The notice's Preview, Open and Save to Photos on an iPhone, and what Open opens (files-open-duo.cases has the Duo's). The narrow
+# ones are 320 to 335 points wide, where Open is a folder icon before Save to Photos leaves the row (receivedRows), then its word again.
+iphone-three         -SillLayout 402x874 -SillFiles received3
+iphone-three-largest -SillLayout 402x874 -SillFiles received3 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
+iphone-320           -SillLayout 320x568 -SillFiles received
+iphone-320-three     -SillLayout 320x568 -SillFiles received3
+iphone-305           -SillLayout 305x568 -SillFiles received
+iphone-335-larger    -SillLayout 335x600 -SillFiles received -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
+iphone-320-largest   -SillLayout 320x568 -SillFiles received3 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXXL
+iphone-open-folder   -SillLayout 402x874 -SillFiles receivedopen --wait=8

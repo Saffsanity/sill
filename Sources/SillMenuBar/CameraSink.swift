@@ -108,6 +108,8 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
     /// What to show, waiting for room in Sill Camera's queue (`sendWords`), and since when Sill Camera takes Sill's feed.
     private var words: String?
     private var takenAt: Double = 0
+    /// How often in a row Sill Camera lost Sill's feed (CameraSinkPolicy.feedsAgain).
+    private var losses = 0
     private let fitter = CameraFit()
     private var samples = CameraSamples()
     private var fillsUpright = true
@@ -717,6 +719,18 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         }
     }
 
+    /// Sill Camera no longer names Sill as its feeder: the feed is ended on Sill's side too, so devices are no longer
+    /// offered a camera no app sees and Settings no longer says Ready, and Sill feeds it anew.
+    private func lostFeed() {
+        losses = Self.now - takenAt >= CameraSinkPolicy.keptFeed ? 1 : losses + 1
+        let wait = CameraSinkPolicy.feedsAgain(times: losses)
+        print("Camera: Sill Camera no longer takes Sill's feed (macOS stopped it, or another Sill feeds it); Sill asks again in \(Int(wait)) s.")
+        stopFeeding()
+        lookingSince = Self.now
+        setStatus(.looking)
+        scheduleRelook(after: wait)
+    }
+
     private func stopFeeding() {
         guard let c = connection else { return }
         connection = nil
@@ -805,6 +819,10 @@ final class CameraSink: CameraOutput, @unchecked Sendable {
         }
         guard text != lastDemand else { return }
         lastDemand = text
+        if status == .feeding, CameraSinkPolicy.lost(text, me: Self.me) {
+            lostFeed()
+            return
+        }
         if status != .feeding {
             switch CameraSinkPolicy.answer(text, me: Self.me) {
             case .taken: taken(c)
