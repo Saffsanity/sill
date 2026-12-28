@@ -25,10 +25,11 @@ fingers, 186 touchscreens.
 | | state | shown | what proves it |
 |---|---|---|---|
 | 1 | macOS takes the touch away: a window drag it began with no finger down | eight times on 12-25 and 12-26 | "Cancelling" and the drag in macOS's log; Sill's line about the tap before it |
-| 2 | Sill drops it | never seen in a log | a counter: `touch.barred`, `touch.notReady`, `touch.takenBack` … |
+| 2 | Sill drops it | not seen; only the last session's build could have shown it | a counter: `touch.barred`, `touch.notReady`, `touch.takenBack` … |
 | 3 | it never was a touch: Direct Touch's click from a device that asks for Native Touch | possible on 12-27 and 12-28, not known | `touch.asPointer`, new here |
 
-Also told apart: a finger handed over that macOS never heard (`touch.landed` against macOS's fingers), one the device took back
+Seen once beside the first (2026-12-25 20:30:36, an earlier build): the touchscreen made again under a finger that dragged a window. That is
+`touch.takenBack` now, with the new touchscreen's line. Also told apart: a finger handed over that macOS never heard (`touch.landed` against macOS's fingers), one the device took back
 (`touch.cancelled`), and one given to an app that did nothing with it.
 
 ## What was silent, and says something now
