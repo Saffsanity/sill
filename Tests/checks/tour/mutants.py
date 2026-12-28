@@ -198,7 +198,7 @@ MUTANTS = [
     ("Native Touch's pinch said to zoom", 'plain(" goes to the app and doesn’t zoom the picture.")', 'plain(" to zoom in, up to 5×.")'),
     ("Native Touch's card with direct touch's rows", "return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: rows,", "return TourCopy(title: nativeCardTitle, subtitle: touch.subtitle, rows: touch.rows,"),
     ("Native Touch's card with the trackpad's title", "return TourCopy(title: nativeCardTitle,", "return TourCopy(title: trackpadCardTitle,"),
-    ("no way out for an app that ignores touches", '                        row("gearshape", [plain("Some apps don’t act on touches. For those, choose "), strong(TouchMode.direct.title), plain(" in Settings.")])]', '                        ]'),
+    ("no way out for an app that ignores touches", '                        row("gearshape", [plain("Some apps don’t act on touches. For those, choose "), strong(verbatim: TouchMode.direct.title), plain(" in Settings.")])]', '                        ]'),
     ("Trackpad mode's two-finger tap left out", 'row("hand.tap", [strong("Tap with two fingers"), plain(" to right-click, "), strong("drag with two fingers"), plain(" to scroll.")]),',
      'row("hand.tap", [strong("Drag with two fingers"), plain(" to scroll.")]),'),
     ("the Apps switch ignored", "let apps = f.virtualDesktopApps == true", "let apps = false"),

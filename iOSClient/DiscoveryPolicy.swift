@@ -145,7 +145,7 @@ enum DiscoveryPolicy {
             case .wired: return String(localized: "Wired")
             case .ethernet: return "Ethernet"
             case .wifi: return String(localized: "Wi\u{2011}Fi")   // a non-breaking hyphen: never "Wi-" and "Fi" on two lines
-            case .direct: return String(localized: "Direct")
+            case .direct: return String(localized: "Direct", comment: "How a device reaches the Mac: a direct connection")
             }
         }
 

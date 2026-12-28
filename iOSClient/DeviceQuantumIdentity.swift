@@ -92,7 +92,7 @@ enum DeviceQuantumIdentity {
         var found: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &found)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = found as? Data else { throw DeviceIdentity.IdentityError("the Keychain didn’t answer: \(status)") }
+        guard status == errSecSuccess, let data = found as? Data else { throw DeviceIdentity.IdentityError(String(localized: "the Keychain didn’t answer: \(String(status))")) }
         return data
     }
 

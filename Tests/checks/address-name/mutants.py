@@ -22,9 +22,9 @@ RULE = [
     ("asked for though the router said", F, "routerSilent && saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty", "saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty"),
     ("asked for though a name is saved", F, "routerSilent && saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty", "routerSilent"),
     ("spaces count as a saved name", F, "routerSilent && saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty", "routerSilent && saved.isEmpty"),
-    ("still called optional", F, "needed ? \"Address name\" : \"Address name (optional)\"", "\"Address name (optional)\""),
-    ("never called optional", F, "needed ? \"Address name\" : \"Address name (optional)\"", "\"Address name\""),
-    ("the two sets of words changed places", F, "        needed\n            ? \"Your router didn’t say", "        !needed\n            ? \"Your router didn’t say"),
+    ("still called optional", F, 'needed ? String(localized: "Address name") : String(localized: "Address name (optional)")', 'String(localized: "Address name (optional)")'),
+    ("never called optional", F, 'needed ? String(localized: "Address name") : String(localized: "Address name (optional)")', 'String(localized: "Address name")'),
+    ("the two sets of words changed places", F, "        needed\n            ? String(localized: \"Your router didn’t say", "        !needed\n            ? String(localized: \"Your router didn’t say"),
 ]
 WIRING = [
     ("the field without a box", "                .textFieldStyle(.roundedBorder)\n                .frame(width: 220)\n", "                .frame(width: 220)\n"),

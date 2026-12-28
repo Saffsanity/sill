@@ -50,13 +50,13 @@ struct AddressNameEdit: Equatable {
     }
 
     /// The row's title: optional only while the devices have the address another way, or need none.
-    static func title(needed: Bool) -> String { needed ? "Address name" : "Address name (optional)" }
+    static func title(needed: Bool) -> String { needed ? String(localized: "Address name") : String(localized: "Address name (optional)") }
 
     /// The words under the title.
     static func help(needed: Bool) -> String {
         needed
-            ? "Your router didn’t say its internet address, so your devices can’t learn it. Enter it here as the router’s settings show it, or the router’s dynamic DNS name. Add :port if the router forwards a different outside port."
-            : "If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port."
+            ? String(localized: "Your router didn’t say its internet address, so your devices can’t learn it. Enter it here as the router’s settings show it, or the router’s dynamic DNS name. Add :port if the router forwards a different outside port.")
+            : String(localized: "If your router has a dynamic DNS name, enter it so your devices keep finding this Mac when your internet address changes. Add :port if the router forwards a different outside port.")
     }
 
     /// What is wrong with a name, in the pane's words; nil for a good one, and for none.

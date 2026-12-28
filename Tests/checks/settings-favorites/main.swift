@@ -31,7 +31,7 @@ let names: Set<String> = [
     "gameController", "touchController", "controllerTrackpad", "combineControllers", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
     "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
     "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
-    "liveActivities", "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "tour", "whatsNew", "setUpAgain", "thanks",
+    "liveActivities", "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "language", "tour", "whatsNew", "setUpAgain", "thanks",
 ]
 let gone: Set<String> = []
 let now = Setting.allCases.map(\.rawValue)
@@ -62,7 +62,7 @@ all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWir
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
-all.appIcon = true; all.duo = true; all.aroundCamera = true; all.fastScreen = true
+all.appIcon = true; all.duo = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
 all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.setup = true; all.liveActivities = true

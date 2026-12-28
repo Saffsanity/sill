@@ -49,8 +49,8 @@ done
 read_module CameraFeed mac -parse-as-library Sources/CameraFeed/*.swift
 read_module SillHostCore mac -parse-as-library Sources/SillHost/*.swift
 read_module SillMenuBar mac "" Sources/SillMenuBar/*.swift
-# The two files of Sill for Mac the iOS project compiles too.
-read_module Sill ios "-parse-as-library -D DEBUG" iOSClient/*.swift Sources/SillMenuBar/Thanks.swift Sources/SillMenuBar/ColorSegments.swift
+# The three files of Sill for Mac the iOS project compiles too.
+read_module Sill ios "-parse-as-library -D DEBUG" iOSClient/*.swift Sources/SillMenuBar/Thanks.swift Sources/SillMenuBar/{ColorSegments,ConnectionCard}.swift
 
 xcrun xcstringstool sync Packaging/Localizable.xcstrings \
     --stringsdata "$out"/mac/strings-{StreamProtocol,SillHostCore,SillMenuBar}/*.stringsdata

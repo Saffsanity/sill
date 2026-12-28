@@ -1281,6 +1281,8 @@ check(texts(words(.settings, L, features: with { $0.fullScreen = false })) == [G
 check(texts(words(.settings, L, voiceOver: true)) == [G1VO, G2, G3, G4], "under VoiceOver: VoiceOver's way back")
 check(texts(words(.settings, L, device: "iPhone")).last == "Hold your iPhone upright for a trackpad and keys."
       && words(.settings, L, device: "iPhone").rows.last?.symbol == "iphone", "the upright row on iPhone")
+check(TourPolicy.copy(.settings, L, mac: "Mac mini", device: "iPhone", voiceOver: false, firstOfRun: false, deviceSymbol: "iphone.gen2", features: allOn).rows.last?.symbol == "iphone.gen2",
+      "and that row's picture is this device's own")
 check(words(.settings, F, device: "iPhone").hint == "The last button in the row under the picture." && words(.settings, F, device: "iPhone").subtitle == "Everyday settings, then menus.",
       "a phone's settings card")
 for f in everyFeatures {
@@ -1421,7 +1423,7 @@ for vd in [nil, false, true] as [Bool?] { for apps in [nil, false, true] as [Boo
 check(newCombos == 864, "What's New's combinations: \(newCombos)")
 // Its words are their screens' own (the files this check does not compile, read as text).
 func source(_ path: String) -> String { (try? String(contentsOfFile: path, encoding: .utf8)) ?? "" }
-check(source("iOSClient/HostSettingsPanel.swift").contains("AdaptiveRow(title: \"\(TourPolicy.touchModeTitle)\", since: nil,")
+check(source("iOSClient/HostSettingsPanel.swift").contains("AdaptiveRow(title: String(localized: \"\(TourPolicy.touchModeTitle)\"), since: nil,")
       && TouchMode.trackpad.title == "Trackpad" && AppIconChoice.Copy.title == "App Icon", "Touch Mode's row, its Trackpad and App Icon as Settings writes them")
 check(source("iOSClient/KeyChords.swift").contains("static let title = String(localized: \"\(TourPolicy.holdToLockTitle)\")")
       && source("iOSClient/KeyChords.swift").contains("static let lockAction = String(localized: \"\(TourPolicy.holdToLockAction)\")"), "Hold to Lock Modifiers and its action as ModifierLock words them")

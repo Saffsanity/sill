@@ -4,10 +4,28 @@
     "NSAudioCaptureUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill schaltet die Lautsprecher dieses Mac stumm, solange sein Bildschirm dunkel ist und „Auch die Lautsprecher dieses Mac stummschalten“ an ist. Nichts wird aufgenommen oder gesichert."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill silences this Mac’s speakers while its screen is dark, when Silence this Mac’s speakers too is on. Nothing is recorded or saved."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill silencia los altavoces de este Mac mientras su pantalla está oscura, cuando “Silenciar también los altavoces de este Mac” está activado. No se graba ni se guarda nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill coupe le son des haut-parleurs de ce Mac pendant que son écran est sombre, lorsque « Couper aussi le son des haut-parleurs de ce Mac » est activé. Rien n’est enregistré."
           }
         },
         "ja" : {
@@ -15,16 +33,58 @@
             "state" : "translated",
             "value" : "Sillは、「このMacのスピーカーも消音する」がオンのとき、画面が暗いあいだこのMacのスピーカーを消音します。何も録音・保存されません。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "‘이 Mac의 스피커도 음소거’가 켜져 있으면 화면이 어두운 동안 Sill이 이 Mac의 스피커를 음소거합니다. 아무것도 녹음되거나 저장되지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill silencia os alto-falantes deste Mac enquanto a tela está escura, quando “Silenciar também os alto-falantes deste Mac” está ativado. Nada é gravado nem salvo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会在“同时让这台 Mac 的扬声器静音”打开时，在屏幕变暗期间将这台 Mac 的扬声器静音。不会录制或保存任何内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 會在「同時讓這部 Mac 的揚聲器靜音」開啟時，在螢幕變暗期間將這部 Mac 的揚聲器靜音。不會錄製或儲存任何內容。"
+          }
         }
       }
     },
     "NSHumanReadableCopyright" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill ist kostenlos und Open Source."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill is free and open source."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill es gratuito y de código abierto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill est gratuit et open source."
           }
         },
         "ja" : {
@@ -32,22 +92,88 @@
             "state" : "translated",
             "value" : "Sillは無料のオープンソースソフトウェアです。"
           }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill은 무료 오픈 소스입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill é gratuito e de código aberto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 是免费的开源软件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 免費且開放原始碼。"
+          }
         }
       }
     },
     "NSLocalNetworkUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill macht diesen Mac für dein iPhone und iPad im selben Netzwerk sichtbar, damit sie seine Fenster streamen können."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill makes this Mac visible to your iPhone and iPad on the same network so they can stream its windows."
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill hace visible este Mac para tu iPhone y tu iPad en la misma red para que puedan transmitir sus ventanas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill rend ce Mac visible pour votre iPhone et votre iPad sur le même réseau afin qu’ils puissent diffuser ses fenêtres."
+          }
+        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ローカルネットワーク上のMacを探します。"
+            "value" : "Sillは、同じネットワーク上のiPhoneやiPadからこのMacを見つけられるようにして、このMacのウインドウをストリーミングします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill은 같은 네트워크에 있는 iPhone 및 iPad가 이 Mac의 윈도우를 스트리밍할 수 있도록 이 Mac을 표시합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill torna este Mac visível para o seu iPhone e o seu iPad na mesma rede, para que eles possam transmitir as janelas dele."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 会让同一网络里的 iPhone 和 iPad 看到这台 Mac，以便串流它的窗口。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill 會讓同一個網路上的 iPhone 和 iPad 找到這部 Mac，用來串流它的視窗。"
           }
         }
       }
@@ -55,10 +181,58 @@
     "NSRemovableVolumesUsageDescription" : {
       "extractionState" : "manual",
       "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill führt die Apps auf deinen externen Laufwerken in der App-Liste auf deinem iPhone und iPad auf und sichert die Dateien, die sie senden, im gewählten Ordner, wenn er auf einem dieser Laufwerke liegt."
+          }
+        },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sill lists the apps on your external drives in the Apps list on your iPhone and iPad, and saves the files they send in the folder you chose, if it’s on one of these drives."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill muestra las apps de tus discos externos en la lista de Apps de tu iPhone y iPad, y guarda los archivos que envían en la carpeta que has elegido, si está en uno de esos discos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill liste les apps de vos disques externes dans la liste Apps de votre iPhone et iPad, et enregistre les fichiers qu’ils envoient dans le dossier que vous avez choisi, s’il se trouve sur l’un de ces disques."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは、外部ドライブにあるAppをiPhoneやiPadの「App」の一覧に表示し、選んだフォルダが外部ドライブにある場合は、デバイスから送られたファイルをそこに保存します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill이 외장 드라이브에 있는 앱을 iPhone 및 iPad의 앱 목록에 표시하며, 선택한 폴더가 외장 드라이브에 있으면 기기가 보낸 파일을 그곳에 저장합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill lista os apps dos seus discos externos na lista Apps do seu iPhone e iPad, e salva os arquivos que eles enviam na pasta que você escolheu, se ela estiver em um desses discos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 会在你 iPhone 和 iPad 的“App”列表中列出外置驱动器上的 App；如果你选的文件夹位于这些驱动器上，还会把设备发来的文件存储到其中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 會在你 iPhone 和 iPad 的「App」列表中列出外接磁碟上的 App；如果你選的檔案夾位於這些磁碟上，還會把裝置傳來的檔案儲存到其中。"
           }
         }
       }

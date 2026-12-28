@@ -82,7 +82,7 @@ struct FoundMac: Identifiable, Hashable {
     /// word (`homeWord`): how its Mac is reachable (`method`), "Not paired" or "Update Sill", or nil.
     /// With the Mac's version beside a word that says how it is reached (#496): "Wi‑Fi · 0.7.1".
     var word: String? {
-        route == .remote ? String(localized: "Remote") : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
+        route == .remote ? String(localized: "Remote", comment: "How a device reaches the Mac: a remote connection") : homeWord.word.map { VersionTXT.beside($0, version: version, saysRoute: homeWord.saysRoute) }
     }
 }
 

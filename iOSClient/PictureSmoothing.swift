@@ -27,11 +27,11 @@ enum PictureSmoothing: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .automatic: return String(localized: "Automatic")
-        case .none: return String(localized: "None")
-        case .low: return String(localized: "Low")
-        case .medium: return String(localized: "Medium")
-        case .high: return String(localized: "High")
+        case .automatic: return String(localized: "Automatic (Picture Smoothing)", defaultValue: "Automatic", comment: "A choice of Picture Smoothing: Sill’s own")
+        case .none: return String(localized: "None (Picture Smoothing)", defaultValue: "None", comment: "A choice of Picture Smoothing: no smoothing")
+        case .low: return String(localized: "Low (Picture Smoothing)", defaultValue: "Low", comment: "A choice of Picture Smoothing: a little smoothing")
+        case .medium: return String(localized: "Medium (Picture Smoothing)", defaultValue: "Medium", comment: "A choice of Picture Smoothing")
+        case .high: return String(localized: "High (Picture Smoothing)", defaultValue: "High", comment: "A choice of Picture Smoothing: the most smoothing")
         }
     }
 

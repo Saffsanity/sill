@@ -74,7 +74,7 @@ MUTANTS = [
     ("E14 a setting without everyday words", S, '.mute: "sound volume silence quiet audio",', ''),
     # The panel and the views.
     ("F1 a second row for a favorite", P, "guard let refusal = refusal(setting) else { return control(setting) }", "guard let refusal = refusal(setting) else { return AnyView(EmptyView()) }"),
-    ("F2 a row called otherwise in the search", P, 'case .mute: return "Mute"', 'case .mute: return "Mute Sound"'),
+    ("F2 a row called otherwise in the search", P, 'case .mute: return String(localized: "Mute")', 'case .mute: return String(localized: "Mute Sound")'),
     ("F8 a row's field keeping the keyboard over the page that opens", P, "    private func leaveFavorites() {\n        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)\n", "    private func leaveFavorites() {\n"),
     ("F3 the menu to add from left open under another page", P, "        leaveFavorites()\n        landing = nil\n", "        landing = nil\n"),
     ("F9 Favorites scrolling along as a menu opens at one of them", P, "            .id(Landing.Place(setting: setting))\n", "            .id(setting)\n"),

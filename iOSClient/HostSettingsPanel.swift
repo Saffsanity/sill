@@ -1470,6 +1470,7 @@ struct HostSettingsPanel: View {
         h.liveActivities = !StreamClient.liveActivityKinds.isEmpty
         h.appIcon = AppIconPicker.offered
         h.duo = duoEnvironment.hinge != .unknown
+        h.language = AppLanguage.ofThisApp != nil && !Self.onAMac
         h.fillPicture = shown?.fillPicture != nil
         h.virtualDesktopApps = shown?.virtualDesktopApps != nil && !DesktopPick.offered(host: client.hostDesktopPick)
         h.fillDesktop = bringWindows
@@ -1665,6 +1666,7 @@ struct HostSettingsPanel: View {
         case .cameraCorner: return AnyView(CameraCornerPicker(battery: client.macBattery, stored: $cameraCornerRaw))
         case .hingeDown: return AnyView(hingeDownControl)
         case .hideAa: return AnyView(hideAaControl)
+        case .language: return AnyView(languageControl)
         case .tour: return AnyView(tourControl)
         case .whatsNew: return AnyView(whatsNewControl)
         case .setUpAgain: return AnyView(setUpAgainControl)
@@ -1681,7 +1683,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var qualityControl: some View {
         if let shown = client.settings.displayed {
-            AdaptiveRow(title: "Quality", since: client.settings.pendingSince(.bitrate)) {
+            AdaptiveRow(title: String(localized: "Quality"), since: client.settings.pendingSince(.bitrate)) {
                 qualityPicker(shown)
             }
         }
@@ -1689,7 +1691,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var resolutionControl: some View {
         if let shown = client.settings.displayed {
-            AdaptiveRow(title: "Resolution", since: client.settings.pendingSince(.captureScale)) {
+            AdaptiveRow(title: String(localized: "Resolution"), since: client.settings.pendingSince(.captureScale)) {
                 Picker("Resolution", selection: binding(shown.captureScale) { HostSettingsChange(captureScale: $0) }) {
                     Text("Retina").tag(2.0)
                     Text("Standard").tag(1.0)
@@ -1702,7 +1704,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var frameRateControl: some View {
         if let shown = client.settings.displayed {
-            AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS)) {
+            AdaptiveRow(title: String(localized: "Frame Rate"), since: client.settings.pendingSince(.maxFPS)) {
                 // A Mac-held value such as 90 selects no segment, as on the Mac. 30 only on a Mac that takes it (#489:
                 // HostSettingsState.frameRates); an older one would refuse it.
                 Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
@@ -1717,7 +1719,7 @@ struct HostSettingsPanel: View {
     @ViewBuilder private var prioritizeSpeedControl: some View {
         if let shown = client.settings.displayed {
             Toggle(isOn: binding(shown.prioritizeSpeed) { HostSettingsChange(prioritizeSpeed: $0) }) {
-                RowTitle(title: "Prioritize Encoding Speed", since: client.settings.pendingSince(.prioritizeSpeed))
+                RowTitle(title: String(localized: "Prioritize Encoding Speed"), since: client.settings.pendingSince(.prioritizeSpeed))
             }
             .rowFrame()
         }
@@ -1727,7 +1729,7 @@ struct HostSettingsPanel: View {
         if let state = client.settings.host, let shown = client.settings.displayed {
             let unavailable = !state.virtualDisplayAvailable && !shown.virtualDisplay
             Toggle(isOn: binding(shown.virtualDisplay) { HostSettingsChange(virtualDisplay: $0) }) {
-                RowTitle(title: "Virtual Display", since: client.settings.pendingSince(.virtualDisplay))
+                RowTitle(title: String(localized: "Virtual Display"), since: client.settings.pendingSince(.virtualDisplay))
             }
             // Off and impossible on this host: disabled, the reason under it. On, it can
             // always be turned off, as from the Mac's own menu.
@@ -1788,25 +1790,25 @@ struct HostSettingsPanel: View {
         if let send = client.settings.displayed.map(\.sendAudio) {
             Toggle(isOn: binding(send ?? false) { HostSettingsChange(sendAudio: $0) }) {
                 HStack(spacing: 8) {
-                    RowName("Send Audio").foregroundStyle(Palette.text)
+                    RowName(String(localized: "Send Audio")).foregroundStyle(Palette.text)
                     BetaTag()
                     PendingSpinner(since: client.settings.pendingSince(.sendAudio))
                 }
             }
             .disabled(send == nil)
             .accessibilityLabel("Send Audio, beta")
-            .accessibilityInputLabels(["Send Audio"])
-            .accessibilityHint(send == nil ? "Update Sill on \(mac) to use this." : "")
+            .accessibilityInputLabels([String(localized: "Send Audio")])
+            .accessibilityHint(send == nil ? String(localized: "Update Sill on \(mac) to use this.") : "")
             .rowFrame()
         }
     }
 
     @ViewBuilder private var muteControl: some View {
         Toggle(isOn: Binding(get: { client.soundMuted }, set: { client.setSoundMuted($0) })) {
-            RowName("Mute").foregroundStyle(Palette.text)
+            RowName(String(localized: "Mute")).foregroundStyle(Palette.text)
         }
         .accessibilityLabel("Mute sound from \(mac)")
-        .accessibilityInputLabels(["Mute", "Mute sound from \(mac)"])
+        .accessibilityInputLabels([String(localized: "Mute"), String(localized: "Mute sound from \(mac)")])
         .rowFrame()
     }
 
@@ -1814,10 +1816,10 @@ struct HostSettingsPanel: View {
         if let state = client.settings.host, let direct = client.settings.displayed?.directWireless {
             let locked = Self.directWirelessLock(remote: remoteRoute != nil, takes: state.takesDirectWireless, mac: mac)
             Toggle(isOn: binding(direct) { HostSettingsChange(directWireless: $0) }) {
-                RowTitle(title: "Direct Wireless Connection", since: client.settings.pendingSince(.directWireless))
+                RowTitle(title: String(localized: "Direct Wireless Connection"), since: client.settings.pendingSince(.directWireless))
             }
             // A warning about turning it off, so only while the switch shows on and works.
-            .accessibilityHint(locked == nil && client.connectedDirectly && direct ? "Turning this off disconnects this \(device)." : "")
+            .accessibilityHint(locked == nil && client.connectedDirectly && direct ? String(localized: "Turning this off disconnects this \(device).") : "")
             // From afar, or unpaired, the Mac refuses it anyway: how devices near the Mac
             // reach it is the Mac's and its paired devices' to change.
             .disabled(locked != nil)
@@ -1869,6 +1871,29 @@ struct HostSettingsPanel: View {
         }
         .rowFrame()
         .onChange(of: hingeDownOnly) { client.noteAction() }
+    }
+
+    @ViewBuilder private var languageControl: some View {
+        if let language = AppLanguage.ofThisApp {
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            } label: {
+                AdaptiveRow(title: AppLanguage.title, since: nil) {
+                    HStack(spacing: 6) {
+                        Text(language).foregroundStyle(Palette.accent)
+                        Image(systemName: "arrow.up.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Palette.muted)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .hoverEffect(.highlight)
+            .accessibilityLabel(AppLanguage.title)
+            .accessibilityValue(language)
+            .accessibilityHint(Self.languageHint)
+        }
     }
 
     @ViewBuilder private var hideAaControl: some View {
@@ -1936,7 +1961,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var pairDeviceControl: some View {
         Button(action: pairThisDevice) {
-            RowName("Pair This \(device)…")
+            RowName(String(localized: "Pair This \(device)…"))
                 .foregroundStyle(Palette.accent)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -2023,7 +2048,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var liveActivitiesControl: some View {
         Toggle(isOn: $liveActivities) {
-            Text(LiveActivities.Copy.title).foregroundStyle(Palette.text)
+            RowName(LiveActivities.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
         .onChange(of: liveActivities) { _, _ in client.liveActivitiesChosen() }
@@ -2073,7 +2098,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var largerPictureControl: some View {
         Toggle(isOn: $largerPicture) {
-            RowName("Larger Picture").foregroundStyle(Palette.text)
+            RowName(String(localized: "Larger Picture")).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -2127,16 +2152,14 @@ struct HostSettingsPanel: View {
     }
 
     private var touchModeControl: some View { VStack(alignment: .leading, spacing: 0) {
-        AdaptiveRow(title: "Touch Mode", since: nil,
+        AdaptiveRow(title: String(localized: "Touch Mode"), since: nil,
                     badge: TouchModeBadge(mode: touchMode, choices: TouchMode.choices(mac: client.hostNativeTouch), mac: mac)) {
-            Picker("Touch Mode", selection: Binding(get: { touchMode },
-                                                    set: { touchModeRaw = $0.rawValue })) {
+            SegmentsOrMenu(title: String(localized: "Touch Mode"), value: touchMode.title,
+                           selection: Binding(get: { touchMode }, set: { touchModeRaw = $0.rawValue })) {
                 ForEach(TouchMode.choices(mac: client.hostNativeTouch), id: \.self) { mode in
                     Text(mode.title).tag(mode)
                 }
             }
-            .pickerStyle(.segmented)
-            .fixedSize()
         }
     } }
 
@@ -2155,7 +2178,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var reverseScrollingControl: some View {
         Toggle(isOn: $reverseScroll) {
-            RowName("Reverse Scrolling").foregroundStyle(Palette.text)
+            RowName(String(localized: "Reverse Scrolling")).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -2174,7 +2197,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var gesturesControl: some View {
         Toggle(isOn: $gesturesOn) {
-            RowName("Three-Finger Gestures").foregroundStyle(Palette.text)
+            RowName(String(localized: "Three-Finger Gestures")).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -2549,39 +2572,39 @@ struct HostSettingsPanel: View {
     /// Its name, as its row has it.
     private func title(_ setting: SettingsMenus.Setting, mac: String) -> String {
         switch setting {
-        case .quality: return "Quality"
-        case .resolution: return "Resolution"
-        case .frameRate: return "Frame Rate"
+        case .quality: return String(localized: "Quality")
+        case .resolution: return String(localized: "Resolution")
+        case .frameRate: return String(localized: "Frame Rate")
         case .fullScreen: return FullScreenPolicy.Copy.rowTitle
-        case .virtualDisplay: return "Virtual Display"
+        case .virtualDisplay: return String(localized: "Virtual Display")
         case .fillPicture: return FillPictureWords.row
         case .virtualDesktop: return VirtualDesktopWords.name
         case .virtualDesktopApps: return VirtualDesktopWords.appsRow
         case .hdr: return HDRWords.row
-        case .prioritizeSpeed: return "Prioritize Encoding Speed"
+        case .prioritizeSpeed: return String(localized: "Prioritize Encoding Speed")
         case .startOnVirtual: return VirtualDesktopWords.startRow
         case .bringWindows: return DesktopPick.row
         case .fillDesktop: return DesktopPick.fillRow
         case .smoothing: return PictureSmoothing.title
         case .evenMotion: return EvenMotion.title
-        case .largerPicture: return "Larger Picture"
+        case .largerPicture: return String(localized: "Larger Picture")
         case .startInFullScreen: return FullScreenPolicy.Copy.startTitle
         case .shake: return FullScreenPolicy.Copy.shakeTitle
         case .pictureInPicture: return PictureInPicturePolicy.Copy.title
         case .statsForNerds: return StatsForNerds.Copy.title
-        case .sendAudio: return "Send Audio"
-        case .mute: return "Mute"
+        case .sendAudio: return String(localized: "Send Audio")
+        case .mute: return String(localized: "Mute")
         case .camera: return CameraPolicy.Copy.row
         case .cameraPosition: return CameraPolicy.Copy.position
         case .cameraMirror: return CameraPolicy.Copy.mirror
         case .microphone: return MicrophonePolicy.Copy.rowTitle
-        case .touchMode: return "Touch Mode"
+        case .touchMode: return String(localized: "Touch Mode")
         case .trackpadSpeed: return TrackpadSpeed.rowTitle
         case .holdThenDrag: return TouchHold.title
-        case .reverseScrolling: return "Reverse Scrolling"
+        case .reverseScrolling: return String(localized: "Reverse Scrolling")
         case .followPointer: return StreamZoom.FollowPointer.title
         case .thumbnailHold: return ThumbnailHold.title
-        case .gestures: return "Three-Finger Gestures"
+        case .gestures: return String(localized: "Three-Finger Gestures")
         case .pinch: return PinchRouting.title
         case .rotate: return PinchRouting.rotateTitle(mac: mac)
         case .textFields: return TextFieldKeyboard.Copy.title
@@ -2618,8 +2641,8 @@ struct HostSettingsPanel: View {
         case .recording: return RecordingPolicy.Copy.start
         case .recordSound: return RecordingPolicy.Copy.recordSound
         case .connectionTest: return ConnectionTest.Words.title
-        case .directWireless: return "Direct Wireless Connection"
-        case .pairDevice: return "Pair This \(device)…"
+        case .directWireless: return String(localized: "Direct Wireless Connection")
+        case .pairDevice: return String(localized: "Pair This \(device)…")
         case .highFrameRateAway: return StreamFrameRate.awayTitle
         case .name: return CustomDeviceName.Copy.rowTitle
         case .keepInBackground: return BackgroundStay.title
@@ -2629,6 +2652,7 @@ struct HostSettingsPanel: View {
         case .cameraCorner: return CameraCorner.Copy.rowTitle
         case .hingeDown: return CoverTurning.Copy.rowTitle
         case .hideAa: return AaButton.Copy.title
+        case .language: return AppLanguage.title
         case .tour: return TourPolicy.takeTourTitle
         case .whatsNew: return TourPolicy.whatsNewTitle
         case .setUpAgain: return SetupCopy.settingsTitle
@@ -2640,7 +2664,7 @@ struct HostSettingsPanel: View {
     private func choices(_ setting: SettingsMenus.Setting) -> [String] {
         switch setting {
         case .quality: return QualityPreset.allCases.map(\.name)
-        case .resolution: return ["Retina", "Standard"]
+        case .resolution: return [String(localized: "Retina"), String(localized: "Standard")]
         case .frameRate: return SettingsChoices.frameRates(offered: client.settings.host?.frameRates).map { "\($0) fps" }
         case .hdr: return HDRChoice.offered(by: client.settings.host?.hdr?.choices).map(HDRWords.name)
         case .smoothing: return PictureSmoothing.allCases.map(\.title)
@@ -2657,11 +2681,11 @@ struct HostSettingsPanel: View {
 
     /// What it is set to now, in a word or two; nothing for a row that does something.
     private func state(_ setting: SettingsMenus.Setting) -> String {
-        func on(_ on: Bool?) -> String { on == true ? "On" : "Off" }
+        func on(_ on: Bool?) -> String { on == true ? String(localized: "On") : String(localized: "Off") }
         let shown = client.settings.displayed
         switch setting {
         case .quality: return shown.map { QualityPreset.name(forBitrate: $0.bitrate) } ?? ""
-        case .resolution: return shown.map { $0.captureScale >= 1.5 ? "Retina" : "Standard" } ?? ""
+        case .resolution: return shown.map { $0.captureScale >= 1.5 ? String(localized: "Retina") : String(localized: "Standard") } ?? ""
         case .frameRate: return shown.map { "\($0.maxFPS) fps" } ?? ""
         case .virtualDisplay: return on(shown?.virtualDisplay)
         case .fillPicture: return on(shown?.fillPicture)
@@ -2734,6 +2758,7 @@ struct HostSettingsPanel: View {
         case .cameraCorner: return CameraCorner.shown(CameraCorner.stored(cameraCornerRaw), battery: client.macBattery).name
         case .hingeDown: return on(hingeDownOnly)
         case .hideAa: return on(hidesAa)
+        case .language: return AppLanguage.ofThisApp ?? ""
         case .fullScreen, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .whatsNew, .setUpAgain, .thanks: return ""
         }
     }
@@ -2763,7 +2788,7 @@ struct HostSettingsPanel: View {
         case .statsForNerds: return [StatsForNerds.Copy.footnote(device: device)]
         case .sendAudio, .mute:
             let note = Self.sendAudioFooter(client.settings.displayed?.sendAudio, muted: client.soundMuted, mac: mac, device: device)
-            return SettingsSearch.about(title(setting, mac: mac), in: note, titles: ["Send Audio", "Mute"])
+            return SettingsSearch.about(title(setting, mac: mac), in: note, titles: [title(.sendAudio, mac: mac), title(.mute, mac: mac)])
         case .camera: return [cameraNote]
         case .cameraMirror: return [CameraPolicy.Copy.mirrorFootnote(mac: mac)]
         case .microphone: if case .shown(_, let footnote) = client.microphoneRow { return [footnote] } else { return [] }
@@ -2790,7 +2815,7 @@ struct HostSettingsPanel: View {
         case .macKeyCommands: return [MacKeyCommands.Copy.footnote(mac: mac)]
         case .optionAsCommand:
             return [OptionAsCommand.Copy.footnote(.stored(UserDefaults.standard.string(forKey: OptionAsCommand.key)), mac: mac,
-                                                  keeper: Self.onAMac ? "This Mac" : "This \(device)")]
+                                                  keeper: Self.onAMac ? String(localized: "This Mac") : String(localized: "This \(device)"))]
         case .capsLock:
             return [CapsLockUse.Copy.footnote(.stored(UserDefaults.standard.string(forKey: CapsLockUse.key)), mac: mac, device: device,
                                               macSwitches: client.hostCapsLockSwitches)]
@@ -2822,6 +2847,7 @@ struct HostSettingsPanel: View {
                                                  island: duoEnvironment.hinge == .unknown)]
         case .hingeDown: return [CoverTurning.Copy.footnote]
         case .hideAa: return [AaButton.Copy.footnote]
+        case .language: return [Self.languageFooter]
         case .tour: return [TourPolicy.takeTourFootnote(device: device)]
         case .thanks: return [Thanks.Copy.rowFootnote]
         case .resolution, .frameRate, .fillDesktop, .cameraPosition, .standardFunctionKeys, .sendPhotos, .askBeforeReceiving, .savePhotos,
@@ -2829,10 +2855,10 @@ struct HostSettingsPanel: View {
         }
     }
 
-    private var prioritizeSpeedNote: String { "Lower latency when \(mac) is busy, at a softer picture." }
+    private var prioritizeSpeedNote: String { String(localized: "Lower latency when \(mac) is busy, at a softer picture.") }
     private var virtualDisplayNote: String {
-        "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered."
-            + (client.bringsToDesktop ? " \(DesktopPick.row) is on, so the windows you pick here come to the Desktop instead." : "")
+        String(localized: "The window you pick moves onto an invisible display on \(mac) while it streams, so it keeps updating when covered.")
+            + (client.bringsToDesktop ? sentenceGap + String(localized: "\(DesktopPick.row) is on, so the windows you pick here come to the Desktop instead.") : "")
     }
 
     /// "More Settings" and its card (Noah, 2026-12-21): each menu that shows here (SettingsMenus.menus), its name, what
@@ -2958,29 +2984,10 @@ struct HostSettingsPanel: View {
     /// languages, and with one because Info.plist asks for it (UIPrefersShowingLanguageSettings); the footnote says the way
     /// to it where neither holds. No arrow of a menu's: this leaves Sill.
     @ViewBuilder private var languageRow: some View {
-        if let language = AppLanguage.ofThisApp {
-            Rows {
-                Button {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                } label: {
-                    AdaptiveRow(title: AppLanguage.title, since: nil) {
-                        HStack(spacing: 6) {
-                            Text(language).foregroundStyle(Palette.accent)
-                            Image(systemName: "arrow.up.forward")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(Palette.muted)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .hoverEffect(.highlight)
-                .accessibilityLabel(AppLanguage.title)
-                .accessibilityValue(language)
-                .accessibilityHint(Self.languageHint)
-            }
-            Footnote(text: Self.languageFooter)
+        Rows {
+            one(.language)
         }
+        Footnote(text: Self.languageFooter)
     }
     /// Under Language, and VoiceOver's hint on it.
     static let languageFooter = String(localized: "Opens Sill’s page in the Settings app, where you choose its language. If Language isn’t there, first add a second language in the Settings app under General › Language & Region.")
@@ -3196,7 +3203,7 @@ struct HostSettingsPanel: View {
 
     private func pairNote(atHome: Bool) -> String {
         atHome ? DiscoveryPolicy.HomeCopy.pairThisDeviceAtHome(mac: mac, device: device)
-            : "Pair once to reach \(mac) through your VPN or the internet. \(mac) shows a code; scan it with this \(device)."
+            : String(localized: "Pair once to reach \(mac) through your VPN or the internet. \(mac) shows a code; scan it with this \(device).")
     }
 
     private func copyDial(_ route: RemoteRoute) {
@@ -3344,7 +3351,7 @@ struct HostSettingsPanel: View {
 
     private var nameNote: String {
         CustomDeviceName.Copy.footnote(device: device)
-            + (client.connected && client.sessionPinnedMacID == nil ? " " + CustomDeviceName.Copy.notPaired(mac: mac, device: device) : "")
+            + (client.connected && client.sessionPinnedMacID == nil ? sentenceGap + CustomDeviceName.Copy.notPaired(mac: mac, device: device) : "")
     }
 
     /// Picture in Picture (#291, docs/picture-in-picture-plan.md): where iOS has it. The hub looks again when it
@@ -3424,7 +3431,7 @@ struct HostSettingsPanel: View {
     }
 
     private var liveActivitiesNote: String {
-        (liveActivities && !liveKeeper.allowed ? LiveActivities.Copy.blocked(device: device) + " " : "")
+        (liveActivities && !liveKeeper.allowed ? LiveActivities.Copy.blocked(device: device) + sentenceGap : "")
             + LiveActivities.Copy.footnote(on: liveActivities, device: device, kinds: StreamClient.liveActivityKinds)
     }
 
@@ -4525,6 +4532,30 @@ private struct MenuPicker<Value: Hashable, Choices: View>: View {
     }
 }
 
+/// An `AdaptiveRow`'s segments, each as wide as its longest word, or its menu where they do not fit under the title either: Touch Mode's
+/// three names in German were wider than an iPhone, so the card ran past the screen's edge and Trackpad with it (photos of 2026-12-26).
+private struct SegmentsOrMenu<Value: Hashable, Choices: View>: View {
+    let title: String
+    let value: String
+    let selection: Binding<Value>
+    let choices: Choices
+    @Environment(\.underItsTitle) private var underItsTitle
+    init(title: String, value: String, selection: Binding<Value>, @ViewBuilder choices: () -> Choices) {
+        self.title = title; self.value = value; self.selection = selection; self.choices = choices()
+    }
+    var body: some View {
+        if underItsTitle {
+            ViewThatFits(in: .horizontal) {
+                segments
+                MenuPicker(title: title, value: value, selection: selection) { choices }
+            }
+        } else {
+            segments
+        }
+    }
+    private var segments: some View { Picker(title, selection: selection) { choices }.pickerStyle(.segmented).fixedSize() }
+}
+
 /// One gesture and what it does on the Mac: the words side by side when they fit and stacked when
 /// larger text leaves no room, never cut off; one VoiceOver element ("Swipe Up, Mission Control").
 /// A touch does nothing here; activated by VoiceOver, Voice Control or Switch Control (which cannot
@@ -4733,7 +4764,7 @@ private struct HardwareKeyRows: View {
         VStack(alignment: .leading, spacing: 0) {
             if Self.shown(keyboards.attached) {
                 Rows { one(.optionAsCommand) }
-                Footnote(text: OptionAsCommand.Copy.footnote(option, mac: mac, keeper: onAMac ? "This Mac" : "This \(device)"))
+                Footnote(text: OptionAsCommand.Copy.footnote(option, mac: mac, keeper: onAMac ? String(localized: "This Mac") : String(localized: "This \(device)")))
                 if !onAMac {
                     Rows { one(.capsLock) }
                     Footnote(text: CapsLockUse.Copy.footnote(capsLock, mac: mac, device: device, macSwitches: macSwitches))

@@ -69,7 +69,7 @@ enum FunctionKey: Int, CaseIterable, Hashable {
         case .f7: return String(localized: "Rewind")
         case .f8: return String(localized: "Play or pause")
         case .f9: return String(localized: "Fast forward")
-        case .f10: return String(localized: "Mute")
+        case .f10: return String(localized: "Mute (function key)", defaultValue: "Mute", comment: "What F10 does, for VoiceOver, beside Volume down and Volume up")
         case .f11: return String(localized: "Volume down")
         case .f12: return String(localized: "Volume up")
         }
