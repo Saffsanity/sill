@@ -194,7 +194,7 @@ MUTANTS = [
     ("M82 a gap short in the line", "cap = max(0, (room - keyboard) / keys)", "cap = max(0, (room + close - keyboard) / keys)"),
     ("M83 the row's own gaps not counted", "let there = max(0, (rowWidth - (caps - 1) * gap) / caps)", "let there = max(0, rowWidth / caps)"),
     ("M84 a word from edge to edge", "static let wordAir: CGFloat = 3", "static let wordAir: CGFloat = 0"),
-    ("M85 a word that never shrinks", "static let wordShrink: CGFloat = 0.8", "static let wordShrink: CGFloat = 1"),
+    ("M85 a word that never shrinks", "static let wordShrink: CGFloat = 0.75", "static let wordShrink: CGFloat = 0.8"),
     # K9 the words.
     ("M49 the switch named otherwise", "static let title = String(localized: \"Arrow Keys\")", "static let title = \"Arrows\""),
     ("M50 the group named otherwise", "static let group = String(localized: \"Keys\")", "static let group = \"Key Row\""),

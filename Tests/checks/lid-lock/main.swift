@@ -442,7 +442,7 @@ if let a = reconfig.range(of: "self.arrangeMain()"), let v = reconfig.range(of: 
 } else { check(false, "the reconfiguration callback arranges and looks at the Virtual Desktop") }
 check(reconfig.contains("self.lookAtLid()"), "a display change is looked at by the lid's rule")
 check(body(coord, "    private func watchLid() {", 600).contains("LidWatcher {"), "the lid's notification is watched")
-check(body(coord, "    package func shutdownForExit() {", 900).contains("\n        restoreMain()"), "Quit puts the arrangement back")
+check(body(coord, "    package func shutdownForExit() {", 1100).contains("\n        restoreMain()"), "Quit puts the arrangement back")
 check(coord.contains("private static func configureOrigins(_ origins: [UInt32: CGPoint], remember: Bool = false) -> Int32 {")
       && coord.contains("return CGCompleteDisplayConfiguration(config, remember ? .permanently : .forAppOnly).rawValue")
       && coord.contains("let code = Self.configureOrigins(shifted)\n") && coord.contains("Self.configureOrigins(back)\n"),
@@ -474,7 +474,7 @@ check(coord.contains("if !synthetic, catalog.display == nil, !lidClosing.atOnce(
       "a closing's try selects the Desktop (its select makes Sill's display), not a wait for a display")
 check(body(coord, "    private func keepPictureThroughLid(_ moment: LidLock.Moment) {", 900).contains("LidAwake(reason:")
         && watcher.contains("\"NetworkClientActive\" as CFString"), "the Mac held awake, by NetworkClientActive")
-check(body(coord, "    package func shutdownForExit() {", 900).contains("\n        endLidAwake()"), "Quit lets the hold go")
+check(body(coord, "    package func shutdownForExit() {", 1100).contains("\n        endLidAwake()"), "Quit lets the hold go")
 
 print("\(passed) of \(passed + failed) checks passed")
 exit(failed == 0 ? 0 : 1)

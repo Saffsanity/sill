@@ -444,6 +444,7 @@ struct PortraitStreamScreen: View {
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt),
+               mac: client.macKeys, tell: { client.tell($0) },
                launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
                pictureNow: { client.pictureNow($0) })
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt))
@@ -974,6 +975,7 @@ struct PortraitStreamScreen: View {
                send: { client.sendFromKeyRow($0) },
                toggleKeyboard: { overlay.toggleKeyboard() },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden,
+               mac: client.macKeys, tell: { client.tell($0) },
                launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
                pictureNow: { client.pictureNow($0) })
                toggleKeyboard: { if laptopKeyboard.bringsBack { laptopKeyboardAway = false } else { overlay.toggleKeyboard() } },
@@ -1369,6 +1371,16 @@ struct KeyRow: View {
     @State var switching = AppSwitchHold()
     @State var switchTimer: Task<Void, Never>?
     @State var secondStep: Task<Void, Never>?
+    /// The keys the Mac does itself (kind 67, MacKeyLink): which it does now, how its toggles stand; none in the mockups' rows. A
+    /// Mac's list that changes them lays a row of one's own out afresh.
+    @ObservedObject var mac = MacKeyLink.none
+    /// Says over the picture what one of them has to say (StreamClient.tell).
+    var tell: (KeyRowMac.Notice) -> Void = { _ in }
+    /// Those pressed whose answer has not come, and those that worked a moment ago, by their number in the layout; Sleep under a finger.
+    @State var macAsked: Set<Int> = []
+    @State var macDid: Set<Int> = []
+    @State var sleepHold = ModifierHold()
+    @State var sleepTimer: Task<Void, Never>?
     /// Brings an app of the Mac forward (StreamClient.launch): Hidden Files' and AirDrop's, Finder; nil in the mockups' rows.
     var launch: ((String) -> Void)? = nil
     /// Saves the picture to Photos (StreamClient.savePicture), and the word its key has meanwhile; nil in the mockups' rows.
@@ -1459,6 +1471,8 @@ struct KeyRow: View {
         .onChange(of: [arrowKeys, functionKeys, standardFunctionKeys, macTakesSpecialKeys]) { _, _ in heldCap.releaseAll().forEach(send); stopFunctions() }
         // The same as Mic, Sound or Camera comes or goes (the Mac's switch, Sound Key), which may lay the row out afresh; a modifier's hold too.
         .onChange(of: toggles) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
+        // The Mac does other keys now (it was locked, a switch there), which come or go in a row of one's own.
+        .onChange(of: mac.offered) { _, _ in if own != nil { heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() } }
         // The row changed in Settings, or another key's place taken: the same.
         .onChange(of: own) { _, _ in heldCap.releaseAll().forEach(send); stopHolds(); stopFunctions(); stopOwn() }
         .frame(height: metrics.keyBlockHeight)
@@ -1759,6 +1773,7 @@ struct KeyRow: View {
             switch event {
             case .key(let usage, let down, let modifiers): return "\(usage)\(down ? "↓" : "↑")/\(modifiers)"
             case .specialKey(let name, let modifiers): return "\(name)/\(modifiers)"
+            case .combination(let character, let modifiers): return "\(character)/\(modifiers)"
             default: return "?"
             }
         }

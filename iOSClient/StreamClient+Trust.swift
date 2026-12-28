@@ -195,7 +195,7 @@ extension StreamClient {
 
     /// This device's name as the menu, VoiceOver and Settings say it.
     static var device: String { DuoLayout.phoneArrangement ? "iPhone" : "iPad" }
-    private var mac: String { client.map { $0.macName.isEmpty ? "the Mac" : $0.macName } ?? "the Mac" }
+    private var mac: String { client.map { $0.macName.isEmpty ? String(localized: "the Mac") : $0.macName } ?? String(localized: "the Mac") }
 
     /// The two switches of Sound's menu, as Settings turns them: this device's Mute, and Send Audio for every device.
     var muted: Bool { client?.soundMuted ?? false }

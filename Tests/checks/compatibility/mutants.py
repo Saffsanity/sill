@@ -222,6 +222,9 @@ MUTANTS = [
     ("kind 63 as 251", "StreamMessage.swift", "    case appDates = 63", "    case appDates = 251"),
     ("the list's appDates not on the wire", "Switcher.swift", "    public var appDates: Int?\n", "    public var appDates: Int? { get { nil } set {} }\n"),
     ("the answer's system renamed", "AppDates.swift", "    public var system: [String]?\n", "    public var system: [String]?\n    enum CodingKeys: String, CodingKey { case of, dates, system = \"macOS\" }\n"),
+    # The keys the Mac does itself (kind 67, MacKeys; tests/checks/mac-keys has the payloads').
+    ("kind 67 as 251", "StreamMessage.swift", "    case macKey = 67", "    case macKey = 251"),
+    ("the list's macKeys not on the wire", "Switcher.swift", "    public var macKeys: [String]?\n", "    public var macKeys: [String]? { get { nil } set {} }\n"),
     # What a device takes (kind 65, DeviceTakes).
     ("kind 65 as 251", "StreamMessage.swift", "    case deviceTakes = 65", "    case deviceTakes = 251"),
     ("the list's deviceTakes not on the wire", "Switcher.swift", "    public var deviceTakes: Int?\n", "    public var deviceTakes: Int? { get { nil } set {} }\n"),

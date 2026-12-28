@@ -86,6 +86,7 @@ final class HostSettings {
         /// Downloads › Sill).
         static let shareFiles = "shareFiles"
         static let unlockByDevices = "unlockByDevices"
+        static let shortcutsByDevices = "shortcutsByDevices"
         static let filesFolder = "filesFolder"
         static let syncFolder = "syncFolder"
         /// Use iPhone and iPad controllers (docs/game-controller-plan.md): off unless turned on.
@@ -397,6 +398,8 @@ final class HostSettings {
             // On, like the CLI with an identity: a paired device's files, kept in Downloads › Sill.
             Key.shareFiles: base.shareFiles,
             Key.unlockByDevices: base.unlockByDevices,
+            // On, like the CLI: a paired device can use the whole Mac, its Shortcuts app too; a saved key wins.
+            Key.shortcutsByDevices: base.shortcutsByDevices,
             // Off, like the CLI: a device's controller becomes a game controller here only once turned on.
             Key.deviceControllers: base.deviceControllers,
             // On, unlike the CLI, which can make no touchscreen (Noah, 2026-12-26: "it should default to on for native touch"):
@@ -482,6 +485,7 @@ final class HostSettings {
         saved.virtualDesktopOnlyWhileShown = defaults.bool(forKey: Key.virtualDesktopOnlyWhileShown)
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
         saved.followsFullScreenApps = defaults.bool(forKey: Key.followsFullScreenApps)
+        saved.shortcutsByDevices = defaults.bool(forKey: Key.shortcutsByDevices)
         saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
         saved.nativeTouch = defaults.bool(forKey: Key.nativeTouch)
         config = saved
@@ -552,6 +556,7 @@ final class HostSettings {
         if config.shareFiles != old.shareFiles { defaults.set(config.shareFiles, forKey: Key.shareFiles) }
         if config.syncFolder != old.syncFolder { defaults.set(config.syncFolder, forKey: Key.syncFolder) }
         if config.unlockByDevices != old.unlockByDevices { defaults.set(config.unlockByDevices, forKey: Key.unlockByDevices) }
+        if config.shortcutsByDevices != old.shortcutsByDevices { defaults.set(config.shortcutsByDevices, forKey: Key.shortcutsByDevices) }
         if config.deviceControllers != old.deviceControllers { defaults.set(config.deviceControllers, forKey: Key.deviceControllers) }
         if config.nativeTouch != old.nativeTouch { defaults.set(config.nativeTouch, forKey: Key.nativeTouch) }
         if config.filesFolder != old.filesFolder {

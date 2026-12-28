@@ -392,7 +392,7 @@ check(!P.allowed(.offConsole, offConsoleView: true).virtualDisplay && !P.makesDe
 // MARK: - The server's gate
 
 let gateKinds: [StreamMessageKind] = [.parameterSets, .frame, .windowList, .thumbnail, .appIcon, .appList, .pong, .tick, .cursorShape,
-                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera, .appDates]
+                                      .cursorKind, .textFocus, .hostSettings, .macInfo, .goodbye, .macMenu, .macPointer, .clipboard, .audio, .fileChunk, .fileTransfer, .camera, .appDates, .macKey]
 let pictures: [P.Picture?] = [nil, .placeholder, .display, .window]
 for rd in readings { for kind in gateKinds { for picture in pictures {
     let got = P.withheld(kind, picture: picture, reading: rd)
@@ -404,6 +404,8 @@ for rd in readings { for kind in gateKinds { for picture in pictures {
         case .thumbnail, .appIcon, .appList, .audio, .clipboard, .cursorShape, .cursorKind, .macPointer, .textFocus, .fileChunk, .fileTransfer: want = true
         case .camera: want = true   // a device's camera is refused at any lock: no demand goes either
         case .appDates: want = true  // what runs here and when, as the app list
+        // The keys the Mac does itself: the answer that says it is locked goes (MacKeyHub sends no other then).
+        case .macKey: want = false
         default: want = false
         }
     }
@@ -428,7 +430,7 @@ let everyRequest: [(R, String)] = [
     (.clipboardSubscription, "the clipboard's subscription or stop"), (.input(letsGo: false), "input"),
     (.input(letsGo: true), "the up of what the device holds down"), (.other, "settings, the viewport, a keyframe, Pair This iPad…"),
     (.nextDisplay, "the Desktop's next display (kind 47)"), (.microphone, "a device's microphone (kind 48)"),
-    (.camera, "the device's camera (kind 46)"),
+    (.camera, "the device's camera (kind 46)"), (.macKey, "a key the Mac does itself (kind 67)"),
     (.files(cancels: false), "a device's files (kinds 34 and 49)"), (.files(cancels: true), "a transfer's cancel"),
 ]
 func expectedDecision(_ r: R, _ rd: Reading, paired: Bool) -> P.Decision {
@@ -445,6 +447,7 @@ func expectedDecision(_ r: R, _ rd: Reading, paired: Bool) -> P.Decision {
     case .clipboardSet: return .refuse(.clipboard)
     case .files(let cancels): return cancels ? .take : .refuse(.files)
     case .microphone: return .refuse(.microphone)
+    case .macKey: return .refuse(.macKey)   // a paired device's too: it acts on what the lock hides
     case .camera: return .refuse(.camera)   // a paired device's too, at a locked screen as off console
     case .input(let letsGo):
         let types = rd == .screenLocked && paired
@@ -459,8 +462,8 @@ check(P.decide(.input(letsGo: false), reading: .offConsole, paired: true) == .re
       "off console a paired session's input is dropped too (nothing typed here reaches another session's login window)")
 check(P.decide(.input(letsGo: true), reading: .offConsole, paired: true) == .letGo, "off console the up of a key or button held down still goes")
 check(P.decide(.input(letsGo: false), reading: .screenLocked, paired: true) == .take, "at a locked screen a paired session types (the owner's password)")
-check(P.Refusal.allCases.map(\.rawValue) == ["pick", "launch", "windowCommand", "menus", "gesture", "clipboard", "input", "files", "microphone", "camera"],
-      "ten refusal kinds, each its own summary line")
+check(P.Refusal.allCases.map(\.rawValue) == ["pick", "launch", "windowCommand", "menus", "gesture", "clipboard", "input", "files", "microphone", "camera", "macKey"],
+      "eleven refusal kinds, each its own summary line")
 check(P.decide(.camera, reading: .screenLocked, paired: true) == .refuse(.camera) && P.decide(.camera, reading: .unlocked, paired: false) == .take,
       "the camera: refused at a locked screen even from a paired device; unlocked, the lock takes it (CameraHostPolicy judges pairing)")
 // A device's kind 32 as the lock weighs it (#300's D2: an image has no text, so it counted as a subscription,
@@ -519,6 +522,7 @@ full.keyRepeat = 1
 full.recordings = 1
 full.inputSource = 1             // issue #482: this Mac's input source follows a device's keyboard, and its Caps Lock switches it
 full.capsLockSwitches = true
+full.combinations = 1            // this Mac takes a combination by its key's character
 full.specialKeys = 1             // issue #297: this Mac takes the function row as its icons say
 full.keyLegends = KeyLegends(bare: ["q"], shifted: ["Q"])       // issue #403: what its layout types
 full.desktopDisplays = 2
@@ -532,6 +536,7 @@ full.sync = 1
 full.gamepads = 1
 full.nativeTouch = 2
 full.appDates = 1
+full.macKeys = ["shortcut", "fill"]
 full.microphone = 1
 let unlockedList = P.list(full, reading: .unlocked)
 check(sortedJSON(unlockedList) == sortedJSON(full) && Wire.encode(unlockedList).count == Wire.encode(full).count,
@@ -542,6 +547,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     check(l.inputSource == nil && l.capsLockSwitches == nil && !json(l).contains("inputSource") && !json(l).contains("capsLock"),
           "\(rd): no switch of the input source (the login window has its own), and a device's Caps Lock types a password's capitals")
     check(l.keyLegends == nil && !json(l).contains("keyLegends"), "\(rd): not what this Mac's keyboard layout types")
+    check(l.combinations == nil && !json(l).contains("combinations"), "\(rd): no combination by its character (a device sends its keys, as at the login window before)")
     check(l.specialKeys == nil && !json(l).contains("specialKeys"), "\(rd): no brightness, Spotlight or media keys (a device's function row sends the plain F keys)")
     check(l.windows.isEmpty && l.clipboard == nil && !json(l).contains("clipboard"), "\(rd): no windows, no clipboard")
     check(l.camera == nil && !json(l).contains("camera"), "\(rd): no camera (a device sends no kind 46, and its camera stops)")
@@ -550,6 +556,7 @@ for rd in [Reading.screenLocked, .offConsole] {
     check(rd == .screenLocked ? l.nativeTouch == 2 : l.nativeTouch == nil && !json(l).contains("nativeTouch"), "\(rd): nativeTouch at the lock screen alone (a paired device's fingers land there; off console they go as Direct Touch's)")
     check(l.gamepads == nil && !json(l).contains("gamepads"), "\(rd): no gamepads (a device sends no controller)")
     check(l.appDates == nil && !json(l).contains("appDates"), "\(rd): no appDates (a device asks for none)")
+    check(l.macKeys == nil && !json(l).contains("macKeys"), "\(rd): no macKeys (a device offers none and asks for none)")
     check(l.microphone == nil && !json(l).contains("microphone"), "\(rd): no microphone (a device sends no kind 48, and stops recording)")
     check(l.desktopDisplays == nil && l.desktopDisplay == nil && l.desktopDisplayNames == nil && !json(l).contains("desktopDisplay")
           && !json(l).contains("DELL"), "\(rd): no displays or their names either (one stop: a device sends no kind 47, and learns nothing of the Mac's screens)")
@@ -776,6 +783,8 @@ let words: [(P.Refusal, String, String)] = [
      "Locked: dropped 3 camera messages from devices; Sill Camera waits for this Mac to be unlocked."),
     (.files, "Locked: refused a device's file transfer; files wait for this Mac to be unlocked.",
      "Locked: refused 3 file transfers from devices; files wait for this Mac to be unlocked."),
+    (.macKey, "Locked: refused a key this Mac does itself; devices see none of this Mac until it is unlocked.",
+     "Locked: refused 3 keys this Mac does itself; devices see none of this Mac until it is unlocked."),
     (.microphone, "Locked: dropped a device's microphone message; Sill Microphone waits for this Mac to be unlocked.",
      "Locked: dropped 3 microphone messages from devices; Sill Microphone waits for this Mac to be unlocked."),
 ]

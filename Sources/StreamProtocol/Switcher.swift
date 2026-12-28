@@ -140,6 +140,11 @@ public struct WindowList: Codable {
     /// the caps of a keyboard a device draws itself. Left out for a US layout, by every host before, and while the Mac is
     /// locked; an older device skips it. Set after the initializer, as `keyRepeat`.
     public var keyLegends: KeyLegends?
+    /// Whether this host takes a combination by its key's character (`InputEvent.combination`): 1 (`KeyCombination.generation`)
+    /// takes the case and presses the key that has it on this Mac's keyboard layout. Nil from every host before it, which could
+    /// not decode it: a device sends that one the key in the US place, as it always did. Left out while the Mac is locked or
+    /// another user is on its screen (LockPolicy.list). Set after the initializer, as `keyRepeat`.
+    public var combinations: Int?
     /// Whether this host repeats a device's key held down (KeyRepeat, #162): 1 is a key repeated between
     /// its down and its up, after the Mac's own Delay Until Repeat and at its Key Repeat Rate, each repeat
     /// the key's down again with the autorepeat flag. Nil from every host before 2026-10-29: a device then
@@ -293,6 +298,11 @@ public struct WindowList: Codable {
     /// QuantumIdentity.swift): 1; 0 on a macOS without ML-DSA (before 26). In every list, a locked Mac's too. Nil from every
     /// host before it. A device sends kind 66 only to one that says 1 or more. Set after the initializer, as `keyRepeat`.
     public var pqIdentity: Int?
+    /// What this host does itself for a key of a device's key row (kind 67, MacKeys.swift): the names of `MacKey` it does
+    /// now, so a device offers those alone and asks for no other. Nil from every host before it, from one no device can pair
+    /// with, and while the Mac is locked or another user is on its screen (LockPolicy.list). `shortcut` is in it only while
+    /// the Mac's Devices Can Run Your Shortcuts is on. Set after the initializer, as `keyRepeat`.
+    public var macKeys: [String]?
 
     /// Whether this host takes an Apple Pencil as a pen (kind 45, Pen.swift): 1 is `PenInput`'s six
     /// phases, posted with a tablet pen's pressure and tilt. Nil from every host before

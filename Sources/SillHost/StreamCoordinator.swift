@@ -139,6 +139,11 @@ package final class StreamCoordinator {
     private let appKitLoop: Bool
     /// When the apps were last used and updated, for a device's Apps list (kind 63). Kept by Sill.app alone.
     private let appDates: AppDatesHub
+    /// The keys of the devices' key rows that this Mac does itself (kind 67), and the apps in the order they were used,
+    /// for Switch App.
+    private let macKeys: MacKeyHub
+    private var recentApps = MacKeyPolicy.RecentApps()
+    private var recentAppWatch: [NSObjectProtocol] = []
     /// Every display Sill makes (SillDisplays, docs/virtual-desktop-plan.md §9): the stage's and the Desktop's.
     let displays: SillDisplays
     let stage: VirtualStage
@@ -949,6 +954,8 @@ package final class StreamCoordinator {
         self.appKitLoop = appKitLoop
         // `displayGuard`: Sill.app itself, not the bare binary, a test host or the CLI.
         appDates = AppDatesHub(defaults: displayGuard && !synthetic ? .standard : nil)
+        // A test host's keys only say what they would do (RecordedMacKeys): never this Mac's sound, disks, sleep or shortcuts.
+        macKeys = MacKeyHub(doer: synthetic ? RecordedMacKeys() : SystemMacKeys(defaults: displayGuard ? .standard : nil))
         self.hostVersion = hostVersion
         let env = ProcessInfo.processInfo.environment
         let path = PointerTestHooks.pointerPath(synthetic: synthetic, environment: env)
@@ -1348,6 +1355,7 @@ package final class StreamCoordinator {
                 let id = ObjectIdentifier(connection)
                 self.gestureArrivals[id] = nil
                 self.quantum?.left(id)
+                self.macKeys.left(id)
                 self.unlockRefusedAt[id] = nil
                 self.keyframeRequestAt[id] = nil
                 self.viewportRefusedLineAt[id] = nil
@@ -2049,7 +2057,8 @@ package final class StreamCoordinator {
         // test host; under the AppKit loop again as they come and go while a device is connected.
         catalog.start(volumes: !synthetic)
         if appKitLoop && !synthetic { catalog.watchVolumes() }
-        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch(WindowCatalog.used) }
+        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch(); watchRecentApps() }
+        startMacKeys()
         // The only startup line Direct Wireless adds, and only when it is on: the default path
         // prints what it always printed.
         if config.directWireless {
@@ -2161,12 +2170,15 @@ package final class StreamCoordinator {
         let filesWere = target.shareFiles
         let syncWas = target.syncFolder
         let unlockWas = target.unlockByDevices
+        let shortcutsWere = target.shortcutsByDevices
         let padsWere = target.deviceControllers
         let touchWas = target.nativeTouch
         pendingConfig = new
         publishSettings()
         // Let devices unlock this Mac, at once: the lists say `unlockTyping` (or no longer), and kind 51 follows `target`.
         if new.unlockByDevices != unlockWas { broadcastList() }
+        // Devices Can Run Your Shortcuts, at once: the lists name `shortcut` (or no longer), and kind 67 follows `target`.
+        if new.shortcutsByDevices != shortcutsWere { broadcastList() }
         // Share files with devices, at once: off stops every transfer (FileHub), and the lists say files 0 or 1.
         // Sync the Sill Folder with Devices, the same: off stops every round, and the lists say sync 0 or 1.
         if new.shareFiles != filesWere || new.syncFolder != syncWas { broadcastList() }
@@ -2973,7 +2985,11 @@ package final class StreamCoordinator {
         // Every message goes to DisplayWake, which alone says which of them is a person at the device
         // (a pick never is: the device asks for the Desktop by itself; a Pencil's leave never is either),
         // issue #134; a press held back declares at once; at the lock's reading.
-        deviceActive(waking ? .wakingPress : .message(message.kind, input ?? penEvent), connection, reading: reading)
+        // A look at one of the keys the Mac does itself (kind 67) is the device's own, sent as its list opens.
+        let macKeyAsk = message.kind == .macKey ? MacKeyAsk.read(message.payload) : nil
+        if message.kind != .macKey || macKeyAsk.map({ $0.look != true }) == true {
+            deviceActive(waking ? .wakingPress : .message(message.kind, input ?? penEvent), connection, reading: reading)
+        }
         switch message.kind {
         case .selectSource:
             guard let source = Wire.decode(StreamSource.self, from: message.payload) else { LostInputs.count(.undecodable, from: sender); return }
@@ -3290,6 +3306,10 @@ package final class StreamCoordinator {
                 self?.server.send(StreamMessage(kind: .appDates, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                                 payload: Wire.encode(dates)), to: connection)
             }
+        case .macKey:
+            // A key of a device's key row that this Mac does itself (kind 67, MacKeyHub): judged and done there, in turn.
+            guard let ask = macKeyAsk else { return }
+            macKeys.asked(ask, by: sender, name: deviceName(connection), at: CFAbsoluteTimeGetCurrent())
         default:
             // A kind this Sill does not know, which a newer device sends only where an older Mac skips it unharmed.
             if message.kind == .unknown { LostInputs.count(.unknownKind, from: sender) }
@@ -3647,6 +3667,8 @@ package final class StreamCoordinator {
         case .dictatedBreak:
             // Typing, as kind 8's text is: from whom the reading lets type, and nothing of it lets anything go.
             request = .input(letsGo: false)
+        case .macKey:
+            request = .macKey
         default:
             return .take
         }
@@ -3671,6 +3693,8 @@ package final class StreamCoordinator {
                 server.send(StreamMessage(kind: .dictatedBreak, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                           payload: Wire.encode(DictatedBreak(dropped: field))), to: connection)
             }
+        case .macKey:
+            if let ask = MacKeyAsk.read(message.payload) { macKeys.refusedWhileLocked(ask, by: ObjectIdentifier(connection)) }
         default:
             break
         }
@@ -5529,6 +5553,7 @@ package final class StreamCoordinator {
         case .text, .inputSource: needsFocus = true
         // A key of the function row as its icon says is macOS's own; only dictation writes into the app in front.
         case .specialKey(let name, _): guard SpecialKey(rawValue: name).map(SpecialKeys.needsFocus) == true else { return }; needsFocus = true
+        case .combination: needsFocus = true
         }
         let now = CFAbsoluteTimeGetCurrent()
         guard now - lastRaiseCheck > 0.5 else {              // a burst of keys or scroll ticks is one check
@@ -5625,7 +5650,10 @@ package final class StreamCoordinator {
     /// still runs. False when the app did not answer at all, so the caller makes no further AX
     /// calls into it. Only a call that ran out the whole timeout counts: `.cannotComplete` is also
     /// a quick refusal from a live app, whose window may still take a raise.
-    private func activate(pid: pid_t) -> Bool {
+    private func activate(pid: pid_t) -> Bool { Self.bringForward(pid: pid) }
+
+    /// `activate`'s ask, from any thread but for Sill's own process.
+    nonisolated private static func bringForward(pid: pid_t) -> Bool {
         let timeout: Float = 1.0
         guard let app = AppElement.of(pid, timeout: timeout) else { return false }
         let started = CFAbsoluteTimeGetCurrent()
@@ -6606,6 +6634,7 @@ package final class StreamCoordinator {
         switch event {
         case .pointer(let action, _, _): guard action == .leftDown || action == .rightDown else { return }
         case .key(_, let down, _): guard down else { return }
+        case .combination: break
         default: return
         }
         menuFrontCheckPending = true
@@ -6890,6 +6919,7 @@ package final class StreamCoordinator {
         pads.quit()                  // every game controller removed
         nativeTouch.quit()
         appDates.quit()              // when each app was last in front, as far as not written yet
+        macKeys.quit()               // a shortcut's command ended, the Mac free to sleep
         injector.releaseAll()
         server.goodbyeAll(Goodbye(reason: Goodbye.quit), within: 0.1)
         shuttingDown = true
@@ -8839,6 +8869,7 @@ package final class StreamCoordinator {
         files.quit()
         pads.quit()
         nativeTouch.quit()
+        macKeys.quit()
         injector.releaseAll()
         restoreFits(keeping: nil)
     }
@@ -9671,6 +9702,154 @@ package final class StreamCoordinator {
         }
     }
 
+    // MARK: The keys the Mac does itself (kind 67; MacKeyPolicy, MacKeyHub, MacKeyDoer)
+    //
+    // Noah, 2026-12-27, about the key row's new keys: "It can literally be anything that the Mac can do". The hub judges each
+    // ask and does what needs no window; here, what does: the window keys (Accessibility, as Sill moves windows anyway), Switch
+    // App, the keys that are a shortcut of macOS's, and what a device looks at after a folder or an address opened.
+
+    private var macKeysOffered: [String]? {
+        MacKeyPolicy.offered(identity: filesIdentity, appKit: appKitLoop || synthetic, shortcuts: target.shortcutsByDevices)
+    }
+
+    private func startMacKeys() {
+        macKeys.standing = { [weak self] id in
+            guard let self, self.routes[id] != nil, !self.revoked.contains(id), !self.shuttingDown else { return nil }
+            let dark = self.status.snapshot.privacyDark
+            return MacKeyHub.Standing(offered: self.macKeysOffered, paired: self.sessionPaired(id), locked: self.lockReading.locked,
+                                      shortcuts: self.target.shortcutsByDevices, dark: dark, silenced: dark && self.target.darkenSilencesSpeakers)
+        }
+        macKeys.send = { [weak self] answer, id in
+            guard let self, let connection = self.connections[id] else { return }
+            self.server.send(StreamMessage(kind: .macKey, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
+                                           payload: Wire.encode(answer)), to: connection)
+        }
+        // Nil is done, so a coordinator that went is said apart (`self?.… ??` would read every key done as one that failed).
+        macKeys.moveWindow = { [weak self] key in
+            guard let self else { return MacKeyPolicy.No(.failed) }
+            return await self.macKeyWindow(key)
+        }
+        macKeys.switchApp = { [weak self] device in
+            guard let self else { return MacKeyPolicy.No(.failed) }
+            return await self.macKeySwitchApp(device)
+        }
+        macKeys.pressHotKey = { [weak self] key in
+            guard let self else { return MacKeyPolicy.No(.failed) }
+            return self.macKeyHotKey(key)
+        }
+        macKeys.opened = { [weak self] pid, device in if let pid { await self?.follow(pid, for: device) } }
+        macKeys.onStayAwake = { [weak self] device in self?.status.update { $0.stayAwake = device } }
+    }
+
+    /// Stay Awake turned off in Sill's menu.
+    package func endStayAwake() { macKeys.endStayAwake() }
+
+    /// Sill.app only: macOS says when an app comes to the front, for Switch App. One entry in a short list each.
+    private func watchRecentApps() {
+        let center = NSWorkspace.shared.notificationCenter
+        func watch(_ name: Notification.Name, _ then: @escaping @MainActor (StreamCoordinator, Int32) -> Void) {
+            recentAppWatch.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.activationPolicy == .regular else { return }
+                let pid = app.processIdentifier
+                Task { @MainActor in if let self { then(self, pid) } }
+            })
+        }
+        watch(NSWorkspace.didActivateApplicationNotification) { $0.recentApps.used($1) }
+        watch(NSWorkspace.didTerminateApplicationNotification) { $0.recentApps.quit($1) }
+    }
+
+    /// Waits for a switch of the stream under way, two seconds at most, as a gesture does.
+    private func switchOver() async {
+        let deadline = CFAbsoluteTimeGetCurrent() + 2
+        while switching, CFAbsoluteTimeGetCurrent() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
+    /// Left Half, Right Half, Fill Screen, Next Display: the window that streams, or on the Desktop the one that has the
+    /// keyboard, on the display it is on or the next of the Desktop's stops. Nil once it is there.
+    private func macKeyWindow(_ key: MacKey) async -> MacKeyPolicy.No? {
+        if synthetic { print("Test key: would move the window (\(key.rawValue))."); return nil }
+        guard AXIsProcessTrusted() else { return MacKeyPolicy.No(.noAccess) }
+        await switchOver()
+        guard lockAllowed.actsOnWindows, !switching else { return MacKeyPolicy.No(lockReading.locked ? .locked : .busy) }
+        let which: MacKeyWindows.Which
+        if case .window(let id) = active {
+            // On Sill's own display it is the display's size, and in full screen a Space of its own.
+            if virtualDisplay, stage.isStaged { return MacKeyPolicy.No(.stays) }
+            guard catalog.fullScreen[id] == nil else { return MacKeyPolicy.No(.stays) }
+            guard !isAway(id), !inDock(id), let w = catalog.window(id: id) else { return MacKeyPolicy.No(.nothing) }
+            guard let pid = w.owningApplication?.processID else { return MacKeyPolicy.No(.failed) }
+            which = .init(pid: pid, window: .init(id: id, title: w.title ?? "", frame: w.frame))
+        } else {
+            // Never Sill's own window: this thread would be the one to answer.
+            guard let pid = Self.activePID(trustAppKit: appKitLoop), pid != getpid() else { return MacKeyPolicy.No(.nothing) }
+            which = .init(pid: pid, window: nil)
+        }
+        // The usable part of each of the Desktop's stops, in the order the Desktop button steps through them.
+        let visible = WindowSizer.visibleAreas()
+        let areas = catalog.desktopCandidates.compactMap { stop in WindowSizer.area(around: stop.frame, in: visible).flatMap { $0.intersects(stop.frame) ? $0 : nil } }
+        // The app answers for its window, a second a question at most: not waited for here. A window of Sill's own is AppKit's in
+        // this process, on this thread alone, and needs no other's answer.
+        let why = which.pid == getpid() ? MacKeyWindows.move(which, key, areas: areas) : await MacKeyAway.run { MacKeyWindows.move(which, key, areas: areas) }
+        if why == nil || why?.why == .failed { gestureChords.forget() }     // it was asked to move
+        rectCache = nil
+        await catalog.refreshWindows()
+        return why
+    }
+
+    /// Switch App: the app used before this one comes forward, and a device that watches one window sees that app's.
+    private func macKeySwitchApp(_ device: String) async -> MacKeyPolicy.No? {
+        if synthetic { print("Test key: would switch to the last app."); return nil }
+        guard AXIsProcessTrusted() else { return MacKeyPolicy.No(.noAccess, "Sill needs Accessibility on your Mac to switch apps. It’s in Sill’s settings, under Permissions.") }
+        await switchOver()
+        guard lockAllowed.actsOnWindows, !switching else { return MacKeyPolicy.No(lockReading.locked ? .locked : .busy) }
+        let now: pid_t?
+        if case .window(let id) = active { now = catalog.window(id: id)?.owningApplication?.processID } else { now = Self.activePID(trustAppKit: appKitLoop) }
+        let running = Set(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }.map(\.processIdentifier))
+        guard let pid = recentApps.before(now, running: running, front: Self.frontWindows().map(\.pid)) else { return MacKeyPolicy.No(.nothing) }
+        gestureChords.forget()
+        if let now { recentApps.used(now) }
+        recentApps.used(pid)
+        // Asked of the app, for a second at most: not waited for here, but for Sill itself (AppKit's, on this thread alone).
+        guard pid == getpid() ? Self.bringForward(pid: pid) : await MacKeyAway.run({ Self.bringForward(pid: pid) }) else { return MacKeyPolicy.No(.failed) }
+        await follow(pid, for: device)
+        return nil
+    }
+
+    /// The windows on screen, front to back, with their owners.
+    private static func frontWindows() -> [(id: CGWindowID, pid: pid_t)] {
+        let all = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return all.compactMap { info in
+            guard (info[kCGWindowLayer as String] as? Int) == 0, let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let pid = info[kCGWindowOwnerPID as String] as? pid_t else { return nil }
+            return (id, pid)
+        }
+    }
+
+    /// An app came forward by a key while a window of another streams: its front window streams in its place, as if picked,
+    /// once it is there (a page in a browser that was closed takes a moment). The Desktop shows it anyway.
+    private func follow(_ pid: pid_t, for device: String) async {
+        for look in 0..<12 {
+            guard case .window(let id) = active, !shuttingDown, lockAllowed.actsOnWindows else { return }
+            if look > 0 { try? await Task.sleep(for: .milliseconds(250)) }
+            guard active == .window(id), !switching, catalog.window(id: id)?.owningApplication?.processID != pid else { return }
+            await catalog.refreshWindows()
+            let listed = Set(catalog.infos.map(\.id))
+            guard let front = Self.frontWindows().first(where: { $0.pid == pid && listed.contains($0.id) }) else { continue }
+            await handlePick(.window(front.id), why: .picked(device: device, fromNothing: false))
+            return
+        }
+    }
+
+    /// Stage Manager, Quick Note, Notification Center and Control Center, by the shortcut each has on this Mac now
+    /// (MacKeyPolicy.HotKeys), posted as a gesture's is, fn with it. macOS drops what Sill posts without Accessibility.
+    private func macKeyHotKey(_ key: MacKey) -> MacKeyPolicy.No? {
+        if synthetic { print("Test key: would press \(MacKeyPolicy.name(key))'s shortcut."); return nil }
+        guard AXIsProcessTrusted() else { return MacKeyPolicy.No(.noAccess, MacKeyPolicy.HotKeys.noAccess) }
+        guard let found = MacKeyPolicy.HotKeys.pick(key, from: SymbolicHotKeys.read(MacKeyPolicy.HotKeys.ids(key))) else { return MacKeyPolicy.No(.noKeys) }
+        injector.chord(keyCode: found.keyCode, flags: found.modifiers & GestureChords.deviceIndependentBits)
+        return nil
+    }
+
     /// A device's input as `GestureChords` weighs it: whether it can close a view a gesture opened.
     static func gestureInput(_ event: InputEvent) -> GestureChords.Input {
         switch event {
@@ -9686,7 +9865,7 @@ package final class StreamCoordinator {
         // A switch of the input source closes none of them, as Caps Lock at the Mac does not.
         case .inputSource: return .keyUp
         // Mission Control's key closes what a gesture opened, as a key at the Mac does.
-        case .specialKey: return .keyDown
+        case .specialKey, .combination: return .keyDown
         }
     }
 
@@ -9739,6 +9918,8 @@ package final class StreamCoordinator {
         list.specialKeys = SpecialKey.generation
         // What this Mac's layout types with each key, where it is not a US one, for the caps of a device's own keyboard (#403).
         list.keyLegends = injector.keyLegends()
+        // And a combination by its key's character, on this Mac's own keyboard layout (CombinationKeys).
+        list.combinations = KeyCombination.generation
         // This host takes a two-finger pinch and turn as the Mac's own trackpad gestures (PinchGestures), so a
         // device whose Pinch is Zoom on ‹Mac› sends them.
         list.pinch = Pinch.generation
@@ -9782,6 +9963,9 @@ package final class StreamCoordinator {
         list.textFocus = TextFocus.generation
         // This host says when its apps were last used and updated (kind 63, AppDatesHub); none while locked (LockPolicy.list).
         list.appDates = AppDates.generation
+        // The keys of a device's key row that this host does itself now (kind 67, MacKeyHub); none while locked
+        // (LockPolicy.list), nor from a host no device can pair with.
+        list.macKeys = macKeysOffered
         // The Desktop's stops (DesktopDisplays), with two or more: a device's button reads "Desktop 2" and
         // steps with kind 47, and VoiceOver names the stop. None from a synthetic host, whose Desktop is the
         // test pattern, but under SILL_TEST_DISPLAYS; none while locked or off console (LockPolicy.list).

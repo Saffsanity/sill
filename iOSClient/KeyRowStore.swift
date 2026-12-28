@@ -30,10 +30,6 @@ final class KeyRowStore: ObservableObject {
 
     static func key(_ slot: Slot) -> String { "Sill.keyRow." + slot.rawValue }
 
-    /// What the Mac this device streams from says it does for a key (KeyRowKey.Need.mac): nothing yet. The Mac's side of those keys
-    /// is a draft of its own; the one that joins the two says it here.
-    static let macDoes: Set<String> = []
-
     /// `layout` for `slot` from now on; nil, Sill's own row.
     func set(_ layout: KeyRowLayout?, for slot: Slot) {
         guard layouts[slot] != layout else { return }
