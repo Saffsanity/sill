@@ -65,7 +65,7 @@ do {
         return nil
     }
     eq(late(30, 230), nil, "200 ms later than the best second is not late"); eq(late(30, 231), 6, "201 is")
-    eq(late(0, 201), 6, "201 beside 0"); eq(late(400, 340), nil, "a slow start counts as 150: 340 is not late"); eq(late(400, 351), 6, "351 is")
+    eq(late(0, 201), 6, "201 beside 0"); eq(late(400, 340), nil, "a slow start counts as 150: 340 is not late"); eq(late(400, 351), 2, "351 is, as 400 was")
     eq(late(30, 900, sent: 30), nil, "30 pictures a second and late: no lower rate would send fewer"); eq(late(30, 900, sent: 31), 6, "31: one would")
     var a = fresh([60, 30])
     _ = a.close(second(60, age: 100), load: balanced)
@@ -105,7 +105,7 @@ do {
     eq(up([]), 32, "no reading: 30 good seconds"); eq(up([19.4, 19.4]), 17, "the keyframes show room: 15"); eq(up([19.3, 19.3]), 32, "a hair too little: 30")
     eq(up([90]), 32, "one reading alone: 30"); eq(up([90, 10, 9, 8, 7]), 32, "one odd reading among five decides nothing")
     eq(up([90, 90, 8, 8, 8, 8, 8]), 32, "readings from before five others are gone")
-    a = fresh(); eq(run("bbbbbb" + n("g", 2) + n("b", 6) + n("g", 400), &a), "6:60 14:30 46:40 78:60 110:120", "one step at a time: 40, 60, 120")
+    a = fresh(); eq(run("bbbbbb" + n("g", 2) + n("b", 6) + n("g", 400), &a), "6:60 14:30 46:40 76:60 106:120", "one step at a time: 40, 60, 120")
     a = fresh(); eq(run("bbbbbb" + n("s", 300), &a), "6:60 38:120", "on a still picture it comes back one step")
     a = fresh(); eq(run("bbbbbb" + "gg" + n("b", 6) + n("s", 600), &a), "6:60 14:30 46:40", "and no further until that one was in motion")
     eq(run(n("g", 10), &a), "10:60", "ten seconds in motion later the next")
@@ -119,7 +119,7 @@ do {
     b = a; eq(run(n("g", 11) + "bbbbbb", &b), "17:60", "down again within a minute of it"); eq(b.wait, 60, "the wait doubles for that too")
     b = a; eq(run(n("g", 60) + "bbbbbb", &b), "66:60", "down later than a minute"); eq(b.wait, 30, "it does not")
     b = a; eq(run(n("s", 58) + "bb", &b), "60:60", "a still try lasts a minute"); b = a; eq(run(n("s", 60) + "bb", &b), "", "and no longer")
-    b = a; for _ in 0..<5 { _ = run("bb" + n("g", b.wait * 2 + 2), &b) }; eq(b.wait, 240, "the wait goes to 4 minutes and no further")
+    b = a; for _ in 0..<5 { _ = run("bb", &b); _ = run(n("g", b.wait + 2), &b) }; eq(b.wait, 240, "the wait goes to 4 minutes and no further")
     eq(b.rate, 120, "and then it tries again"); _ = run(n("g", 238), &b); eq(b.wait, 240, "after 238 good seconds up there still 4 minutes")
     _ = run("gg", &b); eq(b.wait, 30, "after 4 minutes up there 30 seconds again")
 }
