@@ -17,7 +17,8 @@ rule("node(macSymbol, mac)" in test and "macSymbol: client.sessionMacSymbol" in 
 row = body(remote, "func macSymbol(")
 rule("ConnectionList.tileMac(macID: mac.macID, savedByName: mac.savedByName)" in row and "savedMac($0) }?.kind" in row,
      "a row's kind is its saved Mac's, the one its picture is of")
-symbols = re.compile(r'"(desktopcomputer|macbook[a-z0-9.]*|laptopcomputer|macmini[a-z0-9.]*|macstudio[a-z0-9.]*|macpro[a-z0-9.]*)"')
+# `kind: "macmini"` is a Mac's kind, not a picture (the widgets' made-up shelf).
+symbols = re.compile(r'(?<!kind: )"(desktopcomputer|macbook[a-z0-9.]*|laptopcomputer|macmini[a-z0-9.]*|macstudio[a-z0-9.]*|macpro[a-z0-9.]*)"')
 found = sorted({os.path.basename(f) for f in glob.glob(os.path.join(root, "iOSClient", "*.swift")) if symbols.search(code(open(f, encoding="utf-8").read()))})
 # TourPolicy's is the Desktop button's own picture, not a Mac's.
 rule(found == ["MacIcon.swift", "TourPolicy.swift"], f"no other file names a Mac's picture itself: {found}")

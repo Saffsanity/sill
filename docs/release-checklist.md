@@ -327,6 +327,21 @@ write straight to the strong keychain and only your own dev Macs need the reset 
       require-pairing; do security delete-generic-password -s me.saffer.sill.remote -a $a; done`, and
       the "Sill Remote Access" key in Keychain Access — and re‑pair. On a Mac you own, never in CI.
 
+### The widgets' App Group (once, on developer.apple.com, before the widgets are merged)
+
+Sill's widgets are a second program inside Sill for iPhone and iPad, `me.saffer.sill.widgets`, and the two share one small
+folder, the App Group `group.me.saffer.sill`. Until Apple knows both, no build of the app can be signed for a device or for
+TestFlight (the simulator needs none of it). Certificates, Identifiers & Profiles › Identifiers:
+
+- [ ] Add an App Group, `group.me.saffer.sill`.
+- [ ] Add an App ID, `me.saffer.sill.widgets`, with App Groups on and that group chosen.
+- [ ] Open the App ID `me.saffer.sill`, turn App Groups on, the same group. Its profiles are made again at the next build
+      (`-allowProvisioningUpdates`).
+
+`Scripts/release-ios.sh` puts the entitlements into an archive made without signing (TestFlight's and the nightly's), and
+refuses an .ipa whose app or widgets came out without the group. The version and the build number stand in the project four
+times since, twice for each target, always the same (`--bump` changes all; `Tests/checks/quick-widget` compares them).
+
 ### 6. Homebrew
 
 Sill for Mac is a cask, `sill`, in Sill's own tap. Homebrew's main repository (homebrew/cask)

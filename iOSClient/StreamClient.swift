@@ -205,6 +205,9 @@ final class StreamClient: ObservableObject {
     var quickOpenActs = false
     /// Counts the quick launches to the Mac this session is with already: the stream screen shows itself (`quickOpenShown`).
     @Published var quickOpenTaps = 0
+    /// The connected Mac's icons already beside the widgets' shelf, by app.
+    var quickIcons: [String: (image: UIImage, name: String)] = [:]
+    var sharpAsks = SharpIcons.Asks()
     /// The home door's pairing dial in flight (an ask, or a proof): one at a time.
     var homeDialer: HomeDialer?
     /// The Cancel of an ask the Mac answered "shown", on its way to the Mac (`withdrawAsk`): kept
@@ -1231,6 +1234,8 @@ final class StreamClient: ObservableObject {
     /// DesktopDisplays): 1 from a Mac that does, nil from one before it, whose Start on the Virtual Desktop shows dimmed
     /// and whose stops the Desktop button counts from the main display. Cleared with the session.
     @Published var hostDesktopStart: Int?
+    /// Whether it takes the Virtual Desktop by its name (`WindowList.desktopByName`): a quick launch's ask alone goes by it.
+    var hostDesktopByName: Int?
     /// Whether this session's Mac types a device's password at its own lock screen itself (`WindowList.unlockTyping`,
     /// kind 51, UnlockTyping): 1 from a Mac that does, nil from one before it, which the unlock chip offers nothing
     /// on (UnlockPolicy.hostTypes). Cleared with the session.
@@ -1719,6 +1724,7 @@ final class StreamClient: ObservableObject {
                 self.keyframeRecovery.leftForeground()
                 self.keyframeAskWork?.cancel(); self.keyframeAskWork = nil
                 self.gamepadActive = false           // game controllers go neutral before Sill leaves (GamepadPolicy)
+                self.tellWidgets()                   // what they show changed: drawn again, once
             }
         }
     }
@@ -3115,11 +3121,11 @@ final class StreamClient: ObservableObject {
     /// `starts`: the connection begins a session, so Start on the Virtual Desktop goes with it while it is on
     /// (`desktopStart`, DesktopDisplays); not on a connection a running session moves to, which shows what it showed.
     /// `hdr`: this device's screen shows HDR (HDRScreen), so a Mac may send it a 10-bit picture.
-    /// `virtual`: a quick launch goes to the Virtual Desktop, so the connection asks as if that switch were on.
+    /// `virtual`: a quick launch goes to the Virtual Desktop, so the connection asks for it outright.
     static func helloPayload(pinned: Bool, starts: Bool = true, virtual: Bool = false) -> Data {
         var hello = helloBase
         if HDRScreen.shows { hello.hdr = HDRWire.generation }
-        if starts, virtual || startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
+        if starts, virtual { hello.desktopStart = DesktopDisplays.startOutright } else if starts, startsOnVirtualDesktop { hello.desktopStart = DesktopDisplays.startGeneration }
         hello.name = CustomDeviceName.sent(stored: UserDefaults.standard.string(forKey: CustomDeviceName.key), pinned: pinned)
         hello.appIcon = AppIconNow.name
         return Wire.encode(hello)
@@ -4818,6 +4824,7 @@ final class StreamClient: ObservableObject {
         }
         firstListDeadline?.cancel()
         firstListDeadline = nil
+        // Last, the icons of this Mac's apps for the widgets, while there are any.
         publishQuickOpenShelf()     // what was watched, its titles too
         quickOpening = quickOpening.map(QuickOpenPolicy.sessionEnded)     // the next session's, unless the person left
         session = nil
@@ -4852,6 +4859,7 @@ final class StreamClient: ObservableObject {
         hostRecordings = nil
         hostDesktopPick = nil
         hostDesktopStart = nil
+        hostDesktopByName = nil
         hostUnlockTyping = nil
         unlockAnswer = nil
         macBattery = nil
@@ -4909,6 +4917,8 @@ final class StreamClient: ObservableObject {
         thumbnailData = [:]
         waitingThumbnails = [:]
         icons = [:]
+        quickIcons = [:]
+        sharpAsks = SharpIcons.Asks()
         apps = []
         videoSize = .zero
         displayView.clear()
@@ -5011,6 +5021,22 @@ final class StreamClient: ObservableObject {
         desktopStepSentFrom = (hostDesktopDisplay, Date())
         keepDesktopStep(hold)
         sendAfterInput(.nextDisplay, Data())
+    }
+
+    /// A quick launch's step once more, for a Mac that did not show the last: the button lets that one go first, or it would
+    /// count both.
+    func stepDesktopAgain() {
+        keepDesktopStep(nil)
+        tapDesktop()
+    }
+
+    /// A quick launch asks for the Virtual Desktop by its name (DesktopDisplays.ask): only of a Mac that takes one
+    /// (`hostDesktopByName`); an older one would step to its next display.
+    func showVirtualDesktop() {
+        noteAction()
+        choicesSent += 1
+        onCaretMayMove?()
+        sendAfterInput(.nextDisplay, DesktopDisplays.virtualDesktopAsk)
     }
 
     /// The stops the Desktop button goes by: this device's own step while it is kept (DesktopDisplays.holds), else the
@@ -5937,6 +5963,7 @@ final class StreamClient: ObservableObject {
                 if self.hostRecordings != list.recordings { self.hostRecordings = list.recordings }
                 if self.hostDesktopPick != list.desktopPick { self.hostDesktopPick = list.desktopPick }
                 if self.hostDesktopStart != list.desktopStart { self.hostDesktopStart = list.desktopStart }
+                self.hostDesktopByName = list.desktopByName
                 if self.hostUnlockTyping != list.unlockTyping { self.hostUnlockTyping = list.unlockTyping }
                 if self.macBattery != list.macBattery { self.macBattery = list.macBattery }
                 self.desktopStopsChanged(list)
@@ -6077,7 +6104,11 @@ final class StreamClient: ObservableObject {
         case .appIcon:
             guard let (bundleID, png) = ImageBlob.decodeIcon(data),
                   let image = UIImage(data: png) else { return }
-            DispatchQueue.main.async { self.icons[bundleID] = image }
+            DispatchQueue.main.async {
+                // A larger one asked for stays (SharpIcons).
+                let had = self.icons[bundleID].map { Int($0.size.width * $0.scale) }
+                if SharpIcons.replaces(had, with: Int(image.size.width * image.scale)) { self.icons[bundleID] = image }
+            }
         case .appList:
             guard let apps = Wire.decode([AppInfo].self, from: data) else { return }
             DispatchQueue.main.async { self.apps = apps; self.rememberForQuickOpen() }
