@@ -26,7 +26,7 @@
 name: CI
 
 # A change that touches only documents, the website or the README's screenshots starts no run.
-# (Should "Build and check" ever become a required check, such a pull request would wait for it: drop
+# (Should this job ever become a required check, such a pull request would wait for it: drop
 # paths-ignore then.) The rest of design/ is not left out: Tests/checks/dmg-layout reads
 # design/DMGBackground.svg (the disk image's window).
 on:
