@@ -512,7 +512,9 @@ private struct TapWordsRow: View {
                 .accessibilityLabel(TapSuggestions.Copy.suggestion(word))
             }
             Button(action: putAway) {
-                WordCap(place: place, width: 44) { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted) }
+                // An arrow that turns back, not an X: it brings the controls back, it does not close anything (Noah, 2026-12-28: "almost like an
+                // undo button … that signals that you'll go back").
+                WordCap(place: place, width: 44) { Image(systemName: "arrow.uturn.backward").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.muted) }
             }
             .buttonStyle(.plain)
             .accessibilityLabel(TapSuggestions.Copy.hide)

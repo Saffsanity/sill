@@ -54,3 +54,7 @@ and Release. **Not verified:** any real finger, the app built whole, photos (`Sc
 ```
 iOSClient/TapSuggestions.swift	This iPhone has no English dictionary yet, so there are no words to suggest.	the iPhone Duo's switch only
 ```
+
+**The way back by hand is an arrow that turns back, not an X (Noah, 2026-12-28)**: he agreed to the button ("that little button to switch back to the
+controls is a good idea") and asked that it look "almost like an undo button … that signals that you'll go back". The symbol is `arrow.uturn.backward`;
+VoiceOver still says "Hide suggestions", so no sentence changed.

@@ -1,6 +1,6 @@
 # Word Suggestions on Laptop Keyboard (TapSuggestions) on the agents' Duo (iOS 27.1). The first case folds it.
 #   Scripts/harness-photos.sh Scripts/harness-photos/tap-suggestions-duo.cases
-# Three words over the lower edge of the picture with the X at the end; long ones; faded, as between two words; one alone; nothing typed,
+# Three words over the lower edge of the picture with the arrow that turns back at the end; long ones; faded, as between two words; one alone; nothing typed,
 # which must be the switch off to the pixel; the switch off.
 tapped            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.tapSuggestions 1 -SillTapped hello,help,helper
 long              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.tapSuggestions 1 -SillTapped unfortunately,characteristically,conversationalists
