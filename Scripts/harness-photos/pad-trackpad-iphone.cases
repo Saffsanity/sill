@@ -1,0 +1,14 @@
+# The trackpad in the middle of the touch controller on an iPhone (pad-trackpad-duo.cases has the Duo and says what each
+# case shows), at an iPhone 17's size and, drawn smaller, an iPhone SE's, whose View and Menu stand between LB and RB. With a
+# harness that knows the agents' iPhone (--device iphone, iOS 27.3).
+#   Scripts/harness-photos.sh Scripts/harness-photos/pad-trackpad-iphone.cases --device iphone
+up                      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTouchPad 1 -SillTouchPadNote on
+side                    -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill 1
+up-full                 -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTouchPad 1 -SillTouchPadNote on -SillFullScreen 1
+side-full               -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillTouchPad 1 -SillTouchPadNote on -SillFullScreen 1 -SillPictureFill 1
+up-finger               -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTouchPad 1 -SillTouchPadNote on -SillTouchPadDemo 3 --log
+side-note               -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillTouchPad 1 -SillTouchPadNote notReady -SillPictureFill 1
+se-up                   -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillTouchPad 1 -SillTouchPadNote on
+se-up-finger            -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillTouchPad 1 -SillTouchPadNote on -SillTouchPadDemo 3 --log
+se-side                 -SillLayout 667x375 -SillSafeArea 0,0,0,0 -SillTouchPad 1 -SillTouchPadNote on -SillPictureFill 1
+settings                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage controllers -Sill.touchController 1 --wait=6

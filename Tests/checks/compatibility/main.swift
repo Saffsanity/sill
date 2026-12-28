@@ -997,6 +997,14 @@ check(Wire.decode(HelloBefore.self, from: Wire.encode(startsHello)).map { $0.app
 check(Wire.decode(Hello.self, from: Wire.encode(startsHello)).map { $0.desktopStart == 1 && $0.desktopPick == 1 } == true
       && Wire.decode(Hello.self, from: Data(#"{"appVersion":"0.7.0"}"#.utf8)).map { $0.desktopStart == nil } == true,
       "the hello's desktopStart round-trips; nil from a device before it")
+// The Virtual Desktop by name (DesktopDisplays.ask, 2026-12-27): the window list's `desktopByName` and kind 47 with a payload.
+var byName = starts
+byName.desktopByName = DesktopDisplays.byNameGeneration
+check(json(byName).contains(#""desktopByName":1"#) && !json(starts).contains("desktopByName"), "the list's desktopByName: 1, left out when nil")
+check(decodedOld?.desktopByName == nil && Wire.decode(WindowList.self, from: Wire.encode(byName)).map { $0.desktopByName == 1 && $0.desktopStart == 1 } == true,
+      "nil from an older host, which is sent no name; it round-trips")
+check(Wire.decode(ReaderBefore.self, from: Wire.encode(byName)).map { $0.macName == "Mac mini" } == true, "a reader from before it skips desktopByName")
+check(DesktopDisplays.ask(Data()) == .next, "every device so far sends kind 47 empty: the next stop")
 let bringWindow = BringToDesktop(window: 812, fill: true), bringApp = BringToDesktop(app: "com.apple.Notes")
 check(json(bringWindow) == #"{"fill":true,"window":812}"# && json(bringApp) == #"{"app":"com.apple.Notes"}"#, "kind 54's JSON: \(json(bringWindow)) \(json(bringApp))")
 check(Wire.decode(BringToDesktop.self, from: Data(#"{"window":812,"fill":true,"later":2}"#.utf8))?.checked() == bringWindow,
@@ -1158,6 +1166,13 @@ check(json(iconStats).contains(#""appIcon":"original""#) && Wire.decode(ClientSt
 check(Wire.decode(OldClientStats.self, from: Wire.encode(iconStats)) != nil
       && Wire.decode(StatsBefore.self, from: Wire.encode(iconStats)) == StatsBefore(fps: 60, device: "iPad", audioBehindMs: nil, audioLate: nil),
       "hosts from before it read the stats and skip appIcon")
+
+// Larger icons for a device's widgets (2026-12-25): `sharpIcons` in a second's stats, left out in every other.
+var sharpStats = ClientStats(fps: 60, frameAgeMs: 9, rttMs: 7, device: "iPhone")
+check(!json(sharpStats).contains("sharpIcons"), "stats that ask for no icon carry no key")
+sharpStats.sharpIcons = ["com.apple.Safari"]
+check(json(sharpStats).contains(#""sharpIcons":["com.apple.Safari"]"#) && Wire.decode(ClientStats.self, from: Wire.encode(sharpStats)) == sharpStats, "the stats' sharpIcons round trip")
+check(Wire.decode(StatsBefore.self, from: Wire.encode(sharpStats)) != nil, "a host from before it skips the key")
 
 // For H4: what cb0ec55's StreamProtocol must read.
 let out = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : nil

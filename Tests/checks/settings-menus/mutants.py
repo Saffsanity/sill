@@ -1,4 +1,4 @@
-"""Mutants of iOSClient/SettingsMenus.swift, of the panel's text and of the project's stack size (docs/settings-pane-plan.md,
+"""Mutants of iOSClient/SettingsMenus.swift and SettingsBackDrag.swift, of the panel's text and of the project's stack size (docs/settings-pane-plan.md,
 "Menus"): each changes one of them in one place and must make the check (main.swift) fail. usage: mutants.py"""
 import os, subprocess, sys
 SP = os.path.dirname(os.path.abspath(__file__))
@@ -7,17 +7,18 @@ OUT = os.path.join(ROOT, ".build", "checks", "settings-menus")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"model": "iOSClient/SettingsMenus.swift", "panel": "iOSClient/HostSettingsPanel.swift",
          "project": "iOSClient/Sill.xcodeproj/project.pbxproj", "pager": "iOSClient/SettingsPager.swift",
-         "recording": "iOSClient/RecordingPolicy.swift"}
-M, P, X, G, R = "model", "panel", "project", "pager", "recording"
+         "recording": "iOSClient/RecordingPolicy.swift",
+         "drag": "iOSClient/SettingsBackDrag.swift", "swipe": "iOSClient/SettingsBackSwipe.swift"}
+M, P, X, G, R, D, W = "model", "panel", "project", "pager", "recording", "drag", "swipe"
 MUTANTS = [
     # Which page, and the first screen.
     ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .camera, .microphone]", "case .sound: return [.sendAudio, .camera, .microphone, .pinch]"),
     ("A2 a row on none", M, "case .controllers: return [.gameController]", "case .controllers: return []"),
-    ("A3 a row on the first screen too", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
-     "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .smoothing, .menus, .version]"),
+    ("A3 a row on the first screen too", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .favorites, .menus, .version]",
+     "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .favorites, .smoothing, .menus, .version]"),
     ("A4 a row moved to another page", M, "case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa]", "case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa, .name]"),
-    ("A5 Full Screen off the first screen", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .menus, .version]",
-     "static let firstScreenRows: [Row] = [.notices, .stream, .menus, .version]"),
+    ("A5 Full Screen off the first screen", M, "static let firstScreenRows: [Row] = [.notices, .stream, .fullScreen, .favorites, .menus, .version]",
+     "static let firstScreenRows: [Row] = [.notices, .stream, .favorites, .menus, .version]"),
     ("A6 the camera with the files, as before 2026-12-22", M,
      "case .sound: return [.sendAudio, .camera, .microphone]\n", "case .sound: return [.sendAudio, .microphone]\n",
      "case .files: return [.sendFiles, .getFiles, .syncFolder]", "case .files: return [.sendFiles, .getFiles, .syncFolder, .camera]"),
@@ -42,7 +43,19 @@ MUTANTS = [
     ("D11 Even Motion on a screen of 60", M, "        case .evenMotion: return h.fastScreen\n", "        case .evenMotion: return true\n"),
     ("E8 Even Motion in the summary where it is not", M, 'add("Even Motion", h.fastScreen)', 'add("Even Motion")'),
     ("F6 the evenmotion key dropped", M, 'case "evenmotion": return .evenMotion\n', ''),
-    ("G10 Even Motion's switch tells no picture", P, "                FrameClock.setEven(on)\n", ""),
+    ("G10 Even Motion's switch tells no picture", P, "            FrameClock.setEven(on)\n", ""),
+    ("G20 the badge of one mode whatever is chosen", P, "badge: TouchModeBadge(mode: touchMode,", "badge: TouchModeBadge(mode: .native,"),
+    ("G21 Direct Touch's badge in amber", P, "if choice == .direct { RecommendedBadge(", "if choice == .direct { ExperimentalBadge("),
+    ("G25 every badge at once", P, ".opacity(choice == mode ? 1 : 0)", ".opacity(1)"),
+    ("G22 the way out only while Native Touch is chosen", P, "            if TouchMode.offersNative(client.hostNativeTouch) { Footnote(text: TouchMode.whenTouchesStop", "            if touchMode == .native { Footnote(text: TouchMode.whenTouchesStop"),
+    ("G23 VoiceOver not told", P, ".accessibilityHidden(mode.badge == nil)", ".accessibilityHidden(true)"),
+    ("G24 the badge never under its title", P, "                        VStack(alignment: .leading, spacing: 4) { name; badge }\n", ""),
+    ("G26 a tap on the badge does nothing", P, "Button { open = true } label: {\n            ZStack(alignment: .leading)", "Button { } label: {\n            ZStack(alignment: .leading)"),
+    ("G27 Trackpad's empty place takes a tap", P, "        .allowsHitTesting(mode.badge != nil)\n", ""),
+    ("G28 a tap beside the card does nothing", P, "                        .onTapGesture(perform: why.close)\n", ""),
+    ("G29 Esc closes all of Settings under the card", P, "                .background(EscapeKey(action: why.close))\n", ""),
+    ("G30 VoiceOver's escape leaves the card", P, "        .accessibilityAction(.escape, why.close)\n", ""),
+    ("G31 the card at the wrong side right to left", P, "layout.onScreen(space[why.badge])", "space[why.badge]"),
     ("G11 Even Motion's words not said to VoiceOver", P, "Footnote(text: EvenMotion.footnote).accessibilityLabel(EvenMotion.footnoteSpoken)", "Footnote(text: EvenMotion.footnote)"),
     ("C8 Stats for Nerds on another page", M, ".shake, .pictureInPicture, .statsForNerds]", ".shake, .pictureInPicture]"),
     ("C3 Touch Mode not first", M, "case .touch: return [.touchMode, .trackpadSpeed,", "case .touch: return [.trackpadSpeed, .touchMode,"),
@@ -63,6 +76,7 @@ MUTANTS = [
     ("D16 Hide Aa on the Duo alone", M, ".thanks, .statsForNerds, .hideAa:\n            return true", ".thanks, .statsForNerds:\n            return true\n        case .hideAa: return h.duo"),
     ("C12 Hide Aa first on Look", M, "[.appIcon, .cameraCorner, .hingeDown, .hideAa]", "[.hideAa, .appIcon, .cameraCorner, .hingeDown]"),
     ("F8 the aa key dropped", M, '        case "aa": return .hideAa\n', ""),
+    ("G18 one column without this device's rows, or the two apart", P, "                        rows(content.mac)\n                        rows(content.device)\n", "                        rows(content.mac)\n"),
     ("G13 Hide Aa without its words", P, "        Footnote(text: AaButton.Copy.footnote)\n", ""),
     ("D12 turning sideways not in Look's summary", M, '            add("turning sideways", h.duo)\n', ""),
     ("D13 the row's key lands on Around the Camera", M, 'case "hinge": return .hingeDown', 'case "hinge": return .cameraCorner'),
@@ -89,8 +103,22 @@ MUTANTS = [
     ("D10 Stats for Nerds on an iPad alone", M, ".name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:\n            return true",
      ".name, .keepInBackground, .tour, .thanks, .hideAa:\n            return true\n        case .statsForNerds: return h.iPad"),
     ("D9 Full Screen without the stream screen's", M,
-     "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : [])",
-     "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + [.fullScreen]"),
+     "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + (h.fullScreen ? [.fullScreen] : []) + [.favorites]",
+     "let mac: [Row] = (h.macSettings ? [.notices, .stream] : [.macStatus]) + [.fullScreen, .favorites]"),
+    ("D9b no Favorites on the first screen", M, "(h.fullScreen ? [.fullScreen] : []) + [.favorites]", "(h.fullScreen ? [.fullScreen] : [])"),
+    # Two pages side by side (Noah, 2026-12-25).
+    ("P1 a menu's page in the menus' place", M, "[.first, .menus] + (page.map", "[.first] + (page.map"),
+    ("P2 Connection Test in its menu's place", M, "{ [.page($0)] + deep.map { .deep($0) } }", "{ deep.isEmpty ? [.page($0)] : deep.map { .deep($0) } }"),
+    ("P3 this device's rows left off a menu's page", M, "return all.mac + all.device", "return all.mac.isEmpty ? all.device : all.mac"),
+    ("P4 this device's rows before the Mac's", M, "return all.mac + all.device", "return all.device + all.mac"),
+    ("P5 the way back named for the page in view", M, "switch leaves[leaves.count - 3] {", "switch leaves[leaves.count - 2] {"),
+    ("P6 the way back always Settings", M, "        case .page: return Deep.test.back\n", "        case .page: return back\n"),
+    ("P7 the hint of another page's", M, "if case .deep(let deep)? = leaves.last { return deep.backHint }", "if leaves.count > 3 { return Deep.test.backHint }"),
+    ("P8 the menus on the first page", M, "case .first: return firstScreen(h).mac\n", "case .first: return firstScreen(h).mac + firstScreen(h).device\n"),
+    ("P10 the two pages given no way back", P, "held: heldPull, back: goBack) { shows in", "held: heldPull, back: {}) { shows in"),
+    ("P11 no search on two pages", P, "            if leaf == .menus { searchField.inColumn(x: column.minX - page.minX, width: column.width) }\n", ""),
+    ("P12 what is found under the menus' page alone", P, "            if leaf == .menus, finds {\n", "            if leaf == .first, finds {\n"),
+    ("P9 Disconnect on every page of two", P, "rowsWithFoot(leaf == .first, footBottom:", "rowsWithFoot(true, footBottom:"),
     # The summaries.
     ("E1 Larger Picture named where it is not", M, 'add("Larger Picture", h.largerPicture)', 'add("Larger Picture")'),
     ("E2 a summary's word changed", M, 'case (true, true): add("the camera and microphone")', 'case (true, true): add("Share Camera, Share Microphone")'),
@@ -118,23 +146,41 @@ MUTANTS = [
     ("G2 Disconnect on every page", P, "let foot = page == nil", "let foot = true"),
     ("G3 the first screen's rows by hand", P, "let content = deep?.content ?? page.map { SettingsMenus.content($0, here) } ?? SettingsMenus.firstScreen(here)",
      "let content = SettingsMenus.firstScreen(here)"),
-    ("G4 the swipe in holding the scroll back", P, "pan.cancelsTouchesInView = false", "pan.cancelsTouchesInView = true"),
-    ("G5 VoiceOver's escape closing from a page", P, ".accessibilityAction(.escape) { if showsConnection { closeConnection() } else if page != nil { goBack() } else { close() } }",
+    ("G4 the swipe in holding the scroll back", W, "pan.cancelsTouchesInView = false", "pan.cancelsTouchesInView = true"),
+    ("G5 VoiceOver's escape closing from a page", P, ".accessibilityAction(.escape) { if page != nil, !showsConnection { goBack() } else { escape() } }",
      ".accessibilityAction(.escape, close)"),
-    ("G5b Esc closing Settings under the connection's card", P, "EscapeKey(action: { if showsConnection { closeConnection() } else { close() } })", "EscapeKey(action: close)"),
+    ("G5b Esc closing Settings under the connection's card", P, "if showsConnection { closeConnection() } else if addingFavorites", "if addingFavorites"),
     ("G6 the summary left off", P, "MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }",
      "MenuRow(title: p.title, lines: []) { open(p) }"),
-    ("G10 no ⌘[ back", G, "                    .keyboardShortcut(\"[\", modifiers: .command)\n", ""),
+    ("G10 no ⌘[ back", G, "        .keyboardShortcut(\"[\", modifiers: .command)\n", ""),
     ("G11 no swipe back", G, "        .background(SettingsBackSwipe(active: open && !covered, moved:", "        .background(SettingsBackSwipe(active: false, moved:"),
     ("G12 the pager given no way back", P, "motion: pageMotion, back: goBack, held:", "motion: pageMotion, back: {}, held:"),
-    ("G7 the swipe in by another rule", P, "return rule.moved(x: edge.x(now.x), y: Double(now.y), t: 0) == .swipe", "return true"),
+    ("G7 the swipe in by another rule", W, "return !sheet && pan.drag.begins", "return !sheet"),
+    ("S1 judged by the pan's own travel, 10 pt short, as before 2026-12-25", W, "let at = sample.location(in: view)", "let at = translation(in: view)"),
+    ("S2 told of a place only after UIKit has decided", W, "        if state == .possible, let finger, touches.contains(finger), let view {", "        super.touchesMoved(touches, with: event)\n        if state == .possible, let finger, touches.contains(finger), let view {",
+     "            }\n        }\n        super.touchesMoved(touches, with: event)\n", "            }\n        }\n"),
+    ("S3 the last stroke's answer kept", W, "        drag = SettingsBackDrag()\n        finger = nil\n", "        finger = nil\n"),
+    ("S4 always back at the lift", W, "if goes { back() } else { settle() }", "back()"),
+    ("S5 a slant at the pan's start refused", D, "return last.x > landing.x && abs(last.y - landing.y) <= last.x - landing.x", "return false"),
+    ("S6 any slant at the pan's start taken", D, "return last.x > landing.x && abs(last.y - landing.y) <= last.x - landing.x", "return true"),
+    ("S7 a refused stroke begins all the same", D, "case .notASwipe: return false", "case .notASwipe: return true"),
+    ("S8 a swipe never begins", D, "case .swipe: return true", "case .swipe: return false"),
+    ("S9 the safe area at the edge left out", D, "EdgeSwipe.reach(leftInset: inset)", "EdgeSwipe.band"),
+    ("S10 a finger beside another", D, "alone: alone))", "alone: true))"),
+    ("S11 any lift goes back", D, "EdgeReveal.finishes(translation: travel, velocity: velocity, width: width)", "true"),
+    ("S12 the lift's speed left out", D, "velocity: velocity, width: width)\n", "velocity: 0, width: width)\n"),
+    ("S13 the page not with the finger", D, "{ EdgeReveal.progress(translation: travel, width: width) }", "{ 0 }"),
+    ("S14 a refusal not said", D, "if case .notASwipe = verdict { return false }", ""),
+    ("S15 a row's press left to act at the swipe's lift", W, "                takeStroke(from: pan, in: view)\n", ""),
+    ("S16 Connection Test's pages given no way back", P, "motion: pageMotion, back: goBack,\n                                  held: heldPull, nests: nests,",
+     "motion: pageMotion, back: {},\n                                  held: heldPull, nests: nests,"),
     ("G8 Stats for Nerds' switch tells the client nothing", P, ".onChange(of: statsForNerds) { _, _ in client.noteAction() }", ""),
     ("G9 Stats for Nerds' footnote dropped", P, "        Footnote(text: StatsForNerds.Copy.footnote(device: device))\n", ""),
     ("G13 Recording's footnote naming the menu as it was", R, "turn on Send Audio under Sound, Camera and Microphone.", "turn on Send Audio under Sound and Microphone."),
-    ("G14 Mirror Camera's row gone", P, "                    RowDivider()\n                    cameraMirrorRow\n", ""),
+    ("G14 Mirror Camera's row gone", P, "                    RowDivider()\n                    one(.cameraMirror)\n", ""),
     ("G15 Mirror Camera tells the camera nothing", P, "            client.cameraMirrorChanged()\n", ""),
     ("G16 Mirror Camera on by default", P, "private var cameraMirrored = CameraPolicy.mirrorDefaultOn", "private var cameraMirrored = true"),
-    ("G17 Mirror Camera's line shown with the switch off", P, "            if sharing, row == .enabled {\n                Footnote(", "            if row == .enabled {\n                Footnote("),
+    ("G17 Mirror Camera's line shown with the switch off", P, "            if cameraRowsUnder {\n                Footnote(", "            if row == .enabled {\n                Footnote("),
     # The stack.
     ("T1 Connection Test not first", M, "if all.contains(.connectionTest) { mac = [.connectionTest] + mac }", "if all.contains(.connectionTest) { mac += [.connectionTest] }"),
     ("T2 the test runs on behind another page", P, "            if top == .test { client.connectionTester.stop() }\n", ""),
@@ -157,13 +203,15 @@ for name, which, *changes in MUTANTS:
         p = os.path.join(OUT, "mutant-" + os.path.basename(FILES[k]))
         open(p, "w", encoding="utf-8").write(text if k == which else originals[k])
         paths[k] = p
-    model = os.path.join(OUT, "SettingsMenus.swift")
-    open(model, "w", encoding="utf-8").write(open(paths[M], encoding="utf-8").read())
+    compiled = [os.path.join(ROOT, "iOSClient", f) for f in ("FullScreenPolicy.swift", "DuoPosture.swift", "PhonePortraitLayout.swift", "SettingsPane.swift")]
+    for k in (M, D):
+        compiled.append(os.path.join(OUT, os.path.basename(FILES[k])))
+        open(compiled[-1], "w", encoding="utf-8").write(open(paths[k], encoding="utf-8").read())
     if os.path.exists(exe): os.remove(exe)
-    c = subprocess.run(["swiftc", "-O", model, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
+    c = subprocess.run(["swiftc", "-O", *compiled, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R], paths[W]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1
