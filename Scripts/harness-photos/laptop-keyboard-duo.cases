@@ -22,5 +22,5 @@ hardware          -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptop
 controller        -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillTouchPad 1
 flat              -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
 # Its switch.
-settings          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -Sill.laptopKeyboard 1 --wait=5
+settings          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 --wait=5
 settings-fields   -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage keyboard -Sill.textFieldKeyboard 1 -Sill.laptopKeyboard 1 --wait=5

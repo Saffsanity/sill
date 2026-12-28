@@ -23,7 +23,7 @@ package enum AccessibilityPlace: Equatable, Sendable {
         return on(major: v.majorVersion, minor: v.minorVersion)
     }()
 
-    /// The list's name, as macOS gives it in English.
+    /// The list's name, as macOS gives it in English: for Sill.log and the note a device shows, which stay English.
     package var pane: String {
         switch self {
         case .accessibility: "Accessibility"
@@ -36,12 +36,12 @@ package enum AccessibilityPlace: Equatable, Sendable {
 
     /// Under Accessibility's row in Settings › Permissions while it is not allowed: nil where the list has the row's own
     /// name. From macOS 27.3 an app that asked is not in the list until it is added with +, and Choose Apps there would let
-    /// Sill control only the apps picked.
+    /// Sill control only the apps picked. Whole sentences, so that a translation has macOS's own name for the list.
     package var rowHint: String? {
         switch self {
         case .accessibility: nil
-        case .deviceControl: "On this Mac it’s under \(pane)."
-        case .protectionOverride: "On this Mac it’s under \(pane): click +, choose Sill, then Override System Protections."
+        case .deviceControl: String(localized: "On this Mac it’s under Device Control and Data Access.")
+        case .protectionOverride: String(localized: "On this Mac it’s under System & App Protection Override: click +, choose Sill, then Override System Protections.")
         }
     }
 }

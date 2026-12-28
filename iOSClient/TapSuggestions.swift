@@ -49,14 +49,14 @@ enum TapSuggestions {
     static let reach: CGFloat = 1.35
 
     enum Copy {
-        static let title = "Word Suggestions"
-        static let footnote = "Three words show up above the keys while you type in a text field. Tap one to finish your word or fix a typo, and press delete once if you want your own letters back. Nothing changes unless you tap. It’s English only for now."
+        static let title = String(localized: "Word Suggestions")
+        static let footnote = String(localized: "Three words show up above the keys while you type in a text field. Tap one to finish your word or fix a typo, and press delete once if you want your own letters back. Nothing changes unless you tap. It’s English only for now.")
         /// While Swipe to Type is off, whose own lines say this otherwise.
-        static func usable(percent: Int) -> String { "Suggestions work now. The word list is \(percent)% done, so less common words may still be missing." }
-        static let noEnglish = "This iPhone has no English dictionary yet, so there are no words to suggest."
+        static func usable(percent: Int) -> String { String(localized: "Suggestions work now. The word list is \(percent)% done, so less common words may still be missing.") }
+        static let noEnglish = String(localized: "This iPhone has no English dictionary yet, so there are no words to suggest.")
         /// VoiceOver's.
-        static func suggestion(_ word: String) -> String { "\(word), suggestion" }
-        static let hide = "Hide suggestions"
+        static func suggestion(_ word: String) -> String { String(localized: "\(word), suggestion") }
+        static let hide = String(localized: "Hide suggestions")
     }
 }
 

@@ -1,0 +1,15 @@
+# The keys the Mac does itself in a key row of one's own (KeyRowMac) on the agents' Duo (iOS 27.1): the front screen, the inner one, laptop.
+#   Scripts/harness-photos.sh Scripts/harness-photos/key-row-mac-duo.cases --sheet
+editor-yours          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,yours,more --wait=5
+editor-windows        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,windows,more --wait=5
+editor-mac            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,mac,more --wait=5
+editor-mac-old        -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,mac,more -SillMacKeysOld 1 --wait=5
+editor-power-old      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor power -SillMacKeysOld 1 --wait=5
+shortcut              -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,shortcut --wait=6
+inner-mac             -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,mac,more --wait=5
+inner-shortcut        -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage bar -SillSound on -Sill.keyRowTapped 1 -SillKeyRowEditor own,shortcut --wait=6
+inner-power           -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -SillKeyRowPreset power
+inner-power-old       -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -SillKeyRowPreset power -SillMacKeysOld 1
+laptop-watch          -SillLayout 669x951 -SillHinge half --pose=laptop -SillSound on -SillActive desktop -SillKeyRowPreset watch -SillKeyNotice soundOutput
+cover-says            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillKeyRowPreset watch -SillKeyNotice ejectDisks
+inner-says            -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -SillKeyRowPreset watch -SillKeyNotice pickColor

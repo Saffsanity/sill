@@ -59,12 +59,26 @@ final class HEVCEncoder {
     private let prioritizeSpeed: Bool
     let hdr: HDRChoice
     private let room: Double
+    /// Every second frame is one no later frame needs, so that a slower device can go without it (DevicePace): asked of the session now, while the
+    /// devices' rates differ. Under `lock`.
+    private var layers: Bool
+    /// Whether this Mac's encoder, the hardware's or the software one, took that; none before it was asked. Refused once, it is not asked again. Under
+    /// `serialLock`.
+    private static var layersTaken: [Bool: Bool] = [:]
+    private static func refusesLayers(software: Bool) -> Bool { serialLock.withLock { layersTaken[software] == false } }
+    /// Whether its frames can be left out for a slower device now, as far as the encoder has said. Any thread.
+    var leavesFrames: Bool { lock.withLock { layers } }
+    /// The encoder refused, though asked while it streams (`setLayers`): called once, on a global queue.
+    var onLayersRefused: (() -> Void)?
     /// The session frames go into. It changes only in `submit`, on `encodeQueue`, when a new one
     /// replaces it; read there and in `deinit`.
     private var session: VTCompressionSession?
 
     /// Called on VideoToolbox's callback thread with one access unit (length-prefixed NALs).
-    var onEncoded: ((_ data: Data, _ isKeyframe: Bool, _ parameterSets: ParameterSets?) -> Void)?
+    var onEncoded: ((_ data: Data, _ isKeyframe: Bool, _ parameterSets: ParameterSets?, _ note: Note) -> Void)?
+    /// What the server goes by to leave a frame out for a slower device (DevicePace): when it was shown, in seconds, and whether no later frame needs it
+    /// (kCMSampleAttachmentKey_IsDependedOnByOthers said false: "A frame is considered droppable if and only if" it does, CMSampleBuffer.h).
+    struct Note { let pts: Double; let leavable: Bool }
     /// The session stopped returning frames. Called once, on the watchdog's queue. The encoder is
     /// dead afterwards: it drops every further frame.
     var onHung: (() -> Void)?
@@ -143,7 +157,7 @@ final class HEVCEncoder {
     /// `hdr`: the curve of the 10-bit frames it is given (HDRPolicy.encoderProperties), and `room`, how many times white they
     /// can be; off: today's 8-bit ones.
     init(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool, software: Bool = false,
-         quiet: Bool = false, hdr: HDRChoice = .off, room: Double = HDRPolicy.sillsSaid) throws {
+         quiet: Bool = false, hdr: HDRChoice = .off, room: Double = HDRPolicy.sillsSaid, layers: Bool = false) throws {
         self.width = width
         self.height = height
         self.software = software
@@ -153,13 +167,15 @@ final class HEVCEncoder {
         self.prioritizeSpeed = prioritizeSpeed
         self.hdr = hdr
         self.room = room
+        self.layers = layers
         // A hardware stream session at a high rate lets a second frame in beside the one being encoded
         // (EncoderSecondPlace has why and the measurements); a probe's session (quiet) keeps one, as before.
         mailbox = EncoderMailbox(limit: quiet ? 1 : EncoderSecondPlace.limit(fps: fps, software: software,
                                                                           stored: UserDefaults.standard.string(forKey: EncoderSecondPlace.key)))
         Self.serialLock.lock(); Self.lastSerial += 1; serial = Self.lastSerial; Self.serialLock.unlock()
         session = try Self.makeSession(width: width, height: height, fps: fps, bitrate: bitrate, prioritizeSpeed: prioritizeSpeed,
-                                       software: software, hdr: hdr, room: room)
+                                       software: software, hdr: hdr, room: room, layers: layers)
+        if Self.refusesLayers(software: software) { self.layers = false }
         if !software, !quiet, Self.replacingSlowSessions { slowState = EncoderSlowState(now: CACurrentMediaTime()) }
 
         let t = DispatchSource.makeTimerSource(queue: watchdogQueue)
@@ -192,7 +208,7 @@ final class HEVCEncoder {
     /// A session with this encoder's settings, ready for its first frame: the stream's first, and
     /// each one that replaces a session settled in the slow state.
     private static func makeSession(width: Int, height: Int, fps: Int, bitrate: Int, prioritizeSpeed: Bool,
-                                    software: Bool, hdr: HDRChoice, room: Double) throws -> VTCompressionSession {
+                                    software: Bool, hdr: HDRChoice, room: Double, layers: Bool) throws -> VTCompressionSession {
         var s: VTCompressionSession?
         var spec: [CFString: Any] = [:]
         if software { spec[kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder] = false }
@@ -227,8 +243,37 @@ final class HEVCEncoder {
             print("HDR: the encoder refused \(p.key) (\(status))")
             if p.must { VTCompressionSessionInvalidate(session); throw EncoderError.create(status) }
         }
+        if layers { askLayers(of: session, software: software) }
         VTCompressionSessionPrepareToEncodeFrames(session)
         return session
+    }
+
+    /// Half the frames in a base layer, each other one needed by none (DevicePace). Two properties ask for it: the fraction, and on an encoder without
+    /// that one the base layer's own rate (half the rate the session is told). The log says which was taken, or that none was: then every device gets
+    /// every frame. Apple's software encoder takes neither (-12900, measured 2026-12-27).
+    private static func askLayers(of session: VTCompressionSession, software: Bool) {
+        guard !refusesLayers(software: software) else { return }
+        let half = VTSessionSetProperty(session, key: kVTCompressionPropertyKey_BaseLayerFrameRateFraction, value: 0.5 as CFNumber)
+        var rate: OSStatus = noErr
+        if half != noErr {
+            let told = HEVCLevel.expected(fps: 120, software: software, stored: UserDefaults.standard.string(forKey: HEVCLevel.key))
+            rate = VTSessionSetProperty(session, key: kVTCompressionPropertyKey_BaseLayerFrameRate, value: (told / 2) as CFNumber)
+        }
+        let taken = half == noErr || rate == noErr
+        let first = serialLock.withLock { () -> Bool in defer { layersTaken[software] = taken }; return layersTaken[software] == nil }
+        guard first else { return }
+        print(taken ? "Encoder: devices at different frame rates: every second frame can be left out for a slower one (\(half == noErr ? "BaseLayerFrameRateFraction" : "BaseLayerFrameRate"))."
+                    : "Encoder: devices at different frame rates: this encoder makes no frames that can be left out (\(half), \(rate)), so every device gets every frame.")
+    }
+
+    /// The devices' rates differ now (`on`), or no longer do: a session made for that takes over at the next frame, with a keyframe, as one made for the
+    /// slow state does; the capture and the mailbox go on. Nothing for what it runs already, nor where the hardware refused. Any thread.
+    func setLayers(_ on: Bool) {
+        lock.lock()
+        let changes = layers != on && !mailbox.dead && !(on && Self.refusesLayers(software: software))
+        if changes { layers = on }
+        lock.unlock()
+        if changes { makeReplacement(forLayers: true) }
     }
 
     /// The watchdog gave up on this session. The owner checks this after installing an encoder,
@@ -559,16 +604,25 @@ final class HEVCEncoder {
     /// A new session with the stream's settings, made on a queue of its own while the old one goes
     /// on (making one takes tens of ms, which must count against no frame's clock); `submit` hands
     /// the next frame to it. One that cannot be made leaves the stream on the old one.
-    private func makeReplacement() {
-        let (w, h, fps, bitrate, speed, hdr, room) = (width, height, fps, bitrate, prioritizeSpeed, hdr, room)
+    ///
+    /// `forLayers`: made for the devices' rates alone (`setLayers`), so one that did not take them is let go and the stream stays as it is.
+    private func makeReplacement(forLayers: Bool = false) {
+        let (w, h, fps, bitrate, speed, hdr, room, software) = (width, height, fps, bitrate, prioritizeSpeed, hdr, room, software)
+        let layers = lock.withLock { self.layers }
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let made = try? HEVCEncoder.makeSession(width: w, height: h, fps: fps, bitrate: bitrate, prioritizeSpeed: speed, software: false, hdr: hdr, room: room)
+            let made = try? HEVCEncoder.makeSession(width: w, height: h, fps: fps, bitrate: bitrate, prioritizeSpeed: speed, software: software, hdr: hdr, room: room, layers: layers)
             guard let self else { if let made { HEVCEncoder.retire(made) }; return }
+            let refused = forLayers && layers && HEVCEncoder.refusesLayers(software: software)
             self.lock.lock()
-            let taken = made != nil && !self.mailbox.dead
-            if taken { self.replacement = made } else { self.slowState?.replacementFailed(at: CACurrentMediaTime()) }
+            if refused { self.layers = false }
+            // One made for other layers than are wanted by now gives way: the change made another. So does one waiting that this one replaces.
+            let taken = made != nil && !self.mailbox.dead && self.layers == layers
+            var spare: VTCompressionSession?
+            if taken { spare = self.replacement; self.replacement = made } else { self.slowState?.replacementFailed(at: CACurrentMediaTime()) }
             self.lock.unlock()
+            if let spare { HEVCEncoder.retire(spare) }
             if !taken, let made { HEVCEncoder.retire(made) }
+            if refused { self.onLayersRefused?() }
         }
     }
 
@@ -607,10 +661,11 @@ final class HEVCEncoder {
     }
 
     private func handle(_ sb: CMSampleBuffer) {
-        var isKey = true
+        var isKey = true, leavable = false
         if let arr = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: false) as? [[CFString: Any]],
-           let first = arr.first, let notSync = first[kCMSampleAttachmentKey_NotSync] as? Bool {
-            isKey = !notSync
+           let first = arr.first {
+            if let notSync = first[kCMSampleAttachmentKey_NotSync] as? Bool { isKey = !notSync }
+            leavable = !isKey && first[kCMSampleAttachmentKey_IsDependedOnByOthers] as? Bool == false
         }
         var ps: ParameterSets?
         if isKey, let desc = CMSampleBufferGetFormatDescription(sb) {
@@ -630,7 +685,7 @@ final class HEVCEncoder {
             CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
         }
         guard copied == noErr else { return }
-        onEncoded?(data, isKey, ps)
+        onEncoded?(data, isKey, ps, Note(pts: CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sb)), leavable: leavable))
     }
 
     static func parameterSets(from desc: CMFormatDescription) -> ParameterSets? {

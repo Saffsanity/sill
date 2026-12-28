@@ -20,7 +20,7 @@ M = [
     ("an answer in any field", L, "        guard let read, read.takesNewLine else { return nil }", "        guard let read else { return nil }"),
     ("an edit for another field typed", L, "return read.field == field && read.takesNewLine", "return read.takesNewLine"),
     ("an edit where it no longer takes it typed", L, "return read.field == field && read.takesNewLine", "return read.field == field"),
-    ("kind 57", "Sources/StreamProtocol/StreamMessage.swift", "case dictatedBreak = 56", "case dictatedBreak = 57"),
+    ("kind 250", "Sources/StreamProtocol/StreamMessage.swift", "case dictatedBreak = 56", "case dictatedBreak = 250"),
     ("generation 2", D, "public static let generation = 1", "public static let generation = 2"),
     ("no limit on backspaces", D, "count >= 0 && count <= Self.maxEdit && length", "count >= 0 && length"),
     ("negative backspaces an edit", D, "count >= 0 && count <= Self.maxEdit", "count <= Self.maxEdit"),

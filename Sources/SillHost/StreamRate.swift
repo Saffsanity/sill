@@ -78,16 +78,46 @@ enum StreamRate {
         return abs(steps - whole) <= 0.005 * whole ? Int(whole) : nil
     }
 
+    /// Whether a capture of Sill's own display, started while it refreshed at `from`, has to start again now that it is at `to`: the stream's rate
+    /// did not divide the old one (60 on 80 Hz), so it was asked for its rate alone, and on the new one it can take every second refresh (120), evenly,
+    /// which only `EvenCap` does. Where the new one is the stream's own rate (80 on 120 Hz, now 80) every refresh is due as it is, and it runs on.
+    static func startsAgain(rate: Int, from: Double?, to: Double?) -> Bool {
+        guard let from = usable(from), every(rate: rate, displayHz: from, sills: true) == nil else { return false }
+        return (every(rate: rate, displayHz: to, sills: true) ?? 1) > 1
+    }
+
+    /// The rate to ask the capture by, of Sill's own display at `now` that is on its way to `wanted` (VirtualDesktopSize.rate; nil: it stays): the
+    /// one it will have, where the stream's own does not divide the one it has and every refresh is the stream's once it is there. A capture's
+    /// asking cannot be changed as it runs (macOS 27 stops it), and the display follows a new Frame Rate some 50 ms after the capture has started: asked by
+    /// the old one it went on at every 10.1 ms at 90 Hz, 1 ms short of a refresh. (On Noah's Mac, 2026-12-27, 31 of 35 seconds so begun missed one; whether for
+    /// that is not known.) Until the display is there it gives a few frames too many.
+    static func coming(rate: Int, now: Double?, wanted: Int?) -> Double? {
+        guard let hz = usable(now), let wanted = usable(wanted.map(Double.init)), every(rate: rate, displayHz: hz, sills: true) == nil,
+              every(rate: rate, displayHz: wanted, sills: true) == 1 else { return now }
+        return wanted
+    }
+
     /// The capture line's words: "asked every 4.2 ms of a 120 Hz display", with the refreshes taken where they are not all:
     /// ", one refresh in 2 taken (every 16.7 ms)", or on a faster display that it is asked for the stream's rate alone; or with
     /// no display known "asked every 6.8 ms".
     static func captureWords(rate: Int, displayHz: Double?, sills: Bool) -> String {
-        func tenth(_ s: Double) -> Double { (s * 10_000).rounded() / 10 }
         let asked = "asked every \(tenth(captureInterval(rate: rate, displayHz: displayHz, sills: sills))) ms"
         guard let hz = usable(displayHz) else { return asked }
         let of = asked + " of a \(Int(hz.rounded())) Hz display"
         guard let n = every(rate: rate, displayHz: hz, sills: sills) else { return of + ", for \(rate) a second" }
         return n == 1 ? of : of + ", one refresh in \(n) taken (every \(tenth(Double(n) / hz)) ms)"
+    }
+
+    /// Seconds as milliseconds to a tenth.
+    private static func tenth(_ s: Double) -> Double { (s * 10_000).rounded() / 10 }
+
+    /// The line for a capture of Sill's own display that runs on as the display goes from the rate it was begun at (`from`) to another (`to`): what it
+    /// goes on asking, and of which display now. Its own line, printed as it began, named the old one ("of a 120 Hz display", 45 ms before that was at
+    /// 90: Noah's Mac, 2026-12-27). Nil where the rate is the same, or either is not known.
+    static func runsOnLine(rate: Int, from: Double?, to: Double?) -> String? {
+        guard let from = usable(from), let to = usable(to), from.rounded() != to.rounded() else { return nil }
+        let asked = tenth(captureInterval(rate: rate, displayHz: from, sills: true))
+        return "Desktop: the Virtual Desktop is at \(Int(to.rounded())) Hz now (was \(Int(from.rounded())) Hz as its capture began); it runs on at \(rate) fps, asked every \(asked) ms."
     }
 
     /// A refresh rate that is one: above 0 (a display that reports none reads 0) and no nonsense.

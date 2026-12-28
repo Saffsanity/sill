@@ -13,16 +13,19 @@ import StreamProtocol
 @MainActor
 final class LayoutReader {
     private var layoutID: String?
-    private var table: [Character: LayoutKeys.Press] = [:]
+    private var layout = CombinationKeys.Layout()
 
     /// The table of the layout in use now.
-    func current() -> [Character: LayoutKeys.Press] {
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return [:] }
+    func current() -> [Character: LayoutKeys.Press] { whole().typed }
+
+    /// The same with what its keys are while ⌘ is down, for a combination named by its character (CombinationKeys).
+    func whole() -> CombinationKeys.Layout {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return CombinationKeys.Layout() }
         let id = Self.string(source, kTISPropertyInputSourceID) ?? ""
-        if id == layoutID { return table }
+        if id == layoutID { return layout }
         layoutID = id
-        table = Self.read(source)
-        return table
+        layout = Self.read(source)
+        return layout
     }
 
     // MARK: The legends (KeyLegends, issue #403)
@@ -84,18 +87,18 @@ final class LayoutReader {
         return type != (kTISTypeKeyboardLayout as String)
     }
 
-    private static func read(_ source: TISInputSource) -> [Character: LayoutKeys.Press] {
-        guard let raw = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return [:] }
+    private static func read(_ source: TISInputSource) -> CombinationKeys.Layout {
+        guard let raw = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return CombinationKeys.Layout() }
         let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue() as Data
         let kind = UInt32(LMGetKbdType())
-        return data.withUnsafeBytes { buffer -> [Character: LayoutKeys.Press] in
-            guard let layout = buffer.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return [:] }
-            return LayoutKeys.table { key, shift, option in
+        return data.withUnsafeBytes { buffer -> CombinationKeys.Layout in
+            guard let layout = buffer.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return CombinationKeys.Layout() }
+            return CombinationKeys.Layout { key, shift, option, command in
                 var dead: UInt32 = 0
                 var length = 0
                 var units = [UniChar](repeating: 0, count: 4)
-                // UCKeyTranslate's modifier state: Carbon's shiftKey (0x200) and optionKey (0x800), shifted right by 8.
-                let state: UInt32 = (shift ? 0x02 : 0) | (option ? 0x08 : 0)
+                // UCKeyTranslate's modifier state: Carbon's cmdKey (0x100), shiftKey (0x200) and optionKey (0x800), shifted right by 8.
+                let state: UInt32 = (command ? 0x01 : 0) | (shift ? 0x02 : 0) | (option ? 0x08 : 0)
                 let status = UCKeyTranslate(layout, key, UInt16(kUCKeyActionDown), state, kind, 0,
                                             &dead, units.count, &length, &units)
                 // A dead key types nothing and leaves its state set: left out, whatever it would make.
