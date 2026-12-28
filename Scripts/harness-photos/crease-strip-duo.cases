@@ -1,0 +1,28 @@
+# Controls in the Crease (CreaseStrip): the strip of icons across the bend over Laptop Keyboard, on the agents' Duo (iOS 27.1).
+# The first case folds it. -SillHardwareKeyboard 0: no keyboard attached, which would hide both.
+#   Scripts/harness-photos.sh Scripts/harness-photos/crease-strip-duo.cases
+strip             -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillMicCase ready -SillCameraCase idle --log
+desktop           -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillActive desktop -SillMicCase ready -SillCameraCase idle
+desktop-hide-aa   -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillActive desktop -Sill.hideAaUnusable 1 -SillMicCase ready -SillCameraCase idle
+mic               -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1
+recording         -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillRecording on -SillMicCase ready -SillCameraCase idle
+# The space it fills: the picture's pane ends in one place, whatever is in it (blue): the Virtual Desktop, made to the pane's
+# shape; a wide window; a tall one. Then the last window streams: the strip slides to it.
+fill-desktop      -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillActive desktop -SillDesktopDisplays 3 -SillPictureFill 1 -SillVideoSize 1306x878 -SillMicCase ready -SillCameraCase idle
+fill-wide         -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill 1 -SillVideoSize 1920x1080 -SillMicCase ready -SillCameraCase idle
+fill-tall         -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillPictureFill 1 -SillVideoSize 900x1200 -SillMicCase ready -SillCameraCase idle
+active-far        -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillActive 106 -SillMicCase ready -SillCameraCase idle
+# Held: a window's card (first, third), Aa's ruler; and the Mac's menus, where iOS puts them round the bend.
+window            -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillWindowMenu 1 -SillMicCase ready -SillCameraCase idle --wait=6
+window-far        -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillWindowMenu 3 -SillMicCase ready -SillCameraCase idle --wait=6
+ruler             -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillScaleOpen 1 -SillMicCase ready -SillCameraCase idle
+menus             -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillMenusOpen 1 -SillMicCase ready -SillCameraCase idle --wait=6
+# Apps, over the bend: no keyboard of iOS's by itself; and with its search box tapped.
+apps              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.appsKeyboard 1 -SillDrawerOpenAt 2 --wait=6
+apps-search       -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch a --wait=6
+# The trial's three places.
+trial-b           -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.creaseStripTrial low8
+trial-c           -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.creaseStripTrial down4
+# Off: Laptop Keyboard as it is without it. And its switch.
+off               -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -Sill.creaseStrip 0
+settings          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll laptop -Sill.laptopKeyboard 1 --wait=5

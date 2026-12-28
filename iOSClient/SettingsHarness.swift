@@ -16,6 +16,8 @@ import UIKit
 ///   (FullRate.roll), for the frames' count (`-SillMoveFrames 1`);
 /// * `touch` — says whose rows a finger in the middle of the screen would land on now (`SettingsTouch`): the first screen's from
 ///   the moment a page is told to go;
+/// * `rest <pt>` — those rows let go of by a finger so that they would stop that far down (past the end: at it), through the
+///   scroll view's own question of where to stop (SettingsFold): the console says where they do;
 /// * `turn <W>x<H> [laptop|book]` — the pane laid out as on a stream screen that size, folded across the middle of its longer
 ///   side as those poses are, at the top leading corner of this one: a turn or a fold while a page is open, on a still
 ///   simulator;
@@ -46,6 +48,7 @@ enum SettingsHarness {
         case lift
         case roll(Double)
         case touch
+        case rest(CGFloat)
         case turn(CGSize, FoldInfo)
         case seek(String)
         case reach(SettingsMenus.Setting)
@@ -99,6 +102,7 @@ enum SettingsHarness {
         case "swipe": return what.flatMap { Double($0) }.map { Step.swipe(CGFloat($0)) }
         case "lift": return .lift
         case "touch": return .touch
+        case "rest": return what.flatMap { Double($0) }.map { Step.rest(CGFloat($0)) }
         case "roll": return what.flatMap { Double($0) }.map(Step.roll)
         case "turn":
             let sides = (what ?? "").split(separator: "x").compactMap { Double($0) }
@@ -132,12 +136,32 @@ enum SettingsHarness {
 @MainActor enum SettingsTouch {
     private static var met: [ObjectIdentifier] = []
 
-    static func say() {
-        guard let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return }
+    /// The scroll view under the middle of the window, and that place.
+    private static func rows() -> (at: CGPoint, view: UIScrollView?)? {
+        guard let window = UIApplication.shared.connectedScenes.flatMap({ ($0 as? UIWindowScene)?.windows ?? [] }).first(where: \.isKeyWindow) else { return nil }
         let at = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
         var view = window.hitTest(at, with: nil)
         while let here = view, !(here is UIScrollView) { view = here.superview }
-        guard let rows = view as? UIScrollView else { print("touch: at \(at): no rows"); return }
+        return (at, view as? UIScrollView)
+    }
+
+    /// `rest`: a finger drags them, lifts at rest, and they go where the scroll view's delegate, SwiftUI, says.
+    static func letGo(_ down: CGFloat) {
+        guard let rows = rows()?.view else { print("rest: no rows"); return }
+        let furthest = max(0, rows.contentSize.height + rows.adjustedContentInset.bottom - rows.bounds.height)
+        let would = min(max(0, down), furthest)
+        var to = CGPoint(x: rows.contentOffset.x, y: would)
+        let asked = rows.delegate?.responds(to: #selector(UIScrollViewDelegate.scrollViewWillEndDragging(_:withVelocity:targetContentOffset:))) == true
+        rows.delegate?.scrollViewWillBeginDragging?(rows)
+        rows.delegate?.scrollViewWillEndDragging?(rows, withVelocity: .zero, targetContentOffset: &to)
+        rows.delegate?.scrollViewDidEndDragging?(rows, willDecelerate: false)
+        rows.setContentOffset(to, animated: false)
+        print("rest: would stop at \(Int(would)) of \(Int(furthest)), stops at \(String(format: "%.1f", Double(to.y)))\(asked ? "" : ", nobody asked")")
+    }
+
+    static func say() {
+        guard let (at, view) = rows() else { return }
+        guard let rows = view else { print("touch: at \(at): no rows"); return }
         let id = ObjectIdentifier(rows)
         if !met.contains(id) { met.append(id) }
         print("touch: at \(at): rows \(met.firstIndex(of: id)! + 1), \(Int(rows.contentSize.height)) pt of them")

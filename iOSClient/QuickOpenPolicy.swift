@@ -61,6 +61,8 @@ enum QuickOpenPolicy {
         var locked = false
         /// The Mac takes the Virtual Desktop by its name (WindowList.desktopByName).
         var byName = false
+        /// This device's Start on the Virtual Desktop is on, and the Mac takes it.
+        var startsOnVirtual = false
     }
 
     /// A quick launch under way. Times are seconds of the system's uptime.
@@ -77,6 +79,8 @@ enum QuickOpenPolicy {
         var steps = 0
         var expects: Int?
         var stepAt: Double = 0
+        /// Its Mac's session was there at the tap: what shows was not chosen by the connection just made.
+        var there = false
         /// How often the last step went out again, for a Mac that did not show it.
         var again = 0
         var cameBack = false
@@ -111,7 +115,7 @@ enum QuickOpenPolicy {
 
     /// A quick launch on the session there is already: nothing is asked of it before `answers`.
     static func here(_ target: QuickOpen.Target, macID: String, since: Double) -> Pending {
-        Pending(target: target, macID: macID, since: since, dialled: true, answers: false)
+        Pending(target: target, macID: macID, since: since, dialled: true, answers: false, there: true)
     }
 
     /// Whether the person's click, key or scroll ends it. Not while nothing streams, when the Mac has nowhere to put one: a
@@ -128,7 +132,7 @@ enum QuickOpenPolicy {
     /// Its session ended: it goes on with the next one, which this device's reconnect makes, from the start. That one's
     /// first list is the Mac's word.
     static func sessionEnded(_ p: Pending) -> Pending {
-        Pending(target: p.target, macID: p.macID, since: p.since, dialled: p.dialled)
+        Pending(target: p.target, macID: p.macID, since: p.since, dialled: p.dialled, there: p.there)
     }
 
     static func expired(_ p: Pending, now: Double) -> Bool { now < p.since || now - p.since > lasts }
@@ -143,7 +147,7 @@ enum QuickOpenPolicy {
         let toDesktop: Action = list.showing == .desktop ? .none : .desktop
         switch QuickOpen.opening(pending.target) {
         case .desktop:
-            return (toDesktop, nil)
+            return offVirtual(pending, list: list, now: now)
         case .lastWindow:
             guard let last, let id = window(of: last.app, title: last.title, in: list.windows) else { return (toDesktop, nil) }
             return (list.showing == .window(id) ? .none : .pick(id), nil)
@@ -159,15 +163,32 @@ enum QuickOpenPolicy {
     /// step it dropped.
     static func waitsForStep(_ p: Pending) -> Bool { p.answers && p.expects != nil }
 
+    /// To the Mac's own Desktop. Where one of its screens shows already, nothing; from the Virtual Desktop, the Desktop button's
+    /// next stop, which is the main display (the Virtual Desktop is the last stop, DesktopDisplays.candidates): until 2026-12-28
+    /// a widget's Desktop did nothing there, beside a Virtual that worked. From a window the Desktop first, and that step after
+    /// it when the Desktop comes back on the Virtual Desktop. Only a connection this tap made keeps the Virtual Desktop, and only
+    /// where the person chose to start on it: that is their Desktop as Sill starts.
+    private static func offVirtual(_ pending: Pending, list: List, now: Double) -> (Action, Pending?) {
+        guard let stops = list.stops, stops >= 2, let virtual = list.virtual, (1...stops).contains(virtual),
+              pending.there || !list.startsOnVirtual else { return (list.showing == .desktop ? .none : .desktop, nil) }
+        if list.showing == .desktop, let stop = list.stop, stop != virtual { return (.none, nil) }
+        return bySteps(pending, list: list, stops: stops, virtual: virtual, now: now) { $0 != virtual }
+    }
+
     /// To the Virtual Desktop, whatever shows: by its name, in one ask, where the Mac takes that. Else by the Desktop button's
     /// steps, each after the Mac shows the one before. A Mac whose Virtual Desktop
     /// this device starts on (its hello asked) shows it at the first list, and nothing is stepped.
     private static func toVirtual(_ pending: Pending, list: List, now: Double) -> (Action, Pending?) {
-        var p = pending
         guard let stops = list.stops, stops >= 2, let virtual = list.virtual, (1...stops).contains(virtual) else {
             return (list.showing == .desktop ? .none : .desktop, nil)
         }
         if list.byName { return (list.showing == .desktop && list.stop == virtual ? .none : .virtualDesktop, nil) }
+        return bySteps(pending, list: list, stops: stops, virtual: virtual, now: now) { $0 == virtual }
+    }
+
+    /// By the Desktop button's steps, from any window, to a stop that is `there`, each looked for before the next is sent.
+    private static func bySteps(_ pending: Pending, list: List, stops: Int, virtual: Int, now: Double, there: (Int) -> Bool) -> (Action, Pending?) {
+        var p = pending
         guard list.showing == .desktop else {
             // The Desktop once; a list still from before it changes nothing.
             if p.expects != nil { return (.none, now - p.stepAt > stepLasts ? nil : p) }
@@ -184,7 +205,7 @@ enum QuickOpenPolicy {
             return (.step, p)
         }
         guard let stop = list.stop, (1...stops).contains(stop) else { return (.none, p) }
-        if stop == virtual { return (.none, nil) }
+        if there(stop) { return (.none, nil) }
         if let expects = p.expects, expects != stop {
             guard now - p.stepAt > (expects == virtual ? virtualAgain : stepAgain) else { return (.none, p) }
             guard p.again < stepTries else { return (.none, nil) }

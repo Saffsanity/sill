@@ -1,11 +1,25 @@
 // iOSClient/AaButton.swift: Hide Aa When It Can’t Be Used (README.md).
 import Foundation
+import SwiftUI
 
 var fails = 0, passes = 0
 func check(_ name: String, _ ok: Bool) { if !ok { fails += 1; print("FAIL", name) } else { passes += 1; print("ok  ", name) } }
 typealias A = AaButton
 
-check("off unless turned on, its own key", !A.defaultOn && A.key == "Sill.hideAaUnusable")
+check("on unless turned off, its own key", A.defaultOn && A.key == "Sill.hideAaUnusable")
+// What a device that ran an earlier Sill has stored, read as the stream screen and Settings read it (their @AppStorage line:
+// settings-menus). The key is written only as the switch is touched.
+let suite = "sill-aa-button-check-\(ProcessInfo.processInfo.processIdentifier)"
+let store = UserDefaults(suiteName: suite)!
+func hides() -> Bool { AppStorage(wrappedValue: A.defaultOn, A.key, store: store).wrappedValue }
+check("the switch never touched: hidden, and reading it stores nothing", hides() && store.object(forKey: A.key) == nil)
+store.set(false, forKey: A.key)
+check("turned on once and off again: it stays off, Aa dims", !hides())
+store.set(true, forKey: A.key)
+check("turned on by hand: it stays on", hides())
+store.set("0", forKey: A.key)
+check("-Sill.hideAaUnusable 0: off for that run", !hides())
+store.removePersistentDomain(forName: suite)
 check("a second's wait", A.hold == 1)
 
 // What Aa can do, from what streams.
@@ -50,8 +64,8 @@ check("the Desktop, then nothing: not back for a moment", session([(w, 5), (.des
 
 // The words.
 check("the switch's name", A.Copy.title == "Hide Aa When It Can’t Be Used")
-check("its line: what Aa is for, where it goes, that it comes back", A.Copy.footnote
-      == "Aa works on windows only. With this on it leaves the bar on the Desktop, instead of dimming, and comes back with the next window.")
+check("its line: what Aa is for, where it goes, that it comes back, what off does", A.Copy.footnote
+      == "Aa changes a window’s text size, so it can’t do anything on the Desktop. With this on, it’s hidden there and comes back with your next window. With it off, it just dims.")
 
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

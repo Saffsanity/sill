@@ -212,6 +212,7 @@ do {
     var reasons = Set<String>()
     for code in 1...13 { reasons.insert(X.reason(.systemExtension(code))) }
     check(reasons.count == 13 && !reasons.contains(where: \.isEmpty), "thirteen reasons, each its own")
+    check((0...14).allSatisfy { X.shownReason(.systemExtension($0)) == X.reason(.systemExtension($0)) }, "the section says in English what the log says")
 }
 
 // MARK: - Removal, and System Settings' switch

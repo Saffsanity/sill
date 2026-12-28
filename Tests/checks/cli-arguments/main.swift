@@ -215,17 +215,18 @@ let cli = code("Sources/SillHostCLI/main.swift"), mac = code("Sources/SillMenuBa
 check(Array(cli.filter { !$0.hasPrefix("import ") }.prefix(2)) == ["setvbuf(stdout, nil, _IOLBF, 0)", "let arguments = HostArgument.read(CommandLine.arguments).orExit()"],
       "SillHost reads its arguments before anything else")
 check(cli.filter { $0.contains("CommandLine") || $0.contains("processInfo.arguments") }.count == 1, "SillHost reads them nowhere else: a new one goes in the table (HostArgument)")
-check(Array(mac.filter { !$0.hasPrefix("import ") }.prefix(4)) == ["setvbuf(stdout, nil, _IOLBF, 0)", "signal(SIGPIPE, SIG_IGN)",
+check(Array(mac.filter { !$0.hasPrefix("import ") }.prefix(5)) == ["setvbuf(stdout, nil, _IOLBF, 0)", "signal(SIGPIPE, SIG_IGN)", "AfterCrash.runIfAsked()",
       "if TerminalPairing.mode(CommandLine.arguments) == .help { TerminalPairingLink.runIfAsked() }", "let arguments = AppArgument.read(CommandLine.arguments).orExit()"],
-      "Sill.app's program reads its arguments before anything else but --pair-code's own help")
+      "Sill.app's program reads its arguments before anything else but the run a crash starts and --pair-code's own help")
 check(mac.filter { $0.contains("CommandLine") }.count == 2, "Sill.app's main reads them nowhere else")
 let used = cli.joined(separator: "\n")
 let unused = H.allCases.filter { n in !["has", "value"].contains { used.contains("arguments.\($0)(.\(n))") } }
 check(unused.isEmpty, "every argument in the table is one main.swift uses\(unused.isEmpty ? "" : ", but not " + unused.map(\.rawValue).joined(separator: ", "))")
-/// The four that read them another way: pairing's command, whose two are in the table (checked above); an agent's, whose
+/// The five that read them another way: the run a crash starts, whose arguments only a Sill writes; pairing's command, whose two are in the table (checked above); an agent's, whose
 /// `--mcp` is; a test host's own command line, for its copy; and the program's path.
 let own = [(file: "TerminalPairingLink.swift", line: "static func runIfAsked(_ arguments: [String] = CommandLine.arguments) {"),
            (file: "AgentHost.swift", line: "static func runIfAsked(_ arguments: [String] = CommandLine.arguments) {"),
+           (file: "AfterCrash.swift", line: "static func runIfAsked(_ arguments: [String] = CommandLine.arguments) {"),
            (file: "Reopener.swift", line: "command = [me] + CommandLine.arguments.dropFirst()"),
            (file: "FirewallCheck.swift", line: "Bundle.main.executablePath ?? CommandLine.arguments.first")]
 var strays: [String] = [], looks = 0

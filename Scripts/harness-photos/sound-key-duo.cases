@@ -1,0 +1,32 @@
+# Sound in the key row (SoundKey; Noah, 2026-12-27), on the agents' Duo (iOS 27.1).
+#   Scripts/harness-photos.sh Scripts/harness-photos/sound-key-duo.cases
+# The cover: Sound alone in each of its states, with Mic and Camera (nine keys, all in view), and with everything.
+cover-on              -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on
+cover-muted           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound muted
+cover-off             -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound off
+cover-failed          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound failed
+cover-three           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillMicCase waiting -SillCameraCase idle
+cover-three-end       -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound muted -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 -SillKeyScroll end
+cover-old-mac         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettingsCase nosound
+cover-switch-off      -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -Sill.soundKey 0
+# The inner display upright: Sound alone (as nearly everyone has it), all four with all four arrows, a window, F1 to F12; the laptop pose.
+inner-on              -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop
+inner-four            -SillLayout 669x951 -SillHinge flat -SillSound on -SillMicCase waiting -SillCameraCase idle -SillActive desktop
+inner-four-window     -SillLayout 669x951 -SillHinge flat -SillSound muted -SillMicCase waiting -SillCameraCase idle
+inner-functions       -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -Sill.functionKeys 1 -SillKeyScroll functions
+laptop-on             -SillLayout 669x951 -SillHinge half --pose=laptop -SillSound on -SillActive desktop
+# A tap in each state: muted; back; on for every device; Settings at Send Audio.
+tap-mute              -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillSoundTapAt 2 --wait=4
+tap-turn-on           -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound off -SillSoundTapAt 2 --wait=4
+tap-failed            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound failed -SillSoundTapAt 2 --wait=5
+# Send Audio turned off by another device: the line over the picture, upright, flat on its side and half folded like a book.
+told-cover            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillSoundOffAt 2 --wait=4.5
+told-inner            -SillLayout 669x951 -SillHinge flat -SillSound on -SillActive desktop -SillSoundOffAt 2 --wait=4.5
+told-side             -SillLayout 951x669 -SillHinge flat --pose=flat-landscape -SillSound on -SillActive desktop -SillSoundOffAt 2 --wait=4.5
+told-book             -SillLayout 951x669 -SillHinge half --pose=book -SillSound on -SillActive desktop -SillSoundOffAt 2 --wait=4.5
+# Settings: Sound Key, and Mute's footnote.
+settings-key          -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll keys -SillSound on --wait=5
+settings-mute         -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSettings 1 -SillSettingsScroll sound -SillSound muted --wait=5
+# Its menu, as press and hold opens it.
+menu-cover            -SillLayout 466x678 -SillHinge closed --pose=closed-upright -SillSound on -SillSoundMenuAt 2 --wait=5
+menu-inner            -SillLayout 669x951 -SillHinge flat -SillSound muted -SillActive desktop -SillSoundMenuAt 2 --wait=5
