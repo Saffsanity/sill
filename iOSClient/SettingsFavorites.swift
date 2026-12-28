@@ -26,10 +26,14 @@ extension SettingsMenus {
         // Sound, Camera and Microphone.
         case sendAudio, mute, camera, cameraPosition, cameraMirror, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch, rotate
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, rotate
+        // Bar and Keys. All but Key Row were on other pages before it (Noah, 2026-12-27), by these names.
+        case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, holdToLock
+        case hideAa, thumbnailHold, hideThumbnails
         // Keyboard and Dictation.
-        case textFields, hideThumbnails, clipboard, pasteRightAway, clipboardImages, paste
-        case arrowKeys, functionKeys, standardFunctionKeys, appsKeyboard, holdToLock, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
+        case textFields, suggestions, clipboard, pasteRightAway, clipboardImages, paste
+        case laptopKeyboard, laptopFlat, creaseStrip, swipeToType, wordSuggestions
+        case appsKeyboard, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
         // Game Controllers, Apple Pencil.
         case gameController, touchController, controllerTrackpad, combineControllers
         case pencil, pencilIgnoresFingers, pencilSmoothing, pencilOutline
@@ -39,7 +43,7 @@ extension SettingsMenus {
         // Connection and Security.
         case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, liveActivities, unlock
         // Look, About and Help.
-        case appIcon, cameraCorner, hingeDown, hideAa
+        case appIcon, cameraCorner, hingeDown, language
         case tour, whatsNew, setUpAgain, thanks
 
         /// The group its row is in.
@@ -72,10 +76,13 @@ extension SettingsMenus {
             case .gestures: return .gestures
             case .pinch, .rotate: return .pinch
             case .textFields: return .textFields
+            case .suggestions: return .suggestions
             case .hideThumbnails: return .hideThumbnails
             case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
-            case .arrowKeys, .functionKeys, .standardFunctionKeys, .appsKeyboard, .holdToLock, .dictatedLineBreaks, .macKeyCommands,
-                 .optionAsCommand, .capsLock: return .keys
+            case .keyRow: return .keyRow
+            case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .rowKeys
+            case .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions: return .laptopKeys
+            case .appsKeyboard, .dictatedLineBreaks, .macKeyCommands, .optionAsCommand, .capsLock: return .keys
             case .gameController, .touchController, .controllerTrackpad, .combineControllers: return .gameController
             case .pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return .pencil
             case .sendFiles, .sendPhotos: return .sendFiles
@@ -94,6 +101,7 @@ extension SettingsMenus {
             case .cameraCorner: return .cameraCorner
             case .hingeDown: return .hingeDown
             case .hideAa: return .hideAa
+            case .language: return .language
             case .tour, .whatsNew, .setUpAgain: return .tour
             case .thanks: return .thanks
             }
@@ -124,6 +132,8 @@ extension SettingsMenus {
         case .rotate: return h.rotate
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
         case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
+        case .laptopFlat: return h.duo && h.laptopKeyboardRowsUnder
+        case .creaseStrip, .swipeToType, .wordSuggestions: return h.laptopKeyboardRowsUnder
         case .arrowKeys: return h.arrowKeys
         case .standardFunctionKeys: return h.standardFunctionKeys
         case .macKeyCommands: return h.macKeyCommands
@@ -193,20 +203,20 @@ struct SettingsFavorites: Equatable {
 
     /// The words of Favorites, its menu and its rows as a person and VoiceOver meet them.
     enum Copy {
-        static let title = "Favorites", edit = "Edit", done = "Done"
-        static let editSpoken = "Edit favorites", doneSpoken = "Done editing favorites"
-        static let add = "Add a Favorite", adding = "Add Favorites"
-        static let addHint = "Opens a list of every setting to add from."
-        static let search = "Search settings", clear = "Clear text"
-        static let delete = "Delete", up = "Move Up", down = "Move Down"
-        static func deleteSpoken(_ title: String) -> String { "Delete \(title)" }
-        static func moveSpoken(_ title: String) -> String { "Move \(title)" }
-        static let pickHint = "Adds it to Favorites.", pickedHint = "Takes it out of Favorites."
-        static func none(_ typed: String) -> String { "No settings match “\(typed.trimmingCharacters(in: .whitespaces))”." }
+        static let title = String(localized: "Favorites"), edit = String(localized: "Edit (a button)", defaultValue: "Edit", comment: "Settings' button that edits the favorites; \"Edit\" alone is the Mac's menu"), done = String(localized: "Done")
+        static let editSpoken = String(localized: "Edit favorites"), doneSpoken = String(localized: "Done editing favorites")
+        static let add = String(localized: "Add a Favorite"), adding = String(localized: "Add Favorites")
+        static let addHint = String(localized: "Opens a list of every setting to add from.")
+        static let search = String(localized: "Search settings"), clear = String(localized: "Clear text")
+        static let delete = String(localized: "Delete"), up = String(localized: "Move Up"), down = String(localized: "Move Down")
+        static func deleteSpoken(_ title: String) -> String { String(localized: "Delete \(title)") }
+        static func moveSpoken(_ title: String) -> String { String(localized: "Move \(title)") }
+        static let pickHint = String(localized: "Adds it to Favorites."), pickedHint = String(localized: "Takes it out of Favorites.")
+        static func none(_ typed: String) -> String { let typed = typed.trimmingCharacters(in: .whitespaces); return String(localized: "No settings match “\(typed)”.") }
         /// For a setting of the first screen's own, looked for in the menu favorites are added from.
-        static func always(_ title: String) -> String { "\(title) is always on the first page." }
+        static func always(_ title: String) -> String { String(localized: "\(title) is always on the first page.") }
         /// Said as one is moved by its handle: "Mute, 2 of 5".
-        static func place(_ title: String, _ at: Int, of count: Int) -> String { "\(title), \(at) of \(count)" }
+        static func place(_ title: String, _ at: Int, of count: Int) -> String { String(localized: "\(title), \(at) of \(count)") }
     }
 
     // MARK: - The menu favorites are added from

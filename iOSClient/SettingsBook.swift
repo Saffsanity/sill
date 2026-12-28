@@ -36,6 +36,8 @@ struct SettingsBook: View {
     /// DEBUG `-SillSettingsGo`'s `swipe`: a finger holding the pages drawn back this far, 0…1 of the width; nil again, it lifts and
     /// they go back.
     var held: CGFloat? = nil
+    /// A screen lies over both pages now (the key row's editor): a swipe back is that one's.
+    var covered = false
     /// Back a page, with `motion`.
     let back: () -> Void
     /// The way back and Done, given how much of the way back shows.
@@ -77,10 +79,10 @@ struct SettingsBook: View {
         .frame(width: width, alignment: .topLeading)
         .environment(\.settingsMarks, true)
         // A swipe in from the leading edge goes back a page, as in one list; the pages stay under the finger.
-        .background(SettingsBackSwipe(active: level > 0, moved: { draw(CGFloat($0)) }, settle: settle, back: back))
+        .background(SettingsBackSwipe(active: level > 0 && !covered, moved: { draw(CGFloat($0)) }, settle: settle, back: back))
         .onChange(of: level) { _, level in pull = Pull(level: level) }
         #if DEBUG
-        .onChange(of: held) { _, held in if let held { draw(held) } else { back() } }
+        .onChange(of: held) { _, held in guard !covered else { return }; if let held { draw(held) } else { back() } }
         #endif
     }
 

@@ -204,7 +204,7 @@ app's own, then "settings looks good go for it".
   footnote; "More Settings" and one card of menus, each its name, a one-line summary in the footnotes' colour and a
   chevron; the version; Disconnect. While the Mac's settings load, or for a Mac that sends none, its line in the card's
   place.
-- **The eleven menus**, in order, each a page with today's rows unchanged (their cards, controls, footnotes, dimming and
+- **The menus** (eleven; twelve since 2026-12-27, with Bar and Keys), in order, each a page with today's rows unchanged (their cards, controls, footnotes, dimming and
   conditions): which row is on which page is `SettingsMenus.rows`, and `Tests/checks/settings-menus` holds every group of
   rows to exactly one page.
 
@@ -212,23 +212,28 @@ app's own, then "settings looks good go for it".
   |---|---|
   | Picture and Display | Virtual Display; the Virtual Desktop and Open Apps on it; Prioritize Encoding Speed; "Applies to every device…"; Start on the Virtual Desktop; Bring Windows to the Desktop and Fill the Desktop; This iPad: Picture Smoothing, Even Motion (since 2026-12-22, on a screen faster than 60 Hz), Larger Picture, Start in Full Screen, Shake to Show Controls, Picture in Picture, Stats for Nerds |
   | Sound, Camera and Microphone | Send Audio with Mute; This iPad: Share Camera with Front or Back and Mirror Camera, Share Microphone |
-  | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Hold to Show Window Controls, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
-  | Keyboard and Dictation | Keyboard for Text Fields, Hide Thumbnails While Typing, the clipboard's rows, Keys (Arrow Keys, Keyboard When Apps Opens, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |
+  | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
+  | Bar and Keys (2026-12-27) | Key Row, which opens its editor; Keys (Arrow Keys, Function Keys, Sound Key, Hold to Lock Modifiers); Hide Aa When It Can’t Be Used; Hold to Show Window Controls; Hide Thumbnails While Typing (Start in Full Screen and Shake to Show Controls stay on Picture and Display: Noah, 2026-12-27) |
+  | Keyboard and Dictation | Keyboard for Text Fields, the clipboard's rows, Keys on an iPhone Duo (Laptop Keyboard and, while it is on, Use When Open Flat, Controls in the Crease and Swipe to Type), Keyboard When Apps Opens, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›, a hardware keyboard's keys |
   | Game Controllers | Game Controller, Touch Controller and, while it is on, its Trackpad, Combine Controllers, Connected Controllers |
   | Apple Pencil | Pencil Pressure and Tilt and the three under it (an iPad's) |
   | Files and Photos | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder |
   | Recording | Start Recording and Record Sound |
   | Connection and Security | Direct Wireless Connection, "SillHost keeps these until it quits.", Away from home and pairing; This iPad: Name, Stay Connected in the Background, Unlock |
-  | Look | App Icon; Around the Camera on the Duo and on an iPhone with a Dynamic Island (2026-12-26); the Duo's Hinge Down When Sideways (2026-12-22); Hide Aa When It Can’t Be Used (2026-12-23) |
+  | Look | App Icon; Around the Camera on the Duo and on an iPhone with a Dynamic Island (2026-12-26); the Duo's Hinge Down When Sideways (2026-12-22); Language (2026-12-25) |
   | About and Help | Take the Tour and What's New, Sponsors and Contributors |
 
 - **Set Up Sill Again** (2026-12-26, docs/first-run-setup-plan.md) is the third button of the tour's group on About and Help.
+- **Bar and Keys** (Noah, 2026-12-27: "Since this is a large change, I think this and any other specifically menu related items should now
+  reside in a new menu."): everything that is only about Sill's bar and its row of keys. What merely shows in the bar stays with its subject:
+  Share Microphone, Share Camera, Send Audio and Mute (Sound, Camera and Microphone), Around the Camera (Look), Larger Picture (the
+  picture's size), Keyboard When Apps Opens (iOS's keyboard), the Full Screen button (the first screen's, his pick).
 - **Order on a page** (as told to Noah): the page's main switch or mode first; a row that depends on another right under
   it, as today; otherwise today's order; where a page has the Mac's rows (they apply to every device) and this
   device's, the Mac's first, "This iPad" ("This iPhone") over this device's. Stats for Nerds is last on Picture and
   Display, right after Picture in Picture (placed when the test build brought it in, 2026-12-21).
 - **Which menus show**: a menu with no row here does not (Apple Pencil off an iPad; Files and Photos with
-  none of its rows; Look shows everywhere since 2026-12-23, for the Aa button's row); a menu with the Mac's rows shows while they load,
+  none of its rows; Look where iOS can change the icon, and on the Duo); a menu with the Mac's rows shows while they load,
   its page saying why. A summary names only what its page holds here (`SettingsMenus.summary`).
 - **Moving about** (since 2026-12-22, "After his try on the cover" below): a page opens inside the pane (no sheet, no
   presentation), sliding over the first screen from the trailing edge as iOS's own navigation does (a fade under Reduce
@@ -415,4 +420,5 @@ the mockup's, and his to confirm.
 - **A row stays while its switch is turned**, though its note, by which it was found, may read otherwise then: what is found changes
   only with what is typed and with which settings there are.
 - **Nothing found**: "No settings match “…”." Cleared, by its button or by Esc, the list is back. Scrolling puts the keyboard away,
-  and so does opening a menu.
+  and so does opening a menu. A turn or a fold does not (`SettingsSearch.Keyboard`); from two pages to one list it goes to the first
+  page, so that a menu open beside the search does not lie over it.

@@ -18,8 +18,9 @@ rules: the watchdog (a held button let go within 1.1 s of silence, one line), an
 player), the Mac's switch off (`gamepads=0`, `off`), a build that can't (`gamepads=0`, `notReady`), a locked Mac (no
 `gamepads` in its locked lists, no report), a client without --pads (no kind 55 at all), a host without an identity
 (no `gamepads` in its list), and junk (oversized, unknown types, bad counts) dropped without closing the session.
-combined (2026-12-25): a device with two controllers, two players; then Combine Controllers' list: the second player removed
-at once, the first kept and named by both, its reports the one state sent; then each its own again.
+combined (2026-12-25): a device with two controllers, two players; then Combine Controllers' list: the first player kept and
+named by both, its reports the one state sent. Nothing pressed before: the second player removed at once, and made again when each is
+its own. Pressed before, as in a game (2026-12-28): no controller removed, the second at rest, and the same one afterwards.
 rates (2026-12-20): 2 s of states at 250 a second (a Bluetooth controller) and at 800 (a wired one, through the device's
 1 ms spacing), each state its own report: how many reached a report, and each one's delay from its send (median, worst)."""
 import json, os, re, signal, statistics, subprocess, sys, threading, time
@@ -312,6 +313,21 @@ def combined(out):
         answers = [json.loads(a) for a in re.findall(r"pads: (\{.*\})", text)]
         counts = [len(a.get("players") or []) for a in answers if a.get("state") == "on"]
         verdict([c for i, c in enumerate(counts) if i == 0 or c != counts[i - 1]][-3:] == [2, 1, 2], f"the device hears two players, one, two: {counts}")
+    finally:
+        h.stop()
+    h = Host(out, "combined-in-a-game", {"SILL_TEST_PADS": "log"})
+    try:
+        ident = paired(h, out)
+        if not ident: return
+        client(h, "c", 7, "--tls", "--pads", "--stats", f"--pad-list={two}@1.5", "--pad=1,1,0,0,0,0,0,0,0@2", f"--pad-list={one}@2.5",
+               "--pad=0,1,0,0,0,0,0,0,0@3", f"--pad-list={two}@4", identity=ident)
+        # Up to the client's leaving: its players go 10 s after it.
+        there = [l for _, l in h.lines]
+        there = there[:next((i for i, l in enumerate(there) if re.search(r"^Controllers: .* left; ", l)), len(there))]
+        verdict(not any(re.search(r"Test pads: player \d removed", l) for l in there), "combined in a game: no controller disconnects")
+        verdict(sum("Test pads: player 2 made" in l for l in there) == 1, "combined in a game, then each its own again: player 2 is the same one")
+        verdict(any(re.search(r"^Controllers: player 2 .* has no controller now", l) for l in there), "combined in a game: player 2 is let go")
+        verdict(any(f"Test pads: player 1 report {A_HELD}" in l for l in there), "combined in a game: the one state reaches player 1")
     finally:
         h.stop()
 

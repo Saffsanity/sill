@@ -47,9 +47,9 @@ enum QuickWidget {
 
         var title: String {
             switch self {
-            case .desktop: return "Desktop"
-            case .virtualDesktop: return "Virtual Desktop"
-            case .lastWindow: return "Last Window"
+            case .desktop: return String(localized: "Desktop")
+            case .virtualDesktop: return String(localized: "Virtual Desktop")
+            case .lastWindow: return String(localized: "Last Window")
             case .app(_, let name): return name
             }
         }
@@ -107,9 +107,9 @@ enum QuickWidget {
     }
 
     /// No Mac paired, or the chosen one forgotten.
-    static let pair = Face(symbol: pairSymbol, name: "Sill", detail: "Pair a Mac")
+    static let pair = Face(symbol: pairSymbol, name: "Sill", detail: String(localized: "Pair a Mac"))
     /// The shelf cannot be read yet: no word about whether there is a Mac.
-    static let waiting = Face(symbol: MacIcon.unknown, name: "Sill", detail: "Open a Mac")
+    static let waiting = Face(symbol: MacIcon.unknown, name: "Sill", detail: String(localized: "Open a Mac"))
 
     static func face(_ mac: QuickOpen.Mac?, _ place: Place) -> Face {
         guard let mac else { return pair }
@@ -148,21 +148,21 @@ enum QuickWidget {
 
     /// A Mac and its apps.
     static func apps(on mac: QuickOpen.Mac?, _ choice: Apps) -> Row {
-        guard let mac else { return Row(head: pair, tiles: [], hint: pair.detail + " in Sill to open it from here.") }
+        guard let mac else { return Row(head: pair, tiles: [], hint: String(localized: "Pair a Mac in Sill to open it from here.")) }
         let tiles = apps(mac, choice, atMost: across).map { tile($0, on: mac) }
-        return Row(head: face(mac, .desktop), tiles: tiles, hint: tiles.isEmpty ? "Apps you open on this Mac will show here." : nil)
+        return Row(head: face(mac, .desktop), tiles: tiles, hint: tiles.isEmpty ? String(localized: "Apps you open on this Mac will show here.") : nil)
     }
 
     /// Places first: the Desktop, drawn as the Mac itself, and the Virtual Desktop, then two apps.
     static func places(on mac: QuickOpen.Mac?, _ choice: Apps) -> Row {
         guard let mac else { return apps(on: nil, choice) }
-        let places = [Tile(picture: .symbol(MacIcon.symbol(mac.kind)), title: "Desktop", spoken: "Desktop on \(mac.name)", request: .init(macID: mac.id, target: .desktop)),
-                      Tile(picture: .symbol(virtualSymbol), title: "Virtual", spoken: "Virtual Desktop on \(mac.name)", request: .init(macID: mac.id, target: .virtualDesktop))]
+        let places = [Tile(picture: .symbol(MacIcon.symbol(mac.kind)), title: String(localized: "Desktop"), spoken: String(localized: "Desktop on \(mac.name)"), request: .init(macID: mac.id, target: .desktop)),
+                      Tile(picture: .symbol(virtualSymbol), title: String(localized: "Virtual"), spoken: String(localized: "Virtual Desktop on \(mac.name)"), request: .init(macID: mac.id, target: .virtualDesktop))]
         return Row(head: face(mac, .desktop), tiles: places + apps(mac, choice, atMost: across - places.count).map { tile($0, on: mac) })
     }
 
     private static func tile(_ app: QuickOpen.App, on mac: QuickOpen.Mac) -> Tile {
-        Tile(picture: .app(app), title: app.name, spoken: "\(app.name) on \(mac.name)", request: .init(macID: mac.id, target: .app(app.id)))
+        Tile(picture: .app(app), title: app.name, spoken: String(localized: "\(app.name) on \(mac.name)"), request: .init(macID: mac.id, target: .app(app.id)))
     }
 
     /// Several Macs, up to four, each on its Desktop: the ones chosen that are still saved here, each once; until any is

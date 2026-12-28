@@ -241,7 +241,7 @@ struct FavoritesSection: View {
         .animation(motion, value: asks)
         // One element, with what a list being edited offers: delete it, and a place up or down.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(setting.beta ? name + ", beta" : name)
+        .accessibilityLabel(setting.beta ? String(localized: "\(name), beta") : name)
         .accessibilityActions {
             Button(SettingsFavorites.Copy.delete) { delete(setting) }
             if i > 0 { Button(SettingsFavorites.Copy.up) { step(i, -1) } }
