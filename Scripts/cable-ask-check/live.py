@@ -33,8 +33,10 @@ class Host:
         self.p = subprocess.Popen([HOST, "--synthetic", "--pairing", *self.args], env=self.env, stdout=open(self.log, "w"), stderr=subprocess.STDOUT)
         self.port = None
         for _ in range(100):
-            m = re.search(r"port (\d+)", self.text())
-            if m: self.port = int(m[1]); break
+            r = subprocess.run(["/usr/sbin/lsof", "-nP", "-a", "-p", str(self.p.pid), "-iTCP", "-sTCP:LISTEN"], capture_output=True, text=True)
+            if re.search(r"(\*|\[::\]|0\.0\.0\.0):\d+ \(LISTEN\)", r.stdout): self.__exit__(); raise SystemExit(f"{self.name}: a listener not on loopback")
+            m = re.findall(r":(\d+) \(LISTEN\)", r.stdout)
+            if m: self.port = int(m[0]); break
             time.sleep(0.1)
         if not self.port: check(f"{self.name}: a host with a port", False)
         return self

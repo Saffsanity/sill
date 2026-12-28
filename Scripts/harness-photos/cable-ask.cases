@@ -1,0 +1,10 @@
+# Pairing over the USB cable with a Mac that asks first (CableAskPolicy): the connect screen's line while the Mac asks, while it
+# is locked, after Don't Allow, after Allow with no tap, and the code card's line for a Mac nobody can see.
+#   Scripts/harness-photos.sh Scripts/harness-photos/cable-ask.cases [--device iphone|ipad-mini]
+allow       -SillConnectCase cableallow
+unlock      -SillConnectCase cableunlock
+declined    -SillConnectCase cabledeclined
+paired      -SillConnectCase cablepaired
+code        -SillConnectCase cablecode
+allow-large -SillConnectCase cableallow -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+declined-dark -SillConnectCase cabledeclined --dark
