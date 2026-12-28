@@ -180,9 +180,9 @@ package enum DeviceNames {
         return String(word)
     }
 
-    /// The card's symbol, from the model, never from a name: "iphone" or "ipad".
+    /// The card's symbol, from the model, never from a name: that iPhone or iPad's own front (DeviceSymbol).
     package static func symbol(model: String?, name: String) -> String {
-        (model ?? name).localizedCaseInsensitiveContains("iphone") ? "iphone" : "ipad"
+        DeviceSymbol.name(model: model, word: name)
     }
 
     // MARK: Writing the trust list

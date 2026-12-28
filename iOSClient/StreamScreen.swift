@@ -2347,7 +2347,8 @@ struct StreamScreen: View {
                           features: TourFeatures) -> TourCopy {
         TourPolicy.copy(run.at, layout, mac: client.macName, device: StreamClient.deviceWord,
                         voiceOver: tourVoiceOver, firstOfRun: run.firstOfRun, keysOnItsSide: keysOnItsSide,
-                        thumbnails: thumbnails, features: features)
+                        thumbnails: thumbnails, deviceSymbol: DeviceSymbol.name(model: ClientStatsReporter.hardwareIdentifier, word: StreamClient.deviceWord, open: keysOnItsSide),
+                        features: features)
     }
 
     /// What the tour's words depend on now (TourFeatures): the Menus button on screen (its target
