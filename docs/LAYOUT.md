@@ -2392,6 +2392,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   words; pure, `Tests/checks/crease-strip`; pbxproj A4051/F4051), `CreaseStripFace` (its look, SwiftUI alone; A4052/F4052),
   `CreaseStripView` (its icons at work, the ground that takes every miss, a held window's card, which PortraitStreamScreen draws;
   A4053/F4053),
+  `SwipeWords` (Swipe to Type, a trial on Laptop Keyboard: the words, half a megabyte for 30,000, and `SwipeWordHunt`, which asks a
+  spelling checker that only completes beginnings for them, the commonest first, and can be kept and gone on with; `SwipeHuntPace`, when; pbxproj A403E/F403B), `SwipeMatcher` (a finger's way over the keys against
+  the words' ways, and `SwipeGate`, swipe or slip; A403F/F403A), `SwipeToType` (its switch, `Sill.swipeToType`, off unless turned
+  on; when a finger may swipe; what goes to the Mac, `SwipeTyping`; the fingers, `SwipeSession`; the three words as they show, `SwipeShelf`, and where, `Place`; why a finger
+  typed no word, `SwipeWhy`, and its lines for the Mac's log, `SwipeDiary`; the words people read; A4040/F4040),
+  `SwipeToTypeView` (the glue: `SwipeDesk`, `SwipeWordBook`, which asks iOS's checker once and keeps the list in the caches, the
+  line under the finger and the three choices over the picture's foot, `SwipeWordsOver`; A4041/F4041) and `SwipeRecorder` (DEBUG alone: a person's swipes kept on the
+  device to be measured; A4042/F4042); the pure ones in `Tests/checks/swipe-typing`,
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which
   shows for any name iOS keeps, what a tap asks; pure, `Tests/checks/app-icon`, which checks the project's icon

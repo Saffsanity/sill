@@ -307,6 +307,11 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity.lettingGo)
             }
 
+            // Swipe to Type's three words over the lower edge of the picture, just above the keys, while there are any.
+            SwipeWordsOver(desk: typing.swipe,
+                           place: SwipeToType.Place(width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset,
+                                                    keys: split.controls),
+                           size: size, choose: { typing.choose($0) }) { EmptyView() }
             // Sill's own keyboard's controls, under the bend (CreaseStrip): over everything of the halves, so that all of its
             // room is its own.
             ZStack(alignment: .topLeading) {
@@ -568,6 +573,8 @@ struct PortraitStreamScreen: View {
         return LaptopKeyboardView(typing: typing, width: width, latched: latched, locked: locked, legends: legends,
                                   functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
                                   link: laptopLink, above: crease ? CreaseStrip.toKeys / 2 : LaptopKeyboard.top, live: !preview)
+                                  link: laptopLink, live: !preview)
+            .onAppear { if !preview { overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() } } }
     }
 
     /// What the keyboard needs of this screen, asked at each touch: what it sends goes as the key row's does, the latch is the
@@ -590,7 +597,10 @@ struct PortraitStreamScreen: View {
                 case .putAway: laptopKeyboardAway = true
                 case .systemKeyboard: overlay.toggleKeyboard()
                 }
-            })
+            },
+            swipes: { UserDefaults.standard.bool(forKey: SwipeToType.switchKey) },
+            field: { client.textField },
+            note: { client.noteForMac($0) })
     }
 
     /// The same Apps button and thumbnails as landscape, at the board's tighter size, with no

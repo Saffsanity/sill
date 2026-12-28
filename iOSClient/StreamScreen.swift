@@ -764,7 +764,9 @@ struct StreamScreen: View {
             // Laptop Keyboard is the keyboard of the laptop pose: nothing brings iOS's over it by itself. The hinge as read,
             // so that Full Screen's end, which puts a keyboard back, knows it already.
             .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && read.info(in: geo.size).horizontalBand != nil,
-                                          controlsHidden: hidden, controller: TouchPadDebug.shows(client.touchPadShown)))
+                                          controlsHidden: hidden, controller: TouchPadDebug.shows(client.touchPadShown),
+                                          swipeAsks: { client.swipeAsksTextFocus = $0; client.updateTextFocusAsk() },
+                                          note: { [weak client] in client?.noteForMac($0) }))
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
