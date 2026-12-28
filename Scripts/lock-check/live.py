@@ -9,7 +9,7 @@ the frames stop at the lock, the placeholder is black, the list says why, nothin
 requests are refused, input follows the reading, the unlock waits for its settle, the flap never unlocks.
 Each host lives under 60 s and is killed at the end.
 
-    Scripts/lock-check/live.py OUT [poll|start|notify|paired|view|unlock|all]
+    Scripts/lock-check/live.py OUT [poll|start|notify|paired|view|unlock|unanswered|all]
 
 Needs .build/release/SillHost and .build/lock-check/frames (Scripts/lock-check/build.sh). Exits 1 when a
 verdict fails."""
@@ -440,6 +440,51 @@ def run_unlock(out):
         verdict(pw not in logs and "Pa55" not in logs, f"{case}: the password appears nowhere in the host's log or the clients'")
 
 
+def run_unanswered(out):
+    """macOS does not say whether the screen is locked (the file's 3; a busy Mac, Noah 2026-12-26): a lock in all that is
+    withheld and refused, but the paired session's list offers no Unlock until a witness says locked (1, with no change of
+    the reading), nor in the settle after; an unlock asked for all the same types nothing."""
+    print("== unanswered: a lock that only means macOS did not answer offers no Unlock", flush=True)
+    lock = os.path.join(out, "unanswered.lock"); write(lock, "0")
+    remote = os.path.join(out, "unanswered.remote"); os.makedirs(remote, exist_ok=True); os.chmod(remote, 0o700)
+    env = {"SILL_TEST_LOCKED_FILE": lock, "SILL_TEST_REMOTE_DIR": remote, "SILL_TEST_REQUIRE_PAIRING": "0", "SILL_TEST_INPUT_LOG": "1"}
+    h = Host(out, "unanswered", env, args=["--pairing", "--let-devices-unlock"])
+    h.at(1.0)
+    _, line = h.first(r"sill://pair")
+    link = re.search(r"(sill://pair\S+)", line or "")
+    if not link: h.stop(); verdict(False, "unanswered: the host printed no pairing link"); return
+    idp = os.path.join(out, "unanswered.idP")
+    pair = subprocess.run([sys.executable, "-I", CLIENT, h.port, "2", "none", f"--pair-url={link.group(1)}", f"--identity={idp}"],
+                          capture_output=True, text=True, timeout=30, env={**os.environ, **BASE_ENV})
+    open(os.path.join(out, "unanswered-pair.client.log"), "w").write(pair.stdout + pair.stderr)
+    cp = client(h, out, "unanswered-P", 21, ["desktop", "--tls", f"--identity={idp}", f"--dump={out}/unanswered-P", "--unlock=Test-Pa55 word!@5"], start=6.0)
+    h.at(9.0); write(lock, "3")        # no answer
+    h.at(13.0); write(lock, "1")       # a witness says locked
+    h.at(17.0); write(lock, "0")       # unlocked at the Mac: the settle, then unlocked
+    h.at(22.0); write(lock, "3")       # the spell by itself, as it came nine times
+    h.at(23.5); write(lock, "0")
+    cp.join(); h.at(28.0); h.stop()
+    said = []
+    for at, kind, _, _, extra in messages(out, "unanswered-P", h):
+        m = re.search(r"locked=(\d) .*unlockTyping=(\w+)", extra) if kind == 2 else None
+        if m: said.append((at, m.group(1) == "1", m.group(2)))
+    def between(a, b): return [(l, u) for at, l, u in said if a <= at < b]
+    def last(b): return next(((l, u) for at, l, u in reversed(said) if at < b), None)
+    verdict(last(9.0) == (False, "2"), f"unanswered: unlocked, the list says unlockTyping 2: {last(9.0)}")
+    verdict((True, "none") in between(9.0, 13.0) and not any(l and u != "none" for l, u in between(9.0, 13.0)),
+            f"unanswered: no answer: the lists locked, none offering Unlock: {between(9.0, 13.0)}")
+    lines = h.all(r"^Locked: macOS did not say within 0\.5 s")
+    verdict(len(lines) == 2, f"unanswered: the line for each of the two spells: {[round(t, 1) for t, _ in lines]}")
+    answers = re.findall(r"unlock answer at [\d.]+s: token \d+: (\w+)", open(os.path.join(out, "unanswered-P.client.log")).read())
+    verdict(answers == ["unlocked"] and not h.all(r"^Unlock from .*: typed"), f"unanswered: an unlock asked for all the same types nothing: {answers}")
+    verdict(last(17.0) == (True, "2"), f"unanswered: once a witness says locked the list offers Unlock: {last(17.0)}")
+    settle = between(18.1, 18.9)
+    verdict(last(18.9) == (True, "none"), f"unanswered: in the settle after the unlock, still locked, no Unlock: {last(18.9)} {settle}")
+    verdict(last(22.0) == (False, "2"), f"unanswered: unlocked again: {last(22.0)}")
+    verdict((True, "none") in between(22.0, 27.0) and not any(l and u != "none" for l, u in between(22.0, 27.0)) and last(28.0) == (False, "2"),
+            f"unanswered: a spell by itself never offers Unlock, and ends unlocked: {between(22.0, 28.0)}")
+
+
 def run_view(out):
     """The off-console view (docs/off-console-plan.md): with --off-console-view, off console by the file (the console's
     witness for a test host), the pattern streams on to a client that shows the view (its lists say offConsoleView) and
@@ -500,7 +545,7 @@ def main():
     if len(sys.argv) < 2: sys.exit(__doc__)
     out = os.path.abspath(sys.argv[1]); os.makedirs(out, exist_ok=True)
     which = sys.argv[2] if len(sys.argv) > 2 else "all"
-    for f in (HOST,) if which == "unlock" else (HOST, FRAMES):     # the unlock run decodes no frame
+    for f in (HOST,) if which in ("unlock", "unanswered") else (HOST, FRAMES):     # these decode no frame
         if not os.path.exists(f): sys.exit(f"live.py: no {f} (swift build -c release; Scripts/lock-check/build.sh)")
     if which in ("poll", "all"): run_poll(out)
     if which in ("start", "all"): run_start(out)
@@ -508,6 +553,7 @@ def main():
     if which in ("paired", "all"): run_paired(out)
     if which in ("view", "all"): run_view(out)
     if which in ("unlock", "all"): run_unlock(out)
+    if which in ("unanswered", "all"): run_unanswered(out)
     bad = [w for ok, w in verdicts if not ok]
     print(f"{len(verdicts) - len(bad)} of {len(verdicts)} verdicts passed")
     sys.exit(1 if bad else 0)

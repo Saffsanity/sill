@@ -416,34 +416,41 @@ enum PhoneKeyRow {
     /// The words: Settings › Bar and Keys › Keys, and VoiceOver's actions on the row's caps.
     enum Copy {
         /// The group's heading in Settings: the key row's switches.
-        static let group = "Keys"
-        static let title = "Arrow Keys"
+        static let group = String(localized: "Keys")
+        static let title = String(localized: "Arrow Keys")
         /// Under the switch.
-        static let footnote = "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them."
+        static let footnote = String(localized: "Adds ← ↓ ↑ → after shift in the key row. Swipe the row to reach them.")
         /// The word on a toggle's cap, under its symbol. VoiceOver says the switch's own name (Share Microphone, Share Camera),
         /// and Flip's camera to come (CameraPolicy.Copy.flip).
         static func word(_ toggle: Toggle) -> String {
             switch toggle {
-            case .microphone: return "Mic"
-            case .sound: return "Sound"     // "Muted" while it is: SoundKey.Copy.word
-            case .camera: return "Camera"
-            case .flip: return "Flip"
+            case .microphone: return String(localized: "Mic")
+            case .sound: return String(localized: "Sound")     // "Muted" while it is: SoundKey.Copy.word
+            case .camera: return String(localized: "Camera")
+            case .flip: return String(localized: "Flip", comment: "Switches between the front and the back camera; it doesn’t mirror the picture")
             }
         }
         /// VoiceOver's hint on Flip while it is grey, after iOS's own "dimmed".
-        static let flipWaits = "Turn on Share Camera to switch cameras."
+        static let flipWaits = String(localized: "Turn on Share Camera to switch cameras.")
         /// VoiceOver's action on every cap of the row that slides (#293's), one for each group not in view (`offered`).
         static func show(_ group: Group) -> String {
             switch group {
-            case .modifiers: return "Show the modifier keys"
+            case .modifiers: return String(localized: "Show the modifier keys")
             case .toggles(let toggles):
-                let names = [(Toggle.microphone, "microphone"), (.sound, "sound"), (.camera, "camera")].filter { toggles.contains($0.0) }.map(\.1)
-                let list = names.count < 3 ? names.joined(separator: " and ") : "\(names[0]), \(names[1]) and \(names[2])"
-                return "Show the \(list) key" + (toggles.count > 1 ? "s" : "")
-            case .arrows: return "Show the arrow keys"
-            case .tools: return "Show the keyboard key"
-            case .spotlight: return "Show the Spotlight key"
-            case .functions: return "Show the function keys"
+                // Each a sentence of its own, for the languages.
+                switch (toggles.contains(.microphone), toggles.contains(.sound), toggles.contains(.camera)) {
+                case (true, false, false): return String(localized: "Show the microphone key")
+                case (false, true, false): return String(localized: "Show the sound key")
+                case (true, true, false): return String(localized: "Show the microphone and sound keys")
+                case (true, false, true): return String(localized: "Show the microphone and camera keys")
+                case (false, true, true): return String(localized: "Show the sound and camera keys")
+                case (true, true, true): return String(localized: "Show the microphone, sound and camera keys")
+                case (false, false, _): return String(localized: "Show the camera keys")
+                }
+            case .arrows: return String(localized: "Show the arrow keys")
+            case .tools: return String(localized: "Show the keyboard key")
+            case .spotlight: return String(localized: "Show the Spotlight key")
+            case .functions: return String(localized: "Show the function keys")
             }
         }
     }
