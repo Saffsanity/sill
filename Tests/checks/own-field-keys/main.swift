@@ -244,6 +244,8 @@ do {
     h.press("left", "delete"); check(h.field.text == ", " && h.field.caret.at == 0, "nothing before the start")
     var n = Hands(.text, "mac12 pro")
     n.press("opt+left", "opt+left"); check(n.field.caret.at == 0, "figures are of the word: \(n.field.caret.at)")
+    n.press("opt+right"); check(n.field.caret.at == 5, "on over them too: \(n.field.caret.at)")
+    n.press("up")
     n.press("right", "right", "right", "right", "shift+left", "shift+left", "cmd+right"); check(n.field.caret.range == 9..<9, "⌘→ from a selection: \(n.field.caret.range)")
     n.press("left", "left", "shift+left", "cmd+left"); check(n.field.caret.range == 0..<0, "⌘← from one: \(n.field.caret.range)")
 }
