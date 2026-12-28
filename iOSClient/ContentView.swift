@@ -187,6 +187,15 @@ struct ContentView: View {
 ///   normal app too, and in the mock (where a real keyboard then upsets the fake screen, but where
 ///   the fake screen is the simulator's own: `-SillLayout 669x951 -SillHinge half` on the iPhone Duo
 ///   simulator folded into the laptop pose draws the key row above the real keyboard, #215).
+/// * `-Sill.laptopKeyboardFlat 1` — with the next one, Use When Open Flat on for one run (LaptopFlat; `-SillHinge flat`, upright).
+/// * `-Sill.laptopKeyboard 1` — Laptop Keyboard on for one run (LaptopKeyboard, #403), in the normal app too, and
+///   `-SillLaptopKeys '<what>[,<what>…]'` its keys as fingers leave them for a photo: `fn` and `caps` tapped, any other by
+///   what stands on it (`g`, `esc`, `space`) held down, nothing sent (LaptopTyping.pose). `-Sill.creaseStrip 0` its Controls
+///   in the Crease off, `-Sill.creaseStripTrial down4,low8` that strip and its icons moved, kept until `drawn` (CreaseStrip.Trial).
+/// * `-Sill.swipeToType 1` — Swipe to Type on for one run (SwipeToType), in the normal app too, on Laptop Keyboard;
+///   `-SillSwipe '<word>[,<word>…]'` for a photo: the first word swiped straight from key to key, the line still there, and all of
+///   them its choices, nothing sent (SwipeDesk.pose); `-SillSwipeHunt 1` asks iOS's spelling checker for the words anew, with no
+///   rests, and prints every one ("swipe: …"; SwipeWordBook).
 /// * `-SillTallKeyboard N` — a band N pt tall over the software keyboard (the stream's input view's input
 ///   accessory view, labelled a stand-in), so UIKit's keyboard is N pt taller and says so, as a third-party
 ///   keyboard with a bar of its own would be: a simulator installs none. With `-SillKeyboardToggle` on the
@@ -236,8 +245,8 @@ struct ContentView: View {
 ///   only at a synthetic host, or put a relay that drops kind 8 (input) in front of the host.
 /// * `-SillActive none` — start with nothing streaming (also `desktop`, or a window ID like `104`).
 ///   The mock otherwise starts on Code's window, as the boards draw it.
-/// * `-SillActiveAt '<s> <desktop|none|window ID>[; …]'` — the mock streams something else at those seconds (the bar with
-///   `-Sill.hideAaUnusable 1`, Hide Aa When It Can’t Be Used, as Aa goes and comes: AaButton).
+/// * `-SillActiveAt '<s> <desktop|none|window ID>[; …]'` — the mock streams something else at those seconds (the bar as
+///   Aa goes and comes, Hide Aa When It Can’t Be Used being on unless `-Sill.hideAaUnusable 0`: AaButton).
 /// * `-SillDesktopDisplays 3,2` — the mock's Mac has three stops, the Desktop on the second: the
 ///   Desktop button reads "Desktop 2", with three dots while the Desktop streams (`-SillActive desktop`)
 ///   and "2/7" from seven stops (DesktopDisplays, issue #91, docs/virtual-desktop-plan.md §1). `2` alone
@@ -685,7 +694,8 @@ struct ContentView: View {
 ///   one through Tailscale or over the internet (the 60 fps request, the slow-link callout), and
 ///   `-SillScreenFPS 120` makes the simulator's screen count as a 120 Hz one (also in the mock: High
 ///   Frame Rate Away's row shows, and with `-Sill.highFrameRateAway 1`, this device's own switch, not a
-///   harness argument, the mock's away and link cases stream at 120).
+///   harness argument, the mock's away and link cases stream at 120; `-SillFrameRate <fps>` is the mock
+///   Mac's Frame Rate, for photos of its row.
 /// * `-Sill.directWirelessMacs '("Mac mini")'` — not a harness argument either: the device's saved
 ///   memory of Macs seen with Direct Wireless on, which a launch argument sets for one run (`'()'`
 ///   empties it), in the normal app and under `-SillLive 1`. Unlike `-Sill.savedMacs`, what the
@@ -740,8 +750,9 @@ struct ContentView: View {
 ///   display refuses it (UISceneErrorDomain 101): fold and turn its simulator with Tests/duorig.
 /// * The Mac's sound (docs/audio-plan.md §7.8): the Settings panel's two switches, Send Audio (the
 ///   Mac's, for every device) and Mute right under it (this device's own). In the mock: `-SillSound
-///   on|muted` makes the mock Mac send its sound and this device play it or have it muted (Mute off or
-///   on; the mock plays nothing), and `-SillSettingsCase sound|soundoff|soundnote|nosound` the Send
+///   on|muted|off|failed` makes the mock Mac send its sound and this device play it or have it muted (Mute off or
+///   on; the mock plays nothing), or send none, Send Audio off or macOS never answering (the key row's Sound, SoundKey;
+///   `-SillSoundTapAt <s>[,<s>…]` taps it, `-SillSoundOffAt <s>` turns Send Audio off as another device would), and `-SillSettingsCase sound|soundoff|soundnote|nosound` the Send
 ///   Audio row on, off, on with the Mac's note (why no sound comes), or a Mac without sound (the row
 ///   disabled, "Update Sill…", no Mute). In the normal app and under `-SillLive 1`: `-SillSoundSink
 ///   manual|device` (the engine renders offline and opens no output device, the simulator's default
@@ -1585,10 +1596,10 @@ struct ConnectScreen: View {
     /// "Pair with Mac mini" over the home card; "Add a Mac" over Add a Mac and an outside link's
     /// confirmation; "Add an Address" over a saved Mac's address card.
     private var title: String {
-        if client.pendingLink != nil || adding { return "Add a Mac" }
+        if client.pendingLink != nil || adding { return String(localized: "Add a Mac") }
         if let mac = homeCard { return DiscoveryPolicy.HomeCopy.cardTitle(mac: mac) }
-        if addressCard != nil { return "Add an Address" }
-        return "Connect to a Mac"
+        if addressCard != nil { return String(localized: "Add an Address") }
+        return String(localized: "Connect to a Mac")
     }
 
     private var device: String { StreamClient.deviceWord }
@@ -1687,11 +1698,11 @@ struct ConnectScreen: View {
         // Rename… (docs/names-plan.md): this device's own name for a saved Mac, shown only where that Mac is
         // proven; an empty name brings the Mac's own back.
         .alert(MacTitles.Copy.alertTitle, isPresented: Binding(get: { renameFor != nil }, set: { if !$0 { renameFor = nil } })) {
-            TextField(renameFor.map { client.ownName($0) } ?? "Name", text: $renameText)
+            TextField(renameFor.map { client.ownName($0) } ?? String(localized: "Name"), text: $renameText)
             Button("Save") { if let id = renameFor { client.setNickname(renameText, for: id) } }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? "Mac", device: device))
+            Text(MacTitles.Copy.alertMessage(own: renameFor.map { client.ownName($0) } ?? String(localized: "Mac"), device: device))
         }
         // The switch beside the title or a saved Mac's menu: the list hides the pictures and keeps their
         // files, and tiles show them again at once (ConnectionList.previewPlan); none is taken while the
@@ -1748,7 +1759,7 @@ struct ConnectScreen: View {
 
     /// Not the idle "Looking for Macs…" lines, which change as the search does.
     private func announce(_ line: String) {
-        guard !line.isEmpty, line != StreamClient.lookingOnNetwork, line != StreamClient.lookingNearby else { return }
+        guard !line.isEmpty, !client.statusKind.isQuietSearch else { return }
         AccessibilityNotification.Announcement(line).post()
     }
 
@@ -1811,7 +1822,7 @@ struct ConnectScreen: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(style == .tiles ? "Show as list" : "Show as tiles")
+                        .accessibilityLabel(style == .tiles ? String(localized: "Show as list") : String(localized: "Show as tiles"))
                     }
                 }
 
@@ -1887,7 +1898,7 @@ struct ConnectScreen: View {
         // A Mac that no longer serves this version said so (GoodbyePolicy's "update", its words the
         // status line above): where to get the new one, while the status line still says why. Not
         // before Sill's App Store address is known (SillLinks): the words say what to do anyway.
-        if let notice = client.notice, notice.storeLink, notice.text == client.status, let url = SillLinks.appStore {
+        if let notice = client.notice, notice.storeLink, let url = SillLinks.appStore {
             Link(destination: url) {
                 Text("Update Sill in the App Store")
                     .font(.system(size: 15, weight: .semibold))
@@ -1910,7 +1921,7 @@ struct ConnectScreen: View {
         } else {
             ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
                 if let sectionTitle = section.title {
-                    Text(sectionTitle)
+                    Text(ConnectionList.displayName(sectionTitle))
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Palette.muted)
                         .padding(.horizontal, 10)
@@ -1952,7 +1963,7 @@ struct ConnectScreen: View {
                 Button(action: {
                     client.searchNearby()
                     // The button leaves from under VoiceOver's cursor: say what it started.
-                    AccessibilityNotification.Announcement("Also looking nearby").post()
+                    AccessibilityNotification.Announcement(String(localized: "Also looking nearby")).post()
                 }) {
                     Text("Search Nearby")
                         .font(.system(size: 15, weight: .semibold))
@@ -2000,7 +2011,7 @@ struct ConnectScreen: View {
                 Picker("Group", selection: Binding(get: { currentGroup }, set: { client.setGroup($0, for: id) })) {
                     Text("None").tag(String?.none)
                     ForEach(ConnectionList.availableGroups(in: client.macGroups), id: \.self) { group in
-                        Text(group).tag(String?.some(group))
+                        Text(ConnectionList.displayName(group)).tag(String?.some(group))
                     }
                 }
                 .pickerStyle(.inline)
@@ -2009,7 +2020,7 @@ struct ConnectScreen: View {
                     Label("New Group…", systemImage: "folder.badge.plus")
                 }
             } label: {
-                Label(currentGroup.map { "Group: \($0)" } ?? "Group", systemImage: "folder")
+                Label(currentGroup.map { String(localized: "Group: \(ConnectionList.displayName($0))") } ?? String(localized: "Group"), systemImage: "folder")
             }
             Button {
                 renameText = client.macNicknames[id] ?? ""
@@ -2020,7 +2031,7 @@ struct ConnectScreen: View {
             Button {
                 toggleStyle()
             } label: {
-                Label(style == .tiles ? "Show as List" : "Show as Tiles",
+                Label(style == .tiles ? String(localized: "Show as List") : String(localized: "Show as Tiles"),
                       systemImage: style == .tiles ? "list.bullet" : "square.grid.2x2")
             }
             if style == .tiles, client.macPreviews[id] != nil {
@@ -2072,12 +2083,12 @@ struct ConnectScreen: View {
     /// VoiceOver reads a nicknamed Mac's own name after its title: "Studio, Mac mini, Wi‑Fi".
     private func rowLabel(_ mac: FoundMac) -> String {
         let name = MacTitles.Copy.spoken(title: title(mac), own: mac.name)
-        return mac.route == .remote ? "\(name), Remote"
+        return mac.route == .remote ? String(localized: "\(name), Remote")
             : mac.homeWord.label(name: name) + VersionTXT.spoken(version: mac.version, saysRoute: mac.homeWord.saysRoute)
     }
 
     private func rowHint(_ mac: FoundMac) -> String {
-        mac.route == .remote ? "Connects through your VPN or the internet."
+        mac.route == .remote ? String(localized: "Connects through your VPN or the internet.")
             : mac.homeWord.hint(name: mac.name, device: device, direct: mac.direct)
     }
 

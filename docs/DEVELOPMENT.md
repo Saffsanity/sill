@@ -104,8 +104,8 @@ docs/settings-window-plan.md: one constraint in `SettingsWindowController`,
 its arithmetic in `SettingsWindowFit`, checked by
 `Tests/checks/settings-window`).
 
-Quality is the stream's bitrate per 60 fps (a 120 fps stream gets twice as
-much): Low 4 Mbps (for a slow link away from home), Efficient 8, Balanced 15
+Quality is the stream's bitrate per 60 fps (an 80 fps stream gets a third
+more, a 120 fps one twice as much): Low 4 Mbps (for a slow link away from home), Efficient 8, Balanced 15
 (the default, and the command-line host's), High 25, Pro 40, Ultra 80 and
 Extreme 150. Ultra and Extreme need the
 USB cable or very fast Wi-Fi; if the picture lags (the device's frame age in
@@ -585,7 +585,8 @@ P3 and P4 found it, so with its controls showing an iPhone 15 Pro's is 1297 ×
 540 on its side and 866 × 540 upright, the picture scaled; the size that works
 if macOS does not keep it), refreshing as fast as the fastest connected
 device's own screen (120 Hz, or 60 with only 60 Hz screens; 120 for a device that does
-not say) at every Frame Rate limit, unless another Refresh Rate was chosen (lowered in
+not say), or at 80 where 80 is the highest rate a connected device asks for or the Frame Rate
+limit is 80 (back to 120 in place if it was made at 120, else by making it again), unless another Refresh Rate was chosen (lowered in
 place, for a faster device that left once it has been away as long as the display itself
 waits; made again to be higher, about 3 seconds of the main display; the limit holds what is sent: of 120 refreshes every second or every fourth
 is taken, exactly, `EvenCap`), or the main display's mode,
@@ -674,13 +675,12 @@ come the device's own: This iPad (or iPhone), with Larger Picture on an iPhone
 (below; off unless turned on), then the rows about touch: Touch Mode (below;
 Direct Touch unless Trackpad is chosen), Hold, Then Drag (on unless turned off),
 Reverse Scrolling (below; off unless turned on), Follow the Pointer (below, Pinch
-zoom; off unless turned on), Hold to Show Window Controls (below, Holding a
-window's thumbnail; 0.5 s unless changed) and Three-Finger Gestures (below,
+zoom; off unless turned on), and Three-Finger Gestures (below,
 Trackpad gestures; on unless turned off), on an iPad Pencil Pressure and Tilt (below, Apple Pencil;
-off unless turned on) with the three switches under it; then a Keys group: Arrow Keys on an
-iPhone (below; off unless turned on), Hold to Lock Modifiers (below; off unless
-turned on) and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
-unless turned off). None of them is ever sent to the Mac, and last come Take
+off unless turned on) with the three switches under it; on an iPhone Duo Laptop Keyboard, with Controls in the Crease and
+Swipe to Type under it; and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
+unless turned off). Bar and Keys has what is only about the bar: Key Row, Arrow Keys on an iPhone, Function Keys, Sound Key, Hold
+to Lock Modifiers, Hide Aa, Hold to Show Window Controls and Hide Thumbnails While Typing (Start in Full Screen and Shake to Show Controls stay on Picture and Display). None of them is ever sent to the Mac, and last come Take
 the Tour, What's New and Set Up Sill Again.
 
 A Debug build on a device or simulator that never had Sill opens with the first-time setup
@@ -702,8 +702,19 @@ fold; with the software keyboard up there, the key row alone sits between the
 fold and the keyboard (its Keyboard cap takes the keyboard down) and the bar
 comes back with the keyboard down (issue #215); under a keyboard too tall for
 that room (the emoji and Chinese keyboards, 445 pt), the row sits in the fold's
-crease (docs/iphone-duo-plan.md); open flat upright, the
-picture takes its own shape across the width and the trackpad the rest. Closed, the cover is a phone (below) beside its
+crease (docs/iphone-duo-plan.md). With Laptop Keyboard on (Settings › Keyboard and
+Dictation › Keys, off unless turned on, issue #403) the lower half is Sill's own
+keyboard, a Mac's 64 keys, over a trackpad, both at once: a tap on its keyboard
+key puts it away for the bar and the key row, whose Keyboard cap brings it back,
+and a hold brings up iOS's own, which nothing else does there, Keyboard for
+Text Fields and Keyboard When Apps Opens included (`LaptopKeyboard`, `LaptopKeys`, and `TypingPalms`
+for the hands that rest on the trackpad). Between the picture and the keys, across
+the bend, the bar's and the key row's controls are then a strip of icons, Controls
+in the Crease (on unless turned off; `CreaseStrip`), where a finger that misses
+does nothing; under both in Settings, Swipe to Type (a trial, off unless turned on)
+types the word a finger swipes from letter to letter, in text fields alone (`SwipeToType`); open flat upright, the
+picture takes its own shape across the width and the trackpad the rest, or, with Use When Open Flat
+on (under Laptop Keyboard, off unless turned on, `LaptopFlat`), it has the laptop pose's layout. Closed, the cover is a phone (below) beside its
 camera's strip. Folding moves the session to the other display, and every
 layout is what it was on any other device.
 
@@ -714,14 +725,16 @@ Settings, as wide as the row; the window thumbnails; esc, tab, ctrl, opt, cmd
 and shift; and the trackpad in the rest. The Keyboard button stays above the
 software keyboard, so it always takes it down. There is no Spotlight key there:
 Spotlight is cmd, then space on the keyboard. Nor, unless Arrow Keys or Function
-Keys is on (Settings › Keyboard and Dictation › Keys, both off unless turned on;
+Keys is on (Settings › Bar and Keys › Keys, both off unless turned on;
 issues #287 and #297, `PhoneKeyRow`), are there arrow keys or F1 to F12: with
 them on, ← ↓ ↑ →, then F1 to F12, follow shift and the row slides sideways, as
 the thumbnails do. It always comes to rest with whole caps: as many as fit at
 44 pt or wider, never fewer than six (six at 375 pt, seven at 402, eight at 440
 and on the iPhone Duo's cover); one slide brings the arrows in beside shift, the
 next puts F1 at the left edge, the next the group after, and dots under the row
-say which. Held, an arrow repeats on the Mac as an iPad's does. A function cap
+say which. For a Mac with sound, Sound comes right after shift, between Mic and Camera
+(`SoundKey`; on unless Sound Key is turned off in the same place), and the caps stand a little closer
+where it takes that to keep one more in view. Held, an arrow repeats on the Mac as an iPad's does. A function cap
 has a Mac keyboard's icon over its F number: a tap does what the icon shows, a
 touch held for half a second is the F key itself (`FunctionKey`; Standard Function
 Keys turns the two around, and a Mac before 0.7.1 gets the F keys alone).
@@ -729,6 +742,15 @@ VoiceOver's actions on every cap, such as Show the arrow keys, take the row to
 each other group. The row's height is the same, so nothing else moves. The trackpad counts a stroke down it as far as the same stroke across a 16:10
 picture, however tall it is. On its side, and on an iPad (a narrow window
 included), everything is as it was.
+
+A person can also make the row their own (Settings › Bar and Keys › Key Row; `KeyRowLayout`, `KeyRowKeys`, `KeyRowEditor`; Noah,
+2026-12-27): start from one of eleven presets, drag keys into order, make each Regular, Wide or Extra Wide, pin some so they are on
+every page, on the right or the left, and add new ones: shortcuts such as Undo and Show Desktop, symbols, a Key Combo, a Snippet.
+Every key is 45 by 45 points on every device. The iPhone Duo keeps a row for each of its two screens. Until something is changed the
+row is the one above, and Reset Key Row brings it back. A key goes to the Mac as the shortcut or the text it is, so any Mac with
+Sill takes it: a Mac that says it takes one by its character presses the key its own keyboard layout has it on (⌘Z is wherever Z
+is), and any other the key in the US place. Seventeen keys only Sill for Mac can do (a shortcut of the person's, the speakers, a window's
+half, Control Center and more: `KeyRowMac`, kind 67) are there while the Mac says it does them; in a row they keep their places meanwhile.
 
 The key row stays above the software keyboard too, whatever its height
 (`PhoneKeyboardLift`, from the keyboard's real top as UIKit reports it): a
@@ -855,7 +877,8 @@ the package reference. Nothing else. A new source file needs its four
 ## Settings from a device
 
 A connected iPhone or iPad changes the same settings from its own Settings
-panel (the gear, the last button of its bar): Quality, Resolution, Frame Rate,
+panel (the gear, the last button of its bar; Frame Rate there is that device's own since 2026-12-27, and raises the Mac's only where
+that would hold it): Quality, Resolution, Frame Rate,
 Prioritize Encoding Speed, Virtual Display, Send Audio (a beta: The Mac's
 sound, below) and Direct Wireless Connection, with exactly the Mac's choices.
 Direct Wireless Connection widens who can reach the Mac, so only a device whose
@@ -909,10 +932,10 @@ delete me.saffer.sill.mac sendAudio` puts it back to off. docs/audio-plan.md
 has the design.
 
 On the device, the Settings panel's Mute switch (right under Send Audio, off by default, for every
-Mac with sound, Send Audio on or off; no bar has a Sound button since
-2026-10-27) mutes it on that device alone, remembered across launches
-(`Sill.soundMuted`); the Mac sends it no sound then, and stops capturing
-the sound once no connected device has heard it for 5 s. It plays mixed with the device's own
+Mac with sound, Send Audio on or off) mutes it on that device alone, remembered across launches
+(`Sill.soundMuted`), and so does a tap on Sound in the key row, whose menu, on press and hold, has Send Audio
+too (`SoundKey`; Sound Key in Settings › Bar and Keys › Keys takes the key away); the Mac sends it no
+sound then, and stops capturing the sound once no connected device has heard it for 5 s. It plays mixed with the device's own
 audio, on silent too, as a video app does, and never in the background but
 in Picture in Picture.
 Headphones taken out mute it and say so. The device keeps it a little behind
@@ -984,9 +1007,11 @@ not available on that macOS, off for the session, or a staging that failed:
 the Settings panel's note says which), Off is there, since no scale leaves the
 window alone (`TextScale.offersOff`, from the running stream's
 `onVirtualDisplay` while a window streams). Aa sizes a window,
-never the Desktop: while the Desktop, or nothing, streams, every bar dims it,
-its ruler does not open, and VoiceOver hears "Available for a window."
-(`TextScale.selectable`; Noah, 2026-10-29). Sill for Mac 0.5.1 takes Off only as
+never the Desktop: while the Desktop streams, or nothing for a second, no bar
+has it (Hide Aa When It Can’t Be Used, on by default since 2026-12-27:
+`AaButton`); with that off every bar dims it, its ruler does not open, and
+VoiceOver hears "Available for a window." (`TextScale.selectable`; Noah,
+2026-10-29). Sill for Mac 0.5.1 takes Off only as
 a stop to the fitting: it never puts a window it sized back (that came with
 issue #57, after 0.5.1), so the window keeps the size Sill gave it until it is
 resized on the Mac. A Mac built from main since #57 and before this change puts
@@ -2307,8 +2332,9 @@ Devices what to set right. macOS's own stand-in for a Mac with no screen never c
 picked window. The lock is confirmed by SessionLock's reading (A locked Mac, above) within 3 seconds; when macOS
 has no such call, or the Mac still reads unlocked, the log says so, Settings shows "Sill couldn’t lock this Mac the
 last time: …", and the display sleeps instead, whatever Turn off its display too says (which locks a Mac that asks for
-its password at once after display sleep). A quit, a logout or an update's restart never locks; a crash or a force
-quit leaves nothing behind that locks later. The switches apply at once (turning the first off ends a wait under way,
+its password at once after display sleep). A quit, a logout or an update's restart never locks; a force
+quit leaves nothing behind that locks later. After a crash Sill opens itself again, once, and goes on as if the connection
+had dropped: it locks after 30 seconds unless a device is back. The switches apply at once (turning the first off ends a wait under way,
 and so does turning on Only after a device away from home for a visit with none away), no device can change them, and
 while a wait runs Sill.app holds App Nap off so the wait keeps its time. Sill.log says each step with "Privacy:".
 
@@ -2626,6 +2652,78 @@ profile keeps them in Keychain Access › login: the key "Sill Remote Access" an
 the passwords of service `me.saffer.sill.remote`. Deleting those makes that
 build new to every device, which must pair again. On the device, a paired
 Mac's row has Forget in its menu (touch and hold).
+
+## Translations
+
+Both apps are in English, Japanese (ja), Simplified and Traditional Chinese
+(zh-Hans, zh-Hant), German (de), French (fr), Spanish (es), Korean (ko) and Brazilian
+Portuguese (pt-BR), and follow the device's language
+(on the Mac, System Settings › General › Language & Region, or Sill alone
+under Applications). The English in the source is the key: a translation that
+is missing shows the English.
+
+- What gets translated: a SwiftUI literal (`Text("…")`, `Button("…")`, a
+  `Toggle`'s title) by itself; text that reaches the screen as a `String` (an
+  AppKit menu item, an alert, a status line, a sentence built in a policy)
+  only through `String(localized:)`. A sentence is one key whole, never
+  English fragments joined, so a language can order it its own way; plurals
+  are whole sentences too. An `Int` interpolated into a localized string is
+  formatted for the locale (7,455), so ports, sizes and codes go in as
+  `String(n)`, and a `SillVersion` as `String(describing:)`.
+- One English word at two places that need different words, or different forms, in
+  another language ("Home", a group of Macs and a controller's button; "Low", a
+  quality and a smoothing) has a key of its own at one of them:
+  `String(localized: "Home (controller button)", defaultValue: "Home", comment:
+  "…")`. The screen says the defaultValue, a translator sees both the English and
+  the comment, and `Tests/checks/localization` holds the catalogs to it. The same
+  goes for a noun put into a sentence: `ConnectionTest.Viewer.Inside` has "this
+  Mac" as who does it, to whom it is done, and after a preposition. Never compare
+  a word a person reads with an English literal: it is another word there.
+- What stays English: what a host sends on the wire for a device to show
+  (`VirtualDesktopWords.note` and its parts, `virtualDesktopName`, the sound's
+  notes), so a device and a Mac of different builds read each other as
+  before; Sill.log and the harness's lines; macOS's own errors.
+- Where it is: `Packaging/Localizable.xcstrings` (Sill for Mac, compiled into
+  Sill.app by `make-app.sh`) and `iOSClient/Localizable.xcstrings` (compiled
+  by Xcode), with an `InfoPlist.xcstrings` beside each for the permission
+  prompts. A sentence StreamProtocol says is in both.
+- After changing words a person reads, run `Scripts/sync-strings.sh` and commit
+  the catalogs with the change: it adds the new keys and marks the ones the
+  source no longer says (`--drop-stale` takes them out). It needs Xcode, builds
+  nothing and takes about four minutes. `Tests/checks/localization` fails
+  until then. What must stay English though it looks like words for people
+  goes in that check's `english.txt`, with why.
+- To look: Sill.app's executable with `-AppleLanguages "(ja)"`; on the
+  device, the app's language in Settings › Apps › Sill, which Sill's own
+  Settings › Look › Language opens (on the Mac, Settings › General ›
+  Language). Both rows show only while Sill has more than one language.
+
+### Adding a language, or finishing one
+
+You need a spreadsheet, not Xcode. German (`de`) as the example:
+
+1. `Scripts/strings.py export de > de.csv` writes every sentence of both apps:
+   the English, the translation, its state, which app says it.
+2. Fill in Translation. `%@` stands for a name and `%lld` for a number: keep
+   each once. In another order, number them as they come in the English:
+   `%2$@ … %1$@`. Use Apple's own words for macOS and iOS (Settings,
+   Accessibility, Screen Recording), never translate "Sill", and keep it plain
+   and short. An English word that comes twice has another Key and a Comment on
+   where it shows: give each the word that fits there. State is `translated` for what someone who speaks the language has
+   read, `needs review` for a draft. A row left empty shows the English.
+3. `Scripts/strings.py import de de.csv` puts them into the catalogs, or says
+   which rows have a placeholder wrong and changes nothing.
+4. For a new language, `Scripts/strings.py add de` lists it in both apps.
+5. `Tests/checks/localization/run.sh`, then a pull request with the four
+   catalogs, `Packaging/Info.plist` and the iOS project.
+
+`Scripts/strings.py missing ja` lists what a language still lacks. A draft that no
+native speaker has read is `needs review`; docs/localization-glossary.md holds each
+language's words, and a reviewer follows it or corrects it there. A language
+whose nouns have more forms than one and many (Polish, Russian) needs its counts
+written as plural variations, in Xcode or in the catalog's JSON: the table leaves
+those out, and the check says when a form is missing. If you can't run the
+scripts, ask for the table in an issue and attach it filled in.
 
 ## Test tools
 
@@ -3019,7 +3117,7 @@ simulator:
 - `-SillConnect 127.0.0.1:PORT`: connect by address, also in the normal app.
   There, and under `-SillLive 1`, `-SillDrawer 1`, `-SillSettings 1` and
   `-SillScaleOpen 1` open theirs 1.5 s after the stream starts (the Aa ruler
-  only while a window streams: over a synthetic host's Desktop Aa is dimmed,
+  only while a window streams: over a synthetic host's Desktop Aa is hidden,
   and the console says the ruler stays closed). `-SillScaleScript '5 1; 9 off'`
   sets Aa's value at those seconds as the ruler's release does, whatever
   streams, so a synthetic host's `[1s]` lines show `win.fitOff` for a scale

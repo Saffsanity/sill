@@ -787,18 +787,39 @@ check(Wire.decode(HostSettingsState.self, from: Wire.encode(appsState)) == appsS
 // 2026-12-15, #489: 30 fps. Kind 16's `frameRates`, the Frame Rate limits a Mac takes from a device, from Sill for Mac 0.7.1
 // on; a device offers exactly those (`SettingsChoices.frameRates(offered:)`), and with none said, 60 and 120, so an older
 // Mac, which refuses 30, is never asked for it. An older device skips the key; a 30 the Mac holds shows it no segment.
+// 2026-12-27: 80 the same way, in the same key: a Mac that says 30, 60 and 120 is never asked for it either.
 var ratesState = HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)
 ratesState.frameRates = SettingsChoices.maxFPS
-check(json(ratesState).contains(#""frameRates":[30,60,120]"#), "kind 16 says the Mac takes 30, 60 and 120: \(json(ratesState))")
+check(json(ratesState).contains(#""frameRates":[30,40,60,80,120]"#), "kind 16 says the Mac takes 30, 40, 60, 80 and 120: \(json(ratesState))")
 check(Wire.decode(HostSettingsState.self, from: Wire.encode(ratesState)) == ratesState, "…and round-trips whole")
 check(!json(HostSettingsState(settings: withSound, persistent: true, virtualDisplayAvailable: true, softwareEncoder: false)).contains("frameRates"),
       "a Mac that says nothing: no key (every Mac before 0.7.1)")
 check(Wire.decode(OldState.self, from: Wire.encode(ratesState)) != nil, "an older device reads kind 16 and skips frameRates")
-check(SettingsChoices.maxFPS == [30, 60, 120], "a device may pick 30, 60 and 120 of a Mac that takes them")
-check(SettingsChoices.frameRates(offered: nil) == [60, 120], "a Mac that says nothing is offered 60 and 120 alone, never 30")
-check(SettingsChoices.frameRates(offered: [30, 60, 120]) == [30, 60, 120], "a 0.7.1 Mac is offered 30 too")
-check(SettingsChoices.frameRates(offered: [120, 24, 60, 30, 240]) == [30, 60, 120],
+check(SettingsChoices.maxFPS == [30, 40, 60, 80, 120], "a device may pick 30, 40, 60, 80 and 120 of a Mac that takes them")
+check(SettingsChoices.frameRates(offered: nil) == [60, 120], "a Mac that says nothing is offered 60 and 120 alone, never 30 or 80")
+check(SettingsChoices.frameRates(offered: [30, 60, 120]) == [30, 60, 120], "a Mac that takes 30 and not 80 is offered 30 too, never 80")
+check(SettingsChoices.frameRates(offered: [30, 40, 60, 80, 120]) == [30, 40, 60, 80, 120], "a Mac with 40 and 80 is offered all five")
+// The device before 80, by its own rule (HostSettings.swift until then), sent such a Mac's list and its setting of 80.
+func ratesOfDeviceBefore80(_ offered: [Int]?) -> [Int] { let takes = Set(offered ?? [60, 120]); return [30, 60, 120].filter(takes.contains) }
+var eighty = ratesState; eighty.settings.maxFPS = 80
+struct SettingsBefore80: Decodable, Equatable { var maxFPS: Int }
+struct StateBefore80: Decodable, Equatable { var settings: SettingsBefore80; var frameRates: [Int]? }
+let heard80 = Wire.decode(StateBefore80.self, from: Wire.encode(eighty))
+check(heard80 == StateBefore80(settings: SettingsBefore80(maxFPS: 80), frameRates: [30, 40, 60, 80, 120]), "a device before 80 reads the list and a setting of 80 as plain numbers")
+check(ratesOfDeviceBefore80(heard80?.frameRates) == [30, 60, 120] && !ratesOfDeviceBefore80(heard80?.frameRates).contains(heard80!.settings.maxFPS),
+      "…and offers its own three, none of them chosen: never a wrong one")
+check(Wire.decode(OldState.self, from: Wire.encode(eighty))?.settings.maxFPS == 80, "…the first public build's too")
+check(SettingsChoices.frameRates(offered: [120, 24, 60, 80, 30, 240, 40]) == [30, 40, 60, 80, 120],
       "a later Mac's own choices: only those this device knows, ascending")
+// 2026-12-27: 80 took 90's place before any release had it. A test build's Mac says 90 and one's device knows it: neither is ever sent the other's.
+check(SettingsChoices.frameRates(offered: [30, 60, 90, 120]) == [30, 60, 120], "a test build's Mac with 90 is offered the three both know")
+check([30, 60, 90, 120].filter(SettingsChoices.maxFPS.contains) == [30, 60, 120], "and its device offers a Mac with 80 those three")
+check([90, 80, 30, 75, 120, 0].map(SettingsChoices.today) == [80, 80, 30, 75, 120, 0], "a 90 kept by a test build is 80; no other changes")
+// What a device's own screen shows evenly.
+check(SettingsChoices.even(SettingsChoices.maxFPS, screen: 120, phone: true) == [30, 40, 60, 80, 120] && SettingsChoices.even(SettingsChoices.maxFPS, screen: 120, phone: false) == [30, 40, 60, 120], "a ProMotion iPhone's row has 80, an iPad Pro's not")
+check(SettingsChoices.even(SettingsChoices.maxFPS, screen: 60, phone: true) == [30, 60] && SettingsChoices.even(SettingsChoices.maxFPS, screen: 60, phone: false) == [30, 60], "an iPad mini's and a 60 Hz iPhone's 30 and 60")
+check(SettingsChoices.even(SettingsChoices.maxFPS, screen: nil, phone: true) == [30, 40, 60, 80, 120] && SettingsChoices.even(SettingsChoices.maxFPS, screen: 100, phone: false) == [30, 60], "a screen not known counts as ProMotion's")
+check(SettingsChoices.even(SettingsChoices.frameRates(offered: nil), screen: 120, phone: true) == [60, 120], "an older Mac's two")
 check(SettingsChoices.frameRates(offered: []) == [], "a Mac that takes none from a device is offered none")
 let roomy = Viewport(width: 1376, height: 950, scale: nil, fps: 120, room: ViewportRoom(width: 1376, height: 1032))
 check(json(roomy) == #"{"fps":120,"height":950,"room":{"height":1032,"width":1376},"width":1376}"#, "kind 9 with the room: \(json(roomy))")
@@ -1136,6 +1157,14 @@ check(DeviceTakes.read(Data(#"{"picture":true,"later":2}"#.utf8)) == .everything
 check(DeviceTakes.read(Data("no".utf8)) == nil && DeviceTakes.read(Data()) == nil && DeviceTakes.read(Data(#"{"sound":"no"}"#.utf8)) == nil, "what is none changes nothing")
 check(DeviceTakes.read(ask(weighing: DeviceTakes.maxPayload)) == .everything && DeviceTakes.read(ask(weighing: DeviceTakes.maxPayload + 1)) == nil,
       "one of its most is read, a larger one dropped whole")
+// The keys the Mac does itself (kind 67, MacKeys; tests/checks/mac-keys has the rest): additive, only where a host's list names them.
+check(StreamMessageKind(rawValue: 67) == .macKey && StreamMessageKind.macKey.rawValue == 67, "kind 67 is the keys the Mac does itself")
+var keyed = WindowList(macName: "Mac mini", windows: [], active: .none)
+check(!json(keyed).contains("macKeys") && !MacKey.allCases.contains { $0.offered(by: keyed.macKeys) }, "a list without them says nothing")
+keyed.macKeys = ["shortcut"]
+check(json(keyed).contains(#""macKeys":["shortcut"]"#) && Wire.decode(WindowList.self, from: Wire.encode(keyed))?.macKeys == ["shortcut"], "the list's macKeys, round-tripped")
+check(decodedOld != nil && decodedOld?.macKeys == nil && Wire.decode(ReaderBefore.self, from: Wire.encode(keyed))?.macName == "Mac mini",
+      "an older host's list names none, an older reader skips them")
 var reads = WindowList(macName: "Mac mini", windows: [], active: .none)
 check(!json(reads).contains("deviceTakes") && !DeviceTakes.hostSays(reads.deviceTakes), "a list without it says nothing")
 reads.deviceTakes = DeviceTakes.generation

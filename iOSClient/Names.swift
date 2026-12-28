@@ -36,12 +36,12 @@ enum CustomDeviceName {
     }
 
     enum Copy {
-        static let rowTitle = "Name"
+        static let rowTitle = String(localized: "Name")
         static func footnote(device: String) -> String {
-            "Macs you paired list this \(device) by this name; no other Mac gets it. A Mac can also give it a name of its own in Sill\u{2019}s Settings there."
+            String(localized: "Macs you paired list this \(device) by this name; no other Mac gets it. A Mac can also give it a name of its own in Sill\u{2019}s Settings there.")
         }
         static func notPaired(mac: String, device: String) -> String {
-            "\(mac) isn\u{2019}t paired with this \(device), so it doesn\u{2019}t get this name."
+            String(localized: "\(mac) isn\u{2019}t paired with this \(device), so it doesn\u{2019}t get this name.")
         }
     }
 }
@@ -166,10 +166,10 @@ enum MacTitles {
     }
 
     enum Copy {
-        static let rename = "Rename\u{2026}"
-        static let alertTitle = "Rename Mac"
+        static let rename = String(localized: "Rename\u{2026}")
+        static let alertTitle = String(localized: "Rename Mac")
         static func alertMessage(own: String, device: String) -> String {
-            "Only this \(device) uses this name. Leave it empty to use \u{201C}\(own)\u{201D}."
+            String(localized: "Only this \(device) uses this name. Leave it empty to use \u{201C}\(own)\u{201D}.")
         }
         /// VoiceOver's label for a nicknamed row: "Studio, Mac mini".
         static func spoken(title: String, own: String) -> String { title == own ? title : "\(title), \(own)" }

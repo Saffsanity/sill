@@ -38,6 +38,7 @@ MUTANTS = [
     ("R: Sill opened for a device", C, "            if await refusesItself(req.bundleID, brings: false, asker: ObjectIdentifier(connection)) { return }\n", ""),
     ("R: Sill brought for a device", C, "            if let app = req.app, await refusesItself(app, brings: true, asker: ObjectIdentifier(connection)) { return }\n", ""),
     ("R: refused by one name alone", C, "OwnApp.refuses(bundleID, own: Bundle.main.bundleIdentifier)", "(bundleID == Bundle.main.bundleIdentifier)"),
+    ("R: Switch App goes to Sill", C, "!$0.isTerminated && $0.processIdentifier != getpid()", "!$0.isTerminated"),
     ("R: a way round for the window keys", Z, "guard let app = AppElement.of(pid, timeout: 1.0) else { return nil }\n        for attribute in [kAXFocused", "let app = AXUIElementCreateApplication(pid)\n        for attribute in [kAXFocused"),
     ("R: Sill in the Apps list", W, "all.filter { !SillItself.isIt($0.bundleID) }", "all"),
     ("R: Sill.app asks itself off the main thread", P, "        AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)\n",

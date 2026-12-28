@@ -68,6 +68,7 @@ TEXT = [
     ("T5 Sill.app reads an argument past the table", "Sources/SillMenuBar/AppModel.swift", 'let synthetic = CommandLine.arguments.contains("--synthetic")', 'let synthetic = CommandLine.arguments.contains("--test")'),
     ("T8 Sill.app reads one in a function of its own", "Sources/SillMenuBar/AppModel.swift", 'let synthetic = CommandLine.arguments.contains("--synthetic")',
      'let synthetic = Set(CommandLine.arguments).contains("--test")'),
+    ("T9 the run a crash starts is refused", M, "AfterCrash.runIfAsked()\n", "_ = AppArgument.read(CommandLine.arguments).orExit()\nAfterCrash.runIfAsked()\n"),
     ("T6 the page without one argument", D, "  --pen-selftest ", "  --pen-test "),
     ("T7 the page shows a command that is refused", D, "SillHost --print-cable #", "SillHost --print-cables #"),
 ]

@@ -14,6 +14,8 @@ struct ConnectionTestRows: View {
     let device: String
     let mac: String
     let macSymbol: String
+    /// The Frame Rates its Mac takes from this device (SettingsChoices.frameRates).
+    let frameRates: [Int]
     /// Opens All Figures.
     let openFigures: () -> Void
     /// All Figures is open: on two pages side by side it is beside this row, which is marked.
@@ -26,7 +28,7 @@ struct ConnectionTestRows: View {
 
     private typealias Test = ConnectionTest
     private typealias Words = ConnectionTest.Words
-    private var viewer: Test.Viewer { .device(device, mac: mac) }
+    private var viewer: Test.Viewer { .device(device, mac: mac, frameRates: frameRates) }
 
     var body: some View {
         if let live = tester.live {
@@ -156,7 +158,7 @@ struct ConnectionTestRows: View {
                     VStack(alignment: .leading, spacing: 3) {
                         AdaptiveLine {
                             Text(Words.part(p, viewer)).foregroundStyle(Palette.text)
-                        } trailing: { TestVerdict(verdict: Test.verdict(p, r)) }
+                        } trailing: { TestVerdict(verdict: Test.verdict(p, r), of: p) }
                         Text(Words.line(p, r, viewer))
                             .font(.footnote)
                             .foregroundStyle(Palette.muted)
@@ -193,7 +195,7 @@ struct ConnectionTestRows: View {
             .padding(.bottom, 12)
             TestCard {
                 TestButton(title: copied ? Words.copied : Words.copy, symbol: copied ? "checkmark" : "doc.on.doc") {
-                    UIPasteboard.general.string = Words.copyText(r, when: Self.stamp(r))
+                    UIPasteboard.general.string = Words.copyText(r, when: Self.stamp(r), frameRates: frameRates)
                     copied = true
                     UIAccessibility.post(notification: .announcement, argument: Words.copied)
                 }
@@ -217,7 +219,7 @@ struct ConnectionTestRows: View {
             .font(.title3.weight(.semibold))
             Text(Words.answer(r, viewer)).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true)
             if let way = Words.way(r) {
-                TestWay(way: way, device: viewer.device, mac: viewer.mac, deviceSymbol: device == "iPad" ? "ipad" : "iphone", macSymbol: macSymbol).padding(.top, 6)
+                TestWay(way: way, device: viewer.device, mac: viewer.mac, deviceSymbol: DeviceSymbol.name(model: ClientStatsReporter.hardwareIdentifier, word: device), macSymbol: macSymbol).padding(.top, 6)
             }
         }
         .padding(14)
@@ -231,7 +233,7 @@ struct ConnectionTestRows: View {
         ForEach(Words.figures(r, viewer).filter { machines.contains($0.part) == first }, id: \.part) { s in
             AdaptiveLine {
                 Text(s.title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.text).accessibilityAddTraits(.isHeader)
-            } trailing: { TestVerdict(verdict: s.verdict) }
+            } trailing: { TestVerdict(verdict: s.verdict, of: s.part) }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 6)
             TestCard {
@@ -264,7 +266,7 @@ struct ConnectionTestRows: View {
     private static func when(_ r: Test.Report) -> String {
         let f = DateFormatter()
         f.dateStyle = .medium; f.timeStyle = .short; f.doesRelativeDateFormatting = true
-        return "Tested: \(f.string(from: Date(timeIntervalSince1970: r.at)))."
+        return String(localized: "Tested: \(f.string(from: Date(timeIntervalSince1970: r.at))).")
     }
 }
 
@@ -293,10 +295,12 @@ enum TestLook {
 
 private struct TestVerdict: View {
     let verdict: ConnectionTest.Verdict?
+    /// The part it stands beside; nil: the whole connection.
+    var of: ConnectionTest.Part?
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: TestLook.symbol(verdict)).font(.footnote).accessibilityHidden(true)
-            Text(ConnectionTest.Words.word(verdict))
+            Text(ConnectionTest.Words.word(verdict, of: of))
         }
         .foregroundStyle(TestLook.colour(verdict))
         .fixedSize()
@@ -314,7 +318,7 @@ private struct TestWay: View {
             ForEach(Array(way.legs.enumerated()), id: \.offset) { i, leg in
                 line(leg)
                 if i == 0, way.legs.count > 1 {
-                    node(way.middle == .internet ? "globe" : "wifi.router.fill", way.middle == .internet ? "Internet" : "Router")
+                    node(way.middle == .internet ? "globe" : "wifi.router.fill", way.middle == .internet ? String(localized: "Internet") : String(localized: "Router"))
                 }
             }
             node(macSymbol, mac)

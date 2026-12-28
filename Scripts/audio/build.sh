@@ -35,6 +35,7 @@ host_files+=(FilterLog FilterSigns)
 host_files+=(LostInput)
 # A test host's made-up weak link (StreamServer.weakLink, 2026-12-28) is TestLink's.
 host_files+=(TestLink)
+host_files+=(DevicePace)
 
 put() {   # put DEST: stdin to DEST, only if it differs
     local dest="$1" tmp

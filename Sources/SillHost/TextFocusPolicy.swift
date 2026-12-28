@@ -71,7 +71,8 @@ enum TextFocusPolicy {
     private static let textRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
 
     /// Terminals: what is typed in their window goes to the shell, though Terminal's text says its value cannot be set
-    /// (AXTextArea, as a read-only text's) and some of the others say nothing of it at all.
+    /// (AXTextArea, as a read-only text's) and some of the others say nothing of it at all. Its text is a password's while the
+    /// terminal keeps what is typed from every other app, as several do at a password's prompt.
     static let terminals: Set<String> = [
         "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty",
         "com.github.wez.wezterm", "dev.warp.Warp-Stable", "co.zeit.hyper",
@@ -89,7 +90,7 @@ enum TextFocusPolicy {
             let takes = assumed || look.terminal
             return TextFocus(editable: takes, secure: takes && look.secureInput)
         case .element(let e):
-            if look.terminal, e.role == "AXTextArea" { return TextFocus(editable: true) }
+            if look.terminal, e.role == "AXTextArea" { return TextFocus(editable: true, secure: look.secureInput) }
             return focused(role: e.role, subrole: e.subrole, valueSettable: e.valueSettable)
         }
     }

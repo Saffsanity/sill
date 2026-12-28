@@ -18,13 +18,14 @@ import StreamProtocol
 ///                                              sendAudio, remoteAccess, remotePort, internetAccess,
 ///                                              shareClipboard, shareClipboardImages, offConsoleView, lockAfterSession,
 ///                                              lockSleepsDisplay, lockOnlyAfterAway, lockWait=5|30, unlockByDevices,
+///                                              shortcutsByDevices,
 ///                                              darkenScreen=off|away|any, darkenKeysLock,
 ///                                              darkenHidesPointer, darkenWait=5|30,
 ///                                              darkenCoversDrops, darkenVoiceOverLocks,
 ///                                              lockNotAfterUnlockHere, darkenSilencesSpeakers (the bare
 ///                                              binary only ever says what it would darken),
 ///                                              headlessDisplay, virtualDesktop,
-///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
+///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|80|120,
 ///                                              virtualDesktopApps, virtualDesktopWait=5|30, virtualDesktopOnlyWhileShown,
 ///                                              fillPicture, followsFullScreenApps, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
@@ -411,6 +412,7 @@ enum DebugHooks {
         case "offConsoleView": config.offConsoleView = flag
         case "lockAfterSession": config.lockAfterSession = flag
         case "unlockByDevices": config.unlockByDevices = flag
+        case "shortcutsByDevices": config.shortcutsByDevices = flag
         case "lockSleepsDisplay": config.lockSleepsDisplay = flag
         case "lockOnlyAfterAway": config.lockOnlyAfterAway = flag
         case "lockWait":
@@ -468,7 +470,8 @@ enum DebugHooks {
         let neverChecked = updatePaneSamples()[0].pane
         for tab in SettingsTab.allCases where tab != .remoteAccess && tab != .devices {
             for (name, appearance) in appearances {
-                render(SettingsPane(tab: tab, model: model, previewUpdates: neverChecked, previewClipboardAccess: .allowed)
+                render(SettingsPane(tab: tab, model: model, previewUpdates: neverChecked, previewClipboardAccess: .allowed,
+                                    previewLanguage: AppLanguage.name("en"))
                         .background(Color(nsColor: .windowBackgroundColor)),
                        appearance: appearance, to: out.appendingPathComponent("pane-\(tab.rawValue)-\(name).png"))
             }
@@ -483,6 +486,7 @@ enum DebugHooks {
                                    lockOnlyAfterAway: .constant(sample.lockOnlyAfterAway),
                                    lockWait: .constant(sample.lockWait),
                                    unlockByDevices: .constant(sample.unlockByDevices),
+                                   shortcutsByDevices: .constant(sample.shortcutsByDevices),
                                    darkenScreen: .constant(sample.darkenScreen),
                                    darkenOnlyAway: .constant(sample.darkenOnlyAway),
                                    darkenKeysLock: .constant(sample.darkenKeysLock),
@@ -576,6 +580,14 @@ enum DebugHooks {
                 .background(Color(nsColor: .windowBackgroundColor))
             for (name, appearance) in appearances {
                 render(section, appearance: appearance, to: out.appendingPathComponent("pane-virtualDesktop-\(sample.name)-\(name).png"))
+            }
+        }
+        // General's Language row in the languages Sill has (pane-language-<code>).
+        for code in ["en", "ja"] {
+            for (name, appearance) in appearances {
+                render(Form { LanguageSection(language: AppLanguage.name(code)) }
+                        .formStyle(.grouped).frame(width: 520).background(Color(nsColor: .windowBackgroundColor)),
+                       appearance: appearance, to: out.appendingPathComponent("pane-language-\(code)-\(name).png"))
             }
         }
         // General while the macOS firewall blocks Sill's executable (the report's Mac), and the line alone
@@ -1035,6 +1047,11 @@ enum DebugHooks {
         if var cameraTwo = list.first(where: { $0.name == "two" })?.snapshot, cameraTwo.devices.count == 2 {
             cameraTwo.devices[1].camera = ""
             list.append(Sample(name: "camera-two", snapshot: cameraTwo))
+        }
+        // Stay Awake turned on from a device (kind 67): its line in the menu.
+        if var awake = list.first(where: { $0.name == "idle" })?.snapshot {
+            awake.stayAwake = "iPhone (iPhone17,1)"
+            list.append(Sample(name: "stay-awake", snapshot: awake))
         }
         // Pairing at home (docs/home-pairing-plan.md §6.4): a device's ask while its window shows
         // the code, while the limits kept one from opening, and while this Mac was locked; an older
@@ -1575,6 +1592,7 @@ extension DebugHooks {
         var lockOnlyAfterAway = false
         var lockWait = HostConfig.LockWait.long
         var unlockByDevices = false
+        var shortcutsByDevices = true
         var privacyLock = PrivacyLockStatus()
         var darkenScreen = false
         var darkenOnlyAway = true
@@ -1690,6 +1708,7 @@ extension DebugHooks {
             DevicesPaneSample(name: "offconsoleview", status: RemoteStatus(homeDoor: .pairingRequired), offConsoleView: true),
             DevicesPaneSample(name: "names", status: RemoteStatus(paired: namesSample(now: now), homeDoor: .pairingRequired)),
             DevicesPaneSample(name: "unlockon", status: RemoteStatus(homeDoor: .pairingRequired), unlockByDevices: true),
+            DevicesPaneSample(name: "shortcutsoff", status: RemoteStatus(homeDoor: .pairingRequired), shortcutsByDevices: false),
         ] + privacyLockSamples().map {
             DevicesPaneSample(name: $0.name, status: RemoteStatus(homeDoor: .pairingRequired), lockAfterSession: true,
                               lockSleepsDisplay: $0.sleeps, lockOnlyAfterAway: $0.onlyAway,

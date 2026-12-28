@@ -49,6 +49,7 @@ host_files+=(NativeTouchPolicy TouchscreenReports CaptureScale)
 host_files+=(FilterLog FilterSigns)
 # Why a device's input goes nowhere (#730) is LostInput's, which NativeTouchPolicy names.
 host_files+=(LostInput)
+host_files+=(DevicePace)
 # When silence rests (AudioPipeline and StreamServer, 2026-12-23) is AudioQuiet's; a side before it lacks the file.
 host_files+=(AudioQuiet)
 # How long a sound start is waited for (AudioPipeline's AudioStart, #706) is AnswerWithin's.
