@@ -21,7 +21,7 @@ M = [
     ("never held", A, "        case .usable: return true\n        case .nothing: return was", "        case .usable: return was\n        case .nothing: return was"),
     ("the Desktop as nothing", A, "streaming == .none ? .nothing : .unusable", "streaming == .none ? .unusable : .nothing"),
     ("selectable ignored", A, "self = selectable ? .usable : streaming", "self = streaming != .none ? .usable : streaming"),
-    ("a straight apostrophe", A, 'title = "Hide Aa When It Can’t Be Used"', 'title = "Hide Aa When It Can\'t Be Used"'),
+    ("a straight apostrophe", A, 'title = String(localized: "Hide Aa When It Can’t Be Used")', 'title = "Hide Aa When It Can\'t Be Used"'),
     ("the line loses its way back", A, ", and comes back with the next window.", "."),
 ]
 sys.exit(0 if module.mutate("aa-button", M, sys.argv[1]) else 1)
