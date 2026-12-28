@@ -320,6 +320,44 @@ for limit in [30, 60, 120] {
         check(VDS.rate(screens: [], asked: ask, limit: limit) == 120, "no device yet, \(words): 120 Hz")
     }
 }
+// A limit of 80 (2026-12-24) does not divide 120: the display of a 120 Hz screen refreshes at 80 with it, never at 120 for a stream
+// of 80 ("Let's not waste power unnecessarily"), and every other stays as it was.
+check(VDS.rate(screens: [120], asked: 120, limit: 80) == 80 && VDS.rate(screens: [nil], asked: 120, limit: 80) == 80 && VDS.rate(screens: [60, 120], asked: 120, limit: 80) == 80,
+      "a limit of 80, a 120 Hz screen: 80 Hz")
+check(VDS.rate(screens: [60], asked: 60, limit: 80) == 60, "…a 60 Hz screen: 60, which it asks")
+// Noah, 2026-12-27: "I would prefer that we lower the virtual desktop to 90 Hertz and send all the frames that will send out".
+check(VDS.rate(screens: [120], asked: 60, limit: 80) == 60, "…a 120 Hz screen in Low Power Mode or away, asking 60: 60, never over the limit, every frame sent")
+check(VDS.rate(screens: [120], asked: 30, limit: 80) == 60 && VDS.rate(screens: [120], asked: 40, limit: 80) == 80 && VDS.rate(screens: [], asked: nil, limit: 80) == 80 && VDS.rate(screens: [100], asked: 100, limit: 80) == 80,
+      "…asking 30, which does not divide 80: 60; asking 40, or no device yet: 80; an external display of 100 Hz: 80")
+// Several devices: the highest any asks (Noah, 2026-12-27: "With both connected, the display stays at 120 and the 90 device is set at 90. With only a 90
+// device, the display is 90.", and the same morning 80 in 90's place), whichever stepped onto it last.
+check(VDS.rate(screens: [120, 120], asked: 120, limit: 120) == 120 && VDS.rate(screens: [120], asked: 80, limit: 120) == 80 && VDS.rate(screens: [60, 120], asked: 80, limit: 120) == 80,
+      "a 120 and a 80: 120; a 80 alone, or beside a 60: 80")
+// 40 (Noah, 2026-12-27: "80 and 40 should both come around"): every third refresh of 120, every second of an 80 that is there; a display is never made at 40.
+check(VDS.rate(screens: [120], asked: 40, limit: 120) == 120 && VDS.rate(screens: [120], asked: 40, limit: 40) == 120 && VDS.rate(screens: [120], asked: 40, limit: 120, has: 80) == 80 && VDS.rate(screens: [120, 120], asked: 80, limit: 120) == 80,
+      "a 40 alone: 120, or the 80 it finds; beside an 80: 80")
+check(VDS.rate(screens: [60], asked: 30, limit: 40) == 60 && make([60], asked: 30, limit: 40) == 60 && make([120], asked: 40, limit: 40) == 120 && make([120], asked: 40, limit: 120) == 120 && VDS.rate(screens: [60], asked: 30, limit: 40, has: 60) == 60,
+      "an iPad mini under a Mac at 40, which it asks 30 of: its 60, every second refresh")
+// `has`: one that shows the highest asked evenly is not raised for a slower one.
+check(VDS.rate(screens: [120], asked: 60, limit: 120, has: 80) == 60 && VDS.rate(screens: [120], asked: 60, limit: 120, has: 60) == 60 && VDS.rate(screens: [120], asked: 30, limit: 120, has: 80) == 60
+      && VDS.rate(screens: [120], asked: 30, limit: 120, has: 60) == 60, "at 80 and asked 60: 60, not 120; at 60 it stays; asked 30, every second of 60")
+check(VDS.rate(screens: [120], asked: 60, limit: 120, has: 120) == 120 && VDS.rate(screens: [60], asked: 60, limit: 120, has: 120) == 60 && VDS.rate(screens: [120], asked: 80, limit: 120, has: 60) == 80
+      && VDS.rate(screens: [120], asked: 80, limit: 120, has: 120) == 80 && VDS.rate(screens: [120], asked: 120, limit: 80, has: 120) == 80, "at 120 and asked 60: 120, evenly; a faster ask, a slower screen or limit: its rate")
+check(VDS.headlessRate(screens: [120], asked: 60, limit: 80) == 120 && VDS.headlessRate(screens: [120], asked: 120, limit: 80) == 80
+      && VDS.headlessRate(screens: [100], asked: 60, limit: 120) == 60 && VDS.headlessRate(screens: [60], asked: 60, limit: 30) == 60
+      && VDS.headlessRate(screens: [120], asked: 0, limit: 0) == 120 && VDS.headlessRate(screens: [100], asked: 0, limit: 100) == 96
+      && VDS.headlessRate(screens: [100], asked: 100, limit: 0) == 96,
+      "a Mac with no screen's: as before, not held to a slower device that came first, for it is only ever raised")
+// Made at the most they may ask, so that every later change is under it and can be taken in place; where apps keep a display's rate, at the one wanted now.
+func make(_ screens: [Int?], asked: Int?, choice: Int = 0, limit: Int, keeps: Bool = false) -> Int {
+    VDS.makeRate(choice: choice, screens: screens, asked: asked, limit: limit, keeps: keeps)
+}
+check(make([120], asked: 60, limit: 80) == 80 && make([120], asked: 60, limit: 80, keeps: true) == 60 && make([120], asked: 120, limit: 80) == 80,
+      "made in Low Power Mode with the limit at 80: at 80, lowered in place next; at 60 where its apps would stay at 80")
+check(make([120], asked: 60, limit: 120) == 120 && make([60], asked: 60, limit: 120) == 60 && make([60], asked: 60, limit: 80) == 60 && make([], asked: nil, limit: 80) == 80
+      && make([120], asked: 120, choice: 30, limit: 80) == 30 && make([60, 120], asked: 120, limit: 80) == 80 && make([120], asked: 80, limit: 120) == 80 && make([120], asked: 60, choice: 80, limit: 120) == 80 && make([120], asked: 60, choice: 80, limit: 120, keeps: true) == 60 && make([120], asked: 60, choice: 80, limit: 0) == 72
+      && make([nil], asked: 100, limit: 120) == 100 && make([100], asked: 60, limit: 120) == 60 && make([120], asked: 60, choice: 7, limit: 80) == 80 && make([100], asked: 60, limit: 10) == 96,
+      "…any other as before: its screen's, what a device that does not say its screen asks, or the one chosen")
 check(VDS.fastest([60, 120]) == 120 && VDS.fastest([120, 60]) == 120 && VDS.fastest([60, 60]) == 60 && VDS.fastest([60, nil]) == 120
       && VDS.fastest([75, 60]) == 75, "several devices: the fastest screen's, one that does not say as 120")
 check(VDS.fastest([240]) == 120 && VDS.fastest([10]) == 24 && VDS.fastest([]) == 120 && VDS.fastest([nil]) == 120, "…held to 24 to 120")
@@ -347,7 +385,7 @@ do {
     check(wrong == 0 && VDS.evenRate(0, upTo: 120) == 120, "every rate under every ceiling: a whole number of the stream's, the highest (\(wrong) not)")
 }
 
-check(!VDS.raisesHeadlessRate(Double(VDS.rate(screens: [], asked: nil, limit: 30)), wantedFPS: 120), "a headless display made before any device, with a limit of 30, is at 120 already")
+check(!VDS.raisesHeadlessRate(Double(VDS.headlessRate(screens: [], asked: nil, limit: 30)), wantedFPS: 120), "a headless display made before any device, with a limit of 30, is at 120 already")
 check(VDS.raisesHeadlessRate(60, wantedFPS: 120), "a headless display made for a 60 Hz device, or brought up at 60, qualifies when a stream wants 120")
 check(!VDS.raisesHeadlessRate(60, wantedFPS: 60) && !VDS.raisesHeadlessRate(120, wantedFPS: 120) && !VDS.raisesHeadlessRate(120, wantedFPS: 60)
       && !VDS.raisesHeadlessRate(nil, wantedFPS: 120) && !VDS.raisesHeadlessRate(0, wantedFPS: 120),
@@ -856,6 +894,30 @@ let notKeptShort = drive(from: size(800, 1614), to: sidePro, made: size(800, 161
 check(notKeptShort.end == .fellBack(.notListed, ms: notKeptShort.machine.ms(notKeptShort.t)) && notKeptShort.display.now == size(800, 1614),
       "short-1x: an iPhone's size in place falls back the same way (\(notKeptShort.end))")
 
+// What a follow that did not land teaches (saysNotKept): of a display back at its size, that macOS does not keep the new one, but
+// for one it has kept in this run; of a display that took neither, nothing.
+check(VDS.saysNotKept(size(1077, 448), outcome: notKept.end, had: [VDS.id(upPro)]), "a size under the line, the display back at its own: not kept, never asked again this run")
+check(!VDS.saysNotKept(size(1077, 448), outcome: notKept.end, had: [VDS.id(upPro), VDS.id(size(1077, 448))]), "…not of a size this Mac has had in this run")
+check(VDS.saysNotKept(miniUp, outcome: late.end, had: []) && !VDS.saysNotKept(miniUp, outcome: late.end, had: [VDS.id(miniUp)]), "…the same of one that nothing landed on")
+// A make that did not come up at an iPhone's size (afterMake) teaches it the same way: never the first time of one this Mac has had.
+check(VDS.saysNotKept(size(589, 1189), had: []) && VDS.saysNotKept(size(589, 1189), had: [VDS.id(size(1189, 589))]) && !VDS.saysNotKept(size(589, 1189), had: [VDS.id(size(589, 1189))]),
+      "a make at a size never had: learnt; at one this Mac has had, asked once more")
+check(!VDS.saysNotKept(miniUp, outcome: stuck.end, had: []) && !VDS.saysNotKept(miniUp, outcome: turn.end, had: []) && !VDS.saysNotKept(miniUp, outcome: .wait, had: []),
+      "a display that took neither says nothing of the size, nor does one that landed")
+// The night of 2026-12-26 on Noah's Mac, 02:36:39: the Duo turned to its side, and macOS read no mode of the display any more.
+let duoUp = size(979, 612), duoSide = size(1402, 850)
+var unread = IP(from: duoUp, to: duoSide, at: 0)
+check(unread.applied(true, reading: nil, at: 0.31) == .wait && unread.saw(nil, listed: false, at: 2.30) == .wait
+      && unread.saw(nil, listed: false, at: 2.331) == .apply(duoUp) && unread.applied(true, reading: nil, at: 2.643) == .wait, "no mode read: waited for, then back")
+let night = unread.saw(nil, listed: false, at: 4.644)
+check(night == .remove(.late) && !VDS.saysNotKept(duoSide, outcome: night, had: []) && !VDS.saysNotKept(duoSide, outcome: night, had: [VDS.id(duoSide)]),
+      "…neither landed: it goes, and 1402×850 is made at the next (\(night))")
+check(VDS.device(space: CGSize(width: 935, height: 567), screen: VDS.Screen(pixelWidth: 2853, pixelHeight: 2007, scale: 3, phone: true)) == duoSide,
+      "…pixel for pixel, as before")
+check(unread.traceLine(said: false) == "Virtual Desktop: in place: applySettings: with 1402×850 alone answered YES at +310 ms; the display did not change in time at +2331 ms, at no mode macOS reads; "
+      + "applySettings: with 979×612 alone answered YES at +2643 ms; the display did not change in time at +4644 ms, at no mode macOS reads.", "its line says what macOS read: \(unread.traceLine(said: false))")
+check(late.machine.traceLine(said: false).hasSuffix(", at 1218×800."), "…or where it still is: \(late.machine.traceLine(said: false))")
+
 // By hand: each step refused or late on the way, and the way back that needs the switch too.
 var h = IP(from: mini, to: miniUp, at: 0)
 check(h.first == .apply(miniUp) && h.goal == miniUp && h.before == mini, "the first step: the size asked, alone")
@@ -1008,7 +1070,7 @@ check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused, Stuck,l
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused"], on: true).line
       == "Test Virtual Desktop: its said display's steps: switch-refused (SILL_TEST_VD_STEPS), not as the probes measured them.", "its line")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "switch-refused,sideways"], on: true).knobs == VDS.TestKnobs()
-      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused and made-30 (24 to 120), separated") == true,
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "sideways"], on: true).line?.contains("ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused, color-refused, color-untold, color-told, apps-keep and made-30 (24 to 120), separated") == true,
       "an unknown word: ignored whole, said")
 check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).knobs == VDS.TestKnobs()
       && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "late"], on: false).line?.contains("ignored: it needs a test host's Virtual Desktop") == true,
@@ -1057,31 +1119,63 @@ for run in 0..<2_000 {
 // The screens of devices that left: they count for the hold and no longer, and say when the next stops.
 var gone = VDS.ScreensLeft()
 check(gone.counting(at: 0, hold: 5).isEmpty && gone.next(after: 0, hold: 5) == nil, "left: none")
-gone.left(120, at: 10, hold: 5); gone.left(nil, at: 12, hold: 5)
-check(gone.counting(at: 14.9, hold: 5) == [120, nil] && gone.counting(at: 15, hold: 5) == [nil] && gone.counting(at: 17, hold: 5).isEmpty, "left: each counts 5 s")
+func hz(_ l: [VDS.ScreensLeft.Left]) -> [Int?] { l.map(\.hz) }
+gone.left(120, asks: 80, at: 10, hold: 5); gone.left(nil, asks: 60, at: 12, hold: 5)
+check(hz(gone.counting(at: 14.9, hold: 5)) == [120, nil] && gone.counting(at: 14.9, hold: 5).map(\.asks) == [80, 60] && hz(gone.counting(at: 15, hold: 5)) == [nil] && gone.counting(at: 17, hold: 5).isEmpty, "left: each counts 5 s")
 check(gone.next(after: 12, hold: 5) == 15 && gone.next(after: 15, hold: 5) == 17 && gone.next(after: 17, hold: 5) == nil, "left: the next to stop counting")
-check(gone.counting(at: 30, hold: 30) == [120, nil], "left: a longer wait chosen meanwhile holds them longer")
-gone.left(60, at: 16, hold: 5)
-check(gone.left.count == 2 && gone.left.last == VDS.ScreensLeft.Left(hz: 60, at: 16), "left: one past the hold forgotten as another leaves")
+check(hz(gone.counting(at: 30, hold: 30)) == [120, nil], "left: a longer wait chosen meanwhile holds them longer")
+gone.left(60, asks: 60, at: 16, hold: 5)
+check(gone.left.count == 2 && gone.left.last == VDS.ScreensLeft.Left(hz: 60, asks: 60, at: 16), "left: one past the hold forgotten as another leaves")
 
-// The step: nothing for the rate last asked, later while locked or busy, else in place for a lower one and made again for a
+// The step: nothing for the rate last asked, later while locked or busy, else in place up to the rate it was made at and made again for a
 // higher one (its apps would draw at the old rate), shown or not.
 check(VDS.rateStep(wanted: 30, asked: 30, locked: false, busy: false) == .nothing, "rate step: the same: nothing")
 check(VDS.rateStep(wanted: 120, asked: 30, locked: false, busy: false) == .remake && VDS.rateStep(wanted: 61, asked: 60, locked: false, busy: false) == .remake,
       "rate step: 30 to 120 made again, never raised in place")
-check(VDS.rateWithSize(wanted: 60, asked: 120) == 60 && VDS.rateWithSize(wanted: 120, asked: 60) == 60 && VDS.rateWithSize(wanted: nil, asked: 90) == 90,
-      "a size followed in place takes a lower rate with it, never a higher one")
-check(VDS.higherRateLine(from: 60, to: 120)
-      == "Virtual Desktop: 120 Hz from now on (it is at 60 Hz, which its apps would keep drawing at); removed it: the next one is made at 120 Hz.", "the higher rate's line")
+func step(_ to: Int, at asked: Int, made: Int, keeps: Bool = false) -> VDS.RateStep { VDS.rateStep(wanted: to, asked: asked, made: made, keeps: keeps, locked: false, busy: false) }
+check(step(60, at: 80, made: 80) == .inPlace && step(80, at: 60, made: 80) == .inPlace, "rate step: made at 80, Low Power Mode on (60) and off (80): both in place")
+check(step(80, at: 120, made: 120) == .inPlace && step(120, at: 80, made: 120) == .inPlace && step(120, at: 60, made: 120) == .inPlace, "rate step: made at 120: to 80 and back, in place")
+check(step(120, at: 80, made: 80) == .remake && step(120, at: 60, made: 80) == .remake && step(91, at: 60, made: 80) == .remake, "rate step: over the rate it was made at: made again")
+check(step(100, at: 60, made: 30) == .remake && step(30, at: 60, made: 30) == .inPlace, "rate step: one macOS had raised: only down")
+// Where its apps were seen to stay at the rate a display was made at.
+check(step(60, at: 80, made: 80, keeps: true) == .remake && step(80, at: 120, made: 120, keeps: true) == .remake, "rate step: apps keep the made rate: 80 on 60, 120 on 80 are uneven: made again at once")
+check(step(60, at: 120, made: 120, keeps: true) == .inPlace && step(120, at: 60, made: 120, keeps: true) == .inPlace && step(40, at: 80, made: 80, keeps: true) == .inPlace,
+      "…120 on 60, back at 120, 80 on 40 are even: in place all the same")
+check(VDS.rateWithSize(wanted: 60, asked: 120) == 60 && VDS.rateWithSize(wanted: 120, asked: 60) == 60 && VDS.rateWithSize(wanted: nil, asked: 80) == 80
+      && VDS.rateWithSize(wanted: 80, asked: 120) == 120 && VDS.rateWithSize(wanted: 60, asked: 80) == 80 && VDS.rateWithSize(wanted: 0, asked: 80) == 0,
+      "a size followed in place takes a lower rate with it where the old one is even on it, any other after it")
+check(VDS.remadeRateLine(made: 60, to: 120)
+      == "Virtual Desktop: 120 Hz from now on (it was made at 60 Hz, which its apps would keep drawing at); removed it: the next one is made at 120 Hz.", "the line of one made again")
+check(VDS.remadeRateLine(made: 80, to: 60, next: 120).hasSuffix("removed it: the next one is made at 120 Hz.")
+      && VDS.rateLine(VDS.RateInPlace(size: mini, from: 80, to: 60, at: 0), outcome: .remake(.refused, ms: 2), next: 120)?.hasSuffix("removed it: the next one is made at 120 Hz.") == true,
+      "…and the rate the next one is made at, where that is another")
+// What a display link says: the middle gap of its last ticks.
+let steady = (0..<20).map { 5 + Double($0) / 80 }
+check(abs((VDS.appsRate(steady, now: 5.22) ?? 0) - 80) < 0.01, "a link at 80")
+check(abs((VDS.appsRate((0..<12).filter { $0 != 8 && $0 != 9 }.map { Double($0) / 120 }, now: 0.1) ?? 0) - 120) < 0.01, "…two ticks missed while the main thread was busy change nothing")
+check(VDS.appsRate(Array(steady.prefix(6)), now: 5.06) == nil && VDS.appsRate([], now: 0) == nil && VDS.appsRate(steady, now: 5.5) == nil && VDS.appsRate(steady, now: 5.45) != nil
+      && VDS.appsRate([Double](repeating: 1, count: 9), now: 1) == nil, "…too few, none, none since a quarter of a second, no time between them: not known")
+let turnedRate = (0..<9).map { Double($0) / 60 } + (1...6).map { 8.0 / 60 + Double($0) / 80 }
+check(abs((VDS.appsRate(turnedRate, now: 0.21) ?? 0) - 80) < 0.01, "…the last ticks alone count once it turned")
+check(VDS.evenOn(80, hz: 80) && VDS.evenOn(119.88, hz: 60) && VDS.evenOn(78.5, hz: 80) && VDS.evenOn(120, hz: 30) && !VDS.evenOn(120, hz: 80) && !VDS.evenOn(60, hz: 80)
+      && !VDS.evenOn(80, hz: 60) && !VDS.evenOn(30, hz: 120) && !VDS.evenOn(60, hz: 120) && !VDS.evenOn(100, hz: 80) && !VDS.evenOn(0, hz: 0), "even on a display: its rate or a multiple, and never fewer")
 check(VDS.rateStep(wanted: 30, asked: 120, locked: false, busy: false) == .inPlace, "rate step: 120 to 30 in place")
 check(VDS.rateStep(wanted: 60, asked: 30, locked: true, busy: false) == .later, "rate step: locked: later")
 check(VDS.rateStep(wanted: 60, asked: 30, locked: false, busy: true) == .later, "rate step: busy: later")
 check(VDS.rateStep(wanted: 60, asked: 60, locked: true, busy: true) == .nothing, "rate step: the same, locked and busy: nothing")
+// One that stays though no device shows it (Noah, 2026-12-24): never removed for a higher rate, which nothing would make again.
+check(VDS.rateStep(wanted: 120, asked: 60, locked: false, busy: false, waits: true) == .later, "rate step: higher, and no device shows it: when one does")
+check(VDS.rateStep(wanted: 60, asked: 120, locked: false, busy: false, waits: true) == .inPlace, "rate step: …lower: in place all the same")
+check(VDS.rateStep(wanted: 60, asked: 60, locked: false, busy: false, waits: true) == .nothing, "rate step: …the same: nothing")
+check(VDS.rateStep(wanted: 90, asked: 60, made: 90, locked: false, busy: false, waits: true) == .later, "rate step: …up to the rate it was made at: when a device shows it")
+check(VDS.rateStep(wanted: 60, asked: 90, made: 90, locked: false, busy: false, waits: true) == .later
+      && VDS.rateStep(wanted: 60, asked: 90, made: 90, locked: false, busy: false) == .inPlace, "rate step: …lower, uneven for apps that would not follow, so it might have to be made again: when a device shows it")
+check(VDS.rateStep(wanted: 60, asked: 120, made: 120, keeps: true, locked: false, busy: false, waits: true) == .inPlace, "rate step: …lower and even whatever they do: in place")
 check(VDS.rateStep(wanted: nil, asked: 60, locked: false, busy: false) == .nothing, "rate step: none known: nothing")
 // The rate it should have: the chosen one, else the fastest connected screen's, whatever the limit; none with no device and no
 // choice (the last device gone changes nothing), a chosen one with no device all the same.
 func want(_ screens: [Int?], left: [Int?] = [], choice: Int = 0, asked: Int? = 60, limit: Int = 120, has: Int = 120) -> Int? {
-    VDS.rateWanted(choice: choice, screens: screens, left: left, asked: asked, limit: limit, has: has)
+    VDS.rateWanted(choice: choice, screens: screens, left: left.map { .init(hz: $0, asks: $0 ?? 60, at: 0) }, asked: asked, limit: limit, has: has)
 }
 check(want([120], limit: 60) == 120 && want([nil]) == 120 && want([60]) == 60 && want([60, 120]) == 120 && want([100], asked: 100) == 100
       && want([120], choice: 30) == 30, "rate wanted: the fastest screen's whatever the limit, a chosen one")
@@ -1092,14 +1186,32 @@ check(want([], choice: 7) == nil, "rate wanted: no device, a choice not allowed:
 // that left never raises it.
 check(want([60], left: [120]) == 120 && want([60], left: [nil]) == 120 && want([60], left: [60]) == 60, "a faster screen that just left: not lowered yet")
 check(want([60], left: [120], has: 60) == 60 && want([60], left: [120], has: 100) == 100, "…and never raised for it")
-check(want([60], left: [120], choice: 30) == 30 && want([75], left: [120], asked: 75) == 75, "…a chosen rate, or one the frames need to be even, at once")
-check(want([120], left: [60], has: 60) == 120, "a faster screen come: its rate at once, whoever left")
+check(want([60], left: [120], choice: 30) == 30 && want([75], left: [120], asked: 75) == 120, "…a chosen rate at once; one the frames need to be even once it has been away as long, for the stream stays as it is too")
+check(want([120], left: [60], asked: 120, has: 60) == 120, "a faster screen come: its rate at once, whoever left")
 
 // Noah's evening (the log of 2026-12-20): an iPhone Duo with its 120 Hz screen, the limit 30: made at 120 all the same; the limit
 // 60, then 120, Low Power Mode (the Duo asks 60) on and off: nothing done to the display.
 let duoLife = [(120, 30), (120, 60), (120, 120), (60, 120), (60, 30), (120, 120)].map { VDS.rate(choice: 0, screens: [120], asked: $0.0, limit: $0.1) }
 check(duoLife.allSatisfy { VDS.rateStep(wanted: $0, asked: duoLife[0], locked: false, busy: false) == .nothing } && duoLife[0] == 120,
       "Noah's evening: made at 120 with the limit at 30, and never touched by a limit or Low Power Mode (\(duoLife))")
+// The limit at 80 on it: 80 in place, the stream one frame a refresh, and back in place, for it was made at 120.
+check(want([120], asked: 120, limit: 80) == 80 && VDS.rateStep(wanted: want([120], asked: 120, limit: 80), asked: 120, locked: false, busy: false) == .inPlace,
+      "the limit from 120 to 80: the Virtual Desktop to 80 in place")
+for back in [120, 60, 30] {
+    let to = want([120], asked: 120, limit: back, has: 80)
+    check(to == (back == 30 ? 60 : back) && VDS.rateStep(wanted: to, asked: 80, made: 120, locked: false, busy: false) == .inPlace,
+          "…from 80 to \(back): \(back == 30 ? "60, every second refresh" : "\(back)"), in place")
+}
+// Made at 80: Low Power Mode on and off, away and home, and any slower limit in place or not at all; 120 alone makes it again.
+check(want([120], asked: 60, limit: 80, has: 80) == 60 && want([120], asked: 120, limit: 80, has: 60) == 80, "made at 80: Low Power Mode: 60, and 80 after it")
+check(want([120], asked: 60, limit: 120, has: 80) == 60 && want([120], asked: 80, limit: 120, has: 60) == 80, "…so with 80 the device's own and the Mac's at 120")
+check(want([120], asked: 120, limit: 120, has: 80) == 120 && step(120, at: 80, made: 80) == .remake, "…at 120: made again")
+check(want([60, 120], asked: 60, limit: 120, has: 60) == 60 && want([60, 120], asked: 120, limit: 120, has: 60) == 120 && want([120], choice: 120, asked: 120, limit: 60, has: 80) == 120,
+      "made at 60 for an iPad mini, a 120 Hz iPhone in Low Power Mode beside it: 60, and 120 once it asks for more; a rate the person chose at once")
+check(want([60], left: [120], asked: 60, limit: 60, has: 80) == 60 && want([60], left: [120], asked: 60, limit: 80, has: 80) == 80, "…a faster device that left holds it for the wait, at what the limit lets it ask")
+check(want([120], choice: 80, asked: 60, has: 80) == 60 && want([120], choice: 120, asked: 80) == 80 && want([120], choice: 120, asked: 60, limit: 80, has: 80) == 60, "a rate chosen by hand that a device's own does not divide: the highest under it that it does")
+check(want([120], choice: 80, asked: 120) == 80 && want([120], choice: 80, asked: 120, limit: 80) == 80 && want([120], choice: 120, asked: 120, limit: 80) == 80
+      && want([120], choice: 80, asked: 120, limit: 30) == 60, "a Refresh Rate of 80, or of 120 with the limit at 80: 80; and 60 with it at 30")
 // An iPad mini on the Virtual Desktop, a limit changed, the Duo beside it, gone, back within the wait, gone for good.
 check(VDS.rate(choice: 0, screens: [60], asked: 60, limit: 120) == 60 && want([60], limit: 30, has: 60) == 60, "an iPad mini: made at 60, a limit touches nothing")
 check(VDS.rateStep(wanted: want([60, 120], asked: 120, has: 60), asked: 60, locked: false, busy: false) == .remake, "…the Duo joins: made again at 120")
@@ -1107,25 +1219,86 @@ check(VDS.rateStep(wanted: want([60], left: [120]), asked: 120, locked: false, b
 check(VDS.rateStep(wanted: want([60]), asked: 120, locked: false, busy: false) == .inPlace, "…and gone for its wait: 60, in place")
 check(want([120, 60], choice: 60) == 60 && want([120, 60], choice: 60, limit: 30) == 60, "a chosen rate over the devices', whatever the limit")
 
+// Noah's rule played out, 2026-12-27: every pair and triple of devices at 60 (a 60 Hz screen, or a 120 Hz one set to 60), 80 and 120, coming in every
+// order, leaving in every order, and Low Power Mode on and off on each. After each step the display is at the highest rate asked, or at an even multiple it
+// already had (120 for 60); a device that leaves changes nothing until the wait is over; every device is sent its own rate of it.
+do {
+    struct D: Hashable { let n: Int, screen: Int, own: Int }
+    func orders<T>(_ a: [T]) -> [[T]] { a.isEmpty ? [[]] : a.indices.flatMap { i in orders(Array(a[..<i] + a[(i + 1)...])).map { [a[i]] + $0 } } }
+    let kinds = [(60, 60), (120, 60), (120, 80), (120, 120)]
+    var sets: [[D]] = []
+    for a in kinds { for b in kinds { sets.append([D(n: 0, screen: a.0, own: a.1), D(n: 1, screen: b.0, own: b.1)])
+        for c in kinds { sets.append([D(n: 0, screen: a.0, own: a.1), D(n: 1, screen: b.0, own: b.1), D(n: 2, screen: c.0, own: c.1)]) } } }
+    var wrong: [String] = [], looks = 0, inPlace = 0, again = 0, mixed = 0
+    for set in sets { for coming in orders(set) { for leaving in orders(set) {
+        var here: [D] = [], low: Set<Int> = [], left = VDS.ScreensLeft(), t = 0.0, has = 0, made = 0
+        let who = coming.map { "\($0.own)" }.joined(separator: "+")
+        func ask(_ d: D) -> Int { min(d.own, low.contains(d.n) ? 60 : d.screen) }
+        func look(_ what: String, waits: Bool = false) {
+            looks += 1
+            let high = here.map(ask).max()!, before = has
+            let to = VDS.rateWanted(choice: 0, screens: here.map(\.screen), left: left.counting(at: t, hold: 5), asked: high, limit: 120, has: has)!
+            switch VDS.rateStep(wanted: to, asked: has, made: made, locked: false, busy: false) {
+            case .nothing: break
+            case .inPlace: has = to; inPlace += 1
+            case .remake:
+                again += 1
+                if to <= made { wrong.append("\(who), \(what): made again for \(to), made at \(made)") }
+                has = VDS.makeRate(choice: 0, screens: here.map(\.screen), asked: high, limit: 120, keeps: false); made = has
+            case .later: wrong.append("\(who): later")
+            }
+            if waits { if has != before { wrong.append("\(who), \(what): \(before) to \(has) within the wait") }; return }
+            // The highest asked; 120 stays under 60 where a 120 Hz screen is there, and nothing else is over it.
+            let fine = has == high || (high == 60 && has == 120 && here.contains { $0.screen == 120 })
+            if !fine { wrong.append("\(who), \(what): at \(has) with \(high) the highest asked") }
+            // The stream is the highest asked, one refresh or two apart, and each device gets its own rate of it.
+            if has % high != 0 { wrong.append("\(who), \(what): \(high) of \(has) Hz is uneven") }
+            for d in here where DevicePace.sent(asks: ask(d), stream: high, layers: true) != ask(d) { wrong.append("\(who), \(what): \(ask(d)) not sent its own") }
+            if Set(here.map(ask)).count > 1 { mixed += 1 }
+        }
+        here = [coming[0]]
+        has = VDS.makeRate(choice: 0, screens: here.map(\.screen), asked: ask(coming[0]), limit: 120, keeps: false); made = has
+        look("the first")
+        if coming[0].own == 80, has != 80 { wrong.append("\(who): a 80 alone at \(has)") }
+        for d in coming.dropFirst() { t += 10; here.append(d); look("\(d.own) came") }
+        let settled = has
+        for d in set { t += 10; low.insert(d.n); look("Low Power Mode on \(d.own)"); t += 10; low.remove(d.n); look("... off"); if has != settled && !(settled == 60 || has == 60) { wrong.append("\(who): \(settled) before Low Power Mode, \(has) after") } }
+        // One steps out for a moment and is back: nothing.
+        for d in set where set.count > 1 {
+            t += 10; here.removeAll { $0 == d }; left.left(d.screen, asks: ask(d), at: t, hold: 5); t += 2
+            look("\(d.own) out for a moment", waits: true); here.append(d); look("\(d.own) back")
+        }
+        for d in leaving.dropLast() {
+            t += 10; here.removeAll { $0 == d }; left.left(d.screen, asks: ask(d), at: t, hold: 5); t += 1
+            look("\(d.own) left", waits: true); t += 4.1; look("\(d.own) gone for the wait")
+        }
+    } } }
+    check(wrong.isEmpty, "every pair and triple of 60, 80 and 120, coming and leaving in every order, Low Power Mode on each: \(wrong.count) wrong \(wrong.prefix(3))")
+    check(sets.count == 80 && looks > 20_000 && inPlace > 500 && again > 500 && mixed > 5000, "…\(sets.count) sets, \(looks) looks: \(inPlace) changes in place, \(again) made again, \(mixed) with rates that differ")
+}
+
 // RateInPlace against the said display: applySettings: with its size alone at the new rate lands 0.32 s later.
 typealias RIP = VDS.RateInPlace
-struct RateDrive { var end: RIP.Action = .wait; var applies: [(VDS.Size, Int)] = []; var display: VDS.TestDisplay; var t = 0.0 }
-func driveRate(from: Int, to: Int, at sz: VDS.Size = mini, made: VDS.Size? = nil, knobs: VDS.TestKnobs = VDS.TestKnobs(),
-               poll: Double = 0.02) -> RateDrive {
-    var r = RateDrive(display: VDS.TestDisplay(made: made ?? sz, backing: bk(4096, 4096), hz: from, knobs: knobs))
-    var m = RIP(size: sz, from: from, to: to, at: 0)
+struct RateDrive { var end: RIP.Action = .wait; var line: String?; var applies: [(VDS.Size, Int)] = []; var display: VDS.TestDisplay; var t = 0.0 }
+func driveRate(from: Int, to: Int, at sz: VDS.Size = mini, made: VDS.Size? = nil, madeHz: Int? = nil, knobs: VDS.TestKnobs = VDS.TestKnobs(),
+               poll: Double = 0.02, apps: ((Double) -> Double?)? = nil) -> RateDrive {
+    var r = RateDrive(display: VDS.TestDisplay(made: made ?? sz, backing: bk(4096, 4096), hz: madeHz ?? from, knobs: knobs))
+    if madeHz != nil { _ = r.display.applyRate(sz, hz: from, at: -1); _ = r.display.readHz(at: 0) }
+    var m = RIP(size: sz, from: from, to: to, asksApps: madeHz != nil, at: 0)
+    func told() -> Double? { apps.map { $0(r.t) } ?? r.display.appsHz(at: r.t) }
     var a = m.first
     for _ in 0..<5000 {
         switch a {
         case .apply(let s, let hz):
             r.applies.append((s, hz))
             let ok = r.display.applyRate(s, hz: hz, at: r.t)
-            a = m.applied(ok, reading: r.display.read(at: r.t), hz: r.display.readHz(at: r.t), at: r.t)
+            a = m.applied(ok, reading: r.display.read(at: r.t), hz: r.display.readHz(at: r.t), apps: told(), at: r.t)
         case .wait:
             r.t += poll
-            a = m.saw(r.display.read(at: r.t), hz: r.display.readHz(at: r.t), at: r.t)
+            a = m.saw(r.display.read(at: r.t), hz: r.display.readHz(at: r.t), apps: told(), at: r.t)
         case .done, .remake:
             r.end = a
+            r.line = VDS.rateLine(m, outcome: a)
             return r
         }
     }
@@ -1170,6 +1343,32 @@ check(h4.applied(true, reading: mini, hz: 120, at: 0) == .done(ms: 0), "rate by 
 var h5 = RIP(size: mini, from: 30, to: 120, at: 0)
 check(h5.applied(false, reading: mini, hz: 30, at: 0.01) == .remake(.refused, ms: 10), "rate by hand: NO: refused")
 check(h5.applied(true, reading: mini, hz: 120, at: 0.5) == .wait, "rate by hand: nothing after a refusal")
+// What the apps open on it are told, asked of the Virtual Desktop alone (`asksApps`).
+let staying = VDS.TestKnobs(appsKeep: true)
+let lpOn = driveRate(from: 80, to: 60, madeHz: 80), lpOff = driveRate(from: 60, to: 80, madeHz: 80)
+check(rateMs(lpOn) <= 400 && rateMs(lpOff) >= 300 && rateMs(lpOff) <= 400 && lpOff.display.hz == 80
+      && lpOff.line?.hasPrefix("Virtual Desktop: 80 Hz now (was 60 Hz), in place in ") == true && lpOff.line?.hasSuffix(" pt @2×; the apps on it are told 80 Hz.") == true,
+      "Low Power Mode on and off at 80, its apps told: in place both ways (\(lpOn.end), \(lpOff.line ?? "none"))")
+if case .remake(.appsKeep(80), let ms) = driveRate(from: 80, to: 60, madeHz: 80, knobs: staying).end { check(ms >= 900 && ms <= 1000, "its apps stay at 80 on 60 Hz: made again after 0.6 s of it (\(ms) ms)") }
+else { check(false, "apps at 80 on 60 Hz: made again") }
+if case .remake(.appsKeep(120), _) = driveRate(from: 120, to: 80, madeHz: 120, knobs: staying).end {} else { check(false, "apps at 120 on 80 Hz: made again") }
+let keptEven = driveRate(from: 120, to: 60, madeHz: 120, knobs: staying)
+check(rateMs(keptEven) <= 400 && rateMs(keptEven) > 0 && keptEven.line?.hasSuffix("; the apps on it are told 120 Hz.") == true, "apps at 120 on 60 Hz draw evenly: done at once, and said")
+check(rateMs(driveRate(from: 60, to: 80, madeHz: 80, knobs: staying)) <= 400 && rateMs(driveRate(from: 60, to: 80, madeHz: 80, knobs: staying)) > 0, "apps that kept 80 all along: back at 80, done")
+let slowTold = driveRate(from: 60, to: 80, madeHz: 80) { $0 < 0.7 ? 60 : 80 }
+check(rateMs(slowTold) >= 690 && rateMs(slowTold) <= 760, "told a little late: waited for (\(slowTold.end))")
+let unreadDown = driveRate(from: 120, to: 80, madeHz: 120) { _ in nil }, unreadUp = driveRate(from: 60, to: 80, madeHz: 80) { _ in nil }
+check(rateMs(unreadDown) >= 900 && rateMs(unreadDown) <= 1000 && unreadDown.line?.hasSuffix(" pt @2×; what the apps on it are told could not be read.") == true, "nothing read, a lower rate: it stands, as before (\(unreadDown.end))")
+if case .remake(.appsKeep(nil), _) = unreadUp.end {} else { check(false, "nothing read, a higher rate: made again (\(unreadUp.end))") }
+check(unreadUp.line?.hasPrefix("Virtual Desktop: did not take 80 Hz in place (what the apps open on it draw at could not be read, after ") == true
+      && VDS.InPlace.failureWords(.appsKeep(120)) == "the apps open on it would go on drawing at 120 Hz", "the words of both (\(unreadUp.line ?? "none"))")
+var h6 = RIP(size: mini, from: 60, to: 120, at: 0)
+check(h6.applied(true, reading: mini, hz: 120, apps: 60, at: 0) == .done(ms: 0) && VDS.rateLine(h6, outcome: .done(ms: 0))?.hasSuffix(" pt @2×.") == true,
+      "a Mac with no screen's display: not asked, for there is no other to go to")
+var tdKept = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: 80, knobs: staying), tdTold = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: 80)
+_ = tdKept.applyRate(mini, hz: 60, at: 0); _ = tdTold.applyRate(mini, hz: 60, at: 0)
+check(tdKept.appsHz(at: 1) == 80 && tdKept.readHz(at: 1) == 60 && tdTold.appsHz(at: 0.1) == 80 && tdTold.appsHz(at: 1) == 60, "the said display's apps: the rate it was made at under apps-keep, else the one it has")
+check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "apps-keep"], on: true).knobs == staying, "apps-keep read")
 // Its lines.
 check(VDS.rateLine(RIP(size: size(1402, 850), from: 30, to: 120, at: 0), outcome: .done(ms: 318))
       == "Virtual Desktop: 120 Hz now (was 30 Hz), in place in 318 ms: 1402×850 pt @2×.", "the rate's line, in place")
@@ -1204,38 +1403,47 @@ struct RateMix: RandomNumberGenerator {           // seeded, so a failure is the
     }
 }
 var rateRng = RateMix(state: 20261220)
+var rateUp = 0, rateNotTold = 0, rateLooks = 0
 var rateLives = 0, rateWrong = 0, rateInPlace = 0, rateRemade = 0, rateLater = 0, rateRaised = 0
 var rateFirst: [String] = []
 for _ in 0..<2000 {
-    let rates = [30, 60, 120]
-    let knobs = VDS.TestKnobs(late: Int.random(in: 0..<8, using: &rateRng) == 0, rateRefused: Int.random(in: 0..<8, using: &rateRng) == 0)
-    var limit = rates.randomElement(using: &rateRng)!, choice = [0, 0, 30, 60, 90, 120].randomElement(using: &rateRng)!
+    let rates = [30, 60, 80, 120]
+    let knobs = VDS.TestKnobs(late: Int.random(in: 0..<8, using: &rateRng) == 0, rateRefused: Int.random(in: 0..<8, using: &rateRng) == 0, appsKeep: Int.random(in: 0..<3, using: &rateRng) == 0)
+    var keeps = false, made = 0        // what was seen of its apps, the rate it was made at
+    var limit = rates.randomElement(using: &rateRng)!, choice = [0, 0, 30, 60, 80, 120].randomElement(using: &rateRng)!
     var sent: Set<Int> = [1, 2]
     // Each device's screen (nil: an older device, which only asks), and whether Low Power Mode has it ask 60.
     let shows = [60, 60, 120, 120, nil, 100, 75] as [Int?]
     var screens = [1: shows.randomElement(using: &rateRng)!, 2: shows.randomElement(using: &rateRng)!]
-    var low = [1: false, 2: false]
+    var low = [1: false, 2: false], own = [1: 120, 2: 120]
     var left = VDS.ScreensLeft()
     var locked = false
     var t = 0.0, asked = 0
     func connected() -> [Int?] { sent.sorted().map { screens[$0]! } }
-    func asks() -> Int? { sent.map { low[$0]! ? 60 : screens[$0]! ?? 120 }.max() }
+    func askOf(_ d: Int) -> Int { min(own[d]!, low[d]! ? 60 : screens[d]! ?? 120) }
+    func asks() -> Int? { sent.map(askOf).max() }
     func wanted() -> Int {
         VDS.rateWanted(choice: choice, screens: connected(), left: left.counting(at: t, hold: 5), asked: asks(), limit: limit, has: asked) ?? asked
     }
-    asked = VDS.rate(choice: choice, screens: connected(), asked: asks(), limit: limit)
-    var display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: asked, knobs: knobs)
+    func remade(_ hz: Int) -> VDS.TestDisplay {
+        asked = hz; made = hz
+        return VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: hz, knobs: knobs)
+    }
+    func next() -> Int { VDS.makeRate(choice: choice, screens: connected(), asked: asks(), limit: limit, keeps: keeps) }
+    var display = remade(next())
     for _ in 0..<Int.random(in: 3...12, using: &rateRng) {
-        switch Int.random(in: 0..<6, using: &rateRng) {
+        switch Int.random(in: 0..<7, using: &rateRng) {
+        case 6: own[Int.random(in: 1...2, using: &rateRng)] = [60, 80, 120].randomElement(using: &rateRng)!
         case 0: limit = rates.randomElement(using: &rateRng)!
-        case 1: choice = [0, 30, 60, 90, 120].randomElement(using: &rateRng)!
+        case 1: choice = [0, 30, 60, 80, 120].randomElement(using: &rateRng)!
         case 2:
             let d = Int.random(in: 1...2, using: &rateRng)
             if Bool.random(using: &rateRng) { screens[d] = shows.randomElement(using: &rateRng)! } else { low[d]!.toggle() }
         case 3:
             if sent.contains(1) {
-                sent.remove(1); left.left(screens[1]!, at: t, hold: 5)
-                if wanted() < asked, screens[1]! ?? 120 >= asked, choice == 0, [60, 120].contains(asked), [60, nil].contains(screens[2]!) {
+                let before = wanted()
+                sent.remove(1); left.left(screens[1]!, asks: askOf(1), at: t, hold: 5)
+                if !sent.isEmpty, before == asked, wanted() < asked {
                     rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("lowered the moment a faster screen left") }
                 }
             } else { sent.insert(1) }
@@ -1245,20 +1453,20 @@ for _ in 0..<2000 {
         t += Double.random(in: 0.05...3, using: &rateRng)
         let busy = Int.random(in: 0..<6, using: &rateRng) == 0
         let to = wanted()
-        switch VDS.rateStep(wanted: to, asked: asked, locked: locked, busy: busy) {
+        switch VDS.rateStep(wanted: to, asked: asked, made: made, keeps: keeps, locked: locked, busy: busy) {
         case .nothing: continue
         case .later: rateLater += 1; continue
         case .remake:
-            if to <= asked { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("made again for \(to) at \(asked)") } }
+            if to <= made, !(keeps && made % to != 0) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("made again for \(to), made at \(made)") } }
             rateRaised += 1
-            asked = to
-            display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: asked, knobs: knobs)
+            display = remade(next())
             continue
         case .inPlace:
-            if to >= asked { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("raised in place from \(asked) to \(to)") } }
+            if to > made { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("raised in place to \(to), made at \(made)") } }
+            if to > asked { rateUp += 1 }
         }
         // The change in place, as the coordinator drives it.
-        var m = RIP(size: mini, from: asked, to: to, at: t)
+        var m = RIP(size: mini, from: asked, to: to, asksApps: true, at: t)
         var a = m.first, applies = 0, steps = 0
         loop: while steps < 1000 {
             steps += 1
@@ -1266,10 +1474,10 @@ for _ in 0..<2000 {
             case .apply(let s, let hz):
                 applies += 1
                 if s != mini { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("asked at another size: \(s)") } }
-                a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), at: t)
+                a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), apps: display.appsHz(at: t), at: t)
             case .wait:
                 t += 0.02
-                a = m.saw(display.read(at: t), hz: display.readHz(at: t), at: t)
+                a = m.saw(display.read(at: t), hz: display.readHz(at: t), apps: display.appsHz(at: t), at: t)
             case .done, .remake: break loop
             }
         }
@@ -1278,50 +1486,59 @@ for _ in 0..<2000 {
         case .done:
             rateInPlace += 1
             if knobs.rateRefused || knobs.late { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("done on a display that takes no rate") } }
-        case .remake:
+        case .remake(let why, _):
             rateRemade += 1
-            if !(knobs.rateRefused || knobs.late) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("remade on a display that takes it: \(a)") } }
-            display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: to, knobs: knobs)   // made again at it
+            keeps = true
+            if case .appsKeep(.some) = why { rateNotTold += 1 }
+            if !(knobs.rateRefused || knobs.late || (knobs.appsKeep && made % to != 0)) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("remade on a display that takes it: \(a)") } }
+            display = remade(next())        // made again at it
         default:
             rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("never ended: \(a)") }
         }
-        asked = to
+        if case .done = a { asked = to }
+        if !VDS.evenOn(display.appsHz(at: t + 1), hz: asked) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("its apps at \(display.appsHz(at: t + 1)) on \(asked) Hz") } }
         if display.readHz(at: t + 1) != asked { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("at \(display.hz), asked \(asked)") } }
     }
     // The last look, unlocked, nothing under way and whoever left gone for its wait: at the rate it should have.
     t += 6
-    do {
-        let last = VDS.rateStep(wanted: wanted(), asked: asked, locked: false, busy: false)
+    var looks = 0
+    while wanted() != asked, looks < 4 {
+        looks += 1
+        let to = wanted()
+        let last = VDS.rateStep(wanted: to, asked: asked, made: made, keeps: keeps, locked: false, busy: false)
         if last == .remake {
-            asked = wanted()
-            display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: asked, knobs: knobs)
+            display = remade(next())
         } else if last == .inPlace {
-            var m = RIP(size: mini, from: asked, to: wanted(), at: t)
+            var m = RIP(size: mini, from: asked, to: to, asksApps: true, at: t)
             var a = m.first
             for _ in 0..<1000 {                 // bounded: a machine that never ends fails, never hangs the check
-                if case .apply(let s, let hz) = a { a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), at: t); continue }
-                if case .wait = a { t += 0.02; a = m.saw(display.read(at: t), hz: display.readHz(at: t), at: t); continue }
+                if case .apply(let s, let hz) = a { a = m.applied(display.applyRate(s, hz: hz, at: t), reading: display.read(at: t), hz: display.readHz(at: t), apps: display.appsHz(at: t), at: t); continue }
+                if case .wait = a { t += 0.02; a = m.saw(display.read(at: t), hz: display.readHz(at: t), apps: display.appsHz(at: t), at: t); continue }
                 break
             }
             switch a {
-            case .remake: display = VDS.TestDisplay(made: mini, backing: bk(4096, 4096), hz: wanted(), knobs: knobs)
-            case .done: break
+            case .remake: keeps = true; display = remade(next())
+            case .done: asked = to
             default: rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("the last change never ended: \(a)") }
             }
-            asked = wanted()
         }
+        if display.readHz(at: t + 1) == asked, !VDS.evenOn(display.appsHz(at: t + 1), hz: asked) { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("ended with its apps uneven") } }
     }
     rateLives += 1
-    // Said again without the rule's own code: the fastest screen connected, an older device's 120, 60 or 120 for every limit.
+    rateLooks = max(rateLooks, looks)
+    // Said again without the rule's own code: at the highest rate asked under the limit, or a whole number of times it, never over the fastest screen
+    // connected (an older device's 120) nor over a limit of 80.
     let plain = connected().map { $0 ?? 120 }
-    if choice == 0, !plain.isEmpty, plain.allSatisfy({ [60, 120].contains($0) }), wanted() != plain.max()! {
+    if choice == 0, !plain.isEmpty, plain.allSatisfy({ [60, 120].contains($0) }), left.counting(at: t, hold: 5).isEmpty,
+       case let w = wanted(), case let high = min(limit, asks()!), high <= plain.max()!, w % high != 0 || w > plain.max()! || (limit == 80 && w > 80) {
         rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("\(wanted()) for screens \(plain)") }
     }
     if display.readHz(at: t + 1) != wanted() { rateWrong += 1; if rateFirst.count < 3 { rateFirst.append("ended at \(display.hz), wanted \(wanted())") } }
 }
 check(rateWrong == 0, "2,000 random rate lives: \(rateWrong) wrong; first: \(rateFirst)")
-check(rateLives == 2000 && rateInPlace > 500 && rateRemade > 150 && rateLater > 500 && rateRaised > 500,
-      "the random rate lives exercised each way: \(rateInPlace) in place, \(rateRemade) refused and remade, \(rateRaised) made again for a higher rate, \(rateLater) later")
+check(rateLooks <= 2, "…never round and round: at most two changes to the rate it should have (\(rateLooks))")
+check(rateLives == 2000 && rateInPlace > 500 && rateUp > 60 && rateNotTold > 50 && rateRemade > 150 && rateLater > 500 && rateRaised > 500,
+      "the random rate lives exercised each way: \(rateInPlace) in place (\(rateUp) higher), \(rateRemade) refused and remade (\(rateNotTold) for its apps), \(rateRaised) made again at once, \(rateLater) later")
 
 // MARK: The person's choice of its size and rate (Noah, 2026-11-18: "allow the user to select resolution")
 
@@ -1344,7 +1561,7 @@ for bad in ["", "Device", "1920x1080", "1920x1080@3", " main", "8192x8192@2", "3
 check(VS.id(VS.Size(widthPt: 1920, heightPt: 1080, scale: 2)) == "1920x1080@2", "an id, as VirtualDesktopState.size writes a size")
 check(VS.words("device") == "Match the device" && VS.words("main") == "Same as main display" && VS.words("1920x1080@2") == "1920 × 1080 (Retina)"
       && VS.words("3440x1440@1") == "3440 × 1440" && VS.words("nonsense") == "Match the device", "the choices' words")
-check(VS.rateChoices == [0, 30, 60, 120] && VS.rateWords(0) == "Automatic" && VS.rateWords(120) == "120 Hz" && VS.rateWords(75) == "75 Hz"
+check(VS.rateChoices == [0, 30, 60, 80, 120] && VS.rateWords(80) == "80 Hz" && VS.rateWords(0) == "Automatic" && VS.rateWords(120) == "120 Hz" && VS.rateWords(75) == "75 Hz"
       && VS.rateWords(23) == "Automatic" && VS.rateWords(121) == "Automatic", "the rates and their words (a typed one too)")
 check(VS.rate(choice: 0, screens: [120], asked: 120, limit: 120) == 120 && VS.rate(choice: 0, screens: [60], asked: 60, limit: 120) == 60
       && VS.rate(choice: 0, screens: [], asked: nil, limit: 30) == 120, "the rate: the device's screen's by default, 120 before any")
@@ -1352,13 +1569,13 @@ check(VS.rate(choice: 30, screens: [120], asked: 120, limit: 120) == 30 && VS.ra
       "…a chosen rate, whatever the device's")
 check(VS.rate(choice: 120, screens: [60], asked: 60, limit: 60) == 120 && VS.rate(choice: 60, screens: [120], asked: 120, limit: 30) == 60
       && VS.rate(choice: 30, screens: [120], asked: 120, limit: 60) == 30, "…whatever the Frame Rate limit, which holds what is sent")
-check(VS.rate(choice: 90, screens: [120], asked: 120, limit: 60) == 60 && VS.rate(choice: 100, screens: [120], asked: 120, limit: 30) == 90,
+check(VS.rate(choice: 80, screens: [120], asked: 120, limit: 60) == 60 && VS.rate(choice: 100, screens: [120], asked: 120, limit: 30) == 90,
       "…but one the limit does not divide: the highest under it that it does")
 check(VS.rate(choice: 75, screens: [120], asked: 120, limit: 120) == 75 && VS.rate(choice: 24, screens: [120], asked: 120, limit: 120) == 24,
       "…one typed, 24 to 120 Hz, as it is")
 check(VS.rate(choice: 23, screens: [120], asked: 120, limit: 120) == 120 && VS.rate(choice: 121, screens: [100], asked: 100, limit: 120) == 100,
       "…one outside them is Automatic")
-check(VS.rateAllowed(0) && VS.rateAllowed(24) && VS.rateAllowed(90) && VS.rateAllowed(120) && !VS.rateAllowed(23) && !VS.rateAllowed(121)
+check(VS.rateAllowed(0) && VS.rateAllowed(24) && VS.rateAllowed(80) && VS.rateAllowed(120) && !VS.rateAllowed(23) && !VS.rateAllowed(121)
       && !VS.rateAllowed(-60), "the rates allowed: Automatic, or 24 to 120 Hz")
 // The CLI's --virtual-desktop=VALUE.
 check(VS.flag("device")! == ("device", 0) && VS.flag("main")! == ("main", 0) && VS.flag("1920x1080@2")! == ("1920x1080@2", 0),
@@ -1434,7 +1651,7 @@ func olderChoice(_ id: String) -> VS.Choice? {
 }
 check(olderChoice("2752x2064@2") == nil && olderChoice("1920x1080@2") != nil && VS.choice("2752x2064@2") != nil,
       "an older Sill for Mac reads a typed size as none of its choices: Match the device, never a crash (HostConfig.validated)")
-check(VS.rateAllowed(90) && ![0, 30, 60, 120].contains(90), "…and a typed rate as none of its rates: the device's")
+check(VS.rateAllowed(75) && ![0, 30, 60, 120].contains(75), "…and a typed rate as none of its rates: the device's")
 
 // The budget: twice each way at 120 Hz, for every current iPhone's and iPad's screen (Xcode 27.1's simulator profiles).
 let budgets: [(String, Int)] = [
@@ -1493,7 +1710,8 @@ check(typed(1598, 1598, true) == "A Retina desktop needs at least 1600 pixels on
 check(typed(1920, 1080, false, 23) == "The refresh rate can be 24 to 120 Hz." && typed(1920, 1080, false, 121) == "The refresh rate can be 24 to 120 Hz."
       && typed(1920, 1080, false, nil) == "The refresh rate can be 24 to 120 Hz." && typed(1920, 1080, false, 24) == "1920x1080@1:24",
       "a rate out of 24 to 120 Hz, or not a number")
-check(typed(1920, 1080, false, 90) == "1920x1080@1:90", "90 Hz, which no picker offers: taken")
+check(typed(1920, 1080, false, 80) == "1920x1080@1:80", "80 Hz: taken")
+check(typed(1920, 1080, false, 75) == "1920x1080@1:75", "75 Hz, which no picker offers: taken")
 // The list's sizes: each one a person could type too, at 120 Hz within the largest current iPad's ceiling (so an iPad Pro
 // 13-inch takes every one of them as it is), and the nine of the plan.
 for s in VS.offered {
@@ -1505,7 +1723,7 @@ check(VS.offered.map(VS.id) == ["1440x900@2", "1512x982@2", "1728x1117@2", "1920
 var entryWrong = 0
 for _ in 0..<20_000 {
     let w = Int.random(in: 500...8400, using: &rng), h = Int.random(in: 500...8400, using: &rng), r = Bool.random(using: &rng)
-    let hz = [0, 24, 30, 60, 90, 120, 23, 121][Int.random(in: 0...7, using: &rng)]
+    let hz = [0, 24, 30, 60, 80, 120, 23, 121][Int.random(in: 0...7, using: &rng)]
     let result = VB.entry(width: w, height: h, retina: r, hz: hz, ceiling: VB.largestIPad)
     let displayable = (640...8192).contains(w) && (640...8192).contains(h) && (!r || (w % 2 == 0 && h % 2 == 0 && max(w, h) >= 1600 && min(w, h) >= 1080))
     let rateOK = hz == 0 || (24...120).contains(hz)
@@ -1567,7 +1785,7 @@ check(VB.deviceLine(width: 5504, height: 4128, hz: 120, device: ownPro, among: [
       "…named as a device of Sill's names itself")
 var fitWrong = 0
 for _ in 0..<20_000 {
-    let w = Int.random(in: 640...8192, using: &rng), h = Int.random(in: 640...8192, using: &rng), fps = [24, 30, 60, 90, 120][Int.random(in: 0...4, using: &rng)]
+    let w = Int.random(in: 640...8192, using: &rng), h = Int.random(in: 640...8192, using: &rng), fps = [24, 30, 60, 80, 120][Int.random(in: 0...4, using: &rng)]
     let budget = VB.budget(VB.current[Int.random(in: 0..<VB.current.count, using: &rng)])
     guard let f = VB.fitted(width: w, height: h, fps: fps, budget: budget) else {
         if w * h * fps > budget { fitWrong += 1 }
@@ -1580,7 +1798,7 @@ for _ in 0..<20_000 {
 check(fitWrong == 0, "20,000 random sizes and budgets: scaled only past the budget, then within it, even, the shape kept, the largest such (\(fitWrong) not)")
 // What this Mac's encoder carries, beside a chosen size (Noah's agreed point 2), from what Sill measured at run time.
 check(VB.encoderNote(width: 5504, height: 4128, hz: 120, encoder: VB.Encoder()) == nil, "nothing known: no note")
-check(VB.encoderNote(width: 3840, height: 2160, hz: 60, encoder: VB.Encoder(fps: 90)) == nil, "it carries it: no note")
+check(VB.encoderNote(width: 3840, height: 2160, hz: 60, encoder: VB.Encoder(fps: 80)) == nil, "it carries it: no note")
 check(VB.encoderNote(width: 3840, height: 2160, hz: 120, encoder: VB.Encoder(fps: 61.7)) == "This Mac streams this at about 61 frames a second.",
       "slower than asked: about how fast")
 check(VB.encoderNote(width: 5120, height: 2880, hz: 60, encoder: VB.Encoder(widest: 4096)) == "This Mac’s video encoder takes at most 4096 pixels a side: Sill streams this scaled down to 4096 × 2304.",
@@ -1867,6 +2085,136 @@ check(shared.look(sn, at: 130) == .headless, "the Mac's only display: Watch's, k
 check(Life.removedLine(.shares, moved: 2, of: 2, to: "DELL P2219H", grace: 5)
       == "Virtual Desktop: another display came with its number, and a stream of either may show the other; moved 2 windows to DELL P2219H and removed it.",
       "its line")
+// Noah, 2026-12-24: it stays for as long as a device that showed it is connected, whatever that device shows now; its grace
+// counts from the last one's disconnect. Remove it when no device shows it (off by default) is the rule before.
+check(Life(grace: 5).stays && !Life(grace: 5, stays: false).stays, "it stays for a connected device unless told otherwise")
+var held = Life(grace: 5)
+var hl = asked
+check(held.look(hl, at: 0) == .make, "made when shown, as ever")
+held.made(.virtualDesktop, at: 0)
+hl.exists = true
+hl.held = true
+hl.shown = false
+check(held.look(hl, at: 10) == .keep(until: nil) && held.look(hl, at: 5_000) == .keep(until: nil), "stepped away, its device connected: it stays, with nothing to look at later")
+hl.locked = true
+check(held.look(hl, at: 5_010) == .keep(until: nil), "…locked too")
+hl.locked = false
+check(held.look(hl, at: 5_100) == .keep(until: nil), "…and after the unlock, no grace from it")
+hl.held = false
+check(held.look(hl, at: 6_000) == .keep(until: 6_005), "its device gone: its grace from then")
+hl.held = true
+check(held.look(hl, at: 6_004) == .keep(until: nil), "…back within it: held again")
+hl.held = false
+check(held.look(hl, at: 7_000) == .keep(until: 7_005) && held.look(hl, at: 7_005) == .remove(.grace), "…gone for good: removed its grace after")
+held.removed(at: 7_005)
+hl.exists = false
+hl.held = true
+check(held.look(hl, at: 7_100) == .idle, "never made for a device that only holds one: shown alone")
+// Everything else as it is: off console, switched off, another display with its number.
+for (name, change, why) in [("off console", { $0.offConsole = true }, .offConsole), ("switched off", { $0.switchOn = false }, .switchedOff),
+                            ("another display's number", { $0.shares = true }, .shares)] as [(String, (inout Life.Seen) -> Void, Life.Why)] {
+    var other = Life(grace: 5)
+    var os = asked
+    _ = other.look(os, at: 0)
+    other.made(.virtualDesktop, at: 0)
+    os.exists = true; os.held = true; os.shown = false
+    change(&os)
+    check(other.look(os, at: 50) == .remove(why), "held, \(name): gone at once, as ever")
+}
+// The main display beside a real screen: held, it gives the main place back, as shown; where macOS does not take it, it goes.
+var heldMain = Life(grace: 5)
+var hm = asked
+_ = heldMain.look(hm, at: 0)
+heldMain.made(.virtualDesktop, at: 0)
+hm.exists = true; hm.held = true; hm.shown = false; hm.isMain = true
+check(heldMain.look(hm, at: 100) == .keep(until: 102) && heldMain.look(hm, at: 102) == .handBack, "held, the main display: its place given back after 2 s")
+var heldRefused = heldMain
+heldRefused.handedBack(took: false)
+check(heldRefused.look(hm, at: 103) == .remove(.main), "…not taken: gone (no device would see this Mac's menu bar)")
+heldMain.handedBack(took: true)
+hm.isMain = false
+check(heldMain.look(hm, at: 103) == .keep(until: nil), "…taken: it stays")
+hm.isMain = true; hm.locked = true
+check(heldMain.look(hm, at: 200) == .keep(until: 202) && heldMain.look(hm, at: 202) == .handBack, "…locked too")
+hm.locked = false; hm.switchOn = false
+check(heldMain.look(hm, at: 210) == .remove(.main), "…switched off: gone, not given back")
+// The Mac's last screen goes and comes back while a device holds it: the Virtual Desktop again.
+var heldRole = Life(grace: 5)
+var hr = asked
+_ = heldRole.look(hr, at: 0)
+heldRole.made(.virtualDesktop, at: 0)
+hr.exists = true; hr.held = true; hr.shown = false; hr.realScreens = 0; hr.isMain = true
+check(heldRole.look(hr, at: 10) == .headless, "held, the last real screen gone: the headless display")
+hr.realScreens = 1
+check(heldRole.look(hr, at: 20) == .headless && heldRole.staysInstead(hr), "…back, the main display still: it stays instead of the headless release")
+hr.isMain = false
+check(heldRole.look(hr, at: 21) == .keep(until: nil) && heldRole.role == .virtualDesktop, "…an extra display: the Virtual Desktop again, held")
+// The switch on: the rule before, and what a change of it does to one that is there.
+var only = Life(grace: 5, stays: false)
+var ol = asked
+_ = only.look(ol, at: 0)
+only.made(.virtualDesktop, at: 0)
+ol.exists = true; ol.held = true; ol.shown = false
+check(only.look(ol, at: 10) == .keep(until: 15) && only.look(ol, at: 15) == .remove(.grace), "the switch on: gone 5 s after no device shows it, its device connected or not")
+only.stays = true
+check(only.look(ol, at: 16) == .keep(until: nil), "…turned off before it went: held")
+only.stays = false
+check(only.look(ol, at: 100) == .keep(until: 105) && only.look(ol, at: 105) == .remove(.grace), "…turned on while it only stays for its device: its grace from then")
+// Who holds it.
+do {
+    typealias H = Life.Holders
+    let ipad = H.Device.key(Data([1])), phone = H.Device.key(Data([2]))
+    let object = NSObject(), guest = H.Device.session(ObjectIdentifier(object))
+    var h = H()
+    h.look(exists: false, shown: true, connected: [ipad])
+    check(!h.hold([ipad]), "asked for and not made yet: held by none")
+    h.look(exists: true, shown: true, connected: [ipad, guest])
+    check(h.hold([ipad]) && h.hold([guest]) && h.hold([ipad, phone]), "each device connected while it is shown holds it: they all see the one picture")
+    h.look(exists: true, shown: false, connected: [ipad, guest, phone])
+    check(!h.hold([phone]) && h.hold([guest, phone]) && !h.hold([]), "one that came while something else showed never holds it")
+    h.look(exists: true, shown: false, connected: [phone])
+    check(!h.hold([phone]) && !h.hold([guest]) && h.hold([ipad]), "gone: a session without a key is forgotten (its identifier may be another's), a device with one is known again")
+    h.look(exists: true, shown: true, connected: [phone])
+    check(h.hold([phone]) && h.hold([ipad]), "…the other shows it now: it holds it too")
+    h.look(exists: false, shown: false, connected: [ipad, phone])
+    h.look(exists: true, shown: false, connected: [ipad, phone])
+    check(!h.hold([ipad, phone]) && h.showed.isEmpty, "removed: the next one is held by who shows that")
+}
+// A new size waits until a device shows it anew.
+do {
+    var r = Life.Refit()
+    check(!r.look(due: false, shown: true) && !r.look(due: false, shown: false) && !r.look(due: false, shown: true), "the size it was made for: nothing")
+    check(!r.look(due: true, shown: true) && !r.look(due: true, shown: true), "another chosen while a device looks at it: not under its eyes")
+    check(!r.look(due: true, shown: false) && !r.look(due: true, shown: false), "…nor while none does")
+    check(r.look(due: true, shown: true), "…shown anew: now")
+    check(!r.look(due: false, shown: true) && !r.look(due: true, shown: true), "made again: another after that waits again")
+    _ = r.look(due: true, shown: false)
+    check(!r.look(due: false, shown: false) && !r.look(due: true, shown: true) , "the choice taken back meanwhile: nothing")
+}
+check(Life.refitLine == "Virtual Desktop: it should have another size since it was made; removed it: the next one is made at that size.", "its line")
+// HDR turned on or off (HDRPolicy.remakes): another takes its place while a device shows it, so the main display never shows
+// (Noah, 2026-12-25); shown by none it goes; not under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
+// macOS reads no mode of it since another of Sill's displays had its number for a moment (SillDisplays.unread; Noah's Mac,
+// 2026-12-26): gone and made again by the same rules, shown or not, but under a locked screen.
+var blind = Life(grace: 30)
+var bn = asked
+_ = blind.look(bn, at: 0)
+blind.made(.virtualDesktop, at: 0)
+bn.exists = true
+bn.unread = true
+check(blind.look(bn, at: 2) == .spaced(.remove(.unread), until: 3), "no mode read: gone, once the spacing allows")
+bn.locked = true
+check(blind.look(bn, at: 5) == .keep(until: nil), "…not under a locked screen")
+bn.locked = false; bn.shown = false
+check(blind.look(bn, at: 6) == .remove(.unread), "…a window of a device's streaming beside it: gone at once, not after its grace")
+blind.removed(at: 6)
+bn.exists = false; bn.unread = false
+check(blind.look(bn, at: 7) == .idle, "…and not made again while no device shows it")
+bn.shown = true
+check(blind.look(bn, at: 7.5) == .spaced(.make, until: 9), "a device back on it within 3 s has the main display until then")
+check(blind.look(bn, at: 9) == .make, "…and made again for the device that comes back to it")
+check(Life.removedLine(.unread, moved: 1, of: 1, to: "Built-in Retina Display", grace: 5)
+      == "Virtual Desktop: macOS reads no size of it any more, since another display had its number for a moment; moved 1 window to Built-in Retina Display and removed it.", "its line")
 // HDR turned on or off (HDRPolicy.remakes): made anew, though a device shows it, 3 s after its removal; not
 // under a locked screen, nor while it is the Mac's only display; switched off meanwhile, that is why it goes.
 var light = Life(grace: 30)
@@ -1875,8 +2223,25 @@ _ = light.look(hn, at: 0)
 light.made(.virtualDesktop, at: 0)
 hn.exists = true
 hn.remakes = true
-check(light.look(hn, at: 2) == .spaced(.remove(.hdr), until: 3), "HDR turned on 2 s after its make: the spacing holds")
-check(light.look(hn, at: 50) == .remove(.hdr), "HDR turned on: gone, though a device shows it")
+check(light.look(hn, at: 2) == .spaced(.swap(.hdr), until: 3), "HDR turned on 2 s after its make: the spacing holds")
+check(light.look(hn, at: 50) == .swap(.hdr), "HDR turned on while a device shows it: another in its place, never gone from under it")
+var turned = light
+turned.made(.virtualDesktop, at: 50)
+turned.swapped(at: 51)
+check(turned.role == .virtualDesktop && turned.madeAt == 50 && Array(turned.changes.suffix(2)) == [50, 51], "a swap: the Virtual Desktop throughout, two changes in the minute")
+check(turned.look(hn, at: 53) == .spaced(.swap(.hdr), until: 54) && turned.look(hn, at: 54) == .swap(.hdr), "Color changed back at once: 3 s after the old one went")
+hn.remakes = false
+check(turned.look(hn, at: 55) == .keep(until: nil), "…and kept once it is as it should be")
+hn.remakes = true
+hn.guardHolds = true
+check(light.look(hn, at: 50) == .remove(.hdr), "the guard for #380 holds: no display is made, so none takes its place")
+hn.guardHolds = false
+hn.available = false
+check(light.look(hn, at: 50) == .remove(.hdr), "nor where Sill can make none")
+hn.available = true
+hn.shown = false
+check(light.look(hn, at: 50) == .remove(.hdr), "shown by none: it goes, and the next make has it right")
+hn.shown = true
 hn.locked = true
 check(light.look(hn, at: 51) == .keep(until: nil), "…not under a locked screen")
 hn.locked = false
@@ -1890,9 +2255,101 @@ check(light.look(hn, at: 54) == .spaced(.make, until: 56) && light.look(hn, at: 
 hn.exists = true
 hn.remakes = true
 hn.realScreens = 0
-check(light.look(hn, at: 90) == .headless, "the Mac's only display: Watch's, kept as it is")
+check(light.look(hn, at: 90) == .headless, "the Mac's only display, no device there: Watch's, kept as it is")
+hn.watched = true
+check(light.look(hn, at: 90) == .swap(.hdr), "…a device there: another in its place, never removed")
+hn.shown = false
+check(light.look(hn, at: 90) == .swap(.hdr), "…whatever the device shows")
+hn.shown = true
+for (what, set) in [("locked", { $0.locked = true }), ("off console", { $0.offConsole = true }), ("the guard holds", { $0.guardHolds = true }), ("HDR as it should be", { $0.remakes = false })]
+    as [(String, (inout Life.Seen) -> Void)] {
+    var h = hn
+    set(&h)
+    var l = light
+    check(l.look(h, at: 90) == .headless, "…not while \(what)")
+}
+check(Life.swappedLine(hdr: true, ids: (old: 7, new: 8), ms: 700, moved: 1, of: 1, held: true, headless: true)
+      .hasPrefix("Headless display: Color changed, so an HDR display took its place (id 7, then 8) in 700 ms; 1 window went over."), "its line")
+// In place (VirtualDesktopColor), where it can: the same display, whoever shows it, and nothing made.
+var still = Life(grace: 30)
+var ip = asked
+_ = still.look(ip, at: 0)
+still.made(.virtualDesktop, at: 0)
+ip.exists = true; ip.remakes = true; ip.inPlace = true
+check(still.look(ip, at: 2) == .spaced(.inPlace(.hdr), until: 3), "Color changed 2 s after its make: the spacing holds")
+check(still.look(ip, at: 50) == .inPlace(.hdr), "Color changed while a device shows it: in place, no other display")
+ip.guardHolds = true
+check(still.look(ip, at: 50) == .inPlace(.hdr), "...the guard for #380 has no say: nothing is made")
+ip.guardHolds = false
+ip.available = false
+check(still.look(ip, at: 50) == .remove(.hdr), "...not where Sill can do nothing with displays")
+ip.available = true
+ip.shown = false
+check(still.look(ip, at: 51) == .inPlace(.hdr), "...shown by none, too: its windows stay on it")
+ip.shown = true
+ip.locked = true
+check(still.look(ip, at: 52) == .keep(until: nil), "...not under a locked screen")
+ip.locked = false
+ip.switchOn = false
+check(still.look(ip, at: 53) == .remove(.switchedOff), "...switched off meanwhile: gone, for that")
+ip.switchOn = true
+let madeThen = still.madeAt
+still.changedInPlace(at: 54)
+check(still.role == .virtualDesktop && still.madeAt == madeThen && still.changes == [0, 54], "changed: the display it was, one change for the spacing")
+check(still.look(ip, at: 55) == .spaced(.inPlace(.hdr), until: 57) && still.look(ip, at: 57) == .inPlace(.hdr), "changed back at once: 3 s after")
+ip.inPlace = false
+check(still.look(ip, at: 60) == .swap(.hdr), "it failed to once: another takes its place")
+ip.realScreens = 0; ip.inPlace = true
+check(still.look(ip, at: 70) == .headless, "the Mac's only display, no device there: Watch's, kept as it is")
+ip.watched = true
+check(still.look(ip, at: 71) == .inPlace(.hdr), "...a device there: in place, no other display")
+ip.guardHolds = true
+check(still.look(ip, at: 72) == .inPlace(.hdr), "...the guard has no say")
+ip.locked = true
+check(still.look(ip, at: 73) == .headless, "...not while locked")
+check(Life.waitedLine(.inPlace(.hdr), waited: 1.2, fullMinute: false) == "Virtual Desktop: waited 1.2 s before changing it (3 s since the last change).", "one that waited")
+check(Life.swapFailedLine(hdr: true, why: "x", changed: true)
+      == "Virtual Desktop: another HDR display could not take its place (x); it stays, and apps that were open may show HDR wrong until they are opened again.", "a swap that came to nothing after it had changed")
 check(Life.removedLine(.hdr, moved: 1, of: 1, to: "DELL P2219H", grace: 5)
       == "Virtual Desktop: HDR was turned on or off, and it is made anew for that; moved 1 window to DELL P2219H and removed it.", "its line")
+// …and while a device that showed it only holds it: when a device shows it again, as for a new size.
+var lit = Life(grace: 5)
+var hw = asked
+_ = lit.look(hw, at: 0)
+lit.made(.virtualDesktop, at: 0)
+hw.exists = true; hw.held = true; hw.shown = false; hw.remakes = true
+check(lit.look(hw, at: 50) == .keep(until: nil) && lit.waitsForHDR(hw), "HDR turned on while its device shows something else: it stays, its windows with it")
+hw.shown = true
+check(!lit.waitsForHDR(hw) && lit.look(hw, at: 60) == .swap(.hdr), "…shown again: another takes its place then")
+hw.shown = false; lit.stays = false
+check(!lit.waitsForHDR(hw) && lit.look(hw, at: 61) == .remove(.hdr), "…with Remove it when no device shows it: at once, as before")
+lit.stays = true; hw.inPlace = true
+check(!lit.waitsForHDR(hw) && lit.look(hw, at: 70) == .inPlace(.hdr), "…held, where it can change in place: at once, its windows where they are")
+hw.available = false
+check(lit.waitsForHDR(hw) && lit.look(hw, at: 71) == .keep(until: nil), "…not where Sill can do nothing with displays: it waits")
+// What becomes of a swap.
+let likeDuo = VDS.Size(widthPt: 979, heightPt: 612, scale: 2)
+func swapEnd(_ came: VDS.Size?, shares: String? = nil, listed: Bool = true, locked: Bool = false) -> Life.SwapEnd {
+    Life.swapEnd(like: likeDuo, came: came, shares: shares, listed: listed, locked: locked)
+}
+check(swapEnd(likeDuo) == .turnOver, "up as the old one was: the windows go over and the old one goes")
+check(swapEnd(nil, listed: false) == .back(why: "the new display never came up"), "never up: the old one stays")
+check(swapEnd(VDS.Size(widthPt: 1958, heightPt: 1224, scale: 1)) == .back(why: "the new display came up at 1958×1224 @1×, not 979×612 @2×"), "at another mode: the old one stays")
+check(swapEnd(likeDuo, shares: "mixed up") == .back(why: "mixed up"), "with another display's number: nothing may stream it")
+check(swapEnd(likeDuo, listed: false) == .back(why: "macOS does not offer the new display to stream"), "not to be streamed: the old one stays, never the main display")
+check(swapEnd(likeDuo, locked: true) == .back(why: nil) && swapEnd(nil, locked: true) == .back(why: nil), "locked meanwhile: nothing refused, asked again")
+check(Life.swappedLine(hdr: true, ids: (old: 184, new: 185), ms: 840, moved: 2, of: 2, held: true)
+      == "Virtual Desktop: Color changed, so an HDR display took its place (id 184, then 185) in 840 ms; 2 windows went over. The devices kept the last picture meanwhile.", "a swap's line")
+check(Life.swappedLine(hdr: false, ids: (old: 185, new: 186), ms: 900, moved: 1, of: 1, held: true)
+      == "Virtual Desktop: Color changed, so an SDR display took its place (id 185, then 186) in 900 ms; 1 window went over. The devices kept the last picture meanwhile.", "…back to SDR, one window")
+check(Life.swappedLine(hdr: true, ids: (old: 1, new: 2), ms: 5, moved: 1, of: 3, held: false)
+      == "Virtual Desktop: Color changed, so an HDR display took its place (id 1, then 2) in 5 ms; 1 of 3 windows went over (the rest go where macOS puts them).", "…not all of them, and no picture held")
+check(Life.swappedLine(hdr: true, ids: nil, ms: 12, moved: 0, of: 0, held: true)
+      == "Virtual Desktop: Color changed, so an HDR display took its place in 12 ms. The devices kept the last picture meanwhile. (TEST ONLY: none was made.)", "…a test host's")
+check(Life.swapFailedLine(hdr: true, why: "it never came up")
+      == "Virtual Desktop: could not be made anew for HDR (it never came up); it stays as it was, sent in SDR, until Color is chosen again."
+      && Life.swapFailedLine(hdr: false, why: "x").contains("anew for SDR (x)"), "a swap that came to nothing")
+check(Life.waitedLine(.swap(.hdr), waited: 1.2, fullMinute: false) == "Virtual Desktop: waited 1.2 s before making it anew (3 s since the last change).", "one that waited")
 // The spacing's minute: ten changes, then a minute after the first of them; ten kept.
 var minute = Life(grace: 30)
 for i in 0..<10 { minute.removed(at: Double(i) * 3) }
@@ -1914,6 +2371,9 @@ check(Life.removedLine(.grace, moved: 3, of: 3, to: "Built-in Retina Display", g
       == "Virtual Desktop: no device has shown it for 30 s; moved 3 windows to Built-in Retina Display and removed it.", "the grace's line, as the plan words it")
 check(Life.removedLine(.grace, moved: 0, of: 0, to: "Built-in Retina Display", grace: 5)
       == "Virtual Desktop: no device has shown it for 5 s; removed it.", "…with Settings' 5 s, the default (the line Noah's first test reads)")
+check(Life.removedLine(.grace, moved: 2, of: 2, to: "LEN P24q-20", grace: 5, stays: true)
+      == "Virtual Desktop: the devices that showed it have been gone for 5 s; moved 2 windows to LEN P24q-20 and removed it.", "…while it stays for connected devices: what its grace counted from")
+check(Life.words(.switchedOff, grace: 5, stays: true) == "turned off" && Life.words(.main, grace: 5, stays: true) == Life.words(.main, grace: 5), "…the other reasons as they are")
 check(Life.removedLine(.main, moved: 0, of: 0, to: "DELL U2723QE", grace: 5)
       == "Virtual Desktop: no device shows it, and it was the main display beside a real screen; removed it.", "the main display's")
 check(Life.removedLine(.switchedOff, moved: 1, of: 1, to: "DELL U2723QE", grace: 5) == "Virtual Desktop: turned off; moved 1 window to DELL U2723QE and removed it.",
@@ -1958,7 +2418,7 @@ qs.exists = true
 qs.shown = false
 check(quick.look(qs, at: 5) == .keep(until: 8) && quick.look(qs, at: 8) == .remove(.grace), "a 3 s grace: kept 3 s, then removed")
 // Settings' wait (HostConfig.virtualDesktopWait; Noah, 2026-11-29: "a choice in Settings of 5 or 30 seconds, with 5 as the
-// default"): a device that steps away and back around the 5 seconds, the spacing that now matters more, and the wait
+// default"; 30 in Sill.app since 2026-12-26): a device that steps away and back around the 5 seconds, the spacing that now matters more, and the wait
 // changed while the Virtual Desktop lingers (it counts from the same last show).
 var five = Life(grace: 5)
 var fs = asked
@@ -2023,7 +2483,7 @@ do {
         case .make: l.made(.virtualDesktop, at: t); s.exists = true; changes.append(t)
         case .remove: l.removed(at: t); s.exists = false; changes.append(t)
         case .spaced: spacedLooks += 1
-        case .keep, .idle, .headless, .handBack: break
+        case .keep, .idle, .headless, .handBack, .swap, .inPlace: break
         }
         if let last = changes.last, changes.count > 1, last - changes[changes.count - 2] < 3 - 1e-9, bad.isEmpty { bad = "two changes \(last - changes[changes.count - 2]) s apart at \(t)" }
         if changes.count > 10, changes[changes.count - 1] - changes[changes.count - 11] < 60 - 1e-9, bad.isEmpty { bad = "eleven changes in a minute at \(t)" }
@@ -2082,8 +2542,8 @@ check(note(off: true) == "Not while another user is on this Mac’s screen.", "t
 check(Words.panelFootnote(on: false, mac: "Mac mini", size: (1218, 800), hz: 60)
       == "A desktop of its own for your devices, after Mac mini’s screens. Turning it on shows it.", "the panel, off: what it is, no size")
 check(Words.panelFootnote(on: true, mac: "Mac mini", size: (1218, 800), hz: 60)
-      == "Tap Desktop to step to it. It is here only while a device shows it. Its size: 1218 × 800 at 60 Hz.", "on: how to reach it, its size and rate")
-check(Words.panelFootnote(on: true, mac: "Mac mini", size: nil, hz: 60) == "Tap Desktop to step to it. It is here only while a device shows it.",
+      == "Tap Desktop to step to it. It goes away once your devices no longer need it. Its size: 1218 × 800 at 60 Hz.", "on: how to reach it, its size and rate")
+check(Words.panelFootnote(on: true, mac: "Mac mini", size: nil, hz: 60) == "Tap Desktop to step to it. It goes away once your devices no longer need it.",
       "on with no size said: no size")
 check(Words.sizeLine(widthPt: 800, heightPt: 1218, hz: nil) == "Its size: 800 × 1218.", "a size with no rate")
 check(Words.startRow == "Start on the Virtual Desktop", "Start on the Virtual Desktop's row (Noah, 2026-12-22)")
@@ -2093,27 +2553,41 @@ check(Words.startFootnote(virtualDesktopOn: false, mac: "Studio")
       == "With Virtual Desktop on, connecting can go straight to it instead of Studio’s main screen.", "…dimmed, what it needs, with the Mac's name")
 check(Words.unpaired(mac: "Mac mini") == "Only a device paired with Mac mini can change this.", "unpaired: why the switch is disabled")
 // Sill for Mac: Settings › Displays' status, the menu's subtitle, the card.
-check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: true, seconds: 5) == "Showing on iPad mini: 1218 × 800, 60 Hz",
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: true, seconds: 5, onlyShown: false) == "Showing on iPad mini: 1218 × 800, 60 Hz",
       "the status while a device shows it, as the plan words it")
-check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 30)
-      == "1218 × 800, 60 Hz, for iPad mini, until no device has shown it for 30 seconds", "…made and kept, no device showing it")
-check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: nil, shown: false, seconds: 5)
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 30, onlyShown: true)
+      == "1218 × 800, 60 Hz, for iPad mini, until no device has shown it for 30 seconds", "…made and kept, no device showing it, with Remove it when no device shows it")
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 30, onlyShown: false)
+      == "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 30 seconds", "…and as it is by default (Noah, 2026-12-24 and 2026-12-26)")
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: "iPad mini", shown: false, seconds: 5, onlyShown: false)
+      == "1218 × 800, 60 Hz, for iPad mini, until its devices have been gone for 5 seconds", "…and with 5 seconds chosen")
+check(Words.status(widthPt: 1218, heightPt: 800, hz: 60, device: nil, shown: false, seconds: 5, onlyShown: true)
       == "1218 × 800, 60 Hz, until no device has shown it for 5 seconds", "…with Settings' 5 s: the wait in force")
-check(Words.status(widthPt: 1920, heightPt: 1080, hz: 60, device: nil, shown: true, seconds: 30) == "Showing: 1920 × 1080, 60 Hz", "…no device known")
+check(Words.status(widthPt: 1920, heightPt: 1080, hz: 60, device: nil, shown: true, seconds: 30, onlyShown: true) == "Showing: 1920 × 1080, 60 Hz", "…no device known")
 check(Words.menuSubtitle(on: false, note: "x", shownOn: "iPad mini", size: (1218, 800), hz: 60) == "A desktop for your devices, after your screens",
       "the menu, off: what it is, whatever else")
 check(Words.menuSubtitle(on: true, note: "Needs Screen Recording.", shownOn: nil, size: nil, hz: nil) == "Needs Screen Recording.",
       "…on where it cannot be made: why")
 check(Words.menuSubtitle(on: true, note: nil, shownOn: "iPad mini", size: (1218, 800), hz: 60) == "On iPad mini: 1218 × 800, 60 Hz",
       "…shown: on which device, its size and rate")
-check(Words.menuSubtitle(on: true, note: nil, shownOn: nil, size: nil, hz: nil) == "Tap Desktop on your device to step to it", "…on, not shown")
+check(Words.menuSubtitle(on: true, note: nil, shownOn: nil, size: nil, hz: nil) == "Tap Desktop on your device to step to it", "…on, not made")
+check(Words.menuSubtitle(on: true, note: nil, shownOn: nil, size: (1218, 800), hz: 60) == "Not shown now: tap Desktop on your device to go back to it",
+      "…made, and no device shows it now")
 check(Words.cardTitle(widthPt: 1218, heightPt: 800) == "Virtual Desktop · 1218×800", "the card's source row")
-check(Words.macSwitch == "Add a desktop for your devices" && Words.macFootnote(seconds: 30).contains("move to your main screen 30 seconds after no device shows it")
-      && Words.pickersFootnote.contains("next time")
-      && Words.pickersFootnote.contains("Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop."), "Settings › Displays' switch and footnotes")
-check(Words.macFootnote(seconds: 5).contains("move to your main screen 5 seconds after no device shows it")
-      && !Words.macFootnote(seconds: 5).contains("30"), "the footnote says the wait in force (Settings' 5 s by default)")
-check(Words.waitMacPicker == "Keep it after no device shows it", "Settings › Displays' wait, in the form of Stay dark after the last device leaves")
+check(Words.macSwitch == "Add a desktop for your devices" && Words.macFootnote(seconds: 30, onlyShown: true).contains("and is here only while a device shows it. Windows you leave on it move to your main screen 30 seconds after no device shows it, and go back")
+      && Words.pickersFootnote.contains("A new size applies the next time a device steps to the Virtual Desktop.")
+      && Words.pickersFootnote.contains("Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop, except at 80 fps: there it refreshes at 80 Hz too, so the frames stay even, unless a faster device is connected.")
+      && Words.pickersFootnote.hasSuffix("80 fps needs a ProMotion iPhone, 120 fps a ProMotion iPhone or iPad."), "Settings › Displays' switch and footnotes")
+check(Words.macFootnote(seconds: 5, onlyShown: false).contains("and stays until that device disconnects. Windows you leave on it move to your main screen 5 seconds after that, and go back")
+      && !Words.macFootnote(seconds: 5, onlyShown: false).contains("30") && !Words.macFootnote(seconds: 5, onlyShown: false).contains("only while")
+      && Words.macFootnote(seconds: 5, onlyShown: true).contains("5 seconds after no device shows it")
+      && Words.macFootnote(seconds: 30, onlyShown: false).contains("stays until that device disconnects. Windows you leave on it move to your main screen 30 seconds after that"),
+      "the footnote says the wait in force (30 s by default, 5 chosen) and what it counts from")
+check(Words.waitMacPicker(onlyShown: true) == "Keep it after no device shows it" && Words.waitMacPicker(onlyShown: false) == "Keep it after your device disconnects",
+      "Settings › Displays' wait, in the form of Stay dark after the last device leaves")
+check(Words.onlyShownMacSwitch == "Remove it when no device shows it"
+      && Words.onlyShownMacNote == "Off, it stays while your device is connected, so windows on it don’t move to this Mac’s screens when you look at something else.",
+      "the switch back to the rule before 2026-12-24, and its note")
 check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 30) == "30 seconds" && Words.waitChoice(seconds: 1) == "1 second",
       "its two choices, as the dark's")
 
@@ -2132,20 +2606,61 @@ check(Words.waitChoice(seconds: 5) == "5 seconds" && Words.waitChoice(seconds: 3
 // And #357's: in a third of them a dock's monitors come back with its number now and then; it goes at once then, shown or
 // not (the one thing that takes it from under a device), but not under a locked screen nor before the spacing.
 var tally: [String: Int] = [:]
-let invariants = ["never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
+/// The frozen rule's answer in the new one's words.
+func now(_ d: LifeBefore.Decision) -> Life.Decision {
+    func why(_ w: LifeBefore.Why) -> Life.Why {
+        switch w {
+        case .grace: return .grace
+        case .switchedOff: return .switchedOff
+        case .offConsole: return .offConsole
+        case .main: return .main
+        case .shares: return .shares
+        case .hdr: return .hdr
+        }
+    }
+    switch d {
+    case .idle: return .idle
+    case .headless: return .headless
+    case .keep(let until): return .keep(until: until)
+    case .make: return .make
+    case .handBack: return .handBack
+    case .remove(let w): return .remove(why(w))
+    case .swap(let w): return .swap(why(w))
+    case .inPlace(let w): return .inPlace(why(w))
+    case .spaced(.make, let until): return .spaced(.make, until: until)
+    case .spaced(.remove(let w), let until): return .spaced(.remove(why(w)), until: until)
+    case .spaced(.swap(let w), let until): return .spaced(.swap(why(w)), until: until)
+    case .spaced(.inPlace(let w), let until): return .spaced(.inPlace(why(w)), until: until)
+    }
+}
+func before(_ s: Life.Seen) -> LifeBefore.Seen {
+    LifeBefore.Seen(switchOn: s.switchOn, shown: s.shown, locked: s.locked, offConsole: s.offConsole, available: s.available,
+                    guardHolds: s.guardHolds, exists: s.exists, isMain: s.isMain, realScreens: s.realScreens, shares: s.shares, remakes: s.remakes,
+                    inPlace: s.inPlace)
+}
+let invariants = ["as before 2026-12-24", "stays while held", "never two", "made only when asked", "made when asked", "spacing", "headless is Watch's", "off console at once",
                   "never main", "none for nobody", "switched off goes", "locked keeps", "removal reasons", "answers",
-                  "never from under a device", "given back when due", "given back only when due", "given back at the make", "shared goes"]
+                  "never from under a device", "given back when due", "given back only when due", "given back at the make", "shared goes", "swapped under a device"]
 for session in 0..<5_000 {
     // Settings' two waits, half the sessions each (2026-11-29: 5 s by default), and in a seventh of them the person
     // changing it now and then while the session runs (the coordinator sets it at once).
     var grace = session % 2 == 0 ? 5.0 : 30.0
     let flips = session % 7 == 3
-    var l = Life(grace: grace)
+    // Noah, 2026-12-24: a third of them with no device that holds it, a third held by the devices that showed it (and in
+    // some the switch flipped now and then), and a third held too with Remove it when no device shows it on. The first and
+    // the last run beside the rule as it was (LifeBefore), whose every answer is the same.
+    let mode = (session / 3) % 3
+    var stays = mode != 2
+    let asBefore = mode != 1
+    var holding = false                             // a device that showed this display is connected
+    var l = Life(grace: grace, stays: stays)
+    var old = LifeBefore(grace: grace)
     var s = Life.Seen()
     s.realScreens = Int.random(in: 0...2, using: &rng)
     let churn = session % 5 == 0                    // a device flipping the switch and stepping as fast as it can
     let quiet = session % 5 == 1                    // the switch on, a device stepping on and off it now and then
     let docked = session % 3 == 1                   // a dock's monitors coming back with its number
+    var canInPlace = session % 2 == 0               // Color changes in place, until it fails to
     s.switchOn = quiet || Bool.random(using: &rng)
     let showRate = churn ? 1.5 : quiet ? 0.03 : [0.05, 0.2, 0.5].randomElement(using: &rng)!
     let switchRate = churn ? 0.8 : quiet ? 0 : [0.0, 0.02, 0.1].randomElement(using: &rng)!
@@ -2173,34 +2688,43 @@ for session in 0..<5_000 {
         let dt = Double.random(in: 0.05...0.6, using: &rng)
         t += dt
         func happens(_ rate: Double) -> Bool { Double.random(in: 0..<1, using: &rng) < rate * dt }
+        if mode != 0, exists, role == .virtualDesktop, s.shown { holding = true }     // as the last look found it
         if happens(lockRate), !s.offConsole { s.locked.toggle() }
         if happens(consoleRate) { s.offConsole.toggle(); if s.offConsole { s.locked = false } }
         if happens(showRate) { s.shown.toggle() }
+        if holding, happens(0.03) { holding = false; s.shown = false }                // its devices disconnect
+        if !exists { holding = false }
+        s.held = holding
+        if mode == 1, flips, happens(0.02) { stays.toggle(); l.stays = stays; tally["the switch flipped", default: 0] += 1 }
         if happens(0.2) { wants.toggle() }
         if s.locked || s.offConsole { s.shown = false }          // locked or off console, only the main display streams
         if happens(switchRate) { s.switchOn.toggle() }
         if happens(realRate) { s.realScreens = Int.random(in: 0...2, using: &rng) }
         if happens(0.004) { s.available.toggle() }
         if happens(0.004) { s.guardHolds.toggle() }
-        if flips, happens(0.02) { grace = grace == 5 ? 30 : 5; l.graceSeconds = grace; tally["grace changed", default: 0] += 1 }
+        if flips, happens(0.02) { grace = grace == 5 ? 30 : 5; l.graceSeconds = grace; old.graceSeconds = grace; tally["grace changed", default: 0] += 1 }
         if exists {
             if s.realScreens == 0 { s.isMain = true }
             else if prevReal == 0 { s.isMain = Bool.random(using: &rng) }   // macOS may leave it the main display, or not
             else if happens(mainRate) { s.isMain.toggle() }                 // the person in System Settings › Displays
         } else { s.isMain = false }
         if !exists || s.realScreens == 0 { s.shares = false } else if docked, happens(0.03) { s.shares = true }
+        if !exists || s.realScreens == 0 { s.unread = false } else if docked, happens(0.01) { s.unread = true }        // its number was another's for a moment
         if !exists || s.realScreens == 0 { s.remakes = false } else if docked, happens(0.01) { s.remakes = true }      // HDR turned on or off
+        s.inPlace = s.remakes && canInPlace
         prevReal = s.realScreens
         // The check's own records, in the plan's words.
-        if s.shown || wasShown { lastShown = t }
-        wasShown = s.shown
+        let kept = s.shown || (stays && s.held)
+        if kept || wasShown { lastShown = t }
+        wasShown = kept
         if wasLocked, !s.locked { lastUnlock = t }
         wasLocked = s.locked
         if s.realScreens > 0 { if realSince == nil { realSince = t }; realGone = nil } else { realSince = nil; if realGone == nil { realGone = t } }
         if s.switchOn { offSince = nil } else if offSince == nil { offSince = t }
         if exists, s.isMain, s.realScreens > 0 { if mainSeen == nil { mainSeen = t } } else { mainSeen = nil }
         let mayGive = given < 3 && !refused
-        let onIt = s.shown && s.switchOn && !s.locked && !s.offConsole        // a device shows it, or asks to
+        let onIt = kept && s.switchOn && !s.locked && !s.offConsole           // a device shows it, asks to, or holds it
+        let gives = kept && s.switchOn && !s.offConsole                       // (held, the main place goes back locked too)
         if exists, s.realScreens == 0 { role = .headless }
         if exists, role == .headless, s.realScreens > 0, onIt, !s.isMain || !mayGive {
             role = .virtualDesktop
@@ -2211,6 +2735,7 @@ for session in 0..<5_000 {
             given += 1
             let took = Double.random(in: 0..<1, using: &rng) < 0.8
             l.handedBack(took: took)
+            old.handedBack(took: took)
             if took { s.isMain = false } else { refused = true }
             mainSeen = nil
         }
@@ -2218,16 +2743,37 @@ for session in 0..<5_000 {
         let free = allowed()
         s.exists = exists
         let d = l.look(s, at: t)
+        if asBefore {
+            let was = now(old.look(before(s), at: t))
+            if d != was, !s.unread { v("as before 2026-12-24", "\(d), it was \(was): \(s)") }
+            if s.held, !s.shown, exists, role == .virtualDesktop { tally["held for nothing", default: 0] += 1 }
+        }
         // The answer, against the records.
         if !exists, canMake, t >= free, d != .make { v("made when asked", "\(d) for \(s)") }
         if s.realScreens == 0, d != .idle, d != .headless { v("headless is Watch's", "\(d) with no real screen") }
-        if exists, role == .virtualDesktop, s.remakes, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+        let can = s.inPlace && s.available
+        let waits = kept && !s.shown && !can                                  // only held: HDR waits until it is shown, but in place
+        if waits, exists, role == .virtualDesktop, s.remakes { tally["held, HDR waiting", default: 0] += 1 }
+        if exists, role == .virtualDesktop, s.remakes, !waits, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
             switch d {
-            case .remove(.hdr), .spaced(.remove(.hdr), _): break
+            case .inPlace(.hdr), .spaced(.inPlace(.hdr), _): if !s.inPlace || !s.available { v("swapped under a device", "in place where it cannot: \(s)") }
+            case .swap(.hdr), .spaced(.swap(.hdr), _), .remove(.hdr), .spaced(.remove(.hdr), _): if s.inPlace, s.available { v("swapped under a device", "\(d), though it can in place: \(s)") }
+            default: break
+            }
+            switch d {
+            case .inPlace, .spaced(.inPlace, _): break
+            case .swap(.hdr), .spaced(.swap(.hdr), _): if !onIt || !canMake { v("swapped under a device", "\(s)") }
+            case .remove(.hdr), .spaced(.remove(.hdr), _): if canMake { v("swapped under a device", "\(d) though a device shows it: \(s)") }
             default: v("shared goes", "HDR turned on or off: \(d) for \(s)")
             }
         }
-        if exists, role == .virtualDesktop, s.shares, !s.remakes, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+        if exists, role == .virtualDesktop, s.unread, !s.remakes || waits, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
+            switch d {
+            case .remove(.unread), .spaced(.remove(.unread), _): break
+            default: v("shared goes", "no mode read of it: \(d) for \(s)")
+            }
+        }
+        if exists, role == .virtualDesktop, s.shares, !s.unread, !s.remakes || waits, s.switchOn, !s.locked, !s.offConsole, !s.isMain {
             switch d {
             case .remove(.shares), .spaced(.remove(.shares), _): break
             default: v("shared goes", "\(d) for \(s)")
@@ -2239,17 +2785,20 @@ for session in 0..<5_000 {
             if exists { v("never two", "a make while one exists") }
             if !canMake { v("made only when asked", "\(s)") }
             if t < free - 1e-9 { v("spacing", "a make at \(t), the next allowed at \(free)") }
-            exists = true; role = .virtualDesktop; madeAt = t
+            exists = true; role = .virtualDesktop; madeAt = t; holding = mode != 0
             s.isMain = Double.random(in: 0..<1, using: &rng) < 0.33      // as macOS had saved these screens, or not
             given = 0; refused = false; mainSeen = nil
             l.made(.virtualDesktop, at: t)
+            old.made(.virtualDesktop, at: t)
             changes.append(t)
             s.exists = true
+            if asBefore, l.handsBackAtMake(s) != old.handsBackAtMake(before(s)) { v("as before 2026-12-24", "at the make: \(s)") }
             if l.handsBackAtMake(s) != s.isMain { v("given back at the make", "\(s)") }
             if s.isMain { tally["given back at the make", default: 0] += 1; give() }
         case .handBack:
             tally["given back later", default: 0] += 1
-            if !exists || role != .virtualDesktop || !onIt { v("answers", "given back by \(String(describing: role)): \(s)") }
+            if !s.shown { tally["given back for a holder", default: 0] += 1 }
+            if !exists || role != .virtualDesktop || !gives { v("answers", "given back by \(String(describing: role)): \(s)") }
             if !mayGive || !s.isMain || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) || (mainSeen.map { t - $0 < 2 - 1e-9 } ?? true) {
                 v("given back only when due", "\(s), given \(given), refused \(refused), main since \(String(describing: mainSeen))")
             }
@@ -2260,28 +2809,58 @@ for session in 0..<5_000 {
             if !exists || role != .virtualDesktop { v("answers", "a removal of \(String(describing: role))") }
             if why != .offConsole, t < free - 1e-9 { v("spacing", "a removal (\(why)) at \(t), the next allowed at \(free)") }
             if s.locked, why != .main { v("locked keeps", "removed (\(why)) while locked") }
-            if onIt, why != .shares, why != .hdr { v("never from under a device", "removed (\(why)): \(s)") }
+            if s.shown, onIt, why != .shares, why != .unread, why != .hdr || canMake { v("never from under a device", "removed (\(why)): \(s)") }
+            // Held, it goes for another display's number, and as the main display macOS leaves it, alone: not for HDR, which
+            // waits for a device to show it.
+            if !s.shown, onIt, why != .shares, why != .unread, why != .main || mayGive { v("stays while held", "removed (\(why)): \(s)") }
+            if !s.shown, onIt, why == .main { tally["held, the main place not given back", default: 0] += 1 }
             switch why {
             case .grace:
-                if s.shown || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
+                if kept || (lastShown.map { t - $0 < grace - 1e-9 } ?? false) || (lastUnlock.map { t - $0 < grace - 1e-9 } ?? false) || t - madeAt < grace - 1e-9 {
                     v("removal reasons", "the grace's removal, last shown \(String(describing: lastShown)), unlocked \(String(describing: lastUnlock))")
                 }
             case .switchedOff: if s.switchOn { v("removal reasons", "removed as off while on") }
             case .offConsole: if !s.offConsole { v("removal reasons", "removed as off console while on it") }
             case .hdr: if !s.remakes { v("removal reasons", "made anew for HDR, HDR as it was: \(s)") }
+            case .unread: if !s.unread { v("removal reasons", "removed as unread, its mode read: \(s)") }
             case .shares: if !s.shares { v("removal reasons", "removed for its number, its own: \(s)") }
             case .main:
                 if !s.isMain || s.realScreens == 0 || (realSince.map { t - $0 < 2 - 1e-9 } ?? true) { v("removal reasons", "removed as main: \(s), real since \(String(describing: realSince))") }
             }
             exists = false; role = nil; s.isMain = false; mainSeen = nil; given = 0; refused = false
             l.removed(at: t)
+            old.removed(at: t)
+            changes.append(t)
+        case .swap(let why):
+            tally["swapped", default: 0] += 1
+            if why != .hdr || !s.remakes || !exists || role != .virtualDesktop { v("answers", "swapped (\(why)): \(s)") }
+            if t < free - 1e-9 { v("spacing", "a swap at \(t), the next allowed at \(free)") }
+            if s.locked { v("locked keeps", "swapped while locked") }
+            madeAt = t; s.isMain = false; mainSeen = nil; given = 0; refused = false; s.remakes = false
+            l.made(.virtualDesktop, at: t)
+            l.swapped(at: t)
+            old.made(.virtualDesktop, at: t)
+            old.swapped(at: t)
+            changes += [t, t]
+        case .inPlace(let why):
+            tally["in place", default: 0] += 1
+            if !s.shown, onIt { tally["held, in place", default: 0] += 1 }
+            if why != .hdr || !s.remakes || !exists || role != .virtualDesktop { v("answers", "in place (\(why)): \(s)") }
+            if t < free - 1e-9 { v("spacing", "in place at \(t), the next allowed at \(free)") }
+            if s.locked { v("locked keeps", "changed while locked") }
+            if Double.random(in: 0..<1, using: &rng) < 0.2 { canInPlace = false; continue }     // macOS refused: nothing changed, asked again another way
+            s.remakes = false
+            l.changedInPlace(at: t)
+            old.changedInPlace(at: t)
             changes.append(t)
         case .spaced(let c, let until):
             tally[free > (changes.last ?? -Double.infinity) + 3 + 1e-9 ? "spaced by the minute" : "spaced", default: 0] += 1
             if abs(until - free) > 1e-9 || until <= t { v("answers", "spaced \(c) until \(until), allowed \(free)") }
             if case .remove(.offConsole) = c { v("off console at once", "off console waits") }
+            if case .remove(.grace) = c, kept { v("stays while held", "its grace over, for the spacing: \(s)") }
         case .keep(let until):
             tally[s.locked ? "kept locked" : "kept", default: 0] += 1
+            if kept, !s.shown, !s.locked, until == nil { tally["kept for a holder", default: 0] += 1 }
             if !exists || role != .virtualDesktop { v("answers", "kept \(String(describing: role))") }
             if let until, until <= t { v("answers", "a keep until \(until)") }
         case .headless:
@@ -2291,6 +2870,7 @@ for session in 0..<5_000 {
             if l.staysInstead(s) != (exists && role == .headless && s.realScreens > 0 && onIt && s.isMain && mayGive) {
                 v("answers", "stays instead: \(l.staysInstead(s)) for \(s)")
             }
+            if asBefore, l.staysInstead(s) != old.staysInstead(before(s)) { v("as before 2026-12-24", "stays instead: \(s)") }
             if s.offConsole || (realSince.map { t - $0 >= 2 } ?? false) {
                 if l.staysInstead(s) {
                     tally["stayed instead", default: 0] += 1
@@ -2301,6 +2881,7 @@ for session in 0..<5_000 {
                 tally["headless released", default: 0] += 1
                 exists = false; role = nil; s.isMain = false; mainSeen = nil; given = 0; refused = false
                 l.removed(at: t)
+                old.removed(at: t)
                 changes.append(t)
             }
         case .idle:
@@ -2310,22 +2891,23 @@ for session in 0..<5_000 {
                 tally["headless made", default: 0] += 1
                 exists = true; role = .headless; s.isMain = true; madeAt = t; given = 0; refused = false; mainSeen = nil
                 l.made(.headless, at: t)
+                old.made(.headless, at: t)
                 changes.append(t)
             }
         }
         // After the look (and what it changed): the spacing as it stands now.
         let freeAfter = allowed()
         if exists, s.offConsole { v("off console at once", "still there off console") }
-        if exists, s.isMain, s.realScreens > 0, let r = realSince, t - r >= 2, t >= freeAfter, !s.shown || !s.switchOn {
+        if exists, s.isMain, s.realScreens > 0, let r = realSince, t - r >= 2, t >= freeAfter, !s.switchOn || !(s.shown || (kept && mayGive)) {
             v("never main", "the main display beside a real screen since \(r), shown by none: \(s)")
         }
-        if exists, role == .virtualDesktop, s.isMain, onIt, s.realScreens > 0, given < 3, !refused, let r = realSince, let m = mainSeen,
+        if exists, role == .virtualDesktop, s.isMain, gives, s.realScreens > 0, given < 3, !refused, let r = realSince, let m = mainSeen,
            t - max(r, m) >= 2 {
             v("given back when due", "the main display since \(m), a real screen since \(r), given \(given)")
         }
         if exists, role == .virtualDesktop, !s.locked, !s.offConsole, !s.isMain, t >= freeAfter {
             let from = max(lastShown ?? madeAt, lastUnlock ?? -Double.infinity, madeAt)
-            if !s.shown, t - from >= grace { v("none for nobody", "not shown since \(from) (grace \(grace) s)") }
+            if !kept, t - from >= grace { v("none for nobody", "not shown or held since \(from) (grace \(grace) s)") }
             if let o = offSince, o < t { v("switched off goes", "off since \(o)") }
         }
     }
@@ -2345,9 +2927,138 @@ for (what, least) in [("made", 2_000), ("removed grace", 80), ("removed switched
                       ("removed grace at 5 s", 60), ("removed grace at 30 s", 30), ("grace changed", 100),
                       // Another display with its number (2026-12-21).
                       ("removed shares", 300),
+                      // The devices that hold it (2026-12-24).
+                      // Two runs: 29,800–32,500 held for nothing with the switch on, 20,500–22,300 kept for a holder, 54–69
+                      // given back for one, 52 gone as macOS did not take that, 790–810 flips.
+                      ("held for nothing", 9_000), ("kept for a holder", 6_000), ("given back for a holder", 15),
+                      ("held, the main place not given back", 12), ("the switch flipped", 250),
                       // HDR turned on or off (2026-12-23).
-                      ("removed hdr", 60)] {
+                      // Four runs of 2026-12-26: 49-70 removed for it, 51-73 swapped, 66-92 in place, 358-544 waiting, 3-15 held and in place.
+                      ("removed hdr", 20), ("swapped", 20), ("in place", 25), ("held, HDR waiting", 60), ("held, in place", 1)] {
     check((tally[what] ?? 0) >= least, "the random sessions did \(what) \(tally[what] ?? 0) times, under \(least)")
+}
+
+// MARK: Color changed in place (VirtualDesktopColor), against a display that does what the five measured ways did
+
+typealias Color = VirtualDesktopColor
+let duoWide = VDS.Size(widthPt: 1402, heightPt: 850, scale: 2)
+let roomy = VDS.Backing(wide: 4096, high: 4096), tight = VDS.Backing(wide: 2804, high: 1700)
+check(Color.other(than: duoWide, made: duoWide, backing: roomy) == VDS.Size(widthPt: 1434, heightPt: 882, scale: 2), "the other size: larger where the backing holds it, so no window moves")
+check(Color.other(than: duoWide, made: duoWide, backing: tight) == VDS.Size(widthPt: 1370, heightPt: 818, scale: 2), "...else a little smaller")
+check(Color.other(than: VDS.Size(widthPt: 1100, heightPt: 560, scale: 2), made: duoWide, backing: .init(wide: 2200, high: 1120)) == nil, "...none under the line macOS keeps at 2x")
+check(Color.landsAtOnce(duoWide, made: duoWide) && Color.landsAtOnce(VDS.Size(widthPt: 979, heightPt: 612, scale: 2), made: duoWide), "a size of the made one's shape lands at once")
+check(!Color.landsAtOnce(VDS.Size(widthPt: 850, heightPt: 1402, scale: 2), made: duoWide), "upright on a display made lying down: at 1x first, so not in place")
+check(Color.landsAtOnce(VDS.Size(widthPt: 589, heightPt: 1189, scale: 2), made: VDS.Size(widthPt: 589, heightPt: 1189, scale: 2)), "upright on one made upright: at once")
+check(Color.landsAtOnce(VDS.Size(widthPt: 1920, heightPt: 1080, scale: 1), made: duoWide), "at 1x: at once")
+// The said display's own rule, which the probes gave, and Sill's agree.
+for w in stride(from: 540, through: 2048, by: 37) {
+    for h in stride(from: 540, through: 2048, by: 41) {
+        let s = VDS.Size(widthPt: w, heightPt: h, scale: 2)
+        for made in [duoWide, VDS.Size(widthPt: 589, heightPt: 1189, scale: 2)] {
+            check(Color.landsAtOnce(s, made: made) == (VDS.TestDisplay.keeps(s, knobs: .init()) && !VDS.TestDisplay.oneXFirst(s, made: made)), "\(w)×\(h) on \(made)")
+        }
+    }
+}
+
+/// One change driven as the coordinator does, looking every 20 ms, each applySettings: holding it 0.31 s; `toldAfter`: how long after a landing the
+/// apps are told. What it asked for, how it ended, and the machine.
+func colored(_ hdr: Bool = true, size: VDS.Size = duoWide, backing: VDS.Backing = roomy, knobs: VDS.TestKnobs = .init(), toldAfter: Double = 0,
+             noAt: Int? = nil, astrayAt: Int? = nil) -> (asked: [VDS.Size], end: Color.Action, m: Color) {
+    var t = 100.0, d = VDS.TestDisplay(made: size, backing: backing, knobs: knobs)
+    var told = Color.TestTold(hdr: !hdr, size: size, knobs: knobs)
+    var m = Color(size: size, other: Color.other(than: size, made: size, backing: backing), hdr: hdr, at: t)
+    var asked: [VDS.Size] = [], turnedAt: Double?, last = VDS.Size(widthPt: 1000, heightPt: 700, scale: 2)
+    func look() -> (VDS.Size?, Bool) {
+        let r = asked.count == astrayAt ? last : d.read(at: t)
+        told.reads(r)
+        if told.told == hdr, turnedAt == nil { turnedAt = t }
+        return (r, turnedAt.map { t - $0 >= toldAfter } ?? false)
+    }
+    var a = m.first
+    for _ in 0..<2_000 {
+        switch a {
+        case .apply(let s):
+            asked.append(s)
+            let yes = asked.count != noAt && told.apply(hdr: hdr) && d.apply(s, at: t)
+            t += yes ? 0.31 : 0.003
+            let (r, now) = look()
+            a = m.applied(yes, reading: r, told: now, at: t)
+        case .wait:
+            t += 0.02
+            let (r, now) = look()
+            a = m.saw(r, told: now, at: t)
+        case .done, .swap: return (asked, a, m)
+        }
+    }
+    return (asked, a, m)
+}
+func isDone(_ a: Color.Action) -> Bool { if case .done = a { return true } else { return false } }
+func whyNot(_ a: Color.Action) -> Color.Failure? { if case .swap(let w, _) = a { return w } else { return nil } }
+let otherDuo = VDS.Size(widthPt: 1434, heightPt: 882, scale: 2)
+let wayB = colored()
+check(wayB.asked == [duoWide, otherDuo, duoWide] && isDone(wayB.end), "ways C, D and E: the apps not told of the plain change: another size and back, then done (\(wayB))")
+if case .done(let ms) = wayB.end { check(ms > 900 && ms < 1_600, "...in about a second and a quarter (\(ms) ms)") }
+check(colored(false).asked == [duoWide, otherDuo, duoWide] && isDone(colored(false).end), "HDR to SDR the same")
+var toldK = VDS.TestKnobs(); toldK.colorTold = true
+let wayA = colored(knobs: toldK)
+check(wayA.asked == [duoWide] && isDone(wayA.end), "way A: told of the plain change: nothing more is done (\(wayA))")
+if case .done(let ms) = wayA.end { check(ms < 350, "...in one step (\(ms) ms)") }
+check(colored(knobs: toldK, toldAfter: 0.1).asked == [duoWide], "...told a tenth of a second later: still nothing more")
+check(colored(knobs: toldK, toldAfter: 0.3).asked.count == 3, "...no longer waited for than that")
+var noK = VDS.TestKnobs(); noK.colorRefused = true
+let no = colored(knobs: noK)
+check(no.asked == [duoWide] && whyNot(no.end) == .refused, "macOS answers NO: nothing changed, and another display's turn (\(no))")
+var untoldK = VDS.TestKnobs(); untoldK.colorUntold = true
+let neverTold = colored(knobs: untoldK)
+check(neverTold.asked == [duoWide, otherDuo, duoWide] && whyNot(neverTold.end) == .notTold, "the apps never told: back at its size, then another display's turn (\(neverTold))")
+check(isDone(colored(toldAfter: 0.8).end), "told as late as the measurement read it: done")
+check(isDone(colored(toldAfter: 1.3).end) && whyNot(colored(toldAfter: 2.5).end) == .notTold, "told half a second after it is back at its size: done; a second later still not: another display's turn")
+check(whyNot(colored(size: duoWide, knobs: noK).end) == .refused, "refused is refused")
+check(colored(noAt: 2).asked == [duoWide, otherDuo] && whyNot(colored(noAt: 2).end) == .notTold, "the other size refused: it is at its own still")
+check(whyNot(colored(noAt: 3).end) == .astray(otherDuo), "the way back refused: said, with where it is")
+let lost = colored(astrayAt: 2)
+check(lost.asked == [duoWide, otherDuo, duoWide] && whyNot(lost.end) != .refused, "it went elsewhere: home (\(lost.asked))")
+check(whyNot(colored(astrayAt: 3).end) == .astray(VDS.Size(widthPt: 1000, heightPt: 700, scale: 2)), "never home: said, with where it is")
+check(whyNot(colored(astrayAt: 1).end) == .astray(VDS.Size(widthPt: 1000, heightPt: 700, scale: 2)), "elsewhere after the plain change: another display's turn")
+let smallDuo = VDS.Size(widthPt: 1100, heightPt: 560, scale: 2)
+let nowhere = colored(size: smallDuo, backing: .init(wide: 2200, high: 1120))
+check(nowhere.asked == [smallDuo] && whyNot(nowhere.end) == .notTold, "no other size to go to: the plain change alone, then another display's turn")
+// An app slower than Sill sees the other size too: it stays at least `stay` there.
+var dwell = Color(size: duoWide, other: otherDuo, hdr: true, at: 0)
+_ = dwell.applied(true, reading: duoWide, told: false, at: 0.3)
+check(dwell.saw(duoWide, told: false, at: 0.44) == .wait && dwell.saw(duoWide, told: false, at: 0.46) == .apply(otherDuo), "not told by 0.15 s: the other size")
+check(dwell.applied(true, reading: duoWide, told: false, at: 0.77) == .wait && dwell.saw(otherDuo, told: true, at: 0.8) == .wait
+      && dwell.saw(otherDuo, told: true, at: 0.94) == .wait && dwell.saw(otherDuo, told: true, at: 0.96) == .apply(duoWide), "told at the other size: 0.15 s there all the same")
+check(dwell.applied(true, reading: duoWide, told: true, at: 1.27) == .done(ms: 1270) && dwell.saw(duoWide, told: true, at: 2) == .wait
+      && dwell.applied(true, reading: duoWide, told: true, at: 2) == .wait, "back, and told: done, and nothing after")
+check(dwell.doneLine(id: 184, ms: 1390, held: true)
+      == "Virtual Desktop: Color changed, so it is an HDR display now, in place (id 184) in 1390 ms. The devices kept the last picture meanwhile. "
+      + "(1402×850 YES at +300 ms; its apps not told at +460 ms; 1434×882 YES at +770 ms; 1402×850 YES at +1270 ms; told at +1270 ms)", "its line: \(dwell.doneLine(id: 184, ms: 1390, held: true))")
+check(wayA.m.doneLine(id: nil, ms: 5, held: false).hasSuffix("(TEST ONLY: said.)") && !wayA.m.doneLine(id: nil, ms: 5, held: false).contains("kept the last picture")
+      && colored(false).m.doneLine(id: nil, ms: 5, held: false).contains("it is an SDR display now, in place in 5 ms."), "...a test host's, no picture held, and to SDR")
+check(no.m.failedLine(.refused, ms: 3) == "Virtual Desktop: Color could not be changed in place (applySettings: answered NO, after 3 ms): from now on another display takes its place. (1402×850 NO at +3 ms)", "refused: its line")
+check(no.m.failedLine(.astray(nil), ms: 3).contains("(the display did not come back to its size, but reads none, after 3 ms)")
+      && no.m.failedLine(.astray(otherDuo), ms: 3).contains("but reads 1434×882, after") && no.m.failedLine(.notTold, ms: 3).contains("(it changed, but macOS did not tell the apps that were open, after 3 ms)"), "the others'")
+check(VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-refused"], on: true).knobs.colorRefused
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-untold"], on: true).knobs.colorUntold
+      && VDS.testSteps(environment: ["SILL_TEST_VD_STEPS": "color-told"], on: true).knobs.colorTold, "the test host's words for it")
+// 3,000 random ones: whatever is refused, late or elsewhere, it ends within the waits, asks for no size but its own and the other, goes nowhere twice,
+// is done only at its size and told, and is left at another size only when it says so.
+for n in 0..<3_000 {
+    var k = VDS.TestKnobs()
+    switch Int.random(in: 0..<8, using: &rng) { case 0: k.colorRefused = true; case 1: k.colorUntold = true; case 2: k.colorTold = true; case 3: k.late = true; default: break }
+    let size = VDS.Size(widthPt: Int.random(in: 970...1500, using: &rng), heightPt: Int.random(in: 560...900, using: &rng), scale: 2)
+    let back = Bool.random(using: &rng) ? roomy : VDS.Backing(wide: size.widthPt * 2, high: size.heightPt * 2)
+    let r = colored(Bool.random(using: &rng), size: size, backing: back, knobs: k, toldAfter: Double.random(in: 0...1.4, using: &rng),
+                    noAt: Bool.random(using: &rng) ? nil : Int.random(in: 1...4, using: &rng), astrayAt: Int.random(in: 0..<5, using: &rng) == 0 ? Int.random(in: 1...3, using: &rng) : nil)
+    let other = Color.other(than: size, made: size, backing: back)
+    check(r.asked.count <= 3 && r.asked.first == size && (r.asked.count < 2 || r.asked[1] == other) && (r.asked.count < 3 || r.asked[2] == size), "random \(n): \(r.asked)")
+    switch r.end {
+    case .done(let ms): check(r.asked.last == size && ms < 5_500, "random \(n): done at \(r)")
+    case .swap(.notTold, let ms), .swap(.refused, let ms), .swap(.astray, let ms): check(ms < 7_500, "random \(n): \(r)")
+    default: check(false, "random \(n) never ended: \(r)")
+    }
+    if case .swap(.notTold, _) = r.end { check(r.asked.last == size || r.asked.count == 2, "random \(n): left at another size and not said: \(r)") }
 }
 
 // MARK: MainDisplay: the Mac's own screen the main display beside the Virtual Desktop (#576, #535)
@@ -2614,7 +3325,7 @@ func played(_ mac: inout Arranger, monitor: (name: String, size: CGSize, hz: Int
             if l.staysInstead(s) { give(t) } else { went(t, "headless") }
         case .idle:
             if let g = gone, t - g >= 2, !p.exists { mac.comes("Sill", device, hz: 60); p.exists = true; l.made(.headless, at: t); p.makes.append(t) }
-        case .keep, .spaced: break
+        case .keep, .spaced, .swap, .inPlace: break
         }
     }
     p.main = mac.main; p.role = l.role
@@ -2736,6 +3447,7 @@ struct StandIn: DesktopWindowLedger.Access {
         var answers = true              // its app answers Accessibility
         var leaves = true               // it leaves full screen when asked
         var refuses = false             // it refuses to be moved
+        var goes = true                 // it goes into full screen when asked
         var snap: CGFloat = 0           // the app moves itself this far right of where it was put (keeping itself on screen)
     }
     var wins: [Int: Win] = [:]
@@ -2762,6 +3474,13 @@ struct StandIn: DesktopWindowLedger.Access {
         log.append("leave \(w)")
         guard var x = wins[w], x.leaves else { return false }
         x.fullScreen = false
+        wins[w] = x
+        return true
+    }
+    mutating func goFullScreen(_ w: Int) -> Bool {
+        log.append("full \(w)")
+        guard var x = wins[w], x.own != nil, x.goes else { return false }
+        x.fullScreen = true
         wins[w] = x
         return true
     }
@@ -2818,6 +3537,47 @@ var fullBook = DWL.Book<Int>()
 _ = DWL.moveOut(1, 1, area: vdArea, mainArea: mainArea, on: &full, into: &fullBook)
 full.wins[1]?.fullScreen = true
 check(DWL.bringBack(&fullBook, area: vdArea, on: &full) == DWL.BackCount(of: 1, fullScreen: 1), "in full screen on the Mac now: left")
+
+// Noah's log of 2026-12-25: a game in full screen on the Virtual Desktop (window 5, showing: 3 and 4 are on the desktop it
+// covers) and his iPhone gone 5 s, so the Virtual Desktop went; back a minute later. It was put back as an ordinary
+// window; it goes back into full screen, last, so the others are in their places before its Space covers them.
+var game = StandIn()
+game.wins[2] = StandIn.Win(own: r(1600, 300, 700, 500), fullScreen: true)
+game.wins[3] = StandIn.Win(own: r(1600, 100, 800, 600))
+game.wins[4] = StandIn.Win(own: r(1700, 200, 600, 400))
+var gameBook = DWL.Book<Int>()
+let gameOut = DWL.moveAllOut([2, 3, 4].map { (id: CGWindowID($0), w: $0) }, area: vdArea, mainArea: mainArea, on: &game, into: &gameBook)
+check(gameOut.moved == 3 && game.wins[2]?.fullScreen == false && gameBook.items[2]?.entry.fullScreen == true
+      && gameBook.items[3]?.entry.fullScreen == false, "a game in full screen: out of it as the Virtual Desktop goes, and that kept")
+var book1 = gameBook, book2 = gameBook, book3 = gameBook, book4 = gameBook
+var game2 = game, game3 = game, game4 = game
+game.log = []
+let gameBack = DWL.bringBack(&book1, area: vdArea, on: &game)
+check(gameBack == DWL.BackCount(of: 3, back: 3, again: 1) && game.wins[2]?.fullScreen == true && game.wins[2]?.own == r(1600, 300, 700, 500),
+      "back: in its place and in full screen again (\(gameBack))")
+check(game.wins[3]?.fullScreen == false && game.wins[4]?.fullScreen == false, "back: the others ordinary windows, as they were")
+check(game.log.filter { $0.hasPrefix("put") || $0.hasPrefix("full") } == ["put 3", "put 4", "put 2", "full 2"],
+      "back: the one in full screen last, moved first and then asked (\(game.log))")
+check(DWL.backLine(gameBack) == "Virtual Desktop: 3 windows back in their places, 1 in full screen again.", "the line (\(DWL.backLine(gameBack) ?? "nil"))")
+check(DWL.backLine(DWL.BackCount(of: 3, back: 2, moved: 1, again: 1))
+      == "Virtual Desktop: 2 of 3 windows back in their places, 1 in full screen again (1 was moved on the Mac).", "the line with one moved")
+// Moved on the Mac meanwhile: the person's, not put into full screen. One that says no to it: an ordinary window in its place.
+game2.wins[2]?.own = r(400, 400, 700, 500)
+check(DWL.bringBack(&book2, area: vdArea, on: &game2) == DWL.BackCount(of: 3, back: 2, moved: 1) && game2.wins[2]?.fullScreen == false,
+      "moved on the Mac meanwhile: left, and not in full screen")
+game3.wins[2]?.goes = false
+check(DWL.bringBack(&book3, area: vdArea, on: &game3) == DWL.BackCount(of: 3, back: 3) && game3.wins[2]?.own == r(1600, 300, 700, 500),
+      "one that says no to full screen: in its place all the same, and not said to be in it")
+game4.wins[2]?.refuses = true
+check(DWL.bringBack(&book4, area: vdArea, on: &game4) == DWL.BackCount(of: 3, back: 2, failed: 1) && game4.wins[2]?.fullScreen == false,
+      "one that does not go back: not put into full screen on the Mac's own screen")
+// Taken out of full screen before the moves, so the desktop it covers can be read (`full`): kept all the same.
+var early = StandIn()
+early.wins[2] = StandIn.Win(own: r(1600, 300, 700, 500))
+early.wins[3] = StandIn.Win(own: r(1600, 100, 800, 600))
+var earlyBook = DWL.Book<Int>()
+_ = DWL.moveAllOut([2, 3].map { (id: CGWindowID($0), w: $0) }, area: vdArea, mainArea: mainArea, on: &early, into: &earlyBook, full: [2])
+check(earlyBook.items[2]?.entry.fullScreen == true && earlyBook.items[3]?.entry.fullScreen == false, "out of full screen before the moves: that kept, of it alone")
 
 // 2,000 random windows out and back: out, inside the main display's area when it fits, its size kept, in whole points,
 // flush edges kept flush; back to the same area, exactly where it was (Noah: "the display, size and position they were
