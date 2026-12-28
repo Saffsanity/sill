@@ -815,7 +815,13 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   check); `Reopener` does it for this watch and for `PrivacyWatchdog`'s, on their queues, with
   the count in ~/Library/Application Support/Sill/reopenings; `LeftBehind` (Reopener.swift) keeps
   what only the main actor knows and an end must put right (a device's held keys and buttons, the
-  windows Sill sized, the lock owed when the last device leaves),
+  windows Sill sized, the lock owed when the last device leaves). Since 2026-12-27 Sill.app opens itself again after a
+  crash too, once, and with a stuck Sill's counted in, 3 times in an hour at most (`ReopenCount`, that file, for both): `CrashReopenPolicy` (which signals are a crash, the full minute before a crash of a Sill opened this way
+  is a new one, what holds it, the arguments, the record and the lines; pure, `Tests/checks/crash-reopen`, which also runs
+  the next two for real), `CrashCatch` (the handler of those signals: it starts one short run of Sill's own program,
+  made ready while Sill was well, and lets the crash go on; held from every orderly end on, `LastRun.Store.quitting`) and
+  `CrashReopen` (that run: it waits until the crashed Sill is gone, decides, writes ~/Library/Application Support/Sill/opened-after-crash
+  and opens the next one, or says in the log why not); `Reopener` has their places (`armForCrash`, `afterCrash`),
   `LastRun` (#380, 2026-12-21: how the last run of Sill.app ended, said at the next launch when it did not quit: the mark
   a run keeps, macOS's own crash report cut down to one line, the last line of the log; pure, `Tests/checks/last-run`) and
   `LastRunStore` (the mark in Application Support/Sill/running and the reports in ~/Library/Logs/DiagnosticReports, read;
@@ -1319,6 +1325,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/cli-arguments`), `TerminalPairing` (pairing from the terminal, `Sill --pair-code`, issue #180:
   which launch is the command, the socket's messages, the wrong passwords' door, the order of Sill's checks,
   the code's end, every word and log line, the QR code as text; pure, `Tests/checks/terminal-pairing`),
+  `AfterCrash` (Sill.app's two ends of opening itself again after a crash, called from main.swift: `Sill --after-crash …`,
+  which only a crash starts and which ends before the app is made, and the watch on this Sill's own crash),
   `TerminalPairingLink` (its two ends: the command, run before HostLog, and `TerminalPairingServer`, the
   running Sill's Unix socket in Application Support/Sill/Terminal, the peers' user ID and code signature,
   the password by Open Directory, the window opened quietly, the QR code from Core Image), `LocalSocket`
