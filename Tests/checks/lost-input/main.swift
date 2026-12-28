@@ -107,7 +107,9 @@ check(names(&s) == ["touch.outside a"], "off the display")
 _ = s.took(moved, from: a, in: whole, at: 1.1); _ = s.took(up, from: a, in: whole, at: 1.2)
 check(names(&s) == ["touch.outside a", "touch.outside a"], "it stays out until it has left, and says why, not that nothing changed")
 _ = s.took(up, from: a, in: whole, at: 1.3)
-check(names(&s) == ["touch.same a"], "a lift of nothing")
+check(names(&s) == ["touch.neverLanded a"], "a lift of a finger that never landed here is no rest")
+_ = s.took(down, from: a, in: whole, at: 1.4); _ = s.took(up, from: a, in: whole, at: 1.5)
+check(names(&s) == [], "a tap that landed and lifted loses nothing")
 
 // MARK: Another device's Pencil
 

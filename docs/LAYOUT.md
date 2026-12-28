@@ -1144,7 +1144,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `VirtualTouchscreen` (one IOHIDUserDevice, made only by Sill.app with the controllers' entitlement; a synthetic host never
   makes one: SILL_TEST_NATIVE_TOUCH=log prints each report) and `NativeTouchHub` (its queue, `sill.touch`).
   `Scripts/touch-check/live.py` is the loopback gate; `Scripts/touch-check/macos.py` reads macOS's own log for what became of
-  each touch, and names a window drag that began with no finger down (docs/steps/2026-12-26-native-touch-stops.md).
+  each touch, and names a window drag that began with no finger down (docs/steps/2026-12-26-native-touch-stops.md);
+  `Scripts/touch-check/why.py` lays Sill's log beside it and says where each lost touch was lost (docs/steps/2026-12-28-touch-click-log.md).
   `NativeTouchTitleBar` (pure, the same check: a finger at a window's top, the hidden trial choices, the finger as a click
   (`TitleBarStroke`), what the log says after it, the window's own buttons, which stay touches, where the menu bar is empty), `WindowLights`
   (reads where those buttons are: Accessibility) and `EmptyMenuBar` (reads that menu bar: the window list and Accessibility); docs/steps/2026-12-26-native-touch-ghost.md.
