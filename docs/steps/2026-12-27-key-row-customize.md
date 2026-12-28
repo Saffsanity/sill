@@ -57,4 +57,9 @@ back. (2) "start in full screen should be in Picture and Display?": it and Shake
 them; this branch had moved both to Bar and Keys. Eight settings moved to Bar and Keys, not ten. settings-menus holds both pages' rows, the two
 summaries and each row's page; its mutants C2, C6, C8, C9 are main's again, C13 was rewritten and C16 is new (NOT run here: Noah was testing).
 
+**A tapped key says what it does (Noah, 2026-12-27)**: "I can't tell what the window key does", "What does the hide button do?". A cap is a
+picture and one short word (Window, Hide), and the key's name and its line were only in More Keys and in what the editor says once after adding
+it. The menu a tapped key shows in the editor is headed by its full name and that line now (KeyChoices: Next Window, "The next window of the same
+app."). rules.py holds it (21 rules) with a text mutant. NOT built here or photographed: Noah was testing; GitHub's run builds it.
+
 What was run, what was not, and Noah's steps are in the pull request's description (#762).

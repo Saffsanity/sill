@@ -37,6 +37,9 @@ def failures(read):
     rule("iOS's own blur at a scroll view's edges stays off the keys", ".modifier(SystemEdgeEffect(hidden: .all))" in editor)
     rule("the hint runs with the editor alone, and VoiceOver hears it", ".task(id: tapped) { await showHint() }" in editor and "Announcement(KeyRowCopy.hint)" in editor)
     rule("Reset does not bring the hint back", editor.count(" tapped = true") == 1 and "tappedKey" not in store)
+    rule("a tapped key's menu is headed by its name and what it does",
+         'KeyChoices(title: title(entry), does: KeyRowKeys.byID[entry.key]?.does ?? "", choices: choices)' in editor
+         and "Text(title).font(.subheadline.weight(.semibold))" in editor and "if !does.isEmpty { Text(does)" in editor)
     rule("Pinned draws an empty spot for each key that can still be pinned, with no cap",
          "        let slots = Int(room.rounded(.down))\n" in editor and "ForEach(0..<max(0, slots), id: \\.self) { _ in EmptySlot() }" in editor)
     ids = {f: re.findall(r"(\w{24}) /\* " + f + r"\.swift(?: in Sources)? \*/ = ", project) for f in FILES}
@@ -49,5 +52,5 @@ if __name__ == "__main__":
     root = sys.argv[1]
     bad = failures(lambda p: open(os.path.join(root, p)).read())
     for b in bad: print("FAIL (source):", b)
-    print(f"key-row-layout: the source's 24 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
+    print(f"key-row-layout: the source's 25 rules: {'all hold' if not bad else str(len(bad)) + ' fail'}")
     sys.exit(1 if bad else 0)

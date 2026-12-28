@@ -483,7 +483,8 @@ struct KeyRowEditor: View {
             }
         }
         .popover(isPresented: Binding(get: { chosen == entry.id }, set: { if !$0 && chosen == entry.id { chosen = nil } })) {
-            KeyChoices(title: title(entry), choices: choices) { chosen = nil }.presentationCompactAdaptation(.popover)
+            KeyChoices(title: title(entry), does: KeyRowKeys.byID[entry.key]?.does ?? "", choices: choices) { chosen = nil }
+                .presentationCompactAdaptation(.popover)
         }
         .onDrag {
             drag.new = nil
@@ -895,6 +896,9 @@ private struct RowLine: View {
 /// A key's choices, in the order of the mockup's menu: its widths, then what can be done with it, each with why not under it.
 private struct KeyChoices: View {
     let title: String
+    /// What the key does, under its name at the menu's top (Noah, 2026-12-27: "I can't tell what the window key does": its cap
+    /// says Window, its name is Next Window). Empty for what is no key: a page's end.
+    let does: String
     let choices: [KeyRowEditor.Choice]
     let done: () -> Void
     @State private var height: CGFloat = 0
@@ -902,6 +906,19 @@ private struct KeyChoices: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                if !title.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.subheadline.weight(.semibold))
+                        if !does.isEmpty { Text(does).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 6)
+                    .padding(.bottom, 8)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
+                    Divider().padding(.horizontal, 14).padding(.bottom, 3)
+                }
                 ForEach(choices) { one in
                     Button { done(); one.act() } label: {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
