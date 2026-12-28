@@ -232,6 +232,15 @@ def on_screen(frame, size, room):
     return [round(v, 1) for v in (cx - w / 2, cy - h / 2, w, h)]
 
 
+def ignored(photo, report):
+    """What is iOS's own in a photo of the window's own screen, and no change of Sill's: the clock (an iPad's date beside it),
+    and the island itself, which a simulator draws one time and not another."""
+    if not photo["window"] or not report:
+        return []
+    x, y, w, h = photo["camera"] or (0, 0, 0, 0)
+    return [[0, 0, 0.42 * photo["size"][0] if not w else x - 8, max(20, report["safeArea"][0])]] + ([[x - 2, y - 2, w + 4, h + 4]] if w else [])
+
+
 def overlap(a, b):
     """How far two frames lie over each other, across and down (0 when they do not)."""
     return (max(0.0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0])), max(0.0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])))
@@ -274,13 +283,13 @@ def findings(photo, report, words, commonest, strings=None):
     # A line that ends in … where the app's own words for it go on.
     for line in words:
         said = flat(line["text"])
-        start = said.split("…")[0].strip()
+        start, end = said.split("…")[0].strip(), said.split("…")[-1].strip()
         if "…" not in said or len(start) < 4:
             continue
         for label in labels:
             whole = flat(label)
             at = whole.find(start)
-            if at >= 0 and "…" not in whole[at:at + len(start) + 2] and len(whole) > at + len(start):
+            if at >= 0 and "…" not in whole[at:at + len(start) + 2] and len(whole) > at + len(start) and end in whole[at + len(start):]:
                 found("cut", f"“{line['text']}” of “{label}”", line["frame"])
                 break
 

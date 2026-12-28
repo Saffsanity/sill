@@ -123,6 +123,12 @@ ok("a frame of a smaller drawn one", back[2] > 440 and abs(back[0] + back[2] / 2
 left_edge = (402 - 440 * s.fit([440, 956], [402, 874])[1]) / 2
 ok("and one at its edge, away from the middle", abs(s.on_screen([left_edge, 100, 20, 20], [440, 956], [402, 874])[0]) < 0.2, repr(s.on_screen([left_edge, 100, 20, 20], [440, 956], [402, 874])))
 
+seen = {"safeArea": [62, 0, 34, 0]}
+ok("iOS's own: the clock and the island on a phone's window, the clock and the date on an iPad's, nothing on a drawn screen",
+   s.ignored({"window": True, "size": [402, 874], "camera": [138, 14, 126, 37]}, seen) == [[0, 0, 130, 62], [136, 12, 130, 41]]
+   and s.ignored({"window": True, "size": [800, 1000], "camera": None}, {"safeArea": [24, 0, 20, 0]}) == [[0, 0, 336, 24]]
+   and s.ignored({"window": False, "size": [402, 874], "camera": [138, 14, 126, 37]}, seen) == [])
+
 # ---- What looks wrong: each rule on a screen with the fault and on one that only looks like it.
 SCREEN = {"size": [400, 800], "camera": [140, 14, 120, 37], "fold": [0, 380, 400, 40], "home": True}
 
@@ -147,6 +153,9 @@ ok("empty: nearly one colour and no words", rules(commonest=0.98) == ["empty"] a
 ok("empty is said without the app's report too", [f["rule"] for f in s.findings(SCREEN, None, [], 1.0)] == ["empty"])
 long = ("text", "Connection Test", [10, 200, 100, 20])
 ok("cut: the words go on", rules(long, words=["Connection T…"]) == ["cut"] and rules(long, words=["Connection T..."]) == ["cut"])
+middle = ("button", "MacBook Air, Direct", [10, 200, 100, 44]), ("button", "MacBook Pro in the Studio (2), Wired", [10, 300, 100, 44])
+got = s.findings(SCREEN, {"elements": [dict(zip(("kind", "label", "frame"), e)) for e in middle], "scrolls": []}, [{"text": "MacBook...e Studio (2)", "frame": [0, 0, 10, 10]}], 0.5)
+ok("cut in the middle: of the words that end so", [f["about"] for f in got] == ["“MacBook...e Studio (2)” of “MacBook Pro in the Studio (2), Wired”"], repr(got))
 ok("cut: not a sentence that ends in …", rules(("button", "Pair This iPad…", [10, 200, 200, 44]), words=["Pair This iPad…"]) == [])
 ok("cut: not words that are nobody's (a window's own title in the picture)", rules(long, words=["Untitled docu…"]) == [])
 wide = ("text", "Wide", [350, 200, 80, 20])

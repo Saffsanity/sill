@@ -1264,7 +1264,8 @@ comparison with another commit pixel for pixel (`--baseline`).
 
 **What counts as a change.** The pictures are kept at 1.5 pixels a point. A pixel changed when nothing within one pixel of it
 in the other picture is within 24 of 255 on every channel, and only where eight such lie in one square of 16: an edge
-drawn half a pixel over, other smoothing or a few stray pixels are none. iOS's clock (and an iPad's date) is left out.
+drawn half a pixel over, other smoothing or a few stray pixels are none. iOS's clock (and an iPad's date) and the Dynamic Island itself, which a
+simulator draws one time and not another, are left out.
 
 **The sweep's rules** (`sweep_plan.findings`; from the app's own report, `-SillScreenReport`, and the words read in the
 picture on this Mac). What each takes for a fault that is none; a `known` line in `sweep.matrix`, with its why, keeps one quiet:

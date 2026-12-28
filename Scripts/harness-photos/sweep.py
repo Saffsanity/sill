@@ -170,8 +170,7 @@ class Reader(threading.Thread):
         if not photo["window"] and not photo["duo"]:
             ask["turned"] = plan.fit(size, room)[0]
             ask["crop"] = plan.crop(size, room, pixels_of(raw))
-        if photo["window"] and report:      # iOS's clock, and an iPad's date beside it
-            ask["ignore"] = [[0, 0, 0.42 * size[0], max(20, report["safeArea"][0])]]
+        ask["ignore"] = plan.ignored(photo, report)
         old = os.path.join(BASELINE, "pictures", f"{name}.png")
         if os.path.exists(old):
             ask.update(before=old, difference=os.path.join(self.out, "differences", f"{name}.png"))
