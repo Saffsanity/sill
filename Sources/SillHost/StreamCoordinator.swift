@@ -2918,7 +2918,7 @@ package final class StreamCoordinator {
             // Accessibility. The staged window's element is already matched; others are looked up.
             guard let cmd = Wire.decode(WindowCommand.self, from: message.payload) else { return }
             gestureChords.forget()              // a window's own button: a view a gesture opened is left behind
-            let outcome = await press(cmd)
+            let outcome = await press(cmd, askedBy: deviceName(connection))
             print("Window \(cmd.id) \(cmd.action.rawValue): \(outcome.words(for: cmd.action))")
             Stats.shared.bump("win.\(cmd.action.rawValue)")
             await catalog.refreshWindows()      // show the result now, not at the next poll
@@ -3998,8 +3998,10 @@ package final class StreamCoordinator {
     /// A window's button from a device (kind 15): the staged window's by its element; any other's by its ID, listed or not
     /// (issue #457: one in full screen was off the list while another Space showed, and its buttons were refused). One no
     /// screen shows is brought back first where Accessibility does not list it, and always to go in or out of full screen,
-    /// which macOS does on its display; a window that streamed from the Mac's screen meanwhile then has it again.
-    private func press(_ cmd: WindowCommand) async -> WindowSizer.CommandOutcome {
+    /// which macOS does on its display; a window that streamed from the Mac's screen meanwhile then has it again. While the
+    /// Desktop shows, Full Screen is on the display it shows (`fullScreenOnShown`).
+    private func press(_ cmd: WindowCommand, askedBy device: String) async -> WindowSizer.CommandOutcome {
+        if testApps?.app(window: cmd.id) != nil { return await pressSaid(cmd, askedBy: device) }     // TEST ONLY
         if virtualDisplay, let p = stage.placement, p.windowID == cmd.id {
             return WindowSizer.perform(cmd.action, element: p.element)
         }
@@ -4009,7 +4011,10 @@ package final class StreamCoordinator {
         if cmd.action == .fullScreen { pressedFullScreen = (cmd.id, CFAbsoluteTimeGetCurrent()) }
         // Full screen for one in the Dock: out of it first. Its close button works there; Minimize has nothing to do.
         if cmd.action == .fullScreen, inDock(cmd.id), !(await bringOutOfDock(cmd.id)) { return .refused }
-        guard !synthetic, isAway(cmd.id) else { return sizer.perform(cmd.action, on: w) }
+        guard !synthetic, isAway(cmd.id) else {
+            if cmd.action == .fullScreen, let outcome = await fullScreenOnShown(w, askedBy: device) { return outcome }
+            return sizer.perform(cmd.action, on: w)
+        }
         if cmd.action != .fullScreen, let element = sizer.element(for: w) { return WindowSizer.perform(cmd.action, element: element) }
         var watched: SCWindow?
         if cmd.action != .fullScreen, case .window(let id) = active, id != cmd.id, !(virtualDisplay && stage.isStaged),
@@ -4017,9 +4022,51 @@ package final class StreamCoordinator {
         pressingElsewhere = true
         defer { pressingElsewhere = false }
         _ = await bringSpaceForward(w)      // if it does not come, Accessibility may still have the window
+        if cmd.action == .fullScreen, let outcome = await fullScreenOnShown(w, askedBy: device) { return outcome }
         let outcome = sizer.perform(cmd.action, on: w)
         if let watched, active == .window(watched.windowID), !WindowCatalog.isOnScreen(watched.windowID) { _ = await bringSpaceForward(watched) }
         return outcome
+    }
+
+    /// Full Screen for a window on another display than the one the Desktop shows (FullScreenWhere; Noah, 2026-12-24): moved
+    /// there first, then made full screen there, the Desktop streaming on. Nil, and nothing done: its own button does it where
+    /// it is (one window streams by itself, it is on that display already, or it is in full screen and leaves it).
+    private func fullScreenOnShown(_ w: SCWindow, askedBy device: String) async -> WindowSizer.CommandOutcome? {
+        let id = w.windowID
+        guard !synthetic, active == .desktop, lockAllowed.actsOnWindows, catalog.fullScreen[id] == nil, AXIsProcessTrusted(),
+              let pid = w.owningApplication?.processID, let target = await desktopTarget(), active == .desktop, lockAllowed.actsOnWindows else { return nil }
+        let app = bringName(window: id, app: nil)
+        let area = WindowSizer.visibleArea(around: target.frame).flatMap { $0.intersects(target.frame) ? $0 : nil } ?? target.frame
+        let ask = AppReach.Ask(window: id, pid: pid, app: app, openedHidden: false, isHidden: false, target: target.frame, area: area,
+                               areas: WindowSizer.visibleAreas(), screens: WindowSizer.displayFrames(), fill: false)
+        guard let came = await AppReach.run(on: AppReach.picks, { AppReach.fullScreen(ask) }) else { return nil }
+        print(FullScreenWhere.line(came, app: app, on: target.name, device: device))
+        if case .shown(let from) = came {
+            Stats.shared.bump("win.fullOnShown")
+            // As a window brought to the Virtual Desktop: back where it was as that goes, unless it went meanwhile.
+            if target.virtual, virtualDesktopBounds() != nil { desktopHomes.brought(id, from: from) }
+            // Its Space shows as macOS slides to it; one that did not come is brought.
+            if active == .desktop, !WindowCatalog.isOnScreen(id) { _ = await bringSpaceForward(w) }
+        }
+        return Self.outcome(FullScreenWhere.answer(came))
+    }
+
+    private static func outcome(_ answer: FullScreenWhere.Answer) -> WindowSizer.CommandOutcome {
+        switch answer {
+        case .done: return .done
+        case .refused: return .refused
+        case .noAnswer: return .noAnswer
+        }
+    }
+
+    /// TEST ONLY: a said window's Full Screen (SILL_TEST_VD_APPS), by the same rules; its other buttons are refused.
+    private func pressSaid(_ cmd: WindowCommand, askedBy device: String) async -> WindowSizer.CommandOutcome {
+        guard cmd.action == .fullScreen else { return .refused }
+        let target = active == .desktop ? await desktopTarget() : nil
+        guard let said = testApps?.pressFullScreen(cmd.id, target: target, screens: catalog.testDisplays?.map(\.frame) ?? [], device: device,
+                                                   homes: &desktopHomes) else { return .refused }
+        if let line = said.line { print(line) }
+        return Self.outcome(said.answer)
     }
 
     // MARK: Back from the Mac's full screen (DesktopReturn; Noah, 2026-12-23)
@@ -7874,10 +7921,16 @@ package final class StreamCoordinator {
         let area = WindowSizer.visibleArea(around: bounds).flatMap { $0.intersects(bounds) ? $0 : nil } ?? bounds
         guard AXIsProcessTrusted(), !targetBounds.isEmpty, !targetBounds.intersects(bounds) else { return (0, 0, name) }
         let mainArea = WindowSizer.visibleArea(around: targetBounds).flatMap { $0.intersects(targetBounds) ? $0 : nil } ?? targetBounds
-        guard let windows = windowsOn(bounds) else { return (0, 0, name) }
+        guard var windows = windowsOn(bounds) else { return (0, 0, name) }
         var access = WindowSizer.DesktopWindows(ax: WindowSizer.AXWindows(sizer: sizer), fullScreenWait: waitsForFullScreen ? 2 : 0)
         // Those in full screen there now go back into it when the Virtual Desktop returns (DesktopWindowLedger.Entry).
         let full = windows.filter { access.isFullScreen($0.w) }
+        // Under one in full screen no list has the others: it comes out first (each asked once), then all of them go.
+        if waitsForFullScreen, !full.isEmpty {
+            for f in full { _ = access.leaveFullScreen(f.w) }
+            access.fullScreenWait = 0
+            windows = VirtualDesktopApps.uncovered(full, then: windowsOn(bounds) ?? [])
+        }
         let n = VirtualDesktopApps.moveAllOut(windows, homes: &desktopHomes, area: area, mainArea: mainArea, on: &access, into: &desktopBook,
                                               full: Set(full.map { $0.id }))
         if let line = VirtualDesktopApps.homeLine(n.home) { print(line) }
