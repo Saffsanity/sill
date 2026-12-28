@@ -7,4 +7,4 @@ declined    -SillConnectCase cabledeclined
 paired      -SillConnectCase cablepaired
 code        -SillConnectCase cablecode
 allow-large -SillConnectCase cableallow -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
-declined-dark -SillConnectCase cabledeclined --dark
+declined-dark -SillConnectCase cabledeclined --appearance=dark
