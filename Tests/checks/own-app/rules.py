@@ -34,6 +34,8 @@ rule(switch.count("launchOnVirtualDesktop(") == 2 and switch.count("await bringT
 refuses = part(switch, "private func refusesItself(", "\n    }\n")
 rule("guard OwnApp.refuses(bundleID, own: Bundle.main.bundleIdentifier) else { return false }" in refuses and refuses.count("handlePick(") == 1
      and "handlePick(.desktop," in refuses and not re.search(r"openApplication|AppReach|WindowSizer", refuses), "the refusal opens and moves nothing; the Desktop at most")
+last = part(switch, "private func macKeySwitchApp(", "\n    }\n")
+rule("!$0.isTerminated && $0.processIdentifier != getpid()" in last and last.count("runningApplications") == 1, "Switch App never brings Sill itself forward")
 catalog = part(host["WindowCatalog.swift"], "private func installedAppsFound(", "\n    }\n")
 rule(catalog.index("let found = all.filter { !SillItself.isIt($0.bundleID) }") < catalog.index("let apps = found.map"), "the Apps list a device gets leaves Sill out")
 

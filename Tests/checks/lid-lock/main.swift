@@ -419,16 +419,22 @@ func body(_ text: String, _ start: String, _ length: Int = 2400) -> String {
     guard let r = text.range(of: start) else { return "" }
     return String(text[r.lowerBound...].prefix(length))
 }
+/// A method whole, from its first line to the brace that ends it: lines added to it never push out the one asked for (a count
+/// of letters did, twice: #592's and the laptop keyboard's, #597).
+func method(_ text: String, _ start: String) -> String {
+    guard let r = text.range(of: start), let end = text.range(of: "\n    }\n", range: r.upperBound..<text.endIndex) else { return "" }
+    return String(text[r.lowerBound..<end.upperBound])
+}
 check(!coord.isEmpty && !privacy.isEmpty && !watcher.isEmpty, "the sources are read")
-let lidChanged = body(coord, "    private func lidChanged() {", 1600)
+let lidChanged = method(coord, "    private func lidChanged() {")
 check(lidChanged.contains("releaseHeadlessDisplayIfDone()") && lidChanged.contains("lookAtDisplays(changed: true)"),
       "A: the lid opening looks at the displays and releases Sill's display (no display change may come)")
 check(lidChanged.contains("lookAtLid()") && lidChanged.contains("arrangeMain()"), "the lid's change: the lock and the arrangement")
 let unlock = body(coord, "        if !now.locked {\n            lookAtDisplays()", 200)
 check(unlock.contains("releaseHeadlessDisplayIfDone()") && unlock.contains("arrangeMain()"),
       "A: an unlock looks again and releases Sill's display when a real screen works")
-check(body(coord, "    private func lockChanged() async {", 6000).contains("        lookAtLid()\n"), "a lock or unlock is looked at by the lid's rule")
-let polled = body(coord, "    private func catalogPolled() {", 800)
+check(method(coord, "    private func lockChanged() async {").contains("        lookAtLid()\n"), "a lock or unlock is looked at by the lid's rule")
+let polled = method(coord, "    private func catalogPolled() {")
 check(polled.contains("WindowCatalog.lidClosed() != seen.lidClosed { lidChanged() }"), "A: the 2 s poll catches a lid the notification missed")
 let reconfig = body(coord, "        displays.watchReconfiguration { [weak self] in", 1000)
 if let a = reconfig.range(of: "self.arrangeMain()"), let v = reconfig.range(of: "self.lookAtVirtualDesktop()") {
@@ -436,7 +442,7 @@ if let a = reconfig.range(of: "self.arrangeMain()"), let v = reconfig.range(of: 
 } else { check(false, "the reconfiguration callback arranges and looks at the Virtual Desktop") }
 check(reconfig.contains("self.lookAtLid()"), "a display change is looked at by the lid's rule")
 check(body(coord, "    private func watchLid() {", 600).contains("LidWatcher {"), "the lid's notification is watched")
-check(body(coord, "    package func shutdownForExit() {", 900).contains("\n        restoreMain()"), "Quit puts the arrangement back")
+check(body(coord, "    package func shutdownForExit() {", 1100).contains("\n        restoreMain()"), "Quit puts the arrangement back")
 check(coord.contains("private static func configureOrigins(_ origins: [UInt32: CGPoint], remember: Bool = false) -> Int32 {")
       && coord.contains("return CGCompleteDisplayConfiguration(config, remember ? .permanently : .forAppOnly).rawValue")
       && coord.contains("let code = Self.configureOrigins(shifted)\n") && coord.contains("Self.configureOrigins(back)\n"),
@@ -468,7 +474,7 @@ check(coord.contains("if !synthetic, catalog.display == nil, !lidClosing.atOnce(
       "a closing's try selects the Desktop (its select makes Sill's display), not a wait for a display")
 check(body(coord, "    private func keepPictureThroughLid(_ moment: LidLock.Moment) {", 900).contains("LidAwake(reason:")
         && watcher.contains("\"NetworkClientActive\" as CFString"), "the Mac held awake, by NetworkClientActive")
-check(body(coord, "    package func shutdownForExit() {", 900).contains("\n        endLidAwake()"), "Quit lets the hold go")
+check(body(coord, "    package func shutdownForExit() {", 1100).contains("\n        endLidAwake()"), "Quit lets the hold go")
 
 print("\(passed) of \(passed + failed) checks passed")
 exit(failed == 0 ? 0 : 1)
