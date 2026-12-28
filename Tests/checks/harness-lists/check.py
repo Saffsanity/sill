@@ -34,6 +34,7 @@ HARNESSES = {
     "away-rate": ("Scripts/away-rate-check/live.py", ["python3", "-c", CALL, "Scripts/away-rate-check/live.py", "rule", "OUT"], 1),
     "ethernet": ("Scripts/ethernet-check/live.py", ["python3", "-c", CALL, "Scripts/ethernet-check/live.py", "tool", "OUT"], 1),
     "trackpad-mockup": ("Scripts/trackpad-mockup/build.sh", ["Scripts/trackpad-mockup/build.sh", "OUT/page.html"], 1),
+    "tls-check": ("Scripts/tls-check/build.sh", ["Scripts/tls-check/build.sh"], 1),
     "sign-nightly": ("Scripts/sign-nightly.sh", ["Scripts/sign-nightly.sh", "--new-key", "--key-file", "OUT/none"], 1, "stop"),
     "sign-update": ("Scripts/sign-update.sh", ["Scripts/sign-update.sh", "--install-signer", "--yes"], 1, "stop"),
     "touchrig": ("Tests/touchrig/run.sh", ["Tests/touchrig/run.sh", "lists"], 1, "stop"),
@@ -61,10 +62,10 @@ def compiling(root, files):
 
 
 def copy(root, to):
-    """What git knows of ROOT's working tree, and what is new in it, at `to`."""
+    """What git knows of ROOT's working tree, and what is new in it, at `to` (of the checks, the one Scripts/tls-check compiles files of)."""
     listed = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "Scripts", "Sources", "Tests",
                              "iOSClient", "Package.swift"], capture_output=True, check=True).stdout.decode().split("\0")
-    files = [f for f in listed if f and not f.startswith("Tests/checks/") and os.path.isfile(os.path.join(root, f))]
+    files = [f for f in listed if f and (not f.startswith("Tests/checks/") or f.startswith("Tests/checks/tls-hello/")) and os.path.isfile(os.path.join(root, f))]
     for f in files:
         os.makedirs(os.path.dirname(os.path.join(to, f)) or to, exist_ok=True)
         shutil.copy2(os.path.join(root, f), os.path.join(to, f))

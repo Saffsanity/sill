@@ -182,6 +182,32 @@ final class Door {
         }
     }
 
+    /// The observer below TLS on this door's listener (TLSGroupObserver; docs/post-quantum-plan.md,
+    /// step 1): one line per connection saying which key-exchange group its handshake negotiated,
+    /// what the device offered, and the hellos' sizes; 20 a minute at most (TLSHello.Lines), but every
+    /// one on a test host, whose gate counts them. Nothing else changes: it reads the two hellos
+    /// in plain and steps aside, and it never refuses a connection.
+    func observeKeyExchange(_ params: NWParameters) {
+        let door = kind == .home ? "Home door" : "Remote door"
+        TLSGroupObserver.add(to: params) { [keyExchangeLines, testHost] o, remote in
+            var from = ""
+            if case .hostPort(let host, _)? = remote { from = " (\(StreamServer.addressText(host).text))" }
+            let line = "\(door): \(TLSHello.logLine(o))\(from)"
+            if let written = testHost ? line : keyExchangeLines.take(line, now: Self.clock()) { print(written) }
+        }
+    }
+
+    /// The door's TLSHello.Lines, for every listener it has (a report comes on its connection's queue).
+    private final class KeyExchangeLines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var lines = TLSHello.Lines()
+        func take(_ line: String, now: Double) -> String? {
+            lock.lock(); defer { lock.unlock() }
+            return lines.take(line, now: now)
+        }
+    }
+    private let keyExchangeLines = KeyExchangeLines()
+
     // MARK: Admission
 
     /// What DoorPolicy knows about a key, from the snapshot as it is now.
