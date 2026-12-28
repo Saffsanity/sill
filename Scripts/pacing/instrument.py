@@ -5,6 +5,8 @@ measured alike; docs/steps/2026-11-29-home-pacing.md). A filter: StreamServer.sw
 instrumented copy on stdout.
 - Every `client.pendingBytes += data.count` (a message handed to a connection: `send` and the sound's
   `sendAudio`) notes the largest queue that client reached (PacingQueue.note).
+- TCP's count of what a device has not acknowledged (`reached`, for CatalogHold) gets the relay's own beside it, when
+  bottleneck.py tells it (--tell, the file $PACING_HIDDEN): the harness's TCP ends at the relay.
 - The sweep, once a second, prints one line per client: "HXQ <endpoint> peak <largest queue since the
   last sweep, bytes> now <queue> msgs <inflight> frames <inflightFrames> audio <sound messages not
   taken>" (summarize.py's queue column).
@@ -28,6 +30,12 @@ enum PacingQueue {
         peak[k] = now
         return v
     }
+    /// The bytes the relay took from this host and the device has not acknowledged (bottleneck.py --tell); 0 without.
+    private static let told: Int32 = ProcessInfo.processInfo.environment["PACING_HIDDEN"].map { open($0, O_RDONLY) } ?? -1
+    static func hidden() -> Int {
+        var n: Int64 = 0
+        return told >= 0 && pread(told, &n, 8, 0) == 8 ? max(0, Int(n)) : 0
+    }
 }
 '''
 
@@ -39,6 +47,8 @@ s = sys.stdin.read()
 n = s.count("client.pendingBytes += data.count\n")
 s = s.replace("client.pendingBytes += data.count\n",
               "client.pendingBytes += data.count; PacingQueue.note(client, client.pendingBytes)\n")
+told = s.count("- Int(tcp.availableSendBuffer)\n")
+s = s.replace("- Int(tcp.availableSendBuffer)\n", "- Int(tcp.availableSendBuffer) - PacingQueue.hidden()\n")
 audio = "audioUnsent" in s
 line = ('        for c in clients.values { print("HXQ \\(c.connection.endpoint) peak \\(PacingQueue.take(c, c.pendingBytes)) '
         'now \\(c.pendingBytes) msgs \\(c.inflight) frames \\(c.inflightFrames) audio \\('
@@ -46,6 +56,6 @@ line = ('        for c in clients.values { print("HXQ \\(c.connection.endpoint) 
 sweep = re.search(r"\n    private func sweep\(\) \{\n(?:.*\n)*?        lastSweepAt = now\n", s)
 if sweep:
     s = s[:sweep.end()] + line + s[sweep.end():]
-print(f"instrument.py: the queue noted at {n} sends; the sweep's line {'added' if sweep else 'NOT added (no sweep found)'}",
+print(f"instrument.py: the queue noted at {n} sends; the relay's count beside TCP's at {told}; the sweep's line {'added' if sweep else 'NOT added (no sweep found)'}",
       file=sys.stderr)
 sys.stdout.write(s)

@@ -161,7 +161,7 @@ struct PortraitStreamScreen: View {
     var cover: PhonePortraitLayout.Column? = nil
     var coverScreen: CGFloat = 0
     /// This device's touch mode on the stream picture (`TouchMode`, issue #178).
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// The picture's pinch zoom (StreamScreen's; StreamZoom): not watched here, only by the picture's
     /// own view, so a pinch redraws nothing else.
     let zoom: StreamZoomModel
@@ -759,7 +759,8 @@ struct PortraitStreamScreen: View {
                          macHasLanguageKeys: { LanguageKeys.macHasThem(keyRepeat: client.hostKeyRepeat) },
                          macSwitching: { client.macSwitching },
                          readZoom: { [zoom] in zoom.zoom },
-                         writeZoom: { [zoom] in zoom.set($0) })
+                         writeZoom: { [zoom] in zoom.set($0) },
+                         native: client.nativeTouchLink)
             // Trackpad mode (TouchMode, #178): the whole picture is the Mac's trackpad, as StreamScreen's is, over
             // the one below it in the halves and on a phone upright. Its clicks carry the key row's latch and lock
             // as the input view's touches do, only while the row shows them (`keys`, #268); and it takes this
@@ -780,10 +781,9 @@ struct PortraitStreamScreen: View {
                              // A palm resting here while the Pencil draws on the picture under it (PenStrokes.Palm, #175) says nothing.
                              fingersSilent: { client.fingersSilent(strokeBeganAt: $0) })
             }
-            // While the touch controller is on the picture takes no touch, upright too (TouchPadLayout.Placement).
-            if !TouchPadLayout.Placement.pictureTakesTouches(controllerOn: touchPadOn) {
-                PictureTouchSink()
-            }
+            // The touch controller, upright in the trackpad's place, leaves the picture its touches; in Full Screen, where
+            // the picture runs under it, it takes none (TouchPadRoom.pictureTakesTouches).
+            PictureTouchGate()
         }
         // Full screen's letterbox is black, as a film's; the panel's own grey otherwise.
         .background(hidden ? Color.black : Palette.panel)
