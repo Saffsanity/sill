@@ -2973,7 +2973,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   signal), and at the next run any such folder whose process is gone; a check that writes files writes
   only there (file-store, file-hub, device-files). `list.sh` prints every check with what it checks (no table is kept by hand); `run-all.sh
   [--mutants] [-v] [name…]` runs them and exits with the number that failed (a folder whose `run.sh`
-  is not executable fails); `common.sh` is sourced by each `run.sh`; `mutant-checks.py` gives CI the
+  is not executable fails); `common.sh` is sourced by each `run.sh`; `mutants_once.py` (every `--mutants` run goes
+  through it) compiles the mutants that can be a switch in one build, chosen by `SILL_CHECK_MUTANT` as it starts, and
+  leaves the others and every verdict to the check's own `mutants.py`, `swift_bodies.py` finds the places in Swift source
+  that can hold a switch, and `mutants-once` checks both, with a toy check run both ways; `mutant-checks.py` gives CI the
   checks with mutants, read from the folders; `repo-rules` fails a check folder without its
   README.md, a static mutants list in ci.yml, and a step entry written back into CLAUDE.md;
   `harness-lists` type-checks every harness outside this folder that compiles the apps' files from a

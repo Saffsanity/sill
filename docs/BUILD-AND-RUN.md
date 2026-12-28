@@ -223,6 +223,9 @@ Scripts/camera-check/encoder.sh $T/device.bin   # TEST ONLY, under heavy.sh: the
 SILL_TOUCHRIG_SIM='Sill touchrig' Tests/touchrig/run.sh new && Tests/touchrig/run.sh --rev origin/main base && Tests/touchrig/compare.py .build/touchrig/base.log .build/touchrig/new.log   # the surfaces under synthesized touches
 RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build/touchrig/pad.log   # Trackpad mode's pad over the picture at the left edge, full screen's swipe in listening and not (#178)
 Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; --mutants adds the mutants, well over an hour)
+Tests/checks/quick-open/run.sh --mutants   # one check's mutants, those that can be a switch in one build (Tests/checks/mutants_once.py); SILL_MUTANTS_OLD=1 a compile each, as before 2026-12-28; SILL_MUTANTS_KEEP=1 keeps the switched source in .build/checks/<name>/once
+python3 Tests/checks/mutants_once.py --plan NAME …      # how many of a check's mutants share the build; compiles and runs nothing
+python3 Tests/checks/mutants_once.py --compare NAME …   # both ways: every verdict compared, and the time of each (the old way's hours for a large set)
 Tests/checks/harness-lists/run.sh       # the harnesses' lists of files still build (type-checked, nothing run; ~2 min; or name some: audio pacing touchrig …)
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's
