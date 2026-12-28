@@ -21,3 +21,13 @@ flat-stats-oldmac   -SillLayout 951x669 -SillHinge flat -SillStats full -SillMoc
 book-line           -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillMockKeyExchange hybrid --pose=book --wait=5
 book-card           -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillMockKeyExchange hybrid -SillConnectionDetails 1 --pose=book --wait=5
 laptop-card-oldmac  -SillLayout 669x951 -SillHinge half -SillSettings 1 -SillMockKeyExchange oldmac -SillConnectionDetails 1 --pose=laptop --wait=5
+# Step 3: the identity proved, and one this device knows that was not proved (two lines), at their longest; and their cards.
+cover-identity         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity proved --pose=closed-upright --wait=5
+cover-identity-missing -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity missing --pose=closed-upright --wait=5
+cover-identity-away    -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsCase remote -SillMockKeyExchange oldmac -SillMockQuantumIdentity missing --pose=closed-upright --wait=5
+flat-identity-missing  -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity missing --pose=flat-landscape --wait=5
+cover-card-identity         -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity proved -SillConnectionDetails 1 --pose=closed-upright --wait=5
+cover-card-waiting          -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity waiting -SillConnectionDetails 1 --pose=closed-upright --wait=5
+cover-card-identity-missing -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity missing -SillConnectionDetails 1 --pose=closed-upright --wait=5
+flat-stats-identity         -SillLayout 951x669 -SillHinge flat -SillStats full -SillMockKeyExchange hybrid -SillMockQuantumIdentity proved --pose=flat-landscape --wait=5
+book-card-identity          -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillMockKeyExchange hybrid -SillMockQuantumIdentity proved -SillConnectionDetails 1 --pose=book --wait=5

@@ -430,6 +430,7 @@ extension StreamClient {
             persistSavedMacs()
             print("remote: saved Macs and the device key forgotten")
         }
+        if UserDefaults.standard.bool(forKey: "SillSpoilQuantumKey") { DeviceQuantumIdentity.spoil() }
         if UserDefaults.standard.bool(forKey: "SillForgetHomeTLS") {
             savedMacs = SavedMacs.forgettingHomeTLS(savedMacs)
             persistSavedMacs()
@@ -1398,6 +1399,7 @@ extension StreamClient {
         }
         savedMacs = SavedMacs.adding(mac, to: savedMacs)
         persistSavedMacs()
+        quantumPaired()
         pairing = .paired(displayName(macID))
         #if DEBUG
         print("remote: paired with \(name) (\(macID)), proof_M checked, pin saved\(overlay ? (sameMac ? "; this session's Mac" : "; not this session's Mac") : "")")

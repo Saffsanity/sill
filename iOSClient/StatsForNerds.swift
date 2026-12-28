@@ -269,7 +269,7 @@ enum StatsForNerds {
     }
 
     /// What the key exchange's row has in front (ConnectionDetails.Mark, which the overlay draws).
-    enum KeyMark: Equatable { case lock, safe }
+    enum KeyMark: Equatable { case lock, safe, both }
 
     struct Section: Equatable {
         var title: String

@@ -93,6 +93,7 @@ enum DeviceIdentity {
         cached = nil
         let query: [String: Any] = [kSecClass as String: kSecClassKey, kSecAttrApplicationTag as String: currentTag]
         SecItemDelete(query as CFDictionary)
+        DeviceQuantumIdentity.forget()
     }
 
     struct IdentityError: Error, CustomStringConvertible {

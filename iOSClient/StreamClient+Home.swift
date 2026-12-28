@@ -419,7 +419,7 @@ extension StreamClient {
                 savedMacs = next
                 persistSavedMacs()
             }
-            endAtHome(DiscoveryPolicy.HomeCopy.removed(mac: name, device: Self.deviceWord))
+            endAtHome(self.goodbye.flatMap(GoodbyePolicy.message) ?? DiscoveryPolicy.HomeCopy.removed(mac: name, device: Self.deviceWord))
         case .pairingRequired:
             endAtHome(DiscoveryPolicy.HomeCopy.pairingRequired(mac: name, device: Self.deviceWord))
         case .otherKey:
@@ -536,7 +536,7 @@ extension StreamClient {
         }
     }
 
-    private func endAtHome(_ words: String) {
+    func endAtHome(_ words: String) {
         reconnect = nil
         tearDown(status: words)
         updateDiscovery()
@@ -1104,6 +1104,7 @@ extension StreamClient {
             if savedMac(old) == nil { carryGroup(from: old, to: macID) }
         }
         persistSavedMacs()
+        quantumPaired()
         return macID
     }
 
