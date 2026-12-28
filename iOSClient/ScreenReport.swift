@@ -7,7 +7,7 @@ import UIKit
 /// accessibility element (its words, what it is, its place in the window's points) and every scroll view. `<word>` is the
 /// launch's own, written back, so that a report of the launch before is never taken for this one's.
 /// `-SillScreenReportAfter S`: not before S seconds, for a screen that opens something by itself after a while.
-/// SwiftUI has elements only once the simulator was told that something reads them (StreamScreen.accessibilityDump); without
+/// SwiftUI has elements only once the simulator was told that something reads them (as `-SillAXDump`); without
 /// that the report comes all the same, with none. Reads only: nothing is drawn, changed or sent.
 @MainActor enum ScreenReport {
     /// At rest: the same elements in the same places twice, this long apart; given up after `longest`, and said so.
@@ -39,27 +39,61 @@ import UIKit
         print("screen report: \((report["elements"] as? [Any])?.count ?? 0) elements" + (atRest ? "" : ", still moving"))
     }
 
-    /// What the window has now: its size and safe area, its elements and its scroll views, whole points and tenths.
+    /// What the window has now: its size and safe area, its scroll views, and its elements as VoiceOver finds them (an element,
+    /// else its elements, else its subviews; of siblings of which one is modal, that one alone), each with the scroll view it
+    /// is in and the part of it that shows there. In tenths of a point.
     private static func onScreen() -> NSDictionary {
         guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return [:] }
-        let safe = window.safeAreaInsets
-        let elements = (StreamScreen.accessibilityElementsInOrder() ?? []).map { element -> [String: Any] in
-            var e: [String: Any] = ["frame": numbers(element.accessibilityFrame), "kind": kind(element.accessibilityTraits)]
-            if let label = element.accessibilityLabel, !label.isEmpty { e["label"] = label }
-            if let value = element.accessibilityValue, !value.isEmpty { e["value"] = value }
-            if element.accessibilityTraits.contains(.notEnabled) { e["dimmed"] = true }
-            return e
+        var elements: [[String: Any]] = [], scrolls: [[String: Any]] = [], known: [ObjectIdentifier: Int] = [:]
+        var seen = Set<ObjectIdentifier>()
+
+        func number(_ scroll: UIScrollView) -> Int {
+            if let n = known[ObjectIdentifier(scroll)] { return n }
+            scrolls.append(["frame": numbers(scroll.convert(scroll.bounds, to: nil)),
+                            "content": [tenth(scroll.contentSize.width), tenth(scroll.contentSize.height)]])
+            known[ObjectIdentifier(scroll)] = scrolls.count - 1
+            return scrolls.count - 1
         }
-        var scrolls: [[String: Any]] = []
-        func visit(_ view: UIView) {
-            guard !view.isHidden, view.alpha > 0 else { return }
-            if let scroll = view as? UIScrollView {
-                scrolls.append(["frame": numbers(scroll.convert(scroll.bounds, to: nil)),
-                                "content": [tenth(scroll.contentSize.width), tenth(scroll.contentSize.height)]])
+        /// The scroll view round an element: the first on the way up, through SwiftUI's own containers and then the views.
+        func scroll(round element: NSObject) -> UIScrollView? {
+            var at: NSObject? = element
+            for _ in 0..<80 {
+                guard let here = at else { return nil }
+                if let found = here as? UIScrollView { return found }
+                if let view = here as? UIView { at = view.superview; continue }
+                let container = NSSelectorFromString("accessibilityContainer")
+                at = here.responds(to: container) ? here.perform(container)?.takeUnretainedValue() as? NSObject : nil
             }
-            view.subviews.forEach(visit)
+            return nil
         }
-        visit(window)
+        func visit(_ object: NSObject, _ way: [String]) {
+            guard way.count < 60, seen.count < 5000, !object.accessibilityElementsHidden, seen.insert(ObjectIdentifier(object)).inserted else { return }
+            if object.isAccessibilityElement {
+                let frame = object.accessibilityFrame
+                var e: [String: Any] = ["frame": numbers(frame), "kind": kind(object.accessibilityTraits)]
+                if let label = object.accessibilityLabel, !label.isEmpty { e["label"] = label }
+                if let value = object.accessibilityValue, !value.isEmpty { e["value"] = value }
+                if object.accessibilityTraits.contains(.notEnabled) { e["dimmed"] = true }
+                if let around = scroll(round: object) {
+                    e["scroll"] = number(around)
+                    let shown = frame.intersection(around.convert(around.bounds, to: nil))
+                    e["shown"] = numbers(shown.isNull ? CGRect(origin: frame.origin, size: .zero) : shown)
+                }
+                if UserDefaults.standard.bool(forKey: "SillScreenReportWay") { e["way"] = way.joined(separator: " > ") }
+                elements.append(e)
+                return
+            }
+            var children = (object.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+            if children.isEmpty {
+                let count = object.accessibilityElementCount()
+                if count != NSNotFound, count > 0 { children = (0..<count).compactMap { object.accessibilityElement(at: $0) as? NSObject } }
+            }
+            if children.isEmpty, let view = object as? UIView { children = view.subviews.filter { !$0.isHidden && $0.alpha > 0 } }
+            if let modal = children.last(where: { $0.accessibilityViewIsModal }) { children = [modal] }
+            children.forEach { visit($0, way + [String(describing: type(of: object)) + (object.accessibilityViewIsModal ? "!" : "")]) }
+        }
+        visit(window, [])
+        let safe = window.safeAreaInsets
         return ["window": [tenth(window.bounds.width), tenth(window.bounds.height)],
                 "safeArea": [safe.top, safe.left, safe.bottom, safe.right].map(tenth), "elements": elements, "scrolls": scrolls] as NSDictionary
     }

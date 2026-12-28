@@ -164,7 +164,7 @@ class Reader(threading.Thread):
             ([f"changed ({r['changedPixels']} px)"] if r.get("changedPixels") else []) + [f"{f['rule']}: {f['about'][:60]}" for f in r["findings"] if not f.get("known")][:3])
         p.say(f"  {photo['name']}" + (f": {said}" if said else ""))
 
-    def one(self, photo, raw, room, report, alive):
+    def one(self, photo, raw, room, report, alive, still):
         name, size = photo["name"], photo["size"]
         ask = {"photo": raw, "small": os.path.join(self.out, "pictures", f"{name}.png"), "points": size, "perPoint": PER_POINT, "read": True, "tolerance": TOLERANCE}
         if not photo["window"] and not photo["duo"]:
@@ -195,7 +195,7 @@ class Reader(threading.Thread):
             if why:
                 f["known"] = why
         r["elements"] = len(report["elements"]) if report else None
-        r["atRest"] = report["atRest"] if report else None
+        r["still"] = still
         self.result(photo, r)
 
 
@@ -211,6 +211,21 @@ def report_of(path, word, longest):
             pass
         time.sleep(0.1)
     return None
+
+
+def settled(shoot, path, most=6):
+    """Photographs until two photos in a row are the same picture, so that nothing is caught halfway through a fade (the app
+    knows only that its layout is at rest). True when they were; a screen that always moves is taken as it is."""
+    last = None
+    for _ in range(most):
+        shoot(path)
+        with open(path, "rb") as f:
+            now = f.read()
+        if now == last:
+            return True
+        last = now
+        time.sleep(0.15)
+    return False
 
 
 def part(out, key):
@@ -281,12 +296,12 @@ def part(out, key):
                 folded = x["duo"]
             said = p.run([*launch, "-SillScreenReport", word, "-SillScreenReportAfter", str(x["wait"])] if says else launch).stdout
             report = report_of(os.path.join(data, "tmp/screen-report.json"), word, x["wait"] + 14) if says else None
-            time.sleep(0.3 if report else max(4.0, x["wait"] + 2))
+            time.sleep(0.2 if report else max(4.0, x["wait"] + 2))
             raw = os.path.join(raws, f"{x['name']}.png")
-            p.shoot(udid, raw, x["duo"])
+            still = settled(lambda path: p.shoot(udid, path, x["duo"]), raw)
             pid = said.strip().rsplit(":", 1)[-1].strip()
             alive = pid.isdigit() and subprocess.run(["ps", "-p", pid], capture_output=True).returncode == 0
-            reader.queue.put((x, raw, room, report, alive))
+            reader.queue.put((x, raw, room, report, alive, still))
         else:
             i = len(todo)
         took = time.time() - started - booted

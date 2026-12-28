@@ -1433,8 +1433,8 @@ struct StreamScreen: View {
         }
     }
 
-    /// The key window's accessibility elements in the order the tree hands them out (ScreenReport's too).
-    static func accessibilityElementsInOrder() -> [NSObject]? {
+    /// The key window's accessibility elements in the order the tree hands them out.
+    private static func accessibilityElementsInOrder() -> [NSObject]? {
         guard let window = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first else { return nil }
         var elements: [NSObject] = []
         var seen = Set<ObjectIdentifier>()
