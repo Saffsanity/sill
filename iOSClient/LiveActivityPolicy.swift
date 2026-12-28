@@ -340,11 +340,17 @@ enum LiveActivities {
     // MARK: What keeps the session
 
     /// Sill has left the screen and something with a card keeps it running: the session goes on past iOS's 30 seconds,
-    /// without its picture and the Mac's sound. Files, while iOS carries them; the microphone, while it records under its card.
+    /// without its picture. Files, while iOS carries them; the microphone, while it records under its card.
     /// Paused by a call it does not: iOS lets nothing run for that, so the session has iOS's 30 seconds until the call ends.
     static func keepsSession(filesCarried: Bool, microphone: Microphone, goesOn: Bool) -> Bool {
-        filesCarried || (goesOn && microphone == .heard)
+        filesCarried || hearsMac(microphone: microphone, goesOn: goesOn)
     }
+
+    /// The Mac's sound goes on with the microphone, away from the screen: a call's other half, which until 2026-12-28 stopped as
+    /// Sill was left, so the others heard a person who no longer heard them. Exactly as long as the microphone, under the same
+    /// card: Stop Microphone, a swipe, a call on this device and the kind without its tick end both. Without the microphone the
+    /// sound stops as Sill is left. Mute mutes it as ever.
+    static func hearsMac(microphone: Microphone, goesOn: Bool) -> Bool { goesOn && microphone == .heard }
 
     // MARK: Words in Settings
 
@@ -365,7 +371,7 @@ enum LiveActivities {
             case .files:
                 return String(localized: "Files and photos you send or get go on to the end after you leave Sill, and you see how far they are.")
             case .microphone:
-                return String(localized: "While an app on \(mac) listens, this \(device)’s microphone goes on after you leave Sill. Nothing is heard unless you turn on Share Microphone yourself.")
+                return String(localized: "While an app on \(mac) listens, this \(device)’s microphone and the sound from \(mac) go on after you leave Sill. Your microphone is only heard if you turn on Share Microphone.")
             case .wayBack:
                 return stays ? String(localized: "While your session waits, about 30 seconds, you see the time left. One tap brings you back.")
                     : String(localized: "Turn on Stay Connected in the Background to use this.")

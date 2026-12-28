@@ -24,7 +24,7 @@ host_files=(StreamServer Backlog CableLink CatalogHold ClientLink DarkenPolicy D
             AnswerWithin AudioPipeline AudioSourceRule AudioQuiet SyntheticAudio TestTone)
 
 # Whether a hello takes the Mac's text focus (kind 64, #500) is TextFocusPolicy's.
-host_files+=(TextFocusPolicy)
+host_files+=(TextFocusPolicy TextPlacePolicy)
 # Whether any device hears the sound (StreamServer, 2026-12-26) is AudioIdle's.
 host_files+=(AudioIdle)
 # What a device's hello says of native touch (kind 57, #682: StreamServer) is NativeTouchPolicy's, with the two files it needs.

@@ -114,7 +114,8 @@ struct AddMacCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             // For a Mac nobody can see (#502, #515); gone while the code is typed, when the code is in view.
             if typed && !editing {
-                Text(DiscoveryPolicy.HomeCopy.cantSeeScreen(mac: mac, device: device))
+                Text(client.macs.contains { $0.name == mac && $0.cableAsks } ? CableAskPolicy.Copy.cantSeeScreen(mac: mac, device: device)
+                     : DiscoveryPolicy.HomeCopy.cantSeeScreen(mac: mac, device: device))
                     .font(.system(size: 13))
                     .foregroundStyle(Palette.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -251,6 +252,7 @@ struct PairingField: View {
 
     var body: some View {
         TextField("", text: $text, prompt: Text(prompt).foregroundColor(Palette.muted))
+            .typedOnLaptopKeyboard()
             .font(.system(size: 15).monospacedDigit())
             .foregroundStyle(Palette.text)
             .textFieldStyle(.plain)

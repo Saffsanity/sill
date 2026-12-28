@@ -29,6 +29,8 @@ struct StatusPresentation: Equatable {
             /// "‹device› Wants to Pair": its window forward while it shows the code (`showing`), else
             /// a window opened on the Mac, asked by that device (its paired-style name).
             case pairingRequest(name: String, showing: Bool)
+            /// The question about a device on the USB cable, forward (CableAsk).
+            case cableQuestion
             case none
         }
         var title: String
@@ -136,6 +138,12 @@ enum StatusText {
         // Pairing at home (docs/home-pairing-plan.md §6.4).
         let request = pairingRequest(s.remote, now: now, windowShown: pairingWindowShown)
         if let request { attention.append(request) }
+        // This Mac asks before it pairs a device on the USB cable (CableAsk): as long as the question is up.
+        let question = s.remote?.cableQuestion
+        if let question {
+            attention.append(.init(title: DeviceNames.askTitle(question.asker ?? question.kind), subtitle: CableAsk.Words.menuLine,
+                                   action: .cableQuestion))
+        }
         if let at = s.remote?.olderDeviceAt, now.timeIntervalSince(at) < olderDeviceShownFor {
             attention.append(.init(title: String(localized: "An iPhone or iPad Needs Sill Updated"),
                                    subtitle: String(localized: "It tried to connect with an older Sill."),
@@ -171,7 +179,7 @@ enum StatusText {
         // waiting to pair, a closed home door, a firewall that blocks Sill, something that holds every
         // connection and a Sill Camera that didn't start need the user too; an older device is only news.
         let glyph: StatusGlyph.State
-        if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || homeDoorClosed
+        if startupError != nil || isFailed(s.network) || remotePortTaken != nil || request != nil || question != nil || homeDoorClosed
             || firewallBlocks != nil || stalls || cameraNotice != nil
             || (!s.synthetic && !(permissions.screenRecording && permissions.accessibility)) {
             glyph = .attention

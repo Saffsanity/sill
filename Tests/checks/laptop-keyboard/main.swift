@@ -227,6 +227,13 @@ do {
 
 check(K.Copy.textFields == "When your iPhone is folded like a laptop, Laptop Keyboard takes its place."
       && K.Copy.apps == "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap.", "what the two other switches say more")
+check(K.Copy.textFieldsIPad == "When your iPad is held upright, Laptop Keyboard takes its place."
+      && K.Copy.appsIPad == "With Laptop Keyboard on and your iPad held upright, it always waits for that tap.", "and on an iPad")
+check(K.Copy.footnoteIPad == "With your iPad held upright, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPad’s own: emoji, dictation and other languages."
+      && K.Copy.systemKeyboardIPad == "Show the iPad’s keyboard", "its line on an iPad, and the Keyboard key's action")
+for words in [K.Copy.footnoteIPad, K.Copy.textFieldsIPad, K.Copy.appsIPad, K.Copy.systemKeyboardIPad] {
+    check(!words.contains("iPhone") && !words.contains("fold"), "nothing of a phone or a fold on an iPad: \(words)")
+}
 
 // MARK: The board, by the mockup
 
@@ -279,6 +286,42 @@ for width in stride(from: CGFloat(320), through: 1400, by: 27) {
     }
 }
 check(K.Board(width: 0).frames.allSatisfy { $0.width >= 0 }, "no width, nothing negative")
+
+// MARK: Larger keys on a larger screen (an iPad held upright: LaptopScreen)
+
+// Each iPad's lower half less the crease's room and the margins, as PortraitStreamScreen has it: the board's width, the room under
+// its top for it and the trackpad; then the key's height, by hand, and the trackpad that leaves.
+for (name, width, room, key, pad) in [("the Duo", 641, 416, 40, 192), ("iPad mini", 716, 475, 45, 226), ("iPad 11-inch, 820 wide", 792, 499, 50, 225),
+                                      ("iPad 11-inch, 834 wide", 806, 514, 51, 235), ("iPad 13-inch, 1024 wide", 996, 592, 56, 288),
+                                      ("iPad 13-inch, 1032 wide", 1004, 597, 56, 293)] as [(String, CGFloat, CGFloat, CGFloat, CGFloat)] {
+    let got = K.keyHeight(width: width, room: room)
+    check(got == key, "\(name): keys \(got) tall, want \(key)")
+    check(room - K.height(keys: got) == pad, "\(name): the trackpad \(room - K.height(keys: got)), want \(pad)")
+}
+check(K.largestKey == 56 && K.leastPad == 192, "the largest key, the Duo's trackpad")
+check(K.height == K.height(keys: K.keyHeight), "the Duo's board")
+for width in stride(from: CGFloat(641), through: 1600, by: 13) {
+    for room in stride(from: CGFloat(340), through: 900, by: 7) {
+        let key = K.keyHeight(width: width, room: room), at = "\(width) wide, \(room) under it"
+        check(key >= 40 && key <= 56 && key == key.rounded(), "\(at): \(key)")
+        check(key == 40 || K.height(keys: key) + 192 <= room, "\(at): larger keys leave the trackpad the Duo's height")
+        check(key == 40 || key <= (width + 5) / 14.5 - 5 + 0.5, "\(at): no taller than wide")
+        // One point more would break one of the three.
+        let more = key + 1
+        check(more > 56 || K.height(keys: more) + 192 > room || more > (width + 5) / 14.5 - 5 + 0.5, "\(at): as tall as it may be")
+    }
+}
+for (width, tall) in [(CGFloat(716), CGFloat(45)), (1004, 56)] {
+    let board = K.Board(width: width, keyHeight: tall)
+    check(board.height == 5 * tall + 24 && board.frames[key("fn").id].maxY == board.height, "the board \(board.height) tall")
+    for key in K.keys {
+        let f = board.frames[key.id]
+        check(f.height == tall && f.minY == CGFloat(key.row) * (tall + 6), "\(key): \(f)")
+        for dy in [-2.9, 0.5, tall / 2, tall - 0.5, tall + 2.9] {
+            check(board.key(at: CGPoint(x: f.midX, y: f.minY + dy)) == key, "\(key) \(dy) down its cap, \(tall) tall")
+        }
+    }
+}
 
 // MARK: Which key a finger is for
 

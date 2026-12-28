@@ -85,7 +85,11 @@ enum SwipeToType {
     enum Copy {
         static let title = String(localized: "Swipe to Type")
         static let badge = String(localized: "Experimental")
-        static let footnote = String(localized: "Swipe across the keys to type a whole word, the same way you can on the iOS keyboard. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back.")
+        /// An iPad's own keyboard takes no swipe at its full size, so nothing there is said to be the same.
+        static func footnote(iPad: Bool) -> String {
+            iPad ? String(localized: "Swipe across the keys to type a whole word. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back.")
+                : String(localized: "Swipe across the keys to type a whole word, the same way you can on the iOS keyboard. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back.")
+        }
         static let gettingReady = String(localized: "Getting the words ready. This takes a few seconds.")
         static func usable(percent: Int) -> String {
             // As a word of its own, by the language's rules: in the key a bare % before a letter would be read as a format.
@@ -95,9 +99,12 @@ enum SwipeToType {
         /// Where the three words would be, after a swipe before there are any.
         static let waiting = String(localized: "Still getting the words ready")
         static let ready = String(localized: "The word list is ready.")
-        static let noEnglish = String(localized: "This iPhone has no English dictionary yet, so there are no words to swipe.")
+        static func noEnglish(iPad: Bool) -> String {
+            iPad ? String(localized: "This iPad has no English dictionary yet, so there are no words to swipe.")
+                : String(localized: "This iPhone has no English dictionary yet, so there are no words to swipe.")
+        }
         /// A Debug build's alone.
-        static let recorded = "This test build saves the shape of your swipes on this iPhone so they can be measured. Nothing gets sent anywhere."
+        static let recorded = "This test build saves the shape of your swipes on this device so they can be measured. Nothing gets sent anywhere."
         static func olderMac(mac: String) -> String { String(localized: "Update Sill on \(mac) to use this.") }
         /// VoiceOver's.
         static func choice(_ word: String, chosen: Bool) -> String { chosen ? String(localized: "\(word), typed") : String(localized: "\(word) instead") }
@@ -112,6 +119,9 @@ struct SwipeTyping: Equatable {
         var back = 0
         var text = ""
         var key = true
+        /// Word Suggestions': what this device typed up to the cursor, for a Mac that looks there first, and what goes where it finds
+        /// something else (TapSuggestions.looked).
+        var stands = "", otherwise = ""
         /// As one message: the Mac types a backspace for each U+0008 (TypedText).
         var typed: String { String(repeating: "\u{8}", count: back) + text }
     }

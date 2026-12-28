@@ -22,10 +22,11 @@ iOSClient/LaptopKeyboard.swift	With your iPhone folded like a laptop, the lower 
 iOSClient/LaptopKeyboard.swift	When your iPhone is folded like a laptop, Laptop Keyboard takes its place.	shown on the iPhone Duo only
 iOSClient/LaptopKeyboard.swift	With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap.	shown on the iPhone Duo only
 iOSClient/LaptopKeyboard.swift	Show the iPhone’s keyboard	a key of the iPhone Duo's only
-iOSClient/SwipeToType.swift	Swipe across the keys to type a whole word, the same way you can on the iOS keyboard. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back.	the iPhone Duo's switch only
+iOSClient/LaptopKeyboard.swift	With your iPad held upright, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPad’s own: emoji, dictation and other languages.	an iPad's only: Settings and the key ask what the device is
+iOSClient/LaptopKeyboard.swift	When your iPad is held upright, Laptop Keyboard takes its place.	an iPad's only: Settings and the key ask what the device is
+iOSClient/LaptopKeyboard.swift	With Laptop Keyboard on and your iPad held upright, it always waits for that tap.	an iPad's only: Settings and the key ask what the device is
+iOSClient/LaptopKeyboard.swift	Show the iPad’s keyboard	an iPad's only: Settings and the key ask what the device is
 iOSClient/SwipeToType.swift	iOS took the finger away	a line of the Mac's log
-iOSClient/SwipeToType.swift	This iPhone has no English dictionary yet, so there are no words to swipe.	the iPhone Duo's switch only
-iOSClient/SwipeToType.swift	This test build saves the shape of your swipes on this iPhone so they can be measured. Nothing gets sent anywhere.	the iPhone Duo's switch only
 iOSClient/LastClose.swift	 iOS's report: ◦.	a line for support, copied
 iOSClient/LastClose.swift	iOS's count of the last day: ◦	a line for support, copied
 iOSClient/LastClose.swift	Sill closed by itself here last time (◦◦). iOS: ◦	a line of the Mac's log
@@ -36,3 +37,6 @@ iOSClient/SetupDevice.swift	iPad	how iOS names the model this runs on, never sho
 iOSClient/KeyRowCopy.swift	this iPhone	chosen by the screen whose row it is, an iPhone's
 iOSClient/KeyRowCopy.swift	this iPad	chosen by the screen whose row it is, an iPad's
 Sources/StreamProtocol/VirtualDesktopWords.swift	A new size applies the next time a device steps to the Virtual Desktop. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop, except at 80 fps: there it refreshes at 80 Hz too, so the frames stay even, unless a faster device is connected. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 80 fps needs a ProMotion iPhone, 120 fps a ProMotion iPhone or iPad.	Sill for Mac's words, which name each kind of device for what its screen shows
+iOSClient/SettingsTourPolicy.swift	**Laptop Keyboard** turns the lower half into Mac keys and a trackpad when your iPhone is folded like a laptop.	the iPhone Duo's card only
+iOSClient/TourPolicy.swift	**The keyboard key**, at the bottom right, puts these keys away. Hold it for your iPhone’s own keyboard.	the iPhone Duo's card only
+iOSClient/TourPolicy.swift	**Laptop Keyboard**, in Settings: Mac keys when your iPhone is folded like a laptop.	the iPhone Duo's line only

@@ -43,6 +43,10 @@ func keeps(_ files: Bool, _ m: L.Microphone, _ card: Bool) -> Bool { L.keepsSess
 check("carried files keep the session, and nothing carried keeps none", keeps(true, .none, false) && !keeps(false, .none, false))
 check("so does the microphone under its card, not without one, nor paused by a call (iOS lets nothing run for that)",
       keeps(false, .heard, true) && !keeps(false, .heard, false) && !keeps(false, .paused, true) && !keeps(false, .none, true))
+for m in [L.Microphone.none, .heard, .paused] { for card in [false, true] {
+    check("the Mac's sound goes on exactly as the microphone does (\(m), \(card ? "its card" : "no card"))", L.hearsMac(microphone: m, goesOn: card) == (m == .heard && card))
+} }
+check("and files alone bring no sound", keeps(true, .none, true) && !L.hearsMac(microphone: .none, goesOn: true))
 
 func words(_ t: [L.Transfer], _ mac: String = "MacBook Pro") -> L.Words { L.words(t, mac: mac)! }
 check("the mockup's words", words([sending]) == L.Words(title: "Sending 3 files to MacBook Pro", detail: "42% · 1.2 GB of 2.9 GB", moved: 1_218_000_000, total: 2_900_000_000))
@@ -276,7 +280,7 @@ for kind in L.Kind.allCases {
     check("\(kind): a plain sentence or two", line(kind).hasSuffix(".") && line(kind).filter { $0 == "." }.count <= 2)
 }
 check("the microphone's says that Share Microphone stays the person's", line(.microphone)
-      == "While an app on MacBook Pro listens, this iPhone’s microphone goes on after you leave Sill. Nothing is heard unless you turn on Share Microphone yourself.")
+      == "While an app on MacBook Pro listens, this iPhone’s microphone and the sound from MacBook Pro go on after you leave Sill. Your microphone is only heard if you turn on Share Microphone.")
 check("under it on an iPhone", L.Copy.footnote(on: true, device: "iPhone", kinds: L.Kind.allCases)
       == "See on your Lock Screen, and in the Dynamic Island if your iPhone has one, what goes on after you leave Sill. Each one uses battery only while it goes on.")
 check("an iPad has no island", L.Copy.footnote(on: true, device: "iPad", kinds: L.Kind.allCases)

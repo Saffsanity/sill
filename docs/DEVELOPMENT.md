@@ -712,9 +712,12 @@ for the hands that rest on the trackpad). Between the picture and the keys, acro
 the bend, the bar's and the key row's controls are then a strip of icons, Controls
 in the Crease (on unless turned off; `CreaseStrip`), where a finger that misses
 does nothing; under both in Settings, Swipe to Type (a trial, off unless turned on)
-types the word a finger swipes from letter to letter, in text fields alone (`SwipeToType`); open flat upright, the
+types the word a finger swipes from letter to letter, in text fields alone (`SwipeToType`), and Word
+Suggestions offers three words there for the letters tapped, none put in without a tap on it (`TapSuggestions`); open flat upright, the
 picture takes its own shape across the width and the trackpad the rest, or, with Use When Open Flat
-on (under Laptop Keyboard, off unless turned on, `LaptopFlat`), it has the laptop pose's layout. Closed, the cover is a phone (below) beside its
+on (under Laptop Keyboard, off unless turned on, `LaptopFlat`), it has the laptop pose's layout. An iPad
+held upright has it too with Laptop Keyboard on, in any window at least as large as the Duo's inner screen (669 × 951 points,
+`LaptopScreen`), its keys larger with the width. Closed, the cover is a phone (below) beside its
 camera's strip. Folding moves the session to the other display, and every
 layout is what it was on any other device.
 
@@ -873,6 +876,12 @@ the package reference. Nothing else. A new source file needs its four
   such a drive, so until then the row says "Not asked yet" and Sill is not in
   Files & Folders. `tccutil reset SystemPolicyRemovableVolumes
   me.saffer.sill.mac` makes macOS ask again.
+- Documents, Desktop and Downloads have a row for the Open key of a device's key
+  row. macOS has no public way to say how that permission stands, so the row
+  says how opening each went last time (`openKeyFolders` in Sill's settings);
+  Allow… opens the folder on the Mac, which makes macOS ask. `tccutil reset
+  SystemPolicyDocumentsFolder me.saffer.sill.mac` makes it ask again
+  (`SystemPolicyDesktopFolder`, `SystemPolicyDownloadsFolder`).
 
 ## Settings from a device
 
@@ -2410,8 +2419,21 @@ paired for Remote Access connects at home with no further step.
   (the Simulator, another app) never opens a window: pair those with Pair
   iPhone or iPad….
 - **Over the USB cable:** an unpaired iPhone or iPad on the Mac's cable reads
-  "Wired". Tap it, and while the Mac is unlocked it pairs by itself, with no
-  code; the Mac shows a notice with Remove for ten seconds. Both ends check
+  "Wired". Plug it in with Sill open on it, or tap the row, and the Mac asks:
+  "Allow “Den” to pair with this Mac?", in a window in front that takes no
+  keyboard, with Allow and Don't Allow (Sill's menu says "Click to answer.").
+  The device says "Click Allow on Mac mini to pair this iPad.", or to unlock
+  the Mac first: the question then comes up at the unlock. Only Allow pairs;
+  it needs no code. Asked by plugging in alone, the device then waits for a
+  tap to connect. After Don't Allow the Mac doesn't ask about that device
+  again until it's plugged in again (a third time in ten minutes: not for ten
+  minutes), and closing the window is Don't Allow; unplugging the device takes
+  the question away. **Pair over the USB cable without asking** (Settings ›
+  Devices, off by default, kept in the keychain with Require pairing) brings
+  back pairing by itself: a tap on the row pairs while the Mac is unlocked, and
+  the Mac shows a notice with Remove for ten seconds. Devices already paired
+  stay paired and are never asked about; one with an older Sill says to click
+  Allow and tap again (CableAsk, docs/home-pairing-plan.md §15). Both ends check
   that the connection really is the cable (the Mac: an IPv6 link-local source
   under the iPhone's or iPad's own USB interface, never an address of the Mac
   itself; the device: an interface with nothing but link-local addresses), so
@@ -2467,8 +2489,9 @@ paired for Remote Access connects at home with no further step.
   window either way (the Desktop stream leaves Sill's own windows out). Sill.log
   says "Pairing window: shown to screen sharing …" when it turns on, and at
   each launch while it is on; the bare app takes `-SillSetAfter '<s>
-  showPairingWindowToScreenSharing=1'`. Over the USB cable a device pairs by
-  itself, with no window to read.
+  showPairingWindowToScreenSharing=1'`. Over the USB cable there is no
+  code to read: the Mac's question shows in the remote view, where Allow can be
+  clicked.
 - **Older builds:** a device from before pairing at home dials the home door
   without TLS and can no longer connect to this Sill.app; the menu says "An
   iPhone or iPad Needs Sill Updated". Update the device first, then the Mac. A
@@ -2491,7 +2514,9 @@ paired for Remote Access connects at home with no further step.
   `discovery:` lines say "TXT record kept" or "no TXT record".
 - **The command-line host** keeps its plain, open door (The command-line host,
   above). With `--pairing` it prints its code and link in Terminal, and again
-  after each device's ask; `--print-cable` prints what the cable rule reads on
+  after each device's ask; with `--pair-cable` too, a device on the USB cable
+  pairs by itself (nothing there can ask, so without it the device gets the
+  code); `--print-cable` prints what the cable rule reads on
   each interface and exits. On `--synthetic`, `SILL_TEST_REQUIRE_PAIRING=0`
   (TEST ONLY) turns Require pairing off at that door for the run, as the bare
   app's `-requirePairing NO` does, so an unpaired device's session can be tried
@@ -2738,14 +2763,15 @@ Direct Wireless Connection and remote access.
 the views: discovery and the session's path, the wire format, pairing and the
 doors, what a host takes of a device's input, the encoder's bookkeeping, where
 the layouts put things, and so on) on their own with a check each, and runs
-them: about five minutes, no device, permission or encoder. `--mutants` also
-checks that each check fails when its file is changed in one place (well over
-an hour). Each check says what it checks in its own folder's `README.md`, and
+them: over an hour for all of them, no device, permission or encoder, so name
+the ones your change touches. `--mutants` also checks that each check fails when
+its file is changed in one place (many hours). Each check says what it checks in its own folder's `README.md`, and
 `Tests/checks/list.sh` prints them all: no list of them is kept by hand, here or
 anywhere (`Tests/checks/README.md` says how to add one). CI
 (`.github/workflows/ci.yml`) runs them on every push to a pull request that is not a draft, on a
 draft only when asked (docs/release-checklist.md, "A draft is checked only when asked"), and on
-`main`, with `swift build -c release` and the iOS app's build for the simulator;
+`main`, a third of them on each of three Macs (`run-all.sh --shard`), beside `swift build -c release`
+and the iOS app's build for the simulator; "Build and check" is green when all of it passed;
 its mutants run, by hand, reads the checks with mutants from the folders.
 
 ### The test client and the relay

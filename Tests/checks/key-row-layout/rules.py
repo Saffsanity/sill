@@ -14,7 +14,7 @@ def failures(read):
          "            if let own {\n" in row and "                ownRow(own)\n            } else if keys == .phone && PhoneKeyRow.scrolls(" in row and row.count("ownRow(own)") == 1)
     rule("the row reads this screen's layout", "return kept.layouts[slot]" in row and "keys == .phone ? .phone : .halves" in row)
     rule("whatever is held comes up as the row changes, goes or is covered", row.count("stopFunctions(); stopOwn() }") == 5 and "onChange(of: mac.offered) { _, _ in if own != nil { heldCap.releaseAll()" in row)
-    rule("both rows of keys can bring Finder forward and save the picture", row.count("launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },\n               pictureNow: { client.pictureNow($0) })") == 2)
+    rule("both rows of keys can bring Finder forward and save the picture", row.count("launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },\n               pictureNow: { client.pictureNow($0) }") == 2)
     rule("Sill's Own keeps nothing", "guard preset.id != KeyRowPreset.own else { return change(to: nil) }" in editor)
     rule("Reset keeps nothing", "store.set(nil, for: slot)" in editor)
     rule("the row and the editor hide the same keys", "hidden: here.hides" in own and "hidden: here.hides" in editor)
@@ -24,7 +24,7 @@ def failures(read):
              for s, k, e in [("arrowKeys", "arrowKeys", ", slots: [.phone]"), ("functionKeys", "functionKeys", ""), ("soundKey", "soundKey", "")]))
     rule("Settings opens the editor", "MenuRow(title: KeyRowCopy.title, lines: [KeyRowCopy.rowNote])" in panel and "KeyRowEditor(client: client" in panel)
     rule("the editor over Bar and Keys, in Settings' own pager: its swipe back, and nothing under it goes back meanwhile",
-         "if page == .bar {" in panel and "covered: !deep.isEmpty || keyRowShown)" in panel and "if keyRowShown {\n            withAnimation(pageMotion) { keyRowShown = false }\n            return" in panel)
+         "if page == .bar {" in panel and "covered: !deep.isEmpty || keyRowShown || tourRun != nil)" in panel and "if keyRowShown {\n            withAnimation(pageMotion) { keyRowShown = false }\n            return" in panel)
     rule("the row and the editor go by what this Mac says it does now", own.count("macDoes: KeyRowMac.does(mac.offered))") == 1 and editor.count("macDoes: KeyRowMac.does(mac.offered))") == 1
          and "macDoes: " not in row and row.count("mac: client.macKeys, tell: { client.tell($0) },") == 2 and "mac: client.macKeys, fold: duoFold" in panel)
     rule("Sleep is held: a finger's tap only says so", "guard sleepHold.activated([], at: ProcessInfo.processInfo.systemUptime) else { return }\n        guard UIAccessibility.isVoiceOverRunning" in own

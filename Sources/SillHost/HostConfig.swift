@@ -51,6 +51,9 @@ package struct HostConfig: Equatable, Sendable {
     /// identity store), never in UserDefaults or a launch argument: any process of this user can
     /// write those, and this is the one switch that would let an unpaired key in.
     package var requirePairing: Bool
+    /// Pair over the USB cable without asking (CableAsk): off, this Mac asks on its screen before a device plugged in by
+    /// cable is paired. The Mac's alone and kept as Require pairing is, in the identity store.
+    package var cablePairsByItself: Bool
     /// Share clipboard with devices (docs/clipboard-plan.md, HostClipboard): a device that asks (kind
     /// 32) is sent the text copied on this Mac while it shares the clipboard, and its own text becomes
     /// this Mac's. The Mac's alone, like Remote Access: absent from StreamSettings,
@@ -350,7 +353,8 @@ package struct HostConfig: Equatable, Sendable {
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
                  syncFolder: Bool = false, unlockByDevices: Bool = false, deviceControllers: Bool = false,
-                 deviceMicrophone: Bool = false, deviceCamera: Bool = false, cameraFillsUpright: Bool = true) {
+                 deviceMicrophone: Bool = false, deviceCamera: Bool = false, cablePairsByItself: Bool = false,
+                 cameraFillsUpright: Bool = true) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate
@@ -363,6 +367,7 @@ package struct HostConfig: Equatable, Sendable {
         self.remotePort = remotePort
         self.internetAccess = internetAccess
         self.requirePairing = requirePairing
+        self.cablePairsByItself = cablePairsByItself
         self.shareClipboard = shareClipboard
         self.sendAudio = sendAudio
         self.shareClipboardImages = shareClipboardImages
@@ -518,6 +523,7 @@ package struct HostConfig: Equatable, Sendable {
         if remotePort != new.remotePort { parts.append("remote port \(remotePort) → \(new.remotePort)") }
         if internetAccess != new.internetAccess { parts.append("internet access \(onOff(internetAccess)) → \(onOff(new.internetAccess))") }
         if requirePairing != new.requirePairing { parts.append("require pairing \(onOff(requirePairing)) → \(onOff(new.requirePairing))") }
+        if cablePairsByItself != new.cablePairsByItself { parts.append("pair over the cable without asking \(onOff(cablePairsByItself)) → \(onOff(new.cablePairsByItself))") }
         if shareClipboard != new.shareClipboard { parts.append("share clipboard \(onOff(shareClipboard)) → \(onOff(new.shareClipboard))") }
         if shareClipboardImages != new.shareClipboardImages {
             parts.append("clipboard images \(onOff(shareClipboardImages)) → \(onOff(new.shareClipboardImages))")

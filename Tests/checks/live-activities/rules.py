@@ -51,6 +51,10 @@ rule("LiveActivityKeeper.shared.afterWords {" in body(client, "    private func 
 rule("dismissalPolicy: .after(Date(timeIntervalSinceNow: LiveActivities.lastWordFor))" in keeper and "where old.id != activity?.id" in keeper, "which goes after a while, or as the person is back")
 rule("Self.keepInBackgroundOn && !liveKeeps && !pictureInPictureState.active" in live, "it stands only for a session that nothing else keeps")
 rule("stays: keepInBackground)" in panel, "and its row says what it needs")
+told = body(live, "    func liveSoundChanged()")
+rule("LiveActivities.hearsMac(microphone: liveMicrophone, goesOn: LiveActivityKeeper.shared.goesOn(self))" in told and "sound.setInCall(on)" in told and "updateTakes()" in told
+     and "client.liveSoundChanged()" in body(keeper, "    private func settle()"), "in a call the Mac's sound goes on with the microphone, played here and asked of the Mac")
+rule("left: leftSill, inCall: liveSound)" in client and "pip: pictureInPicture, inCall: inCall)" in code("AudioOutput.swift") and client.count("liveSound") == 2, "and in nothing else that is away")
 rule("if !heard, micTap != nil {" in code("AudioOutput.swift"), "the voice engine runs on in the background")
 rule("microphone: LiveActivityKeeper.shared.goesOn(self))" in code("StreamClient+Window.swift"), "and a window out of sight keeps its session for it")
 rule("SillLiveActivity()" in code("SillWidgets/SillWidgets.swift"), "the extension has the card")
