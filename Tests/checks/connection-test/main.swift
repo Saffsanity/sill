@@ -117,6 +117,10 @@ let weak = with {
 }
 check("the Mac's Wi-Fi is to blame, not what suffers from it", T.overall(weak) == T.Overall(verdict: .poor, weak: .mac, partly: false), T.overall(weak) as Any)
 check("and said", W.headline(weak) == "Poor" && W.answer(weak, phone) == "Mac mini’s Wi\u{2011}Fi is the weak spot." && W.answer(weak, macs) == "This Mac’s Wi\u{2011}Fi is the weak spot.")
+check("a verdict's word is one word in English, whatever it is said of",
+      [(T.Verdict.good, "Good"), (.fair, "Fair"), (.poor, "Poor")].allSatisfy { v, word in
+          W.word(v) == word && T.Part.allCases.allSatisfy { W.word(v, of: $0) == word }
+      } && T.Part.allCases.allSatisfy { W.word(nil, of: $0) == "Skipped" })
 check("its lines", W.line(.mac, weak, phone) == "5 GHz Wi\u{2011}Fi, weak signal · router in 22 ms, worst 140"
       && W.line(.between, weak, phone) == "26 ms round trip, worst 148 · 61 Mbps here, 48 back" && W.line(.picture, weak, phone) == "91 of 120 fps shown · 19 ms to this screen",
       [W.line(.mac, weak, phone), W.line(.between, weak, phone)])
@@ -148,6 +152,8 @@ check("a quality that fits: at most 70% of what gets through, never a higher one
 let encoder = with { $0.picture.shown = 60; $0.picture.arrived = 60; $0.picture.encoded = 60; $0.picture.encodeMs = 15.2 }
 check("an encoder too slow", W.answer(encoder, phone) == "Only 60 of 120 frames a second reach the screen."
       && W.advice(encoder, phone) == ["Choose Standard resolution, or turn on Prioritize Encoding Speed: Mac mini keeps up with 60 of 120 frames a second."], W.advice(encoder, phone))
+check("frames that arrived, where the device can't say what it showed", W.answer(with { $0.picture.shown = 60; $0.picture.arrived = 60; $0.picture.encoded = 60; $0.picture.arrivedOnly = true }, phone)
+      == "Only 60 of 120 frames a second arrive.")
 let eighty = with { $0.picture.shown = 96; $0.picture.arrived = 96; $0.picture.encoded = 96; $0.picture.encodeMs = 10.4 }
 check("an encoder too slow for 120 that holds 80", W.advice(eighty, phone80) == ["Choose 80 fps, or Standard resolution: Mac mini keeps up with 96 of 120 frames a second."]
       && W.advice(with { $0 = eighty; $0.picture.standard = true }, phone80) == ["Choose 80 fps: Mac mini keeps up with 96 of 120 frames a second."], W.advice(eighty, phone80))

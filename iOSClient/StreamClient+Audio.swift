@@ -12,14 +12,34 @@ extension StreamClient {
     /// The Mac has sound: its settings on this connection carry Send Audio, on or off (Sill for Mac with
     /// sound, and SillHost), so the Settings panel's Mute switch shows (Noah, 2026-10-27: Send Audio and
     /// Mute as the panel's switches). Nil from a Mac without sound, and no settings yet, read as no.
-    /// Across a move's hand-over, what the last connection said until the new one says
-    /// (`soundAcrossMove`), so the switch never blinks out.
-    var macHasSound: Bool {
-        if let shown = settings.displayed { return shown.sendAudio != nil }
-        return soundAcrossMove ?? false
+    var macHasSound: Bool { sendsSound != nil }
+
+    /// Send Audio as this device shows it: the Mac's last word, a pick of this device's laid over it; nil from a Mac without
+    /// sound, and before its first word. The key row's Sound goes by it (SoundKey). Across a move's hand-over, what the last
+    /// connection said until the new one says (`soundAcrossMove`), so neither the switch nor the key blinks out.
+    var sendsSound: Bool? {
+        if let shown = settings.displayed { return shown.sendAudio }
+        return soundAcrossMove
     }
 
-    /// The Settings panel's Mute (This iPad's group), and headphones taken out: mute or unmute this
+    /// The Mac's settings came: Send Audio off by another's hand says so over the picture for a moment, and to VoiceOver
+    /// (SoundKey.tellsOff); on again takes the line away. Main thread, before the ledger has them.
+    func soundSettingsCame(_ state: HostSettingsState) {
+        let after = state.settings.sendAudio
+        if after != false { soundOffNotice = false }
+        guard SoundKey.tellsOff(before: settings.host?.settings.sendAudio, after: after, asked: settings.pending[.sendAudio]?.change.sendAudio == false) else { return }
+        soundOffNotice = true
+        UIAccessibility.post(notification: .announcement, argument: SoundKey.Copy.offForAll)
+        soundOffExpiry?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.soundOffNotice = false }
+        soundOffExpiry = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + SoundKey.noticeSeconds, execute: work)
+        #if DEBUG
+        print("audio: Send Audio turned off for every device, not by this one")
+        #endif
+    }
+
+    /// The Settings panel's Mute, the key row's Sound, and headphones taken out: mute or unmute this
     /// device alone, at once, without asking the Mac (it is told that no sound is taken: `updateTakes`), and
     /// remember it. Main thread.
     func setSoundMuted(_ on: Bool) {
@@ -37,7 +57,7 @@ extension StreamClient {
     func headphonesOut() {
         guard !soundMuted else { return }
         setSoundMuted(true)
-        UIAccessibility.post(notification: .announcement, argument: "Sound muted: headphones disconnected.")
+        UIAccessibility.post(notification: .announcement, argument: String(localized: "Sound muted: headphones disconnected."))
     }
 
     /// A kind 43 on the session's connection, handed to the sound's queue as it came, and to a recording's own

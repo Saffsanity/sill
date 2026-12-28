@@ -221,6 +221,23 @@ package enum VirtualDesktopSize {
             + "the size that works, the picture scaled."
     }
 
+    /// Whether a follow in place that did not land (`outcome`) says that macOS does not keep `size`, so that it is not asked again
+    /// this run (`refused`): the display went back to the size it had, and none of Sill's has been at `size` in this run (`had`, the
+    /// ids). A display that took neither the new size nor its own back is itself at fault (`InPlace`'s `remove`): it goes, and the next
+    /// one is made at `size`, where the make judges it (`afterMake`). On Noah's Mac, 2026-12-26 02:36:44, one that macOS read no
+    /// mode of any more took neither 1402×850 nor 979×612; 1402×850, kept all evening, was then never asked again, and his
+    /// iPhone Duo's desktop was made at 1319×800 and scaled for as long as Sill stayed open.
+    static func saysNotKept(_ size: Size, outcome: InPlace.Action, had: Set<String>) -> Bool {
+        guard case .fellBack = outcome else { return false }
+        return saysNotKept(size, had: had)
+    }
+
+    /// The same of a make that did not come up at `size` (`afterMake`). A size of Sill's own display in this run is no lesson the first
+    /// time (a busy Mac that was slow, a display at fault): this display is made at the size that works, and `size` is asked again. The
+    /// coordinator takes it out of `had` then, so one that does not land twice running is learnt all the same, and no turn of the
+    /// device waits for it for ever.
+    static func saysNotKept(_ size: Size, had: Set<String>) -> Bool { !had.contains(id(size)) }
+
     /// The most Sill's own Desktop display refreshes at: the most any iPhone or iPad shows on its own screen.
     static let fullRate = 120
 
@@ -831,7 +848,7 @@ package enum VirtualDesktopSize {
         /// A step refused, late or elsewhere: on the way to `to`, back to `from` (nothing to do when it reads `from` at 2x
         /// already); on the way back, the display goes.
         private mutating func fail(_ why: Failure, reading: Size?, at now: Double) -> Action {
-            trace.append("\(Self.failureWords(why)) at +\(ms(now)) ms")
+            trace.append("\(Self.failureWords(why)) at +\(ms(now)) ms" + (why == .late ? ", at " + (reading.map(Self.words) ?? "no mode macOS reads") : ""))
             guard goal == to else {
                 phase = .ended
                 return .remove(failure ?? why)
@@ -1012,12 +1029,15 @@ package enum VirtualDesktopSize {
     /// goes first); else in place up to the rate it was `made` at (nil: not known, the one last asked for) and made again for a higher one,
     /// whether a device shows it or not (a display no device shows keeps its windows, and is the one shown again within its wait).
     /// `keeps`: a change in place did not work out this run (macOS refused it, or the apps stayed at the rate the display was made at), so one to a rate
-    /// that one is no multiple of is made again at once.
-    static func rateStep(wanted: Int?, asked: Int, made: Int? = nil, keeps: Bool = false, locked: Bool, busy: Bool) -> RateStep {
+    /// that one is no multiple of is made again at once. `waits`: no device shows it and it stays all the same (Noah, 2026-12-24): a
+    /// higher rate, and any its apps would not draw evenly at if they are not told, then waits until one does, since a removal would
+    /// move its windows to the Mac's screen, and nothing would make it again.
+    static func rateStep(wanted: Int?, asked: Int, made: Int? = nil, keeps: Bool = false, locked: Bool, busy: Bool, waits: Bool = false) -> RateStep {
         guard let wanted, wanted != asked else { return .nothing }
         if locked || busy { return .later }
-        let made = made ?? asked
-        return wanted <= max(made, asked) && !(keeps && !evenOn(Double(made), hz: wanted)) ? .inPlace : .remake
+        let made = made ?? asked, even = evenOn(Double(made), hz: wanted)
+        if waits, wanted > asked || !even { return .later }
+        return wanted <= max(made, asked) && !(keeps && !even) ? .inPlace : .remake
     }
 
     /// The rate a size followed in place asks for with it: the rate wanted when it is lower than the one last asked for and divides it, so
@@ -1157,6 +1177,11 @@ package enum VirtualDesktopSize {
         var mainFollow = false
         var makeRefused = false
         var madeHz: Int?
+        /// Another Color in place (VirtualDesktopColor.TestTold): `applySettings:` answers NO; the apps that are open are never
+        /// told; or they are told of the plain change.
+        var colorRefused = false
+        var colorUntold = false
+        var colorTold = false
         var appsKeep = false
         init(switchRefused: Bool = false, stuck: Bool = false, late: Bool = false, shortOneX: Bool = false, rateRefused: Bool = false,
              main: Bool = false, mainKept: Bool = false, mainFollow: Bool = false,
@@ -1170,7 +1195,7 @@ package enum VirtualDesktopSize {
     static let testStepsVariable = "SILL_TEST_VD_STEPS"
 
     /// TEST ONLY: SILL_TEST_VD_STEPS (`switch-refused`, `stuck`, `late`, `short-1x`, `rate-refused`, `main`, `main-kept`,
-    /// `main-follow`, `make-refused`, `apps-keep`, `made-30` (any rate of `customRates`), separated by commas) on a test host whose Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP
+    /// `main-follow`, `make-refused`, `color-refused`, `color-untold`, `color-told`, `apps-keep`, `made-30` (any rate of `customRates`), separated by commas) on a test host whose Virtual Desktop is only said (`on`: SILL_TEST_VIRTUAL_DESKTOP
     /// took): its knobs and the line it prints at start; a word it does not know, or the variable without the hook, is a
     /// line and no knob.
     static func testSteps(environment: [String: String], on: Bool) -> (knobs: TestKnobs, line: String?) {
@@ -1190,13 +1215,16 @@ package enum VirtualDesktopSize {
             case "main-kept": k.main = true; k.mainKept = true
             case "main-follow": k.main = true; k.mainFollow = true
             case "make-refused": k.makeRefused = true
+            case "color-refused": k.colorRefused = true
+            case "color-untold": k.colorUntold = true
+            case "color-told": k.colorTold = true
             case "apps-keep": k.appsKeep = true
             case let w where w.hasPrefix("made-") && Int(w.dropFirst(5)).map(customRates.contains) == true: k.madeHz = Int(w.dropFirst(5))
             default: unknown.append(word)
             }
         }
         guard unknown.isEmpty else {
-            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused, apps-keep and made-30 (24 to 120), separated by commas.")
+            return (TestKnobs(), "\(testStepsVariable)=\(raw) ignored: it takes switch-refused, stuck, late, short-1x, rate-refused, main, main-kept, main-follow, make-refused, color-refused, color-untold, color-told, apps-keep and made-30 (24 to 120), separated by commas.")
         }
         return (k, "Test Virtual Desktop: its said display's steps: \(raw) (\(testStepsVariable)), not as the probes measured them.")
     }

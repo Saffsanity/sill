@@ -68,6 +68,8 @@ final class ClientStatsReporter: ObservableObject {
         }
         // The app icon, which only a session's Settings change: the Mac's menu bar can match it (issue #495).
         stats.appIcon = AppIconNow.name
+        // The few apps the widgets show for this Mac, while their icons are small (SharpIcons).
+        stats.sharpIcons = client.iconsToSharpen()
         client.send(.clientStats, payload: Wire.encode(stats))
     }
 

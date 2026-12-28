@@ -10,11 +10,20 @@ W = "Sources/StreamProtocol/Compatibility.swift"
 V = "Sources/StreamProtocol/Viewport.swift"
 P = "Sources/SillHost/HostIdentity.swift"
 T = "Sources/StreamProtocol/SafeText.swift"
+G = "Sources/StreamProtocol/DeviceSymbol.swift"
 M = [
+    # Each device's own front
+    ("an iPhone SE without its Home button", G, "case (...10, _), (12, 8), (14, 6): return .homeButton", "case (...10, _), (12, 8): return .homeButton"),
+    ("an iPhone 16e with an island", G, "case (11...14, _), (17, 5), (18, 5): return .notch", "case (11...14, _), (18, 5): return .notch"),
+    ("the Duo any iPhone", G, "        case (19, 4): return .duo\n", ""),
+    ("the Duo's closed symbol when open", G, 'open ? "iphone.duo.open.portrait" : "iphone.duo"', '"iphone.duo"'),
+    ("an iPad with no Home button", G, "case ...7, 11, 12: return .padHomeButton", "case ...7: return .padHomeButton"),
+    ("a chosen name decides", G, "front(model ?? word)", "front(word)"),
+    ("a later iPhone drawn as an iPad", G, '? "iphone" : "ipad"', '? "ipad" : "ipad"'),
     # A pairing ask, and the window order's key
     ("an ask's own name bare", H, '        if let n = NameRules.own(own) { return "\\u{201C}\\(n)\\u{201D}" }', '        if let n = NameRules.own(own) { return n }'),
     ("an ask's model word in quotes", H, '        if w != "Device" { return w }', '        if w != "Device" { return "\\u{201C}\\(w)\\u{201D}" }'),
-    ("the ask's line: \"the\" before a name", H, 'asker.hasPrefix("\\u{201C}") ? asker : "the \\(asker)"', '"the \\(asker)"'),
+    ("the ask's line: \"the\" before a name", H, 'asker.hasPrefix("\\u{201C}") ? asker : String(localized: "the \\(asker)")', 'String(localized: "the \\(asker)")'),
     ("the order by name though pinned", I, '        if let macID, !macID.isEmpty { return "Sill.windowOrder.id." + macID }\n', ''),
     ("the order before names never read", I, '        return own == byName ? [own] : [own, byName]', '        return [own]'),
     ("the Mac renamed: its order loaded afresh", I, '    static func loads(was: String, now: String) -> Bool { was.isEmpty && !now.isEmpty }',
@@ -72,11 +81,21 @@ M = [
     ("callsItself: also when it is the same name", H, "let own = NameRules.own(d.ownName), own != d.name else", "let own = NameRules.own(d.ownName) else"),
     ("distinct: no key for two of one model", H, "            if sameAfterModel { t += \" \\u{00B7} \\(item.key)\" }\n", ""),
     ("short: a chosen name cut too", H, "        guard name == model else { return name }\n", ""),
-    ("symbol: from the name", H, "(model ?? name).localizedCaseInsensitiveContains", "name.localizedCaseInsensitiveContains"),
     ("every change of a name counts", H, "        last.map { now < $0 || now - $0 >= hearEvery } ?? true", "        true"),
     ("a first change waits", H, "        last.map { now < $0 || now - $0 >= hearEvery } ?? true", "        last.map { now < $0 || now - $0 >= hearEvery } ?? false"),
     ("writeDelay: never waits", H, "        return max(0, writeEvery - (now - lastWrite))", "        return 0"),
-    ("clash: also when the names agree", H, "guard let registered, registered != wanted else { return nil }", "guard let registered else { return nil }"),
+    ("short: any name cut at its first parenthesis", H, "        guard inside.hasPrefix(word), inside.dropFirst(word.count).first.map({ $0.isASCII && $0.isNumber }) == true else { return name }\n", "        _ = inside\n"),
+    ("short: a chosen name before a model cut", H, "guard inside.hasPrefix(word), inside.dropFirst(word.count).first", "guard inside.dropFirst(word.count).first"),
+    ("short: a word before the same word cut", H, ".first.map({ $0.isASCII && $0.isNumber }) == true else { return name }", " != \"\" else { return name }"),
+    ("short: a model description whole", H, "        return String(word)\n", "        return name\n"),
+    ("renaming: Return on an unchanged name a rename", H, "        if !isRenamed(d), clean == NameRules.clean(shown(d)) { return nil }\n", ""),
+    ("renaming: the Mac's own name again refused", H, "        if !isRenamed(d), clean == NameRules.clean(shown(d)) { return nil }\n", "        if clean == NameRules.clean(shown(d)) { return nil }\n"),
+    ("clash: said while a rename is on its way", H, "registered != wanted, numbered(registered, of: wanted) else", "registered != wanted else"),
+    ("clash: any word in parentheses a number", H, "        guard !number.isEmpty, number.allSatisfy({ $0.isASCII && $0.isNumber }) else { return false }\n", "        _ = number\n"),
+    ("clash: another name's number", H, "return base == wanted || (wanted.utf8.count > 56 && !base.isEmpty && wanted.hasPrefix(base))", "return !base.isEmpty"),
+    ("clash: a short name's beginning", H, "(wanted.utf8.count > 56 && !base.isEmpty", "(!base.isEmpty"),
+    ("clash: a long name's number missed", H, "return base == wanted || (wanted.utf8.count > 56 && !base.isEmpty && wanted.hasPrefix(base))", "return base == wanted"),
+    ("clash: also when the names agree", H, "guard let registered, registered != wanted, numbered", "guard let registered, numbered"),
     # CustomDeviceName and MacTitles
     ("sent: to an unpinned session too (#199 as it was)", I, "pinned ? (own(stored: stored) ?? \"\") : nil", "own(stored: stored) ?? \"\""),
     ("sent: nothing for none on a pinned session", I, "pinned ? (own(stored: stored) ?? \"\") : nil", "pinned ? own(stored: stored) : nil"),
