@@ -385,6 +385,9 @@ public struct HostSettingsState: Codable, Hashable, Sendable {
     /// chosen. Nil from Sill for Mac before 0.8 and from a host that saves nothing (the CLI), which are sent no such answer. The
     /// same for every connection. Set after the initializer.
     public var unchosen: [String]?
+    /// True: this Mac runs Automatic Frame Rate for a device that asks for it (`Viewport.autoFrameRate`, 2026-12-28). Nil from every Mac
+    /// before, where a device doesn't offer the choice. The rate that runs is `stream.fps`, as ever. Set after the initializer.
+    public var autoFrameRate: Bool?
 
     /// `cameInOn`'s words.
     public enum CameIn {
