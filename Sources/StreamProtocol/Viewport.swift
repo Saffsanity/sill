@@ -266,6 +266,10 @@ public struct ClientStats: Codable, Hashable {
     /// device before it. Set after the initializer.
     public var appIcon: String?
 
+    /// The bundle IDs of the few apps this device's widgets show whose icons it wants larger (SharpIcons, 2026-12-25): in the
+    /// reports after the icons came, left out otherwise. A Mac takes it from a paired key alone. Set after the initializer.
+    public var sharpIcons: [String]?
+
     public init(fps: Int, frameAgeMs: Int, rttMs: Int, device: String,
                 frameAgeMaxMs: Int? = nil, rttMaxMs: Int? = nil, audioBehindMs: Int? = nil, audioLate: Int? = nil,
                 recording: Bool? = nil, name: String? = nil) {

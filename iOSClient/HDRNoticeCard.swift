@@ -69,24 +69,32 @@ struct HDRNoticeCard: View {
             .accessibilityElement(children: .combine)
             HDRLeverButtons(rate: rate, levers: levers, choose: choose)
         }
-        .font(.footnote)
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.bar.opacity(0.95)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
-        .overlay(alignment: .topTrailing) {
-            Button(action: close) {
-                Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Palette.barLabel)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(Palette.control))
-                    .frame(width: 44, height: 44)           // a finger's room around it
-                    .contentShape(Rectangle())
+        .noticeCard(close: close, label: HDRWords.close)
+    }
+}
+
+extension View {
+    /// The shape of a small card with an X in its corner: the HDR notice, and what a tap on Touch Mode's badge opens (BadgeCard). The words
+    /// at its top keep 36 clear for the X. `ground`: how much of what is under it its ground hides.
+    func noticeCard(largest: DynamicTypeSize = .accessibility1, ground: Double = 0.95, close: @escaping () -> Void, label: String) -> some View {
+        font(.footnote)
+            .padding(12)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Palette.bar.opacity(ground)))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 0.5))
+            .overlay(alignment: .topTrailing) {
+                Button(action: close) {
+                    Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Palette.barLabel)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Palette.control))
+                        .frame(width: 44, height: 44)           // a finger's room around it
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(label)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(HDRWords.close)
-        }
-        .shadow(color: .black.opacity(0.5), radius: 15, y: 8)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .accessibilityElement(children: .contain)
+            .shadow(color: .black.opacity(0.5), radius: 15, y: 8)
+            .dynamicTypeSize(...largest)
+            .accessibilityElement(children: .contain)
     }
 }
 
