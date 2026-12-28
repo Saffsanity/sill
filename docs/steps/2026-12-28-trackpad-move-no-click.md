@@ -1,4 +1,4 @@
-**On the on-screen trackpad, a stroke that moves the pointer or scrolls no longer clicks as it lifts (2026-12-28, branch `trackpad-move-no-click` from main at cde2541).**
+**On the on-screen trackpad, a stroke that moves the pointer or scrolls no longer clicks as it lifts (2026-12-28, branch `trackpad-move-no-click` from main at cde2541, PR #813).**
 
 Reported in a comment on #86 (2026-10-25: "I keep accidentally clicking when I'm moving the mouse on trackpad mode"), and seen on an
 iPhone 13 with 0.7.0. #174 had covered the one-finger part, behind a switch that is off by default.
