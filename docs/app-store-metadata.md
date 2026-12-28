@@ -709,6 +709,7 @@ The blocks are written for a build with everything. For each part that is left o
 | Tip Jar in, its products not submitted (agreement not Active) | nothing | the two links at the end | the TIP JAR paragraph becomes the short one below | nothing |
 | Autocorrect and Suggestions (#774) | its paragraph | nothing | nothing | nothing |
 | Laptop Keyboard on an iPad (#780) | "and on an iPad held upright" | the same words | nothing | nothing |
+| The Mac's sound in a call after leaving (#782) | nothing | nothing | ", with the Mac's sound," | nothing |
 | The Settings tour (#778) | "and take a short tour" (then "and keep your favorites at the top") | nothing | nothing | nothing |
 | Wave 5 (languages, Laptop Keyboard, key row, frame rates) | the paragraphs that name them; "Frame Rate has a few more steps…" | the bullets on Laptop Keyboard and the row of keys | "own keys, Laptop Keyboard" and "nine languages" | "the key rows"; site/privacy.html's lines on keys |
 
@@ -791,7 +792,7 @@ CAMERA (beta): scans the pairing code. New: apps on the user's Mac can use it, a
 Mac > Streaming > Use iPhone and iPad cameras; approve it in System Settings. Device > Sound, Camera and Microphone > Share Camera. Choose Sill Camera in FaceTime on the Mac.
 
 MICROPHONE (beta): the same, as "Sill Microphone". Mac > Streaming > Use iPhone and iPad microphones > Install. Device > Share Microphone.
-Both: iOS asks first; off at every launch; run only while an app on the Mac uses them; go only to that paired Mac; never saved. The camera needs Sill in front. The microphone goes on after the user leaves, always under a Live Activity that names the Mac and has Stop Microphone; swiping it away stops it. iOS shows its dot, and Sill's menu on the Mac names the device.
+Both: iOS asks first; off at every launch; run only while an app on the Mac uses them; go only to that paired Mac; never saved. The camera needs Sill in front. The microphone goes on after the user leaves, with the Mac's sound, always under a Live Activity that names the Mac and has Stop Microphone; swiping it away stops it. iOS shows its dot, and Sill's menu on the Mac names the device.
 
 FACE ID: unlocks the user's own Mac. Its password is kept in this device's Keychain only, behind Face ID or Touch ID. After a tap and the check it goes to that paired Mac, which types it on its lock screen and does not keep it.
 Mac > Devices > Let devices unlock this Mac. Device > Connection and Security > Unlock. Lock the Mac, tap Unlock.
@@ -806,10 +807,10 @@ BACKGROUND AUDIO: Picture in Picture (off by default) and Share Microphone, as a
 
 ALSO NEW: widgets, a Control Center button, own keys, Laptop Keyboard, HDR, nine languages.
 
-TIP JAR: Device > About and Help. Optional tips to the developer; they unlock nothing. One-time: consumables. Monthly: an auto-renewable subscription for ongoing updates (3.1.2(a)). An "Are You Sure?" page comes before Apple's sheet. Not offered in the EU: please use an account from another country, such as the US. They may be off sale while you review them; the sandbox returns them all the same.
+TIP JAR: Device > About and Help. Optional tips to the developer; they unlock nothing. One-time: consumables. Monthly: an auto-renewable subscription for the ongoing updates. An "Are You Sure?" page comes before Apple's sheet. Not offered in the EU: please use an account from another country, such as the US. They may be off sale while you review them; the sandbox returns them all the same.
 ```
 
-0.8.0's notes are 3,700 bytes, all ASCII, with the placeholder in them. Written anew from 0.7.0's: a paragraph for each
+0.8.0's notes are 3,715 bytes, all ASCII, with the placeholder in them. Written anew from 0.7.0's: a paragraph for each
 permission and each thing a reviewer may question, with where to turn it on, in place of the longer PURPOSE, REGIONS, REGULATED and
 REMOTE ACCESS paragraphs, whose answers stay in short. They say what a reviewer without a Mac can see: Settings opens only while a
 Mac is connected, so without one there is the setup and the list of Macs, and the video has to show the rest (section 8).
@@ -881,14 +882,14 @@ From 0.8.0 on the microphone uses the audio mode too (docs/live-activities-plan.
 0.8.0's notes say it under MICROPHONE and BACKGROUND AUDIO. If App Review asks for more:
 
 ```text
-The audio background mode is declared for Picture in Picture and for Share Microphone (Settings > Sound, Camera and Microphone, off at every launch): while the user shares the microphone and an app on their Mac uses it, it keeps recording after they leave the app, always under a Live Activity that names the Mac and has a Stop Microphone button. Swiping that away stops it. Live Activities can be turned off in Settings > Connection and Security.
+The audio background mode is declared for Picture in Picture and for Share Microphone (Settings > Sound, Camera and Microphone, off at every launch): while the user shares the microphone and an app on their Mac uses it, it keeps recording and plays the Mac's sound after they leave the app, always under a Live Activity that names the Mac and has a Stop Microphone button. Swiping that away stops it. Live Activities can be turned off in Settings > Connection and Security.
 - Files the user sends or gets finish in the background with a continued processing task (BGContinuedProcessingTask, iOS 26), started by their tap.
 ```
 
 Since 0.7.1 Stay Connected in the Background (Settings > Connection and Security) is on by default (Noah,
 2026-12-22). 0.8.0's notes say it in one sentence, and this holds: it asks iOS once for time as the
 app leaves with a session (`beginBackgroundTask`, about 30 seconds at most, no background mode), the Mac's sound stops
-as the app leaves, and the session is closed when the time ends. If App Review asks:
+as the app leaves (but with the shared microphone, above), and the session is closed when the time ends. If App Review asks:
 
 ```text
 - Stay Connected in the Background (Settings > Connection and Security, on by default): when the user leaves the app with a session open, the app asks iOS for the usual finite background time (beginBackgroundTask) so a short trip to another app returns to the same window. The session closes when that time ends. No background mode is used and no audio plays.
@@ -1243,7 +1244,7 @@ Safe:
   gets no window by itself (`DoorPolicy.ask`).
 
 - For 0.8.0 (2026-12-28), counted by `Scripts/release-rehearsal.sh` (#792) on each block without its last newline: description
-  3,974 of 4,000 characters; What's New 3,498; review notes 3,700 bytes of 4,000 with `{MAC-DOWNLOAD}` in them, all ASCII;
+  3,974 of 4,000 characters; What's New 3,498; review notes 3,715 bytes of 4,000 with `{MAC-DOWNLOAD}` in them, all ASCII;
   keywords 97 bytes of 100; promotional text 164. Each claim read against the code at wave-5-check 3672f8d0e and against the
   open drafts named in "If a part isn't in the build". Not tried on a device by anybody: Laptop Keyboard on an iPad, Autocorrect
   and Suggestions, the Settings tour, the Tip Jar.
