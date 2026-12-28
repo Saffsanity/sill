@@ -30,7 +30,7 @@ M = [
     ("the doors open to any", T, "        case .proven: return proven()\n", "        case .proven: return true\n"),
     ("the doors shut to all", T, "        case .proven: return proven()\n", "        case .proven: return false\n"),
     # In.
-    ("a key's shortcut or address to any Mac", T, "        case .macKey:\n            return .proven\n        // This device's own", "        case .macKey:\n            return .any\n        // This device's own"),
+    ("a key's shortcut or address to any Mac", T, "        case .identityProof, .macKey:\n            return .proven\n        // This device's own", "        case .macKey:\n            return .any\n        case .identityProof:\n            return .proven\n        // This device's own"),
     ("any Mac's answers to the keys heard", T, "        case .macKey:\n            return .proven\n        // Pairing", "        case .macKey:\n            return .any\n        // Pairing"),
     ("any Mac's copies heard", T, "        case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping:\n            return .proven\n", "        case .clipboard: return .any\n        case .fileTransfer, .fileChunk, .camera, .unlockTyping:\n            return .proven\n"),
     ("any Mac's files and plan heard", T, "        case .clipboard, .fileTransfer, .fileChunk, .camera, .unlockTyping:\n            return .proven\n", "        case .fileTransfer, .fileChunk: return .any\n        case .clipboard, .camera, .unlockTyping:\n            return .proven\n"),
@@ -64,6 +64,9 @@ M = [
     ("the door open for a camera frame", L, "        guard fences.isEmpty, holding == nil, let c = current, mayGoLocked(data) else { return false }\n        handLocked(data, .camera, to: c)", "        guard fences.isEmpty, holding == nil, let c = current else { return false }\n        handLocked(data, .camera, to: c)"),
     ("the door open for the microphone", L, "        guard let c = current, mayGoLocked(data) else { return .noConnection }\n", "        guard let c = current else { return .noConnection }\n"),
     ("the door open for a file", L, "        guard current === c, mayGoLocked(data) else { return .gone }\n", "        guard current === c else { return .gone }\n"),
+    ("the door open for the identity's proof", L, "guard MacTrust.sends(data.first, proven: provenOn.contains { $0 === c }) else { return }", "guard data.first != nil else { return }"),
+    ("the identity's proof waits for the next connection", L, "guard MacTrust.sends(data.first, proven: provenOn.contains { $0 === c }) else { return }", "guard MacTrust.sends(data.first, proven: provenOn.contains { $0 === c }) else { return }\n        if holding != nil { waiting.append(data); return }"),
+    ("the identity's proof to any Mac", T, "        case .identityProof, .macKey:\n            return .proven\n", "        case .identityProof:\n            return .any\n        case .macKey:\n            return .proven\n"),
     ("what waited not asked again", L, "for data in out where mayGoLocked(data) {", "for data in out {"),
 ]
 sys.exit(0 if module.mutate("mac-trust", M, sys.argv[1]) else 1)

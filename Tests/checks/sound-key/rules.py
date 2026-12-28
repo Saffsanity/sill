@@ -25,7 +25,7 @@ def failures(read):
         rule("nothing in the sound's own code asks for Send Audio", "changeSettings" not in audio)
         rule("Sound Key takes Sound out of the row", 'soundKey ? share.shown : share.shown.filter { $0 != .sound }' in row
              and row.count("share.shown") == 2)
-        rule("the switch in Settings", "Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey))" in panel and "SoundKey.Copy.footnote(device: device)" in panel)
+        rule("the switch in Settings", "one(.soundKey)" in panel and "Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey))" in panel and "SoundKey.Copy.footnote(device: device)" in panel)
         footer = body(panel, "static func sendAudioFooter(")
         rule("Mute's footnote stays true of a Mac that stops sending what nobody hears", "keeps sending" not in footer and "Everything else keeps playing." in footer)
     except ValueError as e:

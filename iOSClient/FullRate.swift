@@ -43,7 +43,7 @@ import UIKit.UIGestureRecognizerSubclass
         stop()      // one that ticked no more: its display went
         guard let scene = window?.windowScene, scene.activationState != .background else { return }
         let fastest = StreamClient.screenMaximumFPS(scene.screen)
-        var ask = FramePace.ask(stream: fastest, screen: fastest)
+        var ask = FramePace.full(screen: fastest)
         #if DEBUG
         if !MoveCount.asks { ask = nil }
         MoveCount.shared.asked = ask?.preferred
@@ -167,6 +167,9 @@ import UIKit.UIGestureRecognizerSubclass
 
         override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
             touches.forEach { landed($0.view) }
+            #if DEBUG
+            touches.forEach { InputOverlayView.landed($0) }
+            #endif
             hold(held.union(touches.map(ObjectIdentifier.init)))
         }
         override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { Moves.touched(by: 0) }
@@ -222,25 +225,33 @@ import UIKit.UIGestureRecognizerSubclass
 /// it (FrameClock). What moves all the time, the style round the iPhone Duo's camera and the microphone's level, goes along at
 /// that rate while it does, and holds it up by itself never. Main thread.
 enum ScreenPace {
-    /// Posted as `fast` changes.
+    /// Posted as `fast` or `full` changes.
     static let changed = Notification.Name("SillScreenPace")
     private(set) static var fast = false
-    private static let running = NSHashTable<AnyObject>.weakObjects()
-    /// The full rate as it was last asked for; until then the fastest any of them has (a slower screen gives its own).
-    private(set) static var full = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+    /// Who runs, and what each asks for.
+    private static let running = NSMapTable<AnyObject, Asked>.weakToStrongObjects()
+    private final class Asked { let ask: FramePace.Ask; init(_ ask: FramePace.Ask) { self.ask = ask } }
+    /// What the screen is asked for now, the fastest of them: 120 under a finger, 80 while a picture of 80 moves. With nothing asked,
+    /// the fastest any screen has (a slower one gives its own).
+    private(set) static var full = most120
+    private static let most120 = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
 
     /// `who`'s display link runs and asks the screen for `ask`; nil: it rests, or asks for nothing.
     static func runs(_ who: AnyObject, at ask: FramePace.Ask?) {
-        if let ask {
-            running.add(who)
-            full = CAFrameRateRange(minimum: Float(ask.minimum), maximum: Float(ask.maximum), preferred: Float(ask.preferred))
-        } else {
-            running.remove(who)
-        }
-        let now = !running.allObjects.isEmpty
-        guard now != fast else { return }
+        if let ask { running.setObject(Asked(ask), forKey: who) } else { running.removeObject(forKey: who) }
+        let most = asks(but: nil).max { $0.preferred < $1.preferred }
+        let now = most != nil, before = full.preferred
+        full = most.map { CAFrameRateRange(minimum: Float($0.minimum), maximum: Float($0.maximum), preferred: Float($0.preferred)) } ?? most120
+        guard now != fast || (now && full.preferred != before) else { return }
         fast = now
         NotificationCenter.default.post(name: changed, object: nil)
+    }
+
+    /// The most anything but `who` asks for now; nil: nothing does.
+    static func most(but who: AnyObject) -> Int? { asks(but: who).map(\.preferred).max() }
+
+    private static func asks(but who: AnyObject?) -> [FramePace.Ask] {
+        running.keyEnumerator().allObjects.compactMap { let it = $0 as AnyObject; return it === who ? nil : running.object(forKey: it)?.ask }
     }
 
     /// What an animation of Core Animation's that never ends asks for: the screen's full rate while that runs anyway, else

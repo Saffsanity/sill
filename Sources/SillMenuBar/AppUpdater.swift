@@ -691,6 +691,12 @@ final class AppUpdater {
                     print("Update: \(Policy.name(version: p.release.version, build: p.release.build))’s manifest is signed with Sill’s nightly key \(p.manifest.keyID) at \(UpdateManifest.dateText(p.manifest.signedAt)): \(p.manifest.size) bytes, SHA-256 \(p.manifest.sha256), commit \(p.manifest.commit ?? "-").")
                 } else {
                     print("Update: Sill \(p.release.version)’s release is signed with Sill’s update key \(p.manifest.keyID) at \(UpdateManifest.dateText(p.manifest.signedAt)): \(p.manifest.size) bytes, SHA-256 \(p.manifest.sha256).")
+                    // Nothing while this Sill has no post-quantum key (docs/post-quantum-plan.md, step 5).
+                    if let id = p.release.quantumKeyID {
+                        print("Update: and with Sill’s post-quantum update key \(id) (ML-DSA-65).")
+                    } else if Policy.quantumNeed(keys: self.installer.trust.quantumKeys, supported: UpdateManifest.checksQuantum) == .cannotCheck {
+                        print("Update: its signature with Sill’s post-quantum update key isn’t checked: that needs macOS 26 or later.")
+                    }
                 }
                 guard self.state.mode == .automatic else { self.send(.fetched(nil)); return }
                 // The cooling-off counts from this Sill's first read of this verified manifest, kept across launches

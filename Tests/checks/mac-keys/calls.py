@@ -1,10 +1,14 @@
 """Reads MacKeyDoer.swift and the coordinator's part of the keys as text: a call that another process, a disk or a person has to
 answer is made off the main thread, through MacKeyAway.run (the main thread stood behind one of LaunchServices' on 2026-12-27).
+And the files of Settings › Permissions' row for Documents, Desktop and Downloads: what Sill saw is kept, and showing it looks at
+no folder and asks macOS nothing, for that alone would put its question on the screen.
 usage: calls.py ROOT"""
 import os, re, sys
 
 DOER, COORDINATOR = "Sources/SillHost/MacKeyDoer.swift", "Sources/SillHost/StreamCoordinator.swift"
+FOLDERS, ROW, PANES = "Sources/SillHost/MacFolders.swift", "Sources/SillMenuBar/OpenFoldersRow.swift", "Sources/SillMenuBar/SettingsPanes.swift"
 PANELS = "Sources/SillHost/MacPanelCalls.swift"
+FILES = (DOER, COORDINATOR, FOLDERS, ROW, PANES, PANELS)
 # What waits on LaunchServices, Finder, the clipboard's service, a disk, power management or another app.
 WAITS = r"NSWorkspace|NSRunningApplication|NSPasteboard|FileManager|fileExists|resourceValues|IOPMAssertion(?:Create|Release)|IOPMSleep|IOPMFind|IOServiceClose|" \
         r"AXUIElement|DispatchSemaphore|\.wait\(|waitUntilExit|usleep|Thread\.sleep|Process\(\)"
@@ -22,9 +26,24 @@ def block(text, start):
     raise SystemExit(f"calls.py: no end of {start}")
 
 
-def faults(doer, coordinator, panels):
+def looks(doer, folders, row, panes):
+    """A look at a folder or a question to macOS where the row is drawn, and the folders' memory not kept."""
+    out = []
+    for text in (folders, row):
+        for line in text.split("\n"):
+            if re.search(WAITS + r"|TCC|dlopen|\.path\(|contentsOf|attributesOf|checkResource|opendir|onAppear|\.task\b|openHere|openFolder\(", line): out.append(f"the row looks: {line.strip()}")
+    # Its button alone has a folder opened.
+    if row.count("allow(") != 1 or "Button(button) { allow(folder) }" not in row: out.append("a folder is opened by more than the row's button")
+    if panes.count("openFolder(") != 1 or "allow: { model.coordinator?.openFolder($0) })" not in panes: out.append("the pane opens a folder by itself")
+    if "MacFolderMemory(kept: defaults?.dictionary(forKey: Self.foldersKey)) { defaults?.set($0, forKey: Self.foldersKey) }" not in doer: out.append("what was seen is not kept")
+    if "opening.open(place) { folders.saw($0, $1) }" not in doer: out.append("what a key's folder came to is not seen")
+    return out
+
+
+def faults(doer, coordinator, folders, row, panes, panels):
     bare = lambda t: re.sub(r"//.*", "", t)
-    doer, out = bare(doer), []
+    out = looks(*map(bare, (doer, folders, row, panes)))
+    doer = bare(doer)
     rest = doer
     for part in ("private enum Calls {", "enum MacKeyWindows {"):
         rest = rest.replace(block(doer, part), "")
@@ -52,7 +71,7 @@ def faults(doer, coordinator, panels):
 
 
 if __name__ == "__main__":
-    found = faults(*(open(os.path.join(sys.argv[1], f)).read() for f in (DOER, COORDINATOR, PANELS)))
+    found = faults(*(open(os.path.join(sys.argv[1], f)).read() for f in FILES))
     for f in found: print("FAIL: " + f)
-    print(f"calls that wait: {len(found)} on the main thread")
+    print(f"calls that wait, and looks at a folder: {len(found)} where they may not be")
     sys.exit(1 if found else 0)

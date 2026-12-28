@@ -140,6 +140,6 @@ for flow, expected in (("release", ["publish", "verify"]), ("nightly", ["mac"]))
     for name, text in found.items():
         env = re.search(r"^    env:\n((?:      .*\n)+)", text, re.M)
         check(bool(env) and re.search(r"^      SILL_CAMERA_EXTENSION: '1'$", env.group(1), re.M), "%s.yml's %s makes it with Sill Camera" % (flow, name))
-check(re.search(r"^        run: Scripts/camera-check/package\.sh --universal$", jobs(FLOWS["ci"])["build"], re.M), "ci.yml makes the bundle with Sill Camera, for both architectures")
+check(re.search(r"^        run: Scripts/camera-check/package\.sh --universal$", jobs(FLOWS["ci"])["mac"], re.M), "ci.yml makes the bundle with Sill Camera, for both architectures")
 print("%d checks, %d failed" % (passed + failed, failed))
 sys.exit(1 if failed else 0)

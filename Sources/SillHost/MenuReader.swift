@@ -295,8 +295,7 @@ final class MenuReader: @unchecked Sendable {
     // MARK: Accessibility, typed
 
     private func menuBar(pid: pid_t) -> Result<AXUIElement, Failure> {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, Self.timeout)
+        guard let app = AppElement.of(pid, timeout: Self.timeout) else { return .failure(.noMenuBar) }
         let started = CFAbsoluteTimeGetCurrent()
         var value: CFTypeRef?
         let e = AXUIElementCopyAttributeValue(app, kAXMenuBarAttribute as CFString, &value)
