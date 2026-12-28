@@ -880,7 +880,7 @@ try:
         elif name in VALUED:
             if not body: raise ValueError(f"--{name} needs a value")
             if name in ("big-payload", "flood") and number(body, f"--{name}") < 1: raise ValueError(f"--{name} must be at least 1")
-        elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--pair-ask",
+        elif a not in ("--junk", "--stats", "--tls", "--pads", "--expect-tls-fail", "--menus", "--pointer", "--audio", "--no-select", "--auto-rate", "--pair-ask",
                        "--off-console-view", "--camera-pace", "--wall", "--decline-files", "--ignore-files", "--desktop-pick", "--start-virtual", "--start-outright", "--hdr", "--sync-until-still", "--sync-flat",
                        "--nerd-stats", "--nerd-stats-ask", "--text-focus",
                        "--clipboard", "--clipboard-images", "--pair-ask=cable", "--pair-cancel", "--pair-plugged") and not a.startswith(("--fps=", "--expect=")):

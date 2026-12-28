@@ -9,14 +9,16 @@ or a device's picture does is not here.
   person picks 60: 60 at once, and nothing moves it any more.
 - limit: the Mac's Frame Rate set to 80 by hand while it is held: 80 at once, then 40, never 30. Another Quality: the rate stays, judged again.
 - desktop: on the Virtual Desktop: the display is made once, at 120 Hz, and the steps leave it alone; a turn of the device is followed as ever.
+- up: on 4.7 Mbit/s, which carries 30 of these pictures and not 40: 40 tried after 30 good seconds, and back.
 - recording: no step while the device records; one after.
 - two: a device at a fixed 120 beside it: the stream they share never restarts for a step.
-- busy: a pick, a turn, a setting every half second or so for 40 seconds, across the steps: no restart begins in another, the last word stands, and
-  the device leaves in the middle of it: nothing streams afterwards.
+  (Low, on 1 Mbit/s: at Balanced the software encoder makes 16 frames a second of that much noise, and under 30 a step would save nothing, so none is taken.)
+- busy: turns, steps to the next display and settings for 40 seconds, some at the very second a step is due: no step begins in another restart, the
+  last word stands, and the device leaves: nothing streams afterwards.
 
     Scripts/auto-rate-check/live.py OUT [CASE...]
 
-Seven hosts, under a minute each, two at a time. Needs .build/release/SillHost. Exits 1 when a verdict fails."""
+Nine hosts, under a minute each, two at a time. Needs .build/release/SillHost. Exits 1 when a verdict fails."""
 import importlib.util, os, re, sys, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,9 +51,9 @@ def case_apart(out):
     finally: a.stop(); b.stop()
     short = a.all(r"^Link to .*cannot carry")
     verdict(bool(short), f"apart: the made-up link is too slow for 120 ({len(short)} of the Mac's own lines)")
-    verdict(not steps(a) and {f for _, f in rates(a)} == {120}, f"apart: a device that does not ask: no step, {rates(a)}")
+    verdict(not steps(a) and rates(a)[-1][1] == 120 and rates(a)[-1][0] < 2, f"apart: a device that does not ask: no step, {rates(a)}")
     verdict("auto frame rate True" in ra.get("out", ""), "apart: the Mac says it can")
-    verdict(not steps(b) and {f for _, f in rates(b)} == {120}, f"apart: one that asks, on a good connection: no step, {rates(b)}")
+    verdict(not steps(b) and rates(b)[-1][1] == 120 and rates(b)[-1][0] < 2, f"apart: one that asks, on a good connection: no step, {rates(b)}")
 
 
 def case_steps(out):
@@ -86,19 +88,32 @@ def case_limit(out):
 
 
 def case_desktop(out):
-    h = Host(out, "desktop", {**ENV, **LINK}, args=["--virtual-desktop"])
+    h = Host(out, "desktop", {**ENV, **LINK, "SILL_TEST_PATTERN_HZ": "display"}, args=["--virtual-desktop"])
     try:
-        c, _ = client(h, out, "desktop", 40, AUTO + ["--next-display@1", "--next-display@2", "--view-after=567x935,567x935@30"], 1); c.join()
+        c, _ = client(h, out, "desktop", 44, AUTO + ["--next-display@20", "--next-display@20.2", "--view-after=567x935,567x935@30", f"--raw9={PICKS % 120}@37"], 1); c.join()
     finally: h.stop()
-    made = [l for _, l in h.all(r"^Virtual Desktop: made ")]
-    s = steps(h, 0, 30)
-    verdict(len(made) == 1 and "at 120 Hz" in made[0], f"desktop: made once, at 120 Hz: {made}")
-    verdict([x[1:3] for x in s[:2]] == [(120, 60), (60, 30)], f"desktop: the steps on it: {s}")
-    taken = [l for _, l in h.all(r"one refresh in \d taken")]
-    verdict(any("one refresh in 4 taken" in l for l in taken) or not taken, f"desktop: every fourth refresh at 30: {taken[-1:] or 'the test pattern says none'}")
-    turned = [l for _, l in h.all(r"followed in place", 30)]
-    verdict(len(turned) == 1, f"desktop: a turn of the device is followed in place, as ever: {turned}")
-    verdict(not h.all(r"Virtual Desktop: .*(removed|made again)", 4, 39), "desktop: never removed or made again meanwhile")
+    s = steps(h, 0, 20)
+    verdict([x[1:3] for x in s[:2]] == [(120, 60), (60, 30)], f"desktop: held to 30 on another display first: {s}")
+    made = [l for _, l in h.all(r"^Virtual Desktop \d+×\d+ pt .*: said, never made")]
+    verdict(len(made) == 1 and "at 120 Hz" in made[0], f"desktop: made once, at 120 Hz whatever is held: {made}")
+    got = [int(m[1]) for _, l in h.all(r"^\[1s\]", 23, 30) for m in [re.search(r"cap\.complete (\d+)", l)] if m]
+    verdict(bool(got) and all(28 <= x <= 32 for x in got), f"desktop: every fourth refresh of it captured: {got}")
+    turned = [l for _, l in h.all(r"followed in place", 30, 36)]
+    verdict(len(turned) == 1 and {f for _, f in rates(h, 31, 37.5)} == {30}, f"desktop: a turn is followed in place, still at 30: {turned} {rates(h, 31, 37.5)}")
+    at = rates(h, 37.8)
+    verdict(bool(at) and at[0][0] < 38.5 and {f for _, f in at} == {120}, f"desktop: 120 picked: 120 at once, the display as it was: {rates(h, 37.8)}")
+    verdict(not h.all(r"Virtual Desktop: .*(removed|made again)", 4, 44), "desktop: never removed or made again meanwhile")
+
+
+def case_up(out):
+    h = Host(out, "up", {**ENV, "SILL_TEST_LINK": "down=4.7,delay=40"}, args=["--virtual-desktop"])
+    try:
+        c, _ = client(h, out, "up", 56, AUTO, 1); c.join()
+    finally: h.stop()
+    s = steps(h)
+    verdict([x[1:3] for x in s[:4]] == [(120, 60), (60, 30), (30, 40), (40, 30)], f"up: 30 fits and 40 does not: down, 40 tried, back: {s}")
+    verdict(len(s) >= 4 and 29 <= s[2][0] - s[1][0] <= 36 and s[3][0] - s[2][0] <= 6, "up: tried half a minute later, and back within 6 s")
+    verdict([f for _, f in rates(h) if _ > 5] == [x[2] for x in s], f"up: one start of the stream for each: {rates(h)}")
 
 
 def case_recording(out):
@@ -122,7 +137,7 @@ def case_two(out):
 def case_busy(out):
     h = Host(out, "busy", {**ENV, **LINK}, args=["--virtual-desktop"])
     turns = [f"--view-after={'567x935,567x935' if k % 2 else '935x567,935x567'}@{4 + k * 2.3:.1f}" for k in range(16)]
-    picks = [f"--next-display@{5 + k * 3.1:.1f}" for k in range(12)] + ["--set=maxFPS=60@13.4", "--set=maxFPS=120@21.7", "--set=bitrate=8000000@27.2", "--set=bitrate=15000000@30.1"]
+    picks = [f"--next-display@{t}" for t in (8.0, 8.04, 21.1, 21.2, 21.3, 33.0)] + ["--set=bitrate=8000000@8.1", "--set=bitrate=15000000@16.05", "--set=maxFPS=80@30.2", "--set=maxFPS=120@31.1"]
     try:
         c, _ = client(h, out, "busy", 43, AUTO + turns + picks + ["--set=maxFPS=60@41.6"], 1); c.join(); h.at(49)
         alive = h.p.poll() is None
@@ -130,6 +145,7 @@ def case_busy(out):
     verdict(alive, "busy: the host is well")
     verdict(len(h.all(r"^Client left|client left|0 clients")) > 0 and not rates(h, 45), f"busy: the device left: nothing streams after it: {rates(h, 45)}")
     at = {t: f for t, f in rates(h)}
+    verdict(bool(steps(h)), "busy: steps were taken among all that")
     for t, _, to, _ in steps(h):
         after = [f for x, f in sorted(at.items()) if t - 0.05 <= x <= t + 4]
         if after and after[0] != to and min(to, 60) != after[0]: verdict(False, f"busy: a step to {to} at {t} s, and the stream started at {after[0]}")
