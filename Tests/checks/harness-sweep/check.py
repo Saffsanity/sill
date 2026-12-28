@@ -120,6 +120,8 @@ ok("a frame in the middle of the window", s.on_screen([151, 387, 100, 100], [300
 ok("a frame of a turned screen", s.on_screen([392, 0, 10, 30], [874, 402], [402, 874]) == [0, 0, 30, 10], repr(s.on_screen([392, 0, 10, 30], [874, 402], [402, 874])))
 back = s.on_screen([0, 0, 402, 874], [440, 956], [402, 874])
 ok("a frame of a smaller drawn one", back[2] > 440 and abs(back[0] + back[2] / 2 - 220) < 0.2, repr(back))
+left_edge = (402 - 440 * s.fit([440, 956], [402, 874])[1]) / 2
+ok("and one at its edge, away from the middle", abs(s.on_screen([left_edge, 100, 20, 20], [440, 956], [402, 874])[0]) < 0.2, repr(s.on_screen([left_edge, 100, 20, 20], [440, 956], [402, 874])))
 
 # ---- What looks wrong: each rule on a screen with the fault and on one that only looks like it.
 SCREEN = {"size": [400, 800], "camera": [140, 14, 120, 37], "fold": [0, 380, 400, 40], "home": True}
