@@ -95,6 +95,8 @@ WIRING = [
     ("at home they go at once", "        guard client.catalog.pace != .open else { return false }\n        guard !client.evicted else { return true }\n", "        guard client.route.isRemote else { return false }\n        guard !client.evicted else { return true }\n"),
     ("a device at home begins as one away", "CatalogHold(now: ProcessInfo.processInfo.systemUptime, home: !client.route.isRemote)", "CatalogHold(now: ProcessInfo.processInfo.systemUptime)"),
     ("a keyframe on its way at home unsaid", " || client.homePacing.keyframesInFlight > 0 || client.imageBusy\n", " || client.imageBusy\n"),
+    ("a frame dropped for icons at home", "inflight: client.inflight - client.catalogInflight,", "inflight: client.inflight,"),
+    ("one that went never uncounted", "            if held { client.catalogInflight -= 1 }\n", ""),
     ("the look stays quick for good", "        catalogTimer?.schedule(deadline: .now() + every,", "        _ = (deadline: DispatchTime.now() + every,"),
     ("the catalog's icons go at once", "            if let item, holds(item, data, for: client) { return }      // away: the picture first (CatalogHold)\n", ""),
     ("the unlock's icons go at once", "                if let item, holds(item, data, for: client) { continue }            // away: the picture first\n", ""),

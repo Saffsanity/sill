@@ -512,8 +512,10 @@ check("wiring: the lock is asked before anything goes, drops what waits, and has
       ordered(look, "if lockGate.withholds(.appIcon) || lockGate.withholds(.thumbnail) {", "withheld(client.catalog.drop() ? .appIcon : .thumbnail, for: id)", "continue", "client.catalog.ready("))
 check("wiring: the picture's keyframe, awaited and on its way", ordered(look, "awaitsPicture: client.awaitingFirstKeyframe", "keyframeBusy: !client.keyframesInFlight.isEmpty || client.homePacing.keyframesInFlight > 0 || client.imageBusy",
               "(client.needsKeyframe && !client.awaitingFirstKeyframe && framesGo)", "waiting: client.pendingBytes, reached: reached(client)"))
-check("wiring: as many go as the hold says, sent as any message, each noted", ordered(look, "let n = client.catalog.ready(link, now: now)", "for _ in 0..<n {", "client.catalog.next()", "send(data, to: client)",
+check("wiring: as many go as the hold says, sent as any message, each noted", ordered(look, "let n = client.catalog.ready(link, now: now)", "for _ in 0..<n {", "client.catalog.next()", "send(data, to: client, held: client.catalog.pace == .paced)",
               "client.catalog.went(end: client.handed, now: now)"))
+check("wiring: at home no frame is dropped for one that waited here", server.contains("inflight: client.inflight - client.catalogInflight,\n")
+      && ordered(server, "private func send(_ data: Data, to client: Client, isFrame: Bool = false", "if held { client.catalogInflight += 1 }", "client.inflight -= 1\n            if held { client.catalogInflight -= 1 }"))
 check("wiring: the log's line comes once, with the last icon, on no good link at home", ordered(look, "client.catalog.went(", "if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0, client.catalog.pace == .paced {",
               "client.catalogSaid = true", "CatalogHold.line("))
 check("wiring: the look stops with nothing left", ordered(look, "if !waits { catalogTimer?.cancel(); catalogTimer = nil; return }"))

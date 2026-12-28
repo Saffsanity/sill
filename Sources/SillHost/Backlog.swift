@@ -13,14 +13,14 @@ import Foundation
 /// - The ceiling (`eviction`): a device whose connection holds more than `ceilingBytes`, at any time, or whose oldest
 ///   frame not taken has waited more than `ceilingWait` at home or `remoteCeilingWait` away (after its grace), is
 ///   dropped. Beside it the drain backstop, as since the first commit: nothing taken for `deadAfter` at home, no frame
-///   for `remoteDeadAfter` away, after its grace.
-/// - At home since 2026-12-28 what counts is that bytes go, not whole frames (docs/steps/2026-12-28-weak-home.md): a big
-///   frame is handed over in pieces (`inPieces`), each one taken restarts the drain clock, and the ceiling's wait of a frame
-///   behind a keyframe begins once that keyframe is taken (`FrameTimes.ceilingWait`). Before, a picture that a weak link
-///   needed more than 4 s for, or 10 s with what waited before it, ended the session, and the device came back into the same. StreamServer drops a device once, with one line (`line`), cancels its
+///   for `remoteDeadAfter` away, after its grace. StreamServer drops a device once, with one line (`line`), cancels its
 ///   connection and queues nothing more for it; the device reconnects as from any drop. Until 2026-11-29 only the drain
 ///   backstop dropped a device, which a slow but live link never meets, and it printed its line again at every frame
 ///   until the cancel was through (issue #359: 258 lines in 4 s, 12 GB queued).
+/// - At home since 2026-12-28 what counts is that bytes go, not whole frames (docs/steps/2026-12-28-weak-home.md): a big
+///   frame is handed over in pieces (`inPieces`), each one taken restarts the drain clock, and the ceiling's wait of a frame
+///   behind a keyframe begins once that keyframe is taken (`FrameTimes.ceilingWait`). Before, a picture that a weak link
+///   needed more than 4 s for, or 10 s with what waited before it, ended the session, and the device came back into the same.
 package enum Backlog {
     // MARK: The numbers (docs/steps/2026-11-29-home-pacing.md has the measurements behind them)
 

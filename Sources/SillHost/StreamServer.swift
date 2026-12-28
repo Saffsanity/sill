@@ -210,6 +210,9 @@ final class StreamServer {
         var catalog = CatalogHold(now: 0)
         /// Its icons have all gone once: the log's line about them is printed.
         var catalogSaid = false
+        /// Of `inflight`, those that waited in its hold: at home no frame is dropped for them (`broadcast`), as none is for
+        /// the sound. They go in the gaps the picture leaves, and a frame lost costs a weak link a whole keyframe.
+        var catalogInflight = 0
         /// Everything its connection was handed, in bytes as TLS puts them on the wire (`wireBytes`): how far into
         /// it the device has acknowledged is TCP's to say (`reached`).
         var handed = 0
@@ -2366,7 +2369,7 @@ final class StreamServer {
             guard n > 0 else { continue }
             for _ in 0..<n {
                 guard let data = client.catalog.next() else { break }
-                send(data, to: client)
+                send(data, to: client, held: client.catalog.pace == .paced)
                 client.catalog.went(end: client.handed, now: now)
             }
             if !client.catalog.iconsWait, !client.catalogSaid, client.catalog.iconsGone > 0, client.catalog.pace == .paced {
@@ -2797,7 +2800,7 @@ final class StreamServer {
                         hasParameterSets: lastParameterSets != nil,
                         needsKeyframe: &client.needsKeyframe,
                         awaitingFirstKeyframe: &client.awaitingFirstKeyframe,
-                        inflight: client.inflight,
+                        inflight: client.inflight - client.catalogInflight,
                         inflightFrames: client.inflightFrames,
                         pendingBytes: client.pendingBytes,
                         mayAskKeyframe: mayAsk,
@@ -3344,11 +3347,12 @@ final class StreamServer {
     /// One message to one client, counted (`inflight`, `pendingBytes`, a frame's clocks; away, the
     /// keyframes it is taking); nothing to one that was dropped (`evicts`). Who is dropped is decided
     /// before a frame is paced (`broadcast`) and at the sweep, never here.
-    private func send(_ data: Data, to client: Client, isFrame: Bool = false, isKeyframe: Bool = false,
+    private func send(_ data: Data, to client: Client, isFrame: Bool = false, isKeyframe: Bool = false, held: Bool = false,
                       now: TimeInterval = Date().timeIntervalSince1970) {
         guard !client.evicted else { return }
         let remote = client.route.isRemote
         client.inflight += 1
+        if held { client.catalogInflight += 1 }
         client.lastSentAt = now
         if client.pendingBytes == 0 { client.lastProgressAt = now }
         client.handed += Self.wireBytes(data.count)
@@ -3389,6 +3393,7 @@ final class StreamServer {
         client.send(content: whole, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
             client.inflight -= 1
+            if held { client.catalogInflight -= 1 }
             if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }
             client.pendingBytes -= data.count
             client.takenThisSecond += last
