@@ -94,7 +94,10 @@ default"; the CLI's `--audio` still opts in), per docs/audio-plan.md. In, as a b
 since 2026-10-20 (Noah, about PR #94: "merge as beta support"): Send Audio says
 beta until the plan's device tests pass. Since 2026-10-27 (Noah: "Sound should be
 a toggle in the settings menu") a device's Settings panel turns it on and off for
-every device, and mutes it for itself; no Sound button in the bar.
+every device, and mutes it for itself; no Sound button in the bar with Apps and Settings. Since
+2026-12-27 (Noah: "For the sound key, your pick of C. I think we should go with C.") the key row
+has a Sound key beside Mic and Camera: a tap mutes that device, press and hold sets Send Audio for
+every device (docs/audio-plan.md, "The Sound key").
 
 Milestones (solo, ~10 hrs/week; halve at 20):
 1. Latency spike, capture→encode→decode — done 2026-09-22 (streams to iPad Mini; latency number still to record)

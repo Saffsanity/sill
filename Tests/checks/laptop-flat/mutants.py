@@ -79,14 +79,14 @@ WIRING = [
     ("the crease of no screen", S, "tour: tour != nil, laptopPlace: laptopPlace,", "tour: tour != nil,"),
     ("Laptop Keyboard by the fold alone", P, "folded: !metrics.phone && laptopPlace != nil,", "folded: !metrics.phone && duoFold.horizontalBand != nil,"),
     ("the crease's room twice on the Duo", P, "{ duoFold.horizontalBand == nil ? laptopPlace?.height ?? 0 : 0 }", "{ laptopPlace?.height ?? 0 }"),
-    ("the bar under the crease's room too", P, "laptop ? creaseOver + LaptopKeyboard.top : metrics.padTop", "creaseOver + (laptop ? LaptopKeyboard.top : metrics.padTop)"),
+    ("the bar under the crease's room too", P, "laptop ? keysTop ?? creaseOver + LaptopKeyboard.top : metrics.padTop", "creaseOver + (laptop ? LaptopKeyboard.top : metrics.padTop)"),
     ("the Duo's keys on an iPad", P, "width: width, keyHeight: keyHeight,", "width: width,"),
     ("the room of the whole half", P, "room: height - top - metrics.rowGap", "room: height - metrics.rowGap"),
-    ("Use When Open Flat on an iPad", H, "if laptopKeyboard, folds {\n            RowDivider()", "if laptopKeyboard {\n            RowDivider()"),
-    ("the iPhone's words on an iPad", H, "folds ? LaptopKeyboard.Copy.footnote : LaptopKeyboard.Copy.footnoteIPad", "LaptopKeyboard.Copy.footnote"),
-    ("the row on the Duo alone", H, "        if offersLaptopKeyboard {\n            Rows", "        if folds {\n            Rows"),
-    ("its row always there", H, "        if laptopKeyboard, folds {\n            RowDivider()\n            Toggle(isOn: $laptopFlat)", "        if folds {\n            RowDivider()\n            Toggle(isOn: $laptopFlat)"),
-    ("its line always there", H, "if laptopKeyboard, folds { Footnote(text: LaptopFlat.Copy.footnote) }", "Footnote(text: LaptopFlat.Copy.footnote)"),
+    ("the iPhone's words on an iPad", H, "Footnote(text: folds ? LaptopKeyboard.Copy.footnote : LaptopKeyboard.Copy.footnoteIPad)", "Footnote(text: LaptopKeyboard.Copy.footnote)"),
+    ("Use When Open Flat on an iPad", H, "                    if folds {\n                        RowDivider()\n                        one(.laptopFlat)", "                    if true {\n                        RowDivider()\n                        one(.laptopFlat)"),
+    ("the row on the Duo alone", H, "        if offersLaptopKeyboard {\n            keysHeading", "        if folds {\n            keysHeading"),
+    ("its row always there", H, "                if laptopKeyboard {\n                    if folds {", "                if true {\n                    if folds {"),
+    ("its line always there", H, "if folds { Footnote(text: LaptopFlat.Copy.footnote) }", "Footnote(text: LaptopFlat.Copy.footnote)"),
 ]
 
 

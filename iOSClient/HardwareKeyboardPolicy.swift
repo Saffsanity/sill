@@ -19,10 +19,10 @@ import Foundation
 struct HardwareKeyboardPolicy: Equatable {
     /// What can be open over the stream that takes the keyboard for itself, or must keep keys from the
     /// Mac: the Settings panel, the pairing overlay (Pair This iPad…, an outside link), the first-run
-    /// tour, the Apps drawer (its search field), the Menus pull-down. The Add a Mac card is the connect
+    /// tour, the Apps drawer (its search field), the Menus pull-down, and received files (Preview and Open). The Add a Mac card is the connect
     /// screen's, where no input view is on screen.
     enum Taker: String, CaseIterable, Hashable {
-        case settings, pairing, tour, drawer, menus
+        case settings, pairing, tour, drawer, menus, files
     }
 
     /// Who holds the keyboard now: nobody, this rule for the hardware keyboard, or the person.
@@ -312,10 +312,10 @@ enum MacKeyCommands {
 
     /// The words, in Settings › This iPad › Keys, for ‹Mac› (its name, or "the Mac").
     enum Copy {
-        static func title(mac: String) -> String { "Send ⌘ Shortcuts to \(mac)" }
+        static func title(mac: String) -> String { String(localized: "Send ⌘ Shortcuts to \(mac)") }
         /// Under the switch: what goes where, ⌘Q's exception, and the layout it is made for.
         static func footnote(mac: String) -> String {
-            "⌘W, ⌘C, ⌘V and the other ⌘ shortcuts you type go to \(mac) while its picture has the keyboard, not to Sill on this Mac. ⌘Q still quits Sill. Made for a US keyboard layout: with another, a shortcut can arrive as a different one, so turn this off."
+            String(localized: "⌘W, ⌘C, ⌘V and the other ⌘ shortcuts you type go to \(mac) while its picture has the keyboard, not to Sill on this Mac. ⌘Q still quits Sill. Made for a US keyboard layout: with another, a shortcut can arrive as a different one, so turn this off.")
         }
     }
 }
@@ -384,7 +384,7 @@ enum AppsKeyboard {
     }
 
     enum Copy {
-        static let title = "Keyboard When Apps Opens"
-        static let footnote = "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box."
+        static let title = String(localized: "Keyboard When Apps Opens")
+        static let footnote = String(localized: "Apps opens its list ready to search, with the keyboard up. Off, the keyboard waits until you tap the search box.")
     }
 }

@@ -24,11 +24,11 @@ enum LaptopFlat {
 
     enum Copy {
         /// Settings › Keyboard and Dictation › Keys, under Laptop Keyboard, while that is on.
-        static let title = "Use When Open Flat"
-        static let footnote = "Open your iPhone flat, hold it upright, and you get the same layout as when it’s folded like a laptop."
+        static let title = String(localized: "Use When Open Flat")
+        static let footnote = String(localized: "Open your iPhone flat, hold it upright, and you get the same layout as when it’s folded like a laptop.")
         /// LaptopKeyboard.Copy's two lines under the switches that bring iOS's keyboard up, while this one is on too.
-        static let textFields = "When your iPhone is open and upright, Laptop Keyboard takes its place."
-        static let apps = "With Laptop Keyboard on and your iPhone open and upright, it always waits for that tap."
+        static let textFields = String(localized: "When your iPhone is open and upright, Laptop Keyboard takes its place.")
+        static let apps = String(localized: "With Laptop Keyboard on and your iPhone open and upright, it always waits for that tap.")
     }
 }
 

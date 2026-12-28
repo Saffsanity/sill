@@ -36,6 +36,7 @@ extension LastRun {
         }
 
         package static func quitting() {
+            Reopener.quits()
             guard let url, let mark = (try? String(contentsOf: url, encoding: .utf8)).flatMap(Mark.init), mark.pid == getpid() else { return }
             try? FileManager.default.removeItem(at: url)
         }

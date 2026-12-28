@@ -8,6 +8,9 @@ os.makedirs(OUT, exist_ok=True)
 SRC = os.path.join(ROOT, "iOSClient/DuoPosture.swift")
 orig = open(SRC).read()
 MUTANTS = {
+    # The sideways bar's colour to the screen's ends.
+    "BE1 on the Duo too": ("var barReachesEnds: Bool { self == .inferred }", "var barReachesEnds: Bool { true }"),
+    "BE2 on the Duo's unfolded screens and cover alone": ("var barReachesEnds: Bool { self == .inferred }", "var barReachesEnds: Bool { self == .known(nil) }"),
     # Spotlight on its side (issue #549, 2026-12-20).
     "SP1 Spotlight while a window streams": ("        guard desktop else { return .none }\n        let row", "        let row"),
     "SP2 the row without its padding": ("let row = width - 2 * padding", "let row = width"),
@@ -17,6 +20,10 @@ MUTANTS = {
     "SP6 the book pose counting Spotlight beside no Menus": ("compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 6)"),
     "SP7 the book pose not counting Spotlight": ("compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 5)"),
     # Without Aa in the bar (AaButton, 2026-12-23).
+    "BA1 the others grow as Aa goes": ("let beside = barRoom(width: width, buttons: buttons + 1,", "let beside = barRoom(width: width, buttons: buttons,"),
+    "BA2 its room left empty": ("strip: strip + beside.buttonWidth + beside.gap)", "strip: strip)"),
+    "BA3 its room without its gap": ("strip: strip + beside.buttonWidth + beside.gap)", "strip: strip + beside.buttonWidth)"),
+    "BA4 no thumbnails: a hole where Aa was": ("            return barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)\n        }\n        return BarRoom(buttonWidth: beside", "            return beside\n        }\n        return BarRoom(buttonWidth: beside"),
     "SP14 the bar without Aa counts it": ("let others = barButtons + (menus ? 1 : 0) - (textSize ? 0 : 1)", "let others = barButtons + (menus ? 1 : 0)"),
     "SP15 the book pose without Aa counts it": ("buttons: menus && textSize ? 6 : 5)", "buttons: menus ? 6 : 5)"),
     "SP8 Menus' item with no menus": ("        if menus, barHolds(width: row, buttons: others,", "        if barHolds(width: row, buttons: others,"),
@@ -204,6 +211,7 @@ MUTANTS = {
     # The hints: what readings teach, what to assume.
     "H1 a show bringing the other keyboard back taken for the letters": (
         "            if sameKeyboard(height, hints.other[widthKey]), !sameKeyboard(height, hints.letters[key]) { return hints }\n", ""),
+    "H0 one height with and without the suggestions": ("\(Int(width.rounded()))\(height)\"", "\(Int(width.rounded()))\""),
     "H2 a show's reading of both keyboards' height left untaught": ("if sameKeyboard(height, hints.other[widthKey]), !sameKeyboard(height, hints.letters[key]) { return hints }",
                                                                    "if sameKeyboard(height, hints.other[widthKey]) { return hints }"),
     "H3 a reading still of the keyboard before a switch taught": ("guard !sameKeyboard(height, before), !sameKeyboard(height, hints.letters[key]) else { return hints }",
@@ -213,7 +221,7 @@ MUTANTS = {
     "H5 a fold's reading taught": ("        case .other:\n            return hints\n", "        case .other:\n            learned.other[widthKey] = height\n"),
     "H6 one keyboard within half a point": ("return abs(a - b) < 1.5", "return abs(a - b) < 0.5"),
     "H7 one keyboard within 1.5 pt inclusive": ("return abs(a - b) < 1.5", "return abs(a - b) <= 1.5"),
-    "H8 the hint's width unrounded": ('"\\(mode ?? "")@\\(Int(width.rounded()))"', '"\\(mode ?? "")@\\(Int(width))"'),
+    "H8 the hint's width unrounded": ('"\\(mode ?? "")@\\(Int(width.rounded()))\\(height)"', '"\\(mode ?? "")@\\(Int(width))\\(height)"'),
     "H9 the width key unrounded": ('"@\\(Int(width.rounded()))"', '"@\\(Int(width))"'),
     "Q1 a show assumes nothing": ("case .show, .modeChange: return hints.letters[key]", "case .show, .modeChange: return nil"),
     "Q2 😀 assumes the letters keyboard": ("return sameKeyboard(current, letters) ? hints.other[widthKey] : letters", "return letters"),
