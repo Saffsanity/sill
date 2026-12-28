@@ -98,6 +98,7 @@ number	CameraCodec.generation	1	main	main
 number	ClipboardPolicy.generation	2	0.6.0	main	
 number	ClipboardPolicy.imageGeneration	2	0.7.0	main	
 number	ConnectionTestWire.generation	1	main	main	
+number	DesktopDisplays.byNameGeneration	1	claimed	#765 virtual-by-name	
 number	DesktopDisplays.startGeneration	1	main	main	
 number	DesktopPick.generation	1	main	main	
 number	DeviceTakes.generation	1	main	main	
@@ -274,6 +275,7 @@ field	ConnectionTestWire.Ask.report	ConnectionTest.Report?	main	main	skipped
 field	ConnectionTestWire.Ask.step	String?	main	main	skipped
 field	ConnectionTestWire.Ask.test	Int?	main	main	skipped
 field	CursorKind.standard	Bool?	0.7.0	main	skipped
+field	DesktopDisplays.Named.stop	String	claimed	#765 virtual-by-name	gated
 field	DeviceTakes.picture	Bool?	main	main	skipped
 field	DeviceTakes.sound	Bool?	main	main	skipped
 field	DictatedBreak.answer	Int?	main	main	skipped
@@ -578,6 +580,7 @@ field	WindowList.camera	Int?	main	main	skipped
 field	WindowList.capsLockSwitches	Bool?	main	main	skipped
 field	WindowList.clipboard	Int?	0.6.0	main	skipped
 field	WindowList.connectionTest	Int?	main	main	skipped
+field	WindowList.desktopByName	Int?	claimed	#765 virtual-by-name	skipped
 field	WindowList.desktopDisplay	Int?	0.6.2	main	skipped
 field	WindowList.desktopDisplayNames	[String]?	0.6.2	main	skipped
 field	WindowList.desktopDisplays	Int?	0.6.2	main	skipped

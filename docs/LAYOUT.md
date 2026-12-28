@@ -1657,6 +1657,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Scripts/desktop-check/fullscreen.py OUT` (TEST ONLY; Full Screen on the display shown, kind 15, 2026-12-24) runs it on
   one test host with the same said apps: in full screen and out where a window is on the display shown, moved to a
   monitor's stop or the Virtual Desktop first from another, refused and undone, back where it was as the Virtual Desktop goes.
+  `Scripts/desktop-check/byname.py OUT` (TEST ONLY; the Virtual Desktop by name, 2026-12-27) runs it on two more, on start.py's
+  hosts.
   `Scripts/desktop-check/start.py OUT` (TEST ONLY; Start on the Virtual Desktop, 2026-12-22) runs it on five test hosts
   (under half a minute each): the Virtual Desktop first and nothing before it, again after the spacing, the screen chosen
   within the 30 s, another device's stream joined, locked and unlocked, its switch off, one that cannot be made.
