@@ -112,5 +112,7 @@ docs/COMPATIBILITY.md (this section until 2026-11-18). In short:
   first in what he wanted worked on; docs/audio-plan.md, docs/BRIEF.md), and in, as a beta, since
   2026-10-20 (Noah, about PR #94: "merge as beta support"): Send Audio, off by default. Since
   2026-10-27 (Noah: "Sound should be a toggle in the settings menu") the Mac's menu and Settings and
-  a device's Settings panel set it for every device, and each device's Mute is its own; no Sound
-  button in the bar.
+  a device's Settings panel set it for every device, and each device's Mute is its own. Since 2026-12-27
+  (Noah: "For the sound key, your pick of C. I think we should go with C.") the key row has a Sound key
+  beside Mic and Camera: a tap mutes that device, press and hold sets Send Audio for every device; still
+  none in the bar with Apps and Settings.

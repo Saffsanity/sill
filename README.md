@@ -62,10 +62,14 @@ Sill has layouts of its own.
   Audio Recording. On your
   iPhone or iPad, Sill asks for Local Network, to find your Mac, and for the
   camera when you scan your Mac's pairing code (you can type the code
-  instead).
+  instead). If you turn on Share Camera or Share Microphone, it asks for
+  those too: apps on your Mac can then use them, and they go to your Mac and
+  nowhere else.
 - Your Mac and your device on the same network, joined by a USB cable, or near
   each other with Direct Wireless Connection on. Away from home, your own VPN,
   such as Tailscale, with Remote Access on.
+- Both apps are in English and partly in Japanese, following each device's
+  language; what isn't translated yet shows the English.
 
 ## How it works
 
@@ -137,8 +141,8 @@ Sill has layouts of its own.
   your iPhone or iPad, turns it off and on. Sill for Mac captures the sound of
   the window's app, or of every app for the Desktop, and every connected device
   plays it a moment behind the picture, never ahead of it. Your Mac keeps
-  playing it too, and Mute in a device's Settings silences it on that
-  device alone.
+  playing it too. A tap on Sound in the key row, or Mute in a device's Settings,
+  silences it on that device alone.
 - **On iPhone Duo**, Sill follows the hinge: open it flat and your Mac fills
   the inner display; half open, the picture is above the fold with a trackpad
   and keys below; closed, Sill runs on the cover display. Nothing you touch
@@ -151,8 +155,9 @@ Sill has layouts of its own.
   Displays on your Mac (off unless you turn it on), or Virtual Desktop in
   Settings on a device you paired, then tap Desktop to step to it, or turn on
   Start on the Virtual Desktop there to connect straight to it. It takes
-  your device's size and refreshes as fast as its screen (120 Hz or 60), follows
-  it as it turns, stays while your device is connected so the windows on it
+  your device's size and refreshes as fast as its screen (120 Hz or 60; at
+  90 fps it refreshes at 90, and every frame it draws is sent; with a faster device
+  beside it, it runs at that one's rate and each gets its own), follows it as it turns, stays while your device is connected so the windows on it
   don't move, and goes 30 seconds after it disconnects (or, with Remove it when
   no device shows it, 30 seconds after you look at something else). An app you open from Apps while you're
   there opens on it, unless you turn off Open apps on the Virtual Desktop.
@@ -201,7 +206,7 @@ Sill has layouts of its own.
   over peer-to-peer Wi-Fi, the way AirDrop does.
 - **Pairing**: you pair each iPhone or iPad with your Mac once. Tap your Mac on
   the device, and your Mac shows a code: scan it, or type its 12 digits. Over
-  a USB cable the device pairs by itself. From then on each end knows the
+  a USB cable there is no code: click Allow on your Mac. From then on each end knows the
   other's key, and every connection, nearby or away, is pinned to those keys.
   In Sill's Settings on your Mac, Devices lists the devices you paired, and
   you can remove any of them there. If you use your Mac through Screen Sharing
@@ -235,7 +240,8 @@ Sill has layouts of its own.
   disconnects, or you quit Sill. With the virtual display off, a window you
   moved on your Mac meanwhile keeps its new place, and Aa starts at Off, which
   leaves the window as it is: slide Aa back to Off and a window Sill resized
-  goes back at once. Aa sizes a window, so it's dimmed while the Desktop shows.
+  goes back at once. Aa sizes a window, so it's hidden while the Desktop shows,
+  or just dimmed with Hide Aa When It Can't Be Used off (Settings, Look).
 - **The virtual display**, on unless you turn it off in the Sill menu or in
   Sill's Settings on your Mac, or in Settings in Sill on your iPhone
   or iPad, moves the window you stream onto a display of
@@ -320,7 +326,8 @@ The iPhone and iPad app:
    bundle identifier `me.saffer.sill` to one of your own.
 3. Run it on an iPhone or iPad on the same network as your Mac, and tap your
    Mac. The first time, a Sill for Mac built from this repository asks you to
-   pair: scan the code it shows, or connect the device with a USB cable.
+   pair: scan the code it shows, or connect the device with a USB cable and click
+   Allow on your Mac.
 
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the rest: every command-line
 flag, the test tools and the simulator harness, permissions and how to reset

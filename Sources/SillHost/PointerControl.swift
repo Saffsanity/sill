@@ -121,6 +121,7 @@ struct PointerControl {
         case .pointer, .scroll, .scrollGesture, .magnify, .rotate: return true
         case .text, .key, .inputSource: return false
         case .specialKey: return false
+        case .combination: return false
         }
     }
 

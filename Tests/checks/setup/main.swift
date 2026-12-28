@@ -208,7 +208,7 @@ for d in ["iPhone", "iPad"] {
     check("Welcome's words on an \(d)", C.body(.welcome, device: d) == "Your Mac’s windows, on this \(d). A few choices first. They take about a minute, and you can change each one later in Settings.")
     check("the sound's on an \(d)", C.sound(muted: false, device: d) == .init(name: "Play It Here", sentence: "You hear what you stream on this \(d).", note: "Your Mac keeps playing it too. Sound from your Mac is in beta.")
           && C.sound(muted: true, device: d) == .init(name: "Keep It Quiet", sentence: "Only your Mac plays it.", note: "This turns on Mute for this \(d) alone."))
-    check("Settings' words on an \(d)", C.settingsFootnote(device: d) == "A short tour of Sill’s controls on this \(d), what’s new, and Sill’s first questions again."
+    check("Settings' words on an \(d)", C.settingsFootnote(device: d) == "Short tours of Sill’s controls and Settings on this \(d), what’s new, and Sill’s first questions again."
           && C.settingsHint(device: d) == "Asks Sill’s first questions for this \(d) again.")
 }
 check("Find your Mac's", C.body(.find, device: "iPhone") == "Sill looks for your Mac on your Wi‑Fi network. iOS asks you to allow that next."
@@ -232,7 +232,7 @@ check("Direct Touch: Noah's sentence, Recommended", C.touch(.direct) == .init(na
 check("Native Touch: Experimental, and where it is offered", C.touch(.native).badge == .experimental && C.touch(.native).sentence == "Uses Apple’s limited touchscreen APIs to allow pinching inside of apps. Where your Mac offers it."
       && C.touch(.native).note == "It needs macOS 27.3 or later on your Mac, and some apps don’t act on touches. Where your Mac doesn’t offer it, Sill uses Direct Touch.")
 check("Trackpad", C.touch(.trackpad) == .init(name: "Trackpad", sentence: "The picture is your Mac’s trackpad.", note: "Drag to move the pointer and tap to click. Drag two fingers to scroll."))
-check("the badges' words", C.Badge.recommended.rawValue == "Recommended" && C.Badge.experimental.rawValue == "Experimental")
+check("the badges' words", C.Badge.recommended.title == "Recommended" && C.Badge.experimental.title == "Experimental")
 check("the keyboard's", C.keyboard(byItself: true) == .init(name: "By Itself", sentence: "When you tap a text field on your Mac.", note: "It goes away when you leave the field. Not in Full Screen or with a keyboard connected.")
       && C.keyboard(byItself: false) == .init(name: "When I Ask", sentence: "You bring it up with the Keyboard button.", note: "The keyboard stays away until you ask for it."))
 func iconLine(_ i: AppIconChoice) -> String { C.iconNote(i).name + C.iconNote(i).rest }
