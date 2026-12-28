@@ -63,11 +63,20 @@ CONTROLLER = [
 NF = os.path.join(WT, "Sources/SillMenuBar/NativeTouchPermission.swift")
 NATIVE = [
     ("native touch: a version that can't reads Allowed", "        if !canMake { return .words(notApproved) }\n", ""),
-    ("native touch: an older macOS reads Allowed", "        if !macOSTakesIt { return .words(oldMacOS) }\n", ""),
     ("native touch: no Accessibility reads Allowed", "accessibility ? .allowed : .words(noAccessibility)", ".allowed"),
-    ("native touch: macOS before the approval", "        if !canMake { return .words(notApproved) }\n        if !macOSTakesIt { return .words(oldMacOS) }\n",
-     "        if !macOSTakesIt { return .words(oldMacOS) }\n        if !canMake { return .words(notApproved) }\n"),
-    ("native touch: the row says a version number", '"Needs a newer macOS"', '"Needs macOS 27.3"'),
+    ("native touch: Accessibility before the approval", "        if !canMake { return .words(notApproved) }\n        return accessibility",
+     "        if !accessibility { return .words(noAccessibility) }\n        if !canMake { return .words(notApproved) }\n        return accessibility"),
+    ("native touch: a row on an older macOS", "static func rowShown(macOSTakesIt: Bool) -> Bool { macOSTakesIt }", "static func rowShown(macOSTakesIt: Bool) -> Bool { true }"),
+    ("native touch: the steps once it is allowed", "purpose + (accessibility ? kept : how)", "purpose + how"),
+    ("native touch: no steps while it is not", "purpose + (accessibility ? kept : how)", "purpose + kept"),
+    ("native touch: the switch reads on on an older macOS", "{ on && macOSTakesIt }", "{ on }"),
+    ("native touch: the switch always on", "{ on && macOSTakesIt }", "{ macOSTakesIt }"),
+    ("native touch: no word of an older macOS", "        if !macOSTakesIt { return (", "        if on, !macOSTakesIt { return ("),
+    ("native touch: an older macOS as a warning", "macOS is too old for it.\", false)", "macOS is too old for it.\", true)"),
+    ("native touch: a line with the switch off", "        guard on else { return nil }\n", ""),
+    ("native touch: no word of the missing approval", "        if !canMake { return (", "        if false { return ("),
+    ("native touch: no word of the missing Accessibility", "return accessibility ? nil : (", "return true ? nil : ("),
+    ("native touch: no way back in the footnote", "choose Direct Touch under Touch Mode", "choose Trackpad under Touch Mode"),
 ]
 caught = 0
 for CF, name, old, new in [(CF, *m) for m in CONTROLLER] + [(NF, *m) for m in NATIVE]:
