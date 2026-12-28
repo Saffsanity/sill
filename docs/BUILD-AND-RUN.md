@@ -710,7 +710,8 @@ anything carry them: none on the device's side or in full screen), `-Sill.laptop
 Use When Open Flat on for one run: the same layout with `-SillHinge flat`, upright; the console's `duo: stream screen: laptop, …
 taken as in the way, open flat`), `-Sill.laptopKeyboard 1` (Laptop Keyboard
 on for one run, in the normal app too: Sill's own keyboard over the trackpad on an iPhone Duo half folded upright,
-`-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403; `-SillLaptopKeys fn,g`
+`-SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0`, #403, and on an iPad upright,
+`-SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillHardwareKeyboard 0` on an iPad simulator, the cases in `laptop-ipad-mini.cases` and `laptop-ipad-pro.cases`; `-SillLaptopKeys fn,g`
 (DEBUG) with fn and caps tapped and any other key by what stands on it under a finger, nothing sent; a Debug
 build's `hands:` lines say each touch's width on the trackpad under it and what it was taken for), `-Sill.thumbnailHold 0.3` (the thumbnails' hold at 0.3 s
 for one run, in the normal app too; the console's `thumbnails: hold 0.3 s` when a bar
