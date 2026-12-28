@@ -2350,7 +2350,7 @@ struct HostSettingsPanel: View {
     }
 
     /// Keys, this device's key row: on an iPhone Duo, Laptop Keyboard first (#403, LaptopKeyboard), off unless turned
-    /// on, with what it does under it, and while it is on Swipe to Type under it (SwipeToType), off unless turned on; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
+    /// on, with what it does under it, and while it is on Swipe to Type under it (SwipeToType), off unless turned on, and Word Suggestions (TapSuggestions), which goes with that until it is touched; on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
     /// what it does under it (PhoneKeyRow.Copy), nothing of it on an iPad, whose key row has the arrows; on every
     /// device, Function Keys (#297, `functionKeyRows`), off unless turned on; on every
     /// device, Hold to Lock Modifiers (#268, ModifierLock), off unless turned on, with what a hold does under it
@@ -2377,6 +2377,7 @@ struct HostSettingsPanel: View {
             }
             Footnote(text: LaptopKeyboard.Copy.footnote)
             if laptopKeyboard { SwipeToTypeRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }
+            if laptopKeyboard { TapSuggestionsRows(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac) }
         }
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {
@@ -3113,7 +3114,8 @@ private struct SwipeToTypeRows: View {
             .disabled(!offered)
             .accessibilityHint(offered ? "" : SwipeToType.Copy.olderMac(mac: mac))
             .rowFrame()
-            .onChange(of: on) { _, now in book.want(now) }
+            // The words stay for Word Suggestions, where that was turned on by itself.
+            .onChange(of: on) { _, now in book.want(TapSuggestions.on(stored: UserDefaults.standard.object(forKey: TapSuggestions.switchKey), swipe: now) || now) }
         }
         .padding(.top, 10)
         if !offered { Footnote(text: SwipeToType.Copy.olderMac(mac: mac), warning: true) }
@@ -3129,6 +3131,41 @@ private struct SwipeToTypeRows: View {
     @ViewBuilder private var words: some View {
         Text(SwipeToType.Copy.title).foregroundStyle(Palette.text)
         SwipeBadge()
+    }
+}
+
+/// Word Suggestions, under Swipe to Type: as that one until it is touched, dimmed with it for a Mac that does not say where its
+/// cursor stands (the line above says so); how the words fare only while Swipe to Type, whose lines say it, is off.
+private struct TapSuggestionsRows: View {
+    let offered: Bool
+    let mac: String
+    @AppStorage(SwipeToType.switchKey) private var swipe = SwipeToType.defaultOn
+    /// Watched, so that its change is seen; what it says is TapSuggestions.on's.
+    @AppStorage(TapSuggestions.switchKey) private var stored: Bool?
+    @ObservedObject private var book = SwipeWordBook.shared
+
+    var body: some View {
+        let _ = stored
+        let on = TapSuggestions.on(stored: UserDefaults.standard.object(forKey: TapSuggestions.switchKey), swipe: swipe)
+        Rows {
+            Toggle(isOn: Binding(get: { on }, set: { now in
+                stored = now
+                book.want(now || swipe)
+            })) {
+                Text(TapSuggestions.Copy.title).foregroundStyle(Palette.text)
+            }
+            .disabled(!offered)
+            .accessibilityHint(offered ? "" : SwipeToType.Copy.olderMac(mac: mac))
+            .rowFrame()
+        }
+        .padding(.top, 10)
+        Footnote(text: TapSuggestions.Copy.footnote)
+        if on, !swipe {
+            if book.state == .gettingReady { Footnote(text: SwipeToType.Copy.gettingReady) }
+            if case .usable(let percent) = book.state { Footnote(text: TapSuggestions.Copy.usable(percent: percent)) }
+            if book.state == .ready { Footnote(text: SwipeToType.Copy.ready) }
+            if book.state == .noEnglish { Footnote(text: TapSuggestions.Copy.noEnglish, warning: true) }
+        }
     }
 }
 

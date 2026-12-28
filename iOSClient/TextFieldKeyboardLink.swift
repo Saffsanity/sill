@@ -30,6 +30,8 @@ final class TextFieldKeyboardLink: ObservableObject {
     var ownKeyboard = false
     /// The cursor may be anywhere on the Mac now: a click, Spotlight, or it left the text fields (Swipe to Type's last word is over).
     var caretMoved: () -> Void = {}
+    /// Something done on this device may have moved it, told before it goes to the Mac (StreamClient.onCaretMayMove; Word Suggestions).
+    var personMoves: () -> Void = {}
     private var due: DispatchWorkItem?
 
     init(_ proxy: InputOverlayProxy) { self.proxy = proxy }
@@ -48,6 +50,7 @@ final class TextFieldKeyboardLink: ObservableObject {
             if focus.tap == true { tapped = clicked } else if !focus.editable, !rule.up { tapped = nil }
             act(rule.heard(inField: focus.editable, tap: focus.tap == true, at: Self.now, situation))
         case .click(let place):
+            personMoves()       // a Pencil's and Native Touch's come this way alone
             caretMoved()
             clicked = place.flatMap(down)
             rule.click()

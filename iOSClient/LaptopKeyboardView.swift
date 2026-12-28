@@ -27,10 +27,22 @@ final class LaptopTyping: ObservableObject {
         /// Swipe to Type's: its switch, and the Mac's last word on its text field (StreamClient.textField).
         var swipes: () -> Bool = { false }
         var field: () -> TextFocus = { TextFocus(editable: false) }
+        /// Word Suggestions' switch (TapSuggestions.on).
+        var suggests: () -> Bool = { false }
         /// A line for the Mac's log (StreamClient.noteForMac).
         var note: (String) -> Void = { _ in }
     }
     var link = Link()
+    /// `link`, with everything this keyboard sends marked as its own (`caretMayMove`).
+    func marking(_ link: Link) -> Link {
+        var marked = link
+        marked.send = { [weak self] event in
+            self?.sending = true
+            link.send(event)
+            self?.sending = false
+        }
+        return marked
+    }
 
     /// A key's tick, the trackpad's own (`TrackpadSurface.clickHaptic`), lighter: many come a second.
     private lazy var haptic = UIImpactFeedbackGenerator(style: .rigid)
@@ -48,13 +60,18 @@ final class LaptopTyping: ObservableObject {
     func down(_ touch: Int, on key: LaptopKeyboard.Key, at time: Double, place: CGPoint? = nil, board: LaptopKeyboard.Board? = nil) {
         // A key that types: the hands on the trackpad are at rest. With ⌃, ⌥ or ⌘ it is a shortcut, and they are not.
         if case .key = key.code, keys.held.union(link.latch().latched).isDisjoint(with: .shortcutMakers) { hands.key(at: time) }
+        let rules = link.rules()
         let first = swipe.landed(touch, on: key, at: time, place: place, board: board, keys: keys, latched: link.latch().latched,
-                                 legends: link.rules().legends, refusal: swipeRefusal)
+                                 legends: rules.legends, refusal: swipeRefusal, suggests: suggests, capsLockSwitches: rules.capsLockSwitches)
         if !first.typed.isEmpty { link.send(.text(first.typed)) }
         if first.key { apply { $0.down(touch, on: key, at: time, $1) } } else { apply { keys, _ in keys.silent(touch, on: key, at: time) } }
     }
-    func up(_ touch: Int, at time: Double) { apply { $0.up(touch, at: time, $1) } }
+    func up(_ touch: Int, at time: Double) {
+        swipe.up(touch, at: time)
+        apply { $0.up(touch, at: time, $1) }
+    }
     func slid(_ touch: Int) {
+        swipe.up(touch, at: ProcessInfo.processInfo.systemUptime)
         swipe.slid(touch)
         apply { keys, _ in keys.slid(touch) }
     }
@@ -67,11 +84,17 @@ final class LaptopTyping: ObservableObject {
         let word = swipe.lifted(touch, at: place, time: time, refusal: swipeRefusal)
         if !word.typed.isEmpty { link.send(.text(word.typed)) }
     }
-    /// Another of the three words is tapped.
+    /// Another of the three words is tapped, or one of Word Suggestions'.
     func choose(_ place: Int) {
-        let word = swipe.choose(place)
+        let word = swipe.choose(place, suggests: suggests)
         if !word.typed.isEmpty { link.send(.text(word.typed)) }
     }
+    private var suggests: Bool { TapSuggestions.allows(switchOn: link.suggests(), field: link.field()) }
+
+    /// Anything of this device's may have moved the Mac's cursor (StreamClient.onCaretMayMove). This keyboard's own keys say so
+    /// too, while they are being sent: what they do to the word is known here already.
+    func caretMayMove() { if !sending { swipe.moved() } }
+    private var sending = false
 
     /// A whole press at once: an assistive technology's. The Keyboard key's is `up` alone, a tap.
     func press(_ key: LaptopKeyboard.Key) {
@@ -191,12 +214,13 @@ struct LaptopKeyboardView: View {
         .frame(width: width, height: LaptopKeyboard.height, alignment: .topLeading)
         .onAppear {
             guard live else { return }
-            typing.link = link
+            typing.link = typing.marking(link)
             typing.swipe.tell = link.note
             typing.prepare()
             #if DEBUG
             if let spec = UserDefaults.standard.string(forKey: "SillLaptopKeys") { typing.pose(spec) }
             if let spec = UserDefaults.standard.string(forKey: "SillSwipe") { typing.swipe.pose(spec, board: board, legends: legends) }
+            if let spec = UserDefaults.standard.string(forKey: "SillTapped") { typing.swipe.poseTapped(spec) }
             #endif
         }
         .onDisappear { if live { typing.gone() } }
@@ -408,12 +432,17 @@ struct LaptopKeyboardPlace: ViewModifier {
     /// A line for the Mac's log (StreamClient.noteForMac).
     let note: (String) -> Void
     @AppStorage(LaptopKeyboard.switchKey) private var switchOn = LaptopKeyboard.defaultOn
-    @AppStorage(SwipeToType.switchKey) private var swipeOn = SwipeToType.defaultOn
+    @AppStorage(SwipeToType.switchKey) private var swipeSwitch = SwipeToType.defaultOn
+    /// Watched, so that its change is seen; what it says is TapSuggestions.on's.
+    @AppStorage(TapSuggestions.switchKey) private var tapsSwitch: Bool?
     @ObservedObject private var hardware = HardwareKeyboardMonitor.shared
 
     func body(content: Content) -> some View {
         let now = LaptopKeyboard.Situation(switchOn: switchOn, folded: folded, controlsHidden: controlsHidden,
                                            hardwareKeyboard: hardware.attached, controller: controller)
+        // Either of the two wants the Mac's word of its text fields, and the words.
+        let _ = tapsSwitch
+        let swipeOn = swipeSwitch || TapSuggestions.on(stored: UserDefaults.standard.object(forKey: TapSuggestions.switchKey), swipe: swipeSwitch)
         content
             .onAppear { SwipeWordBook.shared.tell = note }
             .onChange(of: now.takesPlace, initial: true) { _, takes in overlay.textFields.ownKeyboard = takes }

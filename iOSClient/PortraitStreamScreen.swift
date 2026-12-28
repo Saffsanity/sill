@@ -296,7 +296,7 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity.lettingGo)
             }
 
-            // Swipe to Type's three words over the lower edge of the picture, just above the keys, while there are any.
+            // Swipe to Type's and Word Suggestions' three words over the lower edge of the picture, just above the keys, while there are any.
             SwipeWordsOver(desk: typing.swipe,
                            place: SwipeToType.Place(width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset,
                                                     keys: split.controls),
@@ -514,6 +514,7 @@ struct PortraitStreamScreen: View {
                                   functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
                                   link: laptopLink, live: !preview)
             .onAppear { if !preview { overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() } } }
+            .onAppear { if !preview { overlay.textFields.personMoves = { [weak typing] in typing?.caretMayMove() } } }
     }
 
     /// What the keyboard needs of this screen, asked at each touch: what it sends goes as the key row's does, the latch is the
@@ -539,6 +540,10 @@ struct PortraitStreamScreen: View {
             },
             swipes: { UserDefaults.standard.bool(forKey: SwipeToType.switchKey) },
             field: { client.textField },
+            suggests: {
+                let defaults = UserDefaults.standard
+                return TapSuggestions.on(stored: defaults.object(forKey: TapSuggestions.switchKey), swipe: defaults.bool(forKey: SwipeToType.switchKey))
+            },
             note: { client.noteForMac($0) })
     }
 
