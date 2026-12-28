@@ -3854,14 +3854,14 @@ struct WindowLightsMenu: View {
     /// that, and nothing here takes a touch above it. Nil everywhere else.
     var cover: PhonePortraitLayout.Column? = nil
 
-    private static let size = CGSize(width: 214, height: 62)
+    private static let size = WindowLights.size
     /// The Duo's hinge (iOS 27.1): the lights keep off its fold.
     @Environment(\.duoEnvironment) private var duoEnvironment
 
     var body: some View {
         GeometryReader { proxy in
             let frame = proxy[anchor]
-            let w = Self.size.width, h = Self.size.height
+            let w = Self.size.width
             // The screen less the Duo's cover column, and where the lights may go (below the thumbnail, into the
             // column only below what iOS keeps of it).
             let screen = CGSize(width: proxy.size.width - (cover?.width ?? 0), height: proxy.size.height)
@@ -3876,29 +3876,35 @@ struct WindowLightsMenu: View {
             let below = at.below, x = at.x, y = at.y
             ZStack {
                 Color.clear.contentShape(RectWithout(hole: cover?.taken(in: proxy.size)), eoFill: true).onTapGesture(perform: dismiss)
-                // The circles in one line, also with the green light's words on two ("Exit Full Screen").
-                HStack(alignment: .top, spacing: 6) {
-                    light(.close, Color(hex: 0xFF5F57), "xmark", String(localized: "Close"))
-                    // In the Dock already: the yellow light brings it back, as a tap on the thumbnail does.
-                    light(.minimize, Color(hex: 0xFEBC2E), MinimizedWindow.light(window).symbol, MinimizedWindow.light(window).label,
-                          spoken: MinimizedWindow.light(window).action)
-                    light(.fullScreen, Color(hex: 0x28C840), FullScreenLight.symbol(window), FullScreenLight.label(window),
-                          spoken: window.fullScreen == true ? FullScreenLight.label(window) : nil)
-                }
-                .padding(.horizontal, 10)
-                .frame(width: w, height: h)
-                .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(Palette.control)
-                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
-                        .shadow(color: .black.opacity(0.5), radius: 16, y: 6)
-                )
-                .position(x: x, y: y)
+                WindowLights(window: window, command: command)
+                    .position(x: x, y: y)
                 .transition(.scale(scale: 0.8, anchor: below ? .top : .bottom).combined(with: .opacity).lettingGo)
             }
             .accessibilityLabel(String(localized: "\(window.appName) window actions"))
         }
+    }
+}
+
+/// The three lights on their ground, for a thumbnail held (WindowLightsMenu) and for an icon held in the crease (CreaseWindowCard).
+struct WindowLights: View {
+    let window: WindowInfo
+    let command: (WindowCommand.Action) -> Void
+
+    static let size = CGSize(width: 214, height: 62)
+
+    var body: some View {
+        // The circles in one line, also with the green light's words on two ("Exit Full Screen").
+        HStack(alignment: .top, spacing: 6) {
+            light(.close, Color(hex: 0xFF5F57), "xmark", String(localized: "Close"))
+            // In the Dock already: the yellow light brings it back, as a tap on the thumbnail does.
+            light(.minimize, Color(hex: 0xFEBC2E), MinimizedWindow.light(window).symbol, MinimizedWindow.light(window).label,
+                  spoken: MinimizedWindow.light(window).action)
+            light(.fullScreen, Color(hex: 0x28C840), FullScreenLight.symbol(window), FullScreenLight.label(window),
+                  spoken: window.fullScreen == true ? FullScreenLight.label(window) : nil)
+        }
+        .padding(.horizontal, 10)
+        .frame(width: Self.size.width, height: Self.size.height)
+        .background(CreaseCardGround())
     }
 
     private func light(_ action: WindowCommand.Action, _ color: Color, _ symbol: String, _ label: String, spoken: String? = nil) -> some View {
@@ -3923,6 +3929,29 @@ struct WindowLightsMenu: View {
     }
 }
 
+/// A window's thumbnail, or its icon in the crease (CreaseStripView), for VoiceOver: one button that says which window it is,
+/// with the hold's lights and the drag as its actions.
+struct WindowSpoken: ViewModifier {
+    let window: WindowInfo
+    let isActive: Bool
+    let onSelect: () -> Void
+    let onCommand: (WindowCommand.Action) -> Void
+    let onMove: (Int) -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(FullScreenLight.spoken(window, active: isActive))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default) { onSelect() }
+            .accessibilityAction(named: "Close window") { onCommand(.close) }
+            .accessibilityAction(named: Text(MinimizedWindow.light(window).action)) { onCommand(.minimize) }
+            .accessibilityAction(named: Text(FullScreenLight.action(window))) { onCommand(.fullScreen) }
+            .accessibilityAction(named: "Move left") { onMove(-1) }
+            .accessibilityAction(named: "Move right") { onMove(1) }
+    }
+}
+
 private struct WindowThumbnail: View {
     let window: WindowInfo
     let image: UIImage?
@@ -3942,15 +3971,7 @@ private struct WindowThumbnail: View {
     var body: some View {
         // Two stages: one long chain of modifiers here is more than the type checker will take.
         card
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(FullScreenLight.spoken(window, active: isActive))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default) { onSelect() }
-            .accessibilityAction(named: "Close window") { onCommand(.close) }
-            .accessibilityAction(named: Text(MinimizedWindow.light(window).action)) { onCommand(.minimize) }
-            .accessibilityAction(named: Text(FullScreenLight.action(window))) { onCommand(.fullScreen) }
-            .accessibilityAction(named: "Move left") { onMove(-1) }
-            .accessibilityAction(named: "Move right") { onMove(1) }
+            .modifier(WindowSpoken(window: window, isActive: isActive, onSelect: onSelect, onCommand: onCommand, onMove: onMove))
     }
 
     /// The thumbnail with its badge, halo, wiggle and lift.

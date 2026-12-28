@@ -156,6 +156,8 @@ struct HostSettingsPanel: View {
     @AppStorage(SoftNewlines.switchKey) private var dictatedLineBreaks = SoftNewlines.defaultOn
     /// Laptop Keyboard (#403; LaptopKeyboard.switchKey): off unless turned on, read by the stream screen, never sent.
     @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboard = LaptopKeyboard.defaultOn
+    /// Controls in the Crease under it (CreaseStrip.switchKey): on unless turned off, read by the stream screen, never sent.
+    @AppStorage(CreaseStrip.switchKey) private var creaseStrip = CreaseStrip.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
@@ -3727,8 +3729,14 @@ struct HostSettingsPanel: View {
         if duoEnvironment.hinge != .unknown {
             Rows {
                 one(.laptopKeyboard)
+                // The strip of controls over it (CreaseStrip): there only with it.
+                if laptopKeyboard {
+                    RowDivider()
+                    one(.creaseStrip)
+                }
             }
             Footnote(text: LaptopKeyboard.Copy.footnote)
+            if laptopKeyboard { Footnote(text: CreaseStrip.Copy.footnote) }
         }
         if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
             Rows {

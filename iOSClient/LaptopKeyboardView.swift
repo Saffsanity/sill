@@ -127,10 +127,12 @@ struct LaptopKeyboardView: View {
     /// What a tap on a function cap presses (FunctionKey.presses).
     let functionTap: FunctionKey.Press
     let link: LaptopTyping.Link
+    /// How far over the board a finger is still for its nearest key: to the fold, or half way to the strip in the crease.
+    var above = LaptopKeyboard.top
     var live = true
 
     var body: some View {
-        let board = LaptopKeyboard.Board(width: width), keys = typing.keys
+        let board = LaptopKeyboard.Board(width: width), keys = typing.keys, reach = EdgeInsets(top: above, leading: 14, bottom: 5, trailing: 14)
         let active = latched.union(keys.held), pressed = keys.pressed
         let look = LaptopKeyboard.Look(shift: active.contains(.shift), capitals: keys.capitals, fn: keys.functionShown, legends: legends)
         ZStack(alignment: .topLeading) {
@@ -153,9 +155,9 @@ struct LaptopKeyboardView: View {
             if live {
                 // Past the board's edges to the fold, the screen's sides and half way to the trackpad: a finger there is for the
                 // nearest key (LaptopKeyboard.Board.key).
-                LaptopKeySurface(typing: typing, board: board, inset: Self.reach)
-                    .frame(width: width + Self.reach.leading + Self.reach.trailing, height: LaptopKeyboard.height + Self.reach.top + Self.reach.bottom)
-                    .offset(x: -Self.reach.leading, y: -Self.reach.top)
+                LaptopKeySurface(typing: typing, board: board, inset: reach)
+                    .frame(width: width + reach.leading + reach.trailing, height: LaptopKeyboard.height + reach.top + reach.bottom)
+                    .offset(x: -reach.leading, y: -reach.top)
                     .accessibilityHidden(true)
             }
         }
@@ -170,9 +172,6 @@ struct LaptopKeyboardView: View {
         }
         .onDisappear { if live { typing.gone() } }
     }
-
-    /// How far past the board its surface hears fingers.
-    private static let reach = EdgeInsets(top: LaptopKeyboard.top, leading: 14, bottom: 5, trailing: 14)
 
     private func lit(_ key: LaptopKeyboard.Key, active: KeyModifiers, keys: LaptopKeys) -> Bool {
         switch key.code {
