@@ -732,7 +732,9 @@ the thumbnails do. It always comes to rest with whole caps: as many as fit at
 44 pt or wider, never fewer than six (six at 375 pt, seven at 402, eight at 440
 and on the iPhone Duo's cover); one slide brings the arrows in beside shift, the
 next puts F1 at the left edge, the next the group after, and dots under the row
-say which. Held, an arrow repeats on the Mac as an iPad's does. A function cap
+say which. For a Mac with sound, Sound comes right after shift, between Mic and Camera
+(`SoundKey`; on unless Sound Key is turned off in the same place), and the caps stand a little closer
+where it takes that to keep one more in view. Held, an arrow repeats on the Mac as an iPad's does. A function cap
 has a Mac keyboard's icon over its F number: a tap does what the icon shows, a
 touch held for half a second is the F key itself (`FunctionKey`; Standard Function
 Keys turns the two around, and a Mac before 0.7.1 gets the F keys alone).
@@ -920,10 +922,10 @@ delete me.saffer.sill.mac sendAudio` puts it back to off. docs/audio-plan.md
 has the design.
 
 On the device, the Settings panel's Mute switch (right under Send Audio, off by default, for every
-Mac with sound, Send Audio on or off; no bar has a Sound button since
-2026-10-27) mutes it on that device alone, remembered across launches
-(`Sill.soundMuted`); the Mac sends it no sound then, and stops capturing
-the sound once no connected device has heard it for 5 s. It plays mixed with the device's own
+Mac with sound, Send Audio on or off) mutes it on that device alone, remembered across launches
+(`Sill.soundMuted`), and so does a tap on Sound in the key row, whose menu, on press and hold, has Send Audio
+too (`SoundKey`; Sound Key in Settings › Keyboard and Dictation › Keys takes the key away); the Mac sends it no
+sound then, and stops capturing the sound once no connected device has heard it for 5 s. It plays mixed with the device's own
 audio, on silent too, as a video app does, and never in the background but
 in Picture in Picture.
 Headphones taken out mute it and say so. The device keeps it a little behind

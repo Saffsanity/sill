@@ -158,7 +158,7 @@ enum SettingsMenus {
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
-        /// The Keys group: Arrow Keys, Function Keys, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated
+        /// The Keys group: Arrow Keys, Function Keys, Sound Key, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated
         /// Line Breaks and its record, Send ⌘ Shortcuts.
         case hideThumbnails, clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
@@ -283,6 +283,8 @@ enum SettingsMenus {
         var largerPicture = false
         /// Hide Thumbnails While Typing (an iPhone's).
         var hideThumbnails = false
+        /// Controls in the Crease and Swipe to Type, under Laptop Keyboard while that is on.
+        var laptopKeyboardRowsUnder = false
         /// Arrow Keys (an iPhone's).
         var arrowKeys = false
         /// Send ⌘ Shortcuts to ‹Mac› (the iPad app on a Mac).
@@ -458,6 +460,7 @@ enum SettingsMenus {
             add(String(localized: "Laptop Keyboard"), h.duo)
             add(String(localized: "arrow keys"), h.arrowKeys)
             add(String(localized: "function keys"))
+            add(String(localized: "the Sound key"))
             add(String(localized: "the Apps list"))
             add(String(localized: "modifier keys"))
             add(String(localized: "dictated line breaks"))

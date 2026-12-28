@@ -139,8 +139,8 @@ Sill has layouts of its own.
   your iPhone or iPad, turns it off and on. Sill for Mac captures the sound of
   the window's app, or of every app for the Desktop, and every connected device
   plays it a moment behind the picture, never ahead of it. Your Mac keeps
-  playing it too, and Mute in a device's Settings silences it on that
-  device alone.
+  playing it too. A tap on Sound in the key row, or Mute in a device's Settings,
+  silences it on that device alone.
 - **On iPhone Duo**, Sill follows the hinge: open it flat and your Mac fills
   the inner display; half open, the picture is above the fold with a trackpad
   and keys below; closed, Sill runs on the cover display. Nothing you touch
