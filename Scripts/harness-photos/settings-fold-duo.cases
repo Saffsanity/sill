@@ -1,0 +1,21 @@
+# Settings' list coming to rest with the fold between two rows (SettingsFold; Noah, 2026-12-28), on the agents' Duo (iOS 27.1)
+# half open and upright (the laptop pose). `rest <pt>` lets the rows go as a finger would, to stop that far down, through the scroll
+# view's own question; "settings: let go …" and "rest: …" on the console say where they stop. `-SillSettingsFoldLine 1` draws
+# the fold: its middle an orange line, iOS's 40 pt a band. Right: the line lies between two rows, or between a card and the
+# words under it, never through words or a control.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-fold-duo.cases
+rest-touch           -SillLayout device -SillSettings 1 -SillSettingsPage touch -SillSettingsFoldLine 1 -SillSettingsGo '1 rest 120' --pose=laptop --wait=4 --log=1
+rest-touch-further   -SillLayout device -SillSettings 1 -SillSettingsPage touch -SillSettingsFoldLine 1 -SillSettingsGo '1 rest 150' --pose=laptop --wait=4 --log=1
+# The largest text the rows take, and one between.
+rest-touch-xxl       -SillLayout device -SillSettings 1 -SillSettingsPage touch -SillSettingsFoldLine 1 -SillSettingsGo '1 rest 200' -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL --pose=laptop --wait=4 --log=1
+rest-touch-ax3       -SillLayout device -SillSettings 1 -SillSettingsPage touch -SillSettingsFoldLine 1 -SillSettingsGo '1 rest 400' -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=laptop --wait=4 --log=1
+# Many stops, one after another: each "let go" line ends in "on a gap" but by the ends. The last photo is the last stop.
+rest-many            -SillLayout device -SillSettings 1 -SillSettingsPage keyboard -SillSettingsFoldLine 1 -SillSettingsGo '1 rest 30; 1.3 rest 60; 1.6 rest 90; 1.9 rest 130; 2.2 rest 170; 2.5 rest 210; 2.8 rest 250' --pose=laptop --wait=6 --log=1
+# The end and the top are still reached: the last words above Disconnect or the screen's foot; the first card under the header.
+rest-end             -SillLayout device -SillSettings 1 -SillSettingsPage touch -SillSettingsFoldLine 1 -SillSettingsGo '1 rest 9999' --pose=laptop --wait=4 --log=1
+rest-top             -SillLayout device -SillSettings 1 -SillSettingsPage touch -SillSettingsFoldLine 1 -SillSettingsGo '1 rest 300; 2 rest 0' --pose=laptop --wait=4 --log=1
+# A page of tall rows: icons' categories.
+rest-look            -SillLayout device -SillSettings 1 -SillSettingsPage look -SillSettingsFoldLine 1 -SillSettingsGo '1 rest 160' --pose=laptop --wait=4 --log=1
+# Nothing changes: open flat upright, and half open like a book, whose fold is between the two pages: "stops at" is what was asked.
+rest-flat            -SillLayout device -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 rest 120' --pose=flat-portrait --wait=4 --log=1
+rest-book            -SillLayout device -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 rest 120' --pose=book --wait=4 --log=1

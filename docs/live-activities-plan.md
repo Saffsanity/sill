@@ -13,7 +13,7 @@ card that says so. Unticked, or with the switch off, nothing of it runs and that
 | Kind | Goes on | Its card | Ends | Costs |
 | --- | --- | --- | --- | --- |
 | Files on Their Way (iOS 26) | a transfer the person began, to its end | iOS's own: "Sending Budget.xlsx to ‹Mac›" or "Sending Budget.xlsx and 2 more to ‹Mac›", "42% · 1.2 GB of 2.9 GB", stop | with the transfer; stopped on the card, the transfer stops | what the transfer costs anyway; the session's pings meanwhile |
-| Your Microphone | the microphone, while an app on the Mac listens and Share Microphone is on | Sill's: "‹Mac› hears you", a clock, Stop Microphone | with the microphone; swiped away, Share Microphone goes off; eight hours | the microphone, its encoder and about 7 KB/s; no picture, none of the Mac's sound |
+| Your Microphone | the microphone, and the Mac's sound with it, while an app on the Mac listens and Share Microphone is on | Sill's: "‹Mac› hears you", a clock, Stop Microphone | with the microphone; swiped away, Share Microphone goes off; eight hours | the microphone, its encoder and about 7 KB/s, the Mac's sound and at most about 25 KB/s; no picture |
 | The Way Back | nothing more than before: the session, for iOS's 30 seconds | Sill's: "Connected to ‹Mac›", the time left; then "Your session has ended" for 15 minutes | as the person is back | one start and one end of a card each time Sill is left; nothing runs for it |
 
 Rules (LiveActivityPolicy.swift, `Tests/checks/live-activities`):
@@ -54,7 +54,8 @@ Rules (LiveActivityPolicy.swift, `Tests/checks/live-activities`):
 
 ## Not built, and why
 
-- The Mac's sound after leaving Sill: iOS keeps an app that plays only while there is something to hear, and its own player on
+- The Mac's sound after leaving Sill, without the microphone (with it, it goes on since 2026-12-28: a call has two halves,
+  docs/steps/2026-12-28-leave-sound.md): iOS keeps an app that plays only while there is something to hear, and its own player on
   the Lock Screen (play, pause) is the better sign for it than a card of Sill's. It changes what is heard, so it is a piece of
   work of its own.
 - A recording that goes on: iOS keeps no app running for that alone. It needs the sound above first.

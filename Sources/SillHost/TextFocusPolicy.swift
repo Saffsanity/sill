@@ -46,6 +46,19 @@ struct TextFocusLook: Equatable, Sendable {
     var answer: Int32?
     var appNamedOne = false
     var notAsked: TextFocusWhy.NotAsked?
+
+    /// What the kind of place is told from (TextPlacePolicy): read only while a device asks for it, nil otherwise.
+    struct Details: Equatable, Sendable {
+        /// The bundle identifier of the app the element is in: the one in front, or Spotlight over it.
+        var app: String?
+        /// The app says where its cursor is, so what stands before it can be read.
+        var caretReadable = false
+        /// The field holds no character.
+        var empty = false
+        /// The element is part of a page.
+        var inPage = false
+    }
+    var details: Details?
 }
 
 /// Accessibility's text-entry rules, without AppKit or AX, so the wire decision is checked alone.
@@ -71,7 +84,8 @@ enum TextFocusPolicy {
     private static let textRoles: Set<String> = ["AXTextField", "AXTextArea", "AXComboBox", "AXSearchField"]
 
     /// Terminals: what is typed in their window goes to the shell, though Terminal's text says its value cannot be set
-    /// (AXTextArea, as a read-only text's) and some of the others say nothing of it at all.
+    /// (AXTextArea, as a read-only text's) and some of the others say nothing of it at all. Its text is a password's while the
+    /// terminal keeps what is typed from every other app, as several do at a password's prompt.
     static let terminals: Set<String> = [
         "com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "net.kovidgoyal.kitty", "org.alacritty",
         "com.github.wez.wezterm", "dev.warp.Warp-Stable", "co.zeit.hyper",
@@ -89,7 +103,7 @@ enum TextFocusPolicy {
             let takes = assumed || look.terminal
             return TextFocus(editable: takes, secure: takes && look.secureInput)
         case .element(let e):
-            if look.terminal, e.role == "AXTextArea" { return TextFocus(editable: true) }
+            if look.terminal, e.role == "AXTextArea" { return TextFocus(editable: true, secure: look.secureInput) }
             return focused(role: e.role, subrole: e.subrole, valueSettable: e.valueSettable)
         }
     }
@@ -215,6 +229,8 @@ struct TextFocusTracker<Device: Hashable> {
 
     /// What the devices were last told.
     private(set) var current = TextFocus(editable: false)
+    /// A person's own word on apps, for the kind of place (TextPlacePolicy).
+    var lists = TextPlacePolicy.Lists()
     /// The last look ended a click on text that says it takes none (TextFocusPolicy.missed), for the log.
     private(set) var missed: String?
     /// Why the devices were told what they last were (`current`, or the last look's tap); nil before the first word.
@@ -250,8 +266,9 @@ struct TextFocusTracker<Device: Hashable> {
             // An app known to say nothing will say no more at a later look.
             let last = assumed != nil || now - c.at >= TextFocusPolicy.looks[TextFocusPolicy.looks.count - 1] - 0.001
             switch TextFocusPolicy.tap(look, at: c.place, last: last) {
-            case .inField(let focus):
+            case .inField(let found):
                 click = nil
+                let focus = TextPlacePolicy.placed(found, look, lists)
                 if look.focus == .unnamed, !look.terminal { assumed = app }
                 // The click settled it: every device is told at once, and this one that it was its own.
                 let news = debounce.settle(focus)
@@ -266,7 +283,8 @@ struct TextFocusTracker<Device: Hashable> {
                 missed = TextFocusPolicy.missed(look)
             }
         }
-        guard let state = TextFocusPolicy.state(look, assumed: assumed != nil), let settled = debounce.sample(state, at: now) else { return [] }
+        guard let state = TextFocusPolicy.state(look, assumed: assumed != nil),
+              let settled = debounce.sample(TextPlacePolicy.placed(state, look, lists), at: now) else { return [] }
         current = settled
         say(TextFocusWhy(look, assumed: assumed != nil, settled: debounce.held(at: now), unanswered: unanswered))
         return [.state(settled)]
@@ -285,7 +303,9 @@ struct TextFocusTracker<Device: Hashable> {
 
     /// Another source, or nothing to look at any more: what was found is forgotten, and a fresh state settles first.
     mutating func reset() {
+        let kept = lists
         self = Self()
+        lists = kept
     }
 }
 

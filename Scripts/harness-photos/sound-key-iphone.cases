@@ -1,0 +1,12 @@
+# Sound in the key row (SoundKey) on an iPhone's widths: Display Zoom's 320 pt, an SE, a 17 Pro, a Plus, a Pro Max.
+#   Scripts/harness-photos.sh Scripts/harness-photos/sound-key-iphone.cases --device iphone
+zoom-rest             -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSound on
+zoom-sound            -SillLayout 320x568 -SillSafeArea 20,0,0,0 -SillSound on -SillKeyScroll toggles
+se-on                 -SillLayout 375x667 -SillSafeArea 20,0,0,0 -SillSound on
+pro-on                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSound on
+pro-three             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSound on -SillMicCase waiting -SillCameraCase idle -SillKeyScroll toggles
+plus-three            -SillLayout 430x932 -SillSafeArea 59,0,34,0 -SillSound on -SillMicCase waiting -SillCameraCase idle
+max-three             -SillLayout 440x956 -SillSafeArea 62,0,34,0 -SillSound on -SillMicCase waiting -SillCameraCase idle
+told-pro              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSound on -SillSoundOffAt 2 --wait=4.5
+told-side             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillSound on -SillSoundOffAt 2 --wait=4.5
+menu-off              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillSound off -SillSoundMenuAt 2 --wait=5

@@ -15,17 +15,25 @@ enum FramePace {
     /// The touches come at that rate too: on Noah's iPhone Duo 60 scrolls or moves a second at most, over an hour of
     /// streaming at 120 (his Mac's log, 2026-12-21 and 22).
     static let unasked = 60
-    /// The least of the range Sill asks for, Apple's own for full-motion pictures (80 to 120, 120 preferred): where the
-    /// screen cannot have 120 (heat), 80 is still better than a picture half as fast.
+    /// The least of the range Sill asks for at the full rate, Apple's own for full-motion pictures (80 to 120, 120 preferred):
+    /// where the screen cannot have 120 (heat), 80 is still better than a picture half as fast.
     static let least = 80
-    /// The slower rates an iPhone's and an iPad's ProMotion screens both have (Apple's table, the same page: an iPhone also 80
-    /// and 48, and some under 24). None has 75 or 90; asked for one it has not, iOS gives "the closest refresh rate possible".
-    static let slower = [24, 30, 40, 60]
-    /// How long after the picture last moved, or the person last did something, Sill goes on asking: at rest the screen
-    /// rests.
+    /// The rates a ProMotion screen runs at (Apple's table, the same page, read again 2026-12-27). There is no 90 and no 75;
+    /// asked for one it has not, iOS gives "the closest refresh rate possible". The table goes by family ("iPhone 17 and later") and
+    /// does not name the iPhone Duo.
+    static let phoneSteps = [10, 12, 15, 16, 20, 24, 30, 40, 48, 60, 80, 120]
+    static let padSteps = [24, 30, 40, 60, 120]
+    /// Those of an iPhone's screen or an iPad's. Of any other than ProMotion's 120 (an iPad's external display of 75 or 100) only what
+    /// divides it.
+    static func steps(screen: Int, phone: Bool) -> [Int] {
+        (phone ? phoneSteps : padSteps).filter { $0 <= screen && (screen == 120 || screen % $0 == 0) }
+    }
+    /// The slowest Sill holds a screen at for a picture that moves, a film's 24. Below it Sill asks for nothing (`Follow`).
+    static let slowest = 24
+    /// How long after the last frame the screen is let go: at rest it rests.
     static let linger = 0.5
     /// The picture moves once this many frames come within `burstTime`: 20 a second and more. A caret that blinks, a clock
-    /// or a line of text now and then does not, or a page someone only reads would hold the screen at 120 for good.
+    /// or a line of text now and then does not, or a page someone only reads would hold the screen at its full rate for good.
     static let burst = 4
     static let burstTime = 0.15
 
@@ -34,73 +42,176 @@ enum FramePace {
         var minimum: Int
         var maximum: Int
         var preferred: Int
+
+        static func only(_ step: Int) -> Ask { Ask(minimum: step, maximum: step, preferred: step) }
     }
 
-    /// What to ask the screen for while anything moves (docs/frame-pacing-plan.md, "The screen at the stream's rate"; Noah,
-    /// 2026-12-23: "Let's not waste power unnecessarily"): the slowest rate it has that shows each frame of the stream for as
-    /// many refreshes as the next, so 60 for a stream of 60 and 30 for one of 30; where it has none, its fastest: for 120, and
-    /// for 75, which 80 would show with one frame in sixteen twice as long as the others. `hand`: the person touches or moves
-    /// something, or did a moment ago (`Hand`): never less than 60, as the touches come once a refresh.
+    /// The screen's full rate: while a person touches anything (Noah, 2026-12-27: "Ramp the app up to a higher refresh rate (120Hz)
+    /// for user interactions always!") and while anything of Sill's own moves (FullRate). Nil on a screen of 60 or less.
+    static func full(screen: Int) -> Ask? {
+        screen > unasked ? Ask(minimum: min(least, screen), maximum: screen, preferred: screen) : nil
+    }
+
+    /// What to ask the screen for while the picture moves at the stream's rate (docs/frame-pacing-plan.md, "The screen at the
+    /// stream's rate"; Noah, 2026-12-23: "Let's not waste power unnecessarily"; 2026-12-27: "match the refresh rate to the fps"): the
+    /// slowest rate it has that shows each frame of the stream for as many refreshes as the next, so 80 for a stream of 80 on an
+    /// iPhone, 60 for one of 60 and 30 for one of 30. Where it has none, its fastest: for 120; for 75 and 90; and for 80 on an iPad,
+    /// whose screen has no 80 (one and two refreshes in turn there).
     ///
     /// `stream`: the rate the Mac says it runs, else the one this device asked for. Nil, nothing asked and iOS decides: nothing
     /// streams, or the screen has no more than 60.
-    static func ask(stream: Int?, screen: Int, hand: Bool = false) -> Ask? {
-        guard let stream, stream > 0, screen > unasked else { return nil }
-        if let step = slower.first(where: { $0 % stream == 0 && screen % $0 == 0 && (!hand || $0 >= unasked) }) {
-            return Ask(minimum: step, maximum: step, preferred: step)
-        }
-        return Ask(minimum: min(least, screen), maximum: screen, preferred: screen)
+    static func ask(stream: Int?, screen: Int, phone: Bool) -> Ask? {
+        guard let stream, stream > 0, let full = full(screen: screen) else { return nil }
+        let step = steps(screen: screen, phone: phone).first { $0 >= slowest && $0 < screen && $0 % stream == 0 }
+        return step.map(Ask.only) ?? full
     }
 
-    /// Whether the person's hand is at it, for `ask`: from the first touch, move or key until a second after the last. So a
-    /// screen that rests at 30 goes to 60 once for a gesture, at its start, and back once, after its end, never during it.
-    struct Hand {
-        static let linger = 1.0
-        private(set) var on = false
-        private var last = -Double.infinity
+    /// How many steps a second a flicked scroll coasts in (ScrollMomentum), the screen at its full rate meanwhile as the coast is the
+    /// hand's: 60 for a stream of 60 or 30, since each step is a picture of its own on the Mac and more would be thrown away there;
+    /// the screen's fastest for one that 60 does not fit; and 60 with nothing asked.
+    static func coast(stream: Int?, screen: Int, phone: Bool) -> Int {
+        guard let ask = ask(stream: stream, screen: screen, phone: phone) else { return unasked }
+        return unasked % ask.preferred == 0 ? unasked : screen
+    }
+
+    /// The screen after the pictures that really arrive, not only the stream's rate. Noah, 2026-12-27: "Can we ideally constantly
+    /// ramp refresh rate up and down? For example, watching a 30fps video it should lower to 30hz same with 60 etc.", and "drop the
+    /// refresh to 10Hz when the phone is showing 1-10fps right? Save battery".
+    ///
+    /// **Up at once.** Any touch, key or move of the pointer: the full rate, whatever the picture's, until `handLinger` after the last.
+    /// Frames that come faster than the step the screen is at: the stream's rate (`ask`), from the frame that shows it (`risen`).
+    ///
+    /// **Down after a whole second** (`hold`) in which a lower step would have done throughout. A film: the step that is its rate, 24,
+    /// 30, 40, 48, 60 or 80 where the screen has it (`steady`). A rate that is no step (25, 50) or that wanders stays at the
+    /// stream's: on the next step up every fifth picture would stand twice as long. So never a step below what arrives.
+    ///
+    /// **Rest.** No frame for `linger`, or so few that nothing moves (`few` in a second, a second long): Sill asks for nothing and its
+    /// display link stops, and iOS takes the screen down by itself, to 10 on an iPhone. Sill does not ask for the 10: a new range counts
+    /// from a link's next tick on (Apple), which at 10 is up to 100 ms away, a touch or a first frame that late; at 24, the slowest it
+    /// asks for, it is 42 at the most. And a link at rest is ten wake-ups a second for nothing. Only while Stats for Nerds shows is the
+    /// link kept (`watched`), to count what the screen does, and then as a range that lets iOS go faster at any time.
+    ///
+    /// **No flapping.** Up counts frames, down takes a second. A page whose few frames come in clumps (a spinner) looks like motion at its
+    /// first clump; after that has proved wrong once, it takes nine frames in a row (`surely`) until the picture stood still for a second.
+    ///
+    /// Times are the media clock's, in seconds.
+    struct Follow {
+        static let hold = 1.0
+        /// The person's hand counts for this long after the last touch, move or key: between two strokes the rate stays.
+        static let handLinger = 1.0
+        static let few = 20
+        static let surely = 9, surelyTime = 0.3
+        /// How far back frames are kept, and how often a tick looks at them.
+        static let window = 2.0
+        static let every = 0.05
+
+        /// The stream's own ask; nil: a screen that is asked for nothing, whose clock only counts.
+        private(set) var top: Ask?
+        private var full: Ask?
+        private var steps: [Int] = []
+        /// The step the picture has now; nil: at rest. `top`'s preferred rate is the stream's own.
+        private(set) var step: Int?
+        private(set) var hand = false
+        private var handAt = -Double.infinity
+        private var times: [Double] = []
+        /// Since when another step would do, and the fastest of those since; 0: rest.
+        private var other: (since: Double, step: Int)?
+        private var clumps = false
+        private var looked = -Double.infinity
 
         init() {}
 
-        /// The person did something at `t`; whether that changed `on`.
-        mutating func used(at t: Double) -> Bool {
-            last = t
-            defer { on = true }
-            return !on
+        /// The stream's rate at its own ask, for a clock with nothing to ask for too.
+        private var most: Int { top?.preferred ?? FramePace.unasked }
+
+        /// Another stream or screen. `follows` false: the stream's ask alone (the frame test).
+        mutating func runs(top: Ask?, screen: Int, phone: Bool, follows: Bool = true) {
+            self.top = top
+            full = top == nil ? nil : FramePace.full(screen: screen)
+            steps = top == nil || !follows ? [] : FramePace.steps(screen: screen, phone: phone)
+            if step != nil { step = most }
+            other = nil
         }
 
-        /// A refresh at `t`; whether that changed `on`.
-        mutating func refreshed(at t: Double) -> Bool {
-            guard on, t - last >= Self.linger else { return false }
-            on = false
+        /// The person did something at `t`; whether that changed what is asked.
+        mutating func used(at t: Double) -> Bool {
+            handAt = max(handAt, t)
+            defer { hand = true }
+            return !hand
+        }
+
+        /// A frame came at `t`; whether the ask goes up for it.
+        mutating func frame(at t: Double) -> Bool {
+            if let last = times.last, t - last >= 1 { clumps = false }
+            times.append(t)
+            times.removeAll { $0 < t - Self.window }
+            guard step != most, risen() else { return false }
+            step = most
+            other = nil
             return true
         }
-    }
 
-    /// How many steps a second a flicked scroll coasts in (ScrollMomentum), under `ask` (the hand's): the screen's rate while
-    /// Sill asks for it, as each step is a picture of its own on the Mac, else 60.
-    static func steps(_ ask: Ask?) -> Int { ask?.preferred ?? unasked }
+        /// The time the last `n` frames took.
+        private func span(_ n: Int) -> Double { times.count >= n ? times[times.count - 1] - times[times.count - n] : .infinity }
 
-    /// Whether anything moves: the picture (`burst`), or the person's hand, whose touches come at the screen's rate and
-    /// whose next frame is on its way. Times as `Counts`'.
-    struct Motion {
-        private var frames: [Double] = []
-        private var last: Double?
-
-        init() {}
-
-        /// A frame came at `t`.
-        mutating func frame(at t: Double) {
-            frames.append(t)
-            if frames.count > FramePace.burst { frames.removeFirst() }
-            if frames.count == FramePace.burst, t - frames[0] <= FramePace.burstTime { last = t }
+        private func risen() -> Bool {
+            guard let step else {
+                return clumps ? span(Self.surely) <= Self.surelyTime : span(FramePace.burst) <= FramePace.burstTime
+            }
+            // The last eight times between frames together a seventh too short: at the second of 80 a second after a film of 24 or 30, at the
+            // fifth after one of 60. (25 after 24 is found by `steady`.)
+            return span(9) < 8 / Double(step) * 0.85
         }
 
-        /// The person touched, moved, scrolled or typed at `t`.
-        mutating func input(at t: Double) { last = t }
+        /// A refresh at `now`; whether what is asked changed.
+        mutating func refreshed(at now: Double) -> Bool {
+            let before = (hand, step)
+            if hand, now - handAt >= Self.handLinger { hand = false }
+            if let step {
+                if now - (times.last ?? -.infinity) >= FramePace.linger {
+                    self.step = nil
+                    other = nil
+                } else if now - looked >= Self.every || now < looked {
+                    looked = now
+                    let does = steady(at: now)
+                    if does == step {
+                        other = nil
+                    } else {
+                        let o = other.map { ($0.since, max($0.step, does)) } ?? (now, does)
+                        other = o
+                        if now - o.0 >= Self.hold {
+                            self.step = o.1 == 0 ? nil : o.1
+                            other = nil
+                            if o.1 == 0 { clumps = true }
+                        }
+                    }
+                }
+            }
+            return before != (hand, step)
+        }
 
-        func moves(at now: Double) -> Bool {
-            guard let last else { return false }
-            return now - last < FramePace.linger
+        /// The step that shows the last second's frames: their own rate where they come evenly at one the screen has, 0 for too few to be
+        /// motion, else the stream's.
+        private func steady(at now: Double) -> Int {
+            let last = times.filter { $0 > now - 1 && $0 <= now }
+            guard last.count > Self.few, let first = last.first, let end = last.last, end > first else { return 0 }
+            let rate = Double(last.count - 1) / (end - first)
+            // For a whole second at every look (`hold`), which frames that come in clumps or now fast, now slow never are: their first and last in the
+            // window are now nearer, now further.
+            return steps.first { $0 >= FramePace.slowest && $0 < most && rate >= Double($0) * 0.95 && rate <= Double($0) * 1.02 } ?? most
+        }
+
+        /// Whether the clock ticks for the picture or the hand: at rest it need not.
+        var moves: Bool { hand || step != nil }
+
+        /// What the screen is asked for now; nil: nothing. `watched`: Stats for Nerds counts its refreshes.
+        func ask(at now: Double, watched: Bool = false) -> Ask? {
+            guard let top, let full else { return nil }
+            if hand { return full }
+            if let step { return step == top.preferred ? top : .only(step) }
+            guard watched, let lowest = steps.first else { return nil }
+            let count = times.filter { $0 > now - 1 }.count
+            return Ask(minimum: lowest, maximum: full.maximum, preferred: steps.first { $0 >= count } ?? lowest)
         }
     }
 
@@ -169,8 +280,10 @@ enum FramePace {
         var lead: Double?
         /// The screen's refreshes a second while the picture moved, as its clock ticked them.
         var screen: Int?
-        /// The rate Sill asked the screen for (`FramePace.ask`), the last of this second; nil: it asked for nothing.
+        /// The rate Sill asked the screen for (`FramePace.Follow`), the last of this second; nil: it asked for nothing. `raised`: more
+        /// than the stream takes, for the person's hand or something of Sill's that moved.
         var asked: Int?
+        var raised = false
 
         /// The second in one line, for the console (`-SillFrameLog 1`, the frame test): "118 to Sill's renderer, 118
         /// decoded in 2.1 ms (worst 4), 116 shown in 7.9 ms (worst 14.1), 2 dropped, 2 overtaken, screen 120 Hz (asked)".
@@ -207,6 +320,7 @@ enum FramePace {
         private var overtaken = 0
         private var intervals: [Double] = []
         private var asked: Int?
+        private var raised = false
         /// The faster of two rates asked for in this second, when that changed; else 0.
         private var quicker = 0
         private var evenness = Evenness()
@@ -253,12 +367,13 @@ enum FramePace {
         /// or for nothing. Of the frames that came before it, those within one refresh of each other are one picture, the
         /// newest; the others were overtaken. A tick that came late (the clock's thread had no time) covers several
         /// refreshes, so the frames are laid out over them by when they came. A frame since `tick` waits for the next one.
-        mutating func refreshed(at tick: Double, next: Double, asked: Int?) {
+        mutating func refreshed(at tick: Double, next: Double, asked: Int?, raised: Bool = false) {
             let interval = next - tick
             guard interval > 0 else { return }
             intervals.append(interval)
             if let asked, let before = self.asked, asked != before { quicker = max(quicker, asked, before) }
             self.asked = asked
+            self.raised = raised
             let due = waiting.filter { $0 <= tick }
             guard !due.isEmpty else { return }
             waiting.removeAll { $0 <= tick }
@@ -304,6 +419,7 @@ enum FramePace {
                 s.overtaken = overtaken + (cushioned ? even.unseen : 0)
                 s.screen = FramePace.rate(intervals)
                 s.asked = asked
+                s.raised = raised
             }
             // iOS's totals run on, and a frame that waits for its refresh is the next second's; with no refresh in the
             // whole second the clock stands still (Sill in the background), and nothing is kept for it.

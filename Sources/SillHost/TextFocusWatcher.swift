@@ -11,7 +11,9 @@ import StreamProtocol
 /// another app comes to the front, every half second (dispatch timers also work under the CLI's dispatchMain, where the AX
 /// run-loop source may not be serviced), and a few times after a click (TextFocusPolicy.looks). Callbacks hop with Task,
 /// never assumeIsolated, because the CLI can drain the main queue on a worker thread. Only metadata is read, never the
-/// field's value; the log says "editable", "none" or "a tap" and why (TextFocusWhy): at most a role, no app's name.
+/// field's value; the log says "editable", "none" or "a tap" and why (TextFocusWhy): at most a role, no app's name. The one
+/// exception is a device's checked correction or a word picked there (`check`), for which what stands before the cursor is
+/// compared with what the device typed.
 @MainActor
 final class TextFocusWatcher {
     typealias Tracker = TextFocusTracker<ObjectIdentifier>
@@ -33,6 +35,19 @@ final class TextFocusWatcher {
         }
     }
 
+    /// A device asks for the kind of place too (TextPlacePolicy).
+    var places = false {
+        didSet {
+            guard places != oldValue else { return }
+            if places {
+                let d = UserDefaults.standard
+                tracker.lists = .init(off: Set(d.stringArray(forKey: TextPlacePolicy.Lists.offKey) ?? []),
+                                      on: Set(d.stringArray(forKey: TextPlacePolicy.Lists.onKey) ?? []))
+            }
+            look()
+        }
+    }
+
     private var source: StreamSource = .none
     private var windowPID: pid_t?
     private var tracker = Tracker()
@@ -44,7 +59,7 @@ final class TextFocusWatcher {
     private var activation: NSObjectProtocol?
     private var timer: DispatchSourceTimer?
     private var settle: DispatchSourceTimer?
-    private var terminal: (pid: pid_t, is: Bool)?
+    private var terminal: (pid: pid_t, is: Bool, bundle: String?)?
     private var loggedUntrusted = false
     /// TEST ONLY: a synthetic host's made-up fields, in place of this Mac's (TextFocusTestHook), and since when.
     private var test: TextFocusTestApp?
@@ -132,7 +147,7 @@ final class TextFocusWatcher {
         guard !looking else { again = true; return }
         let now = Self.now, click = tracker.judging
         if let test {
-            took(test.look(at: now - testBegan, click: click), app: 1, of: click, at: now)
+            took(test.look(at: now - testBegan, click: click, places: places), app: 1, of: click, at: now)
             return
         }
         // A lock between the coordinator's calls: read nothing, and keep the timer, since an unlock
@@ -143,7 +158,8 @@ final class TextFocusWatcher {
         case .no(let why): took(TextFocusLook(notAsked: why), app: nil, of: click, at: now); return
         }
         let ask = TextFocusReader.Ask(app: app, anyApp: source == .desktop, ownKey: NSApp?.keyWindow != nil,
-                                      terminal: isTerminal(app), secureInput: IsSecureEventInputEnabled(), click: click)
+                                      terminal: isTerminal(app), secureInput: IsSecureEventInputEnabled(), click: click,
+                                      places: places, bundle: places ? terminal?.bundle : nil)
         looking = true
         let epoch = epoch
         reader.queue.async { [weak self, reader] in
@@ -208,7 +224,50 @@ final class TextFocusWatcher {
         if let terminal, terminal.pid == pid { return terminal.is }
         let id = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
         let now = id.map(TextFocusPolicy.terminals.contains) ?? false
-        terminal = (pid, now)
+        terminal = (pid, now, id)
         return now
     }
+
+    // MARK: A checked correction (kind 56, CaretCheck)
+
+    /// Whether what stands before the cursor ends with `after`, once the app had its time to take the keys sent before it:
+    /// `.matches`, `.completed` or `.no`. Always answered, by the last look's time and a little, an app that hangs included.
+    /// `blind`: a field that cannot be read is trusted, and a terminal is not read.
+    func check(after: String, blind: Bool, _ done: @escaping (CaretCheck.Verdict) -> Void) {
+        let began = Self.now
+        var answered = false
+        func answer(_ verdict: CaretCheck.Verdict) {
+            guard !answered else { return }
+            answered = true
+            done(verdict)
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(CaretCheck.hold - 0.02))
+            answer(.no)
+        }
+        Task { @MainActor [weak self] in
+            for (i, at) in CaretCheck.looks.enumerated() where !answered {
+                let wait = began + at - Self.now
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard let self, !answered else { return answer(.no) }
+                let verdict = CaretCheck.judge(await self.before(after.utf16.count, blind: blind), after: after, blind: blind,
+                                               last: i == CaretCheck.looks.count - 1)
+                if verdict != .wait { return answer(verdict) }
+            }
+        }
+    }
+
+    private func before(_ count: Int, blind: Bool) async -> CaretCheck.Read {
+        if let test { return test.before(count, at: Self.now - testBegan) }
+        // A window of Sill's own has the keyboard: nobody is asked, as in a look (OwnApp).
+        guard running, mayRead(), case .app(let app) = appToAsk(), OwnApp.asksFocus(front: app, ownKey: NSApp?.keyWindow != nil) else { return .noAnswer }
+        if isTerminal(app), blind { return .unreadable }
+        let anyApp = source == .desktop, bundle = terminal?.bundle
+        return await withCheckedContinuation { [reader] waiting in
+            reader.queue.async { waiting.resume(returning: reader.before(count, app: app, anyApp: anyApp, bundle: bundle)) }
+        }
+    }
+
+    /// TEST ONLY: text typed on a synthetic host, for its made-up fields.
+    func typed(_ text: String) { test?.type(text, at: Self.now - testBegan) }
 }

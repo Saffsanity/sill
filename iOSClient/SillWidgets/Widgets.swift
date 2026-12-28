@@ -115,7 +115,7 @@ struct MacPlacesIntent: WidgetConfigurationIntent {
 /// The same form for both, read for either's row.
 private func rowEntry(_ row: (QuickOpen.Shelf?) -> QuickWidget.Row) -> (QuickEntry<QuickWidget.Row>, waits: Bool) {
     let (shelf, waits) = Shelf.read()
-    let content = waits ? QuickWidget.Row(head: QuickWidget.waiting, tiles: [], hint: "Tap to open Sill.") : row(shelf)
+    let content = waits ? QuickWidget.Row(head: QuickWidget.waiting, tiles: [], hint: String(localized: "Tap to open Sill.")) : row(shelf)
     let apps = content.tiles.compactMap { tile -> QuickOpen.App? in if case .app(let app) = tile.picture { return app } else { return nil } }
     return (QuickEntry(content: content, shelf: shelf, icons: Shelf.icons(apps)), waits)
 }
