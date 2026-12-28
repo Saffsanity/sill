@@ -6386,7 +6386,10 @@ final class StreamClient: ObservableObject {
             // The Mac's answer to a dictated line break's ask, or a correction it dropped (DictatedBreaks.swift):
             // for the stream's input view.
             guard let message = Wire.decode(DictatedBreak.self, from: data) else { return }
-            DispatchQueue.main.async { [weak self] in self?.dictatedBreakReceived?(message) }
+            DispatchQueue.main.async { [weak self] in
+                self?.dictatedBreakReceived?(message)
+                if message.dropped == DictatedBreak.checkedDropped { self?.onTextField?(.refused) }
+            }
         case .cursorKind:
             // Kept until the kind 14 it comes before, so the shape and whether it is a standard cursor
             // change together (PointerPresence.cursorIsAppOwn).

@@ -94,6 +94,13 @@ check(!checked.isEdit && checked.events.isEmpty, "it is no guarded edit: a host 
 check(!json(DictatedBreak(ask: 7)).contains("after") && json(DictatedBreak(dropped: DictatedBreak.checkedDropped)) == #"{"dropped":0}"#, "nothing of it in the others; its drop is 0")
 list.dictatedBreaks = DictatedBreak.checkedGeneration
 check(json(list).contains(#""dictatedBreaks":2"#), "a host that takes it says 2")
+// Generation 3, a word picked on the device: one key more, left out by everything before.
+let picked = DictatedBreak(backspaces: 2, text: "he ", after: " teh", blind: true)
+check(json(picked).contains(#""blind":true"#) && Wire.decode(DictatedBreak.self, from: Wire.encode(picked)) == picked && !json(checked).contains("blind") && !json(DictatedBreak(blind: false)).contains("blind"), "its key: \(json(picked))")
+struct CheckedOf2: Decodable, Equatable { var after: String?; var backspaces: Int?; var text: String?; var otherwise: String? }
+check(Wire.decode(CheckedOf2.self, from: Wire.encode(picked)) == CheckedOf2(after: " teh", backspaces: 2, text: "he "), "a host of 2 would read the correction in it")
+list.dictatedBreaks = DictatedBreak.completionGeneration
+check(json(list).contains(#""dictatedBreaks":3"#), "a host that takes it says 3")
 
 print("\(checks) checks, \(failures) failed")
 exit(failures == 0 ? 0 : 1)

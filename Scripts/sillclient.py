@@ -1995,6 +1995,7 @@ while time.time() - t0 < dur:
                   + (f" camera={d['camera']}" if "camera" in d else "")
                   + (f" stats={d['stats']}" if "stats" in d else "")
                   + (f" textFocus={d['textFocus']}" if "textFocus" in d else "")
+                  + (f" dictatedBreaks={d['dictatedBreaks']}" if "dictatedBreaks" in d else "")
                   + (f" battery={battery_word(d['macBattery'])} at {time.time()-t0:.1f}s" if "macBattery" in d else ""))
             if sync_dir is not None and "sync" in d: sync["host"] = d.get("sync")
             if sync_dir is not None and (d.get("sync") or 0) >= 1 and not sync["listed"]: sync_list()

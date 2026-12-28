@@ -3363,8 +3363,8 @@ package final class StreamCoordinator {
     /// kind 8's input, only while the field it is for has the keyboard and takes ⇧Return as a new line; else
     /// none of it, and the device is told so (`dropped`), which forgets what it typed.
     private func dictatedBreak(_ b: DictatedBreak, from connection: NWConnection) {
+        if b.isChecked { return checkedCorrection(b, from: connection) }
         let holding = !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil
-        if b.isChecked { return checkedCorrection(b, holding: holding, from: connection) }
         let read = synthetic || holding ? nil : focusedField.read()
         let reply: DictatedBreak
         if let ask = b.ask {
@@ -3385,20 +3385,30 @@ package final class StreamCoordinator {
                                   payload: Wire.encode(reply)), to: connection)
     }
 
-    /// A checked correction (`DictatedBreak.after`): the device's own keyboard mended a word it typed. What stands before the
-    /// cursor is looked at off this actor (TextFocusWatcher.check), while all other input waits behind it as for an
-    /// activation (`heldInput`), so nothing the person types next goes in between. Typed only where it matches; else what
-    /// they pressed with it goes alone, and the device is told. Input already held, or nowhere to land: not looked at, dropped.
-    private func checkedCorrection(_ b: DictatedBreak, holding: Bool, from connection: NWConnection) {
+    /// A checked correction (`DictatedBreak.after`): the device's own keyboard mended a word it typed, or a word was picked there
+    /// (Word Suggestions). What stands before the cursor is looked at off this actor (TextFocusWatcher.check), while all other
+    /// input waits behind it as for an activation (`heldInput`), so nothing the person types next goes in between; it waits its
+    /// own turn behind what is held, another of its kind too. Typed only where it matches; else what they pressed with it goes
+    /// alone, and the device is told. Nowhere to land: dropped.
+    private func checkedCorrection(_ b: DictatedBreak, from connection: NWConnection) {
+        guard currentSourceRect() != nil else { return dropChecked(connection) }
+        // As for typed text: the streamed window's app comes to the front first, so that it is looked at, and nothing is
+        // typed into another.
+        if !synthetic { raiseIfInteracting(.text(""), from: ObjectIdentifier(connection)) }
+        if landsElsewhere() { LostInputs.count(.away, from: ObjectIdentifier(connection)); return dropChecked(connection) }
+        if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.checked(b, connection)); return }
+        lookThenType(b, from: connection)
+    }
+
+    /// Nothing is held now, and all that comes is until the look is over.
+    private func lookThenType(_ b: DictatedBreak, from connection: NWConnection) {
+        guard let rect = currentSourceRect() else { return dropChecked(connection) }
         let device = ObjectIdentifier(connection)
-        guard !holding, let rect = currentSourceRect() else {
-            if let rect = currentSourceRect() { for event in b.checkedEvents(matches: false) { deliver(event, in: rect, from: device) } }
-            return dropChecked(connection)
-        }
         let until = CFAbsoluteTimeGetCurrent() + CaretCheck.hold, release = heldReleases
         holdUntil = until
-        textFocus.check(after: b.after ?? "") { [weak self] matches in
+        textFocus.check(after: b.after ?? "", blind: b.blind == true) { [weak self] verdict in
             guard let self else { return }
+            let matches = verdict == .matches || verdict == .completed
             // What waited behind it went meanwhile (an activation let it go, another source came): it may have moved the
             // cursor, so this goes nowhere.
             guard self.heldReleases == release else { return self.dropChecked(connection) }
@@ -3406,9 +3416,8 @@ package final class StreamCoordinator {
                 self.releaseHeldInput()
                 return self.dropChecked(connection)
             }
-            for event in b.checkedEvents(matches: matches) {
-                self.injector.apply(event, in: rect, from: device)
-                self.textFocusInput(event, in: rect, from: device)
+            for event in b.checkedEvents(matches: matches, completed: verdict == .completed) {
+                self.inject(event, in: rect, from: device)
             }
             // A longer hold came meanwhile (an activation): it lets go of the rest itself.
             if self.holdUntil <= until { self.releaseHeldInput() }
@@ -4575,6 +4584,7 @@ package final class StreamCoordinator {
                 injector.chord(keyCode: keyCode, flags: flags)
             case .pen(let pen, _, let device):
                 if injector.penStillGoes(pen) { injector.pen(pen, in: .null, from: device) } else { LostInputs.count(.switched, from: device) }
+            case .checked(_, let connection): dropChecked(connection)       // for the old source's field
             }
         }
         releaseKeysOfDevicesThatLeft()
@@ -5504,6 +5514,8 @@ package final class StreamCoordinator {
     private enum Held {
         case input(InputEvent, CGRect, KeyStrokes.Device), chord(keyCode: UInt16, flags: UInt64, device: KeyStrokes.Device)
         case pen(PenInput, CGRect, KeyStrokes.Device)
+        /// A checked correction, looked at when its turn comes (`lookThenType`).
+        case checked(DictatedBreak, NWConnection)
     }
     private var heldInput: [Held] = []
     private var holdUntil: CFAbsoluteTime = 0
@@ -5519,7 +5531,13 @@ package final class StreamCoordinator {
         // Queue while holding, and while anything is still queued, so order is never inverted.
         if !heldInput.isEmpty || CFAbsoluteTimeGetCurrent() < holdUntil { heldInput.append(.input(event, rect, device)); return }
         logClick(event, in: rect)
+        inject(event, in: rect, from: device)
+    }
+
+    /// TEST ONLY beside the injector: a synthetic host's made-up fields take text as it goes in, not as it came (TextFocusTestHook).
+    private func inject(_ event: InputEvent, in rect: CGRect, from device: KeyStrokes.Device) {
         injector.apply(event, in: rect, from: device)
+        if textFocus.isTest, case .text(let typed) = event { textFocus.typed(typed) }
     }
 
     /// The same for an Apple Pencil's message: held in order with the input around it.
@@ -5535,8 +5553,13 @@ package final class StreamCoordinator {
         heldReleases += 1
         let held = heldInput
         heldInput = []
-        for item in held {
+        for (n, item) in held.enumerated() {
             switch item {
+            case .checked(let b, let connection):
+                if nowhere || gone(ObjectIdentifier(connection)) || lockReading.locked || currentSourceRect() == nil { dropChecked(connection); continue }
+                // It holds the rest anew, until its look is over.
+                heldInput = Array(held[(n + 1)...])
+                return lookThenType(b, from: connection)
             case .input(let event, let rect, let device):
                 // Held for the streamed window's app, which a locked Mac no longer streams (LockPolicy):
                 // whoever sent it, only the up of what it holds down still goes, where the pointer is.
@@ -5545,7 +5568,7 @@ package final class StreamCoordinator {
                     else { Stats.shared.bump(gone(device) ? "in.revoked" : lockReading.locked ? "in.locked" : "in.away") }
                     continue
                 }
-                logClick(event, in: rect); injector.apply(event, in: rect, from: device)
+                logClick(event, in: rect); inject(event, in: rect, from: device)
             case .chord(let keyCode, let flags, let device):
                 if gone(device) { Stats.shared.bump("in.revoked"); continue }
                 if !lockAllowed.gestures { Stats.shared.bump("in.locked"); continue }   // no gesture at a locked Mac
@@ -6133,7 +6156,6 @@ package final class StreamCoordinator {
     /// A device's input on its way to the Mac: a click of one that wants the text focus is judged where it lands.
     private func textFocusInput(_ event: InputEvent, in rect: CGRect, from device: ObjectIdentifier) {
         let wanted = textFocusTakers.contains(device)
-        if textFocus.isTest, case .text(let typed) = event { textFocus.typed(typed) }
         guard wanted || textFocus.isTest, case .pointer(let action, let x, let y) = event, action != .move else { return }
         textFocus.input(event, at: InputLanding.point(x: x, y: y, in: rect, displayScale: streamDisplayScale), by: device, wanted: wanted)
     }
@@ -10164,8 +10186,8 @@ package final class StreamCoordinator {
         list.desktopByName = DesktopDisplays.byNameGeneration
         // This host answers kind 56 (DictatedBreaks.swift, LineBreakField), so a device's dictation may correct
         // words across a dictated line break in a chat box.
-        // Also a checked correction from its own keyboard (CaretCheck).
-        list.dictatedBreaks = DictatedBreak.checkedGeneration
+        // Also a checked correction from its own keyboard, and a word picked there (CaretCheck).
+        list.dictatedBreaks = DictatedBreak.completionGeneration
         // This host says where a device's taps land in text fields and reads its switch (kind 64, TextFocus.swift), in
         // every list (a locked Mac's too: LockPolicy.list keeps it, and nothing of it is sent while locked).
         // Also the kind of place, to a device that asks (TextPlacePolicy).

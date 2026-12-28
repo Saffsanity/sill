@@ -159,6 +159,11 @@ device keeps working with Macs from the first public build on, or each says why
   the cursor ends with `a`, which the device typed there (at most 200 characters, `b` never more than they are); else `o` alone is
   typed (what the person pressed) and `{"dropped":0}` answers. The host reads those characters to compare them, and keeps, logs and
   sends nothing of them; it holds other input 0.3 s at most meanwhile. A host of generation 1 is never sent one.
+  Generation 3 (branch tap-suggestions-mac, 2026-12-28): the same message for a word picked on the device (Word Suggestions), with
+  `"blind":true`, only to a host whose list says `dictatedBreaks` 3 or more: where the field cannot be read at all the host types it
+  unchecked, as it typed every device's before; never where it read something else, nor where the app gave no answer in time. Such a
+  host also takes away a field's own completion, selected behind the cursor, before any checked edit, and a second one waits its turn.
+  To a host that says less a picked word goes as kind 8's text, backspaces first. A device of generation 2 reads 3 as 2.
 - Stats for Nerds (kind 58, MacStats.swift, docs/stats-plan.md; branch stats-nerds), once a public build carries it: the
   hello's `stats` and the window list's `stats` (1: the device shows the Mac's figures; the host sends them); a device's
   kind 58 goes only to a host whose list says `stats` 1 or more, `{}` to subscribe its connection and `{"stop":true}` to

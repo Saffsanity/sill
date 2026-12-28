@@ -14,6 +14,9 @@ import StreamProtocol
 ///   kept, nothing is stored or logged, and only the keys and the word that was picked go to the Mac.
 /// - **Where the cursor is** the Mac does not say, so whatever may have moved it ends the word: a click, a shortcut, an arrow,
 ///   a window picked, a key held until it repeats.
+/// - **The Mac looks first** (`looked`): one that can replaces the letters only where they still stand before its cursor, and
+///   takes away what the field put behind them by itself. Where something else stands there nothing is replaced, and the words
+///   go at once (`TapSession.refused`). To an older Mac the same goes as backspaces and text, unchecked.
 /// - **The controls come back** (`TapShelf`) at once with ctrl, opt, cmd or fn, as the cursor leaves the field, and by the X
 ///   beside the words, until the next letter; and by themselves when nobody taps for a while.
 ///
@@ -35,6 +38,18 @@ enum TapSuggestions {
 
     /// Whether what is tapped now may be looked at. `field`: the Mac's last word.
     static func allows(switchOn: Bool, field: TextFocus) -> Bool { switchOn && field.editable }
+
+    /// Whether the Mac looks at what stands before its cursor before it puts a suggestion there, by its window list's `dictatedBreaks`.
+    static func macLooks(_ dictatedBreaks: Int?) -> Bool { (dictatedBreaks ?? 0) >= DictatedBreak.completionGeneration }
+
+    /// `out` as the one checked edit such a Mac makes of it (kind 56); nil for what needs no look, a swiped word's among it. One
+    /// character at least is taken back, as the Mac asks of a checked edit: where none has to go, the last one goes and comes again.
+    static func looked(_ out: SwipeTyping.Out) -> DictatedBreak? {
+        guard let last = out.stands.last else { return nil }
+        let edit = DictatedBreak(backspaces: max(out.back, 1), text: (out.back == 0 ? String(last) : "") + out.text, after: out.stands,
+                                 otherwise: out.otherwise.isEmpty ? nil : out.otherwise, blind: true)
+        return edit.isChecked ? edit : nil
+    }
 
     /// For each letter a to z, those a finger hits in its place, a bit each. `centers`: SwipeToType.centers.
     static func beside(_ centers: [CGPoint], pitch: CGFloat) -> [UInt32] {
@@ -91,6 +106,9 @@ struct TapWord: Equatable {
     private(set) var state = State.word("")
     /// Caps Lock's capitals, as of the last letter.
     private(set) var capitals = false
+    /// The space before the word, where this device typed it right after another word: the Mac looks for it too, so a short word's
+    /// letters are not taken for the end of a longer one. Not after a mark, where an app may make something else of a space (a list).
+    private var lead = ""
     private var last = -Double.infinity
     /// The keys under fingers that a hold repeats on the Mac, and since when.
     private var down: [Int: Double] = [:]
@@ -156,18 +174,19 @@ struct TapWord: Equatable {
         var out = SwipeTyping.Out()
         // The word put there has its space: what closes up to it takes that away, as after a swiped one.
         if case .placed(let word, let tapped) = state {
+            let stands = lead + word + " "
             switch key {
-            case .space: out.key = false
-            case .newline, .tab: out.back = 1
+            case .space: (out.key, out.stands, out.otherwise) = (false, stands, " ")
+            case .newline, .tab: (out.back, out.stands) = (1, stands)
             case .mark(let s) where SwipeTyping.closes.contains(s):
-                out.back = 1
+                (out.back, out.stands) = (1, stands)
                 state = s == "'" ? .word(word) : .unknown
             case .delete:
                 // Back to the person's own letters.
                 let same = Self.same(word, tapped)
                 state = .word(tapped)
-                return (.init(back: word.count - same + 1, text: String(tapped.dropFirst(same)), key: false), .word)
-            default: state = .word("")
+                return (.init(back: word.count - same + 1, text: String(tapped.dropFirst(same)), key: false, stands: stands, otherwise: "\u{8}"), .word)
+            default: (state, lead) = (.word(""), " ")
             }
         }
         switch key {
@@ -180,12 +199,14 @@ struct TapWord: Equatable {
             return (out, .word)
         case .mark(let s):
             state = Self.opens.contains(s) && swiped.back == 0 && out.back == 0 && state != .unknown ? .word("") : .unknown
+            lead = ""
             return (out, .between)
         case .space, .newline, .tab:
+            lead = key == .space && (!letters.isEmpty || !out.key) ? " " : ""
             state = .word("")
             return (out, .between)
         case .delete:
-            if !swiped.key { state = .word(""); return (out, .gone) }      // the swiped word went whole
+            if !swiped.key { (state, lead) = (.word(""), ""); return (out, .gone) }      // the swiped word went whole
             guard !letters.isEmpty else { state = .unknown; return (out, .gone) }
             state = .word(String(letters.dropLast()))
             return (out, letters.isEmpty ? .between : .word)
@@ -211,18 +232,20 @@ struct TapWord: Equatable {
         let tapped = letters, same = Self.same(word, tapped)
         state = .placed(word, tapped: tapped)
         last = time
-        return .init(back: tapped.count - same, text: word.dropFirst(same) + " ")
+        return .init(back: tapped.count - same, text: word.dropFirst(same) + " ", stands: lead + tapped)
     }
     private static func same(_ a: String, _ b: String) -> Int { zip(a, b).prefix { $0 == $1 }.count }
 
     /// A swiped word and its space went to the Mac.
-    mutating func swiped() { (state, down) = (.word(""), [:]) }
+    mutating func swiped() { (state, down, lead) = (.word(""), [:], " ") }
 
     /// The person put the cursor somewhere: a click, another window, a shortcut. What they type next begins a word.
-    mutating func moved() { (state, down) = (.word(""), [:]) }
+    mutating func moved() { (state, down, lead) = (.word(""), [:], "") }
     /// The Mac says that its cursor is elsewhere now. That word can come late, after the first letters there were tapped: how they
     /// stand to the cursor is not known then.
     mutating func settled() { if letters.isEmpty { moved() } else { state = .unknown } }
+    /// The Mac looked, and something else stands before its cursor: what does is not known here.
+    mutating func refused() { (state, down) = (.unknown, [:]) }
 }
 
 /// The three words as they show. Between two words they stay as they were, faded and deaf, so that the controls do not flash
@@ -263,6 +286,8 @@ struct TapSession {
     private(set) var shelf = TapShelf()
     /// A letter whose finger may be swiping yet: its suggestions wait until it lifts, so none flash up under a swipe.
     private var waits = false
+    /// Something went that the Mac may say no to, and it has not.
+    private var asked = false
 
     /// A key goes down (TapWord.landed). `maySwipe`: its finger may be swiping a word.
     mutating func landed(_ touch: Int, _ key: TapWord.Key, capitals: Bool, allowed: Bool, swiped: SwipeTyping.Out = .init(), maySwipe: Bool,
@@ -270,7 +295,9 @@ struct TapSession {
         let mine = word.landed(touch, key, capitals: capitals, allowed: allowed, swiped: swiped, at: time)
         if mine.step == .word, maySwipe { waits = true } else { show(mine.step, at: time, find) }
         // Never both: a word is the last one swiped or the last one suggested.
-        return swiped == SwipeTyping.Out() ? mine.out : swiped
+        guard swiped == SwipeTyping.Out() else { return swiped }
+        if !mine.out.stands.isEmpty { asked = true }
+        return mine.out
     }
     private mutating func show(_ step: TapWord.Step, at time: Double, _ find: Find) {
         guard step != .still else { return }
@@ -288,8 +315,17 @@ struct TapSession {
     mutating func choose(_ place: Int, allowed: Bool, at time: Double) -> SwipeTyping.Out {
         guard allowed, shelf.live, shelf.words.indices.contains(place) else { return .init() }
         let out = word.choose(shelf.words[place], at: time)
-        if out == .init() { gone() } else { show(.between, at: time) { _, _ in [] } }
+        if out == .init() { gone() } else { asked = true; show(.between, at: time) { _, _ in [] } }
         return out
+    }
+    /// The Mac put nothing there, as something else stands before its cursor: the words go at once, the letters are as they were, and
+    /// nothing is suggested until a new word begins. Whether that was about a suggestion, for the hand to feel.
+    mutating func refused() -> Bool {
+        guard asked else { return false }
+        asked = false
+        word.refused()
+        gone()
+        return true
     }
     /// The X: the controls are back, until the next letter is tapped.
     mutating func putAway() { gone() }
