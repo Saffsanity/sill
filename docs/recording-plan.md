@@ -489,6 +489,8 @@ and #200):
   - `take` counts bytes. It never copies a payload (Data is shared) and never waits. Past `pendingLimit` it marks
     "wait for a keyframe".
   - The pre-roll during the count lives here.
+  - The light and the end go through here to `sill.recorder`, so a Stop never overtakes a start still in line (#776,
+    #777). The stop's time is read on main, at the tap.
 - **`sill.recorder`** (StreamRecorder's own serial queue, `.userInitiated`):
   - the clock;
   - format descriptions and sample buffers;
