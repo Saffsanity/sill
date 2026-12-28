@@ -72,7 +72,7 @@ guard !shuttingDown else { return }  ## Sill is going
 heldInput.append(.chord(keyCode: keyCode, flags: flags, device: id)) | return  ## held behind the input before it
 
 @ StreamCoordinator.swift @ private func tookTouches(
-if titleBarTouches[id]?.stroke != nil, titleBarTook(fingers, from: id, at: now, connection, reading: reading) { return }  ## it went as a click or a drag, counted in touch.titleClick
+if titleBarTouches[id]?.stroke != nil, titleBarTook(fingers, from: id, at: now, connection, reading: reading) { return }  ## it went as a click or a drag, counted in touch.titleClick, or as nothing, in touch.titleNone
 if choice.way == .click, titleBarLanded(choice, at: top?.at ?? .zero, from: id, stroke: TitleBarStroke(f, at: now)) { return }  ## the same, from its landing on
 guard let fingers = frame.touches else { return }  ## a message that only says the device’s Touch Mode
 
