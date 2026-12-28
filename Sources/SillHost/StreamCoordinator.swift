@@ -5228,7 +5228,10 @@ package final class StreamCoordinator {
     /// still runs. False when the app did not answer at all, so the caller makes no further AX
     /// calls into it. Only a call that ran out the whole timeout counts: `.cannotComplete` is also
     /// a quick refusal from a live app, whose window may still take a raise.
-    private func activate(pid: pid_t) -> Bool {
+    private func activate(pid: pid_t) -> Bool { Self.bringForward(pid: pid) }
+
+    /// `activate`'s ask, from any thread but for Sill's own process.
+    nonisolated private static func bringForward(pid: pid_t) -> Bool {
         let timeout: Float = 1.0
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, timeout)
@@ -8931,38 +8934,29 @@ package final class StreamCoordinator {
         guard AXIsProcessTrusted() else { return MacKeyPolicy.No(.noAccess) }
         await switchOver()
         guard lockAllowed.actsOnWindows, !switching else { return MacKeyPolicy.No(lockReading.locked ? .locked : .busy) }
-        let element: AXUIElement
+        let which: MacKeyWindows.Which
         if case .window(let id) = active {
             // On Sill's own display it is the display's size, and in full screen a Space of its own.
             if virtualDisplay, stage.isStaged { return MacKeyPolicy.No(.stays) }
             guard catalog.fullScreen[id] == nil else { return MacKeyPolicy.No(.stays) }
             guard !isAway(id), !inDock(id), let w = catalog.window(id: id) else { return MacKeyPolicy.No(.nothing) }
-            guard let found = sizer.element(for: w) else { return MacKeyPolicy.No(.failed) }
-            element = found
+            guard let pid = w.owningApplication?.processID else { return MacKeyPolicy.No(.failed) }
+            which = .init(pid: pid, window: .init(id: id, title: w.title ?? "", frame: w.frame))
         } else {
             // Never Sill's own window: this thread would be the one to answer.
-            guard let pid = Self.activePID(trustAppKit: appKitLoop), pid != getpid(), let found = WindowSizer.focusedWindow(of: pid) else { return MacKeyPolicy.No(.nothing) }
-            element = found
+            guard let pid = Self.activePID(trustAppKit: appKitLoop), pid != getpid() else { return MacKeyPolicy.No(.nothing) }
+            which = .init(pid: pid, window: nil)
         }
-        AXUIElementSetMessagingTimeout(element, 1.0)
-        guard !WindowSizer.isFullScreen(element) else { return MacKeyPolicy.No(.stays) }
-        guard let before = WindowSizer.frame(of: element) else { return MacKeyPolicy.No(.failed) }
         // The usable part of each of the Desktop's stops, in the order the Desktop button steps through them.
         let visible = WindowSizer.visibleAreas()
         let areas = catalog.desktopCandidates.compactMap { stop in WindowSizer.area(around: stop.frame, in: visible).flatMap { $0.intersects(stop.frame) ? $0 : nil } }
-        let goal: CGRect
-        switch MacKeyPolicy.Windows.target(key, window: before, areas: areas) {
-        case .success(let frame): goal = frame
-        case .failure(let why): return why
-        }
-        gestureChords.forget()
-        _ = WindowSizer.move(element, to: goal)
-        guard var got = WindowSizer.frame(of: element) else { return MacKeyPolicy.No(.failed) }
-        if let area = WindowSizer.area(around: goal, in: areas), let corner = MacKeyPolicy.Windows.corner(after: got, area: area),
-           WindowSizer.set(element, position: corner) == .success { got = WindowSizer.frame(of: element) ?? got }
+        // The app answers for its window, a second a question at most: not waited for here. A window of Sill's own is AppKit's in
+        // this process, on this thread alone, and needs no other's answer.
+        let why = which.pid == getpid() ? MacKeyWindows.move(which, key, areas: areas) : await MacKeyAway.run { MacKeyWindows.move(which, key, areas: areas) }
+        if why == nil || why?.why == .failed { gestureChords.forget() }     // it was asked to move
         rectCache = nil
         await catalog.refreshWindows()
-        return MacKeyPolicy.Windows.went(from: before, to: got, asked: goal) ? nil : MacKeyPolicy.No(.failed)
+        return why
     }
 
     /// Switch App: the app used before this one comes forward, and a device that watches one window sees that app's.
@@ -8978,7 +8972,8 @@ package final class StreamCoordinator {
         gestureChords.forget()
         if let now { recentApps.used(now) }
         recentApps.used(pid)
-        guard activate(pid: pid) else { return MacKeyPolicy.No(.failed) }
+        // Asked of the app, for a second at most: not waited for here, but for Sill itself (AppKit's, on this thread alone).
+        guard pid == getpid() ? Self.bringForward(pid: pid) : await MacKeyAway.run({ Self.bringForward(pid: pid) }) else { return MacKeyPolicy.No(.failed) }
         await follow(pid, for: device)
         return nil
     }

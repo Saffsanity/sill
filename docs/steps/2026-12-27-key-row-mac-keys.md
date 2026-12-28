@@ -9,8 +9,8 @@ combination are another branch's (`key-row-build`); a third joins the two. Nothi
 - **Whose press counts**: a paired device's alone, on an unlocked Mac, ten a second, judged as it comes and again at its turn. Refused at a
   locked screen, where a key press of a paired device is taken: these act on what the lock hides.
 - **Fourteen keys**: Shortcut, Sound Output, Mute Mac Mic, Switch App, Left Half, Right Half, Fill Screen, Next Display, Open (a folder or
-  a web address), Stay Awake, Eject Disks, Pick Color, Sleep, Stage Manager. None asks macOS for a new permission, so Settings ›
-  Permissions has no new row: the window keys and Switch App use Accessibility, which Sill has.
+  a web address), Stay Awake, Eject Disks, Pick Color, Sleep, Stage Manager. The window keys and Switch App use Accessibility, which
+  Sill has. Open makes macOS ask once whether Sill may use Documents, Desktop or Downloads (below).
 - **Left out**: Dark Mode (only by Apple events to System Events, a new permission; a shortcut does it without). Copy Text (the device reads
   the picture it already has), Snippet and Today's Date (typed as kind 8 text, which every Mac takes): the device's alone, nothing to ask
   the Mac for. An app to open is kind 7, as the Apps list's.
@@ -25,5 +25,19 @@ combination are another branch's (`key-row-build`); a third joins the two. Nothi
 - **Every wait on Core Audio has an end** (`MacSound`): coreaudiod has been seen not to answer for minutes.
 - **The log** has one line for every ask and never names a shortcut, a folder, an address, a disk or a color.
 - **Test hosts** do none of it: `RecordedMacKeys` says what it was asked.
+- **No key makes Sill wait** (evening of 2026-12-27, Noah's first trial). Open for Documents stood on the main thread, in
+  `NSWorkspace.selectFile(nil, inFileViewerRootedAtPath:)`, while macOS asked on the Mac's screen whether Sill may use that folder. He was
+  looking at his iPhone, nobody answered, and Sill's watch opened Sill again after 60 s, twice. Now:
+  - What another process, a disk, a server or a person has to answer runs on a thread of its own (`MacKeyAway`), also for Stay Awake,
+    Sleep, Eject Disks, the picked color's copy, the window keys and Switch App.
+  - Open runs Apple's `open` command in a process of its own, ended after 120 s, not NSWorkspace on another thread. Apple's pages call
+    NSWorkspace safe there, but a developer reported its reveal call crashing off the main thread on macOS 26.4 (Apple's forums, 820622),
+    and an `open` that waits holds nothing of Sill's.
+  - A key not done in its time (5 s; window keys 8, Switch App 10, disks 150) is answered `waiting`: the device says to look at the Mac.
+    It goes on, a second press begins nothing, and a late end is one line in the log. The picture does not jump to a folder that opened late.
+  - A press is a line as it is taken ("Open, taken.") and one as it ends.
+  - A window of Sill's own is moved on the main thread as before: AppKit stopped Sill for that on 2026-12-27 at 06:43 (build 4403).
+- **The watch** holds a reopening while macOS asks something, but knows a question only by a call marked `mayAsk` or a loop that turns; Open's
+  call was neither. Nothing changed there: with Open off the main thread the case is gone.
 
 What was verified and what only Noah's Mac can show: the pull request's description.

@@ -57,6 +57,24 @@ enum MacKeyPolicy {
     /// A toggle after a press: what the ask says, else the other way.
     static func turned(_ ask: MacKeyAsk, from now: Bool) -> Bool { ask.on ?? !now }
 
+    // MARK: How long a press may take
+
+    /// The seconds after which a device hears that the Mac has not done its press yet, whatever becomes of it. Each is before
+    /// the device itself stops waiting (MacKeyLink.patience: 12 s, 180 s for the disks), so the Mac's words come first.
+    ///
+    /// Five for what the Mac does at once when nothing is in the way: Finder and a browser that runs take well under one, a
+    /// browser that has to start two to four on a busy Mac, and a person who sees nothing happen presses again at about five.
+    /// The keys that move a window or an app first wait up to two for a switch of the picture and then ask the app, a second a
+    /// question at most. A disk takes as long as it still writes.
+    static func within(_ key: MacKey) -> Double {
+        switch key {
+        case .leftHalf, .rightHalf, .fill, .nextDisplay: return 8
+        case .switchApp: return 10
+        case .ejectDisks: return 150
+        default: return 5
+        }
+    }
+
     // MARK: Windows
 
     enum Windows {
@@ -352,6 +370,13 @@ enum MacKeyPolicy {
         case (.off, _): return "Your shortcuts are off for devices. You can turn them on in Sill’s settings on your Mac, under Devices."
         case (.busy, .shortcut): return "That shortcut is still running."
         case (.busy, .pickColor): return "You’re already picking a color."
+        case (.busy, .open): return "Your Mac still hasn’t opened the last one. It might be asking you something, so take a look at its screen."
+        case (.busy, .ejectDisks): return "Your Mac is still ejecting your disks. Don’t unplug them yet."
+        case (.waiting, .open): return "Your Mac hasn’t opened that yet. It might be asking you something, so take a look at its screen."
+        case (.waiting, .ejectDisks): return "Your Mac is still ejecting your disks. Don’t unplug them yet."
+        case (.waiting, .leftHalf), (.waiting, .rightHalf), (.waiting, .fill), (.waiting, .nextDisplay), (.waiting, .switchApp):
+            return "That app isn’t answering your Mac right now. Try again in a moment."
+        case (.waiting, _): return "Your Mac hasn’t done that yet. Try again in a moment."
         case (.busy, _): return "One moment, your Mac is still busy with the last one."
         case (.noAccess, _): return "Sill needs Accessibility on your Mac to move windows. It’s in Sill’s settings, under Permissions."
         case (.notThat, .open): return "That’s not a folder or a web address."
@@ -377,6 +402,9 @@ enum MacKeyPolicy {
         case (.unknown, _), (.failed, _): return "Your Mac couldn’t do that."
         }
     }
+
+    /// Finder was not let have it: most often the person said no when macOS asked about Sill.
+    static let folderNotOpened = "Your Mac couldn’t open that folder. If you didn’t allow Sill to use it, you can in System Settings › Privacy & Security › Files & Folders."
 
     /// The disks that went and the ones in use, in a sentence each.
     static func ejected(_ gone: [String], busy: [String]) -> String {
@@ -417,7 +445,15 @@ enum MacKeyPolicy {
         }
     }
 
-    /// One line for every ask of a paired device. The key is named only where Sill knows it: a device's own word is not
+    /// The line of a press as it begins: with the main thread stuck, this is the last one of a key.
+    static func taken(_ key: MacKey, device: String) -> String { "Key from \(device): \(name(key)), taken." }
+
+    /// The line of a press that its device was already told is not done yet.
+    static func late(_ key: MacKey, _ why: Why?, after seconds: Double, device: String) -> String {
+        "Key from \(device): \(name(key)), \(why.map { "not done (\($0)) in the end" } ?? "done in the end"), \(Int(max(0, seconds).rounded())) s after it was taken."
+    }
+
+    /// One line for every ask of a paired device, as it ends. The key is named only where Sill knows it: a device's own word is not
     /// printed. Nothing of a shortcut, a folder, an address, a disk or a color is.
     static func line(_ ask: MacKeyAsk, _ answer: MacKeyAnswer, device: String) -> String {
         let name = MacKey(rawValue: ask.key).map(Self.name) ?? "a key this Sill doesn't know"

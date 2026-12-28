@@ -397,8 +397,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   (whose press counts, where a window goes, the next speaker, what mutes a
   microphone, which disks, which of macOS's own shortcuts is Stage Manager's, Quick
   Note's, Notification Center's and Control Center's, `HotKeys`, the words and the log's line; pure), `MacKeyHub`
-  (each ask judged, done in turn and answered), `MacKeyDoer` (`SystemMacKeys`
-  with Apple's frameworks; `RecordedMacKeys`, every test host's, which does
+  (each ask judged, done in turn and answered, or said to be waited for),
+  `MacKeyAway` (what can wait on macOS, a disk or a person, off the main thread
+  and with an end to the wait; Open's steps; pure), `MacKeyDoer` (`SystemMacKeys`
+  with Apple's frameworks; `MacKeyWindows`, the window keys' talk with an app; `RecordedMacKeys`, every test host's, which does
   nothing), `MacSound` (Core Audio on its own queue, with an end to every wait),
   `CommandRun` (Apple's `shortcuts` command run to its end or stopped);
   `Tests/checks/mac-keys`, `Scripts/mac-keys-check`), `InstalledApps`
