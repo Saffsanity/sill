@@ -88,6 +88,7 @@ language zh-Hans zh_CN
 language zh-Hant zh_TW
 
 known 'under the camera' '*' 'Around the camera' : it is the ring drawn round the camera
+known overlap 'apps.*' '*Sort and Favorites*' : the Apps list is open over the key row
 known cut 'connect*' '*of “Noah Saffer’s *' : the harness's Macs have names too long for any device, to show how they are cut
 
 # quick: what a change most often breaks, English, on each kind of device the way it is mostly held.

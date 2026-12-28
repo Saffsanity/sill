@@ -161,6 +161,7 @@ ok("under the camera: not a list that moves under it", rules((*under, 0), scroll
 ok("under the camera: not on a screen without one", rules(under, screen=dict(SCREEN, camera=None)) == [])
 ok("under the camera: not words, which nobody taps", rules(("text", "Under", [120, 20, 60, 44])) == [])
 ok("in the fold", rules(("button", "Folded", [10, 370, 60, 44])) == ["in the fold"])
+ok("in the fold: not a bar that goes across it", rules(("button", "Bar", [0, 200, 400, 60]), screen=dict(SCREEN, fold=[180, 0, 40, 800])) == [])
 ok("in the fold: not one that ends at it", rules(("button", "Above", [10, 338, 60, 44])) == [])
 ok("under the home bar", rules(("button", "Low", [150, 756, 60, 44])) == ["under the home bar"] and rules(("button", "Low", [10, 756, 60, 44])) == [])
 ok("the picture's own surface is no control under anything", rules(("button", "Picture", [0, 0, 400, 700])) == [])
@@ -172,7 +173,11 @@ ok("overlap: two rows of one list, by what shows of them; never a row and the ba
    and rules(("button", "Row", [10, 500, 380, 60], 0), ("button", "Next", [10, 530, 380, 60], 0), scrolls=LIST) == ["overlap"], repr(rules(("button", "Row", [10, 500, 380, 60], 0), ("button", "Next", [10, 530, 380, 60], 0), scrolls=LIST)))
 ok("what its list has scrolled away is not on the screen", rules(("button", "Gone", [10, 620, 380, 20], 0), scrolls=LIST) == [])
 ok("small", rules(("switch", "Low switch", [10, 100, 60, 31])) == ["small"] and rules(("button", "Thin", [10, 100, 30, 60])) == ["small"])
-ok("small: not a row of a list, whose words alone are measured", rules(("switch", "Row", [10, 200, 380, 28], 0), scrolls=LIST) == [])
+ok("small: not a row of a list, whose words alone are measured", rules(("switch", "Row", [10, 200, 380, 28], 0), scrolls=LIST) == []
+   and rules(("switch", "Row", [10, 200, 380, 28], 0), scrolls=[([0, 100, 400, 500], [400, 400])]) == [])
+ok("small: nor a row in no list", rules(("button", "Row", [10, 200, 380, 20])) == [])
+made = {"elements": [{"kind": "button", "label": "60 fps", "frame": [10, 200, 64, 32], "segment": True}], "scrolls": []}
+ok("small: nor iOS's own segments", s.findings(SCREEN, made, [], 0.5) == [])
 ok("small: not 44, nor words", rules(("button", "Just", [10, 100, 44, 43.8]), ("text", "Words", [10, 200, 60, 17])) == [])
 STRINGS = {"Settings": "Einstellungen", "Mac": "Mac", "On": "Ein"}
 ok("English left in German", rules(("header", "Settings", [10, 100, 100, 44]), strings=STRINGS) == ["English"])

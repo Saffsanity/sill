@@ -66,7 +66,7 @@ import UIKit
             }
             return nil
         }
-        func visit(_ object: NSObject, _ depth: Int) {
+        func visit(_ object: NSObject, _ depth: Int, segment: Bool = false) {
             guard depth < 60, seen.count < 5000, !object.accessibilityElementsHidden, seen.insert(ObjectIdentifier(object)).inserted else { return }
             if object.isAccessibilityElement {
                 let frame = object.accessibilityFrame
@@ -74,6 +74,7 @@ import UIKit
                 if let label = object.accessibilityLabel, !label.isEmpty { e["label"] = label }
                 if let value = object.accessibilityValue, !value.isEmpty { e["value"] = value }
                 if object.accessibilityTraits.contains(.notEnabled) { e["dimmed"] = true }
+                if segment { e["segment"] = true }      // iOS's own control, at iOS's own size
                 if let around = scroll(round: object) {
                     e["scroll"] = number(around)
                     let shown = frame.intersection(around.convert(around.bounds, to: nil))
@@ -89,7 +90,7 @@ import UIKit
             }
             if children.isEmpty, let view = object as? UIView { children = view.subviews.filter { !$0.isHidden && $0.alpha > 0 } }
             if let modal = children.last(where: { $0.accessibilityViewIsModal }) { children = [modal] }
-            children.forEach { visit($0, depth + 1) }
+            children.forEach { visit($0, depth + 1, segment: segment || object is UISegmentedControl) }
         }
         visit(window, 0)
         let safe = window.safeAreaInsets

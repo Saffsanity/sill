@@ -302,9 +302,13 @@ def findings(photo, report, words, commonest, strings=None):
              ("under the home bar", [(w - 134) / 2, h - 13, 134, 5] if photo.get("home") else None, 2)]
     for e in fixed:
         for rule, keep, much in keeps:
-            if keep and min(overlap(e["shown"], keep)) > much:
+            lies = overlap(e["shown"], keep) if keep else (0, 0)
+            # A bar right across the fold is not in it: a quarter of a control is, either way.
+            share = min(lies[0] / e["shown"][2], lies[1] / e["shown"][3])
+            if min(lies) > much and (rule != "in the fold" or share > 0.25):
                 found(rule, e["label"], e["frame"])
-        if min(e["frame"][2:]) < 43.5 and not e.get("dimmed"):
+        # Of a row only its words are measured, in a list or not (over eight times as wide as high); a segment is iOS's own size.
+        if e.get("scroll") is None and min(e["frame"][2:]) < 43.5 and e["frame"][2] < 8 * e["frame"][3] and not e.get("dimmed") and not e.get("segment"):
             found("small", e["label"], e["frame"])
     for i, a in enumerate(controls):
         for b in controls[i + 1:]:

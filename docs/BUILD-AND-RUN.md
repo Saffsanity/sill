@@ -1277,9 +1277,9 @@ picture on this Mac). What each takes for a fault that is none; a `known` line i
 | empty | one colour, or nearly and no words | a screen meant to be black |
 | cut | a line ends in … where the app's own words go on | words shortened on purpose; misses what the picture's reader misread |
 | off the edge | something reaches past the left or right side and is in no row that scrolls there | a decoration with words of its own |
-| under the camera, in the fold, under the home bar | a control that does not scroll lies there | a control put there on purpose |
+| under the camera, in the fold, under the home bar | a control that does not scroll lies there (a bar right across the fold does not count) | a control put there on purpose |
 | overlap | two controls over each other by more than 6 points, neither inside the other, both in one list or both in none | touch areas that reach into the next; misses a bar over a list, which is how lists are made |
-| small | a control under 44 points that is in no list | its touch area can be larger than what VoiceOver outlines; misses the rows of lists, of which only the words are measured |
+| small | a control under 44 points that is in no list | its touch area can be larger than what VoiceOver outlines; misses rows, of which only the words are measured; iOS's own segments are left out |
 | English | the exact English sentence where the language's table has another | a word used as a name; misses a sentence in no table |
 
 Left out, since it could not be made sure: words cut without an …, colours too close to read, uneven margins, and English
