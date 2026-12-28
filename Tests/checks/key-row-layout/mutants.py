@@ -78,6 +78,7 @@ R = [
     ("Sound Key turns Sill's own row alone", H, "Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey))", "Toggle(isOn: $soundKey)"),
     ("the row draws what this Mac cannot do", O, "hidden: here.hides)", "hidden: { _ in false })"),
     ("a tap that leaves the hint", E, "        tapped = true\n", ""),
+    ("an empty Pinned draws three spots at the most", E, "        let slots = Int(room.rounded(.down))\n", "        let slots = min(Int(room.rounded(.down)), 3)\n"),
     ("two files with one entry", "iOSClient/Sill.xcodeproj/project.pbxproj", "A100000100000000F1227070 /* KeyRowCopyText.swift */ = ", "A100000100000000F1227050 /* KeyRowCopyText.swift */ = "),
     ("a file left out of the project", "iOSClient/Sill.xcodeproj/project.pbxproj", "/* KeyRowOwn.swift in Sources */,", "/* gone */,"),
 ]

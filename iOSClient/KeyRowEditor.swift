@@ -387,7 +387,9 @@ struct KeyRowEditor: View {
     private func pinnedZone(_ layout: KeyRowLayout, _ fit: KeyRowLayout.Fit, exact: Bool, lead: Bool) -> some View {
         let room = Double(fit.limit) - fit.pinned, said = full ? KeyRowCopy.full(screen) : fit.kept.isEmpty && fit.out.isEmpty ? KeyRowCopy.pinnedEmpty : nil
         let kept = lead ? fit.kept.reversed() : fit.kept
-        let slots = min(Int(room.rounded(.down)), said == nil && exact ? .max : 3)
+        // An empty spot for each key that can still be pinned, however many (Noah, 2026-12-27: the Duo's outer screen
+        // showed three while it can pin four; a cap of three stood here for an empty Pinned).
+        let slots = Int(room.rounded(.down))
         return VStack(alignment: .leading, spacing: 8) {
             zoneHead(KeyRowCopy.pinned) {
                 Text(KeyRowCopy.count(fit.pinned, of: fit.limit))
