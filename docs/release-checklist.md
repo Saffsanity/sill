@@ -1133,6 +1133,50 @@ repository only, and revoke it (Users and Access › Integrations) when TestFlig
 use; a revoked key stops at once. Uploading from this Mac with `release-ios.sh --upload` needs no
 key at all. A run takes about 5 minutes of macOS time (What it costs, below).
 
+## Tip Jar
+
+The iPhone and iPad app's Tip Jar (docs/tip-jar-plan.md) has **no switch in the code**. The row shows by itself where the App
+Store sells tips, and is absent, with no message, everywhere else. On and off is App Store Connect's, with no new version.
+
+**One rule decides when it can start:** Apple reviews the first consumable and the first subscription only together with a new
+version of the app (https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-in-app-purchase/).
+So the products go in with a version's submission, and from then on tips are turned on and off without one. A version sent without
+them is fine: its row never shows, and the next version carries them, with no change in the code.
+
+Once, by the Account Holder:
+
+- [ ] Business › Agreements: Paid Apps accepted, bank account and tax form in, and the agreement says **Active**. Until then no
+      product can be tried, on TestFlight or by App Review.
+- [ ] The EU trader status looked at again (metadata §2).
+- [ ] The In-App Purchase capability: on by itself for the App ID `me.saffer.sill`, and it needs no entitlement in the project.
+      Look once: developer.apple.com › Identifiers › me.saffer.sill › In-App Purchase is ticked.
+- [ ] The 39 products, as `iOSClient/TipJar.storekit` lists them: 21 consumables, and 18 one-month subscriptions in one group, **all
+      at level 1**. US price = the number in the id. Family Sharing off, multiple seats off, and each **Remove from sale** for now.
+
+With the version that carries them:
+
+- [ ] Tried on TestFlight: one time, monthly, cancel Apple's sheet, change the monthly amount, cancel it. TestFlight's own App Store
+      returns products that are not on sale or not approved, so **every tester outside the EU sees the row** from the day the products
+      exist; nobody is charged there, and the page says so.
+- [ ] `docs/app-store-metadata.md`, "The version that carries the Tip Jar": the review notes and the description's two links.
+- [ ] `site/privacy.html`: the app now asks the App Store about tips when Settings opens, so "talks only to Sill on your own Mac"
+      needs its exception. This one goes with the version, not with the sale.
+- [ ] The products and the subscription group are in the same submission as the version. If Apple turns one down, remove it from the
+      submission and the rest goes on.
+- [ ] App Privacy stays "Data Not Collected": Apple handles the purchase, and Sill gets nothing it could keep.
+
+**On**, any day after Apple approved them:
+
+- [ ] `site/terms.html` changed and live: "no in-app purchase" and "Neither app sells anything" stop being true that day.
+- [ ] Each product › Availability › Edit: every country but the 27 of the EU, and new countries not added by themselves. Leave out:
+      Austria, Belgium, Bulgaria, Croatia, Cyprus, Czechia, Denmark, Estonia, Finland, France, Germany, Greece, Hungary, Ireland, Italy, Latvia, Lithuania, Luxembourg, Malta, Netherlands, Poland, Portugal, Romania, Slovakia, Slovenia, Spain, Sweden.
+      The app leaves the same 27 out by itself (`TipJar.noTipsIn`, checked).
+
+**Off**, also in an emergency: the same place, **Remove from Sale**. Apple puts it into effect at once; an app that is running drops
+the row the next time Settings opens after an hour, and a purchase tried before that fails without a charge. Know first: removing a
+monthly tip from sale also stops the renewals of the people who have it. To stop new tips only, take the one-time ones off and
+leave the monthly ones.
+
 ## Nightlies
 
 `.github/workflows/nightly.yml` (2026-10-29; issue #134) builds main every night it moved, at 09:17

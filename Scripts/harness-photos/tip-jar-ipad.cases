@@ -1,0 +1,11 @@
+# The Tip Jar on an iPad mini, with made-up products.
+#   Scripts/harness-photos.sh Scripts/harness-photos/tip-jar-ipad.cases --device ipad-mini
+ipad-row               -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsScroll tips -SillTips row --wait=5
+ipad-once              -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillTips once --wait=5
+ipad-monthly           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillTips monthly --wait=5
+ipad-between           -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillTips between --wait=5
+ipad-sure-once         -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillTips sureonce --wait=5
+ipad-sure-monthly      -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillTips suremonthly --wait=5
+ipad-thanks            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillTips thanks --wait=5
+ipad-active            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillTips active --wait=5
+ipad-failed            -SillLayout 744x1133 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillTips failed --wait=5

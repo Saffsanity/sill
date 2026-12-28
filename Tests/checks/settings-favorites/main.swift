@@ -31,7 +31,7 @@ let names: Set<String> = [
     "gameController", "touchController", "controllerTrackpad", "combineControllers", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
     "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
     "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
-    "liveActivities", "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "language", "tour", "settingsTour", "whatsNew", "setUpAgain", "thanks",
+    "liveActivities", "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "language", "tour", "settingsTour", "whatsNew", "setUpAgain", "tips", "thanks",
     "keyRow",
 ]
 let gone: Set<String> = []
@@ -78,7 +78,7 @@ all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = t
 all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
-all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.setup = true; all.liveActivities = true
+all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.tips = true; all.setup = true; all.liveActivities = true
 check("everything: every setting", M.settings(all) == Setting.allCases)
 /// What goes with one thing of the Mac's or the device's.
 func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(Setting.allCases).subtracting(M.settings(h)) }
@@ -109,6 +109,7 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("neither a Duo nor an iPad", without { $0.laptopKeyboard = false }, [.laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
     ("Laptop Keyboard off", without { $0.laptopKeyboardRowsUnder = false }, [.laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
     ("no kind of Live Activity here", without { $0.liveActivities = false }, [.liveActivities]),
+    ("no tips on sale here", without { $0.tips = false }, [.tips]),
     ("the iPad app on a Mac: no first-time setup", without { $0.setup = false }, [.setUpAgain]),
 ]
 for (what, went, expected) in goes { check("\(what): \(expected.map(\.rawValue).sorted().joined(separator: ", ")) alone go", went == expected) }

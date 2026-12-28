@@ -203,8 +203,9 @@ enum SettingsMenus {
         /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Language (AppLanguage; Noah,
         /// 2026-12-25), the one row here that leaves Sill, for iOS's own page.
         case appIcon, cameraCorner, hingeDown, language
-        // About and Help: Take the Tour, Settings Tour, What's New and Set Up Sill Again, then Sponsors and Contributors.
-        case tour, thanks
+        // About and Help: Take the Tour, Settings Tour, What's New and Set Up Sill Again, the Tip Jar (TipJar, while the App Store sells
+        // tips here), then Sponsors and Contributors.
+        case tour, tips, thanks
         // Connection Test's own pages (`Deep`).
         case testTop, testParts, testMore, figuresFirst, figuresRest
 
@@ -257,7 +258,7 @@ enum SettingsMenus {
         case .recording: return [.recording]
         case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock]
         case .look: return [.appIcon, .cameraCorner, .hingeDown, .language]
-        case .about: return [.tour, .thanks]
+        case .about: return [.tour, .tips, .thanks]
         }
     }
 
@@ -329,6 +330,8 @@ enum SettingsMenus {
         var aroundCamera = false
         /// Sill has more than one language (AppLanguage), on an iPhone or iPad: iOS's page for it is not on a Mac.
         var language = false
+        /// The Tip Jar (TipStore.offered): its switch is on and the App Store returned a tip.
+        var tips = false
         // The rows in a group that hang on the Mac, or on another switch among them (`shows(_ setting:)`).
         /// Fill the Picture under Virtual Display; Open Apps on the Virtual Desktop under it, from an older Mac; Fill the Desktop
         /// under Bring Windows to the Desktop.
@@ -383,6 +386,7 @@ enum SettingsMenus {
         case .hingeDown: return h.duo
         case .laptopKeys: return h.laptopKeyboard
         case .language: return h.language
+        case .tips: return h.tips
         }
     }
 
@@ -525,6 +529,7 @@ enum SettingsMenus {
             add(String(localized: "the tour"))
             add(String(localized: "What’s New"))
             add(String(localized: "setup", comment: "In the line under About and Help: Set Up Sill Again"), h.setup)
+            add(String(localized: "the Tip Jar"), h.tips)
             add(String(localized: "Sponsors and Contributors"))
         }
         return items
@@ -579,6 +584,7 @@ enum SettingsMenus {
         case "files": return .sendFiles
         case "getfiles": return .getFiles
         case "sync": return .syncFolder
+        case "tips": return .tips
         case "thanks": return .thanks
         case "name": return .name
         case "gamepad": return .gameController
@@ -601,7 +607,7 @@ enum SettingsMenus {
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
                              "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys", "keyrow", "shake", "laptop", "dictation",
-                             "camera", "cameracorner", "hinge", "aa", "language", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
+                             "camera", "cameracorner", "hinge", "aa", "language", "appicon", "recording", "pencil", "files", "getfiles", "sync", "tips", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "live", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
                              "setup", "stats"]
 

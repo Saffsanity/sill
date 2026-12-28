@@ -207,6 +207,11 @@ MUTANTS = [
     ("G15 Mirror Camera tells the camera nothing", P, "            client.cameraMirrorChanged()\n", ""),
     ("G16 Mirror Camera on by default", P, "private var cameraMirrored = CameraPolicy.mirrorDefaultOn", "private var cameraMirrored = true"),
     ("G17 Mirror Camera's line shown with the switch off", P, "            if cameraRowsUnder {\n                Footnote(", "            if row == .enabled {\n                Footnote("),
+    # The Tip Jar (docs/tip-jar-plan.md).
+    ("I1 the Tip Jar's row without anything to sell", M, "case .tips: return h.tips", "case .tips: return true"),
+    ("I2 its name said where it does not show", M, 'add(String(localized: "the Tip Jar"), h.tips)', 'add(String(localized: "the Tip Jar"))'),
+    ("I3 the Tip Jar after Sponsors and Contributors", M, "case .about: return [.tour, .tips, .thanks]", "case .about: return [.tour, .thanks, .tips]"),
+    ("I4 the panel never asks the App Store's side", P, "            tipStore.settingsOpened()", "            // tipStore."),
     # The stack.
     ("L1 Live Activities where no kind is", M, "case .liveActivities: return h.liveActivities", "case .liveActivities: return true"),
     ("L2 Live Activities away from Stay Connected", M, ".name, .keepInBackground, .liveActivities, .unlock]", ".name, .liveActivities, .keepInBackground, .unlock]"),

@@ -14,6 +14,10 @@ enum SillLinks {
     /// The privacy policy, which guideline 5.1.1(i) wants linked inside the app as well as in
     /// App Store Connect (the connect screen's footer).
     static let privacy = site.appending(path: "privacy")
+    /// The terms, which a monthly tip links to beside the privacy policy (guideline 3.1.2; TipJarPage).
+    static let terms = site.appending(path: "terms")
+    /// Apple's own page to ask for a refund: only Apple can give one (TipJarPage).
+    static let appleRefund = URL(string: "https://reportaproblem.apple.com")!
     /// The site as a person types it: its host alone, "getsill.app".
     static let siteName = site.host() ?? site.absoluteString
 

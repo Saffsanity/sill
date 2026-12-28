@@ -1,0 +1,21 @@
+# The Tip Jar on an iPhone, with made-up products.
+#   Scripts/harness-photos.sh Scripts/harness-photos/tip-jar-iphone.cases --device iphone
+phone-row              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsScroll tips -SillTips row --wait=5
+phone-once             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips once --wait=5
+phone-monthly          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips monthly --wait=5
+phone-exact            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips exact --wait=5
+phone-between          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips between --wait=5
+phone-above            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips above --wait=5
+phone-sure-once        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips sureonce --wait=5
+phone-sure-monthly     -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips suremonthly --wait=5
+phone-replace          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips replace --wait=5
+phone-buying           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips buying --wait=5
+phone-thanks           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips thanks --wait=5
+phone-thanks-monthly   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips thanksmonthly --wait=5
+phone-active           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips active --wait=5
+phone-ending           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips ending --wait=5
+phone-waiting          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips waiting --wait=5
+phone-failed           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips failed --wait=5
+phone-changed          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips changed --wait=5
+phone-cancelled        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips cancelled --wait=5
+phone-test             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillTips test --wait=5
