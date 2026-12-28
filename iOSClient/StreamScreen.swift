@@ -293,6 +293,10 @@ struct StreamScreen: View {
     @State private var tour: TourRun? = nil
     /// Where the tour's targets are, as the layout on screen reports them.
     @State private var tourTargets: [TourTarget: CGRect] = [:]
+    /// What the key row on screen has, as it says itself while the tour shows (KeyRow.tourSays).
+    @State private var tourKeyRow = TourKeyRow()
+    /// Settings, open or opening, has the offer of its own tour (SettingsTourPolicy.offers).
+    @State private var settingsOffer = false
     /// The Duo's cover upright: the camera's column (`coverColumn`), as the body last read it, for what is drawn
     /// outside its reader (a thumbnail's lights); nil everywhere else.
     @State private var coverNow: PhonePortraitLayout.Column? = nil
@@ -680,7 +684,7 @@ struct StreamScreen: View {
                 if settingsOpen {
                     HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
                                       takeTour: takeTour, whatsNew: showWhatsNew, setUpAgain: setUpAgain, fullScreen: fullScreenRow, bottomInset: insets.bottom,
-                                      startRow: settingsRow)
+                                      startRow: settingsRow, offersTour: settingsOffer)
                         .environment(\.duoFold, posture.bentInfo(in: geo.size))     // a fold that is there (LaptopFlat)
                         .transition(settingsTransition(height: geo.size.height, topInset: insets.top))
                         .zIndex(1)
@@ -699,7 +703,7 @@ struct StreamScreen: View {
                                 thumbnails: largerKeyboard == nil,
                                 room: largerKeyboard.map { PhonePortraitLayout(size: geo.size, keyboard: $0).picture },
                                 screen: geo.size, bottomInset: geo.safeAreaInsets.bottom, cover: cover, side: side,
-                                next: tourNext, skip: tourSkip, openSettings: tourOpenSettings)
+                                next: tourNext, back: tourBack, skip: tourSkip, openSettings: tourOpenSettings)
                         .transition(.opacity.lettingGo)
                         #if DEBUG
                         // The console's line for the photo gates: each card's rows and what they looked at.
@@ -719,6 +723,7 @@ struct StreamScreen: View {
             .coordinateSpace(.named(TourSpace.name))
             .environment(\.underSetup, setupAgain)
             .onPreferenceChange(TourTargetsKey.self) { tourTargets = $0 }
+            .onPreferenceChange(TourKeyRowKey.self) { tourKeyRow = $0 }
             #if DEBUG
             // Every place the picture's panel is laid out at while Camera is tapped (`-SillCameraTapAt`), on the whole screen.
             .onChange(of: tourTargets[.stream].map { $0.offsetBy(dx: geo.frame(in: .global).minX, dy: geo.frame(in: .global).minY) }, initial: true) { _, now in
@@ -1614,6 +1619,8 @@ struct StreamScreen: View {
         defer { Moves.step("told") }
         #endif
         settingsRow = row
+        settingsOffer = SettingsTourStore.offers(client, firstScreen: row == nil)
+        if settingsOffer { SettingsPlaceKeeper.first(of: client).startOver() }
         withAnimation(.easeOut(duration: 0.18)) { drawerOpen = false }
         windowMenu = nil
         scaleOpen = false
@@ -2365,57 +2372,44 @@ struct StreamScreen: View {
 
     /// What the tour's words depend on now (TourFeatures): the Menus button on screen (its target
     /// reported), this device's Hold, Then Drag (TouchHold, PR #292), the Desktop button's stops and
-    /// whether the last is the Virtual Desktop (the window list's), the Mac's Virtual Desktop setting and
-    /// its Open Apps on the Virtual Desktop as Settings shows them (nil from a Mac without them), whether
-    /// Full Screen can hide the controls here (Sill's window covers the screen), on an iPhone its Arrow
-    /// Keys and Hide Thumbnails While Typing, this device's Touch Mode and Hold to Lock Modifiers, whether
-    /// Settings offers App Icon, and whether this session may send files. The window list comes before the picture and kind 16 right after it, so a card sees them;
-    /// a late change redraws its rows.
+    /// whether the last is the Virtual Desktop (the window list's), whether Full Screen can hide the controls here (Sill's
+    /// window covers the screen), this device's Touch Mode, what this Mac takes and gives (StreamClient.tourMac), which Duo
+    /// this is, the key row as it says itself, and Laptop Keyboard. The window list comes before the picture and kind 16
+    /// right after it, so a card sees them; a late change redraws its rows.
     private var tourFeatures: TourFeatures {
-        let phone = DuoLayout.phoneArrangement
-        let defaults = UserDefaults.standard
         let stops = client.hostDesktopDisplays ?? 1
+        let duo = duoEnvironment.hinge != .unknown, onAMac = ProcessInfo.processInfo.isiOSAppOnMac
+        let laptop = UserDefaults.standard.bool(forKey: LaptopKeyboard.switchKey)
+        var controls = false
+        if #available(iOS 18.0, *) { controls = true }
         return TourFeatures(menus: tourTargets[.menus] != nil,
                             holdThenDrag: StreamClient.holdThenDragOn,
                             desktopStops: max(1, stops),
                             virtualDesktopStop: stops > 1 && client.hostDesktopVirtual != nil,
                             virtualDesktopFirst: stops > 1 && client.virtualDesktopFirst(client.hostDesktopVirtual),
-                            virtualDesktop: client.settings.displayed?.virtualDesktop,
                             fullScreen: coversScreen,
-                            arrowKeys: PhoneKeyRow.offered(phoneArrangement: phone)
-                                ? (defaults.object(forKey: PhoneKeyRow.arrowKeysKey) == nil ? PhoneKeyRow.arrowKeysDefault
-                                                                                            : defaults.bool(forKey: PhoneKeyRow.arrowKeysKey))
-                                : nil,
-                            hideThumbnails: PhoneKeyboardLift.offered(phoneArrangement: phone)
-                                ? (defaults.object(forKey: PhoneKeyboardLift.switchKey) == nil ? PhoneKeyboardLift.defaultOn
-                                                                                               : defaults.bool(forKey: PhoneKeyboardLift.switchKey))
-                                : nil,
                             // Touch Mode (#178): Trackpad gives the picture its own card; none on a Mac (TouchMode.offered).
-                            trackpadMode: TouchMode.offered(isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
-                                ? TouchMode.stored(touchModeRaw) == .trackpad : nil,
+                            trackpadMode: TouchMode.offered(isiOSAppOnMac: onAMac) ? TouchMode.stored(touchModeRaw) == .trackpad : nil,
                             nativeTouch: client.nativeTouchChosen,
-                            holdToLock: holdToLock,
-                            appIcon: AppIconPicker.offered,
-                            virtualDesktopApps: client.settings.displayed?.virtualDesktopApps,
-                            bringWindows: DesktopPick.offered(host: client.hostDesktopPick) ? client.bringsToDesktop : nil,
-                            files: client.filesOffering == .yes || client.filesOffering == .busy)
+                            mac: client.tourMac, duo: duo, closedDuo: duoEnvironment.hinge == .closed,
+                            widgets: !onAMac, controlCenter: controls, keyRow: tourKeyRow,
+                            laptopKeyboard: duo ? (tourKeyRow.laptop ? .shows : laptop ? .on : .off) : nil)
     }
 
     #if DEBUG
-    /// "tour: card bar (Windows and Desktop): 3 rows; Menus button, hold then drag, 3 Desktop stops, the last the
-    /// Virtual Desktop, Virtual Desktop on, Full Screen, no Arrow Keys, no Hide Thumbnails, no Trackpad mode, no Hold
-    /// to Lock, App Icon, Virtual Desktop apps on, no files".
+    /// "tour: card bar (Windows and Desktop): 4 rows; Menus button, hold then drag, 3 Desktop stops, the last the
+    /// Virtual Desktop, Full Screen, no Trackpad mode, no Native Touch, …".
     static func tourRowsLine(_ run: TourRun, _ copy: TourCopy, _ f: TourFeatures) -> String {
         func has(_ on: Bool, _ name: String) -> String { on ? name : "no " + name }
         func offered(_ on: Bool?, _ name: String) -> String { on.map { has($0, name) } ?? name + " not offered" }
         let what = [has(f.menus, "Menus button"), has(f.holdThenDrag, "hold then drag"),
                     "\(f.desktopStops) Desktop stop\(f.desktopStops == 1 ? "" : "s")" + (f.virtualDesktopStop ? ", the \(f.virtualDesktopFirst ? "first" : "last") the Virtual Desktop" : ""),
-                    f.virtualDesktop.map { "Virtual Desktop " + ($0 ? "on" : "off") } ?? "no Virtual Desktop setting",
-                    has(f.fullScreen, "Full Screen"), offered(f.arrowKeys, "Arrow Keys"), offered(f.hideThumbnails, "Hide Thumbnails"),
-                    offered(f.trackpadMode, "Trackpad mode"), has(f.nativeTouch, "Native Touch"), has(f.holdToLock, "Hold to Lock"), has(f.appIcon, "App Icon"),
-                    f.virtualDesktopApps.map { "Virtual Desktop apps " + ($0 ? "on" : "off") } ?? "no Virtual Desktop apps setting",
-                    f.bringWindows.map { "Bring Windows " + ($0 ? "on" : "off") } ?? "no Bring Windows",
-                    has(f.files, "files")]
+                    has(f.fullScreen, "Full Screen"), offered(f.trackpadMode, "Trackpad mode"), has(f.nativeTouch, "Native Touch"),
+                    f.mac.older ? "an older Mac" : [has(f.mac.camera, "camera"), has(f.mac.microphone, "microphone"), has(f.mac.getFiles, "files"),
+                                                    has(f.mac.games, "games"), has(f.mac.runsKeys, "its own keys")].joined(separator: ", "),
+                    f.duo ? (f.closedDuo ? "a closed Duo" : "a Duo") : "no Duo", has(f.widgets, "widgets"),
+                    has(f.keyRow.pages, "pages of keys"), has(f.keyRow.mic, "Mic"), has(f.keyRow.camera, "Camera"),
+                    f.laptopKeyboard.map { "Laptop Keyboard \($0)" } ?? "Laptop Keyboard not offered"]
         return "tour: card \(run.at.rawValue) (\(copy.title)): \(copy.rows.count) rows; " + what.joined(separator: ", ")
     }
     #endif
@@ -2576,6 +2570,13 @@ struct StreamScreen: View {
             tourLog("done (saved: \(Self.names(tourStore.memory.names))\(tourStore.writes ? "" : "; this run only"))")
             endTour()
         }
+    }
+
+    /// Back: the card before, nothing saved.
+    private func tourBack() {
+        guard let run = tour, let back = TourPolicy.back(run) else { return }
+        let motion: Animation = reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.35, bounce: 0.1)
+        withAnimation(motion) { tour = back }
     }
 
     /// Skip (Esc, VoiceOver's escape gesture): the automatic tour is off for good on this device;
@@ -2824,7 +2825,7 @@ struct StreamScreen: View {
                              largerKeyboard: largerKeyboard,
                              cover: cover?.0, coverScreen: cover?.1 ?? 0,
                              zoom: zoom,
-                             hidden: hidden, room: room, aaInBar: aaInBar, preview: preview, tour: tour != nil,
+                             hidden: hidden, room: room, aaInBar: aaInBar, preview: preview, tour: TourPolicy.clearsLaptopKeyboard(tour), tourReads: tour != nil,
                              chromeTransition: chromeTransition,
                              showChrome: { showChrome(by: "an assistive technology") },
                              openSettingsAt: { openSettings(at: $0) })

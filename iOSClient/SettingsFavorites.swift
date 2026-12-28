@@ -44,7 +44,7 @@ extension SettingsMenus {
         case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, liveActivities, unlock
         // Look, About and Help.
         case appIcon, cameraCorner, hingeDown, language
-        case tour, whatsNew, setUpAgain, thanks
+        case tour, settingsTour, whatsNew, setUpAgain, thanks
 
         /// The group its row is in.
         var row: Row {
@@ -101,7 +101,7 @@ extension SettingsMenus {
             case .hingeDown: return .hingeDown
             case .hideAa: return .hideAa
             case .language: return .language
-            case .tour, .whatsNew, .setUpAgain: return .tour
+            case .tour, .settingsTour, .whatsNew, .setUpAgain: return .tour
             case .thanks: return .thanks
             }
         }

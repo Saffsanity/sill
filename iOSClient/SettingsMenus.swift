@@ -201,7 +201,7 @@ enum SettingsMenus {
         /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Language (AppLanguage; Noah,
         /// 2026-12-25), the one row here that leaves Sill, for iOS's own page.
         case appIcon, cameraCorner, hingeDown, language
-        // About and Help: Take the Tour, What's New and Set Up Sill Again, then Sponsors and Contributors.
+        // About and Help: Take the Tour, Settings Tour, What's New and Set Up Sill Again, then Sponsors and Contributors.
         case tour, thanks
         // Connection Test's own pages (`Deep`).
         case testTop, testParts, testMore, figuresFirst, figuresRest

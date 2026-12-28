@@ -179,6 +179,29 @@ enum SetupWrite: Equatable {
     case camera(CameraCorner.Style)
 }
 
+/// The questions passed over with Not Now, which the tour of Settings lists on its last card (SettingsTourPolicy; Noah, 2026-12-28:
+/// "If someone skipped the setup, one extra card listing what they skipped"). Kept by the pages' names; nobody who had Sill before
+/// there was a setup has any.
+enum SetupSkips {
+    static let key = "Sill.setupSkipped"
+    /// The pages that ask something, in the setup's order.
+    static let questions: [SetupPage] = [.touch, .keyboard, .sound, .desktop, .icon, .camera]
+
+    /// From the names stored; one this build does not know is let go.
+    static func read(_ names: [String]?) -> [SetupPage] {
+        let known = Set((names ?? []).compactMap(SetupPage.init(rawValue:)))
+        return questions.filter(known.contains)
+    }
+
+    /// After a page's button: Continue takes its question out; Not Now puts it in, on Welcome every one of `pages`. In a run from
+    /// Settings Not Now leaves what is there, which is what the person already does.
+    static func after(_ skipped: [SetupPage], _ page: SetupPage, continued: Bool, pages: [SetupPage], again: Bool) -> [SetupPage] {
+        var now = Set(skipped)
+        if continued { now.remove(page) } else if !again { now.formUnion(page == .welcome ? pages : [page]) }
+        return questions.filter(now.contains)
+    }
+}
+
 /// One run of the setup: the page it is on and the picks.
 struct SetupRun: Equatable {
     private(set) var page: SetupPage
@@ -187,6 +210,8 @@ struct SetupRun: Equatable {
     var picks: SetupPicks
     /// What Continue stored, else what the pages started on: where Not Now leaves a page's pick.
     private(set) var kept: SetupPicks
+    /// The questions passed over (SetupSkips), those of earlier runs with them.
+    private(set) var skipped: [SetupPage]
 
     /// Where a button goes.
     enum Next: Equatable {
@@ -196,11 +221,12 @@ struct SetupRun: Equatable {
         case over(done: Bool)
     }
 
-    init(page: SetupPage, again: Bool, picks: SetupPicks) {
+    init(page: SetupPage, again: Bool, picks: SetupPicks, skipped: [SetupPage] = []) {
         self.page = page
         self.again = again
         self.picks = picks
         kept = picks
+        self.skipped = skipped
     }
 
     mutating func go(to page: SetupPage) { self.page = page }
@@ -222,6 +248,7 @@ struct SetupRun: Equatable {
     /// Continue: `write` was stored.
     mutating func confirmed(in pages: [SetupPage]) -> Next {
         kept.take(page, from: picks)
+        skipped = SetupSkips.after(skipped, page, continued: true, pages: pages, again: again)
         if page == .find { return .search }
         return after(in: pages) ?? .over(done: true)
     }
@@ -229,6 +256,7 @@ struct SetupRun: Equatable {
     /// Not Now: nothing is stored, and the page's pick is what is stored again. On Welcome it ends the setup.
     mutating func declined(in pages: [SetupPage]) -> Next {
         picks.take(page, from: kept)
+        skipped = SetupSkips.after(skipped, page, continued: false, pages: pages, again: again)
         if page == .welcome { return .over(done: false) }
         return after(in: pages) ?? .over(done: false)
     }
