@@ -68,6 +68,7 @@ MUTANTS = [
     (COORD, "X9 the windows' going seen by the devices", "        if held { owed = source; await capture.stop(); await syntheticCapture.stop() }\n", ""),
     (COORD, "X10 the old one gone before the Desktop is on the new one", "        if held { owed = nil; await startAgainAfterSwap(source) }\n        let ms = Int((CFAbsoluteTimeGetCurrent() - now) * 1000)\n        guard headlessDisplay === d, !shuttingDown else { return }\n        await displays.oldGoes(.desktop)\n",
      "        await displays.oldGoes(.desktop)\n        if held { owed = nil; await startAgainAfterSwap(source) }\n        let ms = Int((CFAbsoluteTimeGetCurrent() - now) * 1000)\n        guard headlessDisplay === d, !shuttingDown else { return }\n"),
+    (COORD, "X10b the new one taken for made at the old one's rate", "        if let hz = virtualDesktopNow?.hz { virtualDesktopNow?.madeHz = hz }", "        "),
     (COORD, "X11 a new one that is no use left there", "            displays.putBack(.desktop)\n", ""),
     (COORD, "X12 the old one gone from under its windows", "            !StageRelease.leftStage(listed: WindowSizer.liveBounds(of: id), home: item.entry.put, stage: from)\n", "            false\n"),
     (COORD, "X14 the picture left standing where the new display went early", "                if let left { await self.startAgainAfterSwap(left) }\n", ""),

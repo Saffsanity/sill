@@ -1,0 +1,65 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSSystemExtensionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mit Sill Camera können Apps auf diesem Mac, etwa FaceTime und Zoom, die Kamera eines iPhone oder iPad verwenden, das sie mit Sill teilt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sill Camera lets apps on this Mac, such as FaceTime and Zoom, use the camera of an iPhone or iPad that shares it with Sill."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Camera permite que las apps de este Mac, como FaceTime y Zoom, usen la cámara de un iPhone o iPad que la comparta con Sill."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Camera permet aux apps de ce Mac, comme FaceTime et Zoom, d’utiliser la caméra d’un iPhone ou iPad qui la partage avec Sill."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Cameraを使うと、FaceTimeやZoomなどのこのMacのAppで、Sillを使ってカメラを共有しているiPhoneやiPadのカメラを使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Camera를 사용하면 FaceTime, Zoom 등 이 Mac의 앱에서 Sill로 카메라를 공유하는 iPhone 또는 iPad의 카메라를 사용할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A Sill Camera permite que os apps deste Mac, como FaceTime e Zoom, usem a câmera de um iPhone ou iPad que a compartilha com o Sill."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Camera 让这台 Mac 上的 App（例如 FaceTime 和 Zoom）能使用通过 Sill 共享相机的 iPhone 或 iPad 的相机。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill Camera 讓這部 Mac 上的 App（例如 FaceTime 和 Zoom）能使用透過 Sill 共享相機的 iPhone 或 iPad 的相機。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

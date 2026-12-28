@@ -140,18 +140,22 @@ def read(lines):
             if near and near[-1]["given"] is None: near[-1]["given"] = what
         elif kind in ("press", "release"): button = kind == "press"
         elif kind == "drag began":
-            drags.append({"at": mach, "ended": None, "ghost": not down and not button and (lifted is None or mach - lifted > AFTER * TICKS), "after": None if lifted is None else (mach - lifted) / TICKS})
+            # With no finger's lift before it in the log nothing says that it had none: macOS drops the fingers' lines first (all of
+            # 2026-12-25's were gone on the 28th, its drags were not), and every drag read as a ghost.
+            drags.append({"at": mach, "ended": None, "ghost": not down and not button and lifted is not None and mach - lifted > AFTER * TICKS, "after": None if lifted is None else (mach - lifted) / TICKS})
         elif drags and drags[-1]["ended"] is None: drags[-1]["ended"] = mach
-    return touches, drags, clock
+    return touches, drags, sorted(clock)
+
+
+def when(clock, mach):
+    """`mach` as a time of day, by the log's nearest line: the two clocks drift. `clock` is sorted."""
+    near = clock[min(bisect.bisect_left(clock, (mach,)), len(clock) - 1)]
+    return near[1] + timedelta(milliseconds=(mach - near[0]) / TICKS)
 
 
 def told(touches, drags, clock, every):
     if not clock: return ["Nothing of a touch in macOS's log for that time."]
-    clock.sort()
-    def when(mach):                                                     # by the log's nearest line: the two clocks drift
-        near = clock[min(bisect.bisect_left(clock, (mach,)), len(clock) - 1)]
-        return near[1] + timedelta(milliseconds=(mach - near[0]) / TICKS)
-    say = lambda mach: when(mach).strftime("%m-%d %H:%M:%S.%f")[:-3]
+    say = lambda mach: when(clock, mach).strftime("%m-%d %H:%M:%S.%f")[:-3]
     out = []
     for d in drags:
         if not d["ghost"]: continue
@@ -170,14 +174,14 @@ def told(touches, drags, clock, every):
             j = i
             while j + 1 < len(touches) and bool(touches[j + 1]["taken"]) == bool(touches[i]["taken"]): j += 1
             fate = "TAKEN AWAY by macOS" if touches[i]["taken"] else "given to the app under them"
-            out.append((touches[i]["at"], f"{say(touches[i]['at'])}  to {when(touches[j]['at']).strftime('%H:%M:%S')}: {j - i + 1} touches {fate}"))
+            out.append((touches[i]["at"], f"{say(touches[i]['at'])}  to {when(clock, touches[j]['at']).strftime('%H:%M:%S')}: {j - i + 1} touches {fate}"))
             i = j + 1
     lines = [text for _, text in sorted(out, key=lambda e: e[0])]
     ghosts = [d for d in drags if d["ghost"]]
     taken = [t for t in touches if t["taken"]]
     inside = [t for t in taken if any(g["at"] <= t["at"] and (g["ended"] is None or t["at"] <= g["ended"]) for g in ghosts)]
     lines.append(f"{len(touches)} touches, {len(taken)} taken away by macOS, {len(inside)} of them during a ghost drag; "
-                 f"{len(drags)} window drags, {len(ghosts)} ghosts" + (", the last still open at the log's end" if ghosts and ghosts[-1]["ended"] is None and drags[-1] is ghosts[-1] else ""))
+                 f"{len(drags)} window drags, {len(ghosts)} ghosts" + ("" if touches else " (macOS has no finger's line of that time, or no longer: whether a drag had one is not known)") + (", the last still open at the log's end" if ghosts and ghosts[-1]["ended"] is None and drags[-1] is ghosts[-1] else ""))
     return lines
 
 
@@ -234,9 +238,12 @@ def selftest():
     check(said[-1] == "9 touches, 2 taken away by macOS, 2 of them during a ghost drag; 4 window drags, 2 ghosts", said[-1])
     check(any("GHOST: a window drag began with no finger down, 10 ms after" in l for l in said) and any("ended, after 2.9 s" in l for l in said), "the ghost's lines")
     check(any("held 80 ms: given to window 77 at 820,65" in l for l in full) and any("TAKEN AWAY by macOS 2 ms" in l for l in full), "a line a touch")
+    lines, old = [], lines
+    batch(0, drag(10), drag(900, end=True)); alone = read(lines); lines = old
+    check([d["ghost"] for d in alone[1]] == [False] and "no longer" in told(*alone, False)[-1], "a drag with no finger's line anywhere is no ghost")
     check(told(*read([]), False) == ["Nothing of a touch in macOS's log for that time."], "an empty log")
     for w in wrong: print("FAIL macos.py: " + w)
-    if not wrong: print("ok   macos.py: the reader of macOS's touch log, 10 checks")
+    if not wrong: print("ok   macos.py: the reader of macOS's touch log, 11 checks")
     return 1 if wrong else 0
 
 

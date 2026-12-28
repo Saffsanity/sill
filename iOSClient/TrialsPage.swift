@@ -19,13 +19,14 @@ final class TrialsBoard: ObservableObject {
     private var watch: AnyCancellable?
 
     private init() {
-        // `-SillTrials sample` (or `answered`): a made-up list for the harness, nothing kept and nothing sent.
-        let sample = UserDefaults.standard.string(forKey: "SillTrials")
+        // `-SillTrials sample` (or `answered`): a made-up list for the harness, nothing kept and nothing sent. `page`: the bundle's own, open;
+        // `note`: that with the cursor in the open trial's note a second later, as Fail puts it there.
+        let asked = UserDefaults.standard.string(forKey: "SillTrials"), sample = asked == "page" || asked == "note" ? nil : asked
         let data = sample == nil ? Bundle.main.url(forResource: "Trials", withExtension: "json").flatMap { try? Data(contentsOf: $0) } : nil
         let book = sample == nil ? Trials.book(data) : TrialsSample.book
         self.book = book
         isSample = sample != nil
-        shown = sample != nil && sample != "row"
+        shown = asked != nil && asked != "row"
         guard let book else { record = Trials.Record(tree: .init(name: "", commit: "", made: ""), total: 0); return }
         var record = Trials.Record(tree: book.tree, total: book.trials.count)
         if sample == nil, let kept = Self.read(Trials.recordName(book.tree)) {
@@ -175,6 +176,7 @@ struct TrialsPage: View {
     @ObservedObject var client: StreamClient
     @ObservedObject var board: TrialsBoard
     let book: Trials.Book
+    @ObservedObject private var ownFields = OwnFieldBoard.shared
     @State private var open: String?
     @State private var placed = false
     @FocusState private var noting: String?
@@ -214,14 +216,21 @@ struct TrialsPage: View {
                     }
                 }
                 .listStyle(.insetGrouped)
+                // iOS ends a sheet's rows over its own keyboard alone.
+                .modifier(ClearOfKeyboard(top: ownFields.top))
                 .scrollContentBackground(.hidden)
                 .scrollDismissesKeyboard(.interactively)
                 .background(Palette.bar)
                 .navigationTitle(Trials.Copy.title)
                 .navigationBarTitleDisplayMode(.inline)
+                // Laptop Keyboard's keys came over the note: its trial ends above them, Pass, Fail and Skip in reach.
+                .onChange(of: ownFields.top) { _, top in
+                    if top != nil, let noting { DispatchQueue.main.async { reader.scrollTo(noting, anchor: .bottom) } }
+                }
                 .onAppear {
                     guard !placed else { return }
                     placed = true
+                    if UserDefaults.standard.string(forKey: "SillTrials") == "note" { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { noting = open } }
                     open = Trials.next(book.trials, board.record)
                     if board.record.done > 0, let open { DispatchQueue.main.async { reader.scrollTo(open, anchor: .top) } }
                 }
@@ -259,12 +268,14 @@ struct TrialsPage: View {
             .buttonStyle(.plain)
             .accessibilityValue(answer?.verdict.map(Trials.Copy.verdict) ?? Trials.Copy.notDone)
             if isOpen {
-                if !trial.steps.isEmpty { Text(trial.steps).font(.subheadline).foregroundStyle(Palette.text) }
+                if !trial.steps.isEmpty { Text(trial.steps).font(.subheadline).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Trials.Copy.failure).font(.footnote.weight(.medium)).foregroundStyle(Palette.muted)
                     Text(trial.wrong.isEmpty ? Trials.Copy.noWrong : trial.wrong).font(.subheadline).foregroundStyle(Palette.text)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 TextField(Trials.Copy.note, text: Binding(get: { board.record.answer(trial)?.note ?? "" }, set: { board.note($0, of: trial) }), axis: .vertical)
+                    .typedOnLaptopKeyboard()
                     .font(.subheadline)
                     .foregroundStyle(Palette.text)
                     .focused($noting, equals: trial.id)

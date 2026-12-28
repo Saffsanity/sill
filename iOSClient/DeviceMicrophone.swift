@@ -183,12 +183,17 @@ enum DeviceMicrophone {
     /// The row's words (MicrophonePolicy.row's `footnote`), with what this device does meanwhile added while the Mac
     /// hears its microphone (`heard`).
     static func footnote(_ words: String, heard: Bool, device: String) -> String {
-        heard ? words + " " + awake(device: device) : words
+        heard ? words + sentenceGap + awake(device: device) : words
     }
 
     static func restless(mac: String) -> String {
-        "\(mac) kept stopping this microphone, so it rests for a minute. Turn this off and on to try again now."
+        String(localized: "\(mac) kept stopping this microphone, so it rests for a minute. Turn this off and on to try again now.")
     }
 
-    static func awake(device: String) -> String { "This \(device) stays awake meanwhile." }
+    static func awake(device: String) -> String { String(localized: "This \(device) stays awake meanwhile.") }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

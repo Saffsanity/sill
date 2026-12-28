@@ -36,6 +36,8 @@ struct SettingsPager: View {
     var nests = false
     /// A page lies over this pager's page now: a swipe back is that one's.
     var covered = false
+    /// `first` is SettingsBook, whose pages move by themselves.
+    var moves = false
 
     /// How far a finger has drawn the page back, 0…1 of the width.
     @State private var pull: CGFloat = 0
@@ -45,7 +47,7 @@ struct SettingsPager: View {
         let drawn = fades ? 0 : pull
         ZStack(alignment: .topLeading) {
             first
-                .still()
+                .still(!moves)
                 .overlay {
                     Color.black.opacity(fades ? 0 : SettingsMotion.shade(open: open, pull: drawn))
                         .ignoresSafeArea(edges: .vertical)
@@ -246,6 +248,12 @@ struct SettingsPaneKey: Hashable {
     func gone(_ mark: SettingsPlace.Mark) { memory.gone(mark) }
 
     func forget() { memory.forget() }
+
+    /// The next opening begins at the top, wherever the rows were left (the offer of the Settings Tour stands there).
+    func startOver() {
+        memory.forget()
+        starts = SettingsStarts()
+    }
 
     /// The rows laid out as `layout`: back to where they were left, unless their scroll view was made there.
     func restore(_ reader: ScrollViewProxy, in layout: SettingsPaneKey) {

@@ -165,7 +165,7 @@ do {   // A first sync of 1,200 files in three transfers: one notice, with no ga
     }
     eq(words, ["Adding 500 files to the Sill Folder", "Adding 500 files to the Sill Folder", "Adding 500 files to the Sill Folder",
                "Adding 500 files to the Sill Folder", "Adding 500 files to the Sill Folder", "Adding 500 files to the Sill Folder",
-               "Adding 200 files to the Sill Folder", "Added 1200 items to the Sill Folder.", "Added 1200 items to the Sill Folder."],
+               "Adding 200 files to the Sill Folder", "Added 1,200 items to the Sill Folder.", "Added 1,200 items to the Sill Folder."],
        "the line through all three, then one notice")
 }
 do {   // A full transfer with nothing after it: said after 20 s, or 2 s after a round finds nothing to do.

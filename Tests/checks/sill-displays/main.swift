@@ -158,6 +158,7 @@ func inOrder(_ steps: [String]) -> Bool {
 check(inOrder(["switch desktopLife.look(virtualDesktopSeen(), at: now) {", "case .swap(let why): inPlace = false;", "if held { owed = source; await capture.stop(); await syntheticCapture.stop() }",
                "displays.willMake(.desktop)", "new = try displays.makeInPlace(.desktop, size: VirtualDisplay.ModeSize(width: size.widthPt, height: size.heightPt), hdr: hdr)", "await displays.waitUntilUp(new, as: .desktop", "await displays.waitUntilListed(d, as: .desktop",
                "VirtualDesktopLife.swapEnd(like: size", "displays.putBack(.desktop)", "await moveVirtualDesktopWindows(from: old, to: d)", "displays.turnOver(.desktop)",
+               "if let hz = virtualDesktopNow?.hz { virtualDesktopNow?.madeHz = hz }",
                "await catalog.refreshWindows()", "if held { owed = nil; await startAgainAfterSwap(source) }", "await displays.oldGoes(.desktop)"]),
       "the picture held, the new one made and waited for, windows over, the stop turned over, the Desktop started on it, and only then the old one gone")
 check(!swap.contains("takeVirtualDesktopAway") && !swap.contains("chooseDesktopDisplay") && !swap.contains("sillsAsVirtualDesktop") && swap.components(separatedBy: "virtualDesktopResizing = true").count == 2,

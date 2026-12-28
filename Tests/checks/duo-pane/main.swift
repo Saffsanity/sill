@@ -165,6 +165,11 @@ check(glass(page, read: keyboard(396), bent, foot: 496) == at(555) && glass(page
       "the laptop pose: as before, the reading or not known")
 check(glass(keyboard(311), read: keyboard(396), bent, foot: 496) == at(555), "folded with the keyboard up: as read")
 
+// Autocorrect and Suggestions: the last keyboard of each height asked for.
+check(DuoPane.assumedFlat([:], height: "") == nil && DuoPane.assumedFlat(["": 327], height: "") == 327 && DuoPane.assumedFlat(["+bar": 371], height: "") == nil, "without the suggestions: its own last one, never one with them")
+check(DuoPane.assumedFlat(["": 311, "+bar": 360], height: "+bar") == 360 && DuoPane.assumedFlat(["": 311], height: "+bar") == 355 && DuoPane.assumedFlat([:], height: "+bar") == 371, "with them: its own, else as much taller as they are")
+check(DuoPane.assumedFlat(["": 311], height: "+secure") == nil, "a password's: its own or none")
+
 /// What the screen makes of it (PortraitStreamScreen.keyboardStandIn).
 func standIn(_ g: DuoPosture.KeyboardGlass?, foot: CGFloat, fold: FoldInfo = flat) -> DuoPosture.KeyboardStandIn? {
     DuoPosture.keyboardStandIn(size: upright, fold: fold, controlsTop: foot, glass: g, standardRows: rows, sides: 14)

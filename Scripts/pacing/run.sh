@@ -31,6 +31,10 @@
 #                                          docs/steps/2026-11-29-home-pacing.md's, about 30 minutes)
 #   Scripts/pacing/run.sh --icons          the picture before the icons (issue #427, CatalogHold): the
 #                                          icons… cases below, about 20 minutes
+#   Scripts/pacing/run.sh --weak           a weak link at home (0.5, 1 and 2 Mbit/s, with and without 2 % loss): when the
+#                                          first picture comes and whether the Mac drops the device (12 runs, about 10 minutes)
+#   Scripts/pacing/run.sh --below-low      streams of 0.5, 0.75 and 1 Mbit/s on links of 1 and 2, at home and away: the first
+#                                          picture and how far behind (24 runs, about 16 minutes)
 #   Scripts/pacing/run.sh --list           the cases and their arguments
 #   Scripts/pacing/run.sh --max-seconds 53 every case at most 53 s, so no host runs a minute (run.py gives
 #                                          it 6 s more); gates that count a minute count what ran
@@ -129,6 +133,13 @@
 #            does (bottleneck.py --tell: the harness's own ends at the relay, which hides its queue)
 #   iconsgood  Balanced's sizes on a good link away (40 Mbit/s, 40 ms, --tell): the icons come as fast as the
 #            link takes them once the picture is there
+#   A weak link (2026-12-28), with --weak and --below-low, this tree alone (no base, no gate: summarize.py's weak table
+#   records them). No relay: the server's own TestLink (the host's --link) is the link, since a relay's loopback sockets
+#   take 0.3-1 MB from the host at once, 5-16 s of a 0.5 Mbit/s link, and the rules under test go by what was taken:
+#   weakW05 weakW1 weakW2  a window at Balanced (250 KB keyframes, 31 KB deltas at 60 fps) on 0.5, 1 and 2 Mbit/s, 40 ms
+#   weakR05 weakR1 weakR2  the same at Pro · Retina (1.5 MB and 83 KB); each with an l at the end: 2 % lost, 10 ms jitter
+#   weakH050at1 …  streams of 0.5, 0.75 and 1 Mbit/s in all (30 fps; keyframes of 56, 75 and 90 KB every 4 s) at home on 1 and
+#            2 Mbit/s, with an l the same loss; weakA… the same away (TLS, the remote door's rules)
 #   --full adds ext60 (Extreme at 60 fps, 400 Mbit/s), fastbig (150 KB deltas on 100 Mbit/s),
 #   low, switch (Pro-sized to Low-sized at 30 s), over8 (a stream bigger than the link), slowkf
 #   (the old device's liveness: whole messages), home (a home client, plain TCP: unchanged),
@@ -138,7 +149,7 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 out="$root/.build/pacing"
-base=origin/main full=0 repeat=1 only="" list=0 sound=0 cap=0 homeonly=0 iconsonly=0
+base=origin/main full=0 repeat=1 only="" list=0 sound=0 cap=0 homeonly=0 iconsonly=0 weakonly=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --base) base="$2"; shift 2 ;;
@@ -149,9 +160,11 @@ while [ $# -gt 0 ]; do
         --sound) sound=1; shift ;;
         --home) homeonly=1; shift ;;
         --icons) iconsonly=1; shift ;;
+        --weak) weakonly=drop; shift ;;
+        --below-low) weakonly=rate; shift ;;
         --max-seconds) cap="$2"; shift 2 ;;
         -h|--help) awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; exit 0 ;;
-        *) echo "usage: Scripts/pacing/run.sh [--full | --home | --icons] [--cases a,b] [--repeat N] [--base REF] [--sound] [--max-seconds S] [--list]" >&2; exit 2 ;;
+        *) echo "usage: Scripts/pacing/run.sh [--full | --home | --icons | --weak | --below-low] [--cases a,b] [--repeat N] [--base REF] [--sound] [--max-seconds S] [--list]" >&2; exit 2 ;;
     esac
 done
 
@@ -232,9 +245,26 @@ icons_cases=(
   "iconsstill1d|45|1|Remote|bottleneck|--pick-after 600 -- --rate-mbps 1 --delay-ms 380 --queue-bytes 8000000 --tell -- --reconnect --liveness-bytes"
   "iconsgood|30|1|Remote|bottleneck|--kf 500000 --delta 30000 -- --rate-mbps 40 --delay-ms 40 --queue-bytes 8000000 --tell -- --reconnect --liveness-bytes"
 )
+# A weak link, with --weak (weak_cases) and --below-low (low_cases): the server's own TestLink, the new build alone.
+weak_cases=() low_cases=()
+for lossy in "" l; do
+    path="delay=40"; [ -n "$lossy" ] && path="delay=40,jitter=10,loss=2"
+    for size in "W|--kf 250000 --delta 31000" "R|--kf 1500000 --delta 83000"; do
+        for rate in "05|0.5" "1|1" "2|2"; do
+            weak_cases+=("weak${size%%|*}${rate%%|*}$lossy|40|1|Home|none|${size#*|} --home --link down=${rate#*|},$path -- -- --plain --reconnect --liveness-bytes")
+        done
+    done
+    # A keyframe every 4 s and 119 deltas that make the rate up: 250, 375 and 500 KB in those 4 s.
+    for size in "050|--kf 56000 --delta 1630" "075|--kf 75000 --delta 2521" "100|--kf 90000 --delta 3445"; do
+        for rate in 1 2; do
+            low_cases+=("weakH${size%%|*}at$rate$lossy|30|1|Home|none|${size#*|} --fps 30 --home --link down=$rate,$path -- -- --plain --reconnect --liveness-bytes")
+            low_cases+=("weakA${size%%|*}at$rate$lossy|30|1|Remote|none|${size#*|} --fps 30 --link down=$rate,$path -- -- --reconnect --liveness-bytes")
+        done
+    done
+done
 # How many devices a case runs at once behind its one relay (run.py's DEVICES); one unless named here.
 devices_for() { case "$1" in homefive|r359five6) echo 5 ;; *) echo 1 ;; esac; }
-all=("${cases[@]}" "${home_cases[@]}" "${icons_cases[@]}" "${full_cases[@]}")
+all=("${cases[@]}" "${home_cases[@]}" "${icons_cases[@]}" "${full_cases[@]}" "${weak_cases[@]}" "${low_cases[@]}")
 if [ "$list" = 1 ]; then
     for c in "${all[@]}"; do IFS='|' read -r name secs reps door relay rest <<< "$c"; printf '%-9s %3s s  %-6s %-10s %s\n' "$name" "$secs" "$door" "$relay" "$rest"; done
     exit 0
@@ -248,24 +278,31 @@ if [ -n "$only" ]; then
         [ -n "$hit" ] || { echo "run.sh: no case '$w' (--list)" >&2; exit 2; }
         selected+=("$hit")
     done
+elif [ "$weakonly" = drop ]; then
+    selected=("${weak_cases[@]}")
+elif [ "$weakonly" = rate ]; then
+    selected=("${low_cases[@]}")
 elif [ "$full" = 1 ]; then
-    selected=("${all[@]}")
+    selected=("${cases[@]}" "${home_cases[@]}" "${icons_cases[@]}" "${full_cases[@]}")
 elif [ "$iconsonly" = 1 ]; then
     selected=("${icons_cases[@]}")
 elif [ "$homeonly" = 1 ]; then
-    for c in "${all[@]}"; do IFS='|' read -r _ _ _ door _ <<< "$c"; [ "$door" = Home ] && selected+=("$c"); done
+    for c in "${all[@]}"; do IFS='|' read -r _ _ _ door _ <<< "$c"; [ "$door" = Home ] && [[ "$c" != weak* ]] && selected+=("$c"); done
 else
     selected=("${cases[@]}")
 fi
 
-"$here/build.sh" "$base" || exit 1
+# Weak cases alone need no base.
+sides="new"
+for c in "${selected[@]}"; do [[ "$c" == weak* ]] || sides="base new"; done
+if [ "$sides" = new ]; then "$here/build.sh" --new-only || exit 1; else "$here/build.sh" "$base" || exit 1; fi
 
 runs="$out/runs/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$runs"
 export PACING_OUT="$out" PACING_RUNS="$runs"
 {
     echo "Pacing harness, $(date '+%Y-%m-%d %H:%M')"
-    echo "base: $base = $(git -C "$root" rev-parse --short "$base"), StreamServer.swift md5 $(md5 -q "$out/base/Sources/Harness/StreamServer.swift")"
+    [ "$sides" = new ] || echo "base: $base = $(git -C "$root" rev-parse --short "$base"), StreamServer.swift md5 $(md5 -q "$out/base/Sources/Harness/StreamServer.swift")"
     dirty=""; git -C "$root" diff --quiet HEAD -- Sources/SillHost Sources/StreamProtocol Scripts/pacing || dirty=" with uncommitted changes"
     echo "new:  the working tree at $(git -C "$root" rev-parse --short HEAD)$dirty, StreamServer.swift md5 $(md5 -q "$out/new/Sources/Harness/StreamServer.swift")"
     if [ "$sound" = 1 ]; then echo "--sound: both runs are new's build; base's without the Mac's sound, new's with it (--audio on the host and the device)"; fi
@@ -289,7 +326,8 @@ for c in "${selected[@]}"; do
     n="$repeat"; if [ "$full" = 1 ] && [ -z "$only" ]; then n="$reps"; fi
     read -r -a argv <<< "$rest"
     for i in $(seq 1 "$n"); do
-        for side in base new; do
+        for side in $sides; do
+            [ "$side" = base ] && [[ "$name" == weak* ]] && continue      # its base has no TestLink
             run="$name-$i-$side"
             build="$side" args=("${argv[@]}")
             # --sound: new's build both times; the sound on the host (its args come first) and the device (last).
