@@ -500,7 +500,9 @@ private struct OwnFieldProbe: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if window == nil, let found { OwnFieldBoard.shared.ended(found) } else { look() }
+            if window == nil, let found { OwnFieldBoard.shared.ended(found) }
+            found = nil             // back on the screen, it is met again
+            look()
         }
         override func layoutSubviews() {
             super.layoutSubviews()
