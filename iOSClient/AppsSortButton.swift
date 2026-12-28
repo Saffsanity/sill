@@ -91,7 +91,7 @@ extension StreamClient {
     func storeFavorites(_ next: [String: [String]]) {
         guard next != favoriteApps else { return }
         favoriteApps = next
-        UserDefaults.standard.set(next, forKey: FavoriteApps.key)
+        SavedLists.favorites.store(next, from: self)
     }
 
     /// Asks the Mac for a date of its apps (kind 63), while the Apps list is open and sorted by it (`AppSort.asks`).

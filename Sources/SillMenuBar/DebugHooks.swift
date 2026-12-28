@@ -26,7 +26,7 @@ import StreamProtocol
 ///                                              headlessDisplay, virtualDesktop,
 ///                                              virtualDesktopSize=device|main|WxH@S, virtualDesktopHz=0|30|60|120,
 ///                                              virtualDesktopApps, virtualDesktopWait=5|30, virtualDesktopOnlyWhileShown,
-///                                              fillPicture, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
+///                                              fillPicture, followsFullScreenApps, hdr=sdr|hdr, deviceCamera, cameraFillsUpright,
 ///                                              remoteAddressName=host[:port],
 ///                                              updateCheck, showPairingWindowToScreenSharing=0|1,
 ///                                              terminalPairing=0|1,
@@ -432,6 +432,7 @@ enum DebugHooks {
         case "virtualDesktopApps": config.virtualDesktopApps = flag
         case "virtualDesktopOnlyWhileShown": config.virtualDesktopOnlyWhileShown = flag
         case "fillPicture": config.fillPicture = flag
+        case "followsFullScreenApps": config.followsFullScreenApps = flag
         case "hdr": if let c = HDRChoice.typed(value) { config.hdr = c } else { print("SillSetAfter: hdr=sdr or hdr") }
         case "shareFiles": config.shareFiles = flag
         case "syncFolder": config.syncFolder = flag
@@ -1678,7 +1679,7 @@ extension DebugHooks {
         var status: RemoteStatus
     }
 
-    /// pane-remote-{off,tailscale,notconnected,novpn,internet,cgnat,doublenat,inuse,keychain}.
+    /// pane-remote-{off,tailscale,notconnected,novpn,internet,cgnat,doublenat,noanswer,inuse,keychain}.
     static func remotePaneSamples() -> [RemotePaneSample] {
         let now = previewNow
         let ipad = PairedDeviceSummary(id: "ipad", keyPrefix: "5KD2Q7", name: "iPad (iPad14,1)", model: "iPad14,1",
@@ -1697,11 +1698,11 @@ extension DebugHooks {
             RemoteStatus(remoteAccess: true, listener: listener, addresses: addresses, vpnDown: vpnDown,
                          lanAddress: "192.168.1.20", paired: paired)
         }
-        func internet(_ router: RemoteStatus.Router, _ addresses: [MacAddress]) -> RemoteStatus {
+        func internet(_ router: RemoteStatus.Router, _ addresses: [MacAddress], name: String = "home.example.net:17455") -> RemoteStatus {
             var s = on(addresses)
             s.internetAccess = true
             s.router = router
-            s.addressName = "home.example.net:17455"
+            s.addressName = name
             return s
         }
         return [
@@ -1712,6 +1713,8 @@ extension DebugHooks {
             RemotePaneSample(name: "internet", status: internet(.address("203.0.113.9"), internetAddresses)),
             RemotePaneSample(name: "cgnat", status: internet(.carrierNAT("100.72.14.3"), tailscaleAddresses)),
             RemotePaneSample(name: "doublenat", status: internet(.doubleNAT, tailscaleAddresses)),
+            // The row under the router's asks for its address (AddressNameEdit.needed, issue #511).
+            RemotePaneSample(name: "noanswer", status: internet(.noAnswer, tailscaleAddresses + [internetAddresses.last!], name: "")),
             RemotePaneSample(name: "inuse", status: on(tailscaleAddresses, listener: .portInUse(7455))),
             RemotePaneSample(name: "keychain",
                              status: RemoteStatus(identityProblem: "the key couldn’t be read: The user name or passphrase you entered is not correct.")),

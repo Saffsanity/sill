@@ -12,9 +12,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 cp "$ROOT"/Sources/StreamProtocol/*.swift "$T"/
-files=(MenuReader MenuFormat MenuPolicy)
-[ "$HARNESS" = mirror ] && files+=(MenuMirror)
-[ "$HARNESS" = close ] && files=(WindowSizer WindowRestore)
+files=(MenuReader MenuFormat MenuPolicy AccessibilityPlace)
+[ "$HARNESS" = mirror ] && files+=(MenuMirror LockPolicy)
+[ "$HARNESS" = close ] && files=(WindowSizer WindowRestore StageRelease DesktopWindowLedger)
+# What WindowSizer asks of the list of windows, answered without it (Scripts/restore-probe/Neighbours.swift).
+[ "$HARNESS" = close ] && cp "$ROOT/Scripts/restore-probe/Neighbours.swift" "$T"/
 for f in "${files[@]}"; do
   sed -e '/^import StreamProtocol$/d' -e '/^import Network$/d' -e 's/NWConnection/FakeConnection/g' \
       "$ROOT/Sources/SillHost/$f.swift" > "$T/$f.swift"

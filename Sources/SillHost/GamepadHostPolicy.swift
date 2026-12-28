@@ -291,6 +291,13 @@ package struct GamepadHostPolicy: Sendable {
         return [.make(number), .line(PadCopy.joinedLine(device: peer.name, controller: name, player: number))]
     }
 
+    /// Whether a controller that read `was` and reads `state` now had a button, the D-pad or a trigger newly pressed: a
+    /// person's press, as a tap or a key is (FullScreenPick.Handover). A stick is none, for a worn one moves by itself.
+    package static func presses(_ state: PadState, after was: PadState) -> Bool {
+        !state.held.intersection(.known).subtracting(was.held).isEmpty
+            || state.lt > Gamepad.triggerHeld && was.lt <= Gamepad.triggerHeld || state.rt > Gamepad.triggerHeld && was.rt <= Gamepad.triggerHeld
+    }
+
     private mutating func letGo(_ number: Int) -> [Effect] {
         guard let i = index(number), !players[i].state.isNeutral else { return [] }
         players[i].state = .neutral(slot: players[i].slot)

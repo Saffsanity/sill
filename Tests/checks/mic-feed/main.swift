@@ -127,6 +127,29 @@ lives: for life in 0..<20_000 {
 }
 check(rests > 5_000 && restarts > 100_000, "every life ran: \(restarts) restarts, \(rests) rests")
 
+// MARK: - An output that did not start is tried again (the review of 2026-12-21)
+
+do {
+    typealias A = MicrophoneFeedPolicy.StartAgain
+    var a = A()
+    check(!a.due(at: 0) && !a.due(at: 1e9), "nothing failed: nothing to try again")
+    // Asked every second, as the receiver does, while every try fails.
+    var tries: [Double] = []
+    a.failed(at: 0)
+    for t in 1...200 where a.due(at: Double(t)) { tries.append(Double(t)); a.failed(at: Double(t)) }
+    check(tries == [1, 3, 8, 23, 83, 143], "tried after 1, 2, 5 and 15 s, then once a minute, never given up: \(tries)")
+    a.over()
+    check(a == A() && !a.due(at: 1e9), "started, or nobody records: over")
+    a.failed(at: 500)
+    check(!a.due(at: 500.9) && a.due(at: 501), "the next failure counts as the first again")
+    // The receiver does so (it is not compiled here): only while a device records and the output does not run.
+    let receiver = (try? String(contentsOfFile: "Sources/SillHost/MicrophoneReceiver.swift", encoding: .utf8)) ?? ""
+    check(receiver.contains("        if source != nil, !output.running, startAgain.due(at: t) { startOutput() }\n"), "the receiver's second tries it again")
+    check(receiver.contains("                startAgain.failed(at: now)\n                return\n            }\n            startAgain.over()\n            apply(model.reset(.playback))\n"),
+          "a failure counted, a start its end, the playout on the new timeline")
+    check(receiver.components(separatedBy: "startAgain.over()").count == 4 && receiver.contains("        source = nil\n        startAgain.over()\n"), "a new recording, a start and no device each end the tries")
+}
+
 // MARK: - The log's line on whether the app hears the device
 
 do {
