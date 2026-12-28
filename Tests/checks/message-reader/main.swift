@@ -88,6 +88,8 @@ final class Seen {
     var messages: [(header: StreamHeader, payload: Data, reads: Int)] = []
     var readsInMessage = 0
     var ends: [MessageReader.End] = []
+    /// The messages whose payload began (`onBegin`), by the number in their timestamp, and how many had come whole by then.
+    var begun: [(index: Int, after: Int)] = []
     var reading = true
     var stoppedAt: Double?
     var asksAfterStop = 0
@@ -156,7 +158,8 @@ final class Rig {
                               dispatchPrecondition(condition: .onQueue(device))
                               if !seen.reading { seen.callbacksAfterStop += 1 }
                               seen.ends.append(end)
-                          }).start()
+                          },
+                          onBegin: { header in seen.begun.append((Int(header.timestamp), seen.messages.count)) }).start()
         }
     }
 
@@ -259,6 +262,8 @@ func random() {
         }
     }
     check(ordered, "random: in order")
+    let begun = rig.look { $0.begun }, big = (0..<count).filter { sizes[$0] > 0 }
+    check(begun.map(\.index) == big && begun.allSatisfy { $0.index == $0.after }, "random: each payload's beginning said once, before it is whole (\(begun.count))")
     check(intact, "random: every message byte for byte (kind, length, keyframe flag, payload), unknown kinds included")
     check(piecesOK, "random: each payload reported in at least one read per 256 KB")
     let (sum, largest) = rig.look { ($0.reads.reduce(0) { $0 + $1.n }, $0.reads.map(\.n).max() ?? 0) }

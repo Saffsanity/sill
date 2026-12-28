@@ -601,6 +601,10 @@ final class StreamClient: ObservableObject {
     /// the median of the last five one-second round-trip medians is over 250 ms
     /// (`isSlowLink`). Main thread.
     @Published private(set) var slowLink = false
+    /// One picture takes long to arrive (LatePicture): the link's line and callout show meanwhile (AwayCopy.report). Main thread.
+    @Published private(set) var pictureLate = false
+    /// On `queue`.
+    private var latePicture = LatePicture()
     /// The last five seconds' round-trip medians that had a pong, oldest first. Main thread.
     private var recentRttMedians: [Int] = []
 
@@ -5068,6 +5072,7 @@ final class StreamClient: ObservableObject {
         linkStats = nil
         recentRttMedians = []
         slowLink = false
+        if pictureLate { pictureLate = false }
         resetPointer()
         // A tour cut short by the session's end takes its pause with it, and a held pointer move.
         pointerMoveOwed = false
@@ -6032,7 +6037,11 @@ final class StreamClient: ObservableObject {
                       stillReads: { [weak self] in self?.link.reads(c) ?? false },
                       onBytes: { [weak self] _ in self?.lastReceivedAt = CACurrentMediaTime() },
                       onMessage: { [weak self] header, data in self?.deliver(header, data, from: c) },
-                      onEnd: { [weak self] end in self?.readingEnded(c, end) }).start()
+                      onEnd: { [weak self] end in self?.readingEnded(c, end) },
+                      onBegin: { [weak self] header in
+                          guard let self, c === self.connection else { return }
+                          self.latePicture.began(frame: header.kind == .frame, now: CACurrentMediaTime())
+                      }).start()
     }
 
     /// `c`'s reading ended by itself. On `queue`.
@@ -6057,6 +6066,7 @@ final class StreamClient: ObservableObject {
     /// Mac has read everything sent there; the network connection brings all the rest.
     private func deliver(_ header: StreamHeader, _ data: Data, from c: NWConnection) {
         if c === connection {
+            latePicture.came(now: CACurrentMediaTime())
             handle(header, data, from: c)
         } else if header.kind == .pong, let released = link.fenceReturned(data, on: c) {
             fenceEnded(c, released, why: "the Mac has read all the direct connection carried")
@@ -6505,6 +6515,7 @@ final class StreamClient: ObservableObject {
         lastReceivedAt = windowOpenedAt
         worstRecentRttMs = nil
         unviableSince = nil
+        latePicture = LatePicture()
         remoteOnQueue = remote
         let window = DispatchSource.makeTimerSource(queue: queue)
         window.schedule(deadline: .now() + 1, repeating: 1, leeway: .milliseconds(10))
@@ -6561,8 +6572,10 @@ final class StreamClient: ObservableObject {
         rttSamples.removeAll(keepingCapacity: true)
         if let rtt = stats.rtt { worstRecentRttMs = Double(rtt.max) }
         sound.rtt(median: stats.rtt?.median)
+        let late = latePicture.late(now: now)
         DispatchQueue.main.async {
             guard self.connection === c else { return }   // torn down meanwhile: stay nil
+            if late != self.pictureLate { self.pictureLate = late }
             self.linkStats = stats
             self.secondClosed(stats)
             self.testerHears?(stats)
@@ -6612,6 +6625,7 @@ final class StreamClient: ObservableObject {
             guard let self else { return }
             self.lastReceivedAt = CACurrentMediaTime()
             self.unviableSince = nil
+            self.latePicture = LatePicture()      // a frame that stopped halfway while suspended is not the link's fault
         }
     }
 

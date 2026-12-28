@@ -6,7 +6,8 @@ BUILD is base or new (build.sh's), or any other package made the same way under 
 Writes NAME.host.log (the host's lines with Sill.log's timestamps), NAME.host.out (its stdout),
 NAME.relay.txt and NAME.device.txt into $PACING_RUNS (default .build/pacing/runs). DOOR=Home waits
 for the host's home door (give the host --home and the device --plain) instead of its remote door;
-RELAY=sillrelay puts Scripts/sillrelay.py on the path instead of bottleneck.py. DEVICES=N runs N
+RELAY=sillrelay puts Scripts/sillrelay.py on the path instead of bottleneck.py, RELAY=none nothing: the
+device dials the host, whose own --link makes the path weak (TestLink). DEVICES=N runs N
 devices at once through the relay, each its own connection (a Mac running the iPad app with N
 windows open, issue #359): the first writes NAME.device.txt, the others NAME.device-2.txt and on,
 each tagged dev1, dev2 (one device keeps the tag dev). A second relay's arguments (a fourth part)
@@ -84,11 +85,13 @@ try:
                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     door = os.environ.get("DOOR", "Remote")
     port = wait_for(follow(host, host_out), door + r" door listening on port (\d+)", f"{door.lower()} door")
-    relay_py = {"bottleneck": os.path.join(HERE, "bottleneck.py"),
+    direct = os.environ.get("RELAY") == "none"
+    if direct and (relay_args or relay2_args is not None): sys.exit(f"run.py {name}: RELAY=none takes no relay's arguments")
+    relay_py = None if direct else {"bottleneck": os.path.join(HERE, "bottleneck.py"),
                 "sillrelay": os.path.join(HERE, "..", "sillrelay.py")}[os.environ.get("RELAY", "bottleneck")]
-    rports = []
+    rports = [port] if direct else []
     for k, rargs in ((1, relay_args), (2, relay2_args)):
-        if rargs is None: continue
+        if rargs is None or direct: continue
         relay_out = open(path("relay.txt" if k == 1 else "relay-2.txt"), "w")
         relay = start([sys.executable, relay_py, "--listen", "0", "--to", f"127.0.0.1:{port}"] + rargs,
                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

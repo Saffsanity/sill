@@ -555,8 +555,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `ServiceRefresh` the tries' waits and steps, what starts and ends a series, the network's changes and the
   log's "Bonjour: …" lines, pure, `Tests/checks/service-refresh`, which also reads the wiring as text; the same
   replacement once when devices' connections stall at the home door (`replaceStalledListener`, StallRun); app icons
-  and window thumbnails for a device away behind its first picture (`holds`, `lookAtCatalogs`, issues #427 and #484):
-  `CatalogHold` what waits, in which order it goes and when, the strip's icons at once behind the picture and the rest a few at a time while the link is idle, pure,
+  and window thumbnails for a device away, or on a weak link at home, behind its first picture (`holds`, `lookAtCatalogs`, issues #427 and #484):
+  `CatalogHold` what waits, in which order it goes and when, the strip's icons at once behind the picture and the rest a few at a time while the link is idle,
+  and at home what the link shows itself to be (`Pace`: a few go, then twice as many, then all at once on a good one), pure,
   `Tests/checks/catalog-hold`, which also models slow and relayed paths and reads the wiring as text; a client too far
   behind or no longer reading dropped once, with one line, before a frame and
   at the sweep, nothing more queued for it (`evicts`, Backlog); a home client's
@@ -583,8 +584,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   docs/steps/2026-11-29-home-pacing.md), `Backlog` (what each connection has
   not taken, on every route: when each frame was handed over, `FrameTimes`,
   and who is too far behind and dropped once with one line, 64 MiB queued or
-  the oldest frame waiting 10 s at home and 30 s away, beside the drain
-  backstop; pure, `Tests/checks/home-pacing`), `ClientLink`
+  the oldest frame waiting 30 s, beside the drain backstop, which at home goes
+  by the pieces of a big frame, `inPieces`; pure, `Tests/checks/home-pacing`), `ClientLink`
   (which route a client came by, from its endpoint's scope or the interface that owns the address it
   came in at, and the menu card's
   word for it: Wired (the USB cable), Ethernet, Wi-Fi, Direct or none; pure, checked on its own with
@@ -878,7 +879,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Sill.app's own executable; pure, `Tests/checks/door-policy`), `CableLink`
   (whether a connection came over the USB cable to an iPhone or iPad, from
   InterfaceSnapshot's IOKit reading, the device's ID and the cable's speed; pure,
-  `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `SessionLock`
+  `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `TestLink`
+  (TEST ONLY, SILL_TEST_LINK, a synthetic host on loopback alone: a slow, late and
+  lossy link each device's bytes cross inside the host, both ways: `TestLinkShape`
+  what it is and who may have it, `TestLinkModel` one TCP connection over it in
+  virtual time, pure, `TestLink` NWConnection's `send` and `receive` through it;
+  `Tests/checks/test-link`), `SessionLock`
   (this Mac's console, docs/locked-mac-plan.md: the witnesses on its own queue
   `sill.lock`, never the main actor: the console's user in the dynamic store and
   notify(3)'s screen state, both watched (a lock and an unlock each by the name
@@ -1863,9 +1869,11 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   frames by `main.swift` (no encoder: a binary that links a media framework is
   refused; on cue, new sizes, a still window or a restart; its own `hx.ask` and
   `hx.key` statistics, the keyframes asked for and made); `run.sh [--full |
-  --home | --icons] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
+  --home | --icons | --weak | --below-low] [--cases a,b] [--repeat N] [--base REF] [--max-seconds S] [--list]`
   runs each case on both, host → `bottleneck.py` (a downlink rate on a virtual
-  clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py` →
+  clock, a delay, a finite queue, rate changes) or `Scripts/sillrelay.py`, or for the
+  weak-link cases (`--weak`, `--below-low`; this tree alone) no relay but the server's own
+  TestLink (`--link`; RELAY=none) →
   `device.py` (the device's reader, pings, stats and liveness;
   `--liveness-bytes` for MessageReader's rule), several at once for a case
   that asks (`run.py`'s DEVICES, five connections from one device) or one
@@ -2625,7 +2633,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   brings; pure, `Tests/checks/settings-pane`; pbxproj A5E1/F5E1), `AwayCopy` (every
   string of away from home and the link on the device, which callout shows (60 fps first where High Frame Rate
   Away made the stream fast),
-  and `LinkLine`, the stream screen's line over time; pure,
+  `LatePicture`, one picture that takes over 3 s to arrive, which shows the same line and callout before the Mac's own
+  report can be here (`report`), and `LinkLine`, the stream screen's line over time; pure,
   `Tests/checks/away-copy`; pbxproj A801/F801). Remote access: `DeviceQuantumIdentity` (this device's
   ML-DSA-65 key in its Keychain, AFFE/FFFE) and `StreamClient+QuantumIdentity` (its proof on each connection and its verdict on the
   Mac's, AFFD/FFFD), `DeviceIdentity`

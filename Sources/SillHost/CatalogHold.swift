@@ -6,7 +6,14 @@ import StreamProtocol
 /// app's icon and a thumbnail of every window (0.5 to 3 MB), and its first keyframe used to queue behind them: 27 s of
 /// nothing at 0.3 Mbit/s, 9 s at 1. So away from home these two kinds wait here, one hold a device, and go behind its
 /// first picture, while its link is idle. Everything else goes at once as before: the window list, the settings, the
-/// installed apps' names, the cursor. At home nothing waits.
+/// installed apps' names, the cursor.
+///
+/// At home (since 2026-12-28; docs/steps/2026-12-28-weak-home.md) the link shows first what it is (`Pace`): a few go at once,
+/// twice as many each time they have arrived, and all the rest as soon as the link has shown that it takes them within
+/// `openWithin`, a few hundredths of a second later on a good one, where nothing ever waits again. A few that are not there within `tryBack` say a weak link: from
+/// then on the rules below, as away, so its first picture waits behind those few and not behind a megabyte. Only the strip's
+/// icons go right behind the first picture there, whether the link rests or not: at home a stream is often more than a weak
+/// link carries, and one a second would leave the strip without them for a quarter of a minute.
 ///
 /// - What waits: a newer icon of an app, or thumbnail of a window, takes the older one's place, so the hold is never
 ///   longer than the Mac's apps and windows are many. The icons of apps with a window in the list go first (the device's
@@ -61,6 +68,68 @@ struct CatalogHold {
     static let reportAfter: Double = 0.5
     /// How long a device that never reports (a test client) is waited for.
     static let reportsWithin: Double = 5
+
+    // MARK: At home, what the link shows itself to be
+
+    enum Pace: Equatable {
+        /// At home, not known yet: a few go, then twice as many.
+        case trying
+        /// A good link at home: nothing waits, now or later.
+        case open
+        /// Away, or a weak link at home: the picture first, the rest in its gaps.
+        case paced
+    }
+    private(set) var pace: Pace
+    private let home: Bool
+    /// How often StreamServer looks while it tries.
+    static let lookTrying: Double = 0.01
+    /// The first few: about 25 KB, a fifth of a second of 1 Mbit/s.
+    static let tryFirst = 4
+    /// Not there after this long, the lists ahead of them with them: a weak link (under about 5 Mbit/s), or one that answers
+    /// late, which the rules for a weak one also suit. What went to try it holds the picture back by less than half a second.
+    static let tryBack: Double = 0.125
+    /// All that still waits would be there within this long, as fast as the last few came: a good one. 0.8 MB of icons at
+    /// 20 Mbit/s are, at 8 not.
+    static let openWithin: Double = 0.5
+    /// Something else kept them from going for this long (a keyframe on its way): the rules for a weak link, which a good one
+    /// also does well by.
+    static let tryFor: Double = 1
+    private var tries = tryFirst
+    /// Those that went last to try it: how many bytes, where they end in everything the connection was handed, and when.
+    private var trial: (bytes: Int, end: Int, went: Double)?
+    private var trialBytes = 0
+
+    /// How many go now while the link is tried; nil once it has shown itself weak.
+    private mutating func trying(_ link: Link, now: Double) -> Int? {
+        // TCP says nothing of what arrived: all at once, as at home before.
+        guard let reached = link.reached else { return open() }
+        if let t = trial {
+            if reached >= t.end {
+                trial = nil
+                let rest = messages.values.reduce(0) { $0 + $1.count }
+                if Double(rest) * max(now - t.went, Self.lookTrying) <= Double(t.bytes) * Self.openWithin { return open() }
+                tries *= 2
+            } else if now - t.went >= Self.tryBack {
+                pace = .paced
+                return nil
+            } else {
+                return 0
+            }
+        }
+        guard !link.keyframeBusy, link.waiting <= Self.idleBytes else {
+            guard now - waitingSince >= Self.tryFor else { return 0 }
+            pace = .paced
+            return nil
+        }
+        trialBytes = 0
+        return min(tries, count)
+    }
+
+    private mutating func open() -> Int {
+        pace = .open
+        trial = nil
+        return count
+    }
 
     // MARK: What waits, and in which order it goes
 
@@ -123,7 +192,7 @@ struct CatalogHold {
         if !thumbnails.isEmpty, icons.isEmpty || !iconsTurn {
             iconsTurn = true
             thumbnailsGone += 1
-            return messages.removeValue(forKey: .thumbnail(thumbnails.removeFirst()))
+            return counted(messages.removeValue(forKey: .thumbnail(thumbnails.removeFirst())))
         }
         return icons.isEmpty ? nil : take(icon: 0)
     }
@@ -131,7 +200,12 @@ struct CatalogHold {
     private mutating func take(icon i: Int) -> Data? {
         iconsTurn = false
         iconsGone += 1
-        return messages.removeValue(forKey: .icon(icons.remove(at: i)))
+        return counted(messages.removeValue(forKey: .icon(icons.remove(at: i))))
+    }
+
+    private mutating func counted(_ message: Data?) -> Data? {
+        trialBytes += message?.count ?? 0
+        return message
     }
 
     /// The Mac locked: nothing that waits may go. Whether an icon was among them (the unlock then sends the device every
@@ -189,8 +263,12 @@ struct CatalogHold {
     /// Since when something has waited with nothing going.
     private var waitingSince: Double
 
-    /// A device admitted at `now`.
-    init(now: Double) { began = now; pictureSince = now; waitingSince = now }
+    /// A device admitted at `now`; `home`: at home, where the link is tried first.
+    init(now: Double, home: Bool = false) {
+        began = now; pictureSince = now; waitingSince = now
+        self.home = home
+        pace = home ? .trying : .paced
+    }
 
     /// The stream changed: the device waits for a first picture again.
     mutating func pictureDue(now: Double) { pictureSince = now }
@@ -200,10 +278,11 @@ struct CatalogHold {
         note(link.reached, now: now)
         atOnce = false
         guard !isEmpty else { return 0 }
+        if pace == .trying, let n = trying(link, now: now) { return n }
         if link.awaitsPicture, now - pictureSince < Self.pictureWait { return 0 }
         let strip = icons.filter(shownApps.contains).count
         let idle = !link.keyframeBusy && link.waiting <= Self.idleBytes
-        if idle, strip > 0, iconsGone < Self.stripAtOnce {
+        if idle || home, strip > 0, iconsGone < Self.stripAtOnce {
             atOnce = true
             return min(strip, Self.stripAtOnce - iconsGone)
         }
@@ -218,7 +297,8 @@ struct CatalogHold {
 
     /// One went: `end`, everything the connection was handed so far, this one with it.
     mutating func went(end: Int, now: Double) {
-        onTheWay.append((end, now, !atOnce))
+        if pace == .trying { trial = (trialBytes, end, now) }
+        if pace != .open { onTheWay.append((end, now, !atOnce && pace == .paced)) }
         waitingSince = now
     }
 
