@@ -194,7 +194,8 @@ public struct PairResult: Codable, Sendable {
                 message: String? = nil, waiting: Bool? = nil) {
         self.ok = ok; self.proof = proof; self.macID = macID; self.name = name; self.recognitionKey = recognitionKey
         self.reason = reason; self.triesLeft = triesLeft; self.retryAfter = retryAfter; self.method = method
-        self.message = message; self.waiting = waiting
+        self.waiting = waiting
+        self.message = message
     }
 
     public static let code = "code", closed = "closed", expired = "expired", stopped = "stopped", busy = "busy"

@@ -993,7 +993,7 @@ Scripts/release-ios.sh --privacy-report   # what the archive's privacy manifest 
 ```text
 Sill puts your Mac on your iPhone and iPad. Pick any window, or the whole desktop, and use it with touch, a trackpad, a keyboard or Apple Pencil.
 
-It needs the free Sill for Mac 0.4.0 or later, from https://getsill.app/download, on a Mac with macOS 14 or later (Apple silicon or Intel). Open Sill for Mac and allow Screen Recording and Accessibility, then open Sill on your iPhone or iPad on the same Wi-Fi and tap your Mac. The first time, pair: scan the code your Mac shows, or type it. Over a USB cable, it pairs by itself.
+It needs the free Sill for Mac 0.4.0 or later, from https://getsill.app/download, on a Mac with macOS 14 or later (Apple silicon or Intel). Open Sill for Mac and allow Screen Recording and Accessibility, then open Sill on your iPhone or iPad on the same Wi-Fi and tap your Mac. The first time, pair: scan the code your Mac shows, or type it. Over a USB cable, click Allow on your Mac instead.
 
 To send feedback, take a screenshot while you use Sill, or use Send Beta Feedback in TestFlight. Write to support@getsill.app for anything else.
 ```

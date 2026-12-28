@@ -101,6 +101,8 @@ final class HomeDialer {
         var fallback: NWEndpoint? = nil
         /// A Direct row.
         var peerToPeer = false
+        /// `endpoint` is the row's wired interface and nothing else will do: the device's own ask over the cable.
+        var cableOnly = false
         /// The row (FoundMac.id) it dials; nil for an address or the session's own connection.
         var row: String? = nil
         /// What the DEBUG console calls it.
@@ -169,7 +171,7 @@ final class HomeDialer {
         guard index < targets.count else { finish(); return }
         onFallback = false
         let t = targets[index]
-        dial(t.endpoint, ipv6Only: t.fallback != nil,
+        dial(t.endpoint, ipv6Only: t.fallback != nil || t.cableOnly,
              wait: t.fallback != nil ? DiscoveryPolicy.wiredWait : Double(RemoteTLS.dialTimeout) + 2)
     }
 
@@ -510,7 +512,7 @@ extension StreamClient {
             return CableAskPolicy.PlugIn.Row(id: mac.id, cable: mac.onCable, asks: asks)
         }
         guard let id = cablePlugIn.look(rows, idle: idle), let mac = macs.first(where: { $0.id == id }), let wired = wiredDial(for: mac) else { return }
-        startAsk(HomeAsk(target: HomeDialer.Target(endpoint: wired.endpoint, row: mac.id, label: wired.via), name: mac.name, cableRow: true,
+        startAsk(HomeAsk(target: HomeDialer.Target(endpoint: wired.endpoint, cableOnly: true, row: mac.id, label: wired.via), name: mac.name, cableRow: true,
                          savedID: mac.savedID, tagNamed: mac.macID != nil, asks: true, plugged: true))
     }
 
@@ -629,6 +631,7 @@ extension StreamClient {
                 // when Sill is back, and hears of an Allow clicked meanwhile.
                 if let row = ask.target.row { cablePlugIn.again(row) }
                 quietAsk(ask)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.askIfPluggedIn() }
                 return
             }
             if ask.plugged { quietAsk(ask); return }
@@ -649,7 +652,8 @@ extension StreamClient {
         #if DEBUG
         print("home: \(ask.name) answered the ask: \(answer)")
         #endif
-        if ask.plugged, answer != .pairedOverCable { quietAsk(ask); return }
+        // Nobody tapped, or the question went without an answer: nothing to say.
+        if ask.plugged || ask.isWaiting, answer != .pairedOverCable { quietAsk(ask); return }
         switch answer {
         case .pairedOverCable:
             homeAsk = nil

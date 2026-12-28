@@ -442,9 +442,9 @@ final class HostSettings {
                             // Use iPhone and iPad cameras (Settings › Streaming; docs/camera-plan.md §10): the Mac's
                             // alone, never set by a device.
                             deviceCamera: defaults.bool(forKey: Key.deviceCamera),
-                            cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright),
                             // As Require pairing: from the identity store, never from here.
-                            cablePairsByItself: base.cablePairsByItself).validated()
+                            cablePairsByItself: base.cablePairsByItself,
+                            cameraFillsUpright: defaults.bool(forKey: Key.cameraFillsUpright)).validated()
         saved.fillPicture = defaults.bool(forKey: Key.fillPicture)
         saved.hdr = HDRChoice.read(defaults.string(forKey: Key.hdr))
         config = saved

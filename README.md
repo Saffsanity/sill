@@ -188,7 +188,7 @@ Sill has layouts of its own.
   over peer-to-peer Wi-Fi, the way AirDrop does.
 - **Pairing**: you pair each iPhone or iPad with your Mac once. Tap your Mac on
   the device, and your Mac shows a code: scan it, or type its 12 digits. Over
-  a USB cable the device pairs by itself. From then on each end knows the
+  a USB cable there is no code: click Allow on your Mac. From then on each end knows the
   other's key, and every connection, nearby or away, is pinned to those keys.
   In Sill's Settings on your Mac, Devices lists the devices you paired, and
   you can remove any of them there. If you use your Mac through Screen Sharing
@@ -307,7 +307,8 @@ The iPhone and iPad app:
    bundle identifier `me.saffer.sill` to one of your own.
 3. Run it on an iPhone or iPad on the same network as your Mac, and tap your
    Mac. The first time, a Sill for Mac built from this repository asks you to
-   pair: scan the code it shows, or connect the device with a USB cable.
+   pair: scan the code it shows, or connect the device with a USB cable and click
+   Allow on your Mac.
 
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) has the rest: every command-line
 flag, the test tools and the simulator harness, permissions and how to reset

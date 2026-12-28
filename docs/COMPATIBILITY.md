@@ -225,6 +225,16 @@ device keeps working with Macs from the first public build on, or each says why
   their meanings (`PairResult.knownReasons`: a later reason comes with its `message`, which 1.0
   devices show as it is); an ok without a proof only as `method` "cable", to an ask that claimed
   the cable; and pairing is never refused for the device's age.
+- Pairing over the USB cable with a question on the Mac (CableAsk, CableAskPolicy, 2026-12-27): no new kind and no new
+  `v`. The Bonjour TXT key `c` is "1" while the Mac asks its person before it pairs a device on the cable, and left out
+  otherwise; a device from before skips it, and with a Mac that says none a device does as it always did: a tap asks, and
+  that Mac pairs it by itself. Kind 19 gains `waits` (the device keeps the connection open for the answer) and `plugged`
+  (nobody tapped; sent only to a Mac that said `c`), both only on an `ask` with `cable`, and skipped by a Mac from before.
+  To a device that said `waits`, and to no other, the Mac sends a kind 20 with `waiting` true before the last one, its
+  `reason` `asking` or `locked`, again whenever that changes. The two new reasons, `asking` and `declined`, always carry
+  their `message` for a device that did not say `waits`: a device from before shows "Click Allow on Mac mini, then tap
+  Mac mini again." and is paired at that tap, or "Mac mini didn't allow this iPad. …"; locked, it gets `locked` as before.
+  An ok is still `method` "cable" with no proof, to an ask that claimed the cable.
 - Files (kinds 34 and 49, docs/files-plan.md, 0.7.0): kind 49's `reason` is a String, and a reason a
   build does not know is shown by its `message` (FilesCopy.reasonLine's unknown case, on both ends), so
   a later reason always comes with its words in `message`: `dark` (0.8, a device's Get Files nobody

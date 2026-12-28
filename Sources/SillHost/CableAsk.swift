@@ -68,7 +68,9 @@ package enum CableAsk {
         package static let title = "Pair over the USB Cable"
         /// `asker`: the name the device gives itself, in quotes (DeviceNames.asker); nil for none.
         package static func question(asker: String?, kind: String) -> String {
-            "Allow \(asker ?? "this \(kind)") to pair with this Mac?"
+            // Two whole sentences, for the language tables.
+            guard let asker else { return "Allow this \(kind) to pair with this Mac?" }
+            return "Allow \(asker) to pair with this Mac?"
         }
         package static func about(kind: String) -> String {
             "This \(kind) is plugged in with a USB cable. Once paired, it can see and control this Mac, over Wi\u{2011}Fi and nearby from now on too."
@@ -90,8 +92,8 @@ package enum CableAsk {
         }
         /// Under Require pairing.
         package static func requirePairing(byItself: Bool) -> String {
-            let how = byItself ? "over the USB cable by itself" : "over the USB cable when you click Allow on this Mac"
-            return "Each iPhone or iPad pairs once: \(how), or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted."
+            byItself ? "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted."
+                     : "Each iPhone or iPad pairs once: over the USB cable when you click Allow on this Mac, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted."
         }
         /// The switch's change that the keychain did not keep.
         package static func switchNotSaved(wanted: Bool, reason: String) -> String {

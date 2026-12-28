@@ -4,7 +4,7 @@ import Foundation
 /// itself, what it makes of the Mac's answers, and the words on the connect screen. A Mac without `c` pairs as before, by a
 /// tap, and nothing here applies to it.
 ///
-/// Pure (Foundation), checked on its own in Tests/checks/cable-ask-device. StreamClient+Home does what it says.
+/// Pure (Foundation), checked on its own in Tests/checks/cable-ask with the Mac's side. StreamClient+Home does what it says.
 enum CableAskPolicy {
     /// The device's own ask as it is plugged in, once each time: the Mac's question then comes up without a tap here. The
     /// connection still waits for one.

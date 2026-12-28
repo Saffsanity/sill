@@ -321,8 +321,8 @@ package struct HostConfig: Equatable, Sendable {
                  darkenCoversDrops: Bool, darkenVoiceOverLocks: Bool, lockNotAfterUnlockHere: Bool,
                  virtualDesktopWait: VirtualDesktopWait, darkenSilencesSpeakers: Bool = false, lockWait: LockWait = .long,
                  syncFolder: Bool = false, unlockByDevices: Bool = false, deviceControllers: Bool = false,
-                 deviceMicrophone: Bool = false, deviceCamera: Bool = false, cameraFillsUpright: Bool = true,
-                 cablePairsByItself: Bool = false) {
+                 deviceMicrophone: Bool = false, deviceCamera: Bool = false, cablePairsByItself: Bool = false,
+                 cameraFillsUpright: Bool = true) {
         self.maxFPS = maxFPS
         self.captureScale = captureScale
         self.bitrate = bitrate

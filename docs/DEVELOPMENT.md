@@ -2332,8 +2332,21 @@ paired for Remote Access connects at home with no further step.
   (the Simulator, another app) never opens a window: pair those with Pair
   iPhone or iPad….
 - **Over the USB cable:** an unpaired iPhone or iPad on the Mac's cable reads
-  "Wired". Tap it, and while the Mac is unlocked it pairs by itself, with no
-  code; the Mac shows a notice with Remove for ten seconds. Both ends check
+  "Wired". Plug it in with Sill open on it, or tap the row, and the Mac asks:
+  "Allow “Den” to pair with this Mac?", in a window in front that takes no
+  keyboard, with Allow and Don't Allow (Sill's menu says "Click to answer.").
+  The device says "Click Allow on Mac mini to pair this iPad.", or to unlock
+  the Mac first: the question then comes up at the unlock. Only Allow pairs;
+  it needs no code. Asked by plugging in alone, the device then waits for a
+  tap to connect. After Don't Allow the Mac doesn't ask about that device
+  again until it's plugged in again (a third time in ten minutes: not for ten
+  minutes), and closing the window is Don't Allow; unplugging the device takes
+  the question away. **Pair over the USB cable without asking** (Settings ›
+  Devices, off by default, kept in the keychain with Require pairing) brings
+  back pairing by itself: a tap on the row pairs while the Mac is unlocked, and
+  the Mac shows a notice with Remove for ten seconds. Devices already paired
+  stay paired and are never asked about; one with an older Sill says to click
+  Allow and tap again (CableAsk, docs/home-pairing-plan.md §15). Both ends check
   that the connection really is the cable (the Mac: an IPv6 link-local source
   under the iPhone's or iPad's own USB interface, never an address of the Mac
   itself; the device: an interface with nothing but link-local addresses), so
@@ -2389,8 +2402,9 @@ paired for Remote Access connects at home with no further step.
   window either way (the Desktop stream leaves Sill's own windows out). Sill.log
   says "Pairing window: shown to screen sharing …" when it turns on, and at
   each launch while it is on; the bare app takes `-SillSetAfter '<s>
-  showPairingWindowToScreenSharing=1'`. Over the USB cable a device pairs by
-  itself, with no window to read.
+  showPairingWindowToScreenSharing=1'`. Over the USB cable there is no
+  code to read: the Mac's question shows in the remote view, where Allow can be
+  clicked.
 - **Older builds:** a device from before pairing at home dials the home door
   without TLS and can no longer connect to this Sill.app; the menu says "An
   iPhone or iPad Needs Sill Updated". Update the device first, then the Mac. A
@@ -2413,7 +2427,9 @@ paired for Remote Access connects at home with no further step.
   `discovery:` lines say "TXT record kept" or "no TXT record".
 - **The command-line host** keeps its plain, open door (The command-line host,
   above). With `--pairing` it prints its code and link in Terminal, and again
-  after each device's ask; `--print-cable` prints what the cable rule reads on
+  after each device's ask; with `--pair-cable` too, a device on the USB cable
+  pairs by itself (nothing there can ask, so without it the device gets the
+  code); `--print-cable` prints what the cable rule reads on
   each interface and exits. On `--synthetic`, `SILL_TEST_REQUIRE_PAIRING=0`
   (TEST ONLY) turns Require pairing off at that door for the run, as the bare
   app's `-requirePairing NO` does, so an unpaired device's session can be tried
