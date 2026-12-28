@@ -292,12 +292,6 @@ device keeps working with Macs from the first public build on, or each says why
   `reversed`, true when the device's Reverse Scrolling turned its deltas against the fingers; it goes to every
   host, since one from before skips a field it does not know (`Tests/checks/scroll-mark` decodes it as such a
   host does), and without it, as from every device before, the deltas follow the fingers.
-  F12, keys every host has had since the first public build.
-  A scroll gesture's and its
-  coast's beginning (`InputEvent.scrollGesture`, #334, 2026-12-21) may carry `reversed`, true when the device's
-  Reverse Scrolling turned its deltas against the fingers; it goes to every host, since one from before skips a
-  field it does not know (`Tests/checks/scroll-mark` decodes it as such a host does), and without it, as from
-  every device before, the deltas follow the fingers.
 - A combination by its key's character (`InputEvent.combination`, `KeyCombination`; branch key-row-join, 2026-12-27), once a public
   build carries it: `{"combination":{"character":"z","modifiers":1048576}}` in kind 8, one press down and up, goes only to a host whose
   window list says `combinations` 1 or more. `character` is one character, a letter small, `modifiers` those that are part of the

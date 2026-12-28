@@ -677,14 +677,10 @@ Direct Touch unless Trackpad is chosen), Hold, Then Drag (on unless turned off),
 Reverse Scrolling (below; off unless turned on), Follow the Pointer (below, Pinch
 zoom; off unless turned on), and Three-Finger Gestures (below,
 Trackpad gestures; on unless turned off), on an iPad Pencil Pressure and Tilt (below, Apple Pencil;
-off unless turned on) with the three switches under it; and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
+off unless turned on) with the three switches under it; on an iPhone Duo Laptop Keyboard, with Controls in the Crease and
+Swipe to Type under it; and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
 unless turned off). Bar and Keys has what is only about the bar: Key Row, Arrow Keys on an iPhone, Function Keys, Sound Key, Hold
 to Lock Modifiers, Hide Aa, Hold to Show Window Controls and Hide Thumbnails While Typing (Start in Full Screen and Shake to Show Controls stay on Picture and Display). None of them is ever sent to the Mac, and last come Take
-the Tour and What's New.
-off unless turned on) with the three switches under it; then a Keys group: Arrow Keys on an
-iPhone (below; off unless turned on), Hold to Lock Modifiers (below; off unless
-turned on) and, on a Mac running the iPad app, Send ⌘ Shortcuts (below; on
-unless turned off). None of them is ever sent to the Mac, and last come Take
 the Tour, What's New and Set Up Sill Again.
 
 A Debug build on a device or simulator that never had Sill opens with the first-time setup
@@ -715,10 +711,10 @@ Text Fields and Keyboard When Apps Opens included (`LaptopKeyboard`, `LaptopKeys
 for the hands that rest on the trackpad). Between the picture and the keys, across
 the bend, the bar's and the key row's controls are then a strip of icons, Controls
 in the Crease (on unless turned off; `CreaseStrip`), where a finger that misses
-does nothing; open flat upright, the
-for the hands that rest on the trackpad); under it in Settings, Swipe to Type (a trial, off unless turned on)
+does nothing; under both in Settings, Swipe to Type (a trial, off unless turned on)
 types the word a finger swipes from letter to letter, in text fields alone (`SwipeToType`); open flat upright, the
-picture takes its own shape across the width and the trackpad the rest. Closed, the cover is a phone (below) beside its
+picture takes its own shape across the width and the trackpad the rest, or, with Use When Open Flat
+on (under Laptop Keyboard, off unless turned on, `LaptopFlat`), it has the laptop pose's layout. Closed, the cover is a phone (below) beside its
 camera's strip. Folding moves the session to the other display, and every
 layout is what it was on any other device.
 
@@ -938,7 +934,7 @@ has the design.
 On the device, the Settings panel's Mute switch (right under Send Audio, off by default, for every
 Mac with sound, Send Audio on or off) mutes it on that device alone, remembered across launches
 (`Sill.soundMuted`), and so does a tap on Sound in the key row, whose menu, on press and hold, has Send Audio
-too (`SoundKey`; Sound Key in Settings › Keyboard and Dictation › Keys takes the key away); the Mac sends it no
+too (`SoundKey`; Sound Key in Settings › Bar and Keys › Keys takes the key away); the Mac sends it no
 sound then, and stops capturing the sound once no connected device has heard it for 5 s. It plays mixed with the device's own
 audio, on silent too, as a video app does, and never in the background but
 in Picture in Picture.

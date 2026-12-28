@@ -2041,8 +2041,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `Tests/checks/live-activities`; `ContinuedTransfer` (iOS 26's task and card for files), `LiveActivityKeeper` (the board
   carried out with ActivityKit, one for the app), StreamClient+LiveActivities.swift (a window's side); in both targets
   SillActivity.swift (the attributes, and Stop Microphone's intent) and LiveActivityViews.swift (how it is drawn, and
-  `LiveActivityGallery`, DEBUG); in the extension SillLiveActivity.swift (the Lock Screen and the Dynamic Island); layout
-  `Tests/checks/apps-list`), its button beside the search box `AppsSortButton`; the keys the Mac does itself,
+  `LiveActivityGallery`, DEBUG); in the extension SillLiveActivity.swift (the Lock Screen and the Dynamic Island);
+  the keys the Mac does itself,
   asked for and answered, `MacKeyLink` (it draws nothing; the key row and its editor watch it; `StreamClient+MacKeys` joins
   it to the session; `Tests/checks/mac-keys`); layout
   selection by size incl. Duo outer display, and `DuoLayout.phoneArrangement`,
@@ -2429,7 +2429,10 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Duo's laptop pose, issue #403: its switch, `Sill.laptopKeyboard`, off unless turned on; when it shows, `Situation`, and while the
   keyboard of the place is its (`takesPlace`) nothing but the person's hold brings iOS's up;
   the board's 65 keys, a Mac's 64 and its own, and where they are, `Board`, which one a finger is for; what stands on the caps, `Face`, by the
-  Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F), `LaptopKeys` (its fingers, and
+  Mac's layout, `Legends`; the words; pure, `Tests/checks/laptop-keyboard`; pbxproj A403A/F403F),
+  `LaptopFlat` (Use When Open Flat under it, `Sill.laptopKeyboardFlat`, off unless turned on and nothing without Laptop Keyboard: the Duo open
+  flat and upright takes the laptop pose's posture, `DuoPosture.asLaptop`, before any layout reads it, so both are one layout; iOS's own
+  keyboard and Settings go by the display itself, `bentInfo`, `\.duoBentFold`; `PanelSizes`, the size the Mac is told by the layout on screen and not one on its way out; pure, `Tests/checks/laptop-flat`; pbxproj A4071/F4071), `LaptopKeys` (its fingers, and
   what goes to the Mac: each key down and up with its finger, the modifiers held or latched, fn, caps, the holds;
   pure, `Tests/checks/laptop-keys`; A403B/F403E), `LaptopKeyboardView` (`LaptopTyping`, which runs them and sends, the
   caps, and one touch surface over them; `LaptopKeyboardPlace`, which tells the stream screen's `InputOverlayProxy` of the place; A403C/F403D), `TypingPalms` (hands at rest on the trackpad under it: which
@@ -3144,7 +3147,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   finger would on the mock (`do=keyboard|fullscreen|swipe`) or takes a photo between, and `--log` keeps the app's console
   beside the photo: `duo-layout-state.cases`; `duo-small-trackpad.cases` the mockups;
   `SILL_DISK_FLOOR_GB=N` gives the day's disk floor in place of 25 GB; a case's `--log` keeps what the app printed; `clipboard-chip-duo.cases` (the chip's rule played), `clipboard-images-duo.cases` and
-  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `language-row-duo.cases` the Language row; `settings-two-pages-duo.cases` and `settings-two-pages-ipad.cases` its two pages side by side; `settings-favorites-duo.cases` and `settings-favorites-ipad.cases` its Favorites, the menu they are added from and Edit; `settings-favorites-drag-duo.cases` and `settings-favorites-drag-ipad.cases` a favorite carried by a finger on its handle; `settings-search-duo.cases` and `settings-search-ipad.cases` its search; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `key-row-own-duo.cases`, `key-row-own-iphone.cases` and `key-row-own-ipad-mini.cases` a key row of one's own, `key-row-mac-duo.cases`, `key-row-mac-iphone.cases` and `key-row-mac-ipad-mini.cases` the keys the Mac does itself in it (with a Mac that has them and one that has not, the shortcuts to pick from, Open, what a key says), its editor, the hint's steps and Bar and Keys, and the row nobody changed, for a comparison with its baseline; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `settings-two-pages-duo.cases` and `settings-two-pages-ipad.cases` its two pages side by side; `settings-favorites-duo.cases` and `settings-favorites-ipad.cases` its Favorites, the menu they are added from and Edit; `settings-favorites-drag-duo.cases` and `settings-favorites-drag-ipad.cases` a favorite carried by a finger on its handle; `settings-search-duo.cases` and `settings-search-ipad.cases` its search; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
+  `clipboard-images-ipad.cases`, the Share Clipboard group with Include Images; `recording.cases` the recording's; `settings-menus-duo.cases` Settings' first screen and every menu's page; `settings-look-duo.cases` its looks, moves and places; `language-row-duo.cases` the Language row; `settings-open-duo.cases` it opening and closing and a page coming and going, five stills of each; `full-rate-duo.cases` the frames it draws meanwhile, counted;
   `sync-notices-duo.cases` the Sill Folder's notices and Get Files' lines;
   `full-screen-refused-duo.cases` the card of a Settings › Full Screen that hid nothing, #472), compares a baseline's
   pixel for pixel (`pixeldiff.swift`: how many pixels, by how much, where; a picture of the

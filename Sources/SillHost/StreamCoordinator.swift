@@ -1396,8 +1396,8 @@ package final class StreamCoordinator {
                 self.touching[id] = nil
                 self.staleFingers.remove(id)
                 self.nativeTouch.gone(id)
-                LostInputs.forget(id)
                 self.sharpIconsSent[id] = nil
+                LostInputs.forget(id)
                 self.appsAndIconsSent.remove(id)
                 self.lastPublished[id] = nil
                 self.linkReports[id] = nil
@@ -2093,7 +2093,7 @@ package final class StreamCoordinator {
         // test host; under the AppKit loop again as they come and go while a device is connected.
         catalog.start(volumes: !synthetic)
         if appKitLoop && !synthetic { catalog.watchVolumes() }
-        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch(); watchRecentApps() }
+        if appKitLoop && !synthetic { catalog.watchSpaces(); appDates.watch(WindowCatalog.used); watchRecentApps() }
         startMacKeys()
         // The only startup line Direct Wireless adds, and only when it is on: the default path
         // prints what it always printed.
@@ -3344,7 +3344,7 @@ package final class StreamCoordinator {
             }
         case .macKey:
             // A key of a device's key row that this Mac does itself (kind 67, MacKeyHub): judged and done there, in turn.
-            guard let ask = macKeyAsk else { return }
+            guard let ask = macKeyAsk else { LostInputs.count(.undecodable, from: sender); return }
             macKeys.asked(ask, by: sender, name: deviceName(connection), at: CFAbsoluteTimeGetCurrent())
         default:
             // A kind this Sill does not know, which a newer device sends only where an older Mac skips it unharmed.
@@ -9828,17 +9828,12 @@ package final class StreamCoordinator {
             recentAppWatch.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
                 guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication, app.activationPolicy == .regular else { return }
                 let pid = app.processIdentifier
+                guard pid != getpid() else { return }        // Sill with a window open is regular too: Switch App never brings it forward (OwnApp)
                 Task { @MainActor in if let self { then(self, pid) } }
             })
         }
         watch(NSWorkspace.didActivateApplicationNotification) { $0.recentApps.used($1) }
         watch(NSWorkspace.didTerminateApplicationNotification) { $0.recentApps.quit($1) }
-    }
-
-    /// Waits for a switch of the stream under way, two seconds at most, as a gesture does.
-    private func switchOver() async {
-        let deadline = CFAbsoluteTimeGetCurrent() + 2
-        while switching, CFAbsoluteTimeGetCurrent() < deadline { try? await Task.sleep(for: .milliseconds(20)) }
     }
 
     /// Left Half, Right Half, Fill Screen, Next Display: the window that streams, or on the Desktop the one that has the
@@ -9881,7 +9876,7 @@ package final class StreamCoordinator {
         guard lockAllowed.actsOnWindows, !switching else { return MacKeyPolicy.No(lockReading.locked ? .locked : .busy) }
         let now: pid_t?
         if case .window(let id) = active { now = catalog.window(id: id)?.owningApplication?.processID } else { now = Self.activePID(trustAppKit: appKitLoop) }
-        let running = Set(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }.map(\.processIdentifier))
+        let running = Set(NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated && $0.processIdentifier != getpid() }.map(\.processIdentifier))
         guard let pid = recentApps.before(now, running: running, front: Self.frontWindows().map(\.pid)) else { return MacKeyPolicy.No(.nothing) }
         gestureChords.forget()
         if let now { recentApps.used(now) }
