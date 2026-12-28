@@ -16,9 +16,10 @@ import Foundation
 enum SettingsMenus {
     // MARK: - The menus
 
-    /// The eleven menus, in their order on the first screen.
+    /// The twelve menus, in their order on the first screen. Bar and Keys (Noah, 2026-12-27: "this and any other specifically
+    /// menu related items should now reside in a new menu"): all that is only about Sill's bar and its row of keys.
     enum Page: String, CaseIterable, Equatable, Hashable {
-        case picture, sound, touch, keyboard, controllers, pencil, files, recording, connection, look, about
+        case picture, sound, touch, bar, keyboard, controllers, pencil, files, recording, connection, look, about
 
         /// The menu's name, and its page's title.
         var title: String {
@@ -154,13 +155,20 @@ enum SettingsMenus {
         /// Send Audio, with Mute under it; Share Camera, with Front | Back and Mirror Camera under it; Share Microphone.
         case sendAudio, camera, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch
+        // Bar and Keys.
+        /// Key Row, which opens its editor (KeyRowEditor); then the row's switches: Arrow Keys, Function Keys and Standard Function
+        /// Keys, Sound Key, Hold to Lock Modifiers.
+        case keyRow, rowKeys
+        /// Hide Aa When It Can’t Be Used (AaButton; Noah, 2026-12-23), every device's.
+        case hideAa
+        /// Hold to Show Window Controls, and Hide Thumbnails While Typing (an iPhone's): the bar's thumbnails.
+        case thumbnailHold, hideThumbnails
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
-        /// The Keys group: Arrow Keys, Function Keys, Sound Key, Keyboard When Apps Opens (AppsKeyboard), Hold to Lock Modifiers, Dictated
-        /// Line Breaks and its record, Send ⌘ Shortcuts.
-        case hideThumbnails, clipboard, keys
+        /// Keyboard When Apps Opens (AppsKeyboard), Dictated Line Breaks and its record, Send ⌘ Shortcuts, a hardware keyboard's keys.
+        case clipboard, keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController
         // Apple Pencil: Pencil Pressure and Tilt and the three under it.
@@ -232,8 +240,11 @@ enum SettingsMenus {
                     .smoothing, .evenMotion, .largerPicture, .startInFullScreen, .shake, .pictureInPicture, .statsForNerds]
         // In the order its name says them.
         case .sound: return [.sendAudio, .camera, .microphone]
-        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures, .pinch]
-        case .keyboard: return [.textFields, .hideThumbnails, .clipboard, .keys]
+        case .touch: return [.touchMode, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .gestures, .pinch]
+        // The keys, then the bar's buttons and thumbnails. Start in Full Screen and Shake to Show Controls stay on Picture and
+        // Display, where they were (Noah, 2026-12-27).
+        case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails]
+        case .keyboard: return [.textFields, .clipboard, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
@@ -341,7 +352,7 @@ enum SettingsMenus {
         case .fullScreen, .startInFullScreen, .shake: return h.fullScreen
         case .favorites, .menus, .version, .deviceHeading, .testTop, .testParts, .testMore, .figuresFirst, .figuresRest, .connectionTest: return true
         case .smoothing, .trackpadSpeed, .holdThenDrag, .reverseScrolling, .followPointer, .thumbnailHold, .gestures,
-             .pinch, .textFields, .keys, .gameController, .recording,
+             .pinch, .textFields, .keyRow, .rowKeys, .keys, .gameController, .recording,
              .name, .keepInBackground, .tour, .thanks, .statsForNerds, .hideAa:
             return true
         case .evenMotion: return h.fastScreen
@@ -525,7 +536,7 @@ enum SettingsMenus {
         case "follow": return .followPointer
         case "touch": return .touchMode
         case "speed": return .trackpadSpeed
-        case "commands": return .keys
+        case "commands", "dictation": return .keys
         case "hold": return .thumbnailHold
         case "textfields": return .textFields
         case "typing": return .hideThumbnails
@@ -539,7 +550,9 @@ enum SettingsMenus {
         case "fill": return .virtualDisplay         // Fill the Picture, under Virtual Display (issue #518)
         case "start": return .startOnVirtual
         case "bring": return .bringWindows
-        case "keys": return .keys
+        case "keys": return .rowKeys
+        case "keyrow": return .keyRow
+        case "shake": return .shake
         case "camera": return .camera
         case "cameracorner": return .cameraCorner
         case "hinge": return .hingeDown

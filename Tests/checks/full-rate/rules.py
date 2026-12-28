@@ -89,11 +89,19 @@ for pattern, what in [(r"SwiftUI(?:Core)?\.withAnimation|SwiftUI(?:Core)?\.Anima
 rule(re.search(r"ContentView\(\)(?:\s*\.\w+\(\))*\s*\.runsAtFullRate\(\)", files.get("SillApp.swift", "")), "the window's whole content runs at the full rate",
      "SillApp.swift: ContentView() … .runsAtFullRate()")
 only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"FilesOverStream.swift": 1, "HostSettingsPanel.swift": 2, "TouchPadPane.swift": 1},
+only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"HostSettingsPanel.swift": 2, "KeyRowEditor.swift": 2, "KeyRowOwn.swift": 1, "TouchPadPane.swift": 1},
      "the sheets and hosting controllers are the ones known, nothing of Sill's animated in them but the trackpad's glass",
      "round what it shows with .runsAtFullRate() if anything in it is animated, then count it here")
 # The folder a file arrived in (Open): the sheet holds iOS's own file browser, and nothing of Sill's is animated in it.
 rule(not re.search(r"withAnimation|\.animation\(|phaseAnimator", files.get("FilesOverStream.swift", "")), "the folder's sheet animates nothing of Sill's",
      "FilesOverStream.swift: .runsAtFullRate() round what its sheet shows")
+# The key row's editor: a key's choices are a popover, setting a key up is a sheet, and Copy Text is a sheet of the row's. Nothing
+# of Sill's is animated in the three (the wait in Copy Text is iOS's own spinner), so none needs a clock of its own.
+editor = files.get("KeyRowEditor.swift", "")
+aside = editor[editor.find("private struct KeyChoices"):editor.find("private struct ZoneDrop")] + files.get("KeyRowCopyText.swift", "")
+rule("private struct KeyRowSetUp" in aside and "struct KeyRowCopyText" in aside and not re.search(r"withAnimation|\.animation\(|phaseAnimator|\.transition\(", aside),
+     "the key row's choices, its set-up sheet and Copy Text animate nothing of Sill's",
+     "KeyRowEditor.swift (KeyChoices, KeyRowSetUp), KeyRowCopyText.swift: .runsAtFullRate() round what the popover or the sheet shows")
 rule(not re.search(r"withAnimation|\.animation\(|phaseAnimator", files.get("ThanksPage.swift", "")), "the Thanks sheet animates nothing",
      "ThanksPage.swift: .runsAtFullRate() round its content")
 
@@ -163,7 +171,11 @@ rule(clock.count("say()") == 5 and "ScreenPace.runs(self, at: link?.isPaused == 
 # switching panels"): SwiftUI keeps it, touches and all, until its animation is wholly over.
 GOES = "end it in .lettingGo (SettingsPager.swift), or count it here if nothing in it can be touched"
 only(r"\.transition\((?![^\n]*\.lettingGo\))(?!(?:turning|settingsTransition)\(|chromeTransition\))",
-     {"CameraCornerView.swift": 2, OURS: 1, "StreamScreen.swift": 1}, "what leaves lets go of the touches, but words and what takes none", GOES)
+     {"CameraCornerView.swift": 2, OURS: 1, "KeyRowEditor.swift": 3, "StreamScreen.swift": 1}, "what leaves lets go of the touches, but words and what takes none", GOES)
+# The key row editor's three: its hint (the key that lifts, and the card under it) and its line of words lie over the page and
+# take no touch at any time, so there is none to let go of.
+rule(len(re.findall(r"\.allowsHitTesting\(false\)\s*(?:\.accessibilityHidden\(true\)\s*)?\.transition\(\.opacity\)", editor)) == 2
+     and editor.count("HintView(entry:") == 1, "the key row editor's hint and its words take no touch, coming or going", f"KeyRowEditor.swift: {GOES}")
 pager, stream = files.get("SettingsPager.swift", ""), files.get("StreamScreen.swift", "")
 rule("var lettingGo: AnyTransition { combined(with: .modifier(active: TakesTouches(on: false), identity: TakesTouches(on: true))) }" in pager
      and "{ content.allowsHitTesting(on) }" in pager, "letting go is taking no touch while it leaves", "SettingsPager.swift")

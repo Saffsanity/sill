@@ -784,7 +784,7 @@ pairing|remotedial|remotefail|camera|externalpair` (`-SillRemoteFailure
 vpnoff|timeout|timeoutip|nocellular|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|
 remoteoff` picks remotefail's words; under vpnoff, timeout, timeoutip, nocellular, refused and notsill the line that
 says which way the dial went, with Copy, #525), the settings cases `remote|remoteinternet|
-remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`, `-SillSettingsDeep test|figures` (with `-SillSettingsPage connection`: the Connection Test's page or All Figures over it) and `-SillConnectionTest start|running|good|weak|cable|away|streaming|older` (that page in the state named, every figure made up, nothing measured or sent)
+remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|bar|keyboard|controllers|pencil|files|recording|connection|look|about`, `-SillSettingsDeep test|figures` (with `-SillSettingsPage connection`: the Connection Test's page or All Figures over it) and `-SillConnectionTest start|running|good|weak|cable|away|streaming|older` (that page in the state named, every figure made up, nothing measured or sent)
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
 opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` among
 them, `cameracorner`, `hinge`, `aa`, `getfiles`, `sync`,

@@ -51,24 +51,25 @@ enum KeyframePicture {
     /// Decodes `frame`, one HEVC sample as the Mac sends it (its NAL units each behind a big-endian
     /// length of `parameterSets.nalUnitHeaderLength` bytes), and gives its picture at the tile's size
     /// for the frame's own (ConnectionList.previewPixels), or why there is none.
-    static func make(frame: Data, parameterSets: ParameterSets, bound: TimeInterval,
+    /// `whole`: at the frame's own size instead, whatever is in it (Save to Photos, a key of a row of one's own).
+    static func make(frame: Data, parameterSets: ParameterSets, bound: TimeInterval, whole: Bool = false,
                      done: @escaping (Result<CGImage, Failure>) -> Void) {
         let once = Once(done)
         // The bound is kept on another queue: a decode that never returns holds its own queue.
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + bound) { once.call(.failure(.timedOut)) }
-        queue.async { once.call(picture(frame: frame, parameterSets: parameterSets)) }
+        queue.async { once.call(picture(frame: frame, parameterSets: parameterSets, whole: whole)) }
     }
 
     /// The whole decode, synchronously.
-    static func picture(frame: Data, parameterSets: ParameterSets) -> Result<CGImage, Failure> {
+    static func picture(frame: Data, parameterSets: ParameterSets, whole: Bool = false) -> Result<CGImage, Failure> {
         let format: CMVideoFormatDescription
         switch formatDescription(parameterSets) {
         case .success(let f): format = f
         case .failure(let e): return .failure(e)
         }
         let dimensions = CMVideoFormatDescriptionGetDimensions(format)
-        guard let (width, height) = ConnectionList.previewPixels(video: CGSize(width: CGFloat(dimensions.width),
-                                                                               height: CGFloat(dimensions.height)))
+        guard let (width, height) = whole ? (Int(dimensions.width), Int(dimensions.height))
+            : ConnectionList.previewPixels(video: CGSize(width: CGFloat(dimensions.width), height: CGFloat(dimensions.height)))
         else { return .failure(.format(-1)) }
         let sample: CMSampleBuffer
         switch sampleBuffer(frame, format: format) {
@@ -78,7 +79,7 @@ enum KeyframePicture {
         // The decoder's own picture at the tile's size, in BGRA: VideoToolbox scales it, so a 5K frame
         // never has to be held whole in memory as RGB. Should that fail, the frame is decoded once more
         // at its own size, and the drawing below scales it.
-        var decoded = decode(sample, format: format, size: (width, height))
+        var decoded = decode(sample, format: format, size: whole ? nil : (width, height))
         if case .failure = decoded { decoded = decode(sample, format: format, size: nil) }
         let buffer: CVImageBuffer
         switch decoded {
@@ -90,6 +91,7 @@ enum KeyframePicture {
         var full: CGImage?
         if curve.isOn { full = HDRPicture.standard(buffer, curve: curve) } else { VTCreateCGImageFromCVPixelBuffer(buffer, options: nil, imageOut: &full) }
         guard let full else { return .failure(.image) }
+        if whole { return .success(full) }
         // Drawn into a bitmap of the tile's size: the pixels the black test reads and the JPEG is made of.
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
