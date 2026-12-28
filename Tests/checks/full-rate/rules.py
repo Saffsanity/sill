@@ -147,7 +147,7 @@ full = files.get("FullRate.swift", "")
 rule("window.addGestureRecognizer(new)" in full and "if scrolled { Moves.moved() }" in full and "cancelsTouchesInView = false" in full
      and "func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }" in full and not re.search(r"state = \.(?:began|recognized|ended|changed)", full),
      "every finger is heard and none taken, and what it scrolled is followed", "FullRate.swift, TouchWatch")
-rule("FramePace.ask(stream: fastest, screen: fastest)" in full and "        if !asks { stop() }\n" in full,
+rule("var ask = FramePace.full(screen: fastest)" in full and "        if !asks { stop() }\n" in full,
      "the screen's fastest is asked for, and at rest there is no link", "FullRate.swift")
 rule("        #endif\n        keepFast(draws)\n" in full and "        keepFast(Moves.draws)\n" in full and "        keepFast(false)\n" in full
      and "FastClock(runs: clock.runs, turn: clock.turn)" in full and "if clock.runs != runs { clock.runs = runs }" in full,
@@ -164,8 +164,14 @@ rule("if runs { Runner().id(turn).transition(.identity) }" in runner and ".paddi
      and "#else\n        return plain\n" in runner and ".watched" not in runner and ".offset(" not in runner, "by a point that goes along in the layout, which is what SwiftUI asks 120 for, itself not watched",
      f"{OURS}, FastClock")
 clock = files.get("FrameClock.swift", "")
-rule(clock.count("say()") == 5 and "ScreenPace.runs(self, at: link?.isPaused == false ? ask : nil)" in clock,
-     "the picture's clock says when the screen runs for it", "FrameClock.say at each start, stop and new link")
+rule(clock.count("apply()") == 5 and "guard let link else { ScreenPace.runs(self, at: nil); return }" in clock and "ScreenPace.runs(self, at: ask.flatMap { $0.minimum >= FramePace.unasked ? $0 : nil })" in clock,
+     "the picture's clock says when the screen runs for it, and at what", "FrameClock.apply at each start, stop, new link and new rate")
+rule("let changed = follows.used(at: CACurrentMediaTime())\n" in clock and "        lock.unlock()\n        if changed { apply() }\n" in clock, "a touch asks for the full rate there and then", "FrameClock.used")
+rule("let rises = follows.frame(at: t) && hasLink" in clock and "if rises { DispatchQueue.main.async { [weak self] in self?.apply() } }" in clock
+     and "let changed = follows.refreshed(at: now), rests = !follows.moves" in clock and "if link.isPaused == runs { link.isPaused = !runs }" in clock,
+     "the arriving frames raise it, a refresh lowers it, and at rest the link stands still", "FrameClock")
+rule("guard now != fast || (now && full.preferred != before) else { return }" in full and "guard now != pace || hz != paces else { return }" in corner,
+     "a style round the camera goes down with the screen, from a finger's 120 to the picture's 80", "ScreenPace.runs, CameraCornerView.paced")
 
 # 5. What leaves takes no touch from the moment it is told to go (Noah, 2026-12-24: "touch takes a second to start working when
 # switching panels"): SwiftUI keeps it, touches and all, until its animation is wholly over.
