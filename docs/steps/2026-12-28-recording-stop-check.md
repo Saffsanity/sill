@@ -1,4 +1,4 @@
-**A check for the order of a recording's end (branch `recording-stop-check` from main at d46c44fd0, #777 merged in).**
+**A check for the order of a recording's end (branch `recording-stop-check` from main at d46c44fd0, #777 merged in; draft PR #789).**
 
 Follows notlikki's #777, the mend for their #776. Their commit is in this branch; the app's code is theirs, but for one
 comment here (`StreamRecorder.stop` said "from any thread").
