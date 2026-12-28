@@ -142,6 +142,8 @@ check("a quality that fits: at most 70% of what gets through, never a higher one
 let encoder = with { $0.picture.shown = 60; $0.picture.arrived = 60; $0.picture.encoded = 60; $0.picture.encodeMs = 15.2 }
 check("an encoder too slow", W.answer(encoder, phone) == "Only 60 of 120 frames a second reach the screen."
       && W.advice(encoder, phone) == ["Choose Standard resolution, or turn on Prioritize Encoding Speed: Mac mini keeps up with 60 of 120 frames a second."], W.advice(encoder, phone))
+check("frames that arrived, where the device can't say what it showed", W.answer(with { $0.picture.shown = 60; $0.picture.arrived = 60; $0.picture.encoded = 60; $0.picture.arrivedOnly = true }, phone)
+      == "Only 60 of 120 frames a second arrive.")
 check("Low Power Mode is named only where the picture suffers", W.advice(with { $0.device.lowPower = true }, phone).isEmpty
       && W.advice(with { $0.device.lowPower = true; $0.picture.shown = 60 }, phone) == ["Turn off Low Power Mode on this iPhone."])
 check("hot", W.answer(with { $0.device.heat = "critical"; $0.picture.shown = 60 }, phone) == "This iPhone is hot, which slows it down.")

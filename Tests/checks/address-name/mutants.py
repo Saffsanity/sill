@@ -17,7 +17,7 @@ RULE = [
     ("Esc keeps what was typed", F, "mutating func cancel() { typed = nil; problem = nil }", "mutating func cancel() { problem = nil }"),
     ("Esc keeps the words", F, "mutating func cancel() { typed = nil; problem = nil }", "mutating func cancel() { typed = nil }"),
     ("no name is no address", F, "        guard !name.isEmpty else { return nil }\n", ""),
-    ("a zone's own words lost", F, "        case .failure(.zone): return \"Remove the part after %: it only works on this network.\"\n", ""),
+    ("a zone's own words lost", F, "        case .failure(.zone): return String(localized: \"Remove the part after %: it only works on this network.\")\n", ""),
     # The row's words (issue #511, its second half).
     ("asked for though the router said", F, "routerSilent && saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty", "saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty"),
     ("asked for though a name is saved", F, "routerSilent && saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty", "routerSilent"),

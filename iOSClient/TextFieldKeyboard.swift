@@ -140,11 +140,11 @@ struct TextFieldKeyboard: Equatable {
 
     /// The words, in Settings › Keyboard and Dictation.
     enum Copy {
-        static let title = "Keyboard for Text Fields"
+        static let title = String(localized: "Keyboard for Text Fields")
         static func footnote(mac: String) -> String {
-            "Tap a text field on \(mac) and the keyboard comes up by itself. It goes away when you leave the field. Not in Full Screen or with a keyboard connected."
+            String(localized: "Tap a text field on \(mac) and the keyboard comes up by itself. It goes away when you leave the field. Not in Full Screen or with a keyboard connected.")
         }
-        static func olderMac(mac: String) -> String { "Update Sill on \(mac) to use this." }
+        static func olderMac(mac: String) -> String { String(localized: "Update Sill on \(mac) to use this.") }
     }
 }
 

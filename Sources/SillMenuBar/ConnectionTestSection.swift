@@ -49,7 +49,7 @@ struct ConnectionTestSection: View {
         } header: {
             Text("Connection Test")
         } footer: {
-            Footnote("To test a device with this Mac, start on the device: Settings › Connection and Security › Connection Test.")
+            Footnote(String(localized: "To test a device with this Mac, start on the device: Settings › Connection and Security › Connection Test."))
         }
         .sheet(item: $shown) { s in ConnectionTestResult(note: s.note, now: now) { shown = nil } }
     }
@@ -108,7 +108,7 @@ struct ConnectionTestResult: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Words.title).font(.title3.weight(.semibold))
-                Text([report.macAlone == true ? "This Mac alone" : "With \(note.device)", ConnectionTestSection.when(report, now: now ?? Date())].joined(separator: ", "))
+                Text([report.macAlone == true ? String(localized: "This Mac alone") : String(localized: "With \(note.device)"), ConnectionTestSection.when(report, now: now ?? Date())].joined(separator: ", "))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             ScrollView {
@@ -122,7 +122,7 @@ struct ConnectionTestResult: View {
                     copied = true
                 }
                 .help(Words.copyNote)
-                Button(figures ? "Back to the Result" : "\(Words.allFigures)…") { figures.toggle() }
+                Button(figures ? String(localized: "Back to the Result") : "\(Words.allFigures)…") { figures.toggle() }
                 Spacer()
                 Button("Done", action: done).keyboardShortcut(.defaultAction)
             }

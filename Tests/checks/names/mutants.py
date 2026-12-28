@@ -14,7 +14,7 @@ M = [
     # A pairing ask, and the window order's key
     ("an ask's own name bare", H, '        if let n = NameRules.own(own) { return "\\u{201C}\\(n)\\u{201D}" }', '        if let n = NameRules.own(own) { return n }'),
     ("an ask's model word in quotes", H, '        if w != "Device" { return w }', '        if w != "Device" { return "\\u{201C}\\(w)\\u{201D}" }'),
-    ("the ask's line: \"the\" before a name", H, 'asker.hasPrefix("\\u{201C}") ? asker : "the \\(asker)"', '"the \\(asker)"'),
+    ("the ask's line: \"the\" before a name", H, 'asker.hasPrefix("\\u{201C}") ? asker : String(localized: "the \\(asker)")', 'String(localized: "the \\(asker)")'),
     ("the order by name though pinned", I, '        if let macID, !macID.isEmpty { return "Sill.windowOrder.id." + macID }\n', ''),
     ("the order before names never read", I, '        return own == byName ? [own] : [own, byName]', '        return [own]'),
     ("the Mac renamed: its order loaded afresh", I, '    static func loads(was: String, now: String) -> Bool { was.isEmpty && !now.isEmpty }',

@@ -28,11 +28,11 @@ enum CameraCorner {
         /// Its name in the Settings panel's menu, the name a swipe shows, and VoiceOver's value.
         var name: String {
             switch self {
-            case .none: return "None"
-            case .ripples: return "Ripples"
-            case .dots: return "Dots"
-            case .sunRays: return "Sun Rays"
-            case .macBattery: return "Mac Battery"
+            case .none: return String(localized: "None")
+            case .ripples: return String(localized: "Ripples")
+            case .dots: return String(localized: "Dots")
+            case .sunRays: return String(localized: "Sun Rays")
+            case .macBattery: return String(localized: "Mac Battery")
             }
         }
 
@@ -769,24 +769,29 @@ enum CameraCorner {
 
     enum Copy {
         /// The Settings panel's row, on the iPhone Duo and on an iPhone with a Dynamic Island.
-        static let rowTitle = "Around the Camera"
+        static let rowTitle = String(localized: "Around the Camera")
         /// Under it: where it shows and how to change it there; and the Mac Battery, or why it is not in the menu.
         /// `island`: an iPhone with a Dynamic Island, not the Duo.
         static func footnote(mac: String, batteryOffered: Bool, island: Bool = false) -> String {
             let first = island
-                ? "Sill draws around the Dynamic Island. With the iPhone sideways, swipe left or right above or below it to change it."
-                : "On the cover, closed, Sill draws around the camera. Swipe sideways there to change it."
-            return batteryOffered ? first + " Mac Battery shows \(mac)’s charge."
-                                  : first + " Mac Battery is for a Mac with a battery that runs the latest Sill."
+                ? String(localized: "Sill draws around the Dynamic Island. With the iPhone sideways, swipe left or right above or below it to change it.")
+                : String(localized: "On the cover, closed, Sill draws around the camera. Swipe sideways there to change it.")
+            return batteryOffered ? first + sentenceGap + String(localized: "Mac Battery shows \(mac)’s charge.")
+                                  : first + sentenceGap + String(localized: "Mac Battery is for a Mac with a battery that runs the latest Sill.")
         }
         /// VoiceOver's name for the column's one element; its value is the style (`value`), and it is adjustable.
-        static let label = "Around the camera"
+        static let label = String(localized: "Around the camera")
         static func value(_ style: Style, battery: MacBattery?) -> String {
             guard style == .macBattery, let percent = battery?.percent else { return style.name }
-            return "Mac Battery, \(percent) percent" + (battery?.charging == true ? ", charging" : "")
-                + (battery?.lowPower == true ? ", Low Power Mode" : "")
+            return [String(localized: "Mac Battery, \(percent) percent"), battery?.charging == true ? String(localized: "charging") : nil,
+                    battery?.lowPower == true ? String(localized: "Low Power Mode") : nil].compactMap { $0 }.joined(separator: ", ")
         }
         /// The percent beside the ring.
         static func percent(_ percent: Int) -> String { "\(percent)%" }
     }
+}
+
+/// Between two sentences joined into one footnote: a space in English, none in Chinese and Japanese.
+private var sentenceGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }

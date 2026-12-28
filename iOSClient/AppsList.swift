@@ -19,10 +19,10 @@ enum AppSort: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .aToZ: return "A to Z"
-        case .zToA: return "Z to A"
-        case .lastUsed: return "Last Used"
-        case .lastUpdated: return "Last Updated"
+        case .aToZ: return String(localized: "A to Z")
+        case .zToA: return String(localized: "Z to A")
+        case .lastUsed: return String(localized: "Last Used")
+        case .lastUpdated: return String(localized: "Last Updated")
         }
     }
 
@@ -47,16 +47,16 @@ enum AppSort: String, CaseIterable {
 
 enum AppsList {
     enum Copy {
-        static let open = "Open now", favorites = "Favorites", all = "All apps"
-        static let button = "Sort and Favorites"
-        static let sortTitle = "Sort All Apps By"
-        static let show = "Show Favorites", edit = "Edit Favorites", done = "Done"
-        static let add = "Add to Favorites", remove = "Remove from Favorites"
-        static let up = "Move Up", down = "Move Down"
+        static let open = String(localized: "Open now"), favorites = String(localized: "Favorites"), all = String(localized: "All apps")
+        static let button = String(localized: "Sort and Favorites")
+        static let sortTitle = String(localized: "Sort All Apps By")
+        static let show = String(localized: "Show Favorites"), edit = String(localized: "Edit Favorites"), done = String(localized: "Done")
+        static let add = String(localized: "Add to Favorites"), remove = String(localized: "Remove from Favorites")
+        static let up = String(localized: "Move Up"), down = String(localized: "Move Down")
         /// Under a sort the Mac is too old for.
-        static func update(mac: String) -> String { "Update Sill on \(mac)" }
+        static func update(mac: String) -> String { String(localized: "Update Sill on \(mac)") }
         /// VoiceOver's, for an open app that is a favorite.
-        static let mark = "Favorite"
+        static let mark = String(localized: "Favorite")
     }
 
     struct Sections: Equatable {
@@ -101,9 +101,9 @@ enum AppsList {
         let date = min(Date(timeIntervalSince1970: seconds), now), ago = now.timeIntervalSince(date)
         let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
         if days == 0 {
-            if sort == .lastUpdated { return "Today" }
-            if ago < 60 { return "Now" }
-            return ago < 3600 ? "\(Int(ago / 60)) min. ago" : "\(Int(ago / 3600)) hr. ago"
+            if sort == .lastUpdated { return String(localized: "Today") }
+            if ago < 60 { return String(localized: "Now") }
+            return ago < 3600 ? String(localized: "\(Int(ago / 60)) min. ago") : String(localized: "\(Int(ago / 3600)) hr. ago")
         }
         if days == 1 { return "Yesterday" }
         let words = DateFormatter()
