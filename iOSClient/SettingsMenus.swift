@@ -27,6 +27,7 @@ enum SettingsMenus {
             case .picture: return String(localized: "Picture and Display")
             case .sound: return String(localized: "Sound, Camera and Microphone")
             case .touch: return String(localized: "Touch and Trackpad")
+            case .bar: return String(localized: "Bar and Keys")
             case .keyboard: return String(localized: "Keyboard and Dictation")
             case .controllers: return String(localized: "Game Controllers")
             case .pencil: return String(localized: "Apple Pencil")
@@ -167,8 +168,12 @@ enum SettingsMenus {
         // Keyboard and Dictation.
         /// Keyboard for Text Fields (TextFieldKeyboard).
         case textFields
+        case clipboard
+        /// Laptop Keyboard and, while it is on, Controls in the Crease and Swipe to Type under it (an iPhone Duo's): the keyboard's, not
+        /// the bar's, so they stay here in a section of their own.
+        case laptopKeys
         /// Keyboard When Apps Opens (AppsKeyboard), Dictated Line Breaks and its record, Send ⌘ Shortcuts, a hardware keyboard's keys.
-        case clipboard, keys
+        case keys
         // Game Controllers: Game Controller, then Touch Controller.
         case gameController
         // Apple Pencil: Pencil Pressure and Tilt and the three under it.
@@ -193,10 +198,9 @@ enum SettingsMenus {
         case liveActivities
         case unlock
         // Look.
-        /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Hide Aa When It Can’t
-        /// Be Used (AaButton; Noah, 2026-12-23), every device's; then Language (AppLanguage; Noah, 2026-12-25), the one row
-        /// here that leaves Sill, for iOS's own page.
-        case appIcon, cameraCorner, hingeDown, hideAa, language
+        /// Hinge Down When Sideways (CoverTurning) after Around the Camera, both the iPhone Duo's; then Language (AppLanguage; Noah,
+        /// 2026-12-25), the one row here that leaves Sill, for iOS's own page.
+        case appIcon, cameraCorner, hingeDown, language
         // About and Help: Take the Tour, What's New and Set Up Sill Again, then Sponsors and Contributors.
         case tour, thanks
         // Connection Test's own pages (`Deep`).
@@ -244,13 +248,13 @@ enum SettingsMenus {
         // The keys, then the bar's buttons and thumbnails. Start in Full Screen and Shake to Show Controls stay on Picture and
         // Display, where they were (Noah, 2026-12-27).
         case .bar: return [.keyRow, .rowKeys, .hideAa, .thumbnailHold, .hideThumbnails]
-        case .keyboard: return [.textFields, .clipboard, .keys]
+        case .keyboard: return [.textFields, .clipboard, .laptopKeys, .keys]
         case .controllers: return [.gameController]
         case .pencil: return [.pencil]
         case .files: return [.sendFiles, .getFiles, .syncFolder]
         case .recording: return [.recording]
         case .connection: return [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock]
-        case .look: return [.appIcon, .cameraCorner, .hingeDown, .hideAa, .language]
+        case .look: return [.appIcon, .cameraCorner, .hingeDown, .language]
         case .about: return [.tour, .thanks]
         }
     }
@@ -372,7 +376,7 @@ enum SettingsMenus {
         case .liveActivities: return h.liveActivities
         case .appIcon: return h.appIcon
         case .cameraCorner: return h.aroundCamera
-        case .hingeDown: return h.duo
+        case .hingeDown, .laptopKeys: return h.duo
         case .language: return h.language
         }
     }
@@ -465,15 +469,19 @@ enum SettingsMenus {
             add(String(localized: "scrolling", comment: "In the line under Touch and Trackpad: Reverse Scrolling"))
             add(String(localized: "gestures", comment: "In the line under Touch and Trackpad: Three-Finger Gestures"))
             add(String(localized: "pinch", comment: "In the line under Touch and Trackpad: what Pinch does"))
+        case .bar:
+            add(String(localized: "your keys"))
+            add(String(localized: "arrow keys"), h.arrowKeys)
+            add(String(localized: "function keys"))
+            add(String(localized: "the Sound key"))
+            add(String(localized: "modifier keys"))
+            add(String(localized: "the Aa button"))
+            add(String(localized: "thumbnails", comment: "In the line under Bar and Keys: Hold to Show Window Controls, Hide Thumbnails While Typing"))
         case .keyboard:
             add(String(localized: "text fields"))
             add(String(localized: "the clipboard"), h.clipboard)
             add(String(localized: "Laptop Keyboard"), h.duo)
-            add(String(localized: "arrow keys"), h.arrowKeys)
-            add(String(localized: "function keys"))
-            add(String(localized: "the Sound key"))
             add(String(localized: "the Apps list"))
-            add(String(localized: "modifier keys"))
             add(String(localized: "dictated line breaks"))
             add(String(localized: "⌘ shortcuts"), h.macKeyCommands)
         case .controllers:
@@ -506,7 +514,6 @@ enum SettingsMenus {
             add(String(localized: "App Icon"), h.appIcon)
             add(String(localized: "Around the Camera"), h.aroundCamera)
             add(String(localized: "turning sideways"), h.duo)
-            add(String(localized: "the Aa button"))
             add(String(localized: "language"), h.language)
         case .about:
             add(String(localized: "the tour"))
@@ -553,6 +560,7 @@ enum SettingsMenus {
         case "keys": return .rowKeys
         case "keyrow": return .keyRow
         case "shake": return .shake
+        case "laptop": return .laptopKeys
         case "camera": return .camera
         case "cameracorner": return .cameraCorner
         case "hinge": return .hingeDown
@@ -585,7 +593,7 @@ enum SettingsMenus {
 
     /// Every key `anchor` takes, for the check and docs/BUILD-AND-RUN.md.
     static let anchorKeys = ["gestures", "sound", "mute", "reverse", "follow", "touch", "speed", "commands", "hold", "textfields", "typing",
-                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys",
+                             "clipboard", "clipboardgroup", "pinch", "pip", "holddrag", "fullscreen", "vdesk", "hdr", "fill", "start", "bring", "keys", "keyrow", "shake", "laptop", "dictation",
                              "camera", "cameracorner", "hinge", "aa", "language", "appicon", "recording", "pencil", "files", "getfiles", "sync", "thanks",
                              "name", "gamepad", "mic", "unlock", "background", "live", "direct", "test", "away", "awayrate", "smoothing", "evenmotion", "tour",
                              "setup", "stats"]

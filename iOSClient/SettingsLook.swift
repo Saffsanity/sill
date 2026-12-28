@@ -61,7 +61,7 @@ enum SettingsLook: String, CaseIterable, Sendable {
     /// that is less than the rate chosen (`showsNote`, its words).
     static func qualityNow(fps: Int, fastLink: Bool, fastLinkNote: String, showsNote: String?, applies: String) -> String {
         var parts: [String] = []
-        if fps > 60, showsNote == nil { parts.append(String(localized: "At \(fps) fps the stream gets twice Quality’s rate.")) }
+        if fps > 60, showsNote == nil { parts.append(share(fps)) }
         if fastLink { parts.append(fastLinkNote) }
         if let showsNote { parts.append(showsNote) }
         return (parts + [applies]).joined(separator: sentenceGap)
@@ -69,11 +69,15 @@ enum SettingsLook: String, CaseIterable, Sendable {
 
     /// Under the Mac's rows: which every device shares. Frame Rate is each device's own since 2026-12-27.
     static func applies(device: String, mac: String) -> String {
-        "Frame Rate is for this \(device). The others apply to every device streaming from \(mac). The stream restarts for a moment."
+        String(localized: "Frame Rate is for this \(device). The others apply to every device streaming from \(mac). The stream restarts for a moment.")
     }
 
     /// How much of Quality's rate, which is per 60 fps, a faster stream gets (StreamRate.bitrate).
-    private static func share(_ fps: Int) -> String { fps == 120 ? "twice" : fps == 80 ? "a third more than" : "more than" }
+    private static func share(_ fps: Int) -> String {
+        fps == 120 ? String(localized: "At \(fps) fps the stream gets twice Quality’s rate.")
+            : fps == 80 ? String(localized: "At \(fps) fps the stream gets a third more than Quality’s rate.")
+            : String(localized: "At \(fps) fps the stream gets more than Quality’s rate.")
+    }
 
     /// Full Screen the last row of the everyday card, not a card of its own with its own footnote.
     var fullScreenInCard: Bool { self == .b }

@@ -261,8 +261,8 @@ struct StreamScreen: View {
     private var scannerOverride: CodeScanner.Mode? = nil
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The stream panel's size in points, reported by whichever layout is showing.
-    @State private var panelSize: CGSize = .zero
+    /// The stream panel's size in points, as the layout on screen reports it; not one on its way out (PanelSizes).
+    @State private var panels = PanelSizes<DuoLayout>()
     /// The Unlock button's height as drawn (UnlockPolicy.buttonTop places it by it).
     @State private var unlockHeight: CGFloat = 62
     @Environment(\.displayScale) private var screenScale
@@ -360,6 +360,9 @@ struct StreamScreen: View {
     /// The window's safe area while the controls last showed (its status bar's room included): where the swipe
     /// in's preview lays them out, so they land where the shown layout puts them; nil before any was read.
     @State private var shownInsets: FullScreenPolicy.Insets? = nil
+    /// Laptop Keyboard, and Use When Open Flat under it (LaptopFlat): the laptop pose's layout on a Duo open flat and upright.
+    @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn
+    @AppStorage(LaptopFlat.switchKey) private var laptopFlatOn = LaptopFlat.defaultOn
     /// The picture's shape as the halves last took it with the controls shown (StreamClient.duoPaneAspect): the touch
     /// controller's place upright (`touchPad`).
     @State private var shownAspect: CGFloat? = nil
@@ -465,8 +468,10 @@ struct StreamScreen: View {
             // the layouts take it (`posture`): in Full Screen on the inner display the hinge does not count, open flat
             // whatever it reads (DuoPosture.forLayout; Noah, 2026-12-21).
             let hidden = chromeHidden
+            // Before that, Use When Open Flat (LaptopFlat): open flat and upright as half folded like a laptop (`posed`).
             let read = DuoPosture.read(geo, duoEnvironment)
-            let posture = read.forLayout(controlsHidden: hidden)
+            let posed = read.asLaptop(LaptopFlat.on(laptopKeyboard: laptopKeyboardOn, whenFlat: laptopFlatOn), in: geo.size)
+            let posture = posed.forLayout(controlsHidden: hidden)
             // Larger Picture on a phone held upright: the software keyboard its rows are kept above;
             // none with the switch off, while the Desktop or nothing streams (`largerPictureNow`),
             // sideways, on an iPad, on the iPhone Duo (a hinge), and where the picture would be no
@@ -522,7 +527,7 @@ struct StreamScreen: View {
             // inner display a fold while the controls show changes the panel alone, and hiding them leaves the room as it was.
             let hiddenRoomPlain = FullScreenPolicy.hiddenRoom(reader: geo.size, readerInsets: Self.insets(geo.safeAreaInsets), insets: insets,
                                                               choice: Self.roomChoice, topIsStatusBar: !DuoLayout.phoneArrangement,
-                                                              foldTop: read.forLayout(controlsHidden: true).info(in: geo.size).horizontalBand?.minY)
+                                                              foldTop: posed.forLayout(controlsHidden: true).info(in: geo.size).horizontalBand?.minY)
             let coverRoom = coverRooms.map { CGRect(origin: .zero, size: CameraCorner.fullScreenSpace($0).size) }
             let hiddenRoom = coverRoom ?? side.map {
                 $0.movedDown(readerTop).room(hiddenRoomPlain,
@@ -531,7 +536,7 @@ struct StreamScreen: View {
                                              pictureTop: sideTop + readerTop)
             } ?? hiddenRoomPlain
             // Where the touch controller stands while it is on, and so whether the picture takes touches beside it.
-            let controller = touchPadPlace(geo, posture: read, insets: insets, hidden: hidden)
+            let controller = touchPadPlace(geo, posture: posed, insets: insets, hidden: hidden)
             ZStack {
                 Group {
                     layouts(duo, size: geo.size, posture: posture, largerKeyboard: largerKeyboard, hidden: hidden, room: room,
@@ -572,7 +577,7 @@ struct StreamScreen: View {
                 // The swipe in from the left bezel, while it drags: the interface as it will be, coming in
                 // with the finger over the hidden picture, which shows through its picture's pane.
                 if hidden, let progress = reveal {
-                    revealPreview(progress, size: geo.size, posture: read, insets: insets, cover: cover)
+                    revealPreview(progress, size: geo.size, posture: posed, insets: insets, cover: cover)
                 }
                 // The touch controller (TouchPadLayer; off unless turned on): over the layouts and the swipe in's preview,
                 // so it stands still while the controls come and go around it.
@@ -643,8 +648,6 @@ struct StreamScreen: View {
                    let place = tourTargets[.trackpad] ?? tourTargets[.stream] {
                     let onPad = tourTargets[.trackpad] != nil
                     HDRNoticeCard(mac: client.macName.isEmpty ? String(localized: "the Mac") : client.macName, rate: fps, about: about,
-                                  levers: HDRLever.offered(rate: fps, captureScale: state.settings.captureScale, paired: state.takesVirtualDesktop),
-                    HDRNoticeCard(mac: client.macName.isEmpty ? "the Mac" : client.macName, rate: fps, about: about,
                                   levers: HDRLever.offered(rate: fps, about: about, rates: client.frameRates, captureScale: state.settings.captureScale, paired: state.takesVirtualDesktop),
                                   choose: { client.changeSettings($0.change); client.hdrNotice.close() },
                                   close: { withAnimation(.easeOut(duration: 0.2)) { client.hdrNotice.close() } })
@@ -678,6 +681,7 @@ struct StreamScreen: View {
                     HostSettingsPanel(client: client, close: { closeSettings(.done) }, pairThisDevice: openPairingOverlay,
                                       takeTour: takeTour, whatsNew: showWhatsNew, setUpAgain: setUpAgain, fullScreen: fullScreenRow, bottomInset: insets.bottom,
                                       startRow: settingsRow)
+                        .environment(\.duoFold, posture.bentInfo(in: geo.size))     // a fold that is there (LaptopFlat)
                         .transition(settingsTransition(height: geo.size.height, topInset: insets.top))
                         .zIndex(1)
                 }
@@ -740,6 +744,7 @@ struct StreamScreen: View {
             }
             .onChange(of: layout, initial: true) { _, now in layoutChanged(to: now) }
             .onChange(of: hiddenRoom.size, initial: true) { _, size in hiddenRoomSize = size }
+            .onChange(of: duo, initial: true) { _, now in panels.showing = now }
             // Full Screen on the Duo's cover: the space the Mac is told in place of the picture's own frame.
             .onChange(of: hidden ? coverRoom?.size ?? .zero : .zero, initial: true) { _, size in coverSpace = size }
             // The Duo's cover column, for a thumbnail's lights (drawn outside this reader).
@@ -774,9 +779,9 @@ struct StreamScreen: View {
             }
             #endif
             .modifier(FullScreenSystem(hidden: hidden))
-            // Laptop Keyboard is the keyboard of the laptop pose: nothing brings iOS's over it by itself. The hinge as read,
-            // so that Full Screen's end, which puts a keyboard back, knows it already.
-            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && read.info(in: geo.size).horizontalBand != nil,
+            // Laptop Keyboard is the keyboard of the laptop pose: nothing brings iOS's over it by itself. Not as Full Screen
+            // has it, so that Full Screen's end, which puts a keyboard back, knows it already.
+            .modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && posed.info(in: geo.size).horizontalBand != nil,
                                           controlsHidden: hidden, controller: TouchPadDebug.shows(client.touchPadShown),
                                           swipeAsks: { client.swipeAsksTextFocus = $0; client.updateTextFocusAsk() },
                                           note: { [weak client] in client?.noteForMac($0) }))
@@ -879,7 +884,7 @@ struct StreamScreen: View {
         }
         // Rotation animates, and a Mac window resize restarts the stream, so let the size settle.
         // (While `coverSpace` is what the Mac is told, the picture's own frame says nothing: it moves for iOS's disc.)
-        .onChange(of: panelSize) { _, _ in if coverSpace == .zero { sendViewport(after: 0.25) } }
+        .onChange(of: panels.now) { _, _ in if coverSpace == .zero { sendViewport(after: 0.25) } }
         // The room with the controls hidden (a turn, a fold, a resized window): the Mac tells a turn from a tap by it.
         .onChange(of: hiddenRoomSize) { _, _ in sendViewport(after: 0.25) }
         .onChange(of: coverSpace) { _, _ in sendViewport(after: 0.25) }
@@ -1074,7 +1079,7 @@ struct StreamScreen: View {
                 try? await Task.sleep(for: .seconds(delay))
                 if Task.isCancelled { return }
             }
-            let panel = coverSpace.width > 0 && coverSpace.height > 0 ? coverSpace : panelSize
+            let panel = coverSpace.width > 0 && coverSpace.height > 0 ? coverSpace : panels.now
             guard client.connected, panel.width > 0, panel.height > 0 else { return }
             let fps = client.askedFPS
             // The room with the controls hidden (phase 2b): none before the screen has measured one.
@@ -2161,9 +2166,9 @@ struct StreamScreen: View {
             landscape(bar: .compact, width: size.width, fold: posture.info(in: size), screen: size, hidden: hidden,
                       room: room, preview: preview, side: side, discTop: discTop, beside: beside)
         case .innerPortrait:
-            portrait(metrics: .regular, hidden: hidden, room: room, preview: preview)
+            portrait(duo, metrics: .regular, hidden: hidden, room: room, preview: preview)
         case .outerPortrait:
-            portrait(metrics: DuoLayout.phoneArrangement ? .phone : .compact, largerKeyboard: largerKeyboard,
+            portrait(duo, metrics: DuoLayout.phoneArrangement ? .phone : .compact, largerKeyboard: largerKeyboard,
                      hidden: hidden, room: room, preview: preview, cover: cover)
         }
     }
@@ -2196,6 +2201,7 @@ struct StreamScreen: View {
             // The controls as they will land, so in the pose as read: on the inner display the laptop pose's halves even
             // while the picture behind them is Full Screen's, open flat (DuoPosture.forLayout).
             .environment(\.duoFold, posture.info(in: size))
+            .environment(\.duoBentFold, posture.bentInfo(in: size))
             .environment(\.duoEnvironment, duoEnvironment)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -2802,7 +2808,7 @@ struct StreamScreen: View {
 
     /// `largerKeyboard`: Larger Picture's keyboard on a phone (see `body`), nil otherwise. `hidden`, `room`,
     /// `preview`: full screen's, as `landscape`'s.
-    private func portrait(metrics: PortraitMetrics, largerKeyboard: CGFloat? = nil, hidden: Bool = false,
+    private func portrait(_ duo: DuoLayout, metrics: PortraitMetrics, largerKeyboard: CGFloat? = nil, hidden: Bool = false,
                           room: CGRect = .zero, preview: Bool = false, cover: (PhonePortraitLayout.Column, CGFloat)? = nil) -> some View {
         PortraitStreamScreen(client: client, metrics: metrics, drawerOpen: $drawerOpen,
                              drawerSearchPending: $drawerSearchPending,
@@ -2812,7 +2818,7 @@ struct StreamScreen: View {
                              settingsOpen: settingsOpen,
                              setSettings: { setSettings($0, restoreKeyboard: $1) },
                              menusOpened: menusOpened, menusClosed: menusClosed,
-                             onPanelSize: { if !preview { panelSize = $0 } },
+                             onPanelSize: { if !preview { panels.report($0, by: duo) } },
                              linkLine: streamLine,
                              linkLineLines: streamLineLines,
                              largerKeyboard: largerKeyboard,
@@ -2924,7 +2930,7 @@ struct StreamScreen: View {
             .tourTarget(.stream)
             .padding(.top, discTop)
             // The panel itself, inside the padding below, with what it gives iOS's disc: the size the host fits the Mac window to.
-            .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { panelSize = $0 })
+            .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { panels.report($0, by: DuoLayout.of(screen)) })
             // 8 pt all round (none edge to edge); full screen, the room (the panel's frame is the room, in this area's space).
             .padding(hidden ? EdgeInsets(top: room.minY, leading: room.minX, bottom: max(0, screen.height - room.maxY),
                                          trailing: max(0, screen.width - room.maxX))

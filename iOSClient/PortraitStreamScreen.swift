@@ -189,6 +189,8 @@ struct PortraitStreamScreen: View {
     /// Where the fold lies, in the way or not: a keyboard UIKit reports from its top edge is the laptop pose's page, no
     /// keyboard's place open flat (DuoPane.reportsLaptopPage).
     @Environment(\.duoFoldBand) private var duoFoldBand
+    /// The fold for what iOS says of its own keyboard: none open flat, laid out as the laptop pose or not (LaptopFlat).
+    @Environment(\.duoBentFold) private var duoBentFold
     /// Where the software keyboard is: the laptop pose's key row goes above its glass (#215), and a phone's
     /// rows above its top (PhoneKeyboardLift).
     @ObservedObject private var keyboardFrame = KeyboardFrameMonitor.shared
@@ -307,14 +309,14 @@ struct PortraitStreamScreen: View {
                     .transition(.opacity.lettingGo)
             }
 
-            // Swipe to Type's three words over the lower edge of the picture, just above the keys, while there are any.
-            SwipeWordsOver(desk: typing.swipe,
-                           place: SwipeToType.Place(width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset,
-                                                    keys: split.controls),
-                           size: size, choose: { typing.choose($0) }) { EmptyView() }
             // Sill's own keyboard's controls, under the bend (CreaseStrip): over everything of the halves, so that all of its
-            // room is its own.
-            ZStack(alignment: .topLeading) {
+            // room is its own. Swipe to Type's three words take the strip's place for a moment after a swipe, its icons away
+            // meanwhile; with no strip they lie over the lower edge of the picture, just above the keys.
+            SwipeWordsOver(desk: typing.swipe,
+                           place: crease.map { SwipeToType.Place(strip: $0.strip, touch: $0.touch, low: $0.low) }
+                               ?? SwipeToType.Place(width: size.width, sides: metrics.padSide, pictureFoot: split.picture - DuoPosture.paneInset,
+                                                    keys: split.controls),
+                           size: size, choose: { typing.choose($0) }) {
                 if let crease {
                     creaseStrip(crease)
                         .placed(crease.touch, in: size)
@@ -365,19 +367,19 @@ struct PortraitStreamScreen: View {
         // The laptop pose with the person's keyboard up: KeyboardFrameMonitor reads where its glass is after
         // each change (a fold among them); nowhere else does it reload anything.
         .onChange(of: KeyboardReadings(wanted: !preview && wantsKeyboardReadings(size, origin: origin, split: split),
-                                       controlsTop: origin.y + split.controls, openFlat: duoFold.horizontalBand == nil), initial: true) { _, now in
+                                       controlsTop: origin.y + split.controls, openFlat: duoBentFold.horizontalBand == nil), initial: true) { _, now in
             if !preview { KeyboardFrameMonitor.shared.setWantsReadings(now.wanted, controlsTop: now.controlsTop, openFlat: now.openFlat) }
         }
-        .onChange(of: DuoPane.flatHeight(here(keyboardFrame.frame, origin: origin), size: size, fold: duoFold, band: duoFoldBand),
+        .onChange(of: DuoPane.flatHeight(here(keyboardFrame.frame, origin: origin), size: size, fold: duoBentFold, band: duoFoldBand),
                   initial: true) { _, height in
             if !preview, let height { KeyboardFrameMonitor.shared.lastFlat = height }
         }
         // What the person's keyboard is taken for here should iOS report it with no place (DuoPane.unplaced).
-        .onChange(of: DuoPane.unplacedFrame(size: size, fold: duoFold, band: duoFoldBand, lastFlat: keyboardFrame.lastFlat)?
+        .onChange(of: DuoPane.unplacedFrame(size: size, fold: duoBentFold, band: duoFoldBand, lastFlat: keyboardFrame.lastFlat)?
                     .offsetBy(dx: origin.x, dy: origin.y), initial: true) { _, frame in
             if !preview { KeyboardFrameMonitor.shared.unplaced = frame }
         }
-        .onChange(of: duoFold) { _, _ in if !preview { KeyboardFrameMonitor.shared.poseChanged() } }
+        .onChange(of: duoBentFold) { _, _ in if !preview { KeyboardFrameMonitor.shared.poseChanged() } }
         .onDisappear { if !preview { KeyboardFrameMonitor.shared.setWantsReadings(false, controlsTop: 0) } }
         #if DEBUG
         .onChange(of: standIn, initial: true) { old, now in
@@ -409,15 +411,15 @@ struct PortraitStreamScreen: View {
     /// The glass in this screen's space: open flat as UIKit reports it, in the laptop pose as Sill read it (DuoPane.glass).
     private func keyboardGlass(_ size: CGSize, origin: CGPoint, split: DuoPosture.PortraitSplit) -> DuoPosture.KeyboardGlass? {
         DuoPane.glass(reported: here(keyboardFrame.frame, origin: origin), read: here(keyboardFrame.read, origin: origin),
-                      lastFlat: keyboardFrame.lastFlat, size: size, fold: duoFold, band: duoFoldBand, controlsTop: split.controls)
+                      lastFlat: keyboardFrame.lastFlat, size: size, fold: duoBentFold, band: duoFoldBand, controlsTop: split.controls)
     }
 
     /// The Duo's inner display upright in the laptop pose, or with UIKit's laptop page reported open flat, with the
     /// person's keyboard up: where a reading of the keyboard is needed (DuoPane.glass).
     private func wantsKeyboardReadings(_ size: CGSize, origin: CGPoint, split: DuoPosture.PortraitSplit) -> Bool {
         guard keyboardShown, size.height > size.width else { return false }
-        return duoFold.horizontalBand != nil
-            || DuoPane.reportsLaptopPage(DuoPane.reportedTop(here(keyboardFrame.frame, origin: origin), size: size), fold: duoFold, band: duoFoldBand)
+        return duoBentFold.horizontalBand != nil
+            || DuoPane.reportsLaptopPage(DuoPane.reportedTop(here(keyboardFrame.frame, origin: origin), size: size), fold: duoBentFold, band: duoFoldBand)
     }
 
     /// The Keyboard toggle's place: the picture's corner, above the glass where a tall keyboard reaches the picture
@@ -447,7 +449,6 @@ struct PortraitStreamScreen: View {
                mac: client.macKeys, tell: { client.tell($0) },
                launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
                pictureNow: { client.pictureNow($0) })
-               showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt))
             #if DEBUG
             .keyboardTrapProbe("the key row alone over the keyboard")       // for the keyboard trap's record (KeyboardTrap)
             #endif
@@ -480,8 +481,8 @@ struct PortraitStreamScreen: View {
                                      split: DuoPosture.PortraitSplit) -> String {
         func n(_ v: CGFloat) -> String { abs(v - v.rounded()) < 0.01 ? "\(Int(v.rounded()))" : String(format: "%.1f", v) }
         guard let standIn else { return "keyboard: none (the controls as they are)" }
-        let laptop = duoFold.horizontalBand != nil
-        let page = DuoPane.reportsLaptopPage(DuoPane.reportedTop(here(keyboardFrame.frame, origin: origin), size: size), fold: duoFold, band: duoFoldBand)
+        let laptop = duoBentFold.horizontalBand != nil
+        let page = DuoPane.reportsLaptopPage(DuoPane.reportedTop(here(keyboardFrame.frame, origin: origin), size: size), fold: duoBentFold, band: duoFoldBand)
         let reported = keyboardFrame.frame.map { n($0.minY - origin.y) } ?? "none"
         let read = keyboardFrame.read.map { KeyboardFrameMonitor.describe($0.offsetBy(dx: -origin.x, dy: -origin.y)) } ?? "none"
         var parts: [String] = []
@@ -577,7 +578,6 @@ struct PortraitStreamScreen: View {
         return LaptopKeyboardView(typing: typing, width: width, latched: latched, locked: locked, legends: legends,
                                   functionTap: FunctionKey.presses(macTakes: macTakes, standard: standard).tap,
                                   link: laptopLink, above: crease ? CreaseStrip.toKeys / 2 : LaptopKeyboard.top, live: !preview)
-                                  link: laptopLink, live: !preview)
             .onAppear { if !preview { overlay.textFields.caretMoved = { [weak typing] in typing?.swipe.settled() } } }
     }
 
@@ -973,13 +973,11 @@ struct PortraitStreamScreen: View {
     private func keyRow(_ keys: KeyRow.Keys, hidden: Bool = false) -> some View {
         KeyRow(metrics: metrics, keys: keys, latched: $latched, locked: $locked, keyboardShown: keyboardShown,
                send: { client.sendFromKeyRow($0) },
-               toggleKeyboard: { overlay.toggleKeyboard() },
+               toggleKeyboard: { if laptopKeyboard.bringsBack { laptopKeyboardAway = false } else { overlay.toggleKeyboard() } },
                showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden,
                mac: client.macKeys, tell: { client.tell($0) },
                launch: { client.launch(bundleID: $0) }, savePicture: { client.savePicture($0) },
                pictureNow: { client.pictureNow($0) })
-               toggleKeyboard: { if laptopKeyboard.bringsBack { laptopKeyboardAway = false } else { overlay.toggleKeyboard() } },
-               showSpotlight: client.active == .desktop, share: ShareKeys(client, openSettingsAt: openSettingsAt), hidden: hidden)
             .tourTarget(.keys)
             #if DEBUG
             .keyboardTrapProbe("the key row")
@@ -1395,7 +1393,7 @@ struct KeyRow: View {
     /// The toggles in the row: what the Mac takes or has, Sound with its switch on.
     var toggles: [PhoneKeyRow.Toggle] { soundKey ? share.shown : share.shown.filter { $0 != .sound } }
 
-    private static let all: [Key] = [
+    private static let all: [KeyRowCap] = [
         .press("esc", HIDKey.escape, String(localized: "Escape")),
         .press("tab", HIDKey.tab, String(localized: "Tab")),
         .modifier("ctrl", .control, String(localized: "Control")),
@@ -1642,14 +1640,7 @@ struct KeyRow: View {
     private func soundCap(_ state: SoundKey.State) -> some View {
         let shape = RoundedRectangle(cornerRadius: 11, style: .continuous), look = SoundKey.look(state)
         return Menu {
-            Toggle(isOn: Binding(get: { share.muted }, set: { share.mute($0) })) {
-                Label(SoundKey.Copy.mute(device: ShareKeys.device), systemImage: SoundKey.muteSymbol)
-            }
-            Toggle(isOn: Binding(get: { share.sendsSound }, set: { share.sendSound($0) })) {
-                Text(SoundKey.Copy.send)
-                Text(SoundKey.Copy.sendUnder)
-                Image(systemName: SoundKey.sendSymbol)
-            }
+            SoundMenu(share: share)
         } label: {
             toggleFace(SoundKey.symbol(state), SoundKey.Copy.word(state),
                        tint: look == .lit ? Palette.accent : look == .warning ? .orange : nil)
@@ -2244,6 +2235,23 @@ struct NamedAction: ViewModifier {
             content.accessibilityAction(named: Text(action.name)) { action.perform() }
         } else {
             content
+        }
+    }
+}
+
+/// What press and hold on Sound opens, in the key row (KeyRow.soundCap) and in the crease (CreaseStripView): this device's Mute, and
+/// Send Audio, the Mac's for every connected device (SoundKey).
+struct SoundMenu: View {
+    let share: ShareKeys
+
+    var body: some View {
+        Toggle(isOn: Binding(get: { share.muted }, set: { share.mute($0) })) {
+            Label(SoundKey.Copy.mute(device: ShareKeys.device), systemImage: SoundKey.muteSymbol)
+        }
+        Toggle(isOn: Binding(get: { share.sendsSound }, set: { share.sendSound($0) })) {
+            Text(SoundKey.Copy.send)
+            Text(SoundKey.Copy.sendUnder)
+            Image(systemName: SoundKey.sendSymbol)
         }
     }
 }

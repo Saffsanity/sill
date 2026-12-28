@@ -161,6 +161,8 @@ struct HostSettingsPanel: View {
     @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboard = LaptopKeyboard.defaultOn
     /// Controls in the Crease under it (CreaseStrip.switchKey): on unless turned off, read by the stream screen, never sent.
     @AppStorage(CreaseStrip.switchKey) private var creaseStrip = CreaseStrip.defaultOn
+    /// Use When Open Flat under it (LaptopFlat): off unless turned on, read by the stream screen, never sent.
+    @AppStorage(LaptopFlat.switchKey) private var laptopFlat = LaptopFlat.defaultOn
     /// Shake to Show Controls (full screen, docs/full-screen-plan.md): on unless turned off, never sent.
     @AppStorage(FullScreenPolicy.shakeKey) private var shakeShowsControls = true
     @AppStorage(FullScreenPolicy.startKey) private var startInFullScreen = false
@@ -572,12 +574,25 @@ struct HostSettingsPanel: View {
     /// same menu open.
     @ViewBuilder private func pages(_ l: SettingsPane.Layout) -> some View {
         if l.arrangement == .twoColumns {
-            book(l)
+            // The key row's editor needs the room of both: it comes over the two of them, and goes back to them.
+            SettingsPager(page: keyRowPage, first: AnyView(book(l)), over: keyRowEditor(l),
+                          width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: keyRowShown ? heldPull : nil,
+                          nests: true, moves: true)
         } else {
             SettingsPager(page: page, first: AnyView(spanned(l, nil)), over: page.map { pageOver(l, $0) },
                           width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: heldPull,
-                          nests: page == .connection, covered: !deep.isEmpty)
+                          nests: page == .connection || page == .bar, covered: !deep.isEmpty || keyRowShown)
         }
+    }
+
+    private var keyRowPage: AnyHashable? { keyRowShown ? AnyHashable(KeyRowCopy.title) : nil }
+
+    /// The key row's editor (KeyRowEditor) across the pane, over Bar and Keys or over two pages; it moves by itself: a key glides to
+    /// where it goes.
+    private func keyRowEditor(_ l: SettingsPane.Layout) -> AnyView? {
+        guard keyRowShown else { return nil }
+        return AnyView(KeyRowEditor(client: client, mac: client.macKeys, fold: duoFold, bottomInset: bottomInset, lead: -l.span.x,
+                                    trail: l.span.width + l.span.x - l.size.width, back: goBack, close: close))
     }
 
     /// The pages side by side (SettingsBook), what stands on each SettingsMenus.leaves', with the way back over the leading page's
@@ -587,7 +602,8 @@ struct HostSettingsPanel: View {
         return SettingsBook(pages: leaves.enumerated().map { i, leaf in
                                 SettingsBook.Page(id: leaf, x: l.stands(i - level), view: AnyView(leafPage(l, leaf, leads: i <= level, on: i == level)))
                             },
-                            width: l.span.width, turn: l.turn, jump: jump, fades: reduceMotion, motion: pageMotion, held: heldPull, back: goBack) { shows in
+                            width: l.span.width, turn: l.turn, jump: jump, fades: reduceMotion, motion: pageMotion, held: keyRowShown ? nil : heldPull,
+                            covered: keyRowShown, back: goBack) { shows in
             AnyView(SettingsPageHeader(title: nil, way: SettingsMenus.back(leaves), hint: SettingsMenus.backHint(leaves), shows: shows, words: nil,
                                        focus: $headerFocus, back: goBack) { doneButton }
                 .headerRoom()
@@ -696,11 +712,8 @@ struct HostSettingsPanel: View {
     /// A menu's page; Bar and Keys with the key row's editor over it; Connection and Security with the test over it, and All Figures over that, each in a pager of its own.
     private func pageOver(_ l: SettingsPane.Layout, _ page: SettingsMenus.Page) -> AnyView {
         if page == .bar {
-            // Bar and Keys, with the key row's editor over it (KeyRowEditor), which moves by itself: a key glides to where it goes.
-            let editor = keyRowShown ? AnyView(KeyRowEditor(client: client, mac: client.macKeys, fold: duoFold, bottomInset: bottomInset, lead: -l.span.x,
-                                                            trail: l.span.width + l.span.x - l.size.width, back: goBack, close: close)) : nil
-            return AnyView(SettingsPager(page: keyRowShown ? AnyHashable(KeyRowCopy.title) : nil, first: AnyView(spanned(l, page)), over: editor,
-                                         width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, nests: true))
+            return AnyView(SettingsPager(page: keyRowPage, first: AnyView(spanned(l, page)), over: keyRowEditor(l),
+                                         width: l.span.width, fades: reduceMotion, motion: pageMotion, back: goBack, held: keyRowShown ? heldPull : nil, nests: true))
         }
         guard page == .connection else { return AnyView(spanned(l, page)) }
         func pager(_ under: AnyView, _ i: Int, over: AnyView?, nests: Bool) -> AnyView {
@@ -1063,6 +1076,7 @@ struct HostSettingsPanel: View {
         land(at: setting)
         guard page != p else { return }
         client.noteAction()
+        keyRowShown = false
         firstPlace.opens(p)
         pagePlace.forget()
         guard page == nil else { page = p; return }
@@ -1090,6 +1104,18 @@ struct HostSettingsPanel: View {
         testPlace.forget()
         if page == nil { firstPlace.opens(.connection); pagePlace.forget() }
         withAnimation(pageMotion) { page = .connection; deep = [.test] }
+    }
+
+    /// The key row's editor, from its row wherever that is: Bar and Keys opens under it.
+    private func openKeyRow() {
+        guard !keyRowShown else { return }
+        leaveFavorites()
+        landing = nil
+        client.noteAction()
+        jump = 1
+        if page == nil { firstPlace.opens(.bar) }
+        if page != .bar { pagePlace.forget() }
+        withAnimation(pageMotion) { page = .bar; deep = []; keyRowShown = true }
     }
 
     private func openFigures() {
@@ -1126,6 +1152,7 @@ struct HostSettingsPanel: View {
     private var figuresRest: some View { testRows(.figuresRest) }
     private func testRows(_ group: ConnectionTestRows.Group) -> some View {
         ConnectionTestRows(group: group, tester: client.connectionTester, device: device, mac: mac, macSymbol: client.sessionMacSymbol,
+                           frameRates: client.frameRates,
                            openFigures: openFigures, figuresOpen: deep.contains(.figures),
                            // From beside All Figures, which has none while it runs: back to the test, which shows it.
                            starts: { if deep.last == .figures { goBack() } })
@@ -1508,7 +1535,7 @@ struct HostSettingsPanel: View {
         h.rotate = PinchRouting.rotateRowShown(zoomOnMac: pinchZoomsMac, macTakesPinch: macTakesPinch)
         h.clipboardRowsUnder = clipboardOn
         h.clipboardImages = ClipboardPolicy.hostTakesImages(client.hostClipboard)
-        h.standardFunctionKeys = functionKeys && macTakesSpecialKeys
+        h.standardFunctionKeys = rowHasFunctionKeys && macTakesSpecialKeys
         h.optionAsCommand = HardwareKeyRows.shown(keyboards.attached)
         h.capsLock = h.optionAsCommand && !Self.onAMac
         h.syncNotices = syncFolder
@@ -1580,6 +1607,7 @@ struct HostSettingsPanel: View {
         case .clipboard: return AnyView(clipboardRows)
         case .keyRow: return AnyView(keyRowRow)
         case .rowKeys: return AnyView(rowKeys)
+        case .laptopKeys: return AnyView(laptopKeys)
         case .keys: return AnyView(keys)
         case .gameController: return AnyView(gameController)
         case .pencil: return AnyView(pencil)
@@ -1659,7 +1687,9 @@ struct HostSettingsPanel: View {
         case .pasteRightAway: return AnyView(pasteRightAwayControl)
         case .clipboardImages: return AnyView(clipboardImagesControl)
         case .paste: return AnyView(pasteControl)
+        case .keyRow: return AnyView(keyRowControl)
         case .laptopKeyboard: return AnyView(laptopKeyboardControl)
+        case .laptopFlat: return AnyView(laptopFlatControl)
         case .creaseStrip: return AnyView(creaseStripControl)
         case .swipeToType: return AnyView(SwipeToTypeRow(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac))
         case .soundKey: return AnyView(soundKeyControl)
@@ -1740,14 +1770,9 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var frameRateControl: some View {
         if let shown = client.settings.displayed {
-            AdaptiveRow(title: String(localized: "Frame Rate"), since: client.settings.pendingSince(.maxFPS)) {
-                // A Mac-held value such as 90 selects no segment, as on the Mac. 30 only on a Mac that takes it (#489:
-                // HostSettingsState.frameRates); an older one would refuse it.
-                Picker("Frame Rate", selection: binding(shown.maxFPS) { HostSettingsChange(maxFPS: $0) }) {
-                    ForEach(SettingsChoices.frameRates(offered: client.settings.host?.frameRates), id: \.self) { Text("\($0) fps").tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .fixedSize()
+            // Every rate beside the title where that fits; on a screen too narrow for five of them a menu, so that the row stays one row.
+            AdaptiveRow(title: String(localized: "Frame Rate"), since: client.settings.pendingSince(.maxFPS), narrow: AnyView(ratePicker(shown).pickerStyle(.menu).fixedSize())) {
+                ratePicker(shown).pickerStyle(.segmented).fixedSize()
             }
         }
     }
@@ -2298,6 +2323,13 @@ struct HostSettingsPanel: View {
         .rowFrame()
     }
 
+    @ViewBuilder private var laptopFlatControl: some View {
+        Toggle(isOn: $laptopFlat) {
+            RowName(LaptopFlat.Copy.title).foregroundStyle(Palette.text)
+        }
+        .rowFrame()
+    }
+
     @ViewBuilder private var creaseStripControl: some View {
         Toggle(isOn: $creaseStrip) {
             RowName(CreaseStrip.Copy.title).foregroundStyle(Palette.text)
@@ -2306,14 +2338,14 @@ struct HostSettingsPanel: View {
     }
 
     @ViewBuilder private var soundKeyControl: some View {
-        Toggle(isOn: $soundKey) {
+        Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey)) {
             RowName(SoundKey.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
 
     @ViewBuilder private var arrowKeysControl: some View {
-        Toggle(isOn: $arrowKeys) {
+        Toggle(isOn: rowSwitch($arrowKeys, KeyRowKeys.arrowKeys, slots: [.phone])) {
             RowName(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
@@ -2350,7 +2382,7 @@ struct HostSettingsPanel: View {
     }
 
     @ViewBuilder private var functionKeysControl: some View {
-        Toggle(isOn: $functionKeys) {
+        Toggle(isOn: rowSwitch($functionKeys, KeyRowKeys.functionKeys)) {
             RowName(FunctionKey.Copy.title).foregroundStyle(Palette.text)
         }
         .rowFrame()
@@ -2450,6 +2482,11 @@ struct HostSettingsPanel: View {
             let availability = UnlockPasswordStore.availability()
             UnlockPasswordRow(client: client, macID: macID, mac: mac, availability: availability)
         }
+    }
+
+    /// Key Row opens its editor over Bar and Keys, from Favorites and a search too.
+    private var keyRowControl: some View {
+        MenuRow(title: KeyRowCopy.title, lines: [KeyRowCopy.rowNote]) { openKeyRow() }
     }
 
     private var connectionTestControl: some View {
@@ -2670,7 +2707,9 @@ struct HostSettingsPanel: View {
         case .pasteRightAway: return ClipboardPolicy.Copy.rightAwayTitle(mac: mac)
         case .clipboardImages: return ClipboardPolicy.Copy.imagesTitle
         case .paste: return ClipboardPolicy.Copy.rowTitle(mac: mac)
+        case .keyRow: return KeyRowCopy.title
         case .laptopKeyboard: return LaptopKeyboard.Copy.title
+        case .laptopFlat: return LaptopFlat.Copy.title
         case .creaseStrip: return CreaseStrip.Copy.title
         case .swipeToType: return SwipeToType.Copy.title
         case .soundKey: return SoundKey.Copy.title
@@ -2726,7 +2765,7 @@ struct HostSettingsPanel: View {
         switch setting {
         case .quality: return QualityPreset.allCases.map(\.name)
         case .resolution: return [String(localized: "Retina"), String(localized: "Standard")]
-        case .frameRate: return SettingsChoices.frameRates(offered: client.settings.host?.frameRates).map { "\($0) fps" }
+        case .frameRate: return client.frameRates.map { "\($0) fps" }
         case .hdr: return HDRChoice.offered(by: client.settings.host?.hdr?.choices).map(HDRWords.name)
         case .smoothing: return PictureSmoothing.allCases.map(\.title)
         case .cameraPosition: return [CameraPolicy.Copy.front, CameraPolicy.Copy.back]
@@ -2747,7 +2786,7 @@ struct HostSettingsPanel: View {
         switch setting {
         case .quality: return shown.map { QualityPreset.name(forBitrate: $0.bitrate) } ?? ""
         case .resolution: return shown.map { $0.captureScale >= 1.5 ? String(localized: "Retina") : String(localized: "Standard") } ?? ""
-        case .frameRate: return shown.map { "\($0.maxFPS) fps" } ?? ""
+        case .frameRate: return shown.map { "\(rateShown($0)) fps" } ?? ""
         case .virtualDisplay: return on(shown?.virtualDisplay)
         case .fillPicture: return on(shown?.fillPicture)
         case .virtualDesktop: return on(shown?.virtualDesktop)
@@ -2786,11 +2825,12 @@ struct HostSettingsPanel: View {
         case .pasteRightAway: return on(pasteRightAway)
         case .clipboardImages: return on(clipboardImages)
         case .laptopKeyboard: return on(laptopKeyboard)
+        case .laptopFlat: return on(laptopFlat)
         case .creaseStrip: return on(creaseStrip)
         case .swipeToType: return on(UserDefaults.standard.bool(forKey: SwipeToType.switchKey))
-        case .soundKey: return on(soundKey)
-        case .arrowKeys: return on(arrowKeys)
-        case .functionKeys: return on(functionKeys)
+        case .soundKey: return on(rowSwitch($soundKey, KeyRowKeys.soundKey).wrappedValue)
+        case .arrowKeys: return on(rowSwitch($arrowKeys, KeyRowKeys.arrowKeys, slots: [.phone]).wrappedValue)
+        case .functionKeys: return on(rowSwitch($functionKeys, KeyRowKeys.functionKeys).wrappedValue)
         case .standardFunctionKeys: return on(standardFunctionKeys)
         case .appsKeyboard: return on(appsKeyboard)
         case .holdToLock: return on(holdToLock)
@@ -2824,7 +2864,7 @@ struct HostSettingsPanel: View {
         case .hingeDown: return on(hingeDownOnly)
         case .hideAa: return on(hidesAa)
         case .language: return AppLanguage.ofThisApp ?? ""
-        case .fullScreen, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .whatsNew, .setUpAgain, .thanks: return ""
+        case .fullScreen, .keyRow, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .whatsNew, .setUpAgain, .thanks: return ""
         }
     }
 
@@ -2872,7 +2912,9 @@ struct HostSettingsPanel: View {
         case .clipboard, .pasteRightAway, .clipboardImages, .paste:
             let titles = [SettingsMenus.Setting.clipboard, .pasteRightAway, .clipboardImages, .paste].map { title($0, mac: mac) }
             return SettingsSearch.about(title(setting, mac: mac), in: clipboardFootnote, titles: titles)
+        case .keyRow: return [KeyRowCopy.rowNote]
         case .laptopKeyboard: return [LaptopKeyboard.Copy.footnote]
+        case .laptopFlat: return [LaptopFlat.Copy.footnote]
         case .creaseStrip: return [CreaseStrip.Copy.footnote]
         case .swipeToType: return [SwipeToType.Copy.footnote]
         case .soundKey: return [SoundKey.Copy.footnote(device: device)]
@@ -3179,10 +3221,6 @@ struct HostSettingsPanel: View {
             RowDivider()
             one(.resolution)
             RowDivider()
-            // Every rate beside the title where that fits; on a screen too narrow for five of them a menu, so that the row stays one row.
-            AdaptiveRow(title: "Frame Rate", since: client.settings.pendingSince(.maxFPS), narrow: AnyView(ratePicker(shown).pickerStyle(.menu).fixedSize())) {
-                ratePicker(shown).pickerStyle(.segmented).fixedSize()
-            }
             one(.frameRate)
             if SettingsLook.shown.fullScreenInCard, let fullScreen {
                 RowDivider()
@@ -3585,7 +3623,7 @@ struct HostSettingsPanel: View {
             one(.textFields)
         }
         if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
-        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(LaptopKeyboard.Copy.textFields), top: offered ? 6 : 0)
+        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields), top: offered ? 6 : 0)
     }
 
     /// What a switch that brings iOS's keyboard up says more on an iPhone Duo while Laptop Keyboard is on, which is the
@@ -3787,10 +3825,8 @@ struct HostSettingsPanel: View {
 
     /// Key Row, first on Bar and Keys (KeyRowEditor; Noah, 2026-12-27): which keys, in which order, how wide, which are pinned.
     @ViewBuilder private var keyRowRow: some View {
-        Rows {
-            MenuRow(title: KeyRowCopy.title, lines: [KeyRowCopy.rowNote]) { withAnimation(pageMotion) { keyRowShown = true } }
-        }
-        .padding(.bottom, 12)
+        Rows { one(.keyRow) }
+            .padding(.bottom, 12)
     }
 
     /// Keys, the switches of this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
@@ -3799,6 +3835,27 @@ struct HostSettingsPanel: View {
     /// Hold to Lock Modifiers (#268, ModifierLock), off unless turned on. For every Mac: the row is this device's own, and the
     /// Mac sees only the keys it sends.
     @ViewBuilder private var rowKeys: some View {
+        keysHeading
+        if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
+            Rows {
+                one(.arrowKeys)
+            }
+            Footnote(text: PhoneKeyRow.Copy.footnote)
+        }
+        functionKeyRows
+        // Sound Key (SoundKey), on every device and for every Mac: one without sound has no key, whatever this says.
+        Rows {
+            one(.soundKey)
+        }
+        Footnote(text: SoundKey.Copy.footnote(device: device))
+        Rows {
+            one(.holdToLock)
+        }
+        Footnote(text: ModifierLock.Copy.footnote)
+    }
+
+    /// "Keys", over the key row's switches on Bar and Keys and over Laptop Keyboard's on Keyboard and Dictation.
+    private var keysHeading: some View {
         Text(ModifierLock.Copy.group)
             .font(.footnote.weight(.medium))
             .foregroundStyle(Palette.muted)
@@ -3806,46 +3863,33 @@ struct HostSettingsPanel: View {
             .padding(.top, 6)
             .padding(.bottom, 6)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    /// Laptop Keyboard's own section on Keyboard and Dictation: it is the keyboard's, not the bar's (the brief of 2026-12-27), and
+    /// Controls in the Crease and Swipe to Type hang on it.
+    @ViewBuilder private var laptopKeys: some View {
         // Laptop Keyboard (issue #403, LaptopKeyboard): an iPhone Duo's alone, the only one that folds.
         if duoEnvironment.hinge != .unknown {
+            keysHeading
             Rows {
                 one(.laptopKeyboard)
-                // The strip of controls over it (CreaseStrip): there only with it.
+                // Use When Open Flat (LaptopFlat) and the strip of controls over it (CreaseStrip): there only with it.
                 if laptopKeyboard {
+                    RowDivider()
+                    one(.laptopFlat)
                     RowDivider()
                     one(.creaseStrip)
                 }
             }
             Footnote(text: LaptopKeyboard.Copy.footnote)
-            if laptopKeyboard { Footnote(text: CreaseStrip.Copy.footnote) }
-        }
-        if PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement) {
-            Rows {
-                one(.arrowKeys)
-                Toggle(isOn: rowSwitch($arrowKeys, KeyRowKeys.arrowKeys, slots: [.phone])) {
-                    Text(PhoneKeyRow.Copy.title).foregroundStyle(Palette.text)
-                }
-                .rowFrame()
+            if laptopKeyboard {
+                Footnote(text: LaptopFlat.Copy.footnote)
+                Footnote(text: CreaseStrip.Copy.footnote)
+                // Swipe to Type (SwipeToType), a trial: there only with it too.
+                Rows { one(.swipeToType) }.padding(.top, 10)
+                SwipeToTypeNotes(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac)
             }
-            Footnote(text: PhoneKeyRow.Copy.footnote)
         }
-        functionKeyRows
-        // Sound Key (SoundKey), on every device and for every Mac: one without sound has no key, whatever this says.
-        Rows {
-            Toggle(isOn: rowSwitch($soundKey, KeyRowKeys.soundKey)) {
-                Text(SoundKey.Copy.title).foregroundStyle(Palette.text)
-            }
-            .rowFrame()
-            one(.soundKey)
-        }
-        Footnote(text: SoundKey.Copy.footnote(device: device))
-        Rows {
-            Toggle(isOn: $holdToLock) {
-                Text(ModifierLock.Copy.title).foregroundStyle(Palette.text)
-            }
-            .rowFrame()
-        }
-        Footnote(text: ModifierLock.Copy.footnote)
     }
 
     /// The rest of the keyboard: Keyboard When Apps Opens, and Dictated Line Breaks (#437, PR #440, SoftNewlines), off unless
@@ -3856,17 +3900,9 @@ struct HostSettingsPanel: View {
         Rows {
             one(.appsKeyboard)
         }
-        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(LaptopKeyboard.Copy.apps))
-        Rows {
-            one(.holdToLock)
-        }
-        Footnote(text: ModifierLock.Copy.footnote)
+        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps))
         Rows {
             one(.dictatedLineBreaks)
-            Toggle(isOn: $dictatedLineBreaks) {
-                Text(SoftNewlines.Copy.title).foregroundStyle(Palette.text)
-            }
-            .rowFrame()
         }
         Footnote(text: SoftNewlines.Copy.footnote)
         #if DEBUG
@@ -3918,18 +3954,9 @@ struct HostSettingsPanel: View {
     /// what the icons show, Standard Function Keys. The words say what a tap does with this Mac: a locked one, whose list
     /// offers nothing, is not taken for an older one.
     @ViewBuilder private var functionKeyRows: some View {
-        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys) || client.lockWhy != nil
-        // In a row of one's own, any of them.
-        let functionKeys = keyRows.layouts[keyRowSlot].map { $0.all.contains { KeyRowKeys.functionKeys.contains($0.key) } } ?? functionKeys
-        Rows {
-            Toggle(isOn: rowSwitch($functionKeys, KeyRowKeys.functionKeys)) {
-                Text(FunctionKey.Copy.title).foregroundStyle(Palette.text)
-            }
-            .rowFrame()
-            if functionKeys, macTakes {
         Rows {
             one(.functionKeys)
-            if functionKeys, macTakesSpecialKeys {
+            if rowHasFunctionKeys, macTakesSpecialKeys {
                 RowDivider()
                 one(.standardFunctionKeys)
             }
@@ -3937,9 +3964,13 @@ struct HostSettingsPanel: View {
         Footnote(text: functionKeysNote)
     }
 
+    /// Whether the row has function keys, for the words and the switch under Function Keys: in a row of one's own, any of them.
+    private var rowHasFunctionKeys: Bool {
+        keyRows.layouts[keyRowSlot].map { $0.all.contains { KeyRowKeys.functionKeys.contains($0.key) } } ?? functionKeys
+    }
     private var macTakesSpecialKeys: Bool { SpecialKey.macTakes(client.hostSpecialKeys) || client.lockWhy != nil }
     private var functionKeysNote: String {
-        FunctionKey.Copy.footnote(on: functionKeys, macTakes: macTakesSpecialKeys, standard: standardFunctionKeys, mac: mac)
+        FunctionKey.Copy.footnote(on: rowHasFunctionKeys, macTakes: macTakesSpecialKeys, standard: standardFunctionKeys, mac: mac)
     }
 
     /// The Mac's window list said it takes a two-finger pinch and turn (`WindowList.pinch`).
@@ -4420,29 +4451,39 @@ struct BetaTag: View {
     }
 }
 
-/// Swipe to Type, under Laptop Keyboard while that is on: dimmed, with one line, for a Mac that does not say where its cursor
-/// stands; while it is on, how its word list fares.
-private struct SwipeToTypeRows: View {
+/// Swipe to Type's switch, under Laptop Keyboard while that is on: dimmed for a Mac that does not say where its cursor stands.
+private struct SwipeToTypeRow: View {
+    let offered: Bool
+    let mac: String
+    @AppStorage(SwipeToType.switchKey) private var on = SwipeToType.defaultOn
+
+    var body: some View {
+        Toggle(isOn: $on) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { words }.fixedSize()
+                VStack(alignment: .leading, spacing: 3) { words }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .disabled(!offered)
+        .accessibilityHint(offered ? "" : SwipeToType.Copy.olderMac(mac: mac))
+        .rowFrame()
+        .onChange(of: on) { _, now in SwipeWordBook.shared.want(now) }
+    }
+    @ViewBuilder private var words: some View {
+        RowName(SwipeToType.Copy.title).foregroundStyle(Palette.text)
+        ExperimentalBadge(text: SwipeToType.Copy.badge)
+    }
+}
+
+/// The lines under it: a Mac too old for it, what it does, and how the words are coming along.
+private struct SwipeToTypeNotes: View {
     let offered: Bool
     let mac: String
     @AppStorage(SwipeToType.switchKey) private var on = SwipeToType.defaultOn
     @ObservedObject private var book = SwipeWordBook.shared
 
     var body: some View {
-        Rows {
-            Toggle(isOn: $on) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { words }.fixedSize()
-                    VStack(alignment: .leading, spacing: 3) { words }
-                }
-                .accessibilityElement(children: .combine)
-            }
-            .disabled(!offered)
-            .accessibilityHint(offered ? "" : SwipeToType.Copy.olderMac(mac: mac))
-            .rowFrame()
-            .onChange(of: on) { _, now in book.want(now) }
-        }
-        .padding(.top, 10)
         if !offered { Footnote(text: SwipeToType.Copy.olderMac(mac: mac), warning: true) }
         Footnote(text: SwipeToType.Copy.footnote)
         if on, book.state == .gettingReady { Footnote(text: SwipeToType.Copy.gettingReady) }
@@ -4453,28 +4494,8 @@ private struct SwipeToTypeRows: View {
         if on { Footnote(text: SwipeToType.Copy.recorded) }
         #endif
     }
-    @ViewBuilder private var words: some View {
-        Text(SwipeToType.Copy.title).foregroundStyle(Palette.text)
-        SwipeBadge()
-    }
 }
 
-/// "Experimental", amber in a thin amber capsule: the look of pull request #751's ExperimentalBadge, which takes this one's place
-/// once both are in main.
-private struct SwipeBadge: View {
-    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
-    var body: some View {
-        let amber = Color(hex: 0xFFC46B)
-        Text(SwipeToType.Copy.badge)
-            .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-            .foregroundStyle(amber)
-            .padding(.horizontal, 8)
-            .frame(minHeight: 20)
-            .background {
-                Capsule().fill(Color(hex: 0xFFB450, opacity: 0.15))
-                Capsule().strokeBorder(amber.opacity(0.62), lineWidth: 1)
 /// After "Touch Mode", the badge of the choice made: Recommended in green, Experimental in amber, none in Trackpad. It keeps the room
 /// of the widest of its choices' badges, so the choices never move under the finger that picks one. A tap on it says why (BadgeCard),
 /// wherever the row is.
@@ -4509,7 +4530,7 @@ private struct TouchModeBadge: View {
         .onChange(of: mode) { open = false }
         .allowsHitTesting(mode.badge != nil)
         // The control carries the row's title for VoiceOver, so the title beside this one is not heard.
-        .accessibilityLabel(["Touch Mode", mode.badge].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([String(localized: "Touch Mode"), mode.badge].compactMap { $0 }.joined(separator: ", "))
         .accessibilityHint(TouchMode.whyHint)
         .accessibilityFocused($heard)
         .accessibilityHidden(mode.badge == nil)
@@ -4687,8 +4708,8 @@ private struct AdaptiveRow<Control: View>: View {
     /// (seen going from accessibility sizes back to Large: the row stayed stacked), so the row is
     /// rebuilt, and measured afresh, whenever it changes.
     @Environment(\.dynamicTypeSize) private var typeSize
-    init(title: String, since: Double?, badge: TouchModeBadge? = nil, @ViewBuilder control: () -> Control) {
-        self.title = title; self.since = since; self.badge = badge; self.control = control()
+    init(title: String, since: Double?, badge: TouchModeBadge? = nil, narrow: AnyView? = nil, @ViewBuilder control: () -> Control) {
+        self.title = title; self.since = since; self.badge = badge; self.narrow = narrow; self.control = control()
     }
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -4699,7 +4720,7 @@ private struct AdaptiveRow<Control: View>: View {
             }
             if let narrow {
                 HStack(spacing: 8) {
-                    label
+                    BadgedTitle(title: title, since: since, badge: badge)
                     Spacer(minLength: 8)
                     narrow
                 }

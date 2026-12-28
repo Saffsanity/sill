@@ -3204,6 +3204,17 @@
         }
       }
     },
+    "%@ and %@" : {
+      "comment" : "The end of a list of keys: “Mic, Camera and Flip”",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ and %2$@"
+          }
+        }
+      }
+    },
     "%@ and %@ need the USB cable or very fast Wi‑Fi; if the picture lags, step down." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3431,6 +3442,8 @@
         }
       }
     },
+    "%@ aren’t in the row right now, because your Mac can’t use them. They keep their places." : {},
+    "%@ aren’t set up yet. Tap one, then Set Up." : {},
     "%@ asked for files from this Mac. Choose what to send." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3598,6 +3611,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在這個尺寸下，%1$@ 每秒大約能編碼 %2$lld 影格 HDR。"
+          }
+        }
+      }
+    },
+    "%@ can pin %lld. Take one out first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ can pin %2$lld. Take one out first."
           }
         }
       }
@@ -4938,6 +4961,7 @@
         }
       }
     },
+    "%@ doesn’t fit in Pinned here, so it’s first on page 1 until there’s room." : {},
     "%@ doesn’t share files now." : {
       "localizations" : {
         "de" : {
@@ -5095,6 +5119,7 @@
         }
       }
     },
+    "%@ don’t fit in Pinned here, so they’re first on page 1 until there’s room." : {},
     "%@ from %@ %@ saved" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5431,6 +5456,7 @@
         }
       }
     },
+    "%@ instead" : {},
     "%@ is %@’s camera now. Turn Share Camera off and on to use this %@ instead." : {
       "localizations" : {
         "de" : {
@@ -5593,6 +5619,8 @@
         }
       }
     },
+    "%@ is back in More Keys." : {},
+    "%@ is copied on your Mac." : {},
     "%@ is hot, which slows it down." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5983,6 +6011,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%1$@ 已鎖定。請用 %2$@ 解鎖。"
+          }
+        }
+      }
+    },
+    "%@ is on page %lld. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is on page %2$lld. %3$@"
           }
         }
       }
@@ -6637,6 +6675,7 @@
         }
       }
     },
+    "%@ isn’t in the row right now, because your Mac can’t use it. It keeps its place." : {},
     "%@ isn’t online, %@ says." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7017,6 +7056,7 @@
         }
       }
     },
+    "%@ isn’t set up yet. Tap it, then Set Up." : {},
     "%@ keeps up with %lld of %lld frames a second." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7744,6 +7784,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "%1$@，共 %2$@"
+          }
+        }
+      }
+    },
+    "%@ of %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$lld"
           }
         }
       }
@@ -10000,6 +10050,7 @@
         }
       }
     },
+    "%@, typed" : {},
     "%@, until its devices have been gone for %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10729,6 +10780,16 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "來自 %2$@ 的 %1$lld 個檔案位於「檔案 › Sill」中。"
+          }
+        }
+      }
+    },
+    "%lld fit across. You can pin up to %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld fit across. You can pin up to %2$lld."
           }
         }
       }
@@ -13642,6 +13703,7 @@
     "A file, the camera or the microphone is using the connection." : {
       "extractionState" : "manual"
     },
+    "A folder on your Mac, like ~/Documents, or a web address." : {},
     "A moving picture" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13695,58 +13757,8 @@
         }
       }
     },
-    "A new size applies the next time a device steps to the Virtual Desktop. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 120 fps needs a ProMotion iPhone or iPad." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Eine neue Größe gilt, wenn ein Gerät das nächste Mal zum Virtuellen Schreibtisch wechselt. Eine höhere Bildwiederholrate erstellt ihn neu, was einige Sekunden dauert. „Automatisch“ ist die deines Geräts: 120 Hz bei einem iPhone oder iPad mit ProMotion, 60 Hz bei jedem anderen, und die schnellere, wenn zwei verbunden sind. Deine maximale Bildrate begrenzt, was Sill sendet, nicht den Virtuellen Schreibtisch. Größere Größen und 120 fps halten nicht auf jedem Mac ihre volle Bildrate: Sill lässt lieber Bilder aus, als das Bild zurückfallen zu lassen. 120 fps brauchen ein iPhone oder iPad mit ProMotion."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Un tamaño nuevo se aplica la próxima vez que un dispositivo pasa al Escritorio virtual. Una frecuencia de actualización mayor lo vuelve a crear, lo que tarda unos segundos. Automática es la de tu dispositivo: 120 Hz con un iPhone o iPad con ProMotion, 60 Hz con cualquier otro, y la más rápida cuando hay dos conectados. Tu límite de fotogramas por segundo acota lo que envía Sill, no el Escritorio virtual. Los tamaños mayores y los 120 fps no siempre mantienen toda su frecuencia en todos los Mac: Sill descarta fotogramas antes que dejar que la imagen se retrase. 120 fps necesita un iPhone o iPad con ProMotion."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Une nouvelle taille s’applique la prochaine fois qu’un appareil passe au Bureau virtuel. Une fréquence de rafraîchissement plus élevée le recrée, ce qui prend quelques secondes. Automatique est celle de votre appareil : 120 Hz avec un iPhone ou iPad ProMotion, 60 Hz avec tout autre, et la plus rapide quand deux sont connectés. Votre limite de fréquence d’images borne ce que Sill envoie, pas le Bureau virtuel. Les grandes tailles et 120 i/s ne tiennent pas toujours leur pleine fréquence sur tous les Mac : Sill abandonne des images plutôt que de laisser l’image prendre du retard. 120 i/s nécessite un iPhone ou iPad ProMotion."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "新しいサイズは、次にデバイスが仮想デスクトップに移動するときに適用されます。リフレッシュレートを上げると作り直され、数秒かかります。「自動」はデバイス自体のレートです：ProMotion搭載のiPhoneやiPadでは120 Hz、それ以外では60 Hz、2台接続しているときは速いほうになります。フレームレートの上限が制限するのはSillが送る映像で、仮想デスクトップではありません。大きなサイズや120 fpsでは、Macによっては最大のフレームレートを保てないことがあります：Sillは映像を遅らせる代わりにフレームを落とします。120 fpsにはProMotion搭載のiPhoneまたはiPadが必要です。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "새로운 크기는 다음에 기기가 가상 데스크탑으로 이동할 때 적용됩니다. 주사율을 높이면 다시 만들어지며 몇 초가 걸립니다. ‘자동’은 기기 자체의 주사율입니다. ProMotion iPhone 또는 iPad에서는 120Hz, 그 밖의 기기에서는 60Hz이며, 두 대가 연결되어 있으면 더 빠른 쪽을 따릅니다. 프레임률 제한은 가상 데스크탑이 아니라 Sill이 보내는 화면을 제한합니다. 큰 크기와 120 fps는 일부 Mac에서 최대 프레임률을 유지하지 못할 수 있습니다. Sill은 화면이 뒤처지게 두는 대신 프레임을 버립니다. 120 fps에는 ProMotion iPhone 또는 iPad가 필요합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Um tamanho novo vale na próxima vez que um dispositivo for até a Mesa Virtual. Uma taxa de atualização maior a recria, o que leva alguns segundos. Automática é a do seu dispositivo: 120 Hz com um iPhone ou iPad com ProMotion, 60 Hz com qualquer outro, e a mais rápida quando dois estão conectados. O seu limite de taxa de quadros restringe o que o Sill envia, não a Mesa Virtual. Tamanhos maiores e 120 fps podem não manter a taxa de quadros cheia em todos os Macs: o Sill descarta quadros em vez de deixar a imagem atrasar. 120 fps precisa de um iPhone ou iPad com ProMotion."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "新的大小会在设备下次切换到虚拟桌面时生效。提高刷新率会重新创建它，需要几秒钟。“自动”采用你设备自己的刷新率：ProMotion 的 iPhone 或 iPad 为 120 Hz，其他设备为 60 Hz，连接两台时取较快的一个。帧率上限限制的是 Sill 发送的内容，而不是虚拟桌面。较大的尺寸和 120 fps 并非在每台 Mac 上都能保持满帧率：Sill 宁可丢帧，也不让画面落后。120 fps 需要 ProMotion 的 iPhone 或 iPad。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "新的大小會在裝置下次切換到虛擬桌面時生效。提高更新頻率會重新建立它，需要幾秒鐘。「自動」採用你裝置自己的更新頻率：ProMotion 的 iPhone 或 iPad 為 120 Hz，其他裝置為 60 Hz，連線兩台時取較快的一個。影格率上限限制的是 Sill 傳送的內容，而不是虛擬桌面。較大的尺寸和 120 fps 並非在每部 Mac 上都能保持滿影格率：Sill 寧可丟棄影格，也不讓畫面落後。120 fps 需要 ProMotion 的 iPhone 或 iPad。"
-          }
-        }
-      }
+    "A new size applies the next time a device steps to the Virtual Desktop. A higher refresh rate makes it again, which takes a few seconds. Automatic is your device’s own: 120 Hz with a ProMotion iPhone or iPad, 60 Hz with any other, and the faster when two are connected. Your frame rate limit holds what Sill sends, not the Virtual Desktop, except at 80 fps: there it refreshes at 80 Hz too, so the frames stay even, unless a faster device is connected. Larger sizes and 120 fps may not keep their full frame rate on every Mac: Sill drops frames rather than letting the picture fall behind. 80 fps needs a ProMotion iPhone, 120 fps a ProMotion iPhone or iPad." : {
+      "extractionState" : "manual"
     },
     "A newer Sill for Mac shows more here." : {
       "localizations" : {
@@ -13959,6 +13971,7 @@
         }
       }
     },
+    "A picture of the part you pick, saved on your Mac." : {},
     "A round trip takes %@, so what you do shows late." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14645,58 +14658,7 @@
         }
       }
     },
-    "Aa works on windows only. With this on it leaves the bar on the Desktop, instead of dimming, and comes back with the next window." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Aa funktioniert nur bei Fenstern. Ist dies an, verschwindet es beim Schreibtisch aus der Leiste, statt grau zu werden, und kommt mit dem nächsten Fenster zurück."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Aa solo funciona con ventanas. Con esto activado, desaparece de la barra en el Escritorio en lugar de atenuarse, y vuelve con la siguiente ventana."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Aa ne fonctionne que sur les fenêtres. Avec cette option, il quitte la barre sur le Bureau au lieu de s’estomper, et revient avec la fenêtre suivante."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Aaはウインドウでだけ使えます。これをオンにすると、デスクトップではAaが薄く表示される代わりにバーから消え、次のウインドウで戻ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Aa는 윈도우에서만 동작합니다. 이 옵션을 켜면 데스크탑에서는 흐리게 표시되는 대신 막대에서 사라졌다가 다음 윈도우에서 다시 나타납니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "O Aa só funciona em janelas. Com isto ativado, ele sai da barra na Mesa, em vez de ficar esmaecido, e volta com a próxima janela."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Aa 仅适用于窗口。打开此项后，显示桌面时它会从栏中消失而不是变暗，换到下一个窗口时再出现。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Aa 僅適用於視窗。開啟此選項後，顯示桌面時它會從工具列中消失而不是變暗，換到下一個視窗時再出現。"
-          }
-        }
-      }
-    },
+    "Aa changes a window’s text size, so it can’t do anything on the Desktop. With this on, it’s hidden there and comes back with your next window. With it off, it just dims." : {},
     "About and Help" : {
       "localizations" : {
         "de" : {
@@ -14849,6 +14811,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入"
+          }
+        }
+      }
+    },
+    "Add %@. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add %1$@. %2$@"
           }
         }
       }
@@ -15699,6 +15671,9 @@
         }
       }
     },
+    "AirDrop" : {},
+    "Alerts" : {},
+    "All" : {},
     "All Figures" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15804,6 +15779,8 @@
         }
       }
     },
+    "All four arrows. They stay together." : {},
+    "All windows of this app." : {},
     "Allow in System Settings…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16343,6 +16320,7 @@
         }
       }
     },
+    "And This Key" : {},
     "And one more who sponsors privately." : {
       "localizations" : {
         "de" : {
@@ -16768,6 +16746,7 @@
         }
       }
     },
+    "App" : {},
     "App Exposé" : {
       "localizations" : {
         "de" : {
@@ -17024,58 +17003,6 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "關閉時，Apple Pencil 當作滑鼠使用。"
-          }
-        }
-      }
-    },
-    "Applies to every device streaming from %@. The stream restarts for a moment." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Gilt für jedes Gerät, das von %@ streamt. Der Stream startet kurz neu."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Se aplica a todos los dispositivos que transmiten desde %@. La transmisión se reinicia un momento."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "S’applique à chaque appareil qui diffuse depuis %@. Le flux redémarre un instant."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@からストリーミングしているすべてのデバイスに適用されます。ストリーミングは一瞬再起動します。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "%@에서 스트리밍하는 모든 기기에 적용됩니다. 스트림이 잠시 다시 시작됩니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Vale para todos os dispositivos que transmitem de %@. A transmissão reinicia por um instante."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "对所有从 %@ 串流的设备生效。串流会短暂重新开始。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "這些設定會套用到所有正在接收 %@ 串流的裝置。串流會短暫中斷後重新開始。"
           }
         }
       }
@@ -17497,6 +17424,8 @@
         }
       }
     },
+    "Arrows" : {},
+    "Arrows First" : {},
     "As of %@. Sponsors who make their sponsorship public on GitHub are listed by the name they show there." : {
       "localizations" : {
         "de" : {
@@ -17601,6 +17530,7 @@
         }
       }
     },
+    "Ask Siri" : {},
     "Asking %@ for a code…" : {
       "localizations" : {
         "de" : {
@@ -17705,6 +17635,9 @@
         }
       }
     },
+    "Asks about the part of the screen you pick." : {},
+    "At %lld fps the stream gets a third more than Quality’s rate." : {},
+    "At %lld fps the stream gets more than Quality’s rate." : {},
     "At %lld fps the stream gets twice Quality’s rate." : {
       "localizations" : {
         "de" : {
@@ -18081,6 +18014,7 @@
         }
       }
     },
+    "Awake" : {},
     "Away from home" : {
       "localizations" : {
         "de" : {
@@ -18802,6 +18736,12 @@
         }
       }
     },
+    "Back one page." : {},
+    "Back one song" : {},
+    "Back quote" : {},
+    "Back to Sill’s Own." : {},
+    "Back, reload, tabs and the address bar." : {},
+    "Backslash" : {},
     "Balanced" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18855,6 +18795,7 @@
         }
       }
     },
+    "Bar and Keys" : {},
     "Below the bar: the row of keys, then the trackpad." : {
       "localizations" : {
         "de" : {
@@ -19278,6 +19219,9 @@
         }
       }
     },
+    "Black" : {},
+    "Black Screen" : {},
+    "Blanks the slides until you press it again." : {},
     "Both" : {
       "localizations" : {
         "de" : {
@@ -19383,6 +19327,7 @@
         }
       }
     },
+    "Brighter" : {},
     "Brightness down" : {
       "localizations" : {
         "de" : {
@@ -19646,6 +19591,9 @@
         }
       }
     },
+    "Brings back the tab you just closed." : {},
+    "Brings up the keyboard." : {},
+    "Browsing" : {},
     "Brush Outline While Hovering" : {
       "localizations" : {
         "de" : {
@@ -19750,6 +19698,7 @@
         }
       }
     },
+    "Calls" : {},
     "Camera" : {
       "localizations" : {
         "de" : {
@@ -21355,6 +21304,8 @@
         }
       }
     },
+    "Click anywhere and the color’s code is copied." : {},
+    "Clipboard History" : {},
     "Close" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21616,6 +21567,7 @@
         }
       }
     },
+    "Closes the window or the tab." : {},
     "Closes this and opens Settings." : {
       "localizations" : {
         "de" : {
@@ -21825,6 +21777,7 @@
         }
       }
     },
+    "Combo" : {},
     "Command" : {
       "localizations" : {
         "de" : {
@@ -23185,6 +23138,7 @@
         }
       }
     },
+    "Control Center" : {},
     "Controller" : {
       "localizations" : {
         "de" : {
@@ -23342,6 +23296,7 @@
         }
       }
     },
+    "Controls in the Crease" : {},
     "Copied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23448,6 +23403,7 @@
         }
       }
     },
+    "Copies what’s selected." : {},
     "Copy" : {
       "localizations" : {
         "de" : {
@@ -23500,6 +23456,7 @@
         }
       }
     },
+    "Copy Everything" : {},
     "Copy Results" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23553,6 +23510,7 @@
         }
       }
     },
+    "Copy Text" : {},
     "Copy connection report" : {
       "localizations" : {
         "de" : {
@@ -23977,6 +23935,8 @@
         }
       }
     },
+    "Dark" : {},
+    "Dark Mode" : {},
     "Darken" : {
       "localizations" : {
         "de" : {
@@ -24029,6 +23989,7 @@
         }
       }
     },
+    "Date" : {},
     "Decline" : {
       "localizations" : {
         "de" : {
@@ -24245,6 +24206,8 @@
         }
       }
     },
+    "Deletes to the left." : {},
+    "Deletes to the right." : {},
     "Desktop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24507,6 +24470,7 @@
         }
       }
     },
+    "Dictation" : {},
     "Dictation on the Mac" : {
       "localizations" : {
         "de" : {
@@ -24559,6 +24523,7 @@
         }
       }
     },
+    "Dictation, emoji and jumping around in your text. Undo stays pinned." : {},
     "Didn’t reach %@. Try Paste again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24612,6 +24577,7 @@
         }
       }
     },
+    "Dimmer" : {},
     "Direct" : {
       "comment" : "How a device reaches the Mac: a direct connection",
       "localizations" : {
@@ -25319,6 +25285,7 @@
         }
       }
     },
+    "Does it again." : {},
     "Done" : {
       "localizations" : {
         "de" : {
@@ -25423,6 +25390,8 @@
         }
       }
     },
+    "Done." : {},
+    "Done. %@ has these keys too." : {},
     "Don’t send %@" : {
       "localizations" : {
         "de" : {
@@ -25684,6 +25653,7 @@
         }
       }
     },
+    "Drag keys here to keep them in the row." : {},
     "Drag to move the pointer and tap to click. Drag two fingers to scroll." : {
       "localizations" : {
         "de" : {
@@ -25840,6 +25810,10 @@
         }
       }
     },
+    "Draw a box around the words." : {},
+    "Draw a box, and the words in it are copied. Even from a photo or a video." : {},
+    "Duo Screen" : {},
+    "Each Duo screen has its own keys, so what you change here stays on this one." : {},
     "Each window" : {
       "localizations" : {
         "de" : {
@@ -26056,6 +26030,7 @@
         }
       }
     },
+    "Editing" : {},
     "Efficient" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26109,6 +26084,11 @@
         }
       }
     },
+    "Eject" : {},
+    "Eject Disks" : {},
+    "Ejects every external drive, so you can unplug." : {},
+    "Emoji" : {},
+    "End" : {},
     "End (a key)" : {
       "comment" : "VoiceOver's name of the key that goes to the end of a page",
       "extractionState" : "extracted_with_value",
@@ -26429,6 +26409,7 @@
         }
       }
     },
+    "Equals" : {},
     "Escape" : {
       "localizations" : {
         "de" : {
@@ -26750,6 +26731,7 @@
         }
       }
     },
+    "Everything you copied lately." : {},
     "Exit Full Screen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26908,6 +26890,8 @@
         }
       }
     },
+    "Exposé" : {},
+    "Extra Wide" : {},
     "Extreme" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26961,6 +26945,7 @@
         }
       }
     },
+    "F1 to F12" : {},
     "Fair" : {
       "comment" : "Said of the connection, as a whole or between the two: “Connection Test: Fair”",
       "extractionState" : "manual",
@@ -27873,6 +27858,8 @@
         }
       }
     },
+    "Fill" : {},
+    "Fill Screen" : {},
     "Fill the Desktop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28032,6 +28019,7 @@
         }
       }
     },
+    "Find" : {},
     "Find your Mac" : {
       "localizations" : {
         "de" : {
@@ -28084,6 +28072,7 @@
         }
       }
     },
+    "Finds a word on the page." : {},
     "Flip" : {
       "comment" : "Switches between the front and the back camera; it doesn’t mirror the picture",
       "localizations" : {
@@ -28137,6 +28126,8 @@
         }
       }
     },
+    "Folded like a laptop uses the inner screen’s." : {},
+    "Folder or Website" : {},
     "Follow the Pointer" : {
       "localizations" : {
         "de" : {
@@ -28241,6 +28232,8 @@
         }
       }
     },
+    "Force" : {},
+    "Force Quit" : {},
     "Forget %@" : {
       "localizations" : {
         "de" : {
@@ -28351,6 +28344,8 @@
         }
       }
     },
+    "Forward" : {},
+    "Forward Delete" : {},
     "Forward delete" : {
       "localizations" : {
         "de" : {
@@ -28403,6 +28398,7 @@
         }
       }
     },
+    "Forward one page." : {},
     "Four-finger swipes and a Magic Keyboard trackpad’s gestures stay with iPadOS." : {
       "localizations" : {
         "de" : {
@@ -28503,6 +28499,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影格率"
+          }
+        }
+      }
+    },
+    "Frame Rate is for this %@. The others apply to every device streaming from %@. The stream restarts for a moment." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Frame Rate is for this %1$@. The others apply to every device streaming from %2$@. The stream restarts for a moment."
           }
         }
       }
@@ -28663,6 +28669,8 @@
         }
       }
     },
+    "Front or back camera." : {},
+    "Full" : {},
     "Full Screen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28925,6 +28933,7 @@
         }
       }
     },
+    "Full screen, in and out." : {},
     "Function" : {
       "localizations" : {
         "de" : {
@@ -29029,6 +29038,8 @@
         }
       }
     },
+    "Fwd" : {},
+    "Game" : {},
     "Game Controller" : {
       "localizations" : {
         "de" : {
@@ -29133,6 +29144,7 @@
         }
       }
     },
+    "Game Overlay" : {},
     "Get Files from %@…" : {
       "localizations" : {
         "de" : {
@@ -29289,6 +29301,8 @@
         }
       }
     },
+    "Getting the words ready. This takes a few seconds." : {},
+    "Getting your shortcuts…" : {},
     "Glass Phone" : {
       "localizations" : {
         "de" : {
@@ -29446,6 +29460,7 @@
         }
       }
     },
+    "Goes back to Bar and Keys." : {},
     "Goes back to Connection and Security." : {
       "localizations" : {
         "de" : {
@@ -29602,6 +29617,8 @@
         }
       }
     },
+    "Goes to the bottom." : {},
+    "Goes to the top." : {},
     "Good" : {
       "comment" : "Said of the connection, as a whole or between the two: “Connection Test: Good”",
       "extractionState" : "manual",
@@ -30046,6 +30063,9 @@
         }
       }
     },
+    "HDR at 80 fps" : {
+      "extractionState" : "manual"
+    },
     "HDR can’t keep up at %lld fps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30205,6 +30225,7 @@
         }
       }
     },
+    "Held for the next key." : {},
     "Held upright, a window’s picture takes the place of the window thumbnails and reaches down to where the keyboard comes up. The Desktop keeps the thumbnails." : {
       "localizations" : {
         "de" : {
@@ -30361,6 +30382,9 @@
         }
       }
     },
+    "Hidden" : {},
+    "Hidden Files" : {},
+    "Hide" : {},
     "Hide Aa When It Can’t Be Used" : {
       "localizations" : {
         "de" : {
@@ -30413,6 +30437,7 @@
         }
       }
     },
+    "Hide Others" : {},
     "Hide Thumbnails While Typing" : {
       "localizations" : {
         "de" : {
@@ -30726,6 +30751,7 @@
         }
       }
     },
+    "Hides every app but this one." : {},
     "High" : {
       "comment" : "The name of a Quality of the stream",
       "extractionState" : "manual",
@@ -30944,6 +30970,7 @@
         }
       }
     },
+    "History" : {},
     "Hold Caps Lock with another key to press it with ⌃⌥⇧⌘ on %@, for shortcuts made with a Hyper key. It types no capitals then." : {
       "localizations" : {
         "de" : {
@@ -30996,6 +31023,10 @@
         }
       }
     },
+    "Hold Sleep for a second and your Mac goes to sleep." : {},
+    "Hold These Down" : {},
+    "Hold a key and drag it to move it or pin it. Tap one to make it wider." : {},
+    "Hold it for a second. Your Mac sleeps and Sill disconnects." : {},
     "Hold to Lock Modifiers" : {
       "localizations" : {
         "de" : {
@@ -31957,6 +31988,7 @@
         }
       }
     },
+    "Hyphen" : {},
     "If your touches ever stop working, just switch Touch Mode to Trackpad, click once in your Mac’s menu bar (tap Desktop to see it), and then switch back." : {},
     "Ignore Fingers" : {
       "localizations" : {
@@ -32168,6 +32200,7 @@
         }
       }
     },
+    "In" : {},
     "In %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -32797,6 +32830,7 @@
         }
       }
     },
+    "Inner" : {},
     "Internet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33493,6 +33527,20 @@
         }
       }
     },
+    "It’s %@ keys wide, and %@ can pin %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "It’s %1$@ keys wide, and %2$@ can pin %3$lld"
+          }
+        }
+      }
+    },
+    "It’s still pretty new, and some apps don’t act on touches. For those, just choose Direct Touch." : {},
+    "It’s the easiest one to start with: just tap what you want to click. Your Mac sees an ordinary mouse click, so it works in every app." : {},
+    "J K L to play, I and O to mark where a clip starts and ends. Undo stays pinned." : {},
+    "Join with Page %lld" : {},
     "Joins when Settings closes." : {
       "localizations" : {
         "de" : {
@@ -33871,6 +33919,7 @@
         }
       }
     },
+    "Keeps your Mac awake until you turn it off, even after you leave Sill." : {},
     "Kept both versions of %lld files in %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -33988,6 +34037,8 @@
         }
       }
     },
+    "Key Combo" : {},
+    "Key Row" : {},
     "Keyboard" : {
       "localizations" : {
         "de" : {
@@ -34619,6 +34670,7 @@
         }
       }
     },
+    "Last Slide" : {},
     "Last Updated" : {
       "localizations" : {
         "de" : {
@@ -34827,6 +34879,8 @@
         }
       }
     },
+    "Left" : {},
+    "Left Half" : {},
     "Left Option" : {
       "localizations" : {
         "de" : {
@@ -34931,6 +34985,8 @@
         }
       }
     },
+    "Left brace" : {},
+    "Left bracket" : {},
     "Let %@ cool down." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35310,6 +35366,7 @@
         }
       }
     },
+    "Light or dark, for the whole Mac." : {},
     "Line breaks in dictated text go to the Mac as Shift-Return, which starts a new line in most chat boxes instead of sending. Return on its own still sends. Not for Terminal or spreadsheets." : {
       "localizations" : {
         "de" : {
@@ -35578,6 +35635,8 @@
         }
       }
     },
+    "Lock" : {},
+    "Lock Screen" : {},
     "Lock until released" : {
       "localizations" : {
         "de" : {
@@ -35630,6 +35689,7 @@
         }
       }
     },
+    "Locks your Mac." : {},
     "Log in to your account to reactivate screen sharing with Sill." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -35735,6 +35795,7 @@
         }
       }
     },
+    "Look Up" : {},
     "Looking for Macs on this network" : {
       "localizations" : {
         "de" : {
@@ -35839,6 +35900,7 @@
         }
       }
     },
+    "Looks up the selected word." : {},
     "Low" : {
       "comment" : "The name of a Quality of the stream",
       "extractionState" : "manual",
@@ -36376,6 +36438,7 @@
         }
       }
     },
+    "Mac Mic" : {},
     "Mac in Hand" : {
       "localizations" : {
         "de" : {
@@ -36480,6 +36543,11 @@
         }
       }
     },
+    "Makes the page bigger." : {},
+    "Makes the page smaller." : {},
+    "Makes the window as big as the screen." : {},
+    "Marks where a clip ends." : {},
+    "Marks where a clip starts." : {},
     "Medium (Picture Smoothing)" : {
       "comment" : "A choice of Picture Smoothing",
       "extractionState" : "extracted_with_value",
@@ -36696,6 +36764,7 @@
         }
       }
     },
+    "Mic, Sound, Camera and Flip first, so you’re never hunting for mute." : {},
     "Microphone paused" : {
       "localizations" : {
         "de" : {
@@ -37063,6 +37132,7 @@
         }
       }
     },
+    "More Keys" : {},
     "More Settings" : {
       "localizations" : {
         "de" : {
@@ -37115,6 +37185,7 @@
         }
       }
     },
+    "Move" : {},
     "Move %@" : {
       "localizations" : {
         "de" : {
@@ -37331,6 +37402,8 @@
         }
       }
     },
+    "Move Left" : {},
+    "Move Right" : {},
     "Move Up" : {
       "localizations" : {
         "de" : {
@@ -37540,6 +37613,7 @@
         }
       }
     },
+    "Moves everything out of the way." : {},
     "Mute" : {
       "localizations" : {
         "de" : {
@@ -37712,64 +37786,9 @@
         }
       }
     },
-    "Mute silences it on this %@ alone; %@ keeps sending and playing it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "„Stumm“ schaltet den Ton nur auf diesem %1$@ stumm; %2$@ sendet und spielt ihn weiter."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Mute silences it on this %1$@ alone; %2$@ keeps sending and playing it."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Silenciar lo calla solo en este %1$@; %2$@ sigue enviándolo y reproduciéndolo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "« Couper le son » ne le coupe que sur cet %1$@ ; %2$@ continue de l’envoyer et de le lire."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消音すると、この%1$@でだけ聞こえなくなります。%2$@は送信と再生を続けます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "‘음소거’는 이 %1$@에서만 소리를 끕니다. %2$@은(는) 계속 보내고 재생합니다."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Silenciar o cala só neste %1$@; %2$@ continua enviando e reproduzindo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“静音”只让这台 %1$@ 不出声；%2$@ 会继续发送和播放声音。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "「靜音」只讓這台 %1$@ 不出聲；%2$@ 會繼續傳送和播放聲音。"
-          }
-        }
-      }
-    },
+    "Mute Mac Mic" : {},
+    "Mute This %@" : {},
+    "Mute silences just this %@. Everything else keeps playing." : {},
     "Mute sound from %@" : {
       "localizations" : {
         "de" : {
@@ -37822,6 +37841,9 @@
         }
       }
     },
+    "Muted" : {},
+    "Muted on this %@" : {},
+    "Mutes your Mac’s microphone in every app at once." : {},
     "Name" : {
       "localizations" : {
         "de" : {
@@ -37874,6 +37896,7 @@
         }
       }
     },
+    "Name on the Key" : {},
     "Native Touch" : {
       "localizations" : {
         "de" : {
@@ -38136,6 +38159,7 @@
         }
       }
     },
+    "New" : {},
     "New Group" : {
       "localizations" : {
         "de" : {
@@ -38240,6 +38264,8 @@
         }
       }
     },
+    "New Page" : {},
+    "New Tab" : {},
     "Next" : {
       "localizations" : {
         "de" : {
@@ -38292,6 +38318,11 @@
         }
       }
     },
+    "Next Display" : {},
+    "Next Slide" : {},
+    "Next Window" : {},
+    "Next song" : {},
+    "No Access" : {},
     "No answer came." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38607,6 +38638,9 @@
         }
       }
     },
+    "No shortcut has that in its name." : {},
+    "No sound." : {},
+    "No words there. Try a bigger box." : {},
     "Nobody answered on %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38996,6 +39030,7 @@
         }
       }
     },
+    "Not Saved" : {},
     "Not connected." : {
       "localizations" : {
         "de" : {
@@ -39362,6 +39397,7 @@
         }
       }
     },
+    "Note" : {},
     "Notes" : {
       "localizations" : {
         "de" : {
@@ -39946,6 +39982,7 @@
         }
       }
     },
+    "Notification Center" : {},
     "Now" : {
       "localizations" : {
         "de" : {
@@ -40163,6 +40200,7 @@
         }
       }
     },
+    "Off for every device" : {},
     "Off, it stays while your device is connected, so windows on it don’t move to this Mac’s screens when you look at something else." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -40380,6 +40418,7 @@
         }
       }
     },
+    "On every connected device" : {},
     "On its side, Sill adds keys and a trackpad." : {
       "localizations" : {
         "de" : {
@@ -40751,6 +40790,13 @@
         }
       }
     },
+    "One big Next that you can hit without looking." : {},
+    "One screen down." : {},
+    "One screen up." : {},
+    "One slide back." : {},
+    "One slide on." : {},
+    "One tab to the left." : {},
+    "One tab to the right." : {},
     "Only %lld of %lld frames a second %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41439,6 +41485,7 @@
       }
     },
     "Open the folder" : {},
+    "Open your iPhone flat, hold it upright, and you get the same layout as when it’s folded like a laptop." : {},
     "Opens %@’s GitHub page" : {
       "localizations" : {
         "de" : {
@@ -41491,6 +41538,9 @@
         }
       }
     },
+    "Opens AirDrop in Finder." : {},
+    "Opens Control Center." : {},
+    "Opens Notification Center." : {},
     "Opens Sill’s page in the Settings app, where you choose its language. If Language isn’t there, first add a second language in the Settings app under General › Language & Region." : {
       "localizations" : {
         "de" : {
@@ -41595,6 +41645,7 @@
         }
       }
     },
+    "Opens Spotlight." : {},
     "Opens a list of every setting to add from." : {
       "localizations" : {
         "de" : {
@@ -41647,6 +41698,9 @@
         }
       }
     },
+    "Opens a tab." : {},
+    "Opens an app, a folder or a website." : {},
+    "Opens its choices." : {},
     "Opens its settings." : {
       "localizations" : {
         "de" : {
@@ -41751,6 +41805,9 @@
         }
       }
     },
+    "Opens the Force Quit window." : {},
+    "Opens the Mac’s Game Overlay." : {},
+    "Opens the emoji picker." : {},
     "Option" : {
       "localizations" : {
         "de" : {
@@ -41959,6 +42016,10 @@
         }
       }
     },
+    "Other Keys" : {},
+    "Out" : {},
+    "Outer" : {},
+    "Output" : {},
     "Packing list" : {
       "localizations" : {
         "de" : {
@@ -42011,6 +42072,9 @@
         }
       }
     },
+    "Page %lld" : {},
+    "Page Down" : {},
+    "Page Up" : {},
     "Page down" : {
       "localizations" : {
         "de" : {
@@ -43455,6 +43519,8 @@
         }
       }
     },
+    "Paste" : {},
+    "Paste Plain" : {},
     "Paste on %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -44003,6 +44069,8 @@
         }
       }
     },
+    "Pastes without the fonts and colors." : {},
+    "Pastes." : {},
     "Paused during the call on this %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -44160,6 +44228,8 @@
         }
       }
     },
+    "Pg Dn" : {},
+    "Pg Up" : {},
     "Photos couldn’t take “%@”." : {
       "localizations" : {
         "de" : {
@@ -44212,6 +44282,8 @@
         }
       }
     },
+    "Pick Color" : {},
+    "Pick a Shortcut" : {},
     "Pick a style around the camera" : {
       "localizations" : {
         "de" : {
@@ -44316,6 +44388,7 @@
         }
       }
     },
+    "Pick your keys, put them in order, make them wider and pin the ones you always want." : {},
     "Picture Smoothing" : {
       "localizations" : {
         "de" : {
@@ -45148,6 +45221,7 @@
         }
       }
     },
+    "Pin" : {},
     "Pinch" : {
       "localizations" : {
         "de" : {
@@ -45200,6 +45274,11 @@
         }
       }
     },
+    "Pinned" : {},
+    "Pinned Side" : {},
+    "Pinned is full" : {},
+    "Pinned only has room for %@ more" : {},
+    "Plain" : {},
     "Play It Here" : {
       "localizations" : {
         "de" : {
@@ -45252,6 +45331,7 @@
         }
       }
     },
+    "Play and pause" : {},
     "Play games on %@ with a controller connected to this %@ by Bluetooth or a cable." : {
       "localizations" : {
         "de" : {
@@ -45414,6 +45494,7 @@
         }
       }
     },
+    "Play, skip and volume, and which speakers it comes out of." : {},
     "Player %lld" : {
       "localizations" : {
         "de" : {
@@ -45570,6 +45651,8 @@
         }
       }
     },
+    "Plays backward in most editors." : {},
+    "Plays forward in most editors." : {},
     "Plug %@ into the router with a cable, or move it closer." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -46013,6 +46096,9 @@
         }
       }
     },
+    "Power User" : {},
+    "Presenting" : {},
+    "Presses any keys you pick, together." : {},
     "Preview" : {},
     "Prioritize Encoding Speed" : {
       "localizations" : {
@@ -46171,6 +46257,11 @@
         }
       }
     },
+    "Put Your Mac to Sleep" : {},
+    "Puts the window on the left half." : {},
+    "Puts the window on the right half." : {},
+    "Puts you in the address bar." : {},
+    "Puts your apps, open windows, menus, mic, camera, and settings right in the crease, so you don’t have to put the keyboard away to get to them." : {},
     "Quality" : {
       "localizations" : {
         "de" : {
@@ -46275,6 +46366,7 @@
         }
       }
     },
+    "Quick Note" : {},
     "Reach %@ without pairing again." : {
       "localizations" : {
         "de" : {
@@ -47449,6 +47541,10 @@
         }
       }
     },
+    "Redo" : {},
+    "Regular" : {},
+    "Reload" : {},
+    "Reloads the page." : {},
     "Remote" : {
       "comment" : "How a device reaches the Mac: a remote connection",
       "localizations" : {
@@ -47502,6 +47598,7 @@
         }
       }
     },
+    "Remove" : {},
     "Remove %@" : {
       "localizations" : {
         "de" : {
@@ -47554,6 +47651,7 @@
         }
       }
     },
+    "Remove Page" : {},
     "Remove Preview Picture" : {
       "localizations" : {
         "de" : {
@@ -47867,6 +47965,8 @@
         }
       }
     },
+    "Reopen" : {},
+    "Reopen Tab" : {},
     "Reset" : {
       "localizations" : {
         "de" : {
@@ -47919,6 +48019,7 @@
         }
       }
     },
+    "Reset Key Row" : {},
     "Resolution" : {
       "localizations" : {
         "de" : {
@@ -48337,6 +48438,8 @@
         }
       }
     },
+    "Right" : {},
+    "Right Half" : {},
     "Right Option" : {
       "localizations" : {
         "de" : {
@@ -48441,6 +48544,8 @@
         }
       }
     },
+    "Right brace" : {},
+    "Right bracket" : {},
     "Ripples" : {
       "localizations" : {
         "de" : {
@@ -48709,6 +48814,7 @@
         }
       }
     },
+    "Runs one of your own shortcuts from the Shortcuts app on your Mac." : {},
     "SDR at %lld fps" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -48970,6 +49076,7 @@
         }
       }
     },
+    "Saved" : {},
     "Saved %lld files in %@ on %@." : {
       "localizations" : {
         "de" : {
@@ -49288,6 +49395,7 @@
         }
       }
     },
+    "Saves the picture you’re looking at to Photos on this device." : {},
     "Saves what %@ shows as a video in Files › On My %@ › Sill › Sill Recordings, without Sill’s controls or %@’s pointer, until you delete it or Sill. Everything on the screen is recorded, its lock screen and what you type included." : {
       "localizations" : {
         "de" : {
@@ -49346,6 +49454,7 @@
         }
       }
     },
+    "Saving" : {},
     "Says over the picture what %@ changed in the Sill Folder, and when a change made on this %@ has reached %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -49458,6 +49567,7 @@
         }
       }
     },
+    "Says why." : {},
     "Scan Code Instead" : {
       "localizations" : {
         "de" : {
@@ -49562,6 +49672,10 @@
         }
       }
     },
+    "Screenshot" : {},
+    "Screenshot Tools" : {},
+    "Screenshots and screen recording." : {},
+    "Search" : {},
     "Search Nearby" : {
       "localizations" : {
         "de" : {
@@ -51047,6 +51161,7 @@
         }
       }
     },
+    "Sends the window to your next display. Macs don’t have keys for this." : {},
     "Sent %@ to %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -51399,6 +51514,7 @@
         }
       }
     },
+    "Set Up…" : {},
     "Set a passcode on this %@ to keep a Mac’s password behind Face ID or Touch ID." : {
       "localizations" : {
         "de" : {
@@ -51451,6 +51567,7 @@
         }
       }
     },
+    "Set it up in Settings, under Bar and Keys." : {},
     "Set up %@ in the Settings app to unlock a Mac from this %@." : {
       "localizations" : {
         "de" : {
@@ -52137,6 +52254,9 @@
         }
       }
     },
+    "Shortcut" : {},
+    "Shortcut isn’t here because devices can’t run your Mac’s shortcuts right now. Turn on Devices Can Run Your Shortcuts in Sill’s settings on your Mac, under Devices." : {},
+    "Shot" : {},
     "Show Controls" : {
       "localizations" : {
         "de" : {
@@ -53128,6 +53248,7 @@
         }
       }
     },
+    "Show the microphone and sound keys" : {},
     "Show the microphone key" : {
       "localizations" : {
         "de" : {
@@ -53180,6 +53301,7 @@
         }
       }
     },
+    "Show the microphone, sound and camera keys" : {},
     "Show the modifier keys" : {
       "localizations" : {
         "de" : {
@@ -53232,6 +53354,10 @@
         }
       }
     },
+    "Show the next page" : {},
+    "Show the page before" : {},
+    "Show the sound and camera keys" : {},
+    "Show the sound key" : {},
     "Showing on %@: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -53448,6 +53574,7 @@
         }
       }
     },
+    "Shows hidden files in Finder." : {},
     "Shows how to use Sill on this %@." : {
       "localizations" : {
         "de" : {
@@ -53866,6 +53993,7 @@
         }
       }
     },
+    "Sill can’t add to Photos. Turn it on in the Settings app, under Sill." : {},
     "Sill can’t read this controller." : {
       "localizations" : {
         "de" : {
@@ -54714,6 +54842,7 @@
         }
       }
     },
+    "Sill’s Own" : {},
     "Sill’s controls are back." : {
       "localizations" : {
         "de" : {
@@ -55078,6 +55207,7 @@
         }
       }
     },
+    "Siri" : {},
     "Skip" : {
       "localizations" : {
         "de" : {
@@ -55183,6 +55313,9 @@
         }
       }
     },
+    "Slash" : {},
+    "Sleep" : {},
+    "Slides" : {},
     "Smooth Pencil Lines" : {
       "localizations" : {
         "de" : {
@@ -55235,6 +55368,7 @@
         }
       }
     },
+    "Snippet" : {},
     "Some Macs’ video encoders take no picture wider than 4096 pixels; on those Sill streams it scaled down, or more slowly." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -55600,6 +55734,11 @@
         }
       }
     },
+    "Sound" : {},
+    "Sound Key" : {},
+    "Sound Output" : {},
+    "Sound from %@" : {},
+    "Sound is off for every device" : {},
     "Sound muted: headphones disconnected." : {
       "localizations" : {
         "de" : {
@@ -56225,6 +56364,7 @@
         }
       }
     },
+    "Spotlight shows while you’re on the Desktop." : {},
     "Spread" : {
       "localizations" : {
         "de" : {
@@ -56277,6 +56417,10 @@
         }
       }
     },
+    "Spreadsheets" : {},
+    "Stage" : {},
+    "Stage Manager" : {},
+    "Stage Manager, on or off." : {},
     "Standard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -56382,6 +56526,10 @@
         }
       }
     },
+    "Standard resolution" : {
+      "extractionState" : "manual"
+    },
+    "Start From" : {},
     "Start Recording" : {
       "localizations" : {
         "de" : {
@@ -56487,6 +56635,7 @@
         }
       }
     },
+    "Start a New Page Here" : {},
     "Start in Full Screen" : {
       "localizations" : {
         "de" : {
@@ -56704,6 +56853,7 @@
         }
       }
     },
+    "Starts a Quick Note." : {},
     "Stats for Nerds" : {
       "localizations" : {
         "de" : {
@@ -56756,6 +56906,7 @@
         }
       }
     },
+    "Stay Awake" : {},
     "Stay Connected in the Background" : {
       "localizations" : {
         "de" : {
@@ -56970,6 +57121,7 @@
         }
       }
     },
+    "Still getting the words ready" : {},
     "Stop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -57548,6 +57700,7 @@
         }
       }
     },
+    "Stops." : {},
     "Streaming %@ by %@, %lld frames per second, %lld megabits per second" : {
       "localizations" : {
         "de" : {
@@ -57976,6 +58129,7 @@
         }
       }
     },
+    "Swipe across the keys to type a whole word, the same way you can on the iOS keyboard. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back." : {},
     "Swipe in from the left edge to bring them back." : {
       "localizations" : {
         "de" : {
@@ -58080,6 +58234,9 @@
         }
       }
     },
+    "Swipe to Type" : {},
+    "Switch" : {},
+    "Switch App" : {},
     "Switch to Back Camera" : {
       "localizations" : {
         "de" : {
@@ -58236,6 +58393,7 @@
         }
       }
     },
+    "Switches between your speakers, headphones and displays. Macs don’t have a key for this." : {},
     "Switching to Wi‑Fi…" : {
       "localizations" : {
         "de" : {
@@ -58288,6 +58446,7 @@
         }
       }
     },
+    "Symbols" : {},
     "Sync the Sill Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -58611,6 +58770,8 @@
         }
       }
     },
+    "Tab to the Left" : {},
+    "Tab to the Right" : {},
     "Tailscale" : {
       "localizations" : {
         "de" : {
@@ -58874,6 +59035,7 @@
         }
       }
     },
+    "Takes back the last thing you did." : {},
     "Takes it out of Favorites." : {
       "localizations" : {
         "de" : {
@@ -59137,6 +59299,8 @@
         }
       }
     },
+    "Tap Sound to mute just this %@. Hold it to turn Send Audio on or off for every device." : {},
+    "Tap a key to see what you can do with it. You can make it wider, pin it, move it or take it out." : {},
     "Tap a text field on %@ and the keyboard comes up by itself. It goes away when you leave the field. Not in Full Screen or with a keyboard connected." : {
       "localizations" : {
         "de" : {
@@ -59242,8 +59406,10 @@
         }
       }
     },
+    "Tap for the last app you used. Hold it to pick one." : {},
     "Tap it on the next screen to connect." : {},
     "Tap one on the next screen to connect." : {},
+    "Tap one to add it, or hold it and drag it up." : {},
     "Tap the code to try again." : {
       "localizations" : {
         "de" : {
@@ -59987,6 +60153,7 @@
         }
       }
     },
+    "Text" : {},
     "Text size" : {
       "localizations" : {
         "de" : {
@@ -60262,6 +60429,7 @@
         }
       }
     },
+    "Thank you so much!" : {},
     "Thank you to everyone who sponsors Sill or has added to its code." : {
       "localizations" : {
         "de" : {
@@ -60782,6 +60950,7 @@
         }
       }
     },
+    "That’s all %@ can pin. Take one out first." : {},
     "That’s more than %lld files." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -61046,6 +61215,7 @@
         }
       }
     },
+    "That’s not a folder or a web address yet." : {},
     "The %@ action, or the escape gesture, brings them back." : {
       "localizations" : {
         "de" : {
@@ -62209,6 +62379,7 @@
         }
       }
     },
+    "The esc key." : {},
     "The file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -62898,6 +63069,7 @@
         }
       }
     },
+    "The next window of the same app." : {},
     "The password field may not show here. Type the Mac’s password and press Return to unlock it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -63003,6 +63175,7 @@
         }
       }
     },
+    "The picture didn’t come. Close this and try again." : {},
     "The picture is arriving slowly from %@. Choose Low quality or Standard resolution." : {
       "localizations" : {
         "de" : {
@@ -63422,6 +63595,8 @@
         }
       }
     },
+    "The picture wasn’t saved. Try again." : {},
+    "The return key." : {},
     "The right Option key is ⌘ on %@: ⌥Space is ⌘Space, ⌥Tab is ⌘Tab. The left one is still Option." : {
       "localizations" : {
         "de" : {
@@ -63474,6 +63649,7 @@
         }
       }
     },
+    "The row Sill comes with." : {},
     "The same picture twice, side by side. The left half says it gets %lld nits bright, the right half %lld. Is there a seam in the middle, and which half looks better?" : {
       "localizations" : {
         "de" : {
@@ -63532,9 +63708,11 @@
         }
       }
     },
+    "The space bar." : {},
     "The stream is being recorded." : {
       "extractionState" : "manual"
     },
+    "The tab key." : {},
     "The test stopped before it was done." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64062,6 +64240,7 @@
         }
       }
     },
+    "The word list is ready." : {},
     "Then press ⌘V there." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -64489,6 +64668,8 @@
         }
       }
     },
+    "There’s an empty page already. Drag a key onto it." : {},
+    "There’s an empty page at the end now. Drag a key onto it." : {},
     "They press the plain F keys until you update Sill on %@." : {
       "localizations" : {
         "de" : {
@@ -64537,6 +64718,17 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "更新 %@ 上的 Sill 之前，它們只按下普通的 F 鍵。"
+          }
+        }
+      }
+    },
+    "They’re all in your row." : {},
+    "They’re four keys, and %@ can pin %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "They’re four keys, and %1$@ can pin %2$lld"
           }
         }
       }
@@ -65780,6 +65972,7 @@
         }
       }
     },
+    "This iPhone has no English dictionary yet, so there are no words to swipe." : {},
     "This isn’t the %@ this %@ paired with. If Sill was set up again on it, forget it here and pair again." : {
       "localizations" : {
         "de" : {
@@ -66098,6 +66291,7 @@
         }
       }
     },
+    "Tilde" : {},
     "To find your Mac, allow Local Network for Sill in Settings." : {
       "localizations" : {
         "de" : {
@@ -66521,6 +66715,7 @@
         }
       }
     },
+    "Today’s Date" : {},
     "Too big to send: %@ takes images up to 2 MB away from home." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -66739,6 +66934,8 @@
         }
       }
     },
+    "Too wide for a page here" : {},
+    "Tools" : {},
     "Touch Controller" : {
       "localizations" : {
         "de" : {
@@ -67469,6 +67666,7 @@
         }
       }
     },
+    "Turn off Send Audio for every device" : {},
     "Turn on %@ in Sill’s Settings on %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -67528,6 +67726,7 @@
         }
       }
     },
+    "Turn on Send Audio for every device" : {},
     "Turn on Share Camera to switch cameras." : {
       "localizations" : {
         "de" : {
@@ -68374,6 +68573,10 @@
         }
       }
     },
+    "Types %@" : {},
+    "Types s." : {},
+    "Types something you type a lot." : {},
+    "Types today’s date." : {},
     "USB cable" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -68792,6 +68995,7 @@
         }
       }
     },
+    "Undo" : {},
     "Unlock" : {
       "localizations" : {
         "de" : {
@@ -69169,6 +69373,7 @@
         }
       }
     },
+    "Unpin" : {},
     "Unplug the USB cable and plug it in again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -70238,6 +70443,9 @@
         }
       }
     },
+    "Use These Keys on the Inner Screen" : {},
+    "Use These Keys on the Outer Screen" : {},
+    "Use When Open Flat" : {},
     "Uses Apple’s limited touchscreen APIs to allow pinching inside of apps." : {
       "localizations" : {
         "de" : {
@@ -70400,6 +70608,8 @@
         }
       }
     },
+    "Vertical bar" : {},
+    "Video and Audio" : {},
     "View" : {
       "localizations" : {
         "de" : {
@@ -71034,6 +71244,8 @@
         }
       }
     },
+    "Watching" : {},
+    "Web" : {},
     "Welcome to Sill" : {
       "localizations" : {
         "de" : {
@@ -71086,6 +71298,8 @@
         }
       }
     },
+    "What It Opens" : {},
+    "What It Types" : {},
     "What to Do" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -71720,6 +71934,7 @@
       }
     },
     "When your iPhone is folded like a laptop, Laptop Keyboard takes its place." : {},
+    "When your iPhone is open and upright, Laptop Keyboard takes its place." : {},
     "Where the cursor is." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -72300,6 +72515,10 @@
         }
       }
     },
+    "Why Experimental?" : {},
+    "Why Recommended?" : {},
+    "Wide" : {},
+    "Window" : {},
     "Window (Hold to Show Window Controls)" : {
       "comment" : "“Hold to Show Window Controls” on three lines: the second",
       "extractionState" : "extracted_with_value",
@@ -72359,6 +72578,9 @@
           }
         }
       }
+    },
+    "Windows" : {
+      "comment" : "A group of keys: the Mac's windows"
     },
     "Windows and Desktop" : {
       "localizations" : {
@@ -72570,6 +72792,7 @@
       }
     },
     "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap." : {},
+    "With Laptop Keyboard on and your iPhone open and upright, it always waits for that tap." : {},
     "With Virtual Desktop on, an app you open from the Apps list while you’re on it opens there." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -73095,6 +73318,7 @@
         }
       }
     },
+    "Writing" : {},
     "You bring it up with the Keyboard button." : {
       "localizations" : {
         "de" : {
@@ -73147,6 +73371,8 @@
         }
       }
     },
+    "You can swipe now. The word list is %@ done, so less common words may still be missing." : {},
+    "You haven’t made any shortcuts on your Mac yet. Make one in the Shortcuts app there, then come back." : {},
     "You hear what you stream on this %@." : {
       "localizations" : {
         "de" : {
@@ -73251,6 +73477,7 @@
         }
       }
     },
+    "Your Keys" : {},
     "Your Mac" : {
       "localizations" : {
         "de" : {
@@ -73304,6 +73531,10 @@
       }
     },
     "Your Mac changes when you continue." : {},
+    "Your Mac couldn’t do that." : {},
+    "Your Mac didn’t answer. Try that again." : {},
+    "Your Mac didn’t send its shortcuts." : {},
+    "Your Mac has more than 500 shortcuts, so this isn’t all of them." : {},
     "Your Mac has to be on the same Wi‑Fi network as this %@, or have Direct Wireless Connection turned on in Sill. Away from home, add it once with a code from your Mac." : {
       "localizations" : {
         "de" : {
@@ -73356,6 +73587,7 @@
         }
       }
     },
+    "Your Mac is going to sleep." : {},
     "Your Mac keeps playing it too. Sound from your Mac is in beta." : {
       "localizations" : {
         "de" : {
@@ -73513,6 +73745,8 @@
       }
     },
     "Your Mac takes this when you next connect." : {},
+    "Your Mac uses this device’s camera." : {},
+    "Your Mac uses this device’s microphone." : {},
     "Your Mac’s charge. It never moves. With a Mac that has no battery, Dots shows instead." : {
       "localizations" : {
         "de" : {
@@ -73565,6 +73799,8 @@
         }
       }
     },
+    "Your Mac’s sound comes out of %@ now." : {},
+    "Your Mac’s sound on this device, on or off." : {},
     "Your Mac’s windows, on this %@. A few choices first. They take about a minute, and you can change each one later in Settings." : {
       "localizations" : {
         "de" : {
@@ -73933,6 +74169,8 @@
         }
       }
     },
+    "Your own shortcuts and key combos first, then your windows." : {},
+    "Your own version of %@. Tap it to start over." : {},
     "Your recording was saved when Sill left the screen. It’s in %@." : {
       "localizations" : {
         "de" : {
@@ -74089,6 +74327,9 @@
         }
       }
     },
+    "Yours" : {
+      "comment" : "A group of keys: those a person sets up"
+    },
     "Z to A" : {
       "localizations" : {
         "de" : {
@@ -74141,6 +74382,8 @@
         }
       }
     },
+    "Zoom In" : {},
+    "Zoom Out" : {},
     "Zoom Picture" : {
       "localizations" : {
         "de" : {
@@ -74982,6 +75225,9 @@
         }
       }
     },
+    "choose %lld fps" : {
+      "extractionState" : "manual"
+    },
     "choose 60 fps" : {
       "extractionState" : "manual"
     },
@@ -75560,6 +75806,8 @@
         }
       }
     },
+    "esc and the arrows up front, for moving around in text." : {},
+    "esc stays pinned, and the symbols that take three taps on a keyboard are right here." : {},
     "fair link" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -75666,6 +75914,7 @@
         }
       }
     },
+    "forward delete" : {},
     "full screen" : {
       "localizations" : {
         "de" : {
@@ -77086,6 +77335,9 @@
         }
       }
     },
+    "pinned" : {
+      "comment" : "VoiceOver on a key of the key row's editor: “cmd, Wide, pinned”"
+    },
     "pressure and tilt" : {
       "localizations" : {
         "de" : {
@@ -77627,6 +77879,7 @@
         }
       }
     },
+    "tab, return and the arrows together, so you can fill in cells." : {},
     "tap" : {
       "localizations" : {
         "de" : {
@@ -78328,6 +78581,7 @@
         }
       }
     },
+    "the Sound key" : {},
     "the background" : {
       "localizations" : {
         "de" : {
@@ -78716,6 +78970,7 @@
         }
       }
     },
+    "the inner screen" : {},
     "the key couldn’t make a certificate" : {
       "localizations" : {
         "de" : {
@@ -78820,6 +79075,7 @@
         }
       }
     },
+    "the outer screen" : {},
     "the picture couldn’t be added to the video" : {
       "localizations" : {
         "de" : {
@@ -79750,6 +80006,8 @@
         }
       }
     },
+    "this iPad" : {},
+    "this iPhone" : {},
     "this row" : {
       "localizations" : {
         "de" : {
@@ -79905,6 +80163,9 @@
           }
         }
       }
+    },
+    "thumbnails" : {
+      "comment" : "In the line under Bar and Keys: Hold to Show Window Controls, Hide Thumbnails While Typing"
     },
     "touch and hold" : {
       "localizations" : {
@@ -80279,6 +80540,8 @@
         }
       }
     },
+    "your keys" : {},
+    "~/Documents or getsill.app" : {},
     "“%@” from %@ is in Files › Sill." : {
       "localizations" : {
         "de" : {

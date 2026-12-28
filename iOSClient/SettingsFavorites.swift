@@ -26,10 +26,14 @@ extension SettingsMenus {
         // Sound, Camera and Microphone.
         case sendAudio, mute, camera, cameraPosition, cameraMirror, microphone
         // Touch and Trackpad.
-        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, thumbnailHold, gestures, pinch, rotate
+        case touchMode, trackpadSpeed, holdThenDrag, reverseScrolling, followPointer, gestures, pinch, rotate
+        // Bar and Keys. All but Key Row were on other pages before it (Noah, 2026-12-27), by these names.
+        case keyRow, arrowKeys, functionKeys, standardFunctionKeys, soundKey, holdToLock
+        case hideAa, thumbnailHold, hideThumbnails
         // Keyboard and Dictation.
-        case textFields, hideThumbnails, clipboard, pasteRightAway, clipboardImages, paste
-        case laptopKeyboard, arrowKeys, functionKeys, standardFunctionKeys, appsKeyboard, holdToLock, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
+        case textFields, clipboard, pasteRightAway, clipboardImages, paste
+        case laptopKeyboard, laptopFlat, creaseStrip, swipeToType
+        case appsKeyboard, dictatedLineBreaks, macKeyCommands, optionAsCommand, capsLock
         // Game Controllers, Apple Pencil.
         case gameController, touchController, controllerTrackpad, combineControllers
         case pencil, pencilIgnoresFingers, pencilSmoothing, pencilOutline
@@ -39,7 +43,7 @@ extension SettingsMenus {
         // Connection and Security.
         case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, liveActivities, unlock
         // Look, About and Help.
-        case appIcon, cameraCorner, hingeDown, hideAa, language
+        case appIcon, cameraCorner, hingeDown, language
         case tour, whatsNew, setUpAgain, thanks
 
         /// The group its row is in.
@@ -74,8 +78,10 @@ extension SettingsMenus {
             case .textFields: return .textFields
             case .hideThumbnails: return .hideThumbnails
             case .clipboard, .pasteRightAway, .clipboardImages, .paste: return .clipboard
-            case .laptopKeyboard, .arrowKeys, .functionKeys, .standardFunctionKeys, .appsKeyboard, .holdToLock, .dictatedLineBreaks, .macKeyCommands,
-                 .optionAsCommand, .capsLock: return .keys
+            case .keyRow: return .keyRow
+            case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .rowKeys
+            case .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType: return .laptopKeys
+            case .appsKeyboard, .dictatedLineBreaks, .macKeyCommands, .optionAsCommand, .capsLock: return .keys
             case .gameController, .touchController, .controllerTrackpad, .combineControllers: return .gameController
             case .pencil, .pencilIgnoresFingers, .pencilSmoothing, .pencilOutline: return .pencil
             case .sendFiles, .sendPhotos: return .sendFiles
@@ -126,6 +132,7 @@ extension SettingsMenus {
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
         case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
         case .laptopKeyboard: return h.duo
+        case .laptopFlat, .creaseStrip, .swipeToType: return h.duo && h.laptopKeyboardRowsUnder
         case .arrowKeys: return h.arrowKeys
         case .standardFunctionKeys: return h.standardFunctionKeys
         case .macKeyCommands: return h.macKeyCommands

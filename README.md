@@ -154,9 +154,8 @@ Sill has layouts of its own.
   Settings on a device you paired, then tap Desktop to step to it, or turn on
   Start on the Virtual Desktop there to connect straight to it. It takes
   your device's size and refreshes as fast as its screen (120 Hz or 60; at
-  90 fps it refreshes at 90, and every frame it draws is sent; with a faster device beside it, it runs at that one's rate and each gets its own), follows it as it turns, and goes 5 seconds after no device shows it. An app you open from Apps while you're
-  your device's size and refreshes as fast as its screen (120 Hz or 60), follows
-  it as it turns, stays while your device is connected so the windows on it
+  90 fps it refreshes at 90, and every frame it draws is sent; with a faster device
+  beside it, it runs at that one's rate and each gets its own), follows it as it turns, stays while your device is connected so the windows on it
   don't move, and goes 30 seconds after it disconnects (or, with Remove it when
   no device shows it, 30 seconds after you look at something else). An app you open from Apps while you're
   there opens on it, unless you turn off Open apps on the Virtual Desktop.
