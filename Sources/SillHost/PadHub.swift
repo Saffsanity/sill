@@ -27,6 +27,10 @@ final class PadHub: @unchecked Sendable {
     private var watch = PadWatch()
     private var watching = false
     private var watchLookedAt = -Double.infinity
+    /// The players as `onPlayers` last had them, in Settings' words.
+    private var playersSaid: [String] = []
+    /// When the identity's defaults key was last looked at (VirtualPads.outdated).
+    private var identityLookedAt = -Double.infinity
     /// What each player's controller read last, and when a button of each connected device was last pressed, by
     /// ProcessInfo's uptime (`lastPress`; written on `queue`, read from the main actor).
     private var read: [Int: PadState] = [:]
@@ -128,11 +132,9 @@ final class PadHub: @unchecked Sendable {
     }
 
     private func apply(_ effects: [GamepadHostPolicy.Effect]) {
-        var playersChanged = false
         for e in effects {
             switch e {
             case .make(let n):
-                playersChanged = true
                 if let why = pads.make(n) {
                     print(PadCopy.couldNotMakeLine(code: why))
                     // A build that cannot make one says so from here on: every player goes, every device hears notReady.
@@ -147,13 +149,14 @@ final class PadHub: @unchecked Sendable {
                     pressLock.lock(); pressedAt[session] = now; pressLock.unlock()
                 }
                 read[n] = state
-            case .remove(let n): playersChanged = true; pads.remove(n); watch.forget(n); read[n] = nil
+            case .remove(let n): pads.remove(n); watch.forget(n); read[n] = nil
             case .line(let l): print(l)
             case .refused(let why): Stats.shared.bump("pad.refused.\(why.rawValue)")
             case .rateDropped: Stats.shared.bump("pad.rate")
             }
         }
-        if playersChanged { onPlayers?(policy.players) }
+        let words = policy.playing.map(PadCopy.playerWords)
+        if words != playersSaid { playersSaid = words; onPlayers?(policy.playing) }
         tell()
         updateTimer()
     }
@@ -179,6 +182,19 @@ final class PadHub: @unchecked Sendable {
         }
     }
 
+    /// The defaults key names another controller than the players have (PadIdentity): each made again as that one, holding what
+    /// its device holds. Looked at once a second.
+    private func remakeIfAsked() {
+        let t = now
+        guard t - identityLookedAt >= 1 else { return }
+        identityLookedAt = t
+        for n in pads.outdated() {
+            guard let p = policy.players.first(where: { $0.number == n }) else { continue }
+            pads.remove(n)
+            apply([.make(n), .report(n, p.state)])
+        }
+    }
+
     /// The watchdog's and the grace's clock: a tenth of a second while any player exists.
     private func updateTimer() {
         if policy.players.isEmpty { timer?.cancel(); timer = nil; return }
@@ -187,6 +203,7 @@ final class PadHub: @unchecked Sendable {
         t.schedule(deadline: .now() + 0.1, repeating: 0.1, leeway: .milliseconds(20))
         t.setEventHandler { [weak self] in
             guard let self else { return }
+            self.remakeIfAsked()
             let effects = self.policy.tick(now: self.now)
             if !effects.isEmpty { self.apply(effects) } else if self.policy.players.isEmpty { self.updateTimer() }
         }

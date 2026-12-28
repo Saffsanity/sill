@@ -14,9 +14,10 @@ import StreamProtocol
 /// the front, Settings opens, the switch goes off, the session ends) every controller goes neutral once. What is
 /// pressed meanwhile (to try a controller in Settings) is never sent (`Coalescer.begin`).
 ///
-/// The Mac keeps a controller plugged in for as long as this device's list has it (type 2, `ListLedger`): a controller
-/// leaves the list when it disconnects or its switch goes off, and at nothing else, so no look at Settings, no turn of
-/// the device and no move of the session to another connection makes a game lose its player.
+/// The Mac keeps a controller plugged in for as long as this device's list has it (type 2, `ListLedger`), and since 2026-12-24
+/// for as long as the device is connected (GamepadHostPolicy): a controller leaves the list when it disconnects or its switch goes
+/// off, and at nothing else, so no look at Settings, no turn of the device and no move of the session to another connection makes
+/// a game lose its player.
 enum GamepadPolicy {
     /// Game Controller, this device's switch: off unless turned on (Noah, 2026-12-15: "Toggles on both sides, off by
     /// default").
