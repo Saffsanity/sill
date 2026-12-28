@@ -155,7 +155,7 @@ jobs:
     # environment that does not exist makes it, with no rule and no secret: the first step stops there.
     environment: release
     runs-on: xcode-27
-    timeout-minutes: 270 # the pure checks took 74 to 121 minutes in 0.8's waves (2026-12-28); then two builds and Apple, twice
+    timeout-minutes: 330 # the pure checks took 74 to 121 minutes in 0.8's waves (2026-12-28); then two builds and Apple, twice. GitHub ends any job at 360
     permissions:
       contents: write # the GitHub Release, with this repository's own token
     env:
