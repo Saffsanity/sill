@@ -9,9 +9,9 @@
 # hardened runtime on both; the same slices in both (arm64 and x86_64 with --universal); the app's camera words
 # (NSCameraUsageDescription, docs/camera-plan.md §17 V2) and no camera entitlement in an ad hoc build. Then (step 8)
 # the same make-app.sh without SILL_CAMERA_EXTENSION:
-# the bundle every release and nightly has been until now, nothing of Sill Camera in it (no SystemExtensions, no camera
+# what every release and nightly was until 2026-12-24 and a test build may still be, nothing of Sill Camera in it (no SystemExtensions, no camera
 # words, no camera or install entitlement), signed strictly. It never copies anything to /Applications, never activates
-# or runs what it built, and installs nothing: each bundle is removed after its checks (--keep keeps them in OUT).
+# or runs what it built, and installs nothing (CI runs it on every pull request, --universal): each bundle is removed after its checks (--keep keeps them in OUT).
 #   Scripts/camera-check/package.sh [--universal] [--keep] [OUT]   (OUT: .build/camera-check by default)
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -115,7 +115,7 @@ fi
 
 if [ "$keep" = 1 ]; then echo "kept: $app"; else rm -rf "$app"; echo "removed $app"; fi
 
-# Without SILL_CAMERA_EXTENSION: the Sill.app every release and nightly has been, nothing of Sill Camera in it.
+# Without SILL_CAMERA_EXTENSION: a Sill.app with nothing of Sill Camera in it (release.sh ships none such).
 plain="$out/plain/Sill.app"
 rm -rf "$out/plain"; mkdir -p "$out/plain"
 env -u SILL_CAMERA_EXTENSION SILL_SIGN_IDENTITY=- SILL_APP_OUT="$plain" SILL_UNIVERSAL="$both" \

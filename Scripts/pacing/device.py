@@ -19,6 +19,10 @@ it; default the repository's .build/pacing), never in the repository.
 With --audio it plays the Mac's sound (docs/audio-plan.md H6): its hello, the first message, lists
 "aac-eld", and each second's line adds the kind 43 packets that came and their age (arrival minus stamp,
 median/max: the host runs on this Mac, so one clock), and the seq gaps.
+As each session ends it says when, in seconds since it connected, it had each part of the Mac's catalog and
+the first picture (summarize.py's catalog table): "catalog {…}": list, apps (kinds 2 and 5), frame (the first
+keyframe whole), winIcons (the last icon of an app with a window in the list), icons (the last icon) and
+iconCount, winThumbs (every listed window has had a thumbnail), thumbCount.
 usage: device.py PORT [--seconds S] [--plain] [--reconnect] [--liveness-bytes] [--audio] [--tag NAME]"""
 import asyncio, json, os, ssl, struct, subprocess, sys, time
 
@@ -71,6 +75,28 @@ async def session(ctx, deadline):
     say("connected")
     st = {"last": time.monotonic(), "worst": None, "frames": 0, "ages": [], "rtts": [], "bytes": 0,
           "keys": 0, "open": True, "why": None, "aud": 0, "aages": [], "next": {}, "gaps": 0}
+    began = time.monotonic()
+    cat = {"list": None, "apps": None, "frame": None, "winIcons": None, "icons": None, "iconCount": 0, "winThumbs": None, "thumbCount": 0}
+    want = {"icons": None, "thumbs": None}      # the apps and the windows of the list still without an icon, a thumbnail
+    def arrived(kind, key, payload):
+        t = round(time.monotonic() - began, 2)
+        if kind == 2 and cat["list"] is None:
+            cat["list"] = t
+            try: windows = json.loads(payload)["windows"]
+            except ValueError: windows = []     # an older harness's host sends no real list
+            want["icons"], want["thumbs"] = {w["bundleID"] for w in windows}, {w["id"] for w in windows}
+        elif kind == 5 and cat["apps"] is None: cat["apps"] = t
+        elif kind == 1 and key and cat["frame"] is None: cat["frame"] = t
+        elif kind == 4:
+            cat["icons"] = t; cat["iconCount"] += 1
+            if want["icons"]:
+                want["icons"].discard(payload[2:2 + int.from_bytes(payload[:2], "big")].decode(errors="replace"))
+                if not want["icons"]: cat["winIcons"] = t
+        elif kind == 3:
+            cat["thumbCount"] += 1
+            if want["thumbs"]:
+                want["thumbs"].discard(int.from_bytes(payload[:4], "big"))
+                if not want["thumbs"]: cat["winThumbs"] = t
     if AUDIO:
         hello = {"appVersion": "0.6", "protocol": 1, "device": "harness", "audio": ["aac-eld"]}
         writer.write(msg(23, json.dumps(hello).encode()))
@@ -94,6 +120,7 @@ async def session(ctx, deadline):
                 if len(buf) < n: break
                 payload = bytes(buf[:n]); del buf[:n]; need = None
                 if n: st["last"] = time.monotonic()        # a payload completed
+                if kind <= 5: arrived(kind, key, payload)
                 if kind == 1:
                     st["frames"] += 1
                     NEWEST[0] = max(NEWEST[0], ts)
@@ -146,6 +173,7 @@ async def session(ctx, deadline):
     for t in tasks: t.cancel()
     try: writer.close()
     except Exception: pass
+    say("catalog " + json.dumps(cat))
     say(f"closed ({st['why']})")
     return st["why"]
 

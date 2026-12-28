@@ -31,6 +31,8 @@ final class RemoteConnector {
         let fingerprint: Data
         /// The path went through a tunnel interface (a VPN).
         let usedTunnel: Bool
+        /// Every address tried and the way each went, this one's last word "connected" (DialReport, issue #525).
+        let report: DialReport
     }
 
     /// Every attempt failed (or the dial ran out of time): the most telling failure, with the
@@ -38,12 +40,16 @@ final class RemoteConnector {
     struct Failed {
         let failure: RemoteDialPolicy.Failure
         let candidate: RemoteDialPolicy.Candidate?
+        let report: DialReport
     }
 
     private final class Attempt {
         let candidate: RemoteDialPolicy.Candidate
         let connection: NWConnection
+        let started = ProcessInfo.processInfo.systemUptime
         var ended = false
+        /// The way it went and how it ended, once it has (`note`).
+        var noted: DialReport.Attempt?
         init(_ candidate: RemoteDialPolicy.Candidate, _ connection: NWConnection) {
             self.candidate = candidate; self.connection = connection
         }
@@ -152,14 +158,21 @@ final class RemoteConnector {
             staggerItem?.cancel(); wholeItem?.cancel()
             for other in attempts where other !== attempt && !other.ended {
                 other.ended = true
+                note(other, nil)
                 other.connection.cancel()
             }
             let c = attempt.connection
             c.stateUpdateHandler = nil
             let fp: Data? = RemoteTLS.peerFingerprint(c) ?? { if case .session(let p) = mode { return p }; return nil }()
-            guard let fp else { c.cancel(); onFailed?(Failed(failure: .notSill, candidate: attempt.candidate)); return }
+            guard let fp else {
+                note(attempt, .notSill)
+                c.cancel()
+                onFailed?(Failed(failure: .notSill, candidate: attempt.candidate, report: report))
+                return
+            }
+            note(attempt, nil, connected: true)
             onWinner?(Winner(connection: c, candidate: attempt.candidate, fingerprint: fp,
-                             usedTunnel: c.currentPath?.usesInterfaceType(.other) ?? false))
+                             usedTunnel: c.currentPath?.usesInterfaceType(.other) ?? false, report: report))
         case .waiting(let error), .failed(let error):
             end(attempt, Self.end(of: error))
         case .cancelled:
@@ -173,6 +186,7 @@ final class RemoteConnector {
     /// and the next address starts at once.
     private func end(_ attempt: Attempt, _ how: RemoteDialPolicy.End?) {
         attempt.ended = true
+        note(attempt, how)
         let usedTunnel = attempt.connection.currentPath.map { $0.usesInterfaceType(.other) }
         attempt.connection.cancel()
         if let how, let failure = RemoteDialPolicy.classify(how, candidate: attempt.candidate, usedTunnel: usedTunnel) {
@@ -189,6 +203,7 @@ final class RemoteConnector {
         guard !finished else { return }
         for a in attempts where !a.ended {
             a.ended = true
+            note(a, .timeout)
             a.connection.cancel()
             results.append((RemoteDialPolicy.classify(.timeout, candidate: a.candidate, usedTunnel: a.connection.currentPath.map { $0.usesInterfaceType(.other) }) ?? .noAnswer, a.candidate))
         }
@@ -200,7 +215,38 @@ final class RemoteConnector {
         finished = true
         staggerItem?.cancel(); wholeItem?.cancel()
         let outcome = RemoteDialPolicy.failed(results, candidates: candidates)
-        onFailed?(Failed(failure: outcome.failure, candidate: outcome.candidate))
+        onFailed?(Failed(failure: outcome.failure, candidate: outcome.candidate, report: report))
+    }
+
+    // MARK: The way each address went (DialReport, issue #525)
+
+    /// One attempt's way as iOS had it, before its connection is let go, and how it ended (nil: Sill let it go).
+    private func note(_ attempt: Attempt, _ how: RemoteDialPolicy.End?, connected: Bool = false) {
+        attempt.noted = DialReport.Attempt(candidate: attempt.candidate, way: attempt.connection.currentPath.map(Self.way),
+                                           seconds: ProcessInfo.processInfo.systemUptime - attempt.started, end: how, connected: connected)
+    }
+
+    private var report: DialReport {
+        DialReport(attempts: attempts.compactMap(\.noted), tunnels: DialReport.tunnels(StreamClient.ownAddresses()))
+    }
+
+    /// A connection's path as DialReport reads it: a tunnel's interface is `.other`, as in `usedTunnel`.
+    static func way(_ path: NWPath) -> DialReport.Way {
+        guard path.status != .unsatisfied else {
+            let why: DialReport.Closed
+            switch path.unsatisfiedReason {
+            case .cellularDenied: why = .cellularOff
+            case .wifiDenied: why = .wifiOff
+            case .localNetworkDenied: why = .localNetworkOff
+            case .vpnInactive: why = .vpnOff
+            default: why = .noNetwork
+            }
+            return DialReport.Way(closed: why)
+        }
+        let used = [NWInterface.InterfaceType.other, .cellular, .wifi, .wiredEthernet].filter { path.usesInterfaceType($0) }
+        return DialReport.Way(tunnel: used.contains(.other), cellular: used.contains(.cellular), wifi: used.contains(.wifi),
+                              wired: used.contains(.wiredEthernet),
+                              names: path.availableInterfaces.filter { used.contains($0.type) }.map(\.name))
     }
 
     /// Network.framework's error as the policy reads it.

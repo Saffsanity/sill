@@ -204,6 +204,9 @@ final class WindowCatalog {
     /// Desktop's stops, also once one has gone and reads no monitor (vendor 0xFFFFFFFF) while an old look still lists it
     /// (DesktopDisplays.role). Kept for the run; an ID that now reads another display's identity is that display.
     var stageDisplayIDs: Set<CGDirectDisplayID> = []
+    /// Of two displays Sill's Desktop has for a moment, the one that is not its stop (SillDisplays.makeInPlace: Color changed): the new
+    /// one until its windows are on it, then the old one, gone or not. None of the Desktop's displays. Kept for the run.
+    var setAside: Set<CGDirectDisplayID> = []
     /// TEST ONLY (SILL_TEST_DISPLAYS on a --synthetic host, DesktopDisplaysHook): the stops a test host
     /// lists in place of this Mac's displays, the first its main display. Nil on every other host.
     var testDisplays: [DesktopDisplays.Display]? {
@@ -332,6 +335,8 @@ final class WindowCatalog {
     /// mergedSwaps). The coordinator takes the streamed window's (`followTabSwap`).
     private var lastTabs: [CatalogWindows.Tab] = []
     var tabSwaps: [CGWindowID: CGWindowID] = [:]
+    /// The window a device watches on its way out of the Mac's full screen, and what macOS shows in its place meanwhile.
+    private(set) var fullScreenExit = FullScreenExit()
 
     /// The MacBook's own screen in points, as the last look that saw it had it, kept in the preferences so a relaunch
     /// with the lid already closed still knows it (#200's). Sill's display for a Mac with no working screen is the
@@ -515,7 +520,7 @@ final class WindowCatalog {
     /// What Sill's Desktop display rules make of a display (HeadlessDesktopPolicy.kind): by its role, and nothing of
     /// one that has gone (a gone display's ID reads online -1).
     func headlessKind(of id: CGDirectDisplayID) -> HeadlessDesktopPolicy.Kind {
-        HeadlessDesktopPolicy.kind(role(of: id), online: CGDisplayIsOnline(id) > 0)
+        HeadlessDesktopPolicy.kind(role(of: id), online: CGDisplayIsOnline(id) > 0 && !setAside.contains(id))
     }
 
     /// `SCShareableContent`, but never for longer than `timeout`. Measured 2026-09-22: in a process
@@ -574,7 +579,9 @@ final class WindowCatalog {
             if thumbnailsWanted && !withholding { await refreshThumbnails() }
             if Task.isCancelled { break }
             if passOwed { continue }
-            let nap = Task { _ = try? await Task.sleep(for: Self.pollInterval) }
+            // The watched window is on its way out of the Mac's full screen: looked for sooner (FullScreenExit).
+            let soon = fullScreenExit.looksSoon(now: ProcessInfo.processInfo.systemUptime)
+            let nap = Task { _ = try? await Task.sleep(for: soon ? .seconds(FullScreenExit.look) : Self.pollInterval) }
             sleeper = nap
             await nap.value
             if sleeper == nap { sleeper = nil }
@@ -610,13 +617,23 @@ final class WindowCatalog {
         let desktops = spaces?.desktops(after: lastDesktops) ?? lastDesktops
         let covered = spaces?.covered(last: desktops) ?? []
         // Its toolbar's window is no tile (issue #456).
-        let strips = CatalogWindows.look(onScreen: shown, all: [], spaces: spaces, displays: displays, covered: [], streaming: nil).strips
+        let there = CatalogWindows.look(onScreen: shown, all: [], spaces: spaces, displays: displays, covered: [], streaming: nil)
+        let strips = there.strips
         var visible = zip(content.windows, shown).filter { $1.listable && !strips.contains($1.id) }.map(\.0)
         let currentTabs = visible.map(Self.tab)
         let onScreen = Set(currentTabs.map(\.id))
         // One minimized is still its own window, none another took the place of.
         let marked = spaces?.minimized ?? []
-        let swaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).union(marked).subtracting(shownIDs))
+        let seenSwaps = CatalogWindows.tabSwaps(from: lastTabs, to: currentTabs, away: (spaces?.open ?? away).union(marked).subtracting(shownIDs))
+        // What takes the place of a window in full screen is macOS's own window for its slide until it stays, or is seen to be
+        // the app's own in full screen (FullScreenExit).
+        // Kept once this look is applied, below: a newer one may land during the awaits.
+        let now = ProcessInfo.processInfo.systemUptime
+        let wasFullScreen = Set(fullScreen.keys)
+        var exit = fullScreenExit
+        let titled = Set(shown.filter { !$0.untitled }.map(\.id))
+        let swaps = exit.sift(seenSwaps, fullScreen: wasFullScreen, onScreen: onScreen, titled: titled,
+                              tabs: FullScreenExit.tabs(titled: titled, filling: Set(there.fullScreen.keys), spaces: spaces), now: now)
         // The staged window, if the on-screen list dropped it without another tab of its window taking its
         // place, in this look or one the coordinator has not followed yet (#366): one extra
         // SCShareableContent call per poll, and only then. Fetched before the sequence check so its await
@@ -631,10 +648,11 @@ final class WindowCatalog {
         // is in full screen or the window a device watches is in a Space that does not show.
         let asksForAll = spaces.map { CatalogWindows.asksForAll(onScreen: shownIDs, spaces: $0, covered: covered, streaming: activeWindowID) }
             ?? CatalogWindows.asksForAll(onScreen: shownIDs, all: Self.everyWindow(), displays: displays)
+        let asksForLeaving = exit.asks(watched: activeWindowID, fullScreen: wasFullScreen, onScreen: shownIDs)
         let asksForMinimized = CatalogWindows.asksForAll(minimized: marked, asked: minimizedAsked)
         var every: [SCWindow] = []
         var sawEvery = false
-        if staged != nil || asksForAll || asksForMinimized {
+        if staged != nil || asksForAll || asksForLeaving || asksForMinimized {
             if let all = await Self.shareableContent(excludingDesktopWindows: false, onScreenWindowsOnly: false, timeout: 3) {
                 every = all.windows
                 sawEvery = true
@@ -680,6 +698,27 @@ final class WindowCatalog {
         visible += every.filter { look.away.contains($0.windowID) && !listed.contains($0.windowID) }
         fullScreen = look.fullScreen
         away = look.away.subtracting(listed)
+        // The watched window, off every list as it leaves full screen: listed still, as one no screen shows.
+        for (old, held) in exit.owed where fullScreenExit.owed[old]?.to != held.to {
+            let app = content.windows.first { $0.windowID == held.to }?.owningApplication?.applicationName ?? "an app"
+            print(FullScreenExit.notATab(app: app, window: old, by: held.to, titled: held.titled))
+        }
+        let hidden = exit.hidden
+        visible.removeAll { hidden.contains($0.windowID) }
+        let watched = activeWindowID
+        let leaver = watched.flatMap { id in every.first { $0.windowID == id } ?? windows.first { $0.windowID == id } }
+        // Hidden (Command-H): asked of macOS only for one off every screen that was in full screen, or is on its way out.
+        let hiddenApp = asksForLeaving && leaver?.owningApplication.map { NSRunningApplication(processIdentifier: $0.processID)?.isHidden == true } ?? false
+        let (keeps, said) = exit.follow(watched: watched, listed: watched.map { id in marked.contains(id) || visible.contains { $0.windowID == id } } ?? false,
+                                        wasFullScreen: watched.map(wasFullScreen.contains) ?? false,
+                                        exists: watched.map { PointerWatch.windowState(of: $0) != nil } ?? false, hidden: hiddenApp,
+                                        followed: watched.map { swaps[$0] != nil } ?? false, now: now)
+        if keeps, let leaver {
+            visible.append(leaver)
+            away.insert(leaver.windowID)
+        }
+        if let said, let watched { print(FullScreenExit.line(said, app: leaver?.owningApplication?.applicationName ?? "an app", window: watched)) }
+        fullScreenExit = exit
         lastTabs = visible.map(Self.tab)
         // The system's order is not front-to-back and shuffles between polls. The brief wants a
         // fixed order in the bar, so keep first-seen order (a native tab taking its previous tab's
@@ -693,11 +732,13 @@ final class WindowCatalog {
         // One new to the list and in the Dock already goes after the ones a screen shows, in the order they were opened.
         seenOrder = CatalogWindows.orderedIDs(seenOrder: seenOrder, currentIDs: visible.map(\.windowID) + inDock.sorted(), swaps: swaps)
         let everyListed = seenOrder.compactMap { byID[$0] }
+        let apps = shownApps(of: everyListed)
         let newListed = everyListed.map { w in
+            let app = w.owningApplication.flatMap { apps[$0.processID] }
             var info = WindowInfo(id: w.windowID,
                                   title: w.title ?? "",
-                                  appName: w.owningApplication?.applicationName ?? "",
-                                  bundleID: w.owningApplication?.bundleIdentifier ?? "",
+                                  appName: app?.name ?? "",
+                                  bundleID: app?.bundleID ?? "",
                                   width: Int(w.frame.width), height: Int(w.frame.height))
             if look.fullScreen[w.windowID] != nil { info.fullScreen = true }
             if inDock.contains(w.windowID) { info.minimized = true }
@@ -705,7 +746,7 @@ final class WindowCatalog {
         }
         windows = everyListed.filter { !inDock.contains($0.windowID) }
         Stats.shared.windowCount = windows.count
-        for w in everyListed { announceIconIfNeeded(for: w.owningApplication) }
+        for w in everyListed { announceIconIfNeeded(for: w.owningApplication, as: w.owningApplication.flatMap { apps[$0.processID] }) }
         if newListed != self.listed {
             self.listed = newListed
             infos = newListed.filter { $0.minimized != true }
@@ -872,14 +913,87 @@ final class WindowCatalog {
         onThumbnail?(id, jpeg)
     }
 
+    // MARK: The app a window is listed under (ShownApp)
+
+    /// Each listed window's process with what its windows are listed under, from the last look; read again when anything
+    /// ShownApp goes by changed (a helper that took a place in the Dock, a process ID used again).
+    private var shown: [pid_t: (owner: ShownApp.Owner, as: ShownApp.Identity)] = [:]
+    /// The processes the listed windows belong to, in the list's order, each with the bundle ID it is listed under.
+    private var listedOwners: [(pid: pid_t, bundleID: String)] = []
+    /// The helpers Sill.log named already (ShownApp.line), by their bundle's place on disk.
+    private var helpersNamed: Set<String> = []
+
+    /// What the windows of each of these windows' processes are listed under.
+    private func shownApps(of listed: [SCWindow]) -> [pid_t: ShownApp.Identity] {
+        var now: [pid_t: (owner: ShownApp.Owner, as: ShownApp.Identity)] = [:]
+        listedOwners = []
+        for app in listed.compactMap(\.owningApplication) where now[app.processID] == nil {
+            let running = NSRunningApplication(processIdentifier: app.processID)
+            let owner = ShownApp.Owner(name: app.applicationName, bundleID: app.bundleIdentifier, bundlePath: running?.bundleURL?.path,
+                                       regular: running?.activationPolicy == .regular)
+            let kept = shown[app.processID].flatMap { $0.owner == owner ? $0.as : nil }
+            let identity = kept ?? ShownApp.identity(of: owner, bundle: Self.bundle(at:))
+            if identity.enclosing != nil, helpersNamed.insert(owner.bundlePath ?? owner.bundleID).inserted {
+                print(ShownApp.line(owner: owner, as: identity))
+            }
+            now[app.processID] = (owner, identity)
+            listedOwners.append((app.processID, identity.bundleID))
+        }
+        shown = now
+        return now.mapValues(\.as)
+    }
+
+    /// A directory read as a bundle, its Info.plist alone (ShownApp.Bundle): the running app's own name where it runs.
+    nonisolated private static func bundle(at path: String) -> ShownApp.Bundle? {
+        let file = URL(fileURLWithPath: path).appendingPathComponent("Contents/Info.plist")
+        guard let data = try? Data(contentsOf: file),
+              let info = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return nil }
+        let id = info["CFBundleIdentifier"] as? String ?? ""
+        let running = id.isEmpty ? nil : Self.running(id).flatMap { $0.activationPolicy == .regular ? $0.localizedName : nil }
+        return ShownApp.Bundle(isApp: info["CFBundlePackageType"] as? String == "APPL", bundleID: id,
+                               name: running ?? ShownApp.name(display: info["CFBundleDisplayName"] as? String,
+                                                              bundle: info["CFBundleName"] as? String, path: path))
+    }
+
+    /// The running app with this bundle ID (ShownApp.lead: not a second process of its that has no place in the Dock).
+    nonisolated static func running(_ bundleID: String) -> NSRunningApplication? {
+        let all = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+        return ShownApp.lead(all.map { $0.activationPolicy == .regular }).map { all[$0] }
+    }
+
+    /// The app in use while `app` is in front (ShownApp.used), for the Apps list's Last Used.
+    nonisolated static func used(_ app: NSRunningApplication) -> String? {
+        ShownApp.used(ShownApp.Owner(name: app.localizedName ?? "", bundleID: app.bundleIdentifier ?? "", bundlePath: app.bundleURL?.path,
+                                     regular: app.activationPolicy == .regular), bundle: bundle(at:))
+    }
+
+    /// The app that the helper `pid` draws windows for, from the last look; nil for a process listed as itself, or not at all.
+    func helps(_ pid: pid_t) -> ShownApp.Identity? { shown[pid].flatMap { $0.as.enclosing == nil ? nil : $0.as } }
+
+    /// The processes asked for the windows of the app `bundleID`, whose own is `own` (ShownApp.processes): a helper that
+    /// draws them for it is among them once the list has one of its windows.
+    func processes(of bundleID: String, own: pid_t?) -> [pid_t] {
+        ShownApp.processes(own: own, owners: listedOwners.filter { $0.bundleID == bundleID }.map(\.pid))
+    }
+
     // MARK: Icons
 
-    private func announceIconIfNeeded(for app: SCRunningApplication?) {
-        guard let app else { return }
-        let id = app.bundleIdentifier
+    /// The icon of the app a window is listed under: the process's own, or, for a helper's window, the enclosing app's: its
+    /// bundle's where that is called "….app" (macOS draws a folder for one that is not, as Steam's), else the copy macOS or
+    /// the Apps list knows, else the running app's.
+    private func announceIconIfNeeded(for app: SCRunningApplication?, as shown: ShownApp.Identity?) {
+        guard let app, let shown else { return }
+        let id = shown.bundleID
         guard !id.isEmpty, !announcedIcons.contains(id) else { return }
-        let image = NSRunningApplication(processIdentifier: app.processID)?.icon
-            ?? NSWorkspace.shared.icon(forFile: NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path ?? "")
+        let image: NSImage
+        if let outer = shown.enclosing {
+            let known = [NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path, installedPaths[id]]
+            let file = ShownApp.opens(running: outer, known: known).flatMap { $0.hasSuffix(".app") ? $0 : nil }
+            image = file.map { NSWorkspace.shared.icon(forFile: $0) } ?? Self.running(id)?.icon ?? NSWorkspace.shared.icon(forFile: outer)
+        } else {
+            image = NSRunningApplication(processIdentifier: app.processID)?.icon
+                ?? NSWorkspace.shared.icon(forFile: NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.path ?? "")
+        }
         guard let png = Self.png(image, size: 64) else { return }
         announce(bundleID: id, png: png)
     }

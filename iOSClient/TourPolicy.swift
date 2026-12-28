@@ -73,6 +73,12 @@ struct TourMemory: Equatable {
         self.init(seen: Set(names.compactMap(TourTopic.init(rawValue:))), skipped: skipped)
     }
 
+    /// This memory and what is stored, which another window of Sill may have added to since this one read it: a step passed
+    /// or a Skip there stays. A memory only grows, but for a new version's one clearing (`TourPolicy.upgraded`), done before.
+    func joining(_ stored: TourMemory) -> TourMemory {
+        TourMemory(seen: seen.union(stored.seen), skipped: skipped || stored.skipped)
+    }
+
     /// What is saved: the topics seen, in the tour's order.
     var names: [String] { TourTopic.allCases.filter { seen.contains($0) }.map(\.rawValue) }
 }

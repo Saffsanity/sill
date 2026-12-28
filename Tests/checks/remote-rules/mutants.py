@@ -164,6 +164,25 @@ M = [
     (S, "RM the address's own port ignored", 'let key = "\\(address.host.lowercased())|\\(address.port ?? mac.remotePort)"',
         'let key = "\\(address.host.lowercased())|\\(mac.remotePort)"'),
     (S, "RM an empty typed list kept", "next.typedAddresses = kept.isEmpty ? nil : kept", "next.typedAddresses = kept"),
+    # A Mac with no address of its own to dial (paired at home with Remote Access off, 2026-12-21).
+    (R, "NA nothing dialed reads as no answer (0.7.0's)", "guard !candidates.isEmpty else { return (.noAddress, nil) }", "guard !candidates.isEmpty else { return (.noAnswer, nil) }"),
+    (R, "NA every silent dial had no address", "guard !candidates.isEmpty else { return (.noAddress, nil) }", "guard !results.isEmpty else { return (.noAddress, nil) }"),
+    (R, "NA the words of a Mac asleep", 'return "This \\(device) has no address for \\(mac) away from home. Turn on Remote Access in Sill’s Settings on the Mac, then connect once at home."',
+        'return "\\(mac) didn’t answer. It may be asleep."'),
+    (R, "NA left out of the order", ".noAnswer,\n                                      .noAddress]", ".noAnswer]"),
+    (S, "NA a typed address is none", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.addresses.isEmpty || !remembered(mac, now: now).isEmpty"),
+    (S, "NA a remembered address is none", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.allAddresses.isEmpty"),
+    (S, "NA one remembered too long is one", "!mac.allAddresses.isEmpty || !remembered(mac, now: now).isEmpty", "!mac.allAddresses.isEmpty || mac.rememberedAddresses != nil"),
+    # A Mac whose router did not say its internet address: its IPv6 address alone (#511's second half, 2026-12-25).
+    (R, "V6 its words for any address that did not answer", "if c.isIPv6, onlyIPv6 {", "if onlyIPv6 {"),
+    (R, "V6 its words though the dial had another way in", "if c.isIPv6, onlyIPv6 {", "if c.isIPv6 {"),
+    (R, "V6 its words never said", "if c.isIPv6, onlyIPv6 {", "if false {"),
+    (R, "V6 where the address goes left out", " In Sill’s Settings on the Mac, enter your home’s internet address as the address name, then connect at home once.", ""),
+    (R, "V6 a home whose provider shares its address told to enter it all the same", " If your provider shares that address among homes, use a VPN instead.", ""),
+    (R, "V6 an IPv4 address beside it overlooked", "return !internet.isEmpty && internet.allSatisfy { $0.host.contains(\":\") }", "return internet.contains { $0.host.contains(\":\") }"),
+    (R, "V6 no internet address at all counts", "return !internet.isEmpty && internet.allSatisfy { $0.host.contains(\":\") }", "return internet.allSatisfy { $0.host.contains(\":\") }"),
+    (R, "V6 a VPN's address taken for a way in from the internet", "addresses.filter { $0.kind == MacAddress.internet && !RemoteDialPolicy.isVPNAddress($0.host) }", "addresses.filter { $0.kind == MacAddress.internet }"),
+    (R, "V6 a home network's address taken for one", "addresses.filter { $0.kind == MacAddress.internet && !RemoteDialPolicy.isVPNAddress($0.host) }", "addresses.filter { !RemoteDialPolicy.isVPNAddress($0.host) }"),
 ]
 caught = 0
 for f, name, old, new in M:

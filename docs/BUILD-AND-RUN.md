@@ -3,6 +3,88 @@
 The commands, test hooks and harness arguments: CLAUDE.md's "Build and run" until 2026-11-18,
 moved here word for word. Below, "Current step" means a step file (CLAUDE.md, "Steps").
 
+## The arguments
+
+An argument `SillHost` doesn't know, or a value it doesn't take, ends it before anything starts: one line on stderr that
+names it, exit status 2. `--help` or `-h`, beside anything, prints this list and ends with 0. The list, the parsing and this
+page come from one table (Sources/SillHostCLI/HostArguments.swift): a new argument goes there, and `Tests/checks/cli-arguments`
+fails until this page carries what `Tests/checks/cli-arguments/run.sh --help-text` prints. Until 2026-12-26 an unknown one was
+ignored and a real host started, so an older build's `SillHost --help` still starts one.
+
+```
+Usage: SillHost [WINDOW] [ARGUMENT ...]
+
+Streams this Mac's windows to Sill on iPhone and iPad, from Terminal. It starts at once, with or without
+arguments: it advertises itself on the local network and reads the Mac's windows. Control-C stops it.
+
+  WINDOW                          stream the first window whose app's name or title matches, before a device picks one
+  --synthetic                     the Desktop is a moving test pattern, never the screen; no device's input is posted
+  --remote[=PORT]                 also take paired devices away from home, on PORT or any free one; the code prints here
+  --internet                      with --remote: also from outside this Mac's networks and VPNs
+  --pairing                       devices at home pair first; the code prints here
+  --name=NAME                     this Mac's name for Sill
+  --direct-wireless               also reach devices with no network in common, over peer-to-peer Wi-Fi
+  --audio                         send the Mac's sound to devices that play it (a beta)
+  --no-clipboard                  share nothing of the clipboard
+  --no-clipboard-images           share the clipboard's text alone
+  --no-files                      take no files from devices
+  --let-devices-unlock            let paired devices unlock this Mac
+  --off-console-view              show this account while another user is on the screen
+  --virtual-display               a picked window streams from a display of Sill's own
+  --no-fill-picture               leave black bars beside a window that won't fit the device's picture
+  --no-headless-display           with --virtual-display: make no display when this Mac has no working screen
+  --virtual-desktop[=device|main|WxH@S[:HZ]]
+                                  a desktop of Sill's own, at the device's size and rate or this one's
+  --virtual-desktop-only-while-shown
+                                  it goes once no device shows it, though a device stays connected
+  --virtual-desktop-wait=5|30     seconds it stays once its devices are gone (5)
+  --no-virtual-desktop-apps       an app picked on a device doesn't open on the Virtual Desktop
+  --hdr=sdr|hdr                   the Virtual Desktop's color (sdr)
+  --lock-after-session[=away,nosleep,afterunlock]
+                                  with --synthetic only: say when this Mac would lock, and lock nothing
+  --lock-wait=5|30                with --synthetic only: seconds before it would lock (30)
+  --darken=away|any               with --synthetic only: say when the screen would go dark, and darken nothing
+  --darken-keys=lock|pass         with --synthetic only: what a key on the dark Mac does (lock)
+  --darken-wait=5|30              with --synthetic only: seconds it stays dark after the last device leaves (5)
+  --darken-pointer=hide|show      with --synthetic only: the pointer on the dark screen (hide)
+  --darken-drops=cover|wait       with --synthetic only: after a dropped connection (cover)
+  --darken-voiceover=lock|pass    with --synthetic only: VoiceOver starting on the dark Mac (lock)
+  --darken-speakers=silence|play  with --synthetic only: the Mac's speakers while it is dark (play)
+
+These print or test something, then end:
+
+  --print-reachability            the addresses this Mac gives devices away from home
+  --print-cable                   what Sill reads of a USB cable to an iPhone or iPad
+  --print-windows                 this Mac's windows, and what a device's list makes of each
+  --encoder-selftest              whether the video encoder answers: about 5 s
+  --menu-selftest[=APP]           the menus a device would get for APP, or for the app in front
+  --pen-selftest                  what this Mac reads of an Apple Pencil's pressure and tilt
+  --virtual-display-selftest      make one display of Sill's own and remove it; a rate and a size may follow (60 800x830)
+  --help, -h                      this list
+```
+
+Sill.app's own program does the same with an argument that starts with two dashes (Sources/SillMenuBar/AppArguments.swift).
+One dash is macOS's or a saved setting for that run (`-requirePairing NO`, `-SillLogFile PATH`) and is left alone.
+
+```
+Usage: Sill [ARGUMENT ...]
+
+Sill for Mac, started from Terminal. Open it from Applications instead: it needs no arguments.
+
+  --synthetic                     the Desktop is a moving test pattern, never the screen; no device's input is posted
+
+These print or test something, then end:
+
+  --pair-code                     show a pairing code here, from the Sill that is running (--pair-code --help says more)
+  --no-qr                         with --pair-code: without the QR code
+  --encoder-selftest              whether the video encoder answers: about 5 s
+  --menu-selftest[=APP]           the menus a device would get for APP, or for the app in front
+  --virtual-display-selftest      make one display of Sill's own and remove it; a rate and a size may follow (60 800x830)
+  --help, -h                      this list
+```
+
+## The commands
+
 ```
 swift build -c release
 swift run -c release SillHost              # nothing streams until the iOS app picks a window
@@ -21,6 +103,8 @@ swift run -c release SillHost --audio       # Send Audio (a beta) for this run: 
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 .build/release/SillHost --synthetic --audio   # the test tone on loopback; sillclient.py PORT 8 desktop --hello=0.6 --audio counts it
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_AUDIO_END=3,0 .build/release/SillHost --synthetic --audio   # TEST ONLY: the tone ends by itself 3 s in and its next start fails: "Audio: trying the test tone again." 10 s after its start, then 20 s after that (#365)
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_AUDIO_SILENT=20@2 .build/release/SillHost --synthetic --audio   # TEST ONLY: the tone's chunks all zero for 20 s from 2 s on, as an app that plays nothing: sent for 10 s, then nothing until the tone is back (AudioQuiet)
+SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_AUDIO_ANSWER=never,ok .build/release/SillHost --synthetic --audio   # TEST ONLY: how macOS answers the tone's starts, one after the other: never, a number of seconds (over 2 is too late), ok; after the first no sound is asked for until another device connects or Send Audio is turned off and on; an answer at most 10 s late has it tried again by itself (AudioNoAnswer, #706)
+Scripts/sound-check/run.sh                  # that on loopback: frames go on, one start for the connection, the log and the device's settings say why, a second device asks once more, and so does Send Audio turned off and on; a busy Mac's late answer, tried again, and a hung one's, not; a refused start's retry; the picture before the sound after an unlock (six synthetic hosts, about 2 min; needs the release build)
 Scripts/audio/run.sh                        # the encoder-free sound harness and its gates (~7 min; no encoder, capture, speaker or device)
 swift run -c release SillHost --remote      # the remote door for this run on any free port (--remote=PORT), a throwaway identity; the code and link print here
 swift run -c release SillHost --remote --internet   # also admit paired devices from outside this Mac's networks and VPNs
@@ -47,7 +131,8 @@ Scripts/recording-check/run.sh [case …]   # the recording rig (#284): StreamRe
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_STILL_AFTER=3 SILL_TEST_KEYFRAME_IGNORE=1 .build/release/SillHost --synthetic   # the first keyframe request ignored, as a Mac from before kind 44 ignores every one: the device asks again 4 s later
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_DESKTOP_FAIL=2 .build/release/SillHost --synthetic   # the first 2 Desktop starts fail, as ScreenCaptureKit's did on 2026-10-28 (1: the host's one more try streams; 2: a device asks again 10 s later)
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 SILL_TEST_CAPTURE_STOP='3:-3821,hang*12' .build/release/SillHost --synthetic   # TEST ONLY: the test pattern's next starts follow a script, as macOS's capture can go (SECONDS:CODE runs, then stops by itself with that ScreenCaptureKit code; start:CODE fails; hang never answers, waited 1 s; ok runs; each with *N): the host starts again what streamed 0.25, 1, 2, 4, 8 and 15 s after, then gives up, saying why (CaptureRestart)
-Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|all]   # the restart's gate: synthetic hosts on loopback, each under a minute (~3 min in all; nothing captured, woken or posted)
+Scripts/capture-check/live.py OUT [system|person|stopping|hang|recovers|wake|locked|away|all]   # the restart's gate: synthetic hosts on loopback, each under a minute (~3 min in all; nothing captured, woken or posted)
+python3 -I Scripts/capture-check/macos.py --last 8h   # reads macOS's own log and Sill's afterwards: each start and stop the capture service was asked for, which stood still, where and for how long (--start/--end, --all, --steps; --save FILE the same day, macOS drops its lines after about 8 hours; Scripts/capture-check/README.md)
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_POINTER_PATH=$T/path .build/release/SillHost --synthetic   # a scripted pointer on the test pattern, on 127.0.0.1 alone, never the hardware encoder
 python3 Scripts/sillclient.py PORT 6 desktop --pointer --move=0.25,0.25@3   # each kind 26 as it arrives; input goes only to a --synthetic host
 SILL_TEST_INPUT_LOG=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_POINTER_PATH=$T/path .build/release/SillHost --synthetic   # prints each event a dry run would post ("Test input: key 49 up (none)")
@@ -56,7 +141,8 @@ python3 Scripts/sillclient.py PORT 5 desktop --pen=hover,0.3,0.5@1.5 --pen=down,
 python3 Scripts/sillclient.py PORT 5 desktop --pen=down,0.3,0.5,0.2@2 --pen=move,0.31,0.5,0.4,1.0,0,4.2@2.3 --pen=move,0.32,0.5,0.5,1.0,0,8.3@2.3 --pen=up,0.32,0.5,0,1.0,0,12.5@2.3   # the stroke clock: three points sent 0.3 s late in a burst, each logged "timed … ms back" by its own MS (SILL_TEST_PEN_CLOCK=arrival on the host: none)
 python3 Scripts/sillclient.py PORT 6 desktop --key=80,1.2@2   # ← held 1.2 s (pinging four a second, as a device): with the input log, "Test input: key 123 down (none)", repeats from 0.5 s on ("… repeat (none)", 30 a second on this Mac), then its up
 python3 Scripts/sillclient.py PORT 3 desktop --input='{"key":{"hidUsage":100,"down":true,"modifiers":524288}}@1' --input='{"key":{"hidUsage":100,"down":false,"modifiers":524288}}@1.05'   # ⌥ with the ISO keyboards' Non-US \ (a Spanish keyboard's ⌥º, the backslash): "Test input: key 10 down (option)" (ISOKeys; a host before dropped it); its window lists print keyRepeat=2
-Scripts/keyboard-check/live.py OUT     # TEST ONLY: four synthetic hosts on loopback with the input log: a hover's and a drag's travel (#481), ⌃←, right ⌥Space as ⌘Space and Hyper K as a keyboard's events (#549), and the iPad's keyboard switched to English and to Chinese on input sources of the host's own (#482), each as it would be posted; then `held`: in each of Caps Lock's four choices a P held after a Caps Lock that made capitals and after a switch to English, as the scripted iPad of Tests/checks/keyboard-switch sends it now and as it did before, and how often the host repeated it (needs .build/release/SillHost, and for held Tests/checks/keyboard-switch/run.sh run once; ~2 min; `live.py OUT held` runs that part alone)
+Scripts/keyboard-check/live.py OUT     # TEST ONLY: seven synthetic hosts on loopback with the input log: a hover's and a drag's travel (#481), ⌃←, right ⌥Space as ⌘Space and Hyper K as a keyboard's events (#549), and the iPad's keyboard switched to English and to Chinese on input sources of the host's own (#482), each as it would be posted; then `held`: in each of Caps Lock's four choices a P held after a Caps Lock that made capitals and after a switch to English, as the scripted iPad of Tests/checks/keyboard-switch sends it now and as it did before, and how often the host repeated it; then a sideways swipe with its coast and which way its fingers went (#334) (needs .build/release/SillHost, and for held Tests/checks/keyboard-switch/run.sh run once; ~2 min; `live.py OUT held` or `swipe` runs that part alone)
+python3 -I Scripts/keyboard-check/macos.py --last 2h   # reads macOS's own log and Sill's afterwards: the app in front, the text cursor, where keys went (counted, never named) and what Sill told the device, with --device keyboard-flash.log on one clock with the device's record (Scripts/keyboard-check/README.md)
 .build/checks/keyboard-switch/check --script automatic capitals   # what the scripted iPad sends in one scene (automatic|mac|hyper|device, then capitals|toLatin|toChinese|plain, then "before" for #534's wait), as "seconds<TAB>JSON" lines for sillclient.py --input
 SILL_TEST_INPUT_LOG=1 SILL_TEST_INPUT_SOURCES='{"sources":[{"id":"abc","name":"ABC","languages":["en"],"latin":true},{"id":"py","name":"Pinyin","languages":["zh-Hans"],"latin":false,"method":true}],"current":"py","capsLock":true,"shortcut":"49:0x40000"}' … .build/release/SillHost --synthetic   # TEST ONLY, a synthetic host alone: the input sources a device's keyboard switches there, never this Mac's (InputSourceSwitch.testTable; "method" for an input method, else a layout; "shortcut":"off", or left out for a Mac that does not say); without it a synthetic host has none
 python3 Scripts/sillclient.py PORT 4 desktop --input='{"inputSource":{"language":"en-US"}}@1' --input='{"inputSource":{}}@2'   # a device's keyboard switched to English, then its Caps Lock alone: "Input source: a device's keyboard is now en-US: ABC (key 49, control)" and the shortcut's events
@@ -78,19 +164,25 @@ swift run -c release SillHost --pairing --no-files   # take no files from device
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_FILES_DIR=$T/files SILL_TEST_FILES_LOG=1 SILL_TEST_FILES_PICK=$T/a.pdf SILL_TEST_FILES_OFFER="2 $T/b.mov" .build/release/SillHost --synthetic --pairing   # TEST ONLY: files on a test host (its own folder, never ~/Downloads; each decision logged, sizes never names; SILL_TEST_FILES_FREE=<bytes> the free space read); a device's pick answered with a.pdf, no Open panel (the list says files 2); one line says on which display the panel would be; SILL_TEST_FILES_PICK_WAIT=<s>|none answers it after s seconds or never, the Desktop shown for it meanwhile and the device told; SILL_TEST_FILES_PICK_VIEW=window:<display id>|staged|nothing[,dark] says what streams (with SILL_TEST_DISPLAYS' ids, 101 on: docs/files-plan.md §7.5); b.mov offered 2 s after a device whose hello takes files connects, as Sill's menu would. python3 Scripts/files-check/live.py OUT all runs the gates H3 to H6 against such hosts, OUT pickplace the panel's place
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_SYNC_DIR=$T/mac SILL_TEST_FILES_LOG=1 .build/release/SillHost --synthetic --pairing   # TEST ONLY: the Sill Folder on a test host (docs/files-sync-plan.md), in $T/mac whatever the switch says; its index in $T/mac.index, removed files in $T/mac.removed (never the Trash); each round logged as "Test sync:" with counts. A test client plays the device: Scripts/sillclient.py PORT 40 none --tls --identity=ID --sync-dir=$T/dev --sync-until-still. python3 Scripts/files-check/live.py OUT sync runs the gate: four runs with changes on both sides between them, then a hostile device
 defaults write me.saffer.sill.mac SillControllerLog -bool true   # Noah, while he tries a game: Sill.app's log says each button, the D-pad and the sticks of every player's controller as a game reads them, as they change ("Controllers: player 1: LB down (button 7)", "… LB up after 1.24 s (button 7)", "… Menu (Start) down (button 12)", "… LT down", "… LT up after 0.31 s, as far as 1.00", "… D-pad up right (hat 2)", "… left stick 0.42 −0.10 · right stick 0.00 0.00 · LT 0.00 RT 1.00", the values four times a second at most); looked at once a second, never while this Mac is locked (PadWatch); `defaults delete me.saffer.sill.mac SillControllerLog` stops it
-defaults write me.saffer.sill.mac SillControllerIdentity plain   # Noah, to compare: the controllers Sill.app makes from then on are the plain one of Sill's own (1209:0001) in place of the Xbox Wireless Controller called Sill controller (045E:0B13; docs/game-controller-plan.md §3b); read as each is made, so turn Touch Controller off and on; the log says which ("Controllers: player 1’s is Sill controller (xbox, 045e:0b13)."); `defaults delete me.saffer.sill.mac SillControllerIdentity` goes back
+defaults write me.saffer.sill.mac SillControllerIdentity xboxboth   # for trying things; nobody needs it: which controller Sill.app makes (docs/game-controller-plan.md §3b, §3c). Without the key, or for a word it does not know, `xboxbluetooth`, and `xboxboth` in its place where macOS still does not call the connection Bluetooth (one line in the log says so). A word set by hand is obeyed as it is: `xbox` (the Xbox Wireless Controller over Bluetooth, 045E:0B13, which macOS reads and Steam does not), `xboxboth` (the same, each state sent as on a cable too), `xboxbluetooth` (the same as `xbox`, macOS asked again to call its connection Bluetooth, which Steam reads), `playstation` (a DualShock 4 on a cable, 054C:09CC), `plain` (Sill's own, 1209:0001); the controllers there are made again within a second; the log says which, and what macOS calls the connection ("Controllers: player 1’s is Sill controller (xboxboth, 045e:0b13, connection Virtual)."); `defaults delete me.saffer.sill.mac SillControllerIdentity` goes back
+swift Scripts/pad-check/gc-listen.swift [SECONDS]   # what macOS's Game Controller framework hands an app: each controller, button and stick, with the clock ("05:10:02.114 macOS: Button A down"); listens only
+clang -O1 -o /tmp/sdl-listen Scripts/pad-check/sdl-listen.c && /tmp/sdl-listen [SECONDS] [LIBRARY]   # what Steam's own library (its libSDL3.dylib, loaded into this small program; Steam neither started nor changed) reads of the same controller, and the connection and driver it took it for ("Steam's library: a down"); not Steam Input itself: what Steam makes of a button afterwards is not seen
 open -a Safari Scripts/pad-check/see.html   # every button, trigger and stick a browser on this Mac reads of a controller, lit as it is pressed, with the ones still to press named: a controller tried in a minute without a game
-SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 SILL_TEST_PADS=log .build/release/SillHost --synthetic --pairing   # TEST ONLY (the gate: python3 -I Scripts/pad-check/live.py OUT [intact|rules|rates|all], SILL_PAD_HOST=<another build's SillHost> for a "before"): game controllers on a test host (docs/game-controller-plan.md): no controller is ever made on a synthetic host; `log` prints each report it would hand macOS ("Test pads: player N report <hex> at <wall clock>") with the switch on, `off` the same with the switch off, `cannot` a build without the entitlement (the list says gamepads 0, devices hear notReady). sillclient.py --pads (the hello's gamepads, each type 4 printed "pads: {json}"), --pad=SLOT,HELD,TAPPED,LX,LY,RX,RY,LT,RT@T, --pad-script=FILE, --pad-list=JSON@T and --raw55=HEX@T drive it. python3 -I Scripts/pad-check/live.py OUT all runs the gates (each report as computed and within 50 ms; the watchdog, unpaired, off, unable, locked, older clients, no identity, junk)
+SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 SILL_TEST_PADS=log .build/release/SillHost --synthetic --pairing   # TEST ONLY (the gate: python3 -I Scripts/pad-check/live.py OUT [intact|rules|combined|rates|all], SILL_PAD_HOST=<another build's SillHost> for a "before"): game controllers on a test host (docs/game-controller-plan.md): no controller is ever made on a synthetic host; `log` prints each report it would hand macOS ("Test pads: player N report <hex> at <wall clock>") with the switch on, `off` the same with the switch off, `cannot` a build without the entitlement (the list says gamepads 0, devices hear notReady). sillclient.py --pads (the hello's gamepads, each type 4 printed "pads: {json}"), --pad=SLOT,HELD,TAPPED,LX,LY,RX,RY,LT,RT@T, --pad-script=FILE, --pad-list=JSON@T and --raw55=HEX@T drive it. python3 -I Scripts/pad-check/live.py OUT all runs the gates (each report as computed and within 50 ms; the watchdog, unpaired, off, unable, locked, older clients, no identity, junk)
+SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 SILL_TEST_NATIVE_TOUCH=log .build/release/SillHost --synthetic   # TEST ONLY (the gate: python3 -I Scripts/touch-check/live.py OUT): native touch on a test host, which never makes a touchscreen: `log` prints each report it would hand macOS ("Test touch: report [1 down 0.2500,0.5000] 64 bytes"), `refuse` has every touchscreen turned away, `cannot` is a build without the entitlement. sillclient.py PORT S desktop --raw57=HEX@T sends a TouchFrame's JSON
+defaults write me.saffer.sill.mac SillNativeTouch -bool YES   # NOAH ONLY, after his trials (Tests/touchprobe, pull request #565): turns native touch on in a Sill.app that has it, from its next connection; Touch Mode then offers Native Touch. NO, or defaults delete, turns it off
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_SYNC_DIR=$T/mac SILL_TEST_SYNC_FLAT=1 .build/release/SillHost --synthetic --pairing   # TEST ONLY (docs/files-sync-plan.md §11): with SILL_TEST_SYNC_DIR, the list says sync 1 and every round is the top level alone, as a Mac before folders inside the Sill Folder. Without it a test host says sync 2, and with a client whose hello says 2 (Scripts/sillclient.py --sync-dir=DIR; --sync-flat plays a device before folders: sync 1, the top level) the folders inside DIR sync too. python3 Scripts/files-check/live.py OUT syncdeep runs the folders' gate: four runs (folders made, renamed, moved and deleted on both sides between them; the fourth against SILL_TEST_SYNC_FLAT), then a hostile device's paths, 300 folders and offers
 swift run -c release SillHost --off-console-view   # show this account while another user is on the screen (off by default, as in Sill.app's Settings › Devices): docs/off-console-plan.md
 swift run -c release SillHost --virtual-display --no-headless-display   # no display of Sill's own when this Mac has no working screen (on by default, as in Sill.app's Settings › Virtual Display; PR #200)
 swift run -c release SillHost --virtual-display --no-fill-picture   # a window whose app won't make it as small as the device's picture comes with black bars, as before Fill the Picture (#518; on by default, as in Sill.app's Settings › Displays); a device can turn it on and off for the run (`sillclient.py --set=fillPicture=1@3`)
 swift run -c release SillHost --virtual-desktop[=device|main|WxH@S[:HZ]]   # the Virtual Desktop for this run (off by default, as in Sill.app's Settings › Displays): the Desktop's last stop, by default the device's size and rate, else the main display's mode, a size of Sill for Mac's list (1920x1080@2…) or one of your own in points at 1x or 2x (2752x2064@2: 5504 × 4128 pixels, Retina), and :24 to :120; a size over the largest current iPad's budget (5504 × 4128 at 120 Hz, or as many pixels a second) exits 2 with its sentence; the AppKit loop as --virtual-display; it makes a display: never while Noah streams, never by an agent on this Mac
-swift run -c release SillHost --virtual-desktop --virtual-desktop-wait=30   # the Virtual Desktop stays 30 s once no device shows it, for this run (5 s by default, as in Sill.app's Settings › Displays, Keep it after no device shows it; 2026-11-29): "Virtual Desktop: no device has shown it for 30 s; removed it."; a value it doesn't know is ignored with one line; a test host's SILL_TEST_VD_GRACE still wins
+swift run -c release SillHost --virtual-desktop --virtual-desktop-wait=30   # the Virtual Desktop stays 30 s once the devices that showed it are gone, for this run (5 s by default; Sill.app's is 30 s since 2026-12-26, Settings › Displays, Keep it after your device disconnects): "Virtual Desktop: the devices that showed it have been gone for 30 s; removed it."; a value it doesn't know is refused before anything starts; a test host's SILL_TEST_VD_GRACE still wins
+swift run -c release SillHost --virtual-desktop --virtual-desktop-only-while-shown   # the Virtual Desktop goes its wait after no device shows it, though its device stays connected, for this run: the rule until 2026-12-24 (off by default, as in Sill.app's Settings › Displays, Remove it when no device shows it): "Virtual Desktop: no device has shown it for 5 s; removed it."
+swift run -c release SillHost --virtual-desktop --hdr=hdr   # Color, HDR (HDRPolicy; it is sent in PQ), for this run, on the Virtual Desktop and on the Mac's own screens that are HDR with the windows on them, while every connected device's screen shows HDR; SDR (--hdr=sdr) without it, as in Sill.app's Settings › Displays; a paired device can change it for the run
 swift run -c release SillHost --virtual-desktop --no-virtual-desktop-apps   # an app picked from a device's Apps list while it shows the Virtual Desktop is picked as before for this run (Open Apps on the Virtual Desktop is on by default, as in Sill.app's Settings › Displays: such an app opens there and the devices stay on it; a paired device's Settings turns it off and on; 2026-11-29)
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_PRIVACY_GRACE=5 .build/release/SillHost --synthetic --lock-after-session   # TEST ONLY dry run of Lock this Mac when the last device leaves (=away, =nosleep, =away,nosleep for its two switches): "would lock", nothing locked; only Sill.app itself ever locks (SILL_TEST_PRIVACY_DISPLAYS, SILL_TEST_PRIVACY_NO_SYMBOL; with SILL_TEST_HEADLESS=<file> a Mac with no screen, whose only display is the one Sill says it made; /usr/local/bin/python3 Scripts/privacy-check/live.py OUT all: the cases that pair need TLS 1.3)
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 SILL_TEST_LOCK_IGNORE_MAC=1 SILL_TEST_LOCKED_FILE=/tmp/sill-lock SILL_TEST_INPUT_LOG=1 .build/release/SillHost --synthetic --pairing --let-devices-unlock   # TEST ONLY Let devices unlock this Mac (kind 51, docs/unlock-biometric-plan.md): a paired test client's `sillclient.py --tls --unlock=PASSWORD@T` is typed at the test screen only while the file says 1 (a dry run: "Unlock from …: typed its password at this Mac's lock screen.", then, with SILL_TEST_INPUT_LOG alone, "Test input: the unlock was N key events in X ms", never the keys); without the flag every request is refused as off and the lists leave `unlockTyping` out; a test password only, never a real one; `Scripts/lock-check/live.py OUT unlock` runs it all
-SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 .build/release/SillHost --synthetic --lock-after-session --lock-wait=5   # TEST ONLY dry run with Wait before locking at 5 s (30 s by default, as in Sill.app's Settings › Devices; 2026-12-08): "locks in 5 s" after a device that left, "the last device’s connection dropped; this Mac locks in 30 s" after a drop; a value it doesn't know is ignored with one line; a test host's SILL_TEST_PRIVACY_GRACE replaces both waits
+SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 .build/release/SillHost --synthetic --lock-after-session --lock-wait=5   # TEST ONLY dry run with Wait before locking at 5 s (30 s by default, as in Sill.app's Settings › Devices; 2026-12-08): "locks in 5 s" after a device that left, "the last device’s connection dropped; this Mac locks in 30 s" after a drop; a value it doesn't know is refused before anything starts; a test host's SILL_TEST_PRIVACY_GRACE replaces both waits
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_PASTEBOARD=me.saffer.sill.test.x SILL_TEST_CLIPBOARD_LOG=1 .build/release/SillHost --synthetic   # the clipboard on a pasteboard of its own (never this Mac's), each decision printed with sizes
 SILL_TEST_DISPLAYS='Built-in Retina Display:1512x982@2:120:0,0;DELL U2723QE:2560x1440@1:60:1512,0' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the Desktop's stops in place of this Mac's (DesktopDisplays): the test pattern at the shown stop's size with its number and name, kind 47 steps, nothing read, posted or warped
 python3 Scripts/sillclient.py PORT 10 desktop --fps=120 --next-display@3 --expect=desktopDisplay=2   # step to the next stop (kind 47, only to a --synthetic host on this Mac); each list prints desktopDisplays=, desktopDisplay= and names=
@@ -117,31 +209,38 @@ SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY=- SILL_APP_OUT=$T/Sill.app Scripts/ma
 cd <worktree> && SILL_CAMERA_EXTENSION=1 SILL_RELEASE_DRY_RUN=1 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_PROVISION_PROFILE=<worktree>/Packaging/embedded.provisionprofile Scripts/make-app.sh --release --install --open   # Noah: the camera's first real try, a Developer ID Sill.app with Sill Camera in /Applications (its profile with the System Extension capability adds com.apple.developer.system-extension.install and com.apple.security.device.camera; every camera build has NSCameraUsageDescription)
 log show --last 30m --style compact --predicate 'subsystem == "me.saffer.sill.mac.camera" OR process == "me.saffer.sill.mac.camera"'   # Noah: Sill Camera's own lines ("Sill Camera … started", "fed by Sill (pid …)", "refused a feed from pid … (reason): …") and CoreMediaIO's inside it; read only
 Scripts/camera-stamp.sh --list arm64 x86_64   # what Sill Camera's stamp covers (docs/camera-plan.md §25); without --list the stamp itself, which make-app.sh writes into the extension and Sill compares at each update. The stamp of an installed copy: /usr/libexec/PlistBuddy -c 'Print :SillCameraStamp' /Library/SystemExtensions/<UUID>/me.saffer.sill.mac.camera.systemextension/Contents/Info.plist
-Scripts/camera-check/package.sh --universal $T/p1   # P1: that bundle, both slices, checked (place, Info.plist, Mach service name and app group, entitlements, the camera words, signatures, the app's seal over it), then the same build without SILL_CAMERA_EXTENSION (nothing of Sill Camera in it), each removed; never in /Applications, never activated
+Scripts/camera-check/package.sh --universal $T/p1   # P1: that bundle, both slices, checked (place, Info.plist, Mach service name and app group, entitlements, the camera words, signatures, the app's seal over it), then the same build without SILL_CAMERA_EXTENSION (nothing of Sill Camera in it), each removed; never in /Applications, never activated; CI runs it on every pull request
 .build/release/SillMenuBar --synthetic -SillLogFile $T/app.log -deviceCamera 1 -SillCameraDryRun '0.5 approval; 2 complete'   # TEST ONLY: Sill.app's camera in the bare binary: its receiver (Use iPhone and iPad cameras from -deviceCamera or -SillSetAfter '<s> deviceCamera=1'), and Sill Camera's installation and feed as dry runs that ask macOS nothing and never touch CoreMediaIO ("Camera extension (dry run): would ask…", "Camera (dry run): Sill would look…"); -SillCameraDryRun scripts macOS's answers (approval, complete, reboot, replace:A>B, keep:A (Sill keeps the installed build A; follow it with fail:11, macOS's answer to that), fail:N, disabled, enabled, removed, removedreboot (removed once the Mac restarts), removefail:N), and without it the dry run answers as for a build with no Sill Camera inside; `defaults delete SillMenuBar cameraExtensionBuild` after a `complete`
 Scripts/camera-check/encoder.sh $T/device.bin   # TEST ONLY, under heavy.sh: the device's camera stream (CameraStream, CameraEncoder, CameraPattern) on the Mac's VideoToolbox SOFTWARE encoder and decoder, judged frame by frame; epoch 0 written as a fixture sillclient.py's --camera takes (SILL_CAMERA_FIXTURE=$T/device.bin live.py OUT live: the real receiver decodes the device's own frames)
 SILL_TOUCHRIG_SIM='Sill touchrig' Tests/touchrig/run.sh new && Tests/touchrig/run.sh --rev origin/main base && Tests/touchrig/compare.py .build/touchrig/base.log .build/touchrig/new.log   # the surfaces under synthesized touches
 RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build/touchrig/pad.log   # Trackpad mode's pad over the picture at the left edge, full screen's swipe in listening and not (#178)
 Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; --mutants adds the mutants, well over an hour)
+Tests/checks/harness-lists/run.sh       # the harnesses' lists of files still build (type-checked, nothing run; ~2 min; or name some: audio pacing touchrig …)
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
-Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1) and "Sill agents iPad" (iOS 27.0), shut down
+Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1), "Sill agents iPad mini", "Sill agents iPad Pro" (11-inch) and "Sill agents iPhone" (iPhone 17; those three iOS 27.3), shut down
 Scripts/harness-photos.sh Scripts/harness-photos/example.cases --baseline origin/main   # harness photos of HEAD (committed) on the agents' Duo, pixel for pixel against main's, in the heavy lock
+Scripts/harness-photos.sh Scripts/harness-photos/main-iphone.cases --device iphone --sheet   # the screens a person sees most on an ordinary iPhone, with contact sheets (contact-N.png); main-ipad-mini.cases with --device ipad-mini, main-ipad-pro.cases with --device ipad-pro. `--device ipad` is the iPad Pro
 Scripts/harness-photos.sh Scripts/harness-photos/duo-layout-state.cases   # the Duo folded, bent and turned while the mock runs in its own window (`-SillLayout device`, `--then=S:POSE|hinge=DEG|do=keyboard|photo`), each case's console beside its photo (`--log`)
 Scripts/harness-photos.sh Scripts/harness-photos/stats-duo.cases --baseline origin/main   # Stats for Nerds in every pose, both sizes, and the overlay's CPU against the switch off (a case's --cpu=S: the app's CPU over S s after its photo, a share of one core)
 SILL_DISK_FLOOR_GB=15 Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-duo.cases --baseline origin/main   # the same with the day's disk floor (DISK-FLOOR.txt's first field, in GB) for the tool's own 25
 Scripts/pacing/run.sh                   # remote pacing and the link's judge, this tree against origin/main, no encoder, all on loopback (~25 min; --full ~45; --list)
 Scripts/pacing/run.sh                   # pacing away and at home and the link's judge, this tree against origin/main, no encoder, all on loopback (~30 min; --full ~100; --list)
 Scripts/pacing/run.sh --home --max-seconds 53   # every case at home (issues #359 and #442, good links, two devices, the sound), no host past a minute (~70 min)
+Scripts/pacing/run.sh --icons           # the picture before the icons, away (issue #427's table: 0.3, 1 and 4 Mbit/s at 380 ms, streams that fit, a late pick, nothing streaming, a good link; ~16 min)
 DEVICES=5 RSS_STOP_MB=400 DOOR=Home python3 Scripts/pacing/run.py NAME new 30 --home -- --rate-mbps 6 -- --plain   # one run by hand: five devices, the host's memory each second (NAME.rss.txt), stopped past 400 MB
 DOOR=Home python3 Scripts/pacing/run.py NAME new 45 --home -- --rate-mbps 6 -- --rate-mbps 300 -- --plain   # two devices, each behind its own relay (NAME.device.txt on 6 Mbit/s, NAME.device-2.txt on 300)
-Scripts/headless-check/live.py OUT all  # Sill's own display for a Mac with no screen (PR #200) on loopback test hosts, SILL_TEST_HEADLESS, nothing made (~8 min)
-Scripts/desktop-check/live.py OUT       # the Desktop's stops and (phase 2b) the Virtual Desktop on loopback test hosts, SILL_TEST_DISPLAYS and SILL_TEST_VIRTUAL_DESKTOP (its wait without SILL_TEST_VD_GRACE: Settings' 5 s, a step back within it, the spacing after it, the dark held while it goes with --darken=any, --virtual-desktop-wait=30; its follow in place on the said display as the probes measured one; SILL_TEST_VD_STEPS for a refused switch and a way back that never lands; rule A: the space with the controls showing, Full Screen on and off, a turn, two changes close together, the iPhone upright after the iPad; an iPhone pixel for pixel with Full Screen and grown to P4's 1297×540 and 866×540 with its controls, the latter at 1x first and then the switch, and short-1x's fall back to the size that works), nothing made (~6 min)
+Scripts/door-check/live.py OUT [stalls|catalog|idle|lock|all]   # the doors on loopback test hosts: three connections in a row that never finish TLS (SILL_TEST_STALLS: said, the listener replaced once, a device in on it), and the picture before the icons at the remote door (~2 min; needs a python3 with TLS 1.3)
+Scripts/headless-check/live.py OUT all  # Sill's own display for a Mac with no screen (PR #200) on loopback test hosts, SILL_TEST_HEADLESS, nothing made (~8 min; `hdr` and `hdrlate`, Color on HDR as its display is made, and only after)
+Scripts/desktop-check/live.py OUT       # the Desktop's stops and (phase 2b) the Virtual Desktop on loopback test hosts, SILL_TEST_DISPLAYS and SILL_TEST_VIRTUAL_DESKTOP (its wait without SILL_TEST_VD_GRACE: the CLI's 5 s, a step back within it, the spacing after it, the dark held while it goes with --darken=any, --virtual-desktop-wait=30; its follow in place on the said display as the probes measured one; SILL_TEST_VD_STEPS for a refused switch and a way back that never lands; rule A: the space with the controls showing, Full Screen on and off, a turn, two changes close together, the iPhone upright after the iPad; an iPhone pixel for pixel with Full Screen and grown to P4's 1297×540 and 866×540 with its controls, the latter at 1x first and then the switch, and short-1x's fall back to the size that works), nothing made (~6 min)
 Scripts/desktop-check/bring.py OUT    # Bring Windows to the Desktop (kind 54) on one loopback test host with SILL_TEST_VD_APPS: a device whose hello says desktopPick brings said windows to the main display, a monitor's stop and the Virtual Desktop (filled, at its share, made to fit, by itself where refused or in full screen, a closed app's first window), its launch there a plain pick; a 0.7.x device's launch there Open Apps on the Virtual Desktop as before; then on a second host an app picked again while it opens, one of one size (SILL_TEST_VD_APPS' `:fixed`, after an open app's frame or a closed one's seconds), and one running without a window (`Safari:bare:1100x700@200,150:1`: one appears a second after it is asked for); nothing opened or moved (~1 min)
+Scripts/desktop-check/fullscreen.py OUT # Full Screen from a device on the display it is shown (kind 15, Noah, 2026-12-24) on one loopback test host with SILL_TEST_VD_APPS: said windows in full screen and out where they are, moved first to a monitor's stop or the Virtual Desktop shown, refused and undone (no move, no full screen, one that never goes), home as the Virtual Desktop goes, the Desktop streaming throughout; nothing moved or made full screen (~35 s)
 Scripts/desktop-check/apps.py OUT     # Open Apps on the Virtual Desktop on three loopback test hosts with SILL_TEST_VD_APPS (launches on the Virtual Desktop opened there or moved over, picked as before where they cannot go, nothing picked, back where they were as it goes; the CLI word; the switch from a paired and an unpaired device), nothing opened or moved (~1.5 min)
 Scripts/desktop-check/main_display.py OUT # the Virtual Desktop kept while a device shows it though macOS made it the main display (#576, #535) on four loopback test hosts with SILL_TEST_VD_STEPS=main, main-kept or main-follow and one monitor: #576's Mac and iPhone (made once, the main place given back once, no second time), #535's and a macOS that takes no hand-back, the monitor going and coming back under it (SILL_TEST_HEADLESS), and the main display only at a follow in place; no display made, moved or arranged (~1.5 min)
 Scripts/desktop-check/start.py OUT    # Start on the Virtual Desktop (Noah, 2026-12-22) on five loopback test hosts: a device whose hello says desktopStart 1 streams the Virtual Desktop first and nothing before it, waits out the spacing when back just after it went, is on the screen it chose within the 30 s, joins what another shows, starts there at the unlock, and on the main display with the Virtual Desktop off or refused (SILL_TEST_VD_STEPS=make-refused); nothing made (~1.5 min)
+/usr/local/bin/python3 Scripts/desktop-check/stays.py OUT   # the Virtual Desktop stays while a device that showed it is connected (Noah, 2026-12-24) on ten loopback test hosts: through a step away, a pick, a lock and its monitor's going; gone its wait after the last such device left (two devices, one back on another connection within the wait, one the Mac drops); a higher rate and a new size only as a device shows it anew; an app's window brought where the device looks; --virtual-desktop-only-while-shown the rule before, with which live.py, apps.py, main_display.py and rate.py run; needs a python3 with TLS 1.3; nothing made (~4 min)
+Scripts/desktop-check/hdr.py OUT      # HDR on eight loopback test hosts with SILL_TEST_HDR: a said HDR screen beside an ordinary one, stepped between, its High Dynamic Range off and on; HDR chosen, and a test build's HLG sent before and after it (the Virtual Desktop changed in place for on and off, 3 s apart, the Mac's own screens never streamed; SILL_TEST_VD_STEPS=color-told, color-refused and color-untold: in one step, or another said display in its place; HLG, not offered, is SDR: it turns nothing on), a device without HDR joining (today's picture for all, nothing 10-bit sent to it) and leaving, one alone, a host that can't; each client reads the profile from its parameter sets
 Scripts/desktop-check/rate.py OUT     # the Virtual Desktop's own rate (Noah, 2026-12-20, 2026-12-22) on four loopback test hosts: made at 120 Hz for an iPad asking 30 that does not say its screen, at 60 for one that says 60 Hz (made again at 120 as a 120 Hz iPhone joins, 60 in place once it left for the grace), untouched by 60, 120, the Frame Rate limit 60 and 120, and 30 again, the Desktop alone restarted; an external screen at 100 Hz, 75 in place, 120 by making it again; SILL_TEST_VD_STEPS=rate-refused; nothing made (~2 min)
 Scripts/desktop-check/even.py OUT     # a stream slower than the Virtual Desktop takes its refreshes evenly (EvenCap, 2026-12-23): one loopback test host whose pattern is drawn at 120 Hz (SILL_TEST_PATTERN_HZ=120), the Frame Rate limit 120, 60, 30 and 60: the frames taken a second and cap.gap's average and longest; then the Mac's own displays keep their own rate (Noah, 2026-12-23): a 75 Hz monitor and the Virtual Desktop stepped between, and the limit 60 on a 120 Hz screen (~1.5 min)
 SILL_TEST_PATTERN_HZ=120 … .build/release/SillHost --synthetic   # TEST ONLY: the test pattern drawn at that rate (24 to 240), each frame stamped with its refresh's time and held to the stream's rate through CappedFrames, as a real capture's of the Virtual Desktop; =display draws it at the shown display's rate, given as the capture is asked for it (a faster display of the Mac's own: the stream's rate alone)
@@ -153,20 +252,23 @@ python3 Scripts/sillclient.py PORT 12 desktop --panel=1117x618 --room=1133x744 -
 SILL_TEST_HEADLESS=$T/displays SILL_TEST_MAKE_GUARD=$T/guard SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_NO_SCREEN=1 .build/release/SillHost --synthetic   # TEST ONLY: the host's displays are the file's lines (real, real asleep, builtin, builtin asleep, standin, standin asleep, lid closed, sleep disabled, screens asleep), read at each change, Sill's display only said to be made and removed; the guard for #380 (DisplayMakeGuard) in a folder of its own, never Sill.app's; with `lid closed` and nothing real working its closed lid's lock (LidLock) runs too, through the privacy lock's dry run: "Privacy (dry run): would lock this Mac now" (live.py `lidlock`, `lidmonitor`)
 Scripts/headless-check/live.py OUT guardkill   # #380's pattern: two hosts killed a second after a said display came up, the third makes none; HEADLESS_CHECK_HOST=<another build's SillHost> to see one fail it (~50 s); `hang`: the main queue held after a display came up, in the log within six seconds (~20 s)
 SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_VD_GRACE=3 SILL_TEST_DISPLAYS='Built-in Retina Display:1512x982@2:120:0,0;DELL U2723QE:2560x1440@1:60:1512,0' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic   # TEST ONLY: the Virtual Desktop (phase 2b) available on a test host and only said to be made, one more stop after SILL_TEST_DISPLAYS' (whose stops are its screens; without them the hook is ignored), its grace 3 s in place of Settings' (5 s, or 30 with --virtual-desktop-wait=30; 1 to 120); its rules, lines, stop and kind 16 state as on a Mac, nothing made; its follow in place runs VirtualDesktopSize.InPlace against TestDisplay, the display as Noah's probes P2b and P2c measured one (a size of its orientation at 2x 0.32 s after applySettings:, a turn at 1x first and then the switch, nothing past the backing), its steps said in a TEST ONLY line
+SILL_TEST_HDR=1 SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop --hdr=hdr   # TEST ONLY: this host says it can stream HDR, its said Virtual Desktop is an HDR one, and its software encoder encodes the test pattern in 10 bits; SILL_TEST_HDR=pq@6,off@18 changes the choice at those seconds, as a person's, and screen1=16@0,screen1=1@13 how many times white SILL_TEST_DISPLAYS' first screen goes to (1 for one not named), as High Dynamic Range in System Settings (sillclient.py --hdr: a device whose screen shows HDR)
 SILL_TEST_ENCODER=widest=4096,fps=31 SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop=5120x2880@1:60   # TEST ONLY: what a test host's encoder is said to carry (the widest picture its hardware takes, the rate it carries the chosen size at), never measured: the Virtual Desktop's note at start, and the stream held to the widest as #295 holds a Mac's (EncoderLimit); ignored, with a line, anywhere but a --synthetic host
-SILL_TEST_VD_STEPS=switch-refused[,stuck][,late][,short-1x][,rate-refused][,main|,main-kept|,main-follow][,make-refused][,made-30] SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop   # TEST ONLY: the said display's steps fail: every switch refused (complete 1001, as P2b's), once refused no applySettings: lands any more, or none lands at all, or (short-1x) nothing is kept at 2x with a shorter side under 744 points in place of the 540 that probes P3 and P4 measured (a Mac where macOS draws its line elsewhere: every iPhone's size then falls back to the size that works; a size not kept comes up as P3 and P4 saw one, made at its pixels or points at 1x, in place at its pixels at 1x with its 2x mode never listed), or (rate-refused) applySettings: at another rate answered NO (a Mac that will not change a live display's rate: it is removed and made again at the rate), or (main) macOS brings it up as the main display, as it had saved these screens (#576), until Sill gives the main place back, which macOS then keeps, or (main-kept) takes no such thing back, or (main-follow) makes it the main display only once a follow in place gives it the size it had saved, or (made-30, any rate of 24 to 120) a Mac with no screen's display (SILL_TEST_HEADLESS) comes up at 30 Hz, not at the 120 asked for, or (make-refused) no size comes up at all (a Mac that cannot make it: the Desktop stays on the main display); ignored, with a line, without SILL_TEST_VIRTUAL_DESKTOP
-SILL_TEST_VD_APPS='Notes:closed:1100x700@200,150:1.5;Mail:open:1600x1000@40,60;Pages:closed:never;Keynote:open:1280x800@100,100:refuses;Numbers:open:1512x982@0,0:full;wait=3' SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop   # TEST ONLY: Open Apps on the Virtual Desktop's said apps (VirtualDesktopApps.TestApps: bundle IDs me.saffer.sill.test.<name>, which no app has): a launch (sillclient.py --raw7) runs the rules for real against said windows, one not running whose first window appears AFTER s later, one that never shows one, one open, refusing its moves or in full screen, and the wait (1 to 120 s, in place of 30); every line ends "(TEST ONLY: said; …)"; nothing is opened, moved, picked or activated; ignored, with a line, without SILL_TEST_VIRTUAL_DESKTOP
+SILL_TEST_VD_STEPS=switch-refused[,stuck][,late][,short-1x][,rate-refused][,main|,main-kept|,main-follow][,make-refused][,color-refused|,color-untold|,color-told][,made-30] SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop   # TEST ONLY: the said display's steps fail: every switch refused (complete 1001, as P2b's), once refused no applySettings: lands any more, or none lands at all, or (short-1x) nothing is kept at 2x with a shorter side under 744 points in place of the 540 that probes P3 and P4 measured (a Mac where macOS draws its line elsewhere: every iPhone's size then falls back to the size that works; a size not kept comes up as P3 and P4 saw one, made at its pixels or points at 1x, in place at its pixels at 1x with its 2x mode never listed), or (rate-refused) applySettings: at another rate answered NO (a Mac that will not change a live display's rate: it is removed and made again at the rate), or (main) macOS brings it up as the main display, as it had saved these screens (#576), until Sill gives the main place back, which macOS then keeps, or (main-kept) takes no such thing back, or (main-follow) makes it the main display only once a follow in place gives it the size it had saved, or (made-30, any rate of 24 to 120) a Mac with no screen's display (SILL_TEST_HEADLESS) comes up at 30 Hz, not at the 120 asked for, or (make-refused) no size comes up at all (a Mac that cannot make it: the Desktop stays on the main display); ignored, with a line, without SILL_TEST_VIRTUAL_DESKTOP
+SILL_TEST_VD_APPS='Notes:closed:1100x700@200,150:1.5;Mail:open:1600x1000@40,60;Pages:closed:never;Keynote:open:1280x800@100,100:refuses;Numbers:open:1512x982@0,0:full;wait=3' SILL_TEST_VIRTUAL_DESKTOP=1 SILL_TEST_DISPLAYS='…' SILL_TEST_NO_SCREEN=1 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 .build/release/SillHost --synthetic --virtual-desktop   # TEST ONLY: Open Apps on the Virtual Desktop's said apps (VirtualDesktopApps.TestApps: bundle IDs me.saffer.sill.test.<name>, which no app has): a launch (sillclient.py --raw7) runs the rules for real against said windows, one not running whose first window appears AFTER s later, one that never shows one, one open, refusing its moves (`refuses`), in full screen (`full`), without full screen (`nofull`) or saying yes to it and never going (`stays`; both for kind 15's Full Screen, --raw15), of one size (`fixed`) or running without a window (`Safari:bare:…:AFTER`), and the wait (1 to 120 s, in place of 30); every line ends "(TEST ONLY: said; …)"; nothing is opened, moved, picked or activated; ignored, with a line, without SILL_TEST_VIRTUAL_DESKTOP
 SILL_TEST_LOOPBACK=1 SILL_TEST_SOFTWARE_ENCODER=1 SILL_TEST_NO_ROUTER=1 SILL_TEST_ORIGIN=vpn SILL_TEST_PATTERN=noise .build/release/SillHost --synthetic --remote   # an away session whose stream follows its quality
 Scripts/make-app.sh                     # .build/Sill.app, signed with the Apple Development identity (~2 s unchanged)
 Scripts/make-app.sh --install --open    # Noah: replace /Applications/Sill.app (a running one quits first), launch it
 SILL_UNIVERSAL=1 Scripts/make-app.sh    # .build/Sill.app for Apple silicon and Intel (arm64 and x86_64), as releases are since 0.6.0 (#62): twice the build time
 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' Scripts/make-app.sh --release   # M6
-SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh [--dry-run]   # M6: the notarized download (docs/release-checklist.md)
+SILL_CAMERA_EXTENSION=1 SILL_SIGN_IDENTITY='Developer ID Application: … (9B2KKVM937)' SILL_NOTARY_PROFILE=sill-notary Scripts/release.sh [--dry-run]   # M6: the notarized download (docs/release-checklist.md); refused before Apple is asked without Sill Camera inside, or without what lets Sill install it and make game controllers (the profile of 2026-12-23), which --dry-run only warns about
 Scripts/release-ios.sh                  # the iOS app for App Store Connect: archive, export .build/ios/export/Sill.ipa, check it; uploads nothing
 Scripts/release-ios.sh --bump --upload  # Noah: the next build to TestFlight (docs/release-checklist.md, TestFlight; --privacy-report, --print-version); the export and upload stopped past 10 and 15 min and tried once more; --asc PATH: a compiled Scripts/asc.swift to ask App Store Connect before an upload's second try
 Scripts/make-dmg.sh --sign - .build/Sill.app .build/Sill.dmg   # the download's disk image of any build, ad hoc (release.sh makes the real one)
 Scripts/app-icon-previews.sh [--looks DIR]   # Settings' App Icon pictures from Packaging/*.icon (ictool, iOS Default look, 288 px at 8 bits; DIR: every look of each, iOS and macOS)
 python3 -m http.server 8000 --directory site   # the website at http://localhost:8000
+swiftc -O Scripts/hdr-screen.swift -o hdr-screen && ./hdr-screen go   # on a Mac with an HDR screen, by a person: what macOS says of its screens, where a capture of one puts ordinary white, and what changes the numbers; shows a strip of greys and captures that alone; `list` captures nothing
+Scripts/hdr-check/run.sh              # HDR's picture end to end on the SOFTWARE encoder: Sill's encoder on the 10-bit test pattern, then the device's own reading of it and a tile's ordinary picture; local, not in run-all
 Scripts/encoder-check/run.sh            # the encoder checks that never touch an encoder (safe while Sill.app streams)
 Scripts/menu-check/run.sh               # the menus' reader and mirror against Scripts/menufixture.swift, no host, no encoder (needs Accessibility)
 Scripts/restore-probe/run.sh            # TEST ONLY: a window Sill sized goes back, against a window of its own (needs Accessibility, Screen Recording, an unlocked screen)
@@ -198,7 +300,7 @@ virtualDisplay, directWireless, sendAudio, shareClipboard, shareClipboardImages,
 darkenHidesPointer, darkenCoversDrops, darkenVoiceOverLocks, lockNotAfterUnlockHere, darkenSilencesSpeakers (off unless set), deviceCamera (Use iPhone and iPad cameras, off unless set), cameraFillsUpright (Crop an upright picture to fill the frame, on unless set), updateCheck,
 showPairingWindowToScreenSharing, virtualDesktop, virtualDesktopSize (device, main or WxH@S),
 virtualDesktopHz (0, 30, 60, 120), virtualDesktopApps (Open Apps on the Virtual Desktop, on unless set), virtualDesktopWait
-(5 or 30: Keep it after no device shows it, 5 unless set), fillPicture (Fill the picture, on unless set), deviceControllers (Use iPhone and iPad controllers, off
+(5 or 30: Keep it after your device disconnects, 30 unless set), virtualDesktopOnlyWhileShown (Remove it when no device shows it, off unless set), fillPicture (Fill the picture, on unless set), followsFullScreenApps (Follow apps in full screen, on unless set), hdr (Color: off, which is SDR, or pq, which is HDR; off unless set), deviceControllers (Use iPhone and iPad controllers, off
 unless set); cameraExtensionBuild, the Sill Camera build this Mac's Sill last activated; menuBarIconFollows (Match the menu bar icon to your iPhone or
 iPad, on unless set), menuBarIcon (the one chosen while it is off, by AppIconChoice's name: `retroBlue`), deviceIcons (what each
 paired device last said, "5KD2Q7 retroSunshine", the last one at the end; read, never set by hand); the update check keeps
@@ -229,6 +331,29 @@ updateLatestURL; do defaults delete me.saffer.sill.mac $k; done`. Render preview
 bundle's copy records the real SDK (make-app.sh sets it with vtool; see Current
 step), and the bare binary draws the pre-26 look. `--encoder-selftest` and
 `--virtual-display-selftest` work in the app too.
+
+## Sill.log on a capture and on text focus
+docs/steps/2026-12-26-log-lines.md; `Tests/checks/log-lines`. None of these goes to the CLI's stdout, and none names a
+window's title, an app, or what a field holds.
+
+| Line | What it says |
+| --- | --- |
+| `Capture ask 12: start the picture of a window on Sill's display 163.` | Written right before macOS's capture service is asked: `start`, `restart` (what streamed a moment ago, after its stop) or `stop`; `the picture of a window on …`, `the picture of the Desktop, …`, `the sound of one app, …` or `the sound of the whole Mac, …`. The number is this ask's in all its lines, from 1 at each launch. |
+| `Capture ask 12: answered after 0.085 s.` | macOS did it. Also when Sill had given up waiting (5 s for a picture's start, 3 s for its stop, 2 s for the sound's). |
+| `Capture ask 12: failed after 0.020 s, com.apple.ScreenCaptureKit.SCStreamErrorDomain -3805 (…).` | macOS's error by its domain and code, and what was asked. |
+| `Capture ask 12: no answer yet after 1.000 s (…).` | It still stands: said after 1, 5 and 30 s. An ask with neither an answer nor a failure after that never had one. |
+| `Capture asks: 17 before this one not written (at most 30 a minute are).` | A busy minute. An ask that was left out is still written once it stands or fails; trouble has 30 lines a minute of its own. |
+| `Text focus: none: what has the keyboard takes no text (AXGroup, its value can't be set); so for 130 ms` | What a device was told (kind 64), then why: the role of what has the keyboard, whether its value can be set, and how long it had been so. |
+| `Text focus: none: the app in front names nothing that has the keyboard (macOS answered no value, -25212); …` | Accessibility named no element. `macOS names nothing …, though the app in front does`: the two did not agree (for the Desktop both are asked). |
+| `Text focus: none: …` | Or `the app that streams is not in front`, `no app is in front`, `Accessibility is not allowed`, `Sill does not know whose window streams`, `nothing streams`, `a locked Mac's still streams`, `this Mac is locked`. |
+| `Text focus: editable: …` | `what has the keyboard takes text (AXTextArea, its value can be set)`, `a terminal is in front (…)`, or `the app in front names nothing that has the keyboard, and the last tap in it was on text`. |
+| `Text focus: a tap in a text field: …; the tap is on it` | The same, and how the tap was known: `the tap is on it`, `the tap is inside its frame` or `the Mac shows its text cursor at the tap`. |
+| `…; 2 looks before it had no answer in time` | So many looks since the last word that the app did not answer. |
+| `Text focus: none: a device begins to ask; last found: …` | Told to one device as it begins. |
+| (no line) | A second `editable` after an `editable` or a tap, with no `none` and no lock between: the log has it already. |
+| `Text focus: 12 words before this one not written (at most 60 a minute are).` | A busy minute. |
+
+## The iOS side and the wire's tests
 iOS side: open `iOSClient/Sill.xcodeproj`, set your team, run on a real
 device on the same Wi-Fi (or with the Mac's Direct Wireless Connection on).
 The app's main thread has a 16 MB stack (the Sill target's `OTHER_LDFLAGS` `-Wl,-stack_size,0x1000000`
@@ -241,7 +366,9 @@ not advertise, but `SILL_TEST_SERVICE_TYPE=_silltest._tcp` registers them as
 "Sill test ‹pid›" under that test type (never `_sill._tcp`, so no device sees
 them) with the listener's own peer-to-peer flag, and prints which one it got;
 `SILL_TEST_SWAP_FAIL=port|all` makes a replacement's same-port (and any-port)
-bind fail; `SILL_TEST_REGISTRATION=drop@3,wake@30,network@45` (with
+bind fail; `SILL_TEST_STALLS=1` counts this Mac's own connections that never finish
+their TLS handshake as a device's and lets the test host replace its listener for
+three in a row (StallRun, issue #314), as Sill.app does; `SILL_TEST_REGISTRATION=drop@3,wake@30,network@45` (with
 SILL_TEST_SERVICE_TYPE) runs the registration's refresh (ServiceRefresh) on that
 test registration: at each second after its first registration the host acts as
 though Bonjour removed it, the Mac woke or its network changed, and prints the
@@ -381,7 +508,8 @@ on the cable, and the simulator's `-SillCableTest 1` for the device's side
 which SILL_TEST_LOOPBACK's 127.0.0.1 alone is not); `SILL_TEST_LOCKED=1` makes
 this session's screen locked for the run, and `SILL_TEST_LOCKED_FILE=<path>`
 read at each look (once a second while a device is connected): `1` the screen
-locked, `2` off console (another user), anything else nothing, so `echo 1 > $F`,
+locked, `2` off console (another user), `3` macOS not answering whether it is locked
+(with `SILL_TEST_LOCK_IGNORE_MAC`), anything else nothing, so `echo 1 > $F`,
 `echo 2 > $F` and `echo 0 > $F` lock, switch and unlock a running test host
 (docs/locked-mac-plan.md: a black placeholder, no windows, apps, menus, gestures,
 sound, clipboard, pointer or cursor shape, input only from a paired session at a
@@ -491,10 +619,14 @@ own full screen: its green light says Exit Full Screen, and Aa is dimmed while i
 Back on its yellow light; with `-SillWindowNoPicture 1` its app's icon, as when the Mac has no picture of it),
 `-SillActive none|desktop|<windowID>` (mock), `-SillHUD 1` (diagnostics overlay),
 `-SillTouchPad 1` (the touch controller, whatever its switch; `-SillTouchPadDemo 1` a
-stick pushed and A and RT held, `2` the D-pad up right and R3; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
-caps instead of buttons of their own; `-SillTouchPadNote off|notReady|unpaired|full|locked|offConsole|update`
-why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
-how low it goes on its side, `row` without it; `-SillPadDemo 1` a controller of GameController's own making connected and
+stick pushed and A and RT held, `2` the D-pad up right and R3, `3` a finger on its trackpad, with the console saying which view a
+touch on each control and on the trackpad reaches, `4` one just landed there, its light halfway out; `-SillTouchPadPane drawn` the
+trackpad's pane as iOS 17 to 25 draw it, on an iOS with Liquid Glass; `-Sill.touchControllerTrackpad 0` without the trackpad; `-SillTouchPadClicks cap` L3 and R3 named on the sticks'
+caps instead of buttons of their own; `-SillTouchPadNote on|off|notReady|unpaired|full|locked|offConsole|update`
+`on` games have it, so nothing is said; the others why no game has it, as if the Mac had said so, on it and under its switch; `-SillTouchPadSide row|stacked|lowest`
+how low it goes on its side, `row` without it; `-SillTouchPadWay up|upright|right|downright|down|downleft|left|upleft` that way of its D-pad
+held; `-SillPads 0|1|2` Settings' Connected Controllers as with that many real controllers, made up, nothing connected; `-Sill.combineControllers 1`
+Combine Controllers on for one run; `-SillPadDemo 1` a controller of GameController's own making connected and
 held, with `-Sill.gameController 1`; a Debug build says every controller event on the console, "controller: …"; `-SillSettingsScroll gamepad` the panel at Game Controller's rows),
 `-SillSettings 1` (Settings open: the whole-screen pane), `-SillMacMenu
 code|blender|long|stale|noaccess|none|slow|timeout|refuse` (the mock Mac's
@@ -510,7 +642,9 @@ and closes after it), and on an iPad `-SillMenuBarLayout perMenu|replace|one`,
 `-SillMenuBuildTwice 1` and `-SillMenuNoView 1` (the insertion's guards),
 `-SillSecondWindow 1` (a second window 2 s after launch: the bar then gets
 none of the Mac's menus; the console's "menus: …" and "menubar: …" lines say
-what happened), `-SillSettingsCase
+what happened) with `-SillWindowFrontAt <s>[,<s>…]` (in the normal app: the window out of
+sight comes to the front at those seconds; the console's "window: …" lines say what each window's
+session does, #359), `-SillSettingsCase
 default|cli|software|custom|vdproblem|vdstream|legacy|pending|timeout|direct|
 directlink|nodirect|wired|noroute` (the mock Mac's settings; it answers a pick
 after 0.35 s; the readout's route is Wi-Fi except `directlink` Direct, `wired`
@@ -532,6 +666,9 @@ since 2026-12-15, so in these cases no longer, and `vdeskappsoff` the Virtual De
 that setting off) with `-SillSettingsScroll vdesk` (the panel at its row); Fill the Picture's row under Virtual Display's (on in every case but `filloff`,
 no row from an older Mac: `nodirect`, `nosound`) with `-SillSettingsScroll fill`; Bring Windows to the Desktop
 and Fill the Desktop (DesktopPick, after "Applies to every device…") in every case but `legacy`,
+`-SillSettingsCase hdroff|hdron|hdrother|hdrnovd|hdrbehind` Color, HDR's row (with `-SillHDRScreen 1`, since the
+simulator's screen shows none; `-SillSettingsScroll hdr`): SDR, HDR, another device in the way, the Virtual Desktop off with an HDR screen of the Mac's streaming, and
+the encoder holding about 90 of 120 (the notice over the stream, without `-SillSettings 1`, and the callout in Settings),
 `-SillSettingsCase bringold` a Mac on Sill 0.7.x (no `desktopPick`: both dimmed with "Needs a newer
 Sill for Mac…", and the old Open Apps on the Virtual Desktop row shown), `-bringWindowsToDesktop 0`
 and `-bringWindowsFill 0` the switches off (launch arguments, never saved), `-SillSettingsScroll bring`
@@ -559,6 +696,19 @@ microphone) with `-SillStatsMicLook bars|bar|wave` (the meter's three drawings, 
 the device encodes a moving picture itself and plays it at 120 frames a second through the stream's own path, the screen
 asked for the stream's rate and not, by iOS's layer and Sill's renderer, then counts how often a dragged finger's moves are
 handed over; each result stays on the screen and prints as "frametest: A …"; a case is `2804x1700@120/own/none`),
+`-SillHDRTest 1` (HDRTest.swift; no connect screen, no Mac, no network: whether this device's screen goes over white for Sill. The
+letters HDR at 4 times white in a white square, by Sill's frames and view (five ways) and by two references with nothing of Sill's in them
+(light drawn by Metal, and the frames of a video file written on the device, in iOS's layer). First
+one after another, half a minute, with the most room iOS says the screen has; then all at once in numbered boxes, one of them plain: tap those
+that shine brighter than their white frames, then Done. What it means stays on the screen for one screenshot and prints as "hdrtest: …"
+with each layer's settings and the frames' format. What was tapped goes before iOS's number. `-SillHDRTestTap 1,4` taps for the harness, 0 for
+none; on a simulator, whose screen never goes over white, the video reference stays empty), `-SillHDRLog 1` (a session's own "hdr: …" line once a second while its picture is HDR:
+every screen's room now and at most, the brightness, Low Power Mode, the heat, the layer's settings and what is round it, and the light of
+the last keyframe, which Stats for Nerds then says too: "… 8× at most · picture brightest 3972 nits (39.7× the Mac's white), largest white area 204 nits (2.0×)"),
+`-SillHDRCompare 1` (HDRCompare.swift, in a session: the left half of the picture is a test picture this device draws itself, through the
+stream's own view, the right half the stream; a Mac that shows the same picture, Scripts/hdr-check/ComparePicture.swift, over its whole Virtual
+Desktop with Color on HDR meets it at the middle, and no seam shows where Sill is right; not with the picture zoomed on another part), `-SillHDRCompare 2` or `3` (no Mac: the
+same picture in two halves, the left saying it gets 500 nits bright, as the stream does, the right 1,000 or 4,000),
 `-SillFrameTestSeconds N` (a case's time, 4), `-SillScreenAsk 0` (the screen asked for nothing, as before 2026-12-22, in a
 session too), `-Sill.evenMotion 0|1` (Even Motion's switch for the run, docs/frame-pacing-plan.md; on unless turned off; in every build,
 with `-SillEvenLead <ms>`, a fixed lead in place of the one from this device's decoding; `-SillFrameTest motion` plays uneven frames
@@ -593,8 +743,9 @@ Mac's refusal with "Update Sill in the App Store" when `-SillAppStoreURL
 https://apps.apple.com/app/id000000000` gives it an address, `notice` a goodbye
 reason the device does not know; the mock never browses) and remote access's `remote|addmac|addcode|addcodeerror|
 pairing|remotedial|remotefail|camera|externalpair` (`-SillRemoteFailure
-vpnoff|timeout|timeoutip|refused|dns|wrongmac|revoked|notsill|gaveup|quit|removed|
-remoteoff` picks remotefail's words), the settings cases `remote|remoteinternet|
+vpnoff|timeout|timeoutip|nocellular|refused|dns|wrongmac|revoked|notsill|noaddress|gaveup|quit|removed|
+remoteoff` picks remotefail's words; under vpnoff, timeout, timeoutip, nocellular, refused and notsill the line that
+says which way the dial went, with Copy, #525), the settings cases `remote|remoteinternet|
 remoteslow|remotepair|remoteoff|noremote`, `-SillSettingsPage picture|sound|touch|keyboard|controllers|pencil|files|recording|connection|look|about`, `-SillSettingsDeep test|figures` (with `-SillSettingsPage connection`: the Connection Test's page or All Figures over it) and `-SillConnectionTest start|running|good|weak|cable|away|streaming|older` (that page in the state named, every figure made up, nothing measured or sent)
 (Settings opens on that menu's page instead of its first screen; since 2026-12-21 every `-SillSettingsScroll <key>`
 opens the page of its row and scrolls it there, the keys in SettingsMenus.anchor, `textfields` among
@@ -605,13 +756,20 @@ screen; Settings itself always opens on its first screen), `-SillSettingsLook cu
 the four looks of Settings' first screen for this run: SettingsLook; the look Sill has is `SettingsLook.standard`),
 `-SillSettingsGo '<s> <step>[; …]'` (Settings' own moves, s seconds after the pane appears, each by the path a finger's
 takes, SettingsHarness: `open <page>`, `back`, `scroll <page>|<row>` that row to the middle, `swipe <0…1>` a finger
-holding the page drawn back that far, `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `touch` says whose
+holding the page drawn back that far (that share of the screen's width; two pages side by side go with the finger), `lift` it lifted, `roll <s>` the rows scrolled up and down that long, `touch` says whose
 rows a finger in the middle would land on, `turn <W>x<H> [laptop|book]` the pane laid out as on a stream
-screen that size, folded or not, at the corner of this one; with `-SillSlowMotion 20` a photo at a wait shows one frame
-of a move), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
+screen that size, folded or not, at the corner of this one; the search over the list of menus: `seek <words>` typed in it, `reach <setting>`
+the name over what it found tapped, so that setting's menu opens at it; Favorites' own: `add` Add a Favorite tapped, `type <words>` typed in
+its search, `pick <setting>` that line tapped (a `SettingsMenus.Setting`: `touchMode`, `mute`…), `shut` its Done, `edit` Edit and
+Done, `minus <setting>` that row's minus, so Delete shows, `carry <setting> <pt>` that row held by its handle so far from its
+place, `finger <setting> <pt>[ <pt>…]` a finger on that row's handle, by the handle's own code, moved so far in turn and left there, `up`
+it lifts: "finger:" on the console says where it and the row are; with `-SillSlowMotion 20` a photo at a wait shows one frame
+of a move), `-SillFavorites none|three|many|<setting>[,<setting>…]` (since 2026-12-25, Settings' Favorites
+for this run, nothing kept; without it the list this device keeps, `Sill.settingsFavorites`), `-SillSettingsToggleAt <s>[,<s>…]` (Settings opened or closed as its button does at those seconds, its motion
 and all, in the mock too), `-SillMoveFrames 1` (the frames each of Sill's own moves draws a
 second, the latest three at the screen's foot; the whole of it, with Sill's work for one, on the console as "move frames:"
-lines, which every Debug build prints; on a device the foot's line shows without it while Stats for Nerds is on:
+lines, which every Debug build prints; on a device the foot's line shows without it while Debug Mode is on, Settings'
+switch under Stats for Nerds, in Debug builds alone:
 docs/full-rate-plan.md), with it `-SillFullRate 0` (the screen asked for nothing, SwiftUI told nothing and everything published
 under Settings, as before 2026-12-23), `-SillFullRateClock 0` (SwiftUI's own clock left at
 60, as before 2026-12-24), `-SillFullRateAgain 0` (that clock not started again where SwiftUI lost it), `-SillSettingsScrollTo 1` (Settings'
@@ -621,7 +779,7 @@ picture four times a second, as while a Mac streams), `-SillSettingsRulers 1` (e
 size), `-SillSettingsEnd 1` (Settings'
 parts scrolled to their ends), `-SillSettingsScrollArea 1` (each of Settings' scroll
 views outlined in orange: where a drag scrolls the rows, the whole screen in one column out
-to its edges, each page around the fold; none where the rows fit), `-SillSettingsSystemEdge 1`
+to its edges, each of two pages side by side; none where the rows fit), `-SillSettingsSystemEdge 1`
 (Settings' scroll views keep iOS 26's own scroll edge effect, which the pane turns off on every
 edge: on the 13-inch iPad's sideways screen, drawn a quarter turn round, it blurs all but the
 last rows; for photos of what it does, never a device's look),
@@ -682,7 +840,8 @@ in effect while a window streams, as the mock does but with `-SillActive desktop
 the console's `larger picture: …` line says what the rule made of it;
 `-SillVideoSize WxH` the mock's frame, `-SillLargerPictureToggle <s>[,<s>…]` the
 switch at those seconds), `-Sill.keepInBackground 0|1` (its Stay Connected in the Background off or on for one
-run, on without it since 2026-12-22, in the normal app too; the console's `background: …` lines as Sill leaves and comes back),
+run, on without it since 2026-12-22, in the normal app too; the console's `background: …` lines as Sill leaves and comes back, and
+`window: …` as one of several Sill windows goes out of sight and comes back),
 `-Sill.pictureInPicture 1` (its Picture in Picture on for one run, #291;
 `-SillPiPSupported 1|0` the switch shown or not whatever the simulator says, `-SillSettingsScroll pip`
 the panel at it; live, `-SillPiPStartAt <s>` starts it as iOS does as Sill leaves, `-SillPiPPauseAt
@@ -850,12 +1009,23 @@ looked at (TourFeatures). `xcrun simctl launch --console-pty` streams the
 console; `--stdout=PATH` writes inside the simulated device's own file system.
 A fake screen wider than the
 simulator but fitting on its side (1133x744 on an upright iPad Pro 13") is
-drawn a quarter turn clockwise; `sips -r 270` the screenshot. One that fits
+drawn a quarter turn clockwise; `sips -r 270` the screenshot (Scripts/harness-photos.sh does, on its iPads and its iPhone). One that fits
 neither way (the Duo's or an iPad's size on an iPhone simulator) is drawn
 scaled down and laid out at its own size ("harness: 710x1000 drawn at 0.62");
 a phone's whole stream screen on that phone (440x894 on an 18 Pro Max, 402x812
 on an 18 Pro) reaches into the simulator's safe area and runs its trackpad past
 its bottom edge: photograph it on a larger simulator, or in the normal app.
+The keyboard's record and its trap (docs/steps/2026-12-26-keyboard-flash-trap.md): a Debug build writes
+Documents/keyboard-flash.log on the device (every keyboard report of iOS's and every change of who holds the keyboard; never
+what was typed). With Debug Mode on (Settings' switch where the tree has it, else `-debugMode 1` for one run) the trap adds,
+only while a keyboard is up or on its way, each refresh of the screen as `f <uptime> #n | key=value | …` (only what changed:
+the keyboard's own windows and views, Sill's rows, the first responder, the input views, the picture's layer), each ask of
+UIKit's before it is made, the console's lines about the keyboard, the fold and the picture (`c …`), and `MARK n` at a
+screenshot, round which a trim keeps 6 s before and 2 s after. `-SillKeyboardTrapFrames 0` leaves the display link out (the
+marks, the asks and the console's lines alone); `-SillKeyboardTrapClip 1`, on a device with iOS 27, has iOS's own picker ask
+once for the whole screen and then writes its last 12 s beside the record at each mark (`keyboard-flash-<launch>-<n>.mp4`),
+nothing otherwise. Never run a debugger or `recordVideo` for it. To read a record copied off a device:
+`Scripts/keyboard-record.py FILE` (each mark as a timeline; `--whole`, `--all`, `--from HH:MM:SS --to HH:MM:SS`).
 `-SillKeyboard 1` raises the software keyboard for real in a live session (the
 mock only lights the button), `-SillKeyboardToggle <s>[,<s>…]` toggles it at
 those seconds as the Keyboard button does, `-SillTextField '<event>@<s>[;…]'` makes a tap in a text field on the Mac at
@@ -966,9 +1136,9 @@ an iPad does (the compact halves) rather than as a phone, so an iPhone
 simulator photographs it (`phone` the other way round; the normal app too).
 `-Sill.arrowKeys 1` turns an iPhone's Arrow Keys on for one run and `-Sill.functionKeys 1`
 any device's Function Keys (in the normal app too; #287, #297, PhoneKeyRow): the phone's key
-row upright adds ← ↓ ↑ →, then F1 to F12, after shift and slides sideways, resting with whole
-caps alone; the halves' row gets F1 to F12 as a second page (with Mic or Camera in it, as its last rest). `-SillKeyScroll toggles|arrows|functions|end`
-starts it at rest there, `-Sill.standardFunctionKeys 1` makes the F keys the tap,
+row upright adds ← ↓ ↑ →, then F1 to F12, after shift and moves sideways by whole pages of
+caps, the four arrows always on one; the halves' row gets F1 to F12 and Keyboard as a second page (with Mic or Camera in it, after Spotlight). `-SillKeyScroll toggles|arrows|functions|end|<page, from 1>`
+starts it on that page (`Scripts/harness-photos/key-row-pages-duo.cases` and the three `key-row-arrows-*.cases` have every page), `-Sill.standardFunctionKeys 1` makes the F keys the tap,
 `-SillSpecialKeys 0` is a Mac from before the icons (F keys alone), and
 `-SillSettings 1 -SillSettingsScroll keys` shows the Settings panel at its Keys
 group (`-SillIdiom pad` has no Arrow Keys there).
