@@ -30,6 +30,8 @@ import Security
 /// - Require pairing: a generic password, same service, account `require-pairing`: "1", or "0."
 ///   and a signature by the Mac's key (RequirePairingValue, docs/home-pairing-plan.md §4.8). A
 ///   missing item, or one without that signature, reads as on, so deleting it only turns pairing on.
+/// - Pair over the USB cable without asking: the same, account `cable-pairing` (CableAsk.Record): on only with that
+///   signature, else off.
 ///
 /// **No migration from the login keychain — by design (the security review, 2026-09-27).** An
 /// earlier draft copied a Mac's existing legacy items into the data-protection keychain on the first
@@ -64,6 +66,7 @@ package final class KeychainIdentityStore: IdentityStore {
     static let recognitionAccount = "recognition-key"
     static let pairedAccount = "paired-devices"
     static let requirePairingAccount = "require-pairing"
+    static let cablePairingAccount = "cable-pairing"
 
     /// The data-protection access group, or nil for the legacy login keychain. Immutable.
     let accessGroup: String?
@@ -175,6 +178,14 @@ package final class KeychainIdentityStore: IdentityStore {
 
     package func saveRequirePairing(_ record: Data) throws {
         try write(record, account: Self.requirePairingAccount, label: "\(Self.label) (require pairing)")
+    }
+
+    package func loadCablePairing() throws -> Data? {
+        try read(Self.cablePairingAccount)
+    }
+
+    package func saveCablePairing(_ record: Data) throws {
+        try write(record, account: Self.cablePairingAccount, label: "\(Self.label) (cable pairing)")
     }
 
     // MARK: Generic passwords
