@@ -1,0 +1,11 @@
+# Compiled as one module by ../module.py, each file's `import StreamProtocol` dropped, with main.swift: the rule, the posture it
+# changes, what the open flat upright layout asks of the keyboard, and Laptop Keyboard with what its caps are built on.
+Sources/StreamProtocol/*.swift
+iOSClient/KeyChords.swift
+iOSClient/TextComposition.swift
+iOSClient/FunctionKeys.swift
+iOSClient/LaptopKeyboard.swift
+iOSClient/LaptopFlat.swift
+iOSClient/DuoPosture.swift
+iOSClient/DuoPane.swift
+flags: -package-name sill

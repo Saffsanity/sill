@@ -224,9 +224,8 @@ enum MacKeyWindows {
     static func move(_ which: Which, _ key: MacKey, areas: [CGRect]) -> MacKeyPolicy.No? {
         let element: AXUIElement
         if let w = which.window {
-            let app = AXUIElementCreateApplication(which.pid)
-            AXUIElementSetMessagingTimeout(app, 1.0)
-            guard let found = WindowSizer.axWindow(titled: w.title, id: w.id, frame: w.frame, in: app) else { return MacKeyPolicy.No(.failed) }
+            guard let app = AppElement.of(which.pid, timeout: 1.0),
+                  let found = WindowSizer.axWindow(titled: w.title, id: w.id, frame: w.frame, in: app) else { return MacKeyPolicy.No(.failed) }
             element = found
         } else {
             guard let found = WindowSizer.focusedWindow(of: which.pid) else { return MacKeyPolicy.No(.nothing) }

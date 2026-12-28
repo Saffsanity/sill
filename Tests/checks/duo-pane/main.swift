@@ -192,6 +192,69 @@ for foot in stride(from: CGFloat(300), through: 571, by: 1) {
     }
 }
 
+// MARK: - A keyboard iOS gives no place
+
+// Noah's Duo once Picture in Picture has run (his consoles of 2026-12-24): the keyboard he typed on, as iOS reported it.
+let noPlace = [rect(0, 408, 653, 0), rect(0, 567, 935, 0), rect(0, 171, 274, 0), rect(528, 798, 467, 0), rect(765, 562, 664, 0)]
+func inPlace(_ fold: FoldInfo, last: CGFloat? = nil, _ s: CGSize = upright, band: CGRect? = laptopFold) -> CGRect? {
+    DuoPane.unplacedFrame(size: s, fold: fold, band: band, lastFlat: last)
+}
+func taken(_ end: CGRect?, _ standIn: CGRect? = page, hiding: Bool = false, up: Bool = true, _ s: CGSize = upright) -> CGRect? {
+    DuoPane.unplaced(end, hiding: hiding, personsUp: up, screen: s, standIn: standIn)
+}
+check(inPlace(bent) == page && inPlace(bent, last: 366) == page, "the laptop pose: the page iOS reports there for every keyboard")
+check(inPlace(flat) == keyboard(327) && inPlace(flat, last: 366) == keyboard(366), "open flat: the last keyboard there, else his English one")
+check(inPlace(.inferred) == nil && inPlace(flat, size(466, 678), band: nil) == nil
+      && inPlace(flat, size(951, 669), band: rect(455.5, 0, 40, 669)) == nil && inPlace(.known(rect(455.5, 0, 40, 669)), size(951, 669), band: rect(455.5, 0, 40, 669)) == nil,
+      "an iPad, the cover and the inner display on its side: none")
+for end in noPlace {
+    check(taken(end) == page && taken(end, keyboard(327)) == keyboard(327), "the person's keyboard with no place: taken for the stand-in, \(end)")
+    check(taken(end, hiding: true) == nil && taken(end, up: false) == nil, "a hide's report, and nothing drawn (Sill's own hold, a hardware keyboard): none, \(end)")
+    check(taken(end, nil) == nil && taken(end, up: true, size(466, 678)) == nil && taken(end, up: true, size(951, 669)) == nil,
+          "no stand-in, or another screen's: none, \(end)")
+}
+check(taken(rect(0, 951, 669, 0)) == nil && taken(rect(0, 950.5, 668.5, 0)) == nil, "at the screen's foot and as wide: how iOS says no keyboard")
+check(taken(rect(0, 951, 654, 0)) == page && taken(rect(0, 949, 669, 0)) == page, "…as wide or at the foot alone is another window's")
+check(taken(.zero) == nil && taken(nil) == nil, "an empty report (a floating keyboard's) and none")
+check(taken(keyboard(327)) == nil && taken(page) == nil && taken(keyboard(1)) == nil, "a report with a height counts as it is")
+check(taken(rect(180, 300, 320, 260)) == nil && taken(rect(0, 408, 653, 300)) == nil, "…wherever it is: off the foot and narrower than the screen too")
+
+/// The laptop pose and open flat as the screen shows them for a report with no place: what stands in, and the glass drawn.
+func shown(_ end: CGRect, _ fold: FoldInfo, foot: CGFloat, read: CGRect?, last: CGFloat? = nil) -> DuoPosture.KeyboardStandIn? {
+    standIn(glass(taken(end, inPlace(fold, last: last)), read: read, last: last, fold, foot: foot), foot: foot, fold: fold)
+}
+check(standIn(glass(nil, read: nil, bent, foot: 496), foot: 496, fold: bent) == nil,
+      "the witness: taken for no keyboard, nothing stands in and every control stays under it (Noah, 2026-12-25)")
+for end in noPlace {
+    check(shown(end, bent, foot: 496, read: nil) == .init(row: nil, toggle: true), "the laptop pose, no keyboard ever read there: the toggle on the picture")
+    check(shown(end, bent, foot: 496, read: keyboard(396)) == .init(row: rect(14, 500, 641, 51), toggle: false), "…as last read: the key row over it, its Keyboard cap with it")
+    check(shown(end, bent, foot: 496, read: keyboard(445)) == .init(row: nil, toggle: true), "…the emoji keyboard: the toggle")
+    check(shown(end, flat, foot: 424, read: nil) == nil && 424 + rows <= 951 - 327, "open flat under a 16:10 picture: the rows clear of it as they are")
+    check(shown(end, flat, foot: 500, read: nil) == .init(row: rect(14, 569, 641, 51), toggle: false), "…under a taller picture: the key row over it")
+}
+// A phone's rows, on the cover and on an iPhone: the last keyboard there, so that none covers the key row.
+let cover = size(466, 678), phone = size(402, 874)
+func phoneKeyboard(_ height: CGFloat, _ s: CGSize) -> CGRect { rect(0, s.height - height, s.width, height) }
+func phonePlace(_ s: CGSize, _ fold: FoldInfo, last: CGFloat? = nil) -> CGRect? { DuoPane.unplacedPhoneFrame(size: s, fold: fold, last: last) }
+check(phonePlace(cover, flat) == phoneKeyboard(258, cover) && phonePlace(cover, flat, last: 301) == phoneKeyboard(301, cover), "the cover: the last keyboard there, else its English one")
+check(phonePlace(phone, .inferred) == nil && phonePlace(phone, .inferred, last: 336) == phoneKeyboard(336, phone), "an iPhone: the last keyboard there, none before one")
+check(phonePlace(size(678, 466), flat) == nil && phonePlace(size(874, 402), .inferred, last: 336) == nil && phonePlace(cover, flat, last: 678) == nil, "on its side, or as tall as the screen: none")
+check(DuoPane.phoneHeight(phoneKeyboard(258, cover), size: cover) == 258 && DuoPane.phoneHeight(phoneKeyboard(336, phone), size: phone) == 336, "reported as itself: its height")
+check(DuoPane.phoneHeight(nil, size: cover) == nil && DuoPane.phoneHeight(noPlace[0], size: cover) == nil && DuoPane.phoneHeight(rect(0, 0, 678, 466), size: cover) == nil
+      && DuoPane.phoneHeight(phoneKeyboard(200, size(678, 466)), size: size(678, 466)) == nil, "none, one with no place, and the other way up's: no height")
+for end in noPlace {
+    check(taken(end, phonePlace(cover, flat), cover) == phoneKeyboard(258, cover) && taken(end, phonePlace(phone, .inferred, last: 336), phone) == phoneKeyboard(336, phone),
+          "with no place on the cover and an iPhone: taken for it, \(end)")
+}
+check(taken(rect(0, 678, 466, 0), phonePlace(cover, flat), cover) == nil && taken(rect(0, 874, 402, 0), phonePlace(phone, .inferred, last: 336), phone) == nil, "iOS's own way to say none there: none")
+
+// Whatever Sill has read, in the laptop pose something that puts the keyboard away is always in reach, clear of the glass.
+for height in stride(from: CGFloat(20), through: 495, by: 1) {
+    let s = shown(noPlace[0], bent, foot: 496, read: keyboard(height))
+    let glassTop = 951 - height
+    check(s?.toggle == true || (s?.row).map { $0.minY >= 496 && $0.maxY <= glassTop } == true || (s == nil && 496 + rows <= glassTop), "a way to put it away: a keyboard of \(height)")
+}
+
 // The toggle over a tall keyboard.
 func toggle(_ paneFoot: CGFloat, _ g: CGFloat?) -> CGRect { DuoPosture.keyboardToggle(paneBottom: DuoPane.toggleFoot(paneBottom: paneFoot, glass: g), sides: 14) }
 check(toggle(447, 506) == rect(14, 395, 44, 44) && toggle(447, nil) == rect(14, 395, 44, 44), "the glass under the pane, or not known: the picture's corner")

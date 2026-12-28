@@ -85,11 +85,15 @@ enum StatsForNerds {
         /// the device can tell (FramePace.reason), and its bitrate target in Mbps.
         var macRate: Int?
         var rateReason: FramePace.Reason?
+        /// The refresh rate of the Mac's display that streams, as the Mac says it this second (MacStats.displayHz).
+        var macDisplay: Int?
         var targetMbps: Int?
         /// The screen's refreshes a second while the picture moved, as its clock ticked them (FrameClock); from a frame's
         /// arriving to its being on the screen, and to its being decoded (with Picture Smoothing, whose renderer knows).
         var screenRate: Int?
-        /// The rate Sill asked the screen for (FramePace.ask); nil: it asked for nothing.
+        /// The screen was asked for more than the stream takes: a touch, or something of Sill's that moved (FramePace.Second.raised).
+        var screenRaised = false
+        /// The rate Sill asked the screen for (FramePace.Follow); nil: it asked for nothing.
         var screenAsked: Int?
         var toShown: FramePace.Spread?
         var decode: FramePace.Spread?
@@ -118,6 +122,11 @@ enum StatsForNerds {
         /// The route in the app's words: "Wi‑Fi", "Wired", "Direct", or "Remote" with how ("through Tailscale").
         var route: String?
         var remoteHow: String?
+        /// The connection's key exchange in words ("Key exchange X25519MLKEM768 · quantum-safe": KeyExchange.statsLine); nil
+        /// where its hellos were not read.
+        var keyExchange: String?
+        /// The mark before that row.
+        var keyMark: KeyMark?
         /// Which of the Mac's own links this session came in on, as the Mac says (`HostSettingsState.cameInOn`).
         var macSide: MacSide?
         var roundTrip: Spread?
@@ -227,29 +236,29 @@ enum StatsForNerds {
     // MARK: The words
 
     enum Copy {
-        static let title = "Stats for Nerds"
+        static let title = String(localized: "Stats for Nerds")
         /// After "Mac at 60": why it is no more.
         static func reason(_ r: FramePace.Reason, device: String) -> String {
             switch r {
-            case .setting: return "its Frame Rate setting"
-            case .lowPower: return "this \(device)’s Low Power Mode"
-            case .away: return "away from home"
-            case .softwareEncoder: return "its software encoder"
-            case .display: return "its display"
+            case .setting: return String(localized: "its Frame Rate setting")
+            case .lowPower: return String(localized: "this \(device)’s Low Power Mode")
+            case .away: return String(localized: "away from home")
+            case .softwareEncoder: return String(localized: "its software encoder")
+            case .display: return String(localized: "its display")
             }
         }
         static func footnote(device: String) -> String {
-            "Shows the stream’s figures over the picture: frames a second, round trip, megabits a second and the route. Tap them for everything this \(device) and the Mac know; Copy puts them on the clipboard, without names or addresses."
+            String(localized: "Shows the stream’s figures over the picture: frames a second, round trip, megabits a second and the route. Tap them for everything this \(device) and the Mac know; Copy puts them on the clipboard, without names or addresses.")
         }
-        static let copy = "Copy"
-        static let copied = "Copied"
-        static let olderMac = "A newer Sill for Mac shows more here."
-        static let graphLabel = "Frames a second, the last minute"
+        static let copy = String(localized: "Copy")
+        static let copied = String(localized: "Copied")
+        static let olderMac = String(localized: "A newer Sill for Mac shows more here.")
+        static let graphLabel = String(localized: "Frames a second, the last minute")
         /// Under the Mac's frames a second: why they are no more.
         static func limit(_ l: MacLimit) -> String {
             switch l {
-            case .encoder(let skipped, let captured): return "The encoder can’t keep up: \(skipped) of \(captured) skipped"
-            case .picture(let changes): return "Only changes are sent: \(changes) in the last second"
+            case .encoder(let skipped, let captured): return String(localized: "The encoder can’t keep up: \(skipped) of \(captured) skipped")
+            case .picture(let changes): return String(localized: "Only changes are sent: \(changes) in the last second")
             }
         }
     }
@@ -259,7 +268,12 @@ enum StatsForNerds {
         var text: String
         var spoken: String
         var named = false
+        /// Drawn before the words, never copied nor spoken: it says no more than they do.
+        var mark: KeyMark? = nil
     }
+
+    /// What the key exchange's row has in front (ConnectionDetails.Mark, which the overlay draws).
+    enum KeyMark: Equatable { case lock, safe, both }
 
     struct Section: Equatable {
         var title: String
@@ -303,16 +317,17 @@ enum StatsForNerds {
         if let shown = f.shown { rate += " · \(shown) shown"; rateSpoken += ", \(shown) shown" }
         if let mac = f.macRate {
             let why = f.rateReason.map { Copy.reason($0, device: f.deviceKind) }
-            rate += " · Mac at \(mac)" + (why.map { " (\($0))" } ?? "")
-            rateSpoken += ", the Mac streams at \(mac)" + (why.map { ": \($0)" } ?? "")
+            rate += " · Mac at \(mac)" + (why.map { " (\($0))" } ?? "") + (f.macDisplay.map { ", its display at \($0) Hz" } ?? "")
+            rateSpoken += ", the Mac streams at \(mac)" + (why.map { ": \($0)" } ?? "") + (f.macDisplay.map { ", its display at \($0) hertz" } ?? "")
         }
         picture.append(Row(text: rate, spoken: rateSpoken))
         var screen: [String] = []
         var screenSpoken: [String] = []
         if let hz = f.screenRate {
-            let asked = f.screenAsked.map { " (asked for \($0))" } ?? ""
-            screen.append("Screen \(hz) Hz\(asked)")
-            screenSpoken.append("Screen \(hz) hertz\(asked)")
+            let asked = f.screenAsked.map { " (asked for \($0)" + (f.screenRaised ? ", for a touch or Sill’s own movement)" : ")") } ?? ""
+            // Whose screen: "Screen 120 Hz" beside "Mac at 90" was read as the Mac's (Noah, 2026-12-27).
+            screen.append("This \(f.deviceKind)’s screen at \(hz) Hz\(asked)")
+            screenSpoken.append("This \(f.deviceKind)’s screen at \(hz) hertz\(asked)")
         }
         if let t = f.toShown {
             screen.append("arriving to shown \(number(t.typical)) ms, worst \(number(t.worst))")
@@ -375,6 +390,7 @@ enum StatsForNerds {
             if let j = f.jitter { text += " · jitter \(j) ms"; spoken += ", jitter \(j)" }
             network.append(Row(text: text, spoken: spoken))
         }
+        if let keys = f.keyExchange { network.append(Row(text: keys, spoken: keys.replacingOccurrences(of: " · ", with: ", "), mark: f.keyMark)) }
         network.append(Row(text: "Received \(megabytes(f.received)) MB", spoken: "Received \(megabytes(f.received)) megabytes this session"))
         out.append(Section(title: "Network", rows: network, graphAfter: nil))
 
@@ -424,7 +440,7 @@ enum StatsForNerds {
         var device: [Row] = []
         var who: [String] = []
         if let m = f.deviceModel { who.append(m) }
-        if let s = f.system { who.append("iOS \(s)") }
+        if let s = f.system { who.append((f.deviceKind == "iPad" ? "iPadOS" : "iOS") + " \(s)") }
         if let v = appVersionText(f) { who.append(v) }
         if !who.isEmpty { device.append(Row(text: who.joined(separator: " · "), spoken: who.joined(separator: ", "))) }
         var state: [String] = []
@@ -586,7 +602,7 @@ enum StatsForNerds {
     static func routeText(_ route: String, link: String?, mbps: Int?) -> String {
         let speed = mbps.flatMap { $0 > 0 ? ", " + speedText($0) : nil } ?? ""
         switch link {
-        case "cable": return route == "Wired" ? route + speed : route
+        case "cable": return route == String(localized: "Wired") ? route + speed : route
         case "ethernet": return route + " · Mac on Ethernet" + speed
         case "wifi": return route + " · Mac on Wi\u{2011}Fi" + speed
         default: return route

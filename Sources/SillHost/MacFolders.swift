@@ -15,12 +15,20 @@ package struct MacFolders: Equatable, Sendable {
     package enum Folder: String, CaseIterable, Sendable {
         case documents, desktop, downloads
 
-        /// As macOS names it in the person's home, and in Files & Folders.
-        package var name: String {
+        /// Its folder's name on the disk, the same in every language.
+        var name: String {
             switch self {
             case .documents: return "Documents"
             case .desktop: return "Desktop"
             case .downloads: return "Downloads"
+            }
+        }
+        /// As the Finder names it in the person's language, and Files & Folders.
+        package var shown: String {
+            switch self {
+            case .documents: return String(localized: "Documents")
+            case .desktop: return String(localized: "Desktop")
+            case .downloads: return String(localized: "Downloads")
             }
         }
         var place: MacPlace { .folder("~/\(name)") }
@@ -71,20 +79,24 @@ package struct MacFolders: Equatable, Sendable {
 
     package func line(_ folder: Folder) -> Line {
         switch last[folder] {
-        case nil: return Line(words: "Not opened yet", mark: .none, button: "Allow…")
-        case .opened: return Line(words: "Opened last time", mark: .good, button: nil)
-        case .failed: return Line(words: "Didn’t open last time", mark: .warning, button: "Try Again")
+        case nil: return Line(words: String(localized: "Not opened yet"), mark: .none, button: String(localized: "Allow…"))
+        case .opened: return Line(words: String(localized: "Opened last time"), mark: .good, button: nil)
+        case .failed: return Line(words: String(localized: "Didn’t open last time"), mark: .warning, button: String(localized: "Try Again"))
         }
     }
 
-    package static let title = "Documents, Desktop, and Downloads"
+    package static let title = String(localized: "Documents, Desktop, and Downloads")
     package var explanation: String {
-        let what = "Lets the Open key on your iPhone or iPad open these folders on this Mac. macOS asks about each one the first time, and Allow… opens it now so you can answer while you’re here."
-        return last.values.contains(.failed) ? "\(what) If one didn’t open, check that it’s on for Sill in \(Self.place)." : what
+        let what = String(localized: "Lets the Open key on your iPhone or iPad open these folders on this Mac. macOS asks about each one the first time, and Allow… opens it now so you can answer while you’re here.")
+        return last.values.contains(.failed) ? what + foldersGap + String(localized: "If one didn’t open, check that it’s on for Sill in \(Self.place).") : what
     }
-    package static let openSettings = "Open System Settings…"
+    package static let openSettings = String(localized: "Open System Settings…")
     /// Where the row's button goes, and where the device's words send the person (MacKeyPolicy.folderNotOpened).
-    static let place = "Privacy & Security › Files & Folders"
+    static let place = String(localized: "Privacy & Security › Files & Folders")
+}
+
+private var foldersGap: String {
+    String(localized: "SentenceGap", defaultValue: " ", comment: "Between two sentences joined into one footnote: a space in English; empty in Chinese.")
 }
 
 /// What was seen, kept: Sill.app's in its settings, a test host's and the command line's only while it runs. Main actor,

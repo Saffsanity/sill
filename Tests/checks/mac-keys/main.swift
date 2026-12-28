@@ -19,7 +19,8 @@ func data(_ s: String) -> Data { Data(s.utf8) }
 // MARK: - The wire
 
 check(MacKey.allCases.map(\.rawValue) == ["shortcut", "soundOutput", "muteMic", "switchApp", "leftHalf", "rightHalf", "fill", "nextDisplay",
-                                          "open", "stayAwake", "ejectDisks", "pickColor", "sleep", "stageManager"], "the names, which never change")
+                                          "open", "stayAwake", "ejectDisks", "pickColor", "sleep", "stageManager",
+                                          "quickNote", "notificationCenter", "controlCenter"], "the names, which never change")
 check(Why.allCases.map(\.rawValue) == ["unknown", "notPaired", "locked", "off", "busy", "noAccess", "notThat", "gone", "nothing", "stays", "dark",
                                        "noKeys", "cancelled", "failed", "waiting"], "the reasons, which never change")
 check(MacKey.allCases.filter(\.isToggle) == [.muteMic, .stayAwake], "the two toggles")
@@ -99,7 +100,7 @@ check(!MacKey.fill.offered(by: nil) && !MacKey.fill.offered(by: []) && MacKey.fi
 let all = MacKey.allCases.map(\.rawValue)
 check(P.offered(identity: true, appKit: true, shortcuts: true) == all, "Sill for Mac offers all of them")
 check(P.offered(identity: true, appKit: true, shortcuts: false) == all.filter { $0 != "shortcut" }, "all but Shortcut with its switch off")
-check(P.offered(identity: true, appKit: false, shortcuts: true) == all.filter { $0 != "pickColor" && $0 != "stageManager" }, "two need the app")
+check(P.offered(identity: true, appKit: false, shortcuts: true) == all.filter { !["pickColor", "stageManager", "quickNote", "notificationCenter", "controlCenter"].contains($0) }, "five need the app")
 check(P.offered(identity: false, appKit: true, shortcuts: true) == nil, "none where no device can pair")
 func refusal(_ ask: MacKeyAsk, offered: [String]? = all, paired: Bool = true, locked: Bool = false, shortcuts: Bool = true, recent: Int = 0, dark: Bool = false,
              silenced: Bool = false) -> Why? {
@@ -228,6 +229,25 @@ for bad in [nil, "", "My Day", "--help", "-", "--input-path", id + " ", id + "\n
 check(P.Shortcuts.command == "/usr/bin/shortcuts" && P.Shortcuts.list == ["list", "--show-identifiers"] && P.Shortcuts.run(id) == ["run", id], "Apple's own command, as its manual has it")
 check(P.code(red: 0.2, green: 0.4, blue: 1) == "#3366FF" && P.code(red: -1, green: 2, blue: .nan) == "#00FF00" && P.code(red: 0, green: 0, blue: 0) == "#000000", "a color's code")
 
+// MARK: - The keys that are a shortcut of macOS's own
+
+let fn: UInt64 = 0x80_0000
+func hot(_ keyCode: UInt16, _ modifiers: UInt64 = 0x80_0000, on: Bool = true) -> HotKey { HotKey(enabled: on, keyCode: keyCode, modifiers: modifiers) }
+check(MacKey.allCases.filter { !P.HotKeys.ids($0).isEmpty }.map(\.rawValue) == ["stageManager", "quickNote", "notificationCenter", "controlCenter"], "the four of them")
+let shipped: [Int: HotKey] = [222: hot(65535, 0, on: true), 190: hot(12), 163: hot(65535, 0, on: false), 211: hot(8), 212: hot(45)]
+check(P.HotKeys.pick(.quickNote, from: shipped) == hot(12) && P.HotKeys.pick(.controlCenter, from: shipped) == hot(8) && P.HotKeys.pick(.notificationCenter, from: shipped) == hot(45), "fn Q, fn C and fn N, as macOS comes")
+check(P.HotKeys.pick(.stageManager, from: shipped) == nil, "Stage Manager has none until one is set")
+check(P.HotKeys.pick(.stageManager, from: [222: hot(1, 0x14_0000)]) == hot(1, 0x14_0000), "and then that one")
+check(P.HotKeys.pick(.notificationCenter, from: [163: hot(3, 0x4_0000), 212: hot(45)]) == hot(3, 0x4_0000), "the person's own before macOS's")
+check(P.HotKeys.pick(.quickNote, from: [190: hot(12, on: false)]) == nil, "one that is off is not pressed")
+check(P.HotKeys.pick(.quickNote, from: [190: hot(40, 0x10_0000)]) == hot(40, 0x10_0000), "one set otherwise is")
+check(P.HotKeys.pick(.quickNote, from: [:]) == nil, "nor one macOS does not know")
+check(P.HotKeys.pick(.quickNote, from: nil) == hot(12) && P.HotKeys.pick(.controlCenter, from: nil) == hot(8) && P.HotKeys.pick(.notificationCenter, from: nil) == hot(45)
+      && P.HotKeys.pick(.stageManager, from: nil) == nil, "a Mac that does not say: what macOS comes with")
+check(P.HotKeys.pick(.fill, from: shipped) == nil, "no other key has one")
+let noKeys = [MacKey.stageManager, .quickNote, .notificationCenter, .controlCenter].map { P.words(.noKeys, $0)! }
+check(Set(noKeys).count == 4 && zip(["Stage Manager", "Quick Note", "Notification Center", "Control Center"], noKeys).allSatisfy { $1.contains($0) }, "each says which it is: \(noKeys)")
+
 // MARK: - Words
 
 for key in [nil] + MacKey.allCases.map({ $0 as MacKey? }) { for why in Why.allCases {
@@ -309,7 +329,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
         hub.say = { [unowned self] in log.append($0) }
         hub.moveWindow = { [unowned self] in mac.did.append("move \($0.rawValue)"); await mac.hold("move"); return $0 == .nextDisplay ? MacKeyPolicy.No(.nothing) : nil }
         hub.switchApp = { [unowned self] _ in mac.did.append("switch"); return nil }
-        hub.stageManager = { [unowned self] in mac.did.append("stage"); return MacKeyPolicy.No(.noKeys) }
+        hub.pressHotKey = { [unowned self] key in mac.did.append("press \(key.rawValue)"); return key == .stageManager ? MacKeyPolicy.No(.noKeys) : nil }
         hub.opened = { [unowned self] pid, _ in opened.append(pid) }
         hub.onFolderOut = { [unowned self] in folderOut.append($0) }
         hub.onStayAwake = { [unowned self] in awake.append($0) }
@@ -554,8 +574,11 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     x = await r.answer(r.ask("leftHalf")); check(x?.done == true && r.mac.did.last == "move leftHalf", "a window key goes to the coordinator")
     x = await r.answer(r.ask("nextDisplay")); check(x?.done == false && x?.why == "nothing" && x?.say == P.words(.nothing, .nextDisplay), "one that could not be done says why, in words")
     x = await r.answer(r.ask("switchApp")); check(x?.done == true && r.mac.did.last == "switch", "Switch App")
-    x = await r.answer(r.ask("stageManager")); check(x?.why == "noKeys" && r.mac.did.last == "stage", "Stage Manager without a shortcut")
-    x = await r.answer(r.ask("fill", look: true)); check(x?.why == nil && x?.done == nil && r.mac.did.last == "stage", "a look at a key with nothing to say")
+    x = await r.answer(r.ask("stageManager")); check(x?.why == "noKeys" && r.mac.did.last == "press stageManager", "Stage Manager without a shortcut")
+    for key in ["quickNote", "notificationCenter", "controlCenter"] {
+        x = await r.answer(r.ask(key)); check(x?.done == true && x?.say == nil && r.mac.did.last == "press \(key)", "\(key) by its shortcut")
+    }
+    x = await r.answer(r.ask("fill", look: true)); check(x?.why == nil && x?.done == nil && r.mac.did.last == "press controlCenter", "a look at a key with nothing to say")
     x = await r.answer(r.ask("fold")); check(x?.why == "unknown" && x?.key == "fold", "a key of later is answered")
 
     // Open: only a place, and the device follows it.

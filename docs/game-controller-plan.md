@@ -126,6 +126,88 @@ lights as it arrives, and a line says which are still to press. System Settings 
 and its settings; nothing in it that lights as a button is pressed was found. Beside it `SillControllerLog` (docs/BUILD-AND-RUN.md)
 says what Sill handed macOS.
 
+## 3c. Steam read nothing of it, and the way out (2026-12-24, settled 2026-12-25)
+
+Noah, 2026-12-24, his first evening with §3b's controller: "The touch controller doesn't seem to be working at all"; "I want this
+to work with regular Mac [controller support] as we set it up, as well as steam input". Then, with Steam Input turned off for the
+game: "the controller works flawlessly". So macOS's half is right and stays as it is; the fault is in how Steam reads it.
+
+**The cause, in Steam's own library** (SDL 3; `SDL-release-3.4.0-2139-gc53ff74f2` in the Steam.app of 2026-12-21, its code read without
+running it, and that commit's public source):
+
+1. macOS shows the connection of every controller an app makes as "Virtual", whatever the app asked for (its registry, 27.3.1; §3b
+   thought the asking was enough).
+2. `src/hidapi/mac/hid.c`, `create_device_info_with_usage`: the bus is USB for exactly "USB", Bluetooth for a name that begins with
+   "Bluetooth", and for "Virtual" none. `SDL_hidapijoystick.c`, `HIDAPI_AddDevice`: `device->is_bluetooth = (info->bus_type ==
+   SDL_HID_API_BUS_BLUETOOTH)`, and the name it goes by says a cable (bus 03 in Steam's log).
+3. `SDL_hidapi_xboxone.c`, `HIDAPI_DriverXboxOne_UpdateDevice`: `else if (device->is_bluetooth || ctx->xbox_nano)` reads report 1, `else
+   HIDAPI_GIP_ProcessData(…)` reads a cable's packets. Report 1 is no packet it knows (command 1, "acknowledge"), so it says nothing: found,
+   opened, never a button. With the stick in some places it is even read as a packet of nonsense.
+
+**What others present.** Four that make a controller on a Mac, from their public sources:
+
+| Project | What it presents | Reaches |
+|---|---|---|
+| [InputConfig](https://github.com/ryleighnewman/InputConfig) (`VirtualGamepad.swift`, IOHIDUserDevice) | 045E:0B13 with the cable's states beside Bluetooth's; or 054C:0CE6, 054C:09CC, 057E:2009 as on a cable, up to 125 reports a second | macOS's framework, and "games and apps built on SDL 3" (its notes for 1.12) |
+| [JoyCon2Mac](https://github.com/OZORDI/JoyCon2Mac) (DriverKit, so its connection may say "USB") | 054C:0CE6 as on a cable, 64 bytes, features 9 and 0x20 answered | said to be meant for macOS's framework, SDL and Chrome; nothing says it was tried |
+| [Lumen](https://github.com/saxlamen/Lumen) (`hid_gamepad.m`, IOHIDUserDevice) | 045E:02FD, "Bluetooth" asked for | macOS's framework; by the cause above, not SDL 3 |
+| [Sunshine](https://github.com/LizardByte/Sunshine) | none on a Mac | – |
+
+None of them says it was tried in Steam itself. Apple's engineers: a made-up controller of a kind macOS knows "might technically" work, with
+no promise that it goes on doing so ([thread 812774](https://developer.apple.com/forums/thread/812774)).
+
+**The candidates.** macOS takes a made-up controller only of the products its list marks for it (`GCIOMatchVirtual`: the wireless
+Xbox ones, the DualShock 4's two, the DualSense's two, the Switch Pro), so a common wired pad with a published map is out, as is
+every wired Xbox product.
+
+| Key's value | macOS's reader | Steam's reader | Steam and games show | What it costs |
+|---|---|---|---|---|
+| `xbox` (the default until 2026-12-25) | yes | no: the above | – | Steam Input off for each game |
+| `xboxboth` (the net) | yes: report 1; 0x20 and 7 it drops | yes: 0x20 and 7; report 1 made one packet it passes over | an Xbox controller, A B X Y | the left stick up to 0.7 % off in macOS's report; two or three reports a state |
+| **`xboxbluetooth`** (what Sill makes) | as `xbox` | yes where macOS takes the connection when asked again after the controller exists: it did on Noah's Mac (InputConfig says it can be refused) | as `xbox` | rests on one property of macOS's; the log says at once |
+| `playstation` (the second) | yes: 64 bytes, connection not "Bluetooth"; asks a made-up one nothing | yes: a connection that is not Bluetooth is the cable, whose report this is; asks for 0x12 and 0x02, answered | a PS4 controller: ✕ ○ □ △ where Sill's pad has A B X Y | other symbols; Steam's own switch for PlayStation controllers; sticks in 255 steps; no Share |
+| DualSense | yes, after asks a made-up one has to answer | yes, by its size | a PS5 controller | as `playstation` with more to answer: not built |
+| Switch Pro | yes | only after a talk of commands and replies | a Switch controller | the most to imitate, A and B by Nintendo's places: not built |
+| `plain` | no (§3a) | by place, no map | an unknown joystick | macOS's half lost: not a way out |
+
+`xboxboth` rests on neither reader's view of the connection being changed: were it one day called Bluetooth, Steam would read report 1 and
+drop the rest.
+
+**What Noah found** (2026-12-25, his Mac, macOS 27.3.1, a test build of this branch, Steam Input on, Slay the Spire 2):
+
+- `xboxboth`: "the controller responded to all of them." The log: "connection Virtual".
+- `xboxbluetooth`: "Your Xbox Bluetooth profile Totally worked inside Slay the Spire. I assume that's the solution we're going to go with
+  then?", after the game was started again; in Steam's Big Picture too. The log: "player 1's is Sill controller (xboxbluetooth, 045e:0b13,
+  connection Bluetooth Low Energy)". So macOS does take the connection when it is asked again.
+
+**The default since: `xboxbluetooth`, with `xboxboth` as a net under it** (`PadChoice.sills`; with no key, and for a word the key does not
+know). It is that controller as it really is, one report a state and the left stick exact, and nothing in it is made for one library's
+way of reading. What it rests on, that macOS takes the connection, one Mac and one version of macOS have shown. So Sill reads the connection back right after
+asking (the same reading as the log's), and `PadChoice.instead` decides: a name that begins with "Bluetooth", which is what Steam's library goes by, and the
+controller stays; anything else, or nothing, and it is made as `xboxboth`, which Steam reads whatever the connection is called. The log then
+says so: "Controllers: macOS calls player 1's connection Virtual, not Bluetooth, though asked again; made as xboxboth instead, so that Steam reads it too."
+
+The two have different descriptors, and macOS takes a descriptor only as a controller is made. So the net is not the same controller
+sending something else: the first is let go before it has sent a report, and the other made. On such a Mac a controller may be seen to
+come and go once, for a moment, each time one is made. No controller changes its reports while a game holds it.
+
+A word set by hand is obeyed as it is, with no net: `xboxbluetooth` by hand stays that even where macOS says "Virtual".
+
+**The controller stays** (Noah: "First it says in Xbox one controller is connected, and then it says it's disconnected"). Each of the
+removals in his log came as the device's list no longer had its controller, never at a cover or a turn (those keep it, §10): Touch
+Controller turned off in Settings, which is the only way to touch the picture, and on again. The rule now: **a player stays while its
+device is connected**; one without a controller is let go, and is the same controller to the game when one comes back in its place, a
+real one after the touch one too. Such a player is its device's, not a connection's: a device whose two switches are off sends no list on
+the connection it moved or came back to, so the Mac keeps the player by the device's key alone (`GamepadHostPolicy.update(peers:)`); one
+with its controller still waits for its device's list there, as before. It goes 10 s after the device really does, when Use iPhone and iPad controllers goes off on the Mac, when
+the pairing goes, when another user is on the Mac's screen, and when a fifth controller wants its place. The cost: a game is not told that a
+controller was switched off or ran out of battery while its device is there.
+
+**Holds.** The one "heard nothing for 1 s" of that night (04:37:14) was not the device's silence (its beats go 4 times a second, and
+Home was held for 6.3 s without it) nor the link's: Sill on the Mac stood still for 1.2 s as the game started (its sound's clock, a
+picture 1.2 s old and its own once-a-second line, 1.5 s after the last, say the same). The watchdog woke first and took the time for silence.
+Now only silence the Mac listened to counts.
+
 ## 4. What only Noah can do
 
 1. **Ask Apple** for HID Virtual Device for `me.saffer.sill.mac` (Certificates, Identifiers & Profiles › Identifiers
@@ -133,7 +215,8 @@ says what Sill handed macOS.
    secret `SILL_PROVISION_PROFILE` replaced, and the entitlement added to the release entitlements.
 2. **E2, with the Xbox identity (§3b):** System Settings › Game Controllers lists "Sill controller"; `see.html` in Safari shows
    every button; then a game launcher's controller tester and a game. (The plain one: §3a.)
-3. **Latency:** film a button and the screen at 240 fps (the scoping's E4).
+3. **Steam (§3c):** with Steam Input on, done on 2026-12-25. Left: a game with Steam Input off, and that a game sees one controller, not two.
+4. **Latency:** film a button and the screen at 240 fps (the scoping's E4).
 
 ## 5. Open (V list of the scoping, still open)
 
@@ -226,12 +309,20 @@ straight to `GamepadLink`, as a controller's report is: one slot of the four, na
   home indicator. Upright its place already stands in from everything round it, so it takes no further margin: the sticks
   go from 37 to 45 points, sideways to full size. A place with the camera in it, and a device that says nothing of the
   camera, keep the whole column clear, as before.
+- **In an iPad's small window** (2026-12-24, branch `sim-fix-controller`; the photos of an iPad mini and an iPad Pro): the
+  halves kept half of the window for the picture, so the controller had 156 points of height in the mini's narrowest window
+  and its last resort drew the controls on one another. While Touch Controller is on the picture now gives the controller what
+  it needs (`TouchPadRoom.halves`, `leastRoom`: 224 points of height, 290 in the narrowest place), as an iPhone's picture,
+  never half its screen, does; both key rows stay, for the Keyboard key. It goes by the switch, so nothing moves as Settings
+  or Apps opens over the stream. Larger windows, an iPhone and the Duo are as they were. Where even that is too short (a
+  window under about 600 points tall) the picture keeps 100 points and the controller is drawn smaller as a whole
+  (`TouchPadLayout.shrunk`), never one control on another.
 - **It says why no game has it** (2026-12-22; Noah: "Can it even be used on a game?"): while the Mac's word is that it
   makes no controller of it (`GamepadPolicy.waiting`: this version can't, the Mac's switch is off, not paired, locked, four
   players already, an older Sill), one line stands in its middle (`TouchPadRoom.note`; none where there is no room, an
   iPhone SE upright) and under Touch Controller's row in Settings. It goes as soon as games have it. A Mac that cannot make
   one says so whatever its switch, so nobody is sent to turn on a switch that would do nothing.
-- **It stays plugged in on the Mac** (2026-12-21): from its first showing until its switch goes off, as a real controller
+- **It stays plugged in on the Mac** (2026-12-21): from its first showing until its switch goes off (since 2026-12-24 after that too, §3c), as a real controller
   does from its connecting. Settings, the Apps list, Control Center or a turn of the device takes its view away: everything
   on it is let go, and the list still has it, so the game keeps its player. Until then each of them unplugged it, and the
   game said its controller was disconnected.
@@ -369,4 +460,36 @@ this Mac and Apple's pages:
   Control Center switch; it may not come on at all from the App Store while Sill's category is not Games, and whether
   App Review accepts the key in an app that is not a game is not known; (b) leave it out, as now: Game Mode stays off. Not added until he picks.
 
+## 13. Combine Controllers and Connected Controllers (2026-12-25)
 
+Noah, 2026-12-24: "With the double sending, won't some games detect 2 controllers or no?" … "What if virtual controller is enabled
+and a Bluetooth controller is also connected? Do they overlap or do you get 2 users?" … "Make it a toggle in controller settings off
+by default and show connected controllers in the controllers settings page."
+
+**The answer, as it is with the switch off:** two players. Each controller connected to the device, and the touch controller, is a slot
+of the device's four and a game controller of its own on the Mac, player 1 to 4 in the order they came. A game for one player usually
+listens to player 1 alone. (Steam's reports, §3c, are two forms of one controller's state, not two controllers.)
+
+**Combine Controllers** (Settings › Game Controllers, `Sill.combineControllers`, off): all of them are one player.
+- A button is held while any of them holds it. A trigger is pulled as far as the one pulled furthest.
+- **Two sticks pushed at once:** the one further from its centre counts, whole, never a sum or a mixture; the left and the right
+  stick each for itself. Pushed exactly alike, the controller that came first.
+- One of them unplugged, or the touch controller turned off, lets go of its own buttons alone; the player stays.
+- Turned on or off in a game, what is held goes on under the new players. On: the device's other players go at once, so that the game
+  is not left with a second controller nobody holds (a player is otherwise kept while its device is connected, §3c).
+
+**Where it is made: on the device** (`GamepadPolicy.Combiner`), before anything is sent. So it works with every Mac that takes
+controllers, and there is no Mac for which the switch has to be unavailable. The wire gets two optional fields in the list
+(type 2): `combined`, by which this Mac lets the other players go at once, and `parts`, the names for the Mac's Settings and log. A Mac
+before them skips both: it has one controller of the device's, by the name "Combined Controllers", and lets the other go because it left the list.
+
+**Connected Controllers**, on the same page, nothing when there is none: each controller iOS reports, whether Game Controller is on or
+not, with "Player 1" to "Player 4", "Player 1, combined" where others are the same one, or "Not in use" (its switch is off, or the Mac
+has none of it, the reason standing under the switch), and what it reads now, live. The touch controller while its switch is on; just
+turned on it "Joins when Settings closes.", since it has no slot before it shows. One Sill cannot read says so. The Mac's Settings ›
+Streaming names the same players: "Player 1: iPad (Touch Controller + Xbox Wireless Controller)."
+
+**The D-pad's light** (Noah, 2026-12-24: "when you click one of the diagonals on the D pad, the rectangles overlap, so make them
+smaller when selected, if that makes sense"): each arm lit from its end to the middle of the cross, so the two of a diagonal lay on one
+another there and that part was brighter. What is lit is now one shape, and no part of it is lit twice (`TouchPadLayout.dpadLight`).
+Nothing else of the layout moved.
