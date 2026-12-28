@@ -79,9 +79,8 @@ MUTANTS = [
     ("M40 a second willStart starts it afresh", "guard !state.active else { return .none }\n            state = State(active: true, paused: false)",
         "state = State(active: true, paused: false)"),
     # The words.
-    ("M41 the footnote without iOS's own switch",
-        "\"\\(device == \"iPad\" ? \"iPadOS\" : \"iOS\") starts it only while its own Start PiP Automatically setting is on.\"", "\"\""),
-    ("M41b before 2026-12-26: iOS said on an iPad", "\\(device == \"iPad\" ? \"iPadOS\" : \"iOS\") starts", "iOS starts"),
+    ("M41 the footnote without iOS's own switch", " \\(system) starts it only while its own Start PiP Automatically setting is on.", ""),
+    ("M41b before 2026-12-26: iOS said on an iPad", "\\(system) starts", "iOS starts"),
 ]
 # The check must pass on the rule as it is first: a check that fails anyway catches every mutant for nothing.
 base = os.path.join(OUT, "unmutated")
