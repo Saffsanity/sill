@@ -236,7 +236,8 @@ final class StreamRecorder: @unchecked Sendable {
     func closeTaps() { tapStopped = true }
 
     /// The end, at `arrival` (the stop's moment on the host clock): the open movie closed at the stop's time, its
-    /// writer finished; `done` gets the outcome on the main queue. From any thread.
+    /// writer finished; `done` gets the outcome on the main queue. Called on `sill.net`, after `closeTaps`: from any
+    /// other thread it can overtake a light still in line there, and no movie is made (#776).
     func stop(arrival: Double, done: @escaping (Outcome) -> Void) {
         queue.async { [self] in
             timer?.cancel(); timer = nil

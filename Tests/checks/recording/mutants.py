@@ -2,8 +2,10 @@
 RecordingTimeline) and RecordedSound.swift, in iOSClient. Each changes one of them in one place, is compiled with the
 check as one module (../module.py) and must make the check fail. The check stops before its random recordings when a
 case above them already failed (SILL_CHECK_STOP_EARLY), so most mutants take a compile.
-usage: mutants.py ROOT"""
-import os, sys
+Then the order of a recording's end (#776, WIRING): the files the check reads as text, each mutant read from a copy of
+iOSClient (SILL_CHECK_ROOT) by the check compiled once, and caught only by a case that names #776.
+usage: mutants.py ROOT [N | wiring]     every mutant, the rules' last N alone, or the order's alone"""
+import os, subprocess, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import module
 
@@ -125,5 +127,58 @@ M = [
      ["    private(set) var newest: (epoch: Int, framesPerPacket: Int, decoder: Decoder)?\n    private var all: [Decoder] = []\n",
       "        newest = (epoch, framesPerPacket, decoder)\n        all.append(decoder)\n"]),
 ]
-if len(sys.argv) > 2: M = M[-int(sys.argv[2]):]      # the last N alone
-sys.exit(0 if module.mutate("recording", M, sys.argv[1]) else 1)
+RC = "iOSClient/StreamClient+Recording.swift"
+SR = "iOSClient/StreamRecorder.swift"
+SC = "iOSClient/StreamClient.swift"
+STOP = "            rec.stop(arrival: at, done: completed)\n"
+CLEARS = "            if recordingTap === rec { recordingTap = nil }\n"
+WIRING = [
+    ("the stop straight to the recorder (#776)", RC, CLEARS + STOP + "        }\n", CLEARS + "        }\n        rec.stop(arrival: at, done: completed)\n"),
+    ("the stop ahead of the taps' close", RC, "            rec.closeTaps()\n" + CLEARS + STOP, STOP + "            rec.closeTaps()\n" + CLEARS),
+    ("the stop in a line of its own", RC, CLEARS + STOP, CLEARS + "        }\n        DispatchQueue.main.async {\n" + STOP),
+    ("the taps never closed", RC, "            rec.closeTaps()\n", ""),
+    ("the end's time read when its turn comes", RC, STOP, STOP.replace("arrival: at,", "arrival: CACurrentMediaTime(),")),
+    ("the light on the main thread", RC, "        queue.async { [self] in\n            let start = recordingLight(rec)\n", "        do {\n            let start = recordingLight(rec)\n"),
+    ("the network queue takes work at once", SC, 'DispatchQueue(label: "sill.net", qos: .userInteractive)\n', 'DispatchQueue(label: "sill.net", qos: .userInteractive, attributes: .concurrent)\n'),
+    ("the recorder's queue takes work at once", SR, 'DispatchQueue(label: "sill.recorder", qos: .userInitiated)\n', 'DispatchQueue(label: "sill.recorder", qos: .userInitiated, attributes: .concurrent)\n'),
+    ("the recorder's stop out of its turn", SR, "        queue.async { [self] in\n            timer?.cancel(); timer = nil\n", "        DispatchQueue.main.async { [self] in\n            timer?.cancel(); timer = nil\n"),
+]
+
+
+def wiring(root):
+    """How many of WIRING the check catches; the repository is never changed."""
+    caught = 0
+    with tempfile.TemporaryDirectory() as t:
+        exe, copy = os.path.join(t, "check"), os.path.join(t, "root", "iOSClient")
+        ok, log = module.build("recording", root, exe)
+        if not ok:
+            print(f"the check does not compile: {log[:800]}")
+            return 0
+        os.makedirs(copy)
+        for f in os.listdir(os.path.join(root, "iOSClient")):
+            os.symlink(os.path.abspath(os.path.join(root, "iOSClient", f)), os.path.join(copy, f))
+        for name, rel, old, new in WIRING:
+            text, at = open(os.path.join(root, rel)).read(), os.path.join(t, "root", rel)
+            if text.count(old) != 1:
+                print(f"NOT APPLIED {name}: pattern found {text.count(old)} times", flush=True)
+                continue
+            os.remove(at)
+            open(at, "w").write(text.replace(old, new))
+            r = subprocess.run([exe], capture_output=True, text=True, timeout=module.LIMIT, cwd=root,
+                               env=dict(os.environ, SILL_CHECK_ROOT=os.path.join(t, "root")))
+            os.remove(at)
+            os.symlink(os.path.abspath(os.path.join(root, rel)), at)
+            failed = [l[5:] for l in r.stdout.splitlines() if l.startswith("FAIL")]
+            hit = r.returncode != 0 and any("#776" in l for l in failed)
+            caught += hit
+            print(f"{'caught' if hit else 'MISSED'} {name}: {len(failed)} failing{', e.g. ' + failed[0][:110] if failed else ''}", flush=True)
+    return caught
+
+
+only = sys.argv[2] if len(sys.argv) > 2 else ""
+if only == "wiring": M = []
+elif only: M, WIRING = M[-int(only):], []      # the last N alone
+rules = len(M) if not M or module.mutate("recording", M, sys.argv[1]) else 0
+order = wiring(sys.argv[1]) if WIRING else 0
+print(f"{rules + order} of {len(M) + len(WIRING)} mutants caught")
+sys.exit(0 if rules + order == len(M) + len(WIRING) else 1)
