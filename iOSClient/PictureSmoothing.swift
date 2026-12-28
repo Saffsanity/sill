@@ -27,18 +27,17 @@ enum PictureSmoothing: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .automatic: return "Automatic"
-        case .none: return "None"
-        case .low: return "Low"
-        case .medium: return "Medium"
-        case .high: return "High"
+        case .automatic: return String(localized: "Automatic")
+        case .none: return String(localized: "None")
+        case .low: return String(localized: "Low")
+        case .medium: return String(localized: "Medium")
+        case .high: return String(localized: "High")
         }
     }
 
-    static let title = "Picture Smoothing"
+    static let title = String(localized: "Picture Smoothing")
 
-    static let footnote = "How the picture is scaled to fit. Automatic is how Sill has always drawn it. None keeps "
-        + "pixels sharp; Low, Medium and High smooth it more and use a little more battery."
+    static let footnote = String(localized: "How the picture is scaled to fit. Automatic is how Sill has always drawn it. None keeps pixels sharp; Low, Medium and High smooth it more and use a little more battery.")
 
     var usesOwnRenderer: Bool { self != .automatic }
 
