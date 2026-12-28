@@ -235,7 +235,22 @@ final class StreamServer {
         var testHolds = false
         /// Its kind 66 came: one a connection is judged.
         var proofSeen = false
+        /// TEST ONLY (SILL_TEST_LINK): the made-up weak link its bytes cross; nil on every other host.
+        var weakLink: TestLink?
         init(_ c: NWConnection) { connection = c }
+
+        /// Its connection's own `send` and `receive`; a test host's cross the made-up link first.
+        func send(content data: Data, completion: NWConnection.SendCompletion) {
+            guard let weakLink else { connection.send(content: data, completion: completion); return }
+            weakLink.send(content: data, size: StreamServer.wireBytes(data.count), completion: completion)
+        }
+        func receive(minimumIncompleteLength least: Int, maximumLength most: Int, completion: @escaping TestLink.Received) {
+            guard let weakLink else {
+                connection.receive(minimumIncompleteLength: least, maximumLength: most, completion: completion)
+                return
+            }
+            weakLink.receive(minimumIncompleteLength: least, maximumLength: most, completion: completion)
+        }
     }
 
     /// How much of one device's files may wait for FileHub before its receive loop waits too: four times
@@ -417,7 +432,7 @@ final class StreamServer {
             if client.encrypted, now - client.lastSentAt < Self.tickInterval { continue }
             // The USB cable has no radio to keep awake.
             if client.encrypted, client.onCable { continue }
-            client.connection.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
+            client.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
             client.handed += Self.wireBytes(data.count)
         }
         Stats.shared.bump("net.tick")
@@ -462,7 +477,7 @@ final class StreamServer {
             guard report != client.lastPointer else { continue }
             client.lastPointer = report
             let data = StreamMessage(kind: .macPointer, timestamp: now, isKeyframe: false, payload: Wire.encode(report)).serialized()
-            client.connection.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
+            client.send(content: data, completion: .contentProcessed { _ in })   // not counted as inflight
             client.handed += Self.wireBytes(data.count)
             client.lastSentAt = now
             Stats.shared.bump("ptr.sent")
@@ -1494,6 +1509,7 @@ final class StreamServer {
         client.connectedAt = Date().timeIntervalSince1970
         client.lastHeardAt = client.connectedAt
         client.catalog = CatalogHold(now: ProcessInfo.processInfo.systemUptime)
+        if let weakLink { client.weakLink = TestLink(weakLink, connection: client.connection, queue: queue) }
         heard(ObjectIdentifier(client.connection))
         clients[ObjectIdentifier(client.connection)] = client
         // Another device's picture comes before a test.
@@ -1595,14 +1611,15 @@ final class StreamServer {
     /// whose connection the stream and the catalog share. A connection that was never registered
     /// closes with `closeWithGoodbye`. On `queue`.
     func goodbye(_ goodbye: Goodbye, to connection: NWConnection, within: TimeInterval = 0.25) {
-        Self.sayGoodbye(payload: Wire.encode(goodbye), on: connection, queue: queue, within: within)
+        Self.sayGoodbye(payload: Wire.encode(goodbye), on: connection, link: clients[ObjectIdentifier(connection)]?.weakLink, queue: queue, within: within)
     }
 
     /// A kind 22 with this payload, then the close. On `queue`.
-    private static func sayGoodbye(payload: Data, on connection: NWConnection, queue: DispatchQueue, within: TimeInterval) {
+    private static func sayGoodbye(payload: Data, on connection: NWConnection, link: TestLink?, queue: DispatchQueue, within: TimeInterval) {
         let data = StreamMessage(kind: .goodbye, timestamp: Date().timeIntervalSince1970, isKeyframe: false,
                                  payload: payload).serialized()
-        connection.send(content: data, completion: .contentProcessed { _ in connection.cancel() })
+        let sent = NWConnection.SendCompletion.contentProcessed { _ in connection.cancel() }
+        if let link { link.send(content: data, size: wireBytes(data.count), completion: sent) } else { connection.send(content: data, completion: sent) }
         queue.asyncAfter(deadline: .now() + within) { connection.cancel() }
     }
 
@@ -1617,7 +1634,7 @@ final class StreamServer {
                                      payload: Wire.encode(goodbye)).serialized()
             for client in clients.values where client.connection.state == .ready {
                 group.enter()
-                client.connection.send(content: data, completion: .contentProcessed { _ in group.leave() })
+                client.send(content: data, completion: .contentProcessed { _ in group.leave() })
             }
             group.leave()
         }
@@ -1966,6 +1983,7 @@ final class StreamServer {
         heardLock.lock(); heardAt[id] = nil; inputAt[id] = nil; heardLock.unlock()
         pointerWatch?.clientLeft(id)
         print("Client left: \(client.connection.endpoint)")
+        if let link = client.weakLink { print(link.summary) }
         let now = Date().timeIntervalSince1970
         onClientDisconnected?(client.connection, DarkenPolicy.Departure(byMac: client.endedByMac, heardAgo: now - client.lastHeardAt,
                                                                        stuckFor: client.pendingBytes > 0 || client.sendFailed ? now - client.lastProgressAt : 0))
@@ -2060,6 +2078,10 @@ final class StreamServer {
     /// TEST ONLY (SILL_TEST_CABLE_MBPS, CableLink.testSpeed): every device counts as on a USB cable of this speed. Set
     /// before the server starts.
     var testCableMbps: Int?
+
+    /// TEST ONLY (SILL_TEST_LINK, TestLinkShape.read): the weak link each device's bytes cross, both ways. Set before the
+    /// server starts.
+    var weakLink: TestLinkShape?
 
     /// The Mac's end of a client's link in kind 58's words; nil away from home and where it cannot be told.
     private func linkWord(_ client: Client) -> String? {
@@ -2200,7 +2222,7 @@ final class StreamServer {
         client.lastSentAt = Date().timeIntervalSince1970
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
-        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
             guard let client else { return }
             client.pendingBytes -= data.count
             client.takenThisSecond += data.count
@@ -2353,6 +2375,7 @@ final class StreamServer {
     /// On `queue`: how far into everything it was handed (`Client.handed`) this device has acknowledged, by TCP's count of
     /// what it has not; nil when TCP does not say. What the connection has not taken yet is not even sent.
     private func reached(_ client: Client) -> Int? {
+        if let link = client.weakLink { return client.handed - client.pendingBytes - link.unacknowledged }
         guard let tcp = client.connection.metadata(definition: NWProtocolTCP.definition) as? NWProtocolTCP.Metadata else { return nil }
         return client.handed - client.pendingBytes - Int(tcp.availableSendBuffer)
     }
@@ -2367,7 +2390,7 @@ final class StreamServer {
 
     private func receiveLoop(_ client: Client) {
         let c = client.connection
-        c.receive(minimumIncompleteLength: StreamMessage.headerLength, maximumLength: StreamMessage.headerLength) { [weak self] data, _, isComplete, error in
+        client.receive(minimumIncompleteLength: StreamMessage.headerLength, maximumLength: StreamMessage.headerLength) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             guard let data, let header = StreamMessage.parseHeader(data) else {
                 // EOF or a read error: the client closed (or was killed). Nothing else would notice
@@ -2633,7 +2656,7 @@ final class StreamServer {
     private func readPayload(_ client: Client, length: Int, into buffer: PayloadBuffer?, deliver: @escaping (Data) -> Void) {
         let c = client.connection
         let want = min(length - (buffer?.data.count ?? 0), Self.payloadPiece)
-        c.receive(minimumIncompleteLength: want, maximumLength: want) { [weak self] data, _, isComplete, error in
+        client.receive(minimumIncompleteLength: want, maximumLength: want) { [weak self] data, _, isComplete, error in
             guard let self else { return }
             guard let data, !data.isEmpty else {
                 if isComplete || error != nil { c.cancel() }
@@ -2860,7 +2883,7 @@ final class StreamServer {
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
         client.lastSentAt = Date().timeIntervalSince1970
-        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] _ in
             guard let self, let client else { return }
             client.imageBytesInFlight = 0
             client.pendingBytes -= data.count
@@ -2975,7 +2998,7 @@ final class StreamServer {
         if client.pendingBytes == 0 { client.lastProgressAt = client.lastSentAt }
         client.handed += Self.wireBytes(data.count)
         client.pendingBytes += data.count
-        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
             client.audioUnsent -= 1
             if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }
@@ -3250,7 +3273,7 @@ final class StreamServer {
             client.handed += Self.wireBytes(count)
             client.pendingBytes += count
             client.lastSentAt = Date().timeIntervalSince1970
-            client.connection.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] _ in
+            client.send(content: b.piece, completion: .contentProcessed { [weak self, weak client] _ in
                 guard let client else { return }
                 b.waiting -= count; b.taken += count
                 client.pendingBytes -= count
@@ -3339,7 +3362,7 @@ final class StreamServer {
             lastFrameAt = ProcessInfo.processInfo.systemUptime
             client.frameTimes.handed(at: ProcessInfo.processInfo.systemUptime, keyframe: isKeyframe)
         }
-        client.connection.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
+        client.send(content: data, completion: .contentProcessed { [weak self, weak client] error in
             guard let client else { return }
             client.inflight -= 1
             if error == nil { client.lastProgressAt = Date().timeIntervalSince1970 } else { client.sendFailed = true }

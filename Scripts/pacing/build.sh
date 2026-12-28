@@ -9,10 +9,12 @@
 # queue line (instrument.py: the largest queue each client reached, printed at each sweep), the same
 # on both sides and never in the repository.
 #   Scripts/pacing/build.sh [BASE]     BASE: a commit, branch or tag (default origin/main)
+#   Scripts/pacing/build.sh --new-only   the working tree's alone (run.sh --weak and --below-low compare with no base)
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 out="$root/.build/pacing"
+new_only=0; if [ "${1:-}" = "--new-only" ]; then new_only=1; shift; fi
 base="${1:-origin/main}"
 cd "$root"
 git rev-parse --verify --quiet "$base^{commit}" > /dev/null || { echo "build.sh: no commit '$base'" >&2; exit 2; }
@@ -51,6 +53,8 @@ host_files+=(LostInput)
 host_files+=(AudioQuiet)
 # How long a sound start is waited for (AudioPipeline's AudioStart, #706) is AnswerWithin's.
 host_files+=(AnswerWithin)
+# A test host's made-up weak link (StreamServer.weakLink, 2026-12-28) is TestLink's; a side before it lacks the file.
+host_files+=(TestLink)
 
 # put DEST: stdin to DEST, only if it differs.
 put() {
@@ -118,6 +122,9 @@ side() {
     if grep -q 'var onClientLinkChanged' "$pkg/Sources/Harness/StreamServer.swift"; then
         defines="${defines:+$defines, }.define(\"LINK_JUDGE\")"
     fi
+    if grep -q 'var weakLink: TestLinkShape' "$pkg/Sources/Harness/StreamServer.swift"; then
+        defines="${defines:+$defines, }.define(\"TEST_LINK\")"
+    fi
     if [ "$sound" = 1 ]; then defines="${defines:+$defines, }.define(\"SILL_AUDIO\")"; fi
     if [ -n "$defines" ]; then settings=", swiftSettings: [$defines]"; fi
     local targets='        .target(name: "StreamProtocol"),' deps='"StreamProtocol"'
@@ -162,5 +169,5 @@ SWIFT
 }
 
 mkdir -p "$out"
-side base "$base"
+[ "$new_only" = 1 ] || side base "$base"
 side new ""
