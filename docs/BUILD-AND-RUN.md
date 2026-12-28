@@ -1013,6 +1013,13 @@ the Contributors, Sill's maker first),
 `-SillTrials sample|answered|row|page|note` (with `-SillSettings 1`, DEBUG only; `page`: the build's own list, open; `note`: that with the cursor in the first note; the others: a made-up list of trials, its page open over the panel
 with nothing said yet, or with a pass, a failure and a note; `row`: the page closed, its row over the version, which
 `-SillSettingsEnd 1` shows; nothing is kept or sent: `Scripts/harness-photos/trials-*.cases`),
+`-SillTips <state>` (DEBUG: the Tip Jar with made-up products, which the App Store otherwise decides; Apple is never
+asked and nothing can be bought. `row` shows the row alone, any other opens its page there, with `-SillSettings 1`: `once`,
+`monthly`, `exact`, `between`, `above`, `sureonce`, `suremonthly`, `replace`, `buying`, `thanks`, `thanksmonthly`, `active`,
+`ending`, `waiting`, `failed`, `changed`, `cancelled`, `test`; `-SillTipsMoney cad` in Canadian dollars; `-SillTipsCountry DEU` another App Store country, where
+an EU one has no row; `-SillTipsEnds
+tipped|cancelled|waiting|failed|changed` what a Yes tapped by hand comes to; `-SillSettingsScroll tips` the panel at the row;
+docs/tip-jar-plan.md),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in
@@ -1404,3 +1411,11 @@ a session, `unsent: …` (UnsentInput: off the picture, a palm, no session, a vi
 | `unlock.typed` | A device's password typed at the lock screen. |
 | `unlock.refused` | One not typed; its own line says why. |
 | `ptr.mac` | The pointer handed to the Mac: someone moved it there. Nothing is dropped. |
+
+## The Tip Jar with Xcode's own App Store
+
+`iOSClient/TipJar.storekit` holds the first 39 tips for Xcode's stand-in App Store, on a simulator: Apple's real sheet, no
+account and no money. The file is in no target and never in the app. By hand, in Xcode: Product › Scheme ›
+Edit Scheme… › Run › Options › StoreKit Configuration › TipJar.storekit, and under Arguments `-SillTipsStore 1` (a Debug build asks
+no App Store without it), then run on a simulator.
+Debug › StoreKit › Manage Transactions refunds, approves an Ask to Buy or ends a monthly tip. Photos need none of it: `-SillTips`.

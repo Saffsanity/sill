@@ -17887,6 +17887,58 @@
         }
       }
     },
+    "A monthly tip renews every month until you cancel." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ein monatliches Trinkgeld verlängert sich jeden Monat, bis du kündigst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Una propina mensual se renueva cada mes hasta que la canceles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un pourboire mensuel se renouvelle chaque mois jusqu’à ce que vous l’annuliez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "毎月のチップは、キャンセルするまで毎月自動的に更新されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "월간 팁은 취소할 때까지 매월 갱신됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Uma gorjeta mensal é renovada todo mês até você cancelar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每月打赏会每月自动续订，直到你取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每月小費會每月自動續訂，直到你取消為止。"
+          }
+        }
+      }
+    },
     "A moving picture" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20421,6 +20473,58 @@
         }
       }
     },
+    "Almost There" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Fast geschafft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ya casi está"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "On y est presque"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "あと少しです"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "거의 다 됐습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quase Lá"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "即将完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "即將完成"
+          }
+        }
+      }
+    },
     "Also looking nearby" : {
       "localizations" : {
         "de" : {
@@ -22212,6 +22316,58 @@
         }
       }
     },
+    "Are You Sure?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bist du sicher?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿Seguro?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Confirmer ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "よろしいですか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "확실합니까?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tem Certeza?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "确定吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "確定嗎？"
+          }
+        }
+      }
+    },
     "Around the Camera" : {
       "localizations" : {
         "de" : {
@@ -22520,6 +22676,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "截至 %@。在 GitHub 上公開贊助的贊助者，按他們在那裡顯示的名稱列出。"
+          }
+        }
+      }
+    },
+    "Ask Apple for a Refund" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bei Apple eine Erstattung anfordern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Solicitar un reembolso a Apple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Demander un remboursement à Apple"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Appleに返金をリクエスト"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Apple에 환불 요청"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pedir Reembolso à Apple"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "向 Apple 申请退款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "向 Apple 申請退款"
           }
         }
       }
@@ -26889,6 +27097,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "更改密碼⋯"
+          }
+        }
+      }
+    },
+    "Change or Cancel" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ändern oder kündigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cambiar o cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Modifier ou annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "変更またはキャンセル"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "변경 또는 취소"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mudar ou Cancelar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更改或取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "更改或取消"
           }
         }
       }
@@ -39463,6 +39723,58 @@
         }
       }
     },
+    "Go Back" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Zurück"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Volver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Retour"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "戻る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "돌아가기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Voltar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "返回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "返回"
+          }
+        }
+      }
+    },
     "Go to the Home Screen or another app for a moment and you come back to the same window at once. %@ keeps your session while you’re away, for about 30 seconds at most. After that the session ends, and Sill connects again when you’re back. This uses some battery, and cellular data when you’re not on Wi‑Fi." : {
       "localizations" : {
         "de" : {
@@ -43077,6 +43389,58 @@
         }
       }
     },
+    "I don’t have that exact amount. These are the closest:" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Genau diesen Betrag habe ich nicht. Das sind die nächstliegenden:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No tengo ese importe exacto. Estos son los más cercanos:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Je n’ai pas ce montant exact. Voici les plus proches :"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ちょうどその金額はありません。近い金額はこちらです："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "정확히 그 금액은 없습니다. 가장 가까운 금액은 다음과 같습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não tenho esse valor exato. Estes são os mais próximos:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "没有完全相同的金额。以下是最接近的："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "沒有完全相同的金額。以下是最接近的："
+          }
+        }
+      }
+    },
     "If your touches ever stop working, just switch Touch Mode to Trackpad, click once in your Mac’s menu bar (tap Desktop to see it), and then switch back." : {
       "localizations" : {
         "de" : {
@@ -45394,6 +45758,65 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "只用你 Mac 的螢幕"
+          }
+        }
+      }
+    },
+    "Just making sure! You’re about to tip %@ every month. You’ll pay %@ today, then %@ each month until you cancel." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nur zur Sicherheit! Du gibst gleich jeden Monat %1$@ Trinkgeld. Du zahlst heute %2$@ und danach %3$@ pro Monat, bis du kündigst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Just making sure! You’re about to tip %1$@ every month. You’ll pay %2$@ today, then %3$@ each month until you cancel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¡Solo para confirmar! Vas a dejar una propina de %1$@ cada mes. Pagarás %2$@ hoy y después %3$@ al mes hasta que la canceles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Juste pour être sûr ! Vous allez laisser un pourboire de %1$@ chaque mois. Vous paierez %2$@ aujourd’hui, puis %3$@ par mois jusqu’à ce que vous l’annuliez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "念のための確認です！毎月%1$@のチップを送ります。今日%2$@を支払い、その後はキャンセルするまで毎月%3$@を支払います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "확인차 말씀드립니다! 매월 팁 %1$@을(를) 보내게 됩니다. 오늘 %2$@, 이후에는 취소할 때까지 매월 %3$@이(가) 결제됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Só para confirmar! Você vai dar %1$@ de gorjeta todo mês. Você paga %2$@ hoje e depois %3$@ por mês até cancelar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "再确认一下！你将每月打赏 %1$@。今天支付 %2$@，之后每月支付 %3$@，直到你取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "再確認一下！你將每月給 %1$@ 的小費。今天支付 %2$@，之後每月支付 %3$@，直到你取消為止。"
           }
         }
       }
@@ -50228,6 +50651,110 @@
         }
       }
     },
+    "Monthly" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Monatlich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mensual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mensuel"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "毎月"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "매월"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mensal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每月"
+          }
+        }
+      }
+    },
+    "Monthly Tip, every month" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Monatliches Trinkgeld, jeden Monat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Propina mensual, cada mes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pourboire mensuel, chaque mois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "毎月のチップ、毎月"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "월간 팁, 매월"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gorjeta Mensal, todo mês"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每月打赏，每个月"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每月小費，每個月"
+          }
+        }
+      }
+    },
     "More Keys" : {
       "localizations" : {
         "de" : {
@@ -53292,6 +53819,58 @@
         }
       }
     },
+    "No problem! You didn’t tip, and you weren’t charged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Kein Problem! Du hast kein Trinkgeld gegeben, und dir wurde nichts berechnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¡No pasa nada! No has dejado propina y no se te ha cobrado nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pas de problème ! Vous n’avez pas laissé de pourboire et vous n’avez pas été débité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "問題ありません！チップは送られず、請求も発生していません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "괜찮습니다! 팁을 보내지 않았으며 요금도 청구되지 않았습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sem problema! Você não deu gorjeta e nada foi cobrado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "没关系！你没有打赏，也没有被收费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "沒關係！你沒有給小費，也沒有被收費。"
+          }
+        }
+      }
+    },
     "No settings match “%@”." : {
       "localizations" : {
         "de" : {
@@ -56008,6 +56587,58 @@
         }
       }
     },
+    "One Time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Einmalig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Una vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Une fois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1回のみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "한 번"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Única"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一次性"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "單次"
+          }
+        }
+      }
+    },
     "One big Next that you can hit without looking." : {
       "localizations" : {
         "de" : {
@@ -58101,6 +58732,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "其他"
+          }
+        }
+      }
+    },
+    "Other Amount" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Anderer Betrag"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Otro importe"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Autre montant"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "その他の金額"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "다른 금액"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Outro Valor"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "其他金额"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "其他金額"
           }
         }
       }
@@ -67290,6 +67973,58 @@
         }
       }
     },
+    "Restore Purchases" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Käufe wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Restaurar compras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Restaurer les achats"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "購入を復元"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "구입 항목 복원"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Restaurar Compras"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "恢复购买"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "回復購買項目"
+          }
+        }
+      }
+    },
     "Retina" : {
       "localizations" : {
         "de" : {
@@ -75716,6 +76451,58 @@
         }
       }
     },
+    "Sill is free, and a tip doesn’t unlock anything. It just really helps me keep working on it. Thank you so much!" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill ist kostenlos, und ein Trinkgeld schaltet nichts frei. Es hilft mir einfach sehr, weiter daran zu arbeiten. Vielen, vielen Dank!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill es gratis y una propina no desbloquea nada. Simplemente me ayuda mucho a seguir trabajando en ella. ¡Muchísimas gracias!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill est gratuit, et un pourboire ne débloque rien. Il m’aide simplement beaucoup à continuer d’y travailler. Merci infiniment !"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sillは無料で、チップで使えるようになる機能はありません。ただ、開発を続ける大きな助けになります。本当にありがとうございます！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill은 무료이며, 팁을 보내도 잠금 해제되는 기능은 없습니다. 다만 제가 계속 개발하는 데 정말 큰 도움이 됩니다. 진심으로 감사합니다!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Sill é grátis, e uma gorjeta não desbloqueia nada. Ela só me ajuda muito a continuar trabalhando nele. Muito obrigado!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 是免费的，打赏不会解锁任何功能，只是能很好地支持我继续开发。非常感谢！"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sill 是免費的，給小費不會解鎖任何功能，只是能大大幫助我繼續開發。非常感謝！"
+          }
+        }
+      }
+    },
     "Sill isn’t allowed to use the camera. Open Settings and turn on Camera for Sill." : {
       "localizations" : {
         "de" : {
@@ -77128,6 +77915,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "那裡已經有人選定了桌面，所以這台 %@ 沒有額外的桌面。如需加入，請在「設定」中開啟「虛擬桌面」。"
+          }
+        }
+      }
+    },
+    "Something Went Wrong" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Etwas ist schiefgelaufen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Algo ha ido mal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Un problème est survenu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "問題が発生しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "문제가 발생했습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Algo Deu Errado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "出了点问题"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "發生問題"
           }
         }
       }
@@ -83399,6 +84238,58 @@
         }
       }
     },
+    "Terms" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Nutzungsbedingungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Condiciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Conditions"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "利用規約"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이용 약관"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Termos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "条款"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "條款"
+          }
+        }
+      }
+    },
     "Test" : {
       "localizations" : {
         "de" : {
@@ -84161,6 +85052,66 @@
         }
       }
     },
+    "Thank You (tip)" : {
+      "comment" : "The title over the thanks for a tip just given",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Danke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Thank You"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gracias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Merci"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ありがとうございます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "감사합니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Obrigado"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "谢谢你"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "謝謝你"
+          }
+        }
+      }
+    },
     "Thank you so much!" : {
       "localizations" : {
         "de" : {
@@ -84209,6 +85160,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "非常感謝！"
+          }
+        }
+      }
+    },
+    "Thank you so much! This genuinely means a lot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vielen, vielen Dank! Das bedeutet mir wirklich viel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¡Muchísimas gracias! De verdad, significa mucho para mí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Merci infiniment ! Cela compte vraiment beaucoup."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "本当にありがとうございます！とても励みになります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "정말 감사합니다! 저에게 진심으로 큰 의미가 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Muito obrigado! Isso significa muito mesmo para mim."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "非常感谢！这对我真的意义重大。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "非常感謝！這對我真的意義重大。"
           }
         }
       }
@@ -84573,6 +85576,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "配對碼已失效。請在 Mac 的 Sill 選單中選擇「配對 iPhone 或 iPad⋯」，然後再點一下 %@。"
+          }
+        }
+      }
+    },
+    "That didn’t go through, and I don’t think you were charged. Your receipts from Apple will tell you for sure." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das hat nicht geklappt, und ich glaube nicht, dass dir etwas berechnet wurde. Sicher sagen es dir deine Belege von Apple."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "No se ha completado, y no creo que se te haya cobrado nada. Los recibos de Apple te lo dirán con seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "L’opération n’a pas abouti, et je ne pense pas que vous ayez été débité. Vos reçus d’Apple vous le diront avec certitude."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "処理が完了しませんでした。請求は発生していないと思いますが、確かなことはAppleからの領収書で確認できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "처리되지 않았으며, 요금이 청구되지 않은 것으로 보입니다. 확실한 내용은 Apple 영수증에서 확인할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não deu certo, e acho que nada foi cobrado. Seus recibos da Apple vão dizer com certeza."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "未能完成，我想你没有被收费。请以 Apple 发给你的收据为准。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "未能完成，我想你沒有被收費。請以 Apple 寄給你的收據為準。"
           }
         }
       }
@@ -85101,6 +86156,58 @@
         }
       }
     },
+    "That’s so generous! The most you can tip here is %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das ist so großzügig! Mehr als %@ Trinkgeld geht hier nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¡Qué generosidad! Lo máximo que puedes dejar aquí es %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "C’est si généreux ! Le maximum ici est de %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "とても寛大ですね！ここで送れるチップは最大%@です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "정말 너그러우시네요! 여기서 보낼 수 있는 팁은 최대 %@입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Que generosidade! O máximo que você pode dar aqui é %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你真慷慨！这里最多可打赏 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你真慷慨！這裡最多可以給 %@ 的小費。"
+          }
+        }
+      }
+    },
     "The %@ action, or the escape gesture, brings them back." : {
       "localizations" : {
         "de" : {
@@ -85567,6 +86674,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "畫面就是觸控式軌跡板"
+          }
+        }
+      }
+    },
+    "The Price Changed" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Preis hat sich geändert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El precio ha cambiado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le prix a changé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "価格が変わりました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "가격이 변경되었습니다"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O Preço Mudou"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "价格已更改"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "價格已變更"
           }
         }
       }
@@ -87737,6 +88896,58 @@
         }
       }
     },
+    "The price just changed, so I stopped before anything was charged. Please pick your amount again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Der Preis hat sich gerade geändert, deshalb habe ich angehalten, bevor etwas berechnet wurde. Bitte wähle deinen Betrag noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "El precio acaba de cambiar, así que me he detenido antes de que se cobrara nada. Vuelve a elegir el importe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le prix vient de changer, je me suis donc arrêté avant tout débit. Veuillez choisir à nouveau votre montant."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "価格が変わったため、請求が発生する前に中止しました。もう一度金額を選んでください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "가격이 방금 변경되어 요금이 청구되기 전에 중단했습니다. 금액을 다시 선택하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "O preço acabou de mudar, então parei antes de cobrar qualquer coisa. Escolha o valor de novo."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "价格刚刚发生变化，因此在收费之前已停止。请重新选择金额。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "價格剛剛變更，因此在收費之前已停止。請重新選擇金額。"
+          }
+        }
+      }
+    },
     "The return key." : {
       "localizations" : {
         "de" : {
@@ -87947,6 +89158,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "同一幅畫面並排顯示兩次。左半邊宣告的亮度為 %1$lld 尼特，右半邊為 %2$lld 尼特。中間有接縫嗎？哪一半看起來更好？"
+          }
+        }
+      }
+    },
+    "The smallest tip here is %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Das kleinste Trinkgeld hier ist %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La propina más pequeña aquí es de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Le plus petit pourboire ici est de %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ここでの最小のチップは%@です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "여기서 가장 적은 팁은 %@입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "A menor gorjeta aqui é de %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这里最少可打赏 %@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這裡最少的小費是 %@。"
           }
         }
       }
@@ -91099,6 +92362,58 @@
         }
       }
     },
+    "This is a test version, so you won’t be charged." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dies ist eine Testversion, daher wird dir nichts berechnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esta es una versión de prueba, así que no se te cobrará nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ceci est une version de test, vous ne serez donc pas débité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "これはテスト版なので、請求は発生しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이것은 테스트 버전이므로 요금이 청구되지 않습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esta é uma versão de teste, então nada será cobrado de você."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这是测试版本，因此不会向你收费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這是測試版本，因此不會向你收費。"
+          }
+        }
+      }
+    },
     "This isn’t the %@ this %@ paired with. If Sill was set up again on it, forget it here and pair again." : {
       "localizations" : {
         "de" : {
@@ -91153,6 +92468,110 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這不是這台 %2$@ 曾配對的 %1$@。如果在 Mac 上重新設定過 Sill，請在此忘記它並重新配對。"
+          }
+        }
+      }
+    },
+    "This replaces the monthly tip you have now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dies ersetzt dein jetziges monatliches Trinkgeld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esto sustituye la propina mensual que tienes ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cela remplace votre pourboire mensuel actuel."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "現在の毎月のチップと置き換わります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "현재 월간 팁을 대체합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Isto substitui a gorjeta mensal que você tem agora."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这会取代你目前的每月打赏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這會取代你目前的每月小費。"
+          }
+        }
+      }
+    },
+    "This replaces your %@ a month." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dies ersetzt deine %@ pro Monat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esto sustituye tus %@ al mes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cela remplace vos %@ par mois."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "現在の毎月%@のチップと置き換わります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "현재 매월 %@인 팁을 대체합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Isto substitui seus %@ por mês."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这会取代你目前每月 %@ 的打赏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這會取代你目前每月 %@ 的小費。"
           }
         }
       }
@@ -91517,6 +92936,318 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "波浪號"
+          }
+        }
+      }
+    },
+    "Tip %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ Trinkgeld geben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dejar %@ de propina"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Laisser %@ de pourboire"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のチップを送る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "팁 %@ 보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dar %@ de gorjeta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "打赏 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "給 %@ 小費"
+          }
+        }
+      }
+    },
+    "Tip %@ every month" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ Trinkgeld jeden Monat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Propina de %@ cada mes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pourboire de %@ chaque mois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "毎月%@のチップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "매월 팁 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gorjeta de %@ todo mês"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每月打赏 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "每月小費 %@"
+          }
+        }
+      }
+    },
+    "Tip %@ once? Nothing gets unlocked. Sill is free either way." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Einmalig %@ Trinkgeld geben? Es wird nichts freigeschaltet. Sill ist so oder so kostenlos."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿Dejar %@ de propina una sola vez? No se desbloquea nada. Sill es gratis de todos modos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Laisser %@ de pourboire une seule fois ? Rien n’est débloqué. Sill est gratuit dans tous les cas."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のチップを1回だけ送りますか？使えるようになる機能はありません。Sillはどちらにしても無料です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "팁 %@을(를) 한 번 보내겠습니까? 잠금 해제되는 기능은 없습니다. Sill은 어느 쪽이든 무료입니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dar %@ de gorjeta uma única vez? Nada é desbloqueado. O Sill é grátis de qualquer forma."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "打赏一次 %@？不会解锁任何功能。无论如何，Sill 都是免费的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "要給一次 %@ 的小費嗎？不會解鎖任何功能。無論如何，Sill 都是免費的。"
+          }
+        }
+      }
+    },
+    "Tip %@, one time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@ Trinkgeld, einmalig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Propina de %@, una vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pourboire de %@, une fois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のチップ、1回のみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "팁 %@, 한 번"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Gorjeta de %@, única"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "打赏 %@，一次性"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "小費 %@，單次"
+          }
+        }
+      }
+    },
+    "Tip Jar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trinkgeldglas"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bote de propinas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pot à pourboires"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "チップジャー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "팁 상자"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pote de Gorjetas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "小费罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "小費罐"
+          }
+        }
+      }
+    },
+    "Tips aren’t available right now." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Trinkgelder sind gerade nicht verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Las propinas no están disponibles ahora mismo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Les pourboires ne sont pas disponibles pour le moment."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "現在チップは利用できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "지금은 팁을 이용할 수 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "As gorjetas não estão disponíveis no momento."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "目前无法打赏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "目前無法給小費。"
           }
         }
       }
@@ -92418,6 +94149,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "工具"
+          }
+        }
+      }
+    },
+    "Totally optional. A tip doesn’t unlock anything." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Völlig freiwillig. Ein Trinkgeld schaltet nichts frei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Totalmente opcional. Una propina no desbloquea nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Entièrement facultatif. Un pourboire ne débloque rien."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "まったくの任意です。チップで使えるようになる機能はありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "전적으로 선택 사항입니다. 팁을 보내도 잠금 해제되는 기능은 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Totalmente opcional. Uma gorjeta não desbloqueia nada."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "完全自愿。打赏不会解锁任何功能。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "完全自願。給小費不會解鎖任何功能。"
           }
         }
       }
@@ -98066,6 +99849,110 @@
         }
       }
     },
+    "Waiting for approval. Nothing has been charged yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Warten auf Genehmigung. Es wurde noch nichts berechnet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esperando la aprobación. Todavía no se ha cobrado nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En attente d’approbation. Rien n’a encore été débité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "承認を待っています。まだ請求は発生していません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "승인을 기다리는 중입니다. 아직 요금이 청구되지 않았습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aguardando aprovação. Nada foi cobrado ainda."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "正在等待批准。目前还没有收费。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "正在等待核准。目前還沒有收費。"
+          }
+        }
+      }
+    },
+    "Waiting for the App Store" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Warten auf den App Store"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Esperando a la App Store"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "En attente de l’App Store"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Storeを待っています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App Store를 기다리는 중"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Aguardando a App Store"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "正在等待 App Store"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "正在等待 App Store"
+          }
+        }
+      }
+    },
     "Want a quick tour of Settings?" : {
       "localizations" : {
         "de" : {
@@ -101231,6 +103118,110 @@
         }
       }
     },
+    "Yes, Tip %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ja, %@ Trinkgeld geben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sí, dejar %@ de propina"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Oui, laisser %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "はい、%@のチップを送る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "예, 팁 %@ 보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sim, Dar %@ de Gorjeta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "是，打赏 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "是，給 %@ 小費"
+          }
+        }
+      }
+    },
+    "Yes, Tip %@ a Month" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ja, %@ pro Monat geben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sí, dejar %@ al mes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Oui, laisser %@ par mois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "はい、毎月%@のチップを送る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "예, 매월 팁 %@ 보내기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Sim, Dar %@ por Mês"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "是，每月打赏 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "是，每月給 %@ 小費"
+          }
+        }
+      }
+    },
     "You bring it up with the Keyboard button." : {
       "localizations" : {
         "de" : {
@@ -101283,6 +103274,58 @@
         }
       }
     },
+    "You can cancel any time, right here in the Tip Jar or in your %@’s Settings app, under your name › Subscriptions." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du kannst jederzeit kündigen: gleich hier im Trinkgeldglas oder in der App „Einstellungen“ deines %@ unter deinem Namen › Abonnements."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Puedes cancelar cuando quieras, aquí mismo en el bote de propinas o en la app Ajustes de tu %@, en tu nombre › Suscripciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous pouvez annuler à tout moment, ici même dans le pot à pourboires ou dans l’app Réglages de votre %@, sous votre nom › Abonnements."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "いつでもキャンセルできます。このチップジャーか、%@の「設定」Appで自分の名前 › 「サブスクリプション」を開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "언제든지 취소할 수 있습니다. 여기 팁 상자에서, 또는 %@의 설정 앱에서 사용자 이름 › 구독으로 이동하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Você pode cancelar quando quiser, aqui mesmo no pote de gorjetas ou no app Ajustes do seu %@, em seu nome › Assinaturas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你可以随时取消：就在这个小费罐里，或在 %@ 的“设置”App 中点你的姓名 ›“订阅”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你可以隨時取消：就在這個小費罐裡，或在 %@ 的「設定」App 中點你的姓名 ›「訂閱項目」。"
+          }
+        }
+      }
+    },
     "You can swipe now. The word list is %@ done, so less common words may still be missing." : {
       "localizations" : {
         "de" : {
@@ -101331,6 +103374,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "現在可以滑動輸入了。詞庫已完成 %@，因此較不常用的單字可能還沒有。"
+          }
+        }
+      }
+    },
+    "You canceled it, so it ends on %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du hast es gekündigt, es endet also am %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "La has cancelado, así que termina el %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous l’avez annulé, il se termine donc le %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "キャンセル済みのため、%@に終了します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "취소했으므로 %@에 종료됩니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Você cancelou, então ela termina em %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你已取消，将于 %@ 结束。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你已取消，將於 %@ 結束。"
           }
         }
       }
@@ -101435,6 +103530,214 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "你會在這台 %@ 上聽到所串流內容的聲音。"
+          }
+        }
+      }
+    },
+    "You tip %@ every month now. You can change or cancel it here any time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du gibst jetzt jeden Monat %@ Trinkgeld. Du kannst das hier jederzeit ändern oder kündigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ahora dejas %@ de propina cada mes. Puedes cambiarla o cancelarla aquí cuando quieras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous laissez maintenant %@ de pourboire chaque mois. Vous pouvez le modifier ou l’annuler ici à tout moment."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "これから毎月%@のチップを送ります。いつでもここで変更またはキャンセルできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이제 매월 팁 %@을(를) 보냅니다. 언제든지 여기에서 변경하거나 취소할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Agora você dá %@ de gorjeta todo mês. Você pode mudar ou cancelar aqui quando quiser."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你现在每月打赏 %@。你可以随时在这里更改或取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你現在每月給 %@ 的小費。你可以隨時在這裡更改或取消。"
+          }
+        }
+      }
+    },
+    "You tip %@ every month. Thank you so much!" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du gibst jeden Monat %@ Trinkgeld. Vielen, vielen Dank!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dejas %@ de propina cada mes. ¡Muchísimas gracias!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous laissez %@ de pourboire chaque mois. Merci infiniment !"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "毎月%@のチップを送っています。本当にありがとうございます！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "매월 팁 %@을(를) 보내고 있습니다. 정말 감사합니다!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Você dá %@ de gorjeta todo mês. Muito obrigado!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你每月打赏 %@。非常感谢！"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你每月給 %@ 的小費。非常感謝！"
+          }
+        }
+      }
+    },
+    "You tip every month. Thank you so much!" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du gibst jeden Monat Trinkgeld. Vielen, vielen Dank!"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dejas una propina cada mes. ¡Muchísimas gracias!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous laissez un pourboire chaque mois. Merci infiniment !"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "毎月チップを送っています。本当にありがとうございます！"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "매월 팁을 보내고 있습니다. 정말 감사합니다!"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Você dá uma gorjeta todo mês. Muito obrigado!"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你每月都打赏。非常感谢！"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你每月都給小費。非常感謝！"
+          }
+        }
+      }
+    },
+    "You tipped %@, one time." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du hast einmalig %@ Trinkgeld gegeben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Has dejado %@ de propina, una vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous avez laissé %@ de pourboire, une fois."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@のチップを1回送りました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "팁 %@을(를) 한 번 보냈습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Você deu %@ de gorjeta, uma única vez."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你打赏了 %@，一次性。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "你給了 %@ 的小費，單次。"
           }
         }
       }
@@ -106364,6 +108667,58 @@
         }
       }
     },
+    "one time" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "einmalig"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "una vez"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "une fois"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "1回のみ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "한 번"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "uma única vez"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "一次性"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "單次"
+          }
+        }
+      }
+    },
     "over the internet" : {
       "localizations" : {
         "de" : {
@@ -108042,6 +110397,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "聲音鍵"
+          }
+        }
+      }
+    },
+    "the Tip Jar" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "das Trinkgeldglas"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "el bote de propinas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "le pot à pourboires"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "チップジャー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "팁 상자"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "o pote de gorjetas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "小费罐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "小費罐"
           }
         }
       }

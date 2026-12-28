@@ -1,0 +1,747 @@
+{
+  "appPolicies": {
+    "eula": "",
+    "policies": [
+      {
+        "locale": "en_US",
+        "policyText": "",
+        "policyURL": ""
+      }
+    ]
+  },
+  "identifier": "71A00001",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "1.00",
+      "familyShareable": false,
+      "internalID": "B004CEF3",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 1",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.001",
+      "referenceName": "One-Time Tip 1",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "2.00",
+      "familyShareable": false,
+      "internalID": "FDCFCF6F",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 2",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.002",
+      "referenceName": "One-Time Tip 2",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "3.00",
+      "familyShareable": false,
+      "internalID": "1B7179F6",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 3",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.003",
+      "referenceName": "One-Time Tip 3",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "4.00",
+      "familyShareable": false,
+      "internalID": "27CAF7AC",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 4",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.004",
+      "referenceName": "One-Time Tip 4",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "5.00",
+      "familyShareable": false,
+      "internalID": "2BD13E57",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 5",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.005",
+      "referenceName": "One-Time Tip 5",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "6.00",
+      "familyShareable": false,
+      "internalID": "590C222F",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 6",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.006",
+      "referenceName": "One-Time Tip 6",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "7.00",
+      "familyShareable": false,
+      "internalID": "1A9D833B",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 7",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.007",
+      "referenceName": "One-Time Tip 7",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "8.00",
+      "familyShareable": false,
+      "internalID": "9F4741EE",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 8",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.008",
+      "referenceName": "One-Time Tip 8",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "9.00",
+      "familyShareable": false,
+      "internalID": "DAE6919B",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 9",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.009",
+      "referenceName": "One-Time Tip 9",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "10.00",
+      "familyShareable": false,
+      "internalID": "BEF22F68",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 10",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.010",
+      "referenceName": "One-Time Tip 10",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "15.00",
+      "familyShareable": false,
+      "internalID": "254CD73E",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 15",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.015",
+      "referenceName": "One-Time Tip 15",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "20.00",
+      "familyShareable": false,
+      "internalID": "D339B676",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 20",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.020",
+      "referenceName": "One-Time Tip 20",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "25.00",
+      "familyShareable": false,
+      "internalID": "DABC5698",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 25",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.025",
+      "referenceName": "One-Time Tip 25",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "30.00",
+      "familyShareable": false,
+      "internalID": "5AF7C51C",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 30",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.030",
+      "referenceName": "One-Time Tip 30",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "40.00",
+      "familyShareable": false,
+      "internalID": "D5A7650F",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 40",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.040",
+      "referenceName": "One-Time Tip 40",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "50.00",
+      "familyShareable": false,
+      "internalID": "623D35A7",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 50",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.050",
+      "referenceName": "One-Time Tip 50",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "75.00",
+      "familyShareable": false,
+      "internalID": "32C0188F",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 75",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.075",
+      "referenceName": "One-Time Tip 75",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "100.00",
+      "familyShareable": false,
+      "internalID": "F2BD6507",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 100",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.100",
+      "referenceName": "One-Time Tip 100",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "150.00",
+      "familyShareable": false,
+      "internalID": "65B60864",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 150",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.150",
+      "referenceName": "One-Time Tip 150",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "200.00",
+      "familyShareable": false,
+      "internalID": "CD5E1D47",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 200",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.200",
+      "referenceName": "One-Time Tip 200",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "250.00",
+      "familyShareable": false,
+      "internalID": "DA5667DF",
+      "localizations": [
+        {
+          "description": "Thank you! Sill stays free for everyone.",
+          "displayName": "One-Time Tip 250",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "me.saffer.sill.tip.once.250",
+      "referenceName": "One-Time Tip 250",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "6816359860",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [
+    {
+      "id": "71A00002",
+      "localizations": [],
+      "name": "Monthly Tip",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "1.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "8F24C63E",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 1",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.001",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 1",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "B309DAC7",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 2",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.002",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 2",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "3.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "6F998972",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 3",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.003",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 3",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "4.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "AD4B3330",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 4",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.004",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 4",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "5.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "F540F085",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 5",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.005",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 5",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "6.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "E3EEDA1A",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 6",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.006",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 6",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "7.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "965AC920",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 7",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.007",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 7",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "8.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "7B3FBD5A",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 8",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.008",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 8",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "9.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "F17C21EE",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 9",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.009",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 9",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "10.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "4F929182",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 10",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.010",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 10",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "15.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "94AD1863",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 15",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.015",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 15",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "20.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "7A73BD35",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 20",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.020",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 20",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "25.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "F7764BE4",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 25",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.025",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 25",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "30.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "984B7263",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 30",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.030",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 30",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "40.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "91AE6E61",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 40",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.040",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 40",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "50.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "A914B235",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 50",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.050",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 50",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "75.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "B1F9B8CE",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 75",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.075",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 75",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "100.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "7065F89C",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "Supports Sill's updates. Unlocks nothing.",
+              "displayName": "Monthly Tip 100",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "me.saffer.sill.tip.monthly.100",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Monthly Tip 100",
+          "subscriptionGroupID": "71A00002",
+          "type": "RecurringSubscription",
+          "winbackOffers": []
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

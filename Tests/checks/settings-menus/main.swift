@@ -43,7 +43,7 @@ for row in settings {
 check("the first screen's settings: Quality, Resolution and Frame Rate (one card) and Full Screen, nothing else",
       M.firstScreenRows.filter { $0.kind == .setting } == [.stream, .fullScreen])
 check("the first screen: the callouts, the card, Full Screen, Favorites, the menus, the version", M.firstScreenRows == [.notices, .stream, .fullScreen, .favorites, .menus, .version])
-check("fifty-five settings in all: the fifty-one, the Keys group in three, Key Row, and Autocorrect and Suggestions", settings.count == 55)
+check("fifty-six settings in all: the fifty-one, the Keys group in three, Key Row, Autocorrect and Suggestions, and the Tip Jar", settings.count == 56)
 check("no page lists what the screens place themselves (the menus, the version, This iPad, the problem, the line while loading)",
       Page.allCases.allSatisfy { p in !M.rows(p).contains { [.favorites, .menus, .version, .deviceHeading, .problem, .macStatus, .notices].contains($0) } })
 check("page(of:) agrees", settings.allSatisfy { r in M.page(of: r).map { M.rows($0).contains(r) } ?? M.firstScreenRows.contains(r) })
@@ -62,7 +62,7 @@ let expected: [Page: [Row]] = [
     .recording: [.recording],
     .connection: [.connectionTest, .directWireless, .sillHostNote, .awayFromHome, .highFrameRateAway, .name, .keepInBackground, .liveActivities, .unlock],
     .look: [.appIcon, .cameraCorner, .hingeDown, .language],
-    .about: [.tour, .thanks],
+    .about: [.tour, .tips, .thanks],
 ]
 for p in Page.allCases { check("\(p.rawValue): its rows in order", M.rows(p) == expected[p]) }
 
@@ -140,7 +140,7 @@ all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWir
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.liveActivities = true; all.fullScreen = true
-all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
+all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera = true; all.fastScreen = true; all.language = true; all.tips = true
 check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
 
 // An iPhone on a new Mac: no Pencil, no Look but the icon, no Mac key commands.
@@ -309,8 +309,11 @@ var islandPhone = bare; islandPhone.aroundCamera = true
 check("an iPhone with a Dynamic Island: Around the Camera, not the hinge's row", M.shows(.cameraCorner, islandPhone) && !M.shows(.hingeDown, islandPhone)
       && !M.shows(.cameraCorner, phone) && !M.shows(.cameraCorner, pad) && M.summary(.look, islandPhone, device: "iPhone") == "Around the Camera")
 check("Hinge Down When Sideways on the Duo alone", M.shows(.hingeDown, duo) && !M.shows(.hingeDown, phone) && !M.shows(.hingeDown, pad))
-check("About and Help, the setup in it but on a Mac that runs the iPad app", M.summary(.about, all, device: "iPad") == "The tour, What’s New, setup, Sponsors and Contributors"
-      && M.summary(.about, { var h = all; h.setup = false; return h }(), device: "iPad") == "The tour, What’s New, Sponsors and Contributors" && !M.Here().setup)
+check("About and Help, the setup in it but on a Mac that runs the iPad app", M.summary(.about, all, device: "iPad") == "The tour, What’s New, setup, the Tip Jar, Sponsors and Contributors"
+      && M.summary(.about, { var h = all; h.setup = false; return h }(), device: "iPad") == "The tour, What’s New, the Tip Jar, Sponsors and Contributors" && !M.Here().setup)
+check("the Tip Jar only where the App Store sells tips, whatever the Mac, and unsaid where it does not", [phone, pad, duo, bare, older].allSatisfy {
+    !M.shows(.tips, $0) && !M.content(.about, $0).device.contains(.tips) } && M.shows(.tips, all) && !Row.tips.macs && !M.Here().tips
+      && M.summary(.about, phone, device: "iPhone") == "The tour, What’s New, Sponsors and Contributors")
 for p in Page.allCases {
     check("\(p.rawValue): its summary is its words as a line", M.summary(p, all, device: "iPad") == M.line(M.summaryItems(p, all, device: "iPad"))
           && M.summaryItems(p, all, device: "iPad").count > 0)
@@ -337,7 +340,7 @@ for key in M.anchorKeys {
     let page = M.startPage(page: nil, scroll: key)
     check("\(key): opens on \(row.rawValue)'s page", page == M.page(of: row) && (page.map { M.rows($0).contains(row) } ?? M.firstScreenRows.contains(row)))
 }
-let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "mic": .microphone, "gamepad": .gameController,
+let landings: [String: Row] = ["touch": .touchMode, "thanks": .thanks, "tips": .tips, "mic": .microphone, "gamepad": .gameController,
                                "mute": .sendAudio, "pip": .pictureInPicture, "vdesk": .virtualDesktop, "fill": .virtualDisplay, "commands": .keys,
                                "fullscreen": .fullScreen, "name": .name, "files": .sendFiles, "camera": .camera, "typing": .hideThumbnails,
                                "stats": .statsForNerds, "textfields": .textFields, "suggestions": .suggestions, "keys": .rowKeys, "keyrow": .keyRow, "laptop": .laptopKeys, "dictation": .keys, "shake": .shake, "hinge": .hingeDown, "aa": .hideAa, "language": .language, "setup": .tour, "evenmotion": .evenMotion]
@@ -385,6 +388,7 @@ check("the search over the list of menus on two pages, under the header in one l
       && panel.components(separatedBy: "if foot { searchField.inColumn(").count == 2 && panel.components(separatedBy: "if foot, finds {\n").count == 2)
 check("the harness's keys through SettingsMenus", panel.contains("UserDefaults.standard.string(forKey: \"SillSettingsScroll\").flatMap(SettingsMenus.anchor)")
       && panel.contains("SettingsMenus.startPage(page: UserDefaults.standard.string(forKey: \"SillSettingsPage\")"))
+check("the Tip Jar's row: the panel asks the App Store's side as Settings opens", panel.contains("h.tips = tipStore.offered") && panel.contains("tipStore.settingsOpened()"))
 check("the menus card from SettingsMenus, with each summary where the look has them (SettingsLook)", panel.contains("let shown = SettingsMenus.menus(h)")
       && panel.contains("ForEach(look.cards(shown), id: \\.self) { card in")
       && panel.contains("MenuRow(title: p.title, lines: look.lines(SettingsMenus.summaryItems(p, h, device: device))) { open(p) }"))

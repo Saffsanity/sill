@@ -2459,6 +2459,12 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   ends count, iOS's crash report cut to one line, what Copy Details for Support copies beside Copy, and the line for a paired
   Mac's log; pure, `Tests/checks/last-close`; pbxproj 5261/5262; `LastCloseKeeper`, 5263/5264, hears iOS (its notices, the
   network, MetricKit) and StreamClient, and keeps it in UserDefaults, on this device alone),
+  `TipJar` (the Tip Jar, docs/tip-jar-plan.md: the products' ids, the 27 App Store countries with no tips,
+  `noTipsIn`, the buttons, what a typed amount finds, the steps `TipFlow` whose Are You Sure? makes the only `ConfirmedTip`
+  and whose Yes waits 0.7 s, every word; no switch, the App Store's products are it; pure, `Tests/checks/tip-jar`; pbxproj
+  71B071A1/71F071A1), `TipStore` (its App Store side, the only purchase in the app, and DEBUG `-SillTips`'s `TipMock`; 71A2),
+  `TipJarPage` (its page, a sheet from Settings › About and Help; 71A3; no other file imports StoreKit),
+  `TipJar.storekit` (the first 39 products for Xcode's stand-in App Store, in no target),
   `ThanksPage` (issue #154: the thank-you page, a sheet from the Settings panel's Sponsors and Contributors row above
   the version: the sponsors, how many more sponsor privately, the contributors and what each brought, every name
   opening the person's GitHub page; its list is `Thanks`, `Sources/SillMenuBar/Thanks.swift`, compiled in from Sill for
@@ -3050,7 +3056,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   smooth", the settings panel) is out of the README and the App Store since 0.7.0, kept for its URL.
   `.github/FUNDING.yml` — the Sponsor button: GitHub Sponsors, Buy Me a
   Coffee and Ko-fi (since 2026-12-14). Tip links live there, in the
-  README's Tips and on the site (its home page, contribute page and terms), never in the iOS app:
+  README's Tips and on the site (its home page, contribute page and terms), never in the iOS app
+  (its own Tip Jar goes through the App Store alone, docs/tip-jar-plan.md):
   a platform added to one is added to all of them. `SECURITY.md` — how to
   report a vulnerability (support@getsill.app, never a public issue) and what
   is in scope. `.github/ISSUE_TEMPLATE/` — issue forms: a bug report, an idea,

@@ -406,7 +406,7 @@ for file in files {
         if !(line.contains(".typedOnLaptopKeyboard()") || (n + 1 < lines.count && lines[n + 1].contains(".typedOnLaptopKeyboard()"))) { bare.append(file) }
     }
 }
-check(fields == 13, "\(fields) text fields in the app, 13 known")
+check(fields == 14, "\(fields) text fields in the app, 14 known")
 check(bare == ["ContentView.swift", "ContentView.swift", "UnlockChip.swift"], "without .typedOnLaptopKeyboard(): \(bare)")
 
 print("own-field-keys: \(checks) checks, \(failures) failed")

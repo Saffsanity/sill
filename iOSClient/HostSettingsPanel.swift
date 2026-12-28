@@ -324,6 +324,9 @@ struct HostSettingsPanel: View {
     /// switches of that group turn too (`rowSwitch`). DEBUG `-SillKeyRowEditor <words>` opens it at once, for a photo.
     @State private var keyRowShown = HostSettingsPanel.keyRowAtStart
     @ObservedObject private var keyRows = KeyRowStore.shared
+    /// The Tip Jar (TipStore; docs/tip-jar-plan.md): whether its row shows, and its page over the pane.
+    @ObservedObject private var tipStore = TipStore.shared
+    @State private var tipsShown = HostSettingsPanel.tipsAtStart
     /// Files from the Mac (docs/files-plan.md §9): Ask Before Receiving Files, on unless turned off; Save Photos and
     /// Videos to Photos, off unless turned on (it asks for add-only access as it goes on). Read by StreamClient+Files.
     @AppStorage(StreamClient.askBeforeReceivingKey) private var askBeforeReceiving = true
@@ -405,6 +408,16 @@ struct HostSettingsPanel: View {
     private static var keyRowAtStart: Bool {
         #if DEBUG
         UserDefaults.standard.string(forKey: "SillKeyRowEditor") != nil
+        #else
+        false
+        #endif
+    }
+
+    /// DEBUG `-SillTips <state>`: the Tip Jar's page open at that state as the pane appears, with made-up products (TipMock);
+    /// never in Release.
+    private static var tipsAtStart: Bool {
+        #if DEBUG
+        TipStore.shared.mock?.opensPage == true
         #else
         false
         #endif
@@ -531,6 +544,7 @@ struct HostSettingsPanel: View {
         }
         // Sponsors and Contributors' page, here once for the same reason.
         .sheet(isPresented: $thanksShown) { ThanksPage() }
+        .sheet(isPresented: $tipsShown) { TipJarPage(device: device) }
         #if DEBUG
         // What to try by hand in a test build (Trials), once here for the same reason. Never in Release.
         .modifier(TrialsSheet(client: client))
@@ -546,6 +560,7 @@ struct HostSettingsPanel: View {
             #if DEBUG
             Moves.step("rows made")
             #endif
+            tipStore.settingsOpened()       // the App Store's tips, if it has any here: the Tip Jar's row
             // Opened at a row: its menu's page at once, with no motion of its own under the pane's.
             if let startRow, page == nil, let its = SettingsMenus.page(of: startRow) {
                 var still = Transaction()
@@ -1706,6 +1721,7 @@ struct HostSettingsPanel: View {
         h.syncOwnNotices = syncNotices
         if let info = client.macInfo, case .pairThisDevice = awayState(info) { h.pairsHere = true }
         h.aroundCamera = aroundCamera
+        h.tips = tipStore.offered
         return h
     }
 
@@ -1802,6 +1818,7 @@ struct HostSettingsPanel: View {
         case .hideAa: return AnyView(hideAaRow)
         case .language: return AnyView(languageRow)
         case .tour: return AnyView(tour)
+        case .tips: return AnyView(tips)
         case .thanks: return AnyView(thanks)
         }
     }
@@ -1905,6 +1922,7 @@ struct HostSettingsPanel: View {
         case .settingsTour: return AnyView(settingsTourControl)
         case .whatsNew: return AnyView(whatsNewControl)
         case .setUpAgain: return AnyView(setUpAgainControl)
+        case .tips: return AnyView(tipsControl)
         case .thanks: return AnyView(thanksControl)
         }
     }
@@ -2149,6 +2167,23 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var setUpAgainControl: some View {
         tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)
+    }
+
+    @ViewBuilder private var tipsControl: some View {
+        Button { tipsShown = true } label: {
+            HStack(spacing: 10) {
+                RowName(TipJar.Copy.rowTitle).foregroundStyle(Palette.accent)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Palette.muted)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .rowFrame()
     }
 
     @ViewBuilder private var thanksControl: some View {
@@ -2964,6 +2999,7 @@ struct HostSettingsPanel: View {
         case .settingsTour: return TourPolicy.settingsTourTitle
         case .whatsNew: return TourPolicy.whatsNewTitle
         case .setUpAgain: return SetupCopy.settingsTitle
+        case .tips: return TipJar.Copy.rowTitle
         case .thanks: return Thanks.Copy.rowTitle
         }
     }
@@ -3075,7 +3111,7 @@ struct HostSettingsPanel: View {
         case .hingeDown: return on(hingeDownOnly)
         case .hideAa: return on(hidesAa)
         case .language: return AppLanguage.ofThisApp ?? ""
-        case .fullScreen, .keyRow, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .settingsTour, .whatsNew, .setUpAgain, .thanks: return ""
+        case .fullScreen, .keyRow, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .settingsTour, .whatsNew, .setUpAgain, .tips, .thanks: return ""
         }
     }
 
@@ -3173,6 +3209,7 @@ struct HostSettingsPanel: View {
         case .hideAa: return [AaButton.Copy.footnote]
         case .language: return [Self.languageFooter]
         case .tour: return [TourPolicy.takeTourFootnote(device: device)]
+        case .tips: return [TipJar.Copy.rowFootnote]
         case .thanks: return [Thanks.Copy.rowFootnote]
         case .resolution, .frameRate, .fillDesktop, .cameraPosition, .standardFunctionKeys, .sendPhotos, .askBeforeReceiving, .savePhotos,
              .syncOwnNotices, .recordSound, .settingsTour, .whatsNew, .setUpAgain: return []
@@ -3248,6 +3285,15 @@ struct HostSettingsPanel: View {
             Rows { one(.appIcon) }
             Footnote(text: AppIconChoice.Copy.footnote(device: device))
         }
+    }
+
+    /// The Tip Jar: one row that opens its page (TipJarPage), with its footnote. Only while the App Store sells tips here
+    /// (SettingsMenus.shows, TipStore.offered).
+    @ViewBuilder private var tips: some View {
+        Rows {
+            one(.tips)
+        }
+        Footnote(text: TipJar.Copy.rowFootnote)
     }
 
     /// Sponsors and Contributors (issue #154): one row, before the version, that opens the thank-you page (ThanksPage,
