@@ -29,6 +29,11 @@ def code(text):
 
 files = {os.path.basename(p): code(open(p, encoding="utf-8").read()) for p in sorted(glob.glob(os.path.join(folder, "*.swift")))}
 OURS = "FullRateAnimation.swift"
+# A test build's own page (Trials, DEBUG alone): one sheet and nothing in it that moves, so nothing below counts it.
+trials = files.pop("TrialsPage.swift", "")
+rule(len(re.findall(r"\.(?:sheet|popover|fullScreenCover)\(", trials)) <= 1
+     and not re.search(r"withAnimation|\.animation\(|\.transition\(|phaseAnimator|eyframeAnimator|TimelineView|CADisplayLink|\bCA[A-Z]\w*Animation|UIHosting|animated: true", trials),
+     "the Trials page of a test build animates nothing", "TrialsPage.swift: take the animation out")
 
 
 def found(pattern, skip=()):

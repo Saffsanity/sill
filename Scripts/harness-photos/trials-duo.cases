@@ -1,0 +1,12 @@
+# Trials (iOSClient/TrialsPage.swift, a test build's page of what to try by hand) on the agents' Duo (iOS 27.1): its row at
+# the foot of Settings, the page with nothing said yet and with a pass, a failure and a note, closed, open flat and like a book.
+#   Scripts/harness-photos.sh Scripts/harness-photos/trials-duo.cases
+row-closed        -SillLayout device -SillSettings 1 -SillSettingsEnd 1 -SillTrials row --pose=closed-upright
+page-closed       -SillLayout device -SillSettings 1 -SillTrials sample --pose=closed-upright
+answered-closed   -SillLayout device -SillSettings 1 -SillTrials answered --pose=closed-upright
+row-flat          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsEnd 1 -SillTrials row
+page-flat         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTrials sample
+answered-flat     -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTrials answered
+answered-book     -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillTrials answered --pose=book
+answered-large    -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillTrials answered -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+none-flat         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsEnd 1

@@ -242,6 +242,8 @@ Scripts/sync-strings.sh                 # after changing words a person reads: t
 Scripts/strings.py missing|export|add ja | import ja ja.csv   # a language as one table for a translator, and back (docs/DEVELOPMENT.md, Translations)
 Scripts/steps.sh new | list | find 349  # the step files (docs/steps): this branch's, the newest first, a pull request's
 python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-11-12, right after `git merge origin/main` stops
+Scripts/trials.py make --tree DIR        # into an assembled test tree, before the devices' app is built: DIR/iOSClient/Trials.json, the steps for Noah of every open pull request in it (--since COMMIT, --only 770,771, --mac "0.7.1 (4580)", or a hand-back's .json, a TRIAL.md); the DEBUG build then has Trials at the foot of Settings. Never push such a tree
+Scripts/trials.py read                   # what came of them: the files the devices sent, from Sill's folder for files on this Mac (Downloads/Sill), failures first (--tree COMMIT, --all, --json)
 Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1), "Sill agents iPad mini", "Sill agents iPad Pro" (11-inch) and "Sill agents iPhone" (iPhone 17; those three iOS 27.3), shut down
 Scripts/harness-photos.sh Scripts/harness-photos/example.cases --baseline origin/main   # harness photos of HEAD (committed) on the agents' Duo, pixel for pixel against main's, in the heavy lock
 Scripts/harness-photos.sh Scripts/harness-photos/main-iphone.cases --device iphone --sheet   # the screens a person sees most on an ordinary iPhone, with contact sheets (contact-N.png); main-ipad-mini.cases with --device ipad-mini, main-ipad-pro.cases with --device ipad-pro. `--device ipad` is the iPad Pro
@@ -1008,6 +1010,9 @@ toomany|own|moving` (DEBUG: that notice on the chip, docs/files-sync-plan.md §1
 `-SillSettingsScroll thanks` (the panel at Sponsors and Contributors' row over the version) and `-SillThanks 1` (with
 `-SillSettings 1`: its thank-you page open over the panel, issue #154; DEBUG only; `-SillThanks 2` the same scrolled to
 the Contributors, Sill's maker first),
+`-SillTrials sample|answered|row|page|note` (with `-SillSettings 1`, DEBUG only; `page`: the build's own list, open; `note`: that with the cursor in the first note; the others: a made-up list of trials, its page open over the panel
+with nothing said yet, or with a pass, a failure and a note; `row`: the page closed, its row over the version, which
+`-SillSettingsEnd 1` shows; nothing is kept or sent: `Scripts/harness-photos/trials-*.cases`),
 `-SillMacLocked 1|2|unlocking` (the mock Mac's screen locked, switched to another
 user, or just unlocked: no windows, apps or clipboard, the cover over the stream,
 the drawer's and the panel header's line, docs/locked-mac-plan.md), and in

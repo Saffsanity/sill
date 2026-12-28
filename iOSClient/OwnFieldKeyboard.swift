@@ -235,13 +235,20 @@ final class OwnFieldBoard: ObservableObject {
             move(0.25) { box.transform = CGAffineTransform(translationX: 0, y: -up) }
             return
         }
-        // Rows: scrolled until the field shows.
+        // Rows: scrolled until the field shows. The nearest that can scroll: a field of several lines may have one of its own around it.
         var above = field.superview
-        while let v = above, !(v is UIScrollView && !(v is UITextView)) { above = v.superview }
+        while let v = above, !((v as? UIScrollView).map { !($0 is UITextView) && $0.contentSize.height > $0.bounds.height } ?? false) { above = v.superview }
+        #if DEBUG
+        let all = sequence(first: field as UIView, next: \.superview).compactMap { $0 as? UIScrollView }
+        print("own field: scroll views around it: " + all.map { "\(type(of: $0)) \(Int($0.contentSize.height)) in \(Int($0.bounds.height)) at \(Int($0.contentOffset.y))" }.joined(separator: ", "))
+        #endif
         guard let rows = above as? UIScrollView else { return }
         let drawn = field.convert(field.bounds, to: window)
         let up = OwnField.lift(top: drawn.minY, foot: drawn.maxY, keys: keysTop, least: rows.convert(rows.bounds, to: window).minY + 8)
         let most = max(rows.contentOffset.y, rows.contentSize.height + rows.adjustedContentInset.bottom - rows.bounds.height)
+        #if DEBUG
+        print("own field: at \(Int(drawn.minY)) to \(Int(drawn.maxY)), the keys at \(Int(keysTop)): \(up > 0 ? "up \(Int(up)) of \(Int(most - rows.contentOffset.y))" : "clear")")
+        #endif
         guard up > 0 else { return }
         Moves.moved()
         rows.setContentOffset(CGPoint(x: rows.contentOffset.x, y: min(most, rows.contentOffset.y + up)), animated: true)

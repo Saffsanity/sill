@@ -656,6 +656,9 @@ check_app() {
     plist_value NSMicrophoneUsageDescription "$plist" >/dev/null || fail "$app has no NSMicrophoneUsageDescription: Share Microphone's permission prompt would crash it."
     [ -f "$app/PrivacyInfo.xcprivacy" ] || fail "$app has no PrivacyInfo.xcprivacy: App Store Connect refuses an upload whose required-reason APIs aren't declared (ITMS-91053)."
     plutil -lint -s "$app/PrivacyInfo.xcprivacy" || fail "$app/PrivacyInfo.xcprivacy is not a valid property list."
+    # Trials (iOSClient/Trials.swift), what to try by hand in a test build: never in a build people get.
+    [ ! -e "$app/Trials.json" ] || fail "$app holds Trials.json, the list of a test build: the Release configuration must leave it out (EXCLUDED_SOURCE_FILE_NAMES)."
+    ! grep -a -q -F "Nobody wrote down what failure looks like here" "$app/Sill" || fail "$app holds the Trials page of a test build: it was not built as Release."
     # Recording the stream (#284): its movies go to Documents/Sill Recordings, which Files shows only with both keys.
     for key in UIFileSharingEnabled LSSupportsOpeningDocumentsInPlace; do
         value="$(plist_value "$key" "$plist")" || value="missing"
