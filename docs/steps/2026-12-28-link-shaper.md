@@ -35,6 +35,9 @@ Each dropped device connected again 3 s later and was dropped again, four times 
 0.3 s; it costs more in how far behind (6.2 s at 1 Mbit/s, 3.5 s at 2). The lines were "too far behind (… its oldest frame
 waiting 10 s)" (Backlog.ceilingWait) at 0.5 and "not draining for 4 s" (Backlog.deadAfter) at 1 and 2.
 
+With a send buffer of 512 KB instead of 128 (macOS may grow its own) the same drops: the window at 0.5 Mbit/s at 9.2 s and
+Retina at 1 Mbit/s at 8.0 s, both without a picture; Retina at 2 Mbit/s had its first picture at 9.7 s and was dropped at 13.4.
+
 Streams below Low (30 fps, a keyframe of 56, 75 or 90 KB every 4 s), first picture / how far behind (the median), no loss and
 2 % lost; none was dropped:
 
