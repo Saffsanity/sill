@@ -104,6 +104,7 @@ number	DesktopDisplays.startGeneration	1	main	main
 number	DesktopPick.generation	1	main	main	
 number	DeviceTakes.generation	1	main	main	
 number	DictatedBreak.checkedGeneration	2	claimed	#774 ios-suggestions	
+number	DictatedBreak.completionGeneration	3	claimed	#779 tap-suggestions-mac	
 number	DictatedBreak.generation	1	main	main	
 number	Gamepad.generation	1	main	main	
 number	HDRWire.generation	1	main	main	
@@ -286,6 +287,7 @@ field	DictatedBreak.after	String?	claimed	#774 ios-suggestions	skipped
 field	DictatedBreak.answer	Int?	main	main	skipped
 field	DictatedBreak.ask	Int?	main	main	skipped
 field	DictatedBreak.backspaces	Int?	main	main	skipped
+field	DictatedBreak.blind	Bool?	claimed	#779 tap-suggestions-mac	skipped
 field	DictatedBreak.dropped	Int?	main	main	skipped
 field	DictatedBreak.field	Int?	main	main	skipped
 field	DictatedBreak.otherwise	String?	claimed	#774 ios-suggestions	skipped

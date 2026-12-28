@@ -254,7 +254,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `events` typing its backspaces then its text with line breaks as ⇧Return, which
   the Mac types only while that field has the keyboard, else `dropped`), sent
   only to a host whose `WindowList.dictatedBreaks` is 1 or more, and, to one of 2, a checked correction of
-  the device's own keyboard (`after`, `otherwise`, `checkedEvents`); checked in
+  the device's own keyboard (`after`, `otherwise`, `checkedEvents`), and to one of 3 a word picked on the device (`blind`); checked in
   `Tests/checks/line-break-field` and `Tests/checks/soft-newlines`.
   `Pen.swift` — `PenInput` and
   `PenSample` (kind 45, device → host: an Apple Pencil on the stream as a pen,
@@ -547,7 +547,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `TextFocusWhy` (why a device is told "none", "editable" or a tap, in the log's words: a role and macOS's answer, never a
   field's text; pure, `Tests/checks/log-lines`),
   `TextPlacePolicy.swift` (pure: the kind of place, `TextFocus.place`, by the app and the element, a person's own two lists, and
-  `CaretCheck`, whether a device's correction still has its word before the cursor; the same check),
+  `CaretCheck`, whether a device's correction or a word picked there still has its letters before the cursor, and whether what is
+  selected behind it is the field's own completion; the same check),
   `TextFocusTestHook` (TEST ONLY: a synthetic host's made-up text fields, `SILL_TEST_TEXT_FOCUS`), `StreamServer`
   (Network.framework + Bonjour `_sill._tcp`, both
   directions, keepalive, ping echo, client-stats print; in Sill.app a failed home listener built again
@@ -1845,7 +1846,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   as a device of 0.6.2 sends it, ⌘ with it, ⌥ with Non-US #, and a backslash
   typed as text with ⌥ held, a verdict for each as it would be posted, and the
   window lists' `keyRepeat` 2. `Scripts/focus-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-21-text-focus.md):
-  Keyboard for Text Fields' Mac side on one synthetic loopback host with made-up fields, four test clients.
+  Keyboard for Text Fields' Mac side on one synthetic loopback host with made-up fields, four test clients; and
+  checked edits: a correction's and a picked word's (docs/steps/2026-12-28-tap-suggestions-mac.md).
   `Scripts/typed-keys-check/live.py OUT` (TEST ONLY; docs/steps/2026-12-15-typed-keys.md), and `row.py OUT` beside it (what the key row's modifiers make of typing; docs/steps/2026-12-22-typing-bugs.md)
   runs one synthetic test host on loopback (about 10 s) with the dry run's input log and sends typed text ("Hello,
   World! é 你好 😀 @#€", "WORD", a Return between capitals, "x" with ⌘ held): what each would post on this Mac's
@@ -2474,7 +2476,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   line under the finger and the three choices over the picture's foot, `SwipeWordsOver`; A4041/F4041) and `SwipeRecorder` (DEBUG alone: a person's swipes kept on the
   device to be measured; A4042/F4042); the pure ones in `Tests/checks/swipe-typing`,
   `TapSuggestions` (Word Suggestions on Laptop Keyboard, `Sill.tapSuggestions`, as Swipe to Type until it is touched: the letters of the word being tapped
-  and what forgets them, `TapWord`; the three words as they show, `TapShelf`; both at work, `TapSession`; which words, `SwipeWords.suggestions`; pure,
+  and what forgets them, `TapWord`; the three words as they show, `TapShelf`; both at work, `TapSession`; which words, `SwipeWords.suggestions`; the one checked edit a Mac that looks first is sent, `looked`; pure,
   `Tests/checks/tap-suggestions`; its glue is `SwipeToTypeView`'s and `LaptopTyping`'s; A4045/F4045),
   `AppIconChoice` (the Home Screen icon, the person's choice: the original, the primary, or one of ten alternates,
   the community's three and Sill's own seven; their categories, Sill, Community, Devices, Retro and Playful; which

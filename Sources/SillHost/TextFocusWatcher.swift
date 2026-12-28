@@ -12,8 +12,8 @@ import StreamProtocol
 /// run-loop source may not be serviced), and a few times after a click (TextFocusPolicy.looks). Callbacks hop with Task,
 /// never assumeIsolated, because the CLI can drain the main queue on a worker thread. Only metadata is read, never the
 /// field's value; the log says "editable", "none" or "a tap" and why (TextFocusWhy): at most a role, no app's name. The one
-/// exception is a device's checked correction (`check`), for which what stands before the cursor is compared with what the
-/// device typed.
+/// exception is a device's checked correction or a word picked there (`check`), for which what stands before the cursor is
+/// compared with what the device typed.
 @MainActor
 final class TextFocusWatcher {
     typealias Tracker = TextFocusTracker<ObjectIdentifier>
@@ -230,39 +230,41 @@ final class TextFocusWatcher {
 
     // MARK: A checked correction (kind 56, CaretCheck)
 
-    /// Whether what stands before the cursor ends with `after`, once the app had its time to take the keys sent before it.
-    /// Always answered, by the last look's time and a little, an app that hangs included.
-    func check(after: String, _ done: @escaping (Bool) -> Void) {
+    /// Whether what stands before the cursor ends with `after`, once the app had its time to take the keys sent before it:
+    /// `.matches`, `.completed` or `.no`. Always answered, by the last look's time and a little, an app that hangs included.
+    /// `blind`: a field that cannot be read is trusted, and a terminal is not read.
+    func check(after: String, blind: Bool, _ done: @escaping (CaretCheck.Verdict) -> Void) {
         let began = Self.now
         var answered = false
-        func answer(_ matches: Bool) {
+        func answer(_ verdict: CaretCheck.Verdict) {
             guard !answered else { return }
             answered = true
-            done(matches)
+            done(verdict)
         }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(CaretCheck.hold - 0.02))
-            answer(false)
+            answer(.no)
         }
         Task { @MainActor [weak self] in
             for (i, at) in CaretCheck.looks.enumerated() where !answered {
                 let wait = began + at - Self.now
                 if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-                guard let self, !answered else { return answer(false) }
-                switch CaretCheck.judge(await self.before(after.utf16.count), after: after, last: i == CaretCheck.looks.count - 1) {
-                case .matches: return answer(true)
-                case .no: return answer(false)
-                case .wait: break
-                }
+                guard let self, !answered else { return answer(.no) }
+                let verdict = CaretCheck.judge(await self.before(after.utf16.count, blind: blind), after: after, blind: blind,
+                                               last: i == CaretCheck.looks.count - 1)
+                if verdict != .wait { return answer(verdict) }
             }
         }
     }
 
-    private func before(_ count: Int) async -> CaretCheck.Read {
+    private func before(_ count: Int, blind: Bool) async -> CaretCheck.Read {
         if let test { return test.before(count, at: Self.now - testBegan) }
-        guard running, mayRead(), case .app(let app) = appToAsk() else { return .unreadable }
+        // A window of Sill's own has the keyboard: nobody is asked, as in a look (OwnApp).
+        guard running, mayRead(), case .app(let app) = appToAsk(), OwnApp.asksFocus(front: app, ownKey: NSApp?.keyWindow != nil) else { return .noAnswer }
+        if isTerminal(app), blind { return .unreadable }
+        let anyApp = source == .desktop, bundle = terminal?.bundle
         return await withCheckedContinuation { [reader] waiting in
-            reader.queue.async { waiting.resume(returning: reader.before(count, app: app)) }
+            reader.queue.async { waiting.resume(returning: reader.before(count, app: app, anyApp: anyApp, bundle: bundle)) }
         }
     }
 

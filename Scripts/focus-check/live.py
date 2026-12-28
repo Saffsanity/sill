@@ -195,9 +195,42 @@ def corrections(out):
     verdict(all(a != b for a, b in zip(states, states[1:])), f"nor a state again because the kind changed ({states})")
 
 
+def picks(out):
+    """Word Suggestions (docs/steps/2026-12-28-tap-suggestions-mac.md): a word picked on the device, put in by the Mac after a look:
+    the field's own completion goes first, a second edit straight behind waits its turn, a letter typed at the Mac itself (by
+    the host's own clock, at 10 s) stops it, and a field that cannot be read takes it unchecked."""
+    fields = "completes 0.1,0.1,0.4,0.05;field 0.1,0.3,0.4,0.05;silent 0.1,0.7,0.4,0.05;+10 p"
+    host = Host(out, "picks", fields)
+    def typed(text, at): return "--input=" + json.dumps({"text": {"_0": text}}) + f"@{at}"
+    def pick(after, back, text, at, **more):
+        return "--correct=" + json.dumps(dict({"after": after, "backspaces": back, "text": text, "blind": True}, **more)) + f"@{at}"
+    def backs(): return sum("Test input: key 51 down" in l for l in host.lines)
+    counts = {}
+    try:
+        g = client(out, "g", host.port, 20, "--text-focus", f"--tap={FIELD}@2", typed("hel", 3), pick("hel", 2, "at ", 4),
+                   pick("hat ", 1, "", 4.01), typed(",", 4.02),                         # a comma straight behind it closes up
+                   "--tap=0.2,0.32@6", typed("hel", 7), pick("hel", 1, "llo ", 13.5),   # a letter came at the Mac meanwhile
+                   "--tap=0.2,0.72@15", typed("hel", 16), pick("hel", 1, "llo ", 17), pick("hel", 1, "llo ", 18, blind=False))
+        began = time.time()
+        for name, at in (("bar", 5.5), ("note", 14.5)):
+            time.sleep(max(0, began + at - time.time())); counts[name] = backs()
+        heard, text = g.result()
+    finally:
+        host.end()
+    counts["all"] = backs()
+    print("g heard", json.dumps(heard)); print("backspaces", counts)
+    verdict("dictatedBreaks=3" in text, "the window list says dictatedBreaks 3")
+    verdict(counts["bar"] == 4, f"in an address bar: one backspace for its completion, two for the letters, one for the comma behind it ({counts['bar']})")
+    drops = [float(t) for t in re.findall(r'kind 56 at ([0-9.]+)s: \{"dropped":0\}', text)]
+    verdict(counts["note"] == counts["bar"] and any(13.7 <= t <= 14 for t in drops), f"a letter typed at the Mac: nothing taken back, and said so ({counts['note']}, {drops})")
+    verdict(counts["all"] == counts["note"] + 1, f"a field that cannot be read: typed unchecked when picked, not as a correction ({counts['all']})")
+    verdict(len(drops) == 2 and 18 <= drops[-1] <= 18.3, f"two noes in all, the last at once ({drops})")
+
+
 def main(out):
     os.makedirs(out, exist_ok=True)
     corrections(out)
+    picks(out)
     session(out)
     locked(out)
     bad = [w for ok, w in verdicts if not ok]

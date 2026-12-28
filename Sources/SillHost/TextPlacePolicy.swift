@@ -55,6 +55,17 @@ enum TextPlacePolicy {
         return TextFocusPolicy.terminals.contains(app) || editors.contains(app) || app.hasPrefix(editorFamily)
     }
 
+    static func isAddressBar(app: String?, role: String?, inPage: Bool) -> Bool {
+        app.map(browsers.contains) == true && role == "AXTextField" && !inPage
+    }
+
+    /// A hidden text area takes the typing for a page that draws its own text: what it says stands before the cursor is not what
+    /// the person sees there.
+    static func isHidden(_ frame: CGRect?) -> Bool {
+        guard let frame else { return false }
+        return frame.width < TextFocusPolicy.least.width || frame.height < TextFocusPolicy.least.height
+    }
+
     /// The kind of the place a look found, for a focus that takes text.
     static func place(_ look: TextFocusLook, _ lists: Lists) -> String {
         let app = look.details?.app
@@ -62,10 +73,8 @@ enum TextPlacePolicy {
         if choice == false || (choice == nil && (look.terminal || isCode(app))) { return TextPlace.code }
         guard case .element(let e) = look.focus, let details = look.details else { return TextPlace.closed }
         if app == spotlight || e.subrole == "AXSearchField" || e.role == "AXSearchField" || e.role == "AXComboBox" { return TextPlace.search }
-        if let app, browsers.contains(app), e.role == "AXTextField", !details.inPage { return TextPlace.search }
-        // A hidden text area takes the typing for a page that draws its own text: what it says stands before the cursor is
-        // not what the person sees there.
-        if let frame = e.frame, frame.width < TextFocusPolicy.least.width || frame.height < TextFocusPolicy.least.height { return TextPlace.closed }
+        if isAddressBar(app: app, role: e.role, inPage: details.inPage) { return TextPlace.search }
+        if isHidden(e.frame) { return TextPlace.closed }
         return details.caretReadable ? TextPlace.text : TextPlace.closed
     }
 
@@ -81,6 +90,10 @@ enum TextPlacePolicy {
 /// not match is asked for again, for a quarter of a second at most, while whatever else comes waits behind it. Anything but
 /// a match in that time drops the correction: a word of the person's stays as they typed it.
 ///
+/// A word picked on the device (Word Suggestions) comes the same way, with `blind`: where the field cannot be read at all it goes
+/// in unchecked, as every device before typed it; a terminal counts as one (`TextFocusWatcher.check`), whose text is what a program
+/// drew. Where it was read and something else stands there, nothing is replaced.
+///
 /// Pure: checked in Tests/checks/text-focus.
 enum CaretCheck {
     /// What stands before the cursor, as far back as was asked.
@@ -88,21 +101,36 @@ enum CaretCheck {
         case text(String)
         /// Something is selected, so there is no cursor to stand before (an app's own completion is, for a moment).
         case selection
+        /// The field finished what was typed by itself and selected what it added (`isCompletion`): what stands before that.
+        case completed(String)
         /// The app does not say.
         case unreadable
+        /// Nobody was asked, or no answer came in time: the Mac is locked, another app is in front, the app hangs.
+        case noAnswer
     }
 
-    enum Verdict: Equatable { case matches, wait, no }
+    /// `completed`: it matches, and the field's own completion goes first.
+    enum Verdict: Equatable { case matches, completed, wait, no }
+
+    /// Whether what is selected is a field's own completion of what was typed: in a field of one line, from the cursor to the
+    /// text's end (`length`, nil where the app does not say it). `addressBar`: a browser's own, which may say more than it shows.
+    /// The next letter typed would replace it, and so would a space. Any other selection is the person's.
+    static func isCompletion(role: String?, from: Int, count: Int, length: Int?, addressBar: Bool) -> Bool {
+        guard count > 0, from > 0, ["AXTextField", "AXComboBox", "AXSearchField"].contains(role) else { return false }
+        return addressBar || length.map { from + count >= $0 } == true
+    }
 
     /// When it is looked at, in seconds after the correction came. The last one decides.
     static let looks: [Double] = [0, 0.015, 0.03, 0.06, 0.1, 0.16, 0.24]
     /// How long other input may wait for it: past the last look, so none overtakes the correction.
     static let hold = 0.3
 
-    static func judge(_ read: Read, after: String, last: Bool) -> Verdict {
+    static func judge(_ read: Read, after: String, blind: Bool = false, last: Bool) -> Verdict {
         switch read {
-        case .unreadable: return .no
+        case .noAnswer: return .no
+        case .unreadable: return blind ? .matches : .no
         case .selection: return last ? .no : .wait
+        case .completed(let text): return ends(text, with: after) ? .completed : last ? .no : .wait
         case .text(let text): return ends(text, with: after) ? .matches : last ? .no : .wait
         }
     }

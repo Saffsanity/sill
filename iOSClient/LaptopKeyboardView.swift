@@ -29,6 +29,9 @@ final class LaptopTyping: ObservableObject {
         var field: () -> TextFocus = { TextFocus(editable: false) }
         /// Word Suggestions' switch (TapSuggestions.on).
         var suggests: () -> Bool = { false }
+        /// Whether the Mac looks before it puts a word there (TapSuggestions.macLooks), and the one checked edit it does so for.
+        var looks: () -> Bool = { false }
+        var check: (DictatedBreak) -> Void = { _ in }
         /// A line for the Mac's log (StreamClient.noteForMac).
         var note: (String) -> Void = { _ in }
     }
@@ -63,7 +66,7 @@ final class LaptopTyping: ObservableObject {
         let rules = link.rules()
         let first = swipe.landed(touch, on: key, at: time, place: place, board: board, keys: keys, latched: link.latch().latched,
                                  legends: rules.legends, refusal: swipeRefusal, suggests: suggests, capsLockSwitches: rules.capsLockSwitches)
-        if !first.typed.isEmpty { link.send(.text(first.typed)) }
+        put(first)
         if first.key { apply { $0.down(touch, on: key, at: time, $1) } } else { apply { keys, _ in keys.silent(touch, on: key, at: time) } }
     }
     func up(_ touch: Int, at time: Double) {
@@ -81,14 +84,20 @@ final class LaptopTyping: ObservableObject {
     func up(missed: () -> [String]) { if link.swipes() { swipe.up(field: link.field(), missed: missed) } }
     /// The finger that swiped lifted: its word goes to the Mac, if the cursor still stands in a text field there.
     func swiped(_ touch: Int, to place: CGPoint, at time: Double) {
-        let word = swipe.lifted(touch, at: place, time: time, refusal: swipeRefusal)
-        if !word.typed.isEmpty { link.send(.text(word.typed)) }
+        put(swipe.lifted(touch, at: place, time: time, refusal: swipeRefusal))
     }
     /// Another of the three words is tapped, or one of Word Suggestions'.
     func choose(_ place: Int) {
-        let word = swipe.choose(place, suggests: suggests)
-        if !word.typed.isEmpty { link.send(.text(word.typed)) }
+        put(swipe.choose(place, suggests: suggests))
     }
+    /// What goes to the Mac before a key or in its place: a suggestion and what follows it to be checked there, by a Mac that can.
+    private func put(_ out: SwipeTyping.Out) {
+        if link.looks(), let edit = TapSuggestions.looked(out) { link.check(edit) } else if !out.typed.isEmpty { link.send(.text(out.typed)) }
+    }
+    /// The Mac put nothing there, as something else stands before its cursor: the words are gone, the letters as they were, and the
+    /// hand feels that it did not take.
+    func refused() { if swipe.refused() { warning.notificationOccurred(.warning) } }
+    private lazy var warning = UINotificationFeedbackGenerator()
     private var suggests: Bool { TapSuggestions.allows(switchOn: link.suggests(), field: link.field()) }
 
     /// Anything of this device's may have moved the Mac's cursor (StreamClient.onCaretMayMove). This keyboard's own keys say so
