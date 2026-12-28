@@ -11,13 +11,17 @@ mkdir -p "$out"
 cd "$root"
 
 # run_mutants COMMAND [ARG...]: runs a check's mutants script. Each mutant changes the checked source
-# in one place, compiles it with the check and must make the check fail. The script's last word is
+# in one place, is compiled with the check (most of them in one build) and must make the check fail. The script's last word is
 # a count, "12 of 12 mutants caught" or "mutants caught: 12 of 12", and some scripts exit 0 whatever
 # it says, so the count decides: every mutant caught and a zero exit, or this returns 1.
 run_mutants() {
     local log="$out/mutants.log" status summary=""
     set +e
-    PYTHONUNBUFFERED=1 "$@" 2>&1 | tee "$log"   # unbuffered: each mutant's line as it is judged
+    # Through mutants_once.py: every mutant that can be a switch in one build, the others a compile each, the same
+    # verdicts from the check's own script. SILL_MUTANTS_OLD=1: the script alone, a compile a mutant.
+    local once=(python3 "$here/../mutants_once.py" "$name" --)
+    if [ -n "${SILL_MUTANTS_OLD:-}" ]; then once=(env); fi
+    PYTHONUNBUFFERED=1 "${once[@]}" "$@" 2>&1 | tee "$log"   # unbuffered: each mutant's line as it is judged
     status=${PIPESTATUS[0]}
     set -e
     summary="$(grep -E '[0-9]+ of [0-9]+ mutants caught|mutants caught: [0-9]+ of [0-9]+' "$log" | tail -n 1 || true)"
