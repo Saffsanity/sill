@@ -13,12 +13,12 @@ enum KeyRowCopy {
 
     /// The screen a layout is for: "this iPhone", "the inner screen".
     enum Screen: Equatable {
-        case iPhone, iPad, front, inner
+        case iPhone, iPad, outer, inner
         var noun: String {
             switch self {
             case .iPhone: return "this iPhone"
             case .iPad: return "this iPad"
-            case .front: return "the front screen"
+            case .outer: return "the outer screen"
             case .inner: return "the inner screen"
             }
         }
@@ -27,7 +27,8 @@ enum KeyRowCopy {
 
     static func fits(_ across: Int, limit: Int) -> String { "\(across) fit across. You can pin up to \(limit)." }
     static let duoScreen = "Duo Screen"
-    static let front = "Front", inner = "Inner"
+    /// The Duo’s two screens as the picker names them (Noah, 2026-12-27: "Outer and Inner not Front and Inner").
+    static let outer = "Outer", inner = "Inner"
     static func duoNote(inner: Bool) -> String {
         "Each Duo screen has its own keys, so what you change here stays on this one."
             + (inner ? " Folded like a laptop uses the inner screen’s." : "")
@@ -72,7 +73,7 @@ enum KeyRowCopy {
     static let newPageMade = "There’s an empty page at the end now. Drag a key onto it."
     static let newPageThere = "There’s an empty page already. Drag a key onto it."
     static let pinnedSide = "Pinned Side", left = "Left", right = "Right"
-    static func carry(to screen: Screen) -> String { "Use These Keys on \(screen == .front ? "the Front Screen" : "the Inner Screen")" }
+    static func carry(to screen: Screen) -> String { "Use These Keys on \(screen == .outer ? "the Outer Screen" : "the Inner Screen")" }
     static func carried(to screen: Screen) -> String { "Done. \(screen.opening) has these keys too." }
     static let reset = "Reset Key Row"
     static let wasReset = "Back to Sill’s Own."

@@ -13,7 +13,7 @@ customize it. Since this is a large change, I think this and any other specifica
   and goes (Mic as the Mac's switch turns, a key the Mac cannot do): such a key keeps its place and is not drawn, takes nothing of the
   pin limit, and the editor says so. A Move goes past it.
 - **Two layouts for a device, not four**: an iPhone only ever draws a phone's row, an iPad only the halves', the Duo both. So
-  `Slot.phone` is the iPhone's or the Duo's front screen's, `Slot.halves` the iPad's or the Duo's inner one's.
+  `Slot.phone` is the iPhone's or the Duo's outer screen's, `Slot.halves` the iPad's or the Duo's inner one's.
 - **Nothing new on the wire.** A key sends `InputEvent.key` and `.text`, which the first public Mac decodes; Hidden Files and AirDrop open
   Finder first with `launchApp`; Save to Photos and Copy Text ask for a keyframe (kind 44, skipped by a Mac from before it:
   the key then says that nothing came) and do the rest on the device; no word or picture leaves it. A key only the Mac can
@@ -44,5 +44,10 @@ added three of each without counting them. None needed code: a key's choices (a 
 row's) animate nothing of Sill's, and the hint and the editor's line of words take no touch at any time, so there is none to let go of. Tests/checks/
 full-rate/rules.py counts them now and holds each to that with a rule of its own (42 of 42), and mutants.py has three more that those rules catch
 (49 of 49, the text ones). The check is one this branch's own list of checks by name had left out: a new sheet, popover or `.transition` means full-rate.
+
+**Outer, not Front (Noah, 2026-12-27, from his first trial on the Duo)**: "In Bar and Keys Duo Screen should read Outer and Inner not Front and
+Inner". The picker says Outer | Inner, and the sentences that name the screen say "the outer screen" and "Use These Keys on the Outer Screen"
+(KeyRowCopy; `Screen.outer`). The harness argument keeps its word (`-SillKeyRowEditor …,front`), as do the mockup's own answers (mockup.json, `front`),
+which are his approved mockup's and are not edited. key-row-layout holds the three words by name.
 
 What was run, what was not, and Noah's steps are in the pull request's description (#762).

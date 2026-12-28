@@ -14,7 +14,7 @@ import Foundation
 ///   those next to the line go to the front of page 1 until there is room again; nothing kept is changed by that.
 /// - A key this Mac cannot do now (`KeyRowKey.Need`) keeps its place in what is saved and is not drawn; the rest closes up.
 ///
-/// A device has a layout for each screen (`Slot`): an iPhone its own, an iPad its own, the iPhone Duo one for the front screen
+/// A device has a layout for each screen (`Slot`): an iPhone its own, an iPad its own, the iPhone Duo one for the outer screen
 /// and one for the inner one, which it also uses folded like a laptop. None saved is the row as Sill draws it without this file
 /// (PhoneKeyRow): that is the preset Sill's Own.
 ///
@@ -340,7 +340,7 @@ struct KeyRowLayout: Codable, Equatable {
 
     // MARK: Which screen
 
-    /// The layout a screen uses. An iPhone has the first alone, an iPad the second; the iPhone Duo both, its front screen the
+    /// The layout a screen uses. An iPhone has the first alone, an iPad the second; the iPhone Duo both, its outer screen the
     /// phone's and its inner one the halves'.
     enum Slot: String, CaseIterable { case phone, halves }
 
