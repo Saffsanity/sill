@@ -6,6 +6,7 @@
     SILL_MUTANTS_OLD=1 Tests/checks/<name>/run.sh --mutants    the old way: a compile a mutant
     python3 Tests/checks/mutants_once.py --plan NAME …         only how many can share a build: compiles and runs nothing
     python3 Tests/checks/mutants_once.py --compare NAME …      both ways: the same verdicts? and the time of each
+    python3 Tests/checks/mutants_once.py --in WORKTREE NAME …  another worktree's checks, one whose branch has no such file yet
     (SILL_MUTANTS_KEEP=1 keeps .build/checks/<name>/once: the switched source, the plan, the build's log)
 
 How. A `swiftc` of this file's own stands first in the PATH of the check's scripts, and the check runs three times over:
@@ -477,7 +478,27 @@ def compare(names):
     return differ
 
 
+def elsewhere(worktree, names):
+    """The mutants of another worktree's checks; the exit status is the number of checks with one not caught (run_mutants' rule)."""
+    global HERE, ROOT
+    ROOT = os.path.abspath(worktree); HERE = os.path.join(ROOT, "Tests", "checks")
+    os.chdir(ROOT)
+    failed = 0
+    for name in names:
+        r, said = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--here", ROOT, name], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True), []
+        os.makedirs(os.path.join(ROOT, ".build", "checks", name), exist_ok=True)
+        with open(os.path.join(ROOT, ".build", "checks", name, "mutants.log"), "w") as log:
+            for line in r.stdout:
+                print(line, end="", flush=True); log.write(line)
+                if (m := re.search(r"(\d+) of (\d+) mutants caught|mutants caught: (\d+) of (\d+)", line)): said = [x for x in m.groups() if x]
+        good = r.wait() == 0 and len(said) == 2 and said[0] == said[1]
+        failed += not good
+        print(f"{name}: every mutant caught ({' of '.join(said)})" if good else f"{name}: mutants FAILED (exit status {r.returncode}; {' of '.join(said) or 'no count printed'})", flush=True)
+    return failed
+
+
 def main(argv):
+    global HERE, ROOT
     for s in (signal.SIGTERM, signal.SIGHUP): signal.signal(s, lambda n, _f: sys.exit(128 + n))
     if argv[:1] == ["--swiftc"]: return shim(argv[1:])
     if argv[:1] == ["--compare"] and argv[1:]: return compare(argv[1:])
@@ -487,6 +508,9 @@ def main(argv):
             try: once.plan(); print(f"{name}: {once.jobs} compiles; {once.count()} in {len(once.groups)} build(s), {len(once.alone)} one by one{' (' + once.why() + ')' if once.alone else ''}", flush=True)
             finally: once.clean()
         return 0
+    if argv[:1] == ["--in"] and argv[2:]: return elsewhere(argv[1], argv[2:])
+    if argv[:1] == ["--here"] and len(argv) == 3:
+        ROOT = argv[1]; HERE = os.path.join(ROOT, "Tests", "checks"); argv = [argv[2], "--", *command_of(argv[2])]
     if len(argv) > 2 and argv[1] == "--":
         once = Once(argv[0], argv[2:])
         try: return once.run()

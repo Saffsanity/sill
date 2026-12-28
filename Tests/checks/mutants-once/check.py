@@ -188,6 +188,9 @@ if "--text" not in sys.argv:
               and "1 refused by the compiler" in new[2][0], f"which shared the build: {new[2]} {new[3][-300:]}")
         check(not old[2], "SILL_MUTANTS_OLD=1: the script alone")
         check(os.listdir(os.path.join(t, ".build", "checks", "toy")) == ["mutants.log"], f"nothing left: {os.listdir(os.path.join(t, '.build', 'checks', 'toy'))}")
+        r = subprocess.run([sys.executable, os.path.join(CHECKS, "mutants_once.py"), "--in", t, "toy"], capture_output=True, text=True)
+        there = [l for l in r.stdout.splitlines() if not l.startswith("mutants_once:")]
+        check(r.returncode == 1 and there[:-1] == new[1] and there[-1].startswith("toy: mutants FAILED (exit status 1; 8 of 11)"), f"another worktree's, the same words: {there[-3:]}")
         # A build that fails the check with no mutant on is not used.
         broken = os.path.join(here, "mutants_once.py"); text = open(broken).read()
         open(broken, "w").write(text.replace("__sillMutant == n }", "__sillMutant == n || n == 1 }"))

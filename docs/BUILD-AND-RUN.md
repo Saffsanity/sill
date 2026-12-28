@@ -225,6 +225,7 @@ RIG_ONLY=pad Tests/touchrig/run.sh pad && Tests/touchrig/compare.py --pad .build
 Tests/checks/run-all.sh                 # every pure check, as CI runs them (~5 min; --mutants adds the mutants, well over an hour)
 Tests/checks/quick-open/run.sh --mutants   # one check's mutants, those that can be a switch in one build (Tests/checks/mutants_once.py); SILL_MUTANTS_OLD=1 a compile each, as before 2026-12-28; SILL_MUTANTS_KEEP=1 keeps the switched source in .build/checks/<name>/once
 python3 Tests/checks/mutants_once.py --plan NAME …      # how many of a check's mutants share the build; compiles and runs nothing
+python3 Tests/checks/mutants_once.py --in WORKTREE NAME …   # the mutants of another worktree, whose branch has no mutants_once.py yet, in one build
 python3 Tests/checks/mutants_once.py --compare NAME …   # both ways: every verdict compared, and the time of each (the old way's hours for a large set)
 Tests/checks/harness-lists/run.sh       # the harnesses' lists of files still build (type-checked, nothing run; ~2 min; or name some: audio pacing touchrig …)
 Tests/checks/list.sh                    # every check and what it checks, from each folder's README.md (no table is kept by hand)
