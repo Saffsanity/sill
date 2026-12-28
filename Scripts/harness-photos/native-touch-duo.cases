@@ -1,0 +1,7 @@
+# Native Touch in Touch Mode (docs/steps/2026-12-25-native-touch.md) on the agents' Duo (iOS 27.1): Settings at its row with a
+# mock Mac that has native touch: three segments, sideways, upright and on the cover, large type, with Native Touch chosen and
+# the two rows it dims; and with a Mac that has none, which must be main's pixel for pixel.
+duo-native-sideways     -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsScroll touch -SillMockNativeTouch 2
+duo-native-upright      -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll touch -SillMockNativeTouch 2 -Sill.touchMode native
+duo-native-ax3          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll touch -SillMockNativeTouch 2 -Sill.touchMode native -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+duo-native-none         -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsScroll touch -Sill.touchMode native
