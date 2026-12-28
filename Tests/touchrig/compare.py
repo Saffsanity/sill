@@ -12,6 +12,9 @@ usage: compare.py BASE.log NEW.log [OFF.log]
                                              strokes after one the swipe in held must still be answered (the pad's finger
                                              counter, made to wait, kept it from resetting); and the picture under the pad
                                              sends nothing in any of them
+       compare.py --aim NEW.log              the pad's clicks (StillTap), within the one log of a RIG_ONLY=aim run: a finger
+                                             that stayed clicks once (STILL, RIGHT), a press and hold puts the button down
+                                             once and up once (HOLD), and a stroke that went on clicks nothing (MOVED)
        compare.py --edge BASE.log NEW.log    full screen at the left edge (docs/full-screen-plan.md): EDGE ON strokes
                                              (the controls shown, nothing of full screen's listening) send exactly
                                              what main's surfaces send; EDGE REVEAL strokes (hidden, a swipe in from
@@ -277,9 +280,30 @@ def pad_main(log):
     print(f"{checks} checks, {fails} failed")
     sys.exit(1 if fails or checks == 0 else 0)
 
+AIM = {"STILL": ["leftDown", "leftUp"], "RIGHT": ["rightDown", "rightUp"], "HOLD": ["leftDown", "leftUp"], "MOVED": []}
+
+def aim_main(log):
+    """What clicks on the pad (AIM strokes), judged within one log by each stroke's name."""
+    fails = checks = 0
+    for surface in ("TRACKPAD", "PADOVER"):
+        titles = [t for t in log if t.startswith(f"{surface} AIM ")]
+        checks += 1
+        if len(titles) < 15: fails += 1; print(f"FAIL {surface}: only {len(titles)} AIM strokes ran")
+        for t in titles:
+            want = AIM[t.split()[2]]
+            got = re.findall(r"send pointer\.((?:left|right)(?:Down|Up))\(", "\n".join(log[t]))
+            checks += 1
+            if got != want: fails += 1
+            print(("ok   " if got == want else "FAIL ") + f"{t}: {', '.join(got) or 'no button'}"
+                  + ("" if got == want else f" (expected {', '.join(want) or 'no button'})"))
+    print(f"{checks} checks, {fails} failed")
+    sys.exit(1 if fails else 0)
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--pad":
         pad_main(load(sys.argv[2]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--aim":
+        aim_main(load(sys.argv[2]))
     if len(sys.argv) == 4 and sys.argv[1] in ("--edge", "--all"):
         base, new = load(sys.argv[2]), load(sys.argv[3])
         if sys.argv[1] == "--edge": edge_main(base, new)

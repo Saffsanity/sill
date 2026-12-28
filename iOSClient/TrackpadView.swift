@@ -405,12 +405,13 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         pan.delegate = self
         addGestureRecognizer(pan)
 
-        let tap = UITapGestureRecognizer(target: self, action: #selector(handleTap))
+        // A click is a finger that stayed where it landed: one that went on moved the pointer, or scrolled (`StillTap`).
+        let tap = StillTap(target: self, action: #selector(handleTap))
         tap.numberOfTapsRequired = 1
         tap.numberOfTouchesRequired = 1
         addGestureRecognizer(tap)
 
-        let twoFingerTap = UITapGestureRecognizer(target: self, action: #selector(handleTwoFingerTap))
+        let twoFingerTap = StillTap(target: self, action: #selector(handleTwoFingerTap))
         twoFingerTap.numberOfTapsRequired = 1
         twoFingerTap.numberOfTouchesRequired = 2
         addGestureRecognizer(twoFingerTap)
@@ -421,8 +422,13 @@ final class TrackpadSurface: UIView, UIGestureRecognizerDelegate {
         let longPress = UILongPressGestureRecognizer(target: self, action: #selector(handleLongPress))
         longPress.minimumPressDuration = 0.45
         longPress.numberOfTouchesRequired = 1
+        // A slow stroke is no press either, past the same distance as a tap's.
+        longPress.allowableMovement = StillTap.slop
         longPress.delegate = self
         addGestureRecognizer(longPress)
+        // A press and hold is its own click as it lifts, so it is no tap too. This holds no tap back: a finger that lifts
+        // sooner fails the long press in that same event.
+        tap.require(toFail: longPress)
 
         // Only counts: it never recognizes, takes no touch from anyone and delays nothing.
         fingerCounter.onCount = { [weak self] n in self?.onFingers(n) }
@@ -1172,6 +1178,47 @@ private final class FingerTracker: UILongPressGestureRecognizer {
     override func reset() {
         super.reset()
         sawSecondFinger = false
+    }
+}
+
+// MARK: - Still tap
+
+/// A tap of fingers that stayed where they landed. UIKit's own tap still counts a finger that went some 45 pt, and on the
+/// pad the taps recognize beside the pan, so a short stroke moved the pointer (or scrolled) and then clicked as it lifted.
+/// This one fails as soon as any of its fingers is more than `slop` from where it landed, coming back or not.
+private final class StillTap: UITapGestureRecognizer {
+    /// How far a finger may go and still tap, or press and hold, in points: more than a tap's own wobble, less than a
+    /// stroke made to aim the pointer.
+    static let slop: CGFloat = 6
+    /// Where each finger landed, in this view's points.
+    private var landed: [ObjectIdentifier: CGPoint] = [:]
+
+    private func strayed(_ touches: Set<UITouch>) -> Bool {
+        touches.contains { touch in
+            guard let from = landed[ObjectIdentifier(touch)] else { return false }
+            let now = touch.location(in: view)
+            return hypot(now.x - from.x, now.y - from.y) > Self.slop
+        }
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        for touch in touches { landed[ObjectIdentifier(touch)] = touch.location(in: view) }
+        super.touchesBegan(touches, with: event)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if strayed(touches) { state = .failed; return }
+        super.touchesMoved(touches, with: event)
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        if strayed(touches) { state = .failed; return }
+        super.touchesEnded(touches, with: event)
+    }
+
+    override func reset() {
+        super.reset()
+        landed = [:]
     }
 }
 

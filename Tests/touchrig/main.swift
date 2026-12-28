@@ -480,6 +480,32 @@ func holdScenarios(_ c: CGPoint) -> [(String, [Step])] {
     ]
 }
 
+/// The on-screen trackpad's clicks (StillTap, TrackpadView.swift): a finger that stayed clicks once, one that went on to
+/// move the pointer, or two that scrolled, click nothing as they lift. compare.py --aim judges them by their names:
+/// STILL, one click; RIGHT, one right click; HOLD, the button down once and up once; MOVED, no button.
+func aimScenarios(_ c: CGPoint) -> [(String, [Step])] {
+    func go(_ d: CGFloat, _ frames: Int) -> [Step] { Gesture.swipe(1, at: c, dx: d, dy: 0, frames: frames) }
+    func two(_ d: CGFloat) -> [Step] { Gesture.swipe(2, at: c, dx: 0, dy: -d, frames: 9, stagger: 0, liftStagger: 0) }
+    let back: [Step] = [.begin([c])] + [6, 12, 18, 12, 6, 0].map { .move([CGPoint(x: c.x + $0, y: c.y)]) } + [.end([0])]
+    return [
+        ("STILL a tap", Gesture.tap(1, at: c)),
+        ("STILL a tap that wobbles 4 pt", go(4, 5)),
+        ("STILL a tap of 0.3 s", Gesture.tap(1, at: c, holdFrames: 18)),
+        ("RIGHT a 2-finger tap", Gesture.tap(2, at: c)),
+        ("RIGHT a 2-finger tap that wobbles 4 pt", two(4)),
+        ("HOLD 0.6 s, then lift", Gesture.tap(1, at: c, holdFrames: 36)),
+        ("HOLD 0.6 s, then move 60 and lift", Gesture.swipe(1, at: c, dx: 60, dy: 30, frames: 10, hold: 36)),
+        ("MOVED 8 pt in 0.15 s", go(8, 9)),
+        ("MOVED 20 pt in 0.15 s", go(20, 9)),
+        ("MOVED 40 pt in 0.3 s", go(40, 18)),
+        ("MOVED 12 pt in 0.6 s, slowly", go(12, 36)),
+        ("MOVED 80 pt in 0.3 s", go(80, 18)),
+        ("MOVED 18 pt and back to where it landed", back),
+        ("MOVED a 2-finger scroll of 12 pt", two(12)),
+        ("MOVED a 2-finger scroll of 40 pt", two(40)),
+    ]
+}
+
 // MARK: - The runner
 
 final class Runner {
@@ -720,6 +746,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         }
         if only == "hold" {
             for (title, steps) in holdScenarios(oc) { runner.add("OVERLAY HOLD \(title)", root.overlay, steps) }
+        }
+        // RIG_ONLY=aim: what clicks on the pad and what only moves the pointer, on the on-screen trackpad and on Trackpad
+        // mode's pad over the picture. Never in a whole run, whose strokes compare.py holds to a base's.
+        if only == "aim" {
+            for (title, steps) in aimScenarios(tc) { runner.add("TRACKPAD AIM \(title)", root.trackpad, steps) }
+            for (title, steps) in aimScenarios(oc) { runner.add("PADOVER AIM \(title)", root.padOver, [.padOver(true)] + steps + [.padOver(false)]) }
         }
         #if ZOOM
         if only.isEmpty || only == "zoom" {
