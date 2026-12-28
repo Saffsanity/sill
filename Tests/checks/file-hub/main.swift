@@ -686,6 +686,102 @@ do {
     check(!after.contains { $0.knownOp == .cancel && $0.transfer == personOffer?.transfer }, "…never refused busy")
 }
 
+// MARK: - A large Sill Folder is read a slice at a time, the hub's other work between (the review of 2026-12-21)
+
+do {
+    let r = Rig("read-ahead")
+    r.hub.folderSync.slice = 0          // a file a slice
+    let c = connection(), other = connection()
+    let syncDir = scratch.appendingPathComponent("read-ahead-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir.appendingPathComponent("In"), withIntermediateDirectories: true)
+    let names = ["a.txt", "b.txt", "In/c.txt", "In/d.txt", "locked.txt", "locked2.txt"]
+    for n in names { try! Data(n.utf8).write(to: syncDir.appendingPathComponent(n)) }
+    for n in names.suffix(2) { chmod(syncDir.appendingPathComponent(n).path, 0o000) }     // never read: passed over, not read for ever
+    var slices = 1, ahead = SyncDisk.Ahead()
+    let alone = SyncDisk(folder: syncDir)
+    while slices < 100, !alone.readAhead(&ahead, depth: SyncPaths.maxDepth, seconds: 0) { slices += 1 }
+    check(slices == names.count, "a file a slice at least, those in folders too, each once: \(slices) slices")
+    ahead = SyncDisk.Ahead()
+    check(!alone.readAhead(&ahead, depth: 1, seconds: 0) && alone.readAhead(&ahead, depth: 1, seconds: 0), "read before: only the two that never read are tried again")
+    var device = SyncDisk.Ahead()
+    check(SyncDisk(folder: syncDir, useStat: false).readAhead(&device, depth: SyncPaths.maxDepth, seconds: 0), "no cache (the device): nothing to read ahead")
+    var ctx = FileHub.Context()
+    ctx.share = true; ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesFiles: true, takesSync: true, takesFolders: true, key: "ahead-key")
+    ctx.peers[ObjectIdentifier(other)] = FileHub.Peer(name: "Test iPhone", paired: true, takesFiles: true, takesSync: true, takesFolders: true, key: "ahead-other")
+    r.hub.update(ctx); r.flush()
+    func said(_ to: NWConnection) -> [FileTransfer] { r.flush(); return r.box.all.filter { $0.1 == ObjectIdentifier(to) }.map(\.0) }
+    // Everything the hub is given at once: two listings, and a person's file from the first device behind them.
+    let list = FileTransfer.syncList(folder: "0123456789abcdef", entries: [], skipped: 0, held: [], depth: SyncPaths.maxDepth)
+    r.offer(list, from: c); r.offer(list, from: other)
+    check(said(c).first?.knownOp == .syncPlan && said(c).first?.reason == FileReason.busy.rawValue && said(c).first?.steps == nil, "files not read yet: busy, not a plan: \(said(c).map(\.op))")
+    check(said(other).first?.reason == FileReason.busy.rawValue, "another device meanwhile: busy too")
+    r.offer(.offer(transfer: 5, files: [.init(id: 1, name: "mine.txt", size: 4)]), from: c)
+    check(r.last(.answer)?.accept == true, "a person's file is taken while the folder is read")
+    let end = Date().addingTimeInterval(10)
+    while Date() < end, !(said(c).contains { $0.knownOp == .syncAsk } && said(other).contains { $0.knownOp == .syncAsk }) { usleep(5_000) }
+    check(said(c).filter { $0.knownOp == .syncAsk }.count == 1 && said(other).filter { $0.knownOp == .syncAsk }.count == 1, "read: each device asked to list again, once")
+    // The next listing (a second after the last) is planned at once, from what was read.
+    usleep(1_100_000)
+    r.offer(list, from: c)
+    let plan = said(c).last { $0.knownOp == .syncPlan }
+    check(plan?.reason == nil && plan?.unreadable == 2, "then a plan, the files that cannot be read counted: \(String(describing: plan))")
+    check(Set(said(c).last { $0.knownOp == .offer && $0.sync == true }?.files?.map(\.name) ?? []) == Set(names.dropLast(2)), "with every file that reads")
+    // A device that leaves while it waits: never asked.
+    for n in 0..<4 { try! Data("new \(n)".utf8).write(to: syncDir.appendingPathComponent("new\(n).txt")) }
+    r.hub.folderSync.queue.sync { }
+    r.offer(list, from: other)
+    let asked = said(other).filter { $0.knownOp == .syncAsk }.count
+    ctx.peers[ObjectIdentifier(other)] = nil
+    r.hub.update(ctx)
+    usleep(300_000)
+    check(said(other).filter { $0.knownOp == .syncAsk }.count == asked, "a device that left while the folder was read: not asked")
+    for n in names.suffix(2) { chmod(syncDir.appendingPathComponent(n).path, 0o644) }
+}
+do {
+    // A listing that waited, and then could not be planned (the folder not read at that moment): its wait is used up, so what
+    // comes into the folder later is read a slice at a time again, not in one go at the listing after (the review of 2026-12-25).
+    let r = Rig("read-ahead-refused")
+    r.hub.folderSync.slice = 0
+    let c = connection()
+    let syncDir = scratch.appendingPathComponent("read-ahead-refused-sync", isDirectory: true)
+    try! fm.createDirectory(at: syncDir, withIntermediateDirectories: true)
+    for n in ["a.txt", "b.txt", "c.txt"] { try! Data(n.utf8).write(to: syncDir.appendingPathComponent(n)) }
+    var ctx = FileHub.Context()
+    ctx.share = true; ctx.folder = r.folder; ctx.sync = true; ctx.syncPlaces = FolderSync.Places.test(syncDir)
+    ctx.peers[ObjectIdentifier(c)] = FileHub.Peer(name: "Test iPad", paired: true, takesFiles: true, takesSync: true, takesFolders: true, key: "refused-key")
+    r.hub.update(ctx); r.flush()
+    func said() -> [FileTransfer] { r.flush(); return r.box.all.filter { $0.1 == ObjectIdentifier(c) }.map(\.0) }
+    let list = FileTransfer.syncList(folder: "0123456789abcdef", entries: [], skipped: 0, held: [], depth: SyncPaths.maxDepth)
+    r.offer(list, from: c)
+    let end = Date().addingTimeInterval(10)
+    while Date() < end, !(said().contains { $0.knownOp == .syncAsk }) { usleep(5_000) }
+    check(said().first?.reason == FileReason.busy.rawValue && said().contains { $0.knownOp == .syncAsk }, "read first, then asked: \(said().map(\.op))")
+    chmod(syncDir.path, 0o000)
+    usleep(1_100_000)
+    r.offer(list, from: c)
+    check(said().last { $0.knownOp == .syncPlan }?.reason == FileReason.cantRead.rawValue, "the folder not read as it lists again: refused, nothing planned")
+    chmod(syncDir.path, 0o755)
+    for n in 0..<4 { try! Data("later \(n)".utf8).write(to: syncDir.appendingPathComponent("later\(n).txt")) }
+    usleep(1_100_000)
+    r.offer(list, from: c)
+    check(said().last { $0.knownOp == .syncPlan }?.reason == FileReason.busy.rawValue, "the wait was used up: what came since is read a slice at a time again: \(String(describing: said().last { $0.knownOp == .syncPlan }))")
+}
+do {
+    // More items than a listing holds: the listing stops at its limit, and what was read ahead past it stays read. Forgotten at
+    // each listing, those files were read again at the next, every 30 s for as long as a device was connected.
+    let many = scratch.appendingPathComponent("read-ahead-many", isDirectory: true)
+    try! fm.createDirectory(at: many, withIntermediateDirectories: true)
+    for n in 0..<(SyncPolicy.maxEntries + 3) { try! Data("\(n)".utf8).write(to: many.appendingPathComponent(String(format: "f%04d.txt", n))) }
+    let disk = SyncDisk(folder: many)
+    var first = SyncDisk.Ahead(), passes = 0
+    while passes < 50, !disk.readAhead(&first, depth: SyncPaths.maxDepth, seconds: 5) { passes += 1 }
+    let listed = disk.list(depth: SyncPaths.maxDepth)
+    check(passes < 50 && listed.overflow && listed.entries.count == SyncPolicy.maxEntries, "more items than a listing holds: it stops at its limit (\(listed.entries.count))")
+    var again = SyncDisk.Ahead()
+    check(disk.readAhead(&again, depth: SyncPaths.maxDepth, seconds: 0), "…and what was read ahead past the limit is not read again for the next listing")
+}
+
 // MARK: - A device that lists its Sill Folder without end: a listing a second, the newest
 
 do {
