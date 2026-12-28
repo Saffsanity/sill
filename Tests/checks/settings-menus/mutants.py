@@ -7,9 +7,9 @@ OUT = os.path.join(ROOT, ".build", "checks", "settings-menus")
 os.makedirs(OUT, exist_ok=True)
 FILES = {"model": "iOSClient/SettingsMenus.swift", "panel": "iOSClient/HostSettingsPanel.swift",
          "project": "iOSClient/Sill.xcodeproj/project.pbxproj", "pager": "iOSClient/SettingsPager.swift",
-         "recording": "iOSClient/RecordingPolicy.swift",
+         "recording": "iOSClient/RecordingPolicy.swift", "stream": "iOSClient/StreamScreen.swift",
          "drag": "iOSClient/SettingsBackDrag.swift", "swipe": "iOSClient/SettingsBackSwipe.swift"}
-M, P, X, G, R, D, W = "model", "panel", "project", "pager", "recording", "drag", "swipe"
+M, P, X, G, R, D, W, S = "model", "panel", "project", "pager", "recording", "drag", "swipe", "stream"
 MUTANTS = [
     # Which page, and the first screen.
     ("A1 a row on two pages", M, "case .sound: return [.sendAudio, .camera, .microphone]", "case .sound: return [.sendAudio, .camera, .microphone, .pinch]"),
@@ -84,6 +84,9 @@ MUTANTS = [
     ("F8 the aa key dropped", M, '        case "aa": return .hideAa\n', ""),
     ("G18 one column without this device's rows, or the two apart", P, "                        rows(content.mac)\n                        rows(content.device)\n", "                        rows(content.mac)\n"),
     ("G13 Hide Aa without its words", P, "        Footnote(text: AaButton.Copy.footnote)\n", ""),
+    ("G18 the bar's own default", S, "private var hidesAa = AaButton.defaultOn", "private var hidesAa = false"),
+    ("G19 Settings' own default", P, "private var hidesAa = AaButton.defaultOn", "private var hidesAa = false"),
+    ("G20 the bar deaf to the switch", S, "AaButton.inBar(hides: hidesAa,", "AaButton.inBar(hides: AaButton.defaultOn,"),
     ("D2b Around the Camera on the Duo alone", M, "case .cameraCorner: return h.aroundCamera", "case .cameraCorner: return h.duo"),
     ("D2c its summary on the Duo alone", M, 'add(String(localized: "Around the Camera"), h.aroundCamera)', 'add(String(localized: "Around the Camera"), h.duo)'),
     ("D12 turning sideways not in Look's summary", M, '            add(String(localized: "turning sideways"), h.duo)\n', ""),
@@ -227,7 +230,7 @@ for name, which, *changes in MUTANTS:
     c = subprocess.run(["swiftc", "-O", *compiled, os.path.join(SP, "main.swift"), "-o", exe], capture_output=True, text=True)
     if c.returncode != 0:
         print(f"{name}: did not compile: {c.stderr.strip().splitlines()[0] if c.stderr.strip() else ''}"); continue
-    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R], paths[W]], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([exe, paths[P], paths[X], paths[G], paths[R], paths[W], paths[S]], capture_output=True, text=True, timeout=600)
     failed = [l for l in r.stdout.splitlines() if l.startswith("FAIL")]
     if r.returncode != 0:
         caught += 1

@@ -340,6 +340,7 @@ let args = CommandLine.arguments
 let panel = (try? String(contentsOfFile: args.count > 1 ? args[1] : "iOSClient/HostSettingsPanel.swift", encoding: .utf8)) ?? ""
 let project = (try? String(contentsOfFile: args.count > 2 ? args[2] : "iOSClient/Sill.xcodeproj/project.pbxproj", encoding: .utf8)) ?? ""
 let pager = (try? String(contentsOfFile: args.count > 3 ? args[3] : "iOSClient/SettingsPager.swift", encoding: .utf8)) ?? ""
+let stream = (try? String(contentsOfFile: args.count > 5 ? args[5] : "iOSClient/StreamScreen.swift", encoding: .utf8)) ?? ""
 let recording = (try? String(contentsOfFile: args.count > 4 ? args[4] : "iOSClient/RecordingPolicy.swift", encoding: .utf8)) ?? ""
 check("the panel's source read, the pager's and Recording's", panel.count > 10_000 && pager.count > 5_000 && recording.count > 5_000)
 // rowView: one case per row, each its own getter behind its own AnyView.
@@ -488,6 +489,9 @@ check("the card is placed by the badge right to left too", panel.contains("badge
 check("Hide Aa When It Can’t Be Used: its switch, its words", panel.contains("@AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn")
       && panel.contains("Toggle(isOn: $hidesAa) {\n            RowName(AaButton.Copy.title).foregroundStyle(Palette.text)")
       && panel.contains("Footnote(text: AaButton.Copy.footnote)"))
+check("the bar reads that switch as Settings does: the same key, the same default",
+      stream.contains("@AppStorage(AaButton.key) private var hidesAa = AaButton.defaultOn")
+      && stream.contains("AaButton.inBar(hides: hidesAa, use: client.aaUse, held: aaHeld, rulerOpen: scaleOpen)"))
 check("Even Motion's switch, its words, the pictures told at once",
       panel.contains("Toggle(isOn: $evenMotion) {\n            RowName(EvenMotion.title).foregroundStyle(Palette.text)")
       && panel.contains(".onChange(of: evenMotion) { _, on in\n            FrameClock.setEven(on)")

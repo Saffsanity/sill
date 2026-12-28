@@ -608,9 +608,11 @@ struct PortraitStreamScreen: View {
     /// it; the strip's end and the Desktop button fade while it is open. `width`: the bar's row.
     private func windowBar(width: CGFloat) -> some View {
         // Apps, Menus while the Mac sent some, Aa (AaButton), Desktop, Settings, and the strip, which gives way first in a
-        // narrow window (DuoPosture.barRoom).
-        let bar = DuoPosture.barRoom(width: width, buttons: 3 + (client.menus.hasMenus ? 1 : 0) + (aaInBar ? 1 : 0),
-                                     buttonWidth: metrics.buttonWidth, gap: 12, thumbWidth: metrics.thumbWidth)
+        // narrow window (DuoPosture.barRoom). Without Aa the others stand as beside it.
+        let others = 3 + (client.menus.hasMenus ? 1 : 0)
+        let bar = aaInBar
+            ? DuoPosture.barRoom(width: width, buttons: others + 1, buttonWidth: metrics.buttonWidth, gap: 12, thumbWidth: metrics.thumbWidth)
+            : DuoPosture.barRoom(withoutAa: others, width: width, buttonWidth: metrics.buttonWidth, gap: 12, thumbWidth: metrics.thumbWidth)
         return HStack(spacing: bar.gap) {
             appsButton(width: bar.buttonWidth)
 

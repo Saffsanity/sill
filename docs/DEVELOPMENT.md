@@ -997,9 +997,11 @@ not available on that macOS, off for the session, or a staging that failed:
 the Settings panel's note says which), Off is there, since no scale leaves the
 window alone (`TextScale.offersOff`, from the running stream's
 `onVirtualDisplay` while a window streams). Aa sizes a window,
-never the Desktop: while the Desktop, or nothing, streams, every bar dims it,
-its ruler does not open, and VoiceOver hears "Available for a window."
-(`TextScale.selectable`; Noah, 2026-10-29). Sill for Mac 0.5.1 takes Off only as
+never the Desktop: while the Desktop streams, or nothing for a second, no bar
+has it (Hide Aa When It Can’t Be Used, on by default since 2026-12-27:
+`AaButton`); with that off every bar dims it, its ruler does not open, and
+VoiceOver hears "Available for a window." (`TextScale.selectable`; Noah,
+2026-10-29). Sill for Mac 0.5.1 takes Off only as
 a stop to the fitting: it never puts a window it sized back (that came with
 issue #57, after 0.5.1), so the window keeps the size Sill gave it until it is
 resized on the Mac. A Mac built from main since #57 and before this change puts
@@ -3104,7 +3106,7 @@ simulator:
 - `-SillConnect 127.0.0.1:PORT`: connect by address, also in the normal app.
   There, and under `-SillLive 1`, `-SillDrawer 1`, `-SillSettings 1` and
   `-SillScaleOpen 1` open theirs 1.5 s after the stream starts (the Aa ruler
-  only while a window streams: over a synthetic host's Desktop Aa is dimmed,
+  only while a window streams: over a synthetic host's Desktop Aa is hidden,
   and the console says the ruler stays closed). `-SillScaleScript '5 1; 9 off'`
   sets Aa's value at those seconds as the ruler's release does, whatever
   streams, so a synthetic host's `[1s]` lines show `win.fitOff` for a scale

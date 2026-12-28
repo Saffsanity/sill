@@ -237,7 +237,8 @@ Sill has layouts of its own.
   disconnects, or you quit Sill. With the virtual display off, a window you
   moved on your Mac meanwhile keeps its new place, and Aa starts at Off, which
   leaves the window as it is: slide Aa back to Off and a window Sill resized
-  goes back at once. Aa sizes a window, so it's dimmed while the Desktop shows.
+  goes back at once. Aa sizes a window, so it's hidden while the Desktop shows,
+  or just dimmed with Hide Aa When It Can't Be Used off (Settings, Look).
 - **The virtual display**, on unless you turn it off in the Sill menu or in
   Sill's Settings on your Mac, or in Settings in Sill on your iPhone
   or iPad, moves the window you stream onto a display of
