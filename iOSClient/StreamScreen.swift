@@ -363,6 +363,9 @@ struct StreamScreen: View {
     /// Laptop Keyboard, and Use When Open Flat under it (LaptopFlat): the laptop pose's layout on a Duo open flat and upright.
     @AppStorage(LaptopKeyboard.switchKey) private var laptopKeyboardOn = LaptopKeyboard.defaultOn
     @AppStorage(LaptopFlat.switchKey) private var laptopFlatOn = LaptopFlat.defaultOn
+    /// Controls in the Crease, and a hardware keyboard: for Sill's own text fields (`ownFieldScreen`).
+    @AppStorage(CreaseStrip.switchKey) private var creaseStripOn = CreaseStrip.defaultOn
+    @ObservedObject private var hardwareKeyboards = HardwareKeyboardMonitor.shared
     /// The picture's shape as the halves last took it with the controls shown (StreamClient.duoPaneAspect): the touch
     /// controller's place upright (`touchPad`).
     @State private var shownAspect: CGFloat? = nil
@@ -785,6 +788,9 @@ struct StreamScreen: View {
                                           controlsHidden: hidden, controller: TouchPadDebug.shows(client.touchPadShown),
                                           swipeAsks: { client.swipeAsksTextFocus = $0; client.updateTextFocusAsk() },
                                           note: { [weak client] in client?.noteForMac($0) }))
+            // And of Sill's own text fields over this screen (OwnField): where its keys go then: over the keys' own place with
+            // the Apps list, which lies over the picture, and down to the screen's foot with anything else.
+            .modifier(OwnFieldPlace(screen: ownFieldScreen(geo, fold: layout == .portrait ? LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) : nil)))
             .environment(\.largerPictureOffered, offersLarger)
             // Whether the Mac takes a pinch, for every trackpad on this screen (TrackpadView: Pinch's Zoom on ‹Mac›).
             .environment(\.macTakesPinch, PinchRouting.macTakes(client.hostPinch))
@@ -1561,6 +1567,22 @@ struct StreamScreen: View {
         if menusOpen { takers.insert(.menus) }
         if client.filesUp { takers.insert(.files) }
         return takers
+    }
+
+    /// What this screen says of Laptop Keyboard for Sill's own text fields (OwnFieldPlace): `fold`, the bend it stands under, or
+    /// where an iPad's would be.
+    private func ownFieldScreen(_ geo: GeometryProxy, fold: CGRect?) -> OwnFieldBoard.Screen {
+        let takes = LaptopKeyboard.Situation(switchOn: laptopKeyboardOn, folded: fold != nil, hardwareKeyboard: hardwareKeyboards.attached,
+                                             controller: TouchPadDebug.shows(client.touchPadShown)).takesPlace
+        guard takes, let fold else { return OwnFieldBoard.Screen() }
+        let macTakes = SpecialKey.macTakes(client.hostSpecialKeys), sizes = PortraitMetrics.regular
+        return OwnFieldBoard.Screen(
+            place: OwnField.Place(screen: geo.frame(in: .global), fold: fold, sides: sizes.padSide, below: sizes.rowGap + sizes.padBottom,
+                                  strip: creaseStripOn, trial: .now,
+                                  keysOnly: keyboardTakers.subtracting([.drawer]).isEmpty),
+            legends: LaptopKeyboard.Legends(mac: client.hostKeyLegends),
+            functionTap: FunctionKey.presses(macTakes: macTakes, standard: UserDefaults.standard.bool(forKey: FunctionKey.standardKey)).tap,
+            macTakesSpecialKeys: macTakes)
     }
 
     /// Pair This iPad…: the panel and the keyboard are put away first, so no key reaches the Mac
@@ -4361,6 +4383,7 @@ struct AppDrawer: View {
                 .font(.system(size: 18))
                 .foregroundStyle(Palette.muted)
             TextField("", text: $search)
+                .typedOnLaptopKeyboard()
                 .font(.system(size: 15))
                 .foregroundStyle(Palette.text)
                 .textFieldStyle(.plain)

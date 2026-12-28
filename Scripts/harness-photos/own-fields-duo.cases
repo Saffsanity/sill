@@ -1,0 +1,30 @@
+# Sill's own text fields typed on Laptop Keyboard (OwnField; Noah, 2026-12-28) on the agents' Duo (iOS 27.1). The first case folds it.
+#   Scripts/harness-photos.sh Scripts/harness-photos/own-fields-duo.cases --baseline origin/wave-5-check --sheet
+# Every case whose name begins with `off-` or `bare-` is to be the same as the baseline's, pixel for pixel. In the others: one keyboard,
+# Sill's, whole; the field and what it found over it; in the console, `own field:` lines that say what the field has.
+# The Apps list's search: the keys, a word typed with them (safari's rows alone), its return; the strip in the crease off; the keys' hold for
+# iOS's keyboard, with Sill's gone under it; the tap on that key, after which the stream's keyboard is as it was.
+apps              -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch '' --wait=5 --log
+apps-typed        -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch '' -SillOwnFieldType '1 safx; 1.5 <delete>' --wait=6 --log
+apps-no-strip     -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -Sill.creaseStrip 0 -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch sa --wait=5 --log
+apps-iphone       -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch sa -SillOwnFieldType '1 <iphone>' --wait=7 --log
+apps-left         -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch sa -SillOwnFieldType '1 <keyboard>' --wait=6 --log
+apps-flat         -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch sa --wait=5 --log
+# Settings' search, which covers the lower half: the keys come, black under them, the rows end over them.
+settings          -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillSettings 1 -SillSettingsGo '1 seek scroll' --wait=5 --log
+settings-typed    -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillSettings 1 -SillSettingsGo '1 seek s' -SillOwnFieldType '1 ound' --wait=6 --log
+settings-flat     -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -Sill.laptopKeyboardFlat 1 -SillHardwareKeyboard 0 -SillSettings 1 -SillSettingsGo '1 seek scroll' --wait=5 --log
+# The list of Macs: Add a Mac's address, a code at home (the number row's digits in groups of four), Add an Address.
+connect-address   -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillConnectCase addcode -SillOwnFieldFocus 1 -SillOwnFieldType '1 mac.example' --wait=6 --log
+connect-code      -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillConnectCase homecode -SillOwnFieldFocus 1 -SillOwnFieldType '1 48a291355' --wait=6 --log
+connect-added     -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillConnectCase addaddress -SillOwnFieldFocus 1 --wait=6 --log
+# Laptop Keyboard off; on, in a pose where it does not show; on with a hardware keyboard; the lists with no cursor in their field: as before.
+off-apps          -SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch sa --wait=5
+off-settings      -SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0 -SillSettings 1 -SillSettingsGo '1 seek scroll' --wait=5
+off-apps-flat     -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillDrawer 1 -SillDrawerSearch sa --wait=5
+off-settings-flat -SillLayout 669x951 -SillHinge flat --pose=flat-portrait -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillSettings 1 -SillSettingsGo '1 seek scroll' --wait=5
+off-connect       -SillLayout 669x951 -SillHinge half --pose=laptop -SillHardwareKeyboard 0 -SillConnectCase addaddress --wait=5
+off-hardware      -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 1 -SillDrawer 1 -SillDrawerSearch sa --wait=5
+bare-stream       -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0
+bare-apps         -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillDrawer 1
+bare-settings     -SillLayout 669x951 -SillHinge half --pose=laptop -Sill.laptopKeyboard 1 -SillHardwareKeyboard 0 -SillSettings 1

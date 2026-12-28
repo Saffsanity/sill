@@ -353,7 +353,7 @@ check("another page takes neither the menu to add from nor Edit along", times(pa
 check("nor the keyboard of a row's own field, which would stay up over the page that opens",
       part(panel, "    private func leaveFavorites() {").contains("        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)\n"))
 check("the page follows the newest above the keyboard, its rows never laid out anew for it", panel.contains("DispatchQueue.main.async { reader.scrollTo(FavoritesSection.foot) }")
-      && panel.contains("ClearOfKeyboard(top: addingFavorites ? keyboardTop : nil)") && panel.contains(".frame(minHeight: addingFavorites ? 100_000 : nil)"))
+      && panel.contains("ClearOfKeyboard(top: addingFavorites ? keysTop : ownFields.top)") && panel.contains(".frame(minHeight: addingFavorites ? 100_000 : nil)"))
 check("Add a Favorite last and always there, but for Edit", views.contains("ForEach(Array(shown.enumerated()), id: \\.element) { i, setting in cell(i, setting) }\n                if !editing { addRow }\n"))
 check("Edit only when there is something to edit, waiting while favorites are added", views.contains("            if !shown.isEmpty {\n") && views.contains(".disabled(adding)"))
 check("the menu opens with the keyboard", views.contains(".onAppear { DispatchQueue.main.async { focused = true } }"))

@@ -193,10 +193,12 @@ struct LaptopKeyboardView: View {
     /// How far over the board a finger is still for its nearest key: to the fold, or half way to the strip in the crease.
     var above = LaptopKeyboard.top
     var live = true
+    /// No cap says that a finger is on it: over a password of Sill's own (OwnField), as on a recording of the screen it could be read.
+    var hidesTouches = false
 
     var body: some View {
         let board = LaptopKeyboard.Board(width: width, keyHeight: keyHeight), keys = typing.keys, reach = EdgeInsets(top: above, leading: 14, bottom: 5, trailing: 14)
-        let active = latched.union(keys.held), pressed = keys.pressed
+        let active = latched.union(keys.held), pressed = hidesTouches ? [] : keys.pressed
         let look = LaptopKeyboard.Look(shift: active.contains(.shift), capitals: keys.capitals, fn: keys.functionShown, legends: legends)
         ZStack(alignment: .topLeading) {
             ForEach(LaptopKeyboard.keys) { key in
