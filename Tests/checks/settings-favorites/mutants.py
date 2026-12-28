@@ -18,6 +18,8 @@ MUTANTS = [
     ("A3 the menus' order left", F, "case touchMode, trackpadSpeed, holdThenDrag,", "case trackpadSpeed, touchMode, holdThenDrag,"),
     ("A4 the first screen's own can be favorites", F, "var canBeFavorite: Bool { menu != nil }", "var canBeFavorite: Bool { true }"),
     ("A5 a beta without its tag", F, "self == .sendAudio || self == .camera || self == .microphone", "self == .sendAudio || self == .camera"),
+    ("A6 a favorite of Arrow Keys sent back to the keyboard's page", F, "case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .rowKeys", "case .arrowKeys, .functionKeys, .standardFunctionKeys, .soundKey, .holdToLock: return .keys"),
+    ("A7 Swipe to Type with the bar's", F, "case .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType: return .laptopKeys", "case .swipeToType: return .rowKeys\n            case .laptopKeyboard, .laptopFlat, .creaseStrip: return .laptopKeys"),
     # What shows.
     ("B1 a row whatever its group", F, "        guard shows(setting.row, h) else { return false }\n", ""),
     ("B2 Mute beside a Mac without sound", F, "case .mute, .recordSound: return h.macHasSound", "case .recordSound: return h.macHasSound"),

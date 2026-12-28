@@ -214,17 +214,13 @@ app's own, then "settings looks good go for it".
   | Sound, Camera and Microphone | Send Audio with Mute; This iPad: Share Camera with Front or Back and Mirror Camera, Share Microphone |
   | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
   | Bar and Keys (2026-12-27) | Key Row, which opens its editor; Keys (Arrow Keys, Function Keys, Sound Key, Hold to Lock Modifiers); Hide Aa When It Can’t Be Used; Hold to Show Window Controls; Hide Thumbnails While Typing (Start in Full Screen and Shake to Show Controls stay on Picture and Display: Noah, 2026-12-27) |
-  | Keyboard and Dictation | Keyboard for Text Fields, the clipboard's rows, Keyboard When Apps Opens, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›, a hardware keyboard's keys |
-  | Game Controllers | Game Controller, Touch Controller and, while it is on, its Trackpad |
-  | Touch and Trackpad | Touch Mode, Trackpad Speed, Hold, Then Drag, Reverse Scrolling, Follow the Pointer, Hold to Show Window Controls, Three-Finger Gestures and its rows, Pinch and Rotate on ‹Mac› |
-  | Keyboard and Dictation | Keyboard for Text Fields, Hide Thumbnails While Typing, the clipboard's rows, Keys (Laptop Keyboard and, while it is on, Controls in the Crease and Swipe to Type, Arrow Keys, Function Keys, Sound Key, Keyboard When Apps Opens, Hold to Lock Modifiers, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›) |
+  | Keyboard and Dictation | Keyboard for Text Fields, the clipboard's rows, Keys on an iPhone Duo (Laptop Keyboard and, while it is on, Use When Open Flat, Controls in the Crease and Swipe to Type), Keyboard When Apps Opens, Dictated Line Breaks and its record, Send ⌘ Shortcuts to ‹Mac›, a hardware keyboard's keys |
   | Game Controllers | Game Controller, Touch Controller and, while it is on, its Trackpad, Combine Controllers, Connected Controllers |
   | Apple Pencil | Pencil Pressure and Tilt and the three under it (an iPad's) |
   | Files and Photos | Send Files and Send Photos, Get Files with Ask Before Receiving and saving photos, the Sill Folder |
   | Recording | Start Recording and Record Sound |
   | Connection and Security | Direct Wireless Connection, "SillHost keeps these until it quits.", Away from home and pairing; This iPad: Name, Stay Connected in the Background, Unlock |
-  | Look | App Icon; Around the Camera on the Duo and on an iPhone with a Dynamic Island (2026-12-26); the Duo's Hinge Down When Sideways (2026-12-22); Hide Aa When It Can’t Be Used (2026-12-23, on by default since 2026-12-27) |
-  | Look | App Icon; the Duo's Around the Camera and Hinge Down When Sideways (2026-12-22) |
+  | Look | App Icon; Around the Camera on the Duo and on an iPhone with a Dynamic Island (2026-12-26); the Duo's Hinge Down When Sideways (2026-12-22); Language (2026-12-25) |
   | About and Help | Take the Tour and What's New, Sponsors and Contributors |
 
 - **Set Up Sill Again** (2026-12-26, docs/first-run-setup-plan.md) is the third button of the tour's group on About and Help.
