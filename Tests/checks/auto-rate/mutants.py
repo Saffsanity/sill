@@ -52,6 +52,8 @@ MUTANTS = [
     ("AR46 a bad second does not start the good ones again", "good = bad ? 0 : good + 1", "good = bad ? good : good + 1"),
     ("AR47 a restart forgets the bad seconds", "mutating func restarted() { unsettled = Self.settles }", "mutating func restarted() { unsettled = Self.settles; recent = [] }"),
     ("AR48 held at the top too", "at == 0 ? nil : steps[at]", "steps[at]"),
+    ("AR51 the device's clock believed", "return ageMs == 0 ? rttMs : min(ageMs, rttMs)", "return ageMs == 0 ? rttMs : ageMs"),
+    ("AR52 a clock that is behind believed", "return ageMs == 0 ? rttMs : min(ageMs, rttMs)", "return min(ageMs, rttMs)"),
     ("AR49 another quality goes to the top", "recent = []; good = 0; trying = false; rose = false; wait", "at = 0; recent = []; good = 0; trying = false; rose = false; wait"),
     ("AR50 the steps under 30 of a slower top", "$0 < top && ", "$0 <= top && "),
 ]
