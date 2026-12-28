@@ -398,5 +398,25 @@ for rule in cGrid {
     check("the cover's grid (\(cLifts) placements): \(rule.name)" + (rule.firstFailure.map { " — first failure at \($0)" } ?? ""), rule.firstFailure == nil)
 }
 
+// MARK: - iOS's suggestions over the keyboard (Autocorrect and Suggestions), coming and going while it is up
+
+// The keyboard grows by their bar in a text field and shrinks by it in a terminal: the rows go by the frame iOS reports each
+// time, so the key row stands clear at both heights, moves by no more than the bar, and is back to the point where it was.
+for p in phones + [duoCover, seZoom] {
+    for bar in [CGFloat(44), 45, 52] {
+        for (kind, l) in [("standard", L(size: p.container)), ("Larger Picture", L(size: p.container, keyboard: L.keyboardHeight(for: p.container)))] {
+            for tuck in [false, true] {
+                let bare = K(l, glass: p.glass(p.keyboard), tuck: tuck), with = K(l, glass: p.glass(p.keyboard + bar), tuck: tuck)
+                let name = "\(p.name), \(kind), \(Int(bar)) pt of suggestions\(tuck ? ", tucked" : "")"
+                let room = l.picture.height > bare.lift + bar
+                check("\(name): the key row stands over the keyboard", !room || with.keys.maxY + L.keyboardClearance <= p.glass(p.keyboard + bar) + 0.01)
+                check("\(name): up by what they cover, no more", with.lift >= bare.lift && with.lift - bare.lift <= bar)
+                check("\(name): the picture keeps its top and its shape's room", with.room.minY == bare.room.minY && with.room.height == l.picture.height - with.lift && with.frame(video: videos[1]).maxY <= with.row1.minY + 0.01)
+                check("\(name): gone again, everything where it was", K(l, glass: p.glass(p.keyboard), tuck: tuck) == bare)
+            }
+        }
+    }
+}
+
 print("\(passes) passed, \(fails) failed")
 exit(fails == 0 ? 0 : 1)

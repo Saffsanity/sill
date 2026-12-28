@@ -42,6 +42,6 @@ package enum ListenerRetry {
     /// The status menu's subtitle under "Not Visible on the Network": the failure, and that Sill
     /// tries again by itself (it used to say to quit and reopen it).
     package static func subtitle(error: String) -> String {
-        "\(error). Sill is trying again."
+        String(localized: "\(error). Sill is trying again.")
     }
 }

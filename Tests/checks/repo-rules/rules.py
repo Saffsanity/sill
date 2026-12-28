@@ -120,9 +120,10 @@ def job(text, name):
 draft_path = os.path.join(root, ".github/workflows/draft.yml")
 draft = read(draft_path) if os.path.isfile(draft_path) else ""
 rule("    types: [opened, synchronize, reopened, ready_for_review]\n" in ci
-     and " if: github.event_name != 'pull_request' || !github.event.pull_request.draft runs-on:" in job(ci, "build"),
+     and all(" if: github.event_name != 'pull_request' || !github.event.pull_request.draft runs-on:" in job(ci, part) for part in ("mac", "checks", "ios"))
+     and " if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) runs-on:" in job(ci, "build"),
      "ci.yml checks a pull request that is not a draft at every push, and a draft when it is marked ready",
-     "its pull_request types, or the `if` of its build job")
+     "its pull_request types, or the `if` of one of its jobs mac, checks, ios and build")
 ignored = re.findall(r"^    paths-ignore: (.*)$", ci + draft, re.M)
 rule(len(ignored) == 3 and len(set(ignored)) == 1, "ci.yml and draft.yml leave out the same files", str(ignored))
 waits, asked = job(draft, "not-checked"), job(draft, "asked")
@@ -144,9 +145,9 @@ rule(f"if: >- {ours} && (github.event.action == 'ready_for_review' || (github.ev
      "asking (ready, or the label run-checks, which starts ci.yml) ends that wait", "the asked job of draft.yml")
 by_hand_only = "if: %sgithub.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' runs-on:"
 rule(by_hand_only % "" in by_hand and said("pending", "Asked for: ") in by_hand and by_hand.count("state=") == 1
-     and "needs: [asked, build] " + by_hand_only % "always() && " in answered
-     and "RESULT: ${{ needs.build.result }}" in answered and 'case "$RESULT" in success) state=success; ' in answered
-     and "failure) state=failure; " in answered and "*) state=pending; " in answered
+     and "needs: [asked, mac, checks, ios, build] " + by_hand_only % "always() && " in answered
+     and "RESULT: ${{ needs.build.result }}" in answered and 'case "$RESULT, $PARTS" in success,*) state=success; ' in answered
+     and "failure,*failure*) state=failure; " in answered and "*) state=pending; " in answered
      and answered.count("state=success") == 1 and '-f state="$state" -f context="Check asked for"' in answered,
      "a check asked for by hand or by the label shows as passed only when it has passed",
      "ci.yml's jobs asked and answered (GitHub leaves such a run out of the pull request's own list)")

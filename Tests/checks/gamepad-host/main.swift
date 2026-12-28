@@ -100,25 +100,78 @@ do {
     _ = p.took(list([1]), from: phone, now: 0)
     _ = p.took(states(PadState(slot: 0, held: .south), PadState(slot: 1, held: .east)), from: ipad, now: 0.1)
     var e = p.took(one(["Touch Controller", "Xbox Wireless Controller"]), from: ipad, now: 0.2)
-    check(removed(e) == [2] && made(e).isEmpty, "turned on: the device's second player goes at once, or a game would see two; the first stays: \(removed(e))")
+    check(removed(e).isEmpty && made(e).isEmpty, "turned on in a game: no controller disconnects: \(removed(e))")
+    check(reports(e).map(\.0) == [2] && reports(e)[0].1.isNeutral, "the second one is let go: \(reports(e))")
     check(p.playing.map(PadCopy.playerWords) == ["1: iPad (Touch Controller + Xbox Wireless Controller)", "3: iPhone (Xbox Wireless Controller)"], "Settings: one player, of both; another device's untouched: \(p.playing.map(PadCopy.playerWords))")
-    check(lines(e) == ["Controllers: player 2 (iPad) removed.", "Controllers: iPad’s Touch Controller + Xbox Wireless Controller is player 1."], "the log: \(lines(e))")
+    check(lines(e) == ["Controllers: player 2 (iPad) has no controller now; let go, and kept while the device is connected.", "Controllers: iPad’s Touch Controller + Xbox Wireless Controller is player 1."], "the log: \(lines(e))")
     check(p.status(ipad)?.players == [PadStatus.Player(slot: 0, player: 1)], "the device hears of its one player")
     check(p.took(one(["Touch Controller", "Xbox Wireless Controller"]), from: ipad, now: 0.3).isEmpty, "the same list again: nothing")
     e = p.took(PadList(pads: [PadList.Pad(slot: 0, name: "Xbox Wireless Controller")], combined: true), from: ipad, now: 0.4)
     check(removed(e).isEmpty && made(e).isEmpty && lines(e) == ["Controllers: iPad’s Xbox Wireless Controller is player 1."], "one of the two gone: the same player, and its name: \(lines(e))")
     e = p.took(PadList(pads: [], combined: true), from: ipad, now: 0.5)
-    check(removed(e).isEmpty && p.players.count == 2 && p.playing.map(\.number) == [3], "the last one gone: kept while the device is connected, as ever")
+    check(removed(e).isEmpty && p.players.count == 3 && p.playing.map(\.number) == [3], "the last one gone: kept while the device is connected, as ever")
     e = p.took(one(["Touch Controller", "DualSense"]), from: ipad, now: 0.6)
     check(made(e).isEmpty && lines(e) == ["Controllers: iPad’s Touch Controller + DualSense is player 1."], "back: said once: \(lines(e))")
     e = p.took(list([0, 1], names: ["Touch Controller", "DualSense"]), from: ipad, now: 0.7)
-    check(made(e) == [2] && removed(e).isEmpty && p.playing.map(PadCopy.playerWords) == ["1: iPad (Touch Controller)", "2: iPad (DualSense)", "3: iPhone (Xbox Wireless Controller)"],
-          "turned off: each its own player again: \(p.playing.map(PadCopy.playerWords))")
+    check(made(e).isEmpty && removed(e).isEmpty && p.playing.map(PadCopy.playerWords) == ["1: iPad (Touch Controller)", "2: iPad (DualSense)", "3: iPhone (Xbox Wireless Controller)"],
+          "turned off: each its own player again, the very one it was: \(p.playing.map(PadCopy.playerWords))")
     e = p.took(list([0]), from: ipad, now: 0.8)
     check(removed(e).isEmpty, "not combined: a missing slot is kept, as ever")
-    // A second player only kept (its controller gone before) is one too many as well.
     e = p.took(one(["Touch Controller", "DualSense"]), from: ipad, now: 0.9)
-    check(removed(e) == [2], "a player that is only kept goes too: \(removed(e))")
+    check(removed(e).isEmpty && p.players.count == 3, "a player that is only kept stays so: \(removed(e))")
+}
+
+do {
+    // Nothing pressed or moved yet, so no game is played with them: the others go, and a game started now sees one controller.
+    let one = PadList(pads: [PadList.Pad(slot: 0, name: "Combined Controllers")], combined: true)
+    var p = ready()
+    _ = p.update(peers: [ipad: peer("iPad", key: "K1"), phone: peer("iPhone", key: "K2")], now: 0)
+    _ = p.took(list([0, 1]), from: ipad, now: 0)
+    _ = p.took(list([0]), from: phone, now: 0)
+    _ = p.took(states(PadState(slot: 0), PadState(slot: 1, lx: 900)), from: ipad, now: 0.1)
+    _ = p.took(states(PadState(slot: 0, held: .south)), from: phone, now: 0.1)
+    var e = p.took(one, from: ipad, now: 0.2)
+    check(removed(e) == [2] && made(e).isEmpty && p.playing.map(\.number) == [1, 3], "before any press: the second one goes at once, whatever another device pressed: \(removed(e))")
+    // The one player's last controller gone before any press: it is kept while the device is connected, as ever.
+    p = ready()
+    _ = p.took(one, from: ipad, now: 0)
+    e = p.took(PadList(pads: [], combined: true), from: ipad, now: 0.1)
+    check(removed(e).isEmpty && p.players.count == 1 && p.playing.isEmpty, "combined, its last controller gone: the one player kept: \(removed(e))")
+    // A tap alone, one on the other controller and a stick are each a use.
+    for press in [PadState(slot: 1, tapped: .south), PadState(slot: 0, held: .south), PadState(slot: 1, lx: 20000)] {
+        p = ready()
+        _ = p.took(list([0, 1]), from: ipad, now: 0)
+        _ = p.took(states(press), from: ipad, now: 0.1)
+        _ = p.took(states(PadState(slot: press.slot)), from: ipad, now: 0.2)
+        e = p.took(one, from: ipad, now: 0.3)
+        check(removed(e).isEmpty && p.players.count == 2 && p.playing.map(\.number) == [1], "pressed and let go before: none disconnects: \(removed(e))")
+    }
+    // A fifth controller still gets the place of one at rest.
+    _ = p.update(peers: [ipad: peer("iPad", key: "K1"), phone: peer("iPhone", key: "K2")], now: 0.4)
+    e = p.took(list([0, 1, 2]), from: phone, now: 0.4)
+    check(removed(e) == [2] && Set(made(e)) == [2, 3, 4], "another device's controller takes the place of the one at rest: \(removed(e)), \(made(e))")
+}
+
+for used in [true, false] {
+    // The device's only controller is in another slot than the first (the one before it was unplugged): it is the one player still.
+    let one = PadList(pads: [PadList.Pad(slot: 0, name: "Combined Controllers")], combined: true)
+    var p = ready()
+    _ = p.took(list([1]), from: ipad, now: 0)
+    if used { _ = p.took(states(PadState(slot: 1, held: .east)), from: ipad, now: 0.1) }
+    var e = p.took(one, from: ipad, now: 0.2)
+    check(made(e).isEmpty && removed(e).isEmpty && p.playing.map(\.number) == [1], "the first player is the one, whatever its slot (played: \(used)): \(made(e)), \(removed(e))")
+    check(p.status(ipad)?.players == [PadStatus.Player(slot: 0, player: 1)], "and its device hears of it by the one slot")
+    e = p.took(states(PadState(slot: 0, held: .east)), from: ipad, now: 0.3)
+    check(reports(e).map(\.0) == (used ? [] : [1]), "what it held goes on")
+    // Player 1 in slot 1 and player 2 in slot 0: player 1 is the one, and each has a slot of its own again after.
+    p = ready()
+    _ = p.took(list([1]), from: ipad, now: 0)
+    _ = p.took(list([0, 1]), from: ipad, now: 0)
+    if used { _ = p.took(states(PadState(slot: 0, held: .east)), from: ipad, now: 0.1) }
+    e = p.took(one, from: ipad, now: 0.2)
+    check(made(e).isEmpty && removed(e) == (used ? [] : [2]) && p.playing.map(\.number) == [1], "of two, the first (played: \(used)): \(removed(e))")
+    e = p.took(list([0, 1]), from: ipad, now: 0.3)
+    check(made(e) == (used ? [] : [2]) && removed(e).isEmpty && Set(p.playing.map(\.slot)) == [0, 1] && p.players.allSatisfy { $0.state.slot == $0.slot }, "each its own again: \(p.playing)")
 }
 
 // MARK: The controller stays (Noah, 2026-12-24: "First it says in Xbox one controller is connected, and then it says it's disconnected")
@@ -442,7 +495,11 @@ do {
             if live.count > 4 || Set(p.players.map(\.number)) != live {
                 check(false, "life \(life): \(what): players \(p.players.map(\.number)) against made \(live.sorted())"); return false
             }
-            for pl in p.players where lastState[pl.number] != nil && lastState[pl.number] != pl.state {
+            for pl in p.players where lastState[pl.number] != nil {
+                // Combined, a player may have another slot than at its last report; a game never sees the slot.
+                var last = lastState[pl.number]!
+                last.slot = pl.slot
+                if last == pl.state { continue }
                 check(false, "life \(life): \(what): player \(pl.number)'s last report is not its state"); return false
             }
             return true
@@ -451,7 +508,7 @@ do {
         for _ in 0..<40 where ok {
             now += Double.random(in: 0...1.5, using: &rng)
             let d = Int.random(in: 0..<3, using: &rng)
-            switch Int.random(in: 0..<13, using: &rng) {
+            switch Int.random(in: 0..<14, using: &rng) {
             case 0, 1:
                 if on[d] == nil { on[d] = d * 2 + Int.random(in: 0...1, using: &rng); ok = judge(push(), "join") }
             case 2:
@@ -481,6 +538,20 @@ do {
             case 11:
                 if both.remove(d) == nil { both.insert(d) }
                 ok = judge(push(), "a second window")
+            case 12:
+                if let ci = on[d] {
+                    let used = p.players.contains { $0.key == "K\(d)" && $0.used }, from = one(d, ci)
+                    let e = p.took(PadList(pads: Bool.random(using: &rng) ? [PadList.Pad(slot: 0)] : [], combined: true), from: from, now: now)
+                    ok = judge(e, "combined")
+                    if ok, p.refusal(from) == nil, !e.contains(.rateDropped) {
+                        let mine = p.players.filter { $0.key == "K\(d)" }
+                        if used, !removed(e).isEmpty { ok = false; check(false, "life \(life): combined in a game: \(removed(e)) disconnect") }
+                        if mine.contains(where: { !$0.away && $0.slot != 0 }) || Set(mine.map(\.slot)).count != mine.count {
+                            ok = false; check(false, "life \(life): combined, more than one plays: \(mine)")
+                        }
+                        if let first = mine.min(by: { $0.number < $1.number }), first.slot != 0 { ok = false; check(false, "life \(life): combined, and not the first player: \(mine)") }
+                    }
+                }
             default:
                 ok = judge(p.tick(now: now), "tick")
             }

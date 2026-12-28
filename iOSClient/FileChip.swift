@@ -12,7 +12,7 @@ import StreamProtocol
 struct FileChip: View {
     @ObservedObject var client: StreamClient
 
-    private var mac: String { client.macName.isEmpty ? "the Mac" : client.macName }
+    private var mac: String { client.macName.isEmpty ? String(localized: "the Mac") : client.macName }
 
     /// Whether the chip shows: a transfer, its end, or a file shared into Sill, asked about while the session
     /// takes files and said why not while it cannot (an older Sill, its switch off, not paired). A locked Mac's

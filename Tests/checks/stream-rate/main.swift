@@ -27,6 +27,8 @@ check(says(rule(120), 120, nil), "an iPhone Duo's 120 with nothing in the way: 1
 check(says(rule(120, 120, 120), 120, nil), "on a 120 Hz display (the Virtual Desktop made at it, a ProMotion screen): 120, held by nothing")
 check(says(rule(120, 60, 60), 60, .limit), "Frame Rate at 60 on a 60 Hz display: 60, held by the setting")
 check(says(rule(120, 60, 120), 60, .limit), "Frame Rate at 60 on a 120 Hz display, as the Virtual Desktop always is: held by the setting")
+check(says(rule(120, 80, 120), 80, .limit) && says(rule(120, 80, 80), 80, .limit), "Frame Rate at 80 on a 120 Hz display, and on the Virtual Desktop at 80 with it: held by the setting")
+check(says(rule(120, 80, 60), 60, .display) && says(rule(60, 80, 120), 60, nil), "…on a 60 Hz monitor: the display's 60; for a 60 Hz device: what it asks")
 check(says(rule(120, 30), 30, .limit), "Frame Rate at 30: 30, held by the setting")
 check(says(rule(120, 120, 60), 60, .display), "a 60 Hz monitor: 60, held by the display")
 check(says(rule(120, 120, 59.94), 60, .display), "a 59.94 Hz one: 60, held by the display")
@@ -81,7 +83,7 @@ check(near(ms(60, 60), 8.3333) && near(ms(60, 59.94), 8.3417), "60 on a 60 or 59
 check(near(ms(120, 60), 8.3333), "120 on a 60 Hz display (a window whose display is not known to hold it): half of its refresh")
 check(near(ms(60, 120), 4.1667) && near(ms(30, 120), 4.1667) && near(ms(60, 119.88), 4.1708) && near(ms(30, 60), 8.3333),
       "60 and 30 on the Virtual Desktop at 120 Hz, 30 on one at 60: half a refresh too, every refresh asked for (EvenCap takes every second or fourth)")
-check(near(ms(60, 75), 15.6667) && near(ms(90, 120), 10.1111), "60 on a 75 Hz display, 90 on a 120 Hz one: a frame's time less what the capture adds")
+check(near(ms(60, 75), 15.6667) && near(ms(80, 120), 11.5), "60 on a 75 Hz display, 80 on a 120 Hz one: a frame's time less what the capture adds")
 check(near(ms(120, nil), 7.3333) && near(ms(60, nil), 15.6667), "a display not known: a frame's time less what the capture adds")
 check(near(ms(120, 0), 7.3333) && near(ms(120, .nan), 7.3333), "one that reports none: the same")
 check(ms(1000, nil) > 0 && ms(0, nil) > 0 && ms(-5, nil) > 0, "always a time, whatever the rate")
@@ -144,7 +146,7 @@ check(R.every(rate: 120, displayHz: 120, sills: true) == 1 && R.every(rate: 60, 
 check(R.every(rate: 60, displayHz: 119.88, sills: true) == 2 && R.every(rate: 30, displayHz: 59.94, sills: true) == 2 && R.every(rate: 60, displayHz: 59.94, sills: true) == 1 && R.every(rate: 30, displayHz: 119.88, sills: true) == 4,
       "a 119.88 or 59.94 Hz display as its round number")
 check(R.every(rate: 120, displayHz: 60, sills: true) == 1, "a display slower than the stream: each refresh")
-for (rate, hz) in [(60, 75.0), (60, 100), (60, 144), (90, 120), (50, 120), (60, 165), (45, 60)] {
+for (rate, hz) in [(60, 75.0), (60, 100), (60, 144), (80, 120), (50, 120), (60, 165), (45, 60)] {
     check(R.every(rate: rate, displayHz: hz, sills: true) == nil, "\(rate) on \(hz) Hz: no even step")
 }
 check(R.every(rate: 60, displayHz: nil, sills: true) == nil && R.every(rate: 60, displayHz: 0, sills: true) == nil && R.every(rate: 0, displayHz: 120, sills: true) == nil, "no display known, one that reports none, no rate: none")
@@ -156,7 +158,7 @@ for (rate, hz, seen) in [(60, 60.0, 57.0), (75, 75.0, 70.0), (120, 120.0, 107.0)
 }
 // The rule: the whole rate on a display at the stream's rate, every refresh on one it divides (EvenCap then takes its own),
 // about the rate on any other faster one, never under what the old way gave.
-for (rate, hz) in [(120, 120.0), (60, 60.0), (75, 75.0), (60, 59.94), (90, 90.0), (30, 30.0)] {
+for (rate, hz) in [(120, 120.0), (60, 60.0), (75, 75.0), (60, 59.94), (80, 80.0), (30, 30.0)] {
     let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz, sills: true), displayHz: hz, late: R.late)
     check(got > hz * 0.998 && got < hz * 1.002, "asked by the rule, \(rate) on a \(hz) Hz display: \(String(format: "%.1f", got))")
 }
@@ -164,11 +166,43 @@ for (rate, hz) in [(60, 120.0), (30, 120.0), (30, 60.0), (24, 120.0)] {
     let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz, sills: true), displayHz: hz, late: R.late)
     check(got > hz * 0.998 && got < hz * 1.002, "\(rate) on a \(hz) Hz display: every refresh given, \(String(format: "%.1f", got)) a second")
 }
-for (rate, hz) in [(60, 75.0), (90, 120.0), (24, 60.0), (60, 144.0)] {
+for (rate, hz) in [(60, 75.0), (80, 120.0), (24, 60.0), (60, 144.0)] {
     let got = delivered(interval: R.captureInterval(rate: rate, displayHz: hz, sills: true), displayHz: hz, late: R.late)
     let old = delivered(interval: 1 / Double(rate), displayHz: hz, late: R.late)
     check(got > Double(rate) * 0.985 && got < Double(rate) * 1.015 && got >= old,
           "asked by the rule, \(rate) on a \(hz) Hz display: \(String(format: "%.1f", got)) (the old way \(String(format: "%.1f", old)))")
+}
+// The limit from 120 to 80 on the Virtual Desktop: the capture starts at 80 while the display is still at 120, which then follows
+// in place with no second restart: as asked then, it gives every refresh of 80.
+do {
+    let got = delivered(interval: R.captureInterval(rate: 80, displayHz: 120, sills: true), displayHz: 80, late: R.late)
+    check(got > 80 * 0.998 && got < 80 * 1.002 && R.every(rate: 80, displayHz: 80, sills: true) == 1, "asked for 80 on 120 Hz, the display at 80 since: \(String(format: "%.1f", got))")
+}
+// But 1 ms short of a refresh, and on a real Mac at 90 it lost one in 31 seconds of 35. So it is asked by the rate the display will have, and says that one.
+do {
+    let hz = R.coming(rate: 80, now: 120, wanted: 80)
+    check(hz == 80 && near(R.captureInterval(rate: 80, displayHz: hz, sills: true) * 1000, 6.25), "80 on 120 Hz that is to be 80: asked for half a refresh of 80: \(String(describing: hz))")
+    check(R.captureWords(rate: 80, displayHz: hz, sills: true) == "asked every 6.3 ms of a 80 Hz display", "and its line: \(R.captureWords(rate: 80, displayHz: hz, sills: true))")
+    let got = delivered(interval: 0.00625, displayHz: 120, late: R.late), after = delivered(interval: 0.00625, displayHz: 80, late: R.late)
+    check(got < 120.3 && after > 79.8 && after < 80.2, "no more than the display's 120 till it is there, every refresh of 80 then: \(got) \(after)")
+    check(R.coming(rate: 60, now: 80, wanted: 60) == 60 && R.runsOnLine(rate: 80, from: hz, to: 80) == nil, "60 for Low Power Mode too; and nothing more to say once it is there")
+    check(R.coming(rate: 60, now: 120, wanted: 60) == 120 && R.coming(rate: 80, now: 80, wanted: 60) == 80 && R.coming(rate: 80, now: 60, wanted: 80) == 60 && R.coming(rate: 80, now: 120, wanted: nil) == 120
+          && R.coming(rate: 80, now: 120, wanted: 120) == 120 && R.coming(rate: 80, now: nil, wanted: 80) == nil && R.coming(rate: 40, now: 120, wanted: 80) == 120 && R.coming(rate: 50, now: 120, wanted: 100) == 120,
+          "the one it has where the rate divides it, where it goes up, stays or is not known, or where the coming one shows more than the stream")
+}
+check([(80, 120.0, 80.0), (60, 80, 60), (60, 120, 60), (60, 120, 80), (120, 80, 120), (60, 60, 120)].allSatisfy { !R.startsAgain(rate: $0.0, from: $0.1, to: $0.2) }
+      && !R.startsAgain(rate: 60, from: nil, to: 120) && !R.startsAgain(rate: 60, from: 80, to: nil), "a stream already at its rate runs on as the display comes to it, or was even before")
+check(R.startsAgain(rate: 60, from: 80, to: 120) && R.startsAgain(rate: 40, from: 100, to: 80), "one that was uneven starts again where the display's refreshes can be counted now: 60, from 80 Hz to 120")
+// Its line, printed as it began, named the display's old rate (Noah's Mac, 2026-12-27: "asked every 10.1 ms of a 120 Hz display", at 90 Hz 45 ms later).
+check(R.runsOnLine(rate: 80, from: 120, to: 80) == "Desktop: the Virtual Desktop is at 80 Hz now (was 120 Hz as its capture began); it runs on at 80 fps, asked every 11.5 ms.",
+      "one that runs on says the display's rate now: \(R.runsOnLine(rate: 80, from: 120, to: 80) ?? "nothing")")
+check(R.runsOnLine(rate: 60, from: 80, to: 60) == "Desktop: the Virtual Desktop is at 60 Hz now (was 80 Hz as its capture began); it runs on at 60 fps, asked every 15.7 ms.", "and for 60 begun on 80 Hz")
+check(R.runsOnLine(rate: 80, from: 80, to: 80) == nil && R.runsOnLine(rate: 60, from: 59.94, to: 60) == nil && R.runsOnLine(rate: 80, from: nil, to: 80) == nil
+      && R.runsOnLine(rate: 80, from: 120, to: nil) == nil && R.runsOnLine(rate: 80, from: 120, to: 0) == nil, "nothing where the rate is the same or not known")
+do {
+    // Low Power Mode at 80: the stream starts at 60 while the display is at 80 still, which is at 60 a moment later: every refresh, with no second start.
+    let got = delivered(interval: R.captureInterval(rate: 60, displayHz: 80, sills: true), displayHz: 60, late: R.late)
+    check(got > 60 * 0.998 && got < 60 * 1.002, "asked for 60 on 80 Hz, the display at 60 since: \(String(format: "%.1f", got))")
 }
 all("never over the rate asked by more than a twentieth or so (a rate just under the display's takes every refresh) where it does not divide the display's, nor over what the display shows, for any rate and display") {
     for rate in stride(from: 24, through: 120, by: 6) { for hz in [30.0, 50, 59.94, 60, 75, 100, 120, 144] {

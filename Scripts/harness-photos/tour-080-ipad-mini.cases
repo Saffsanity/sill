@@ -1,0 +1,18 @@
+# The three tours of 0.8 on the agents' iPad mini, iOS 27.3: upright and, drawn a quarter turn round, on its side.
+#   Scripts/harness-photos.sh Scripts/harness-photos/tour-080-ipad-mini.cases --device ipad-mini --sheet
+up-offer          -SillLayout device -SillSettings 1 -SillSettingsTour offer --wait=5
+up-calls          -SillLayout device -SillSettings 1 -SillSettingsTour calls -SillTourMac new -SillSound on -SillMicCase waiting -SillCameraCase idle --wait=5
+up-skipped        -SillLayout device -SillSettings 1 -SillSettingsTour skipped -SillTourMac new -SillSound on -SillSettingsCase vdeskon -SillSetupSkipped touch,keyboard,sound,desktop,icon,camera --wait=5
+side-offer        -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsTour offer --wait=5
+side-favorites    -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsTour favorites -SillTourMac new --wait=5
+side-calls        -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsTour calls -SillTourMac new -SillSound on -SillMicCase waiting -SillCameraCase idle --wait=5
+side-keyrow       -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsTour keyRow -SillTourMac new --wait=5
+side-clipboard    -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsTour clipboard -SillTourMac new --wait=5
+side-games        -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsTour games -SillTourMac new --wait=5
+side-files        -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsTour files -SillTourMac new -SillFilesHost gives -SillSyncHost on --wait=5
+side-away         -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillSettings 1 -SillSettingsTour away -SillTourMac old --wait=5
+new               -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillTour whatsNew -SillTourMac new --wait=5
+t-touch           -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillTour touch --wait=5
+t-bar             -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillTour bar --wait=5
+t-settings        -SillLayout 1133x744 -SillSafeArea 24,0,20,0 -SillTour settings --wait=5
+t-keys            -SillLayout device -SillTour laptop --wait=5

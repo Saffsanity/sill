@@ -1,0 +1,20 @@
+# Compiled as one module by ../module.py, with main.swift.
+flags: -package-name sill
+Sources/StreamProtocol/Gesture.swift
+Sources/StreamProtocol/KeyLegends.swift
+Sources/StreamProtocol/MacBattery.swift
+Sources/StreamProtocol/MacKeys.swift
+Sources/StreamProtocol/MacMenu.swift
+Sources/StreamProtocol/SafeText.swift
+Sources/StreamProtocol/StreamMessage.swift
+Sources/StreamProtocol/Switcher.swift
+Sources/SillHost/CommandRun.swift
+Sources/SillHost/GestureChords.swift
+Sources/SillHost/MacAppearance.swift
+Sources/SillHost/MacFolders.swift
+Sources/SillHost/MacKeyAway.swift
+Sources/SillHost/MacKeyHub.swift
+Sources/SillHost/MacKeyPolicy.swift
+Sources/SillHost/MacPanel.swift
+Sources/SillHost/MenuFormat.swift
+iOSClient/MacKeyLink.swift

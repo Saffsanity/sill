@@ -25,8 +25,8 @@ who has it, and the newest iPhone and iPad app.
   it, and nothing a device sends should act on it, but a paired device's typing
   at its own lock screen.
 - Remote Access's connection, and pairing, at home and away: the QR code, the
-  typed code, `sill://pair` links, a USB cable's automatic pairing, Require
-  pairing, and the paired devices and keys Sill for Mac keeps in the keychain.
+  typed code, `sill://pair` links, pairing over a USB cable (asked on the Mac, or
+  by itself with the switch on), Require pairing, and the paired devices and keys Sill for Mac keeps in the keychain.
 - What another app on the Mac can make Sill for Mac do by starting it, or a
   copy of it, with arguments and an environment of its own: it then runs with
   Sill's Screen Recording and Accessibility permissions.

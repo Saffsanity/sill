@@ -77,7 +77,9 @@ final class NativeTouchHub: @unchecked Sendable {
                     guard let self else { return }
                     self.apply(self.state.made(target, taken: taken, at: self.now))
                 }
-            case .remove: screen.remove()
+            case .remove:
+                screen.remove()
+                if let line = state.removedLine { print(line) }
             case .report(let fingers):
                 screen.report(fingers)
                 count(fingers)
