@@ -146,7 +146,7 @@ M = [
     ("a folder looked at where it stands", A, "guard await MacKeyAway.run({ isFolder(path) }) else", "guard isFolder(path) else"),
     ("an app opened", A, "            guard await !MacKeyAway.run({ isPackage(path) }) else { return .failure(No(.notThat)) }\n", "            _ = isPackage\n"),
     ("opened by whatever opens folders", A, 'return ["-b", finder, full(typed)]', "return [full(typed)]"),
-    ("an address read as a file", A, 'return ["-u", url.absoluteString]', "return [url.absoluteString]"),
+    ("an address without its beginning", A, "return [url.absoluteString]", "return [url.path]"),
     ("a path as it was typed", A, "URL(fileURLWithPath: (typed as NSString).expandingTildeInPath, isDirectory: true).standardizedFileURL.path", "typed"),
     ("a folder not let have, not said", A, "if case .folder = place { return .failure(No(.failed, MacKeyPolicy.folderNotOpened)) }", ""),
     ("not opened is opened", A, "== .exited(0) else {", "!= .noStart else {"),

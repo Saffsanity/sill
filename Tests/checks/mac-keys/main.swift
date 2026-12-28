@@ -409,7 +409,7 @@ check(Set(MacKey.allCases.map(P.name)).count == MacKey.allCases.count, "every ke
     check((try? end.get()) == 7 && calls.all == ["folder", "/usr/lib", "package", "command", "-b com.apple.finder /usr/lib in 120", "shower"] && calls.onMain == 0,
           "a folder: looked at, opened in Finder by its whole path, none of it on the main thread: \(calls.all)")
     calls = Calls(); end = await opening(calls).open(.web(URL(string: "https://getsill.app/a")!))
-    check((try? end.get()) == 7 && calls.all == ["command", "-u https://getsill.app/a in 120", "shower"], "an address: \(calls.all)")
+    check((try? end.get()) == 7 && calls.all == ["command", "https://getsill.app/a in 120", "shower"], "an address: \(calls.all)")
     calls = Calls(); end = await opening(calls, folder: false).open(.folder("/gone")); check(why(end)?.why == .gone && !calls.all.contains("command"), "no such folder")
     calls = Calls(); end = await opening(calls, package: true).open(.folder("/An.app")); check(why(end)?.why == .notThat && !calls.all.contains("command"), "an app is not opened")
     calls = Calls(); end = await opening(calls, end: .exited(1)).open(.folder("/usr")); check(why(end) == MacKeyPolicy.No(.failed, P.folderNotOpened) && !calls.all.contains("shower"), "Finder was not let have it: said, with where to allow it")

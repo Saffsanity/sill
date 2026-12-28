@@ -92,7 +92,8 @@ struct MacOpening: Sendable {
 
     static func arguments(_ place: MacPlace) -> [String] {
         switch place {
-        case .web(let url): return ["-u", url.absoluteString]
+        // Always http or https (MacPlace.read): "in the form of a URL", which the command opens as one.
+        case .web(let url): return [url.absoluteString]
         case .folder(let typed): return ["-b", finder, full(typed)]
         }
     }
