@@ -500,7 +500,7 @@ check(kept > 20, "somebody at the Mac in the middle of a word, \(kept) times")
 
 // MARK: The words people read
 
-for words in [T.Copy.title, T.Copy.footnote, T.Copy.usable(percent: 40), T.Copy.noEnglish, T.Copy.suggestion("so"), T.Copy.hide] {
+for words in [T.Copy.title, T.Copy.footnote, T.Copy.usable(percent: 40), T.Copy.noEnglish(iPad: false), T.Copy.noEnglish(iPad: true), T.Copy.suggestion("so"), T.Copy.hide] {
     check(!words.isEmpty && !words.contains("—") && !words.contains("'"), "the words: \(words)")
 }
 check(T.Copy.title == "Word Suggestions" && T.Copy.footnote.contains("Nothing changes unless you tap."), "its name and its promise")

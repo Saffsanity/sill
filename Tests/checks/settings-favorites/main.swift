@@ -75,7 +75,7 @@ all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWir
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.fullScreen = true
-all.appIcon = true; all.duo = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
+all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
 all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.laptopKeyboardRowsUnder = true; all.setup = true; all.liveActivities = true
@@ -104,8 +104,9 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("the folder's notices", without { $0.syncNotices = false }, [.syncNotices, .syncOwnNotices]),
     ("this device's own among them", without { $0.syncOwnNotices = false }, [.syncOwnNotices]),
     ("paired", without { $0.pairsHere = false }, [.pairDevice]),
-    ("another device than the Duo, no Dynamic Island", without { $0.duo = false; $0.aroundCamera = false }, [.cameraCorner, .hingeDown, .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
-    ("an iPhone with a Dynamic Island", without { $0.duo = false }, [.hingeDown, .laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
+    ("another device than the Duo, no Dynamic Island", without { $0.duo = false; $0.aroundCamera = false }, [.cameraCorner, .hingeDown, .laptopFlat]),
+    ("an iPhone with a Dynamic Island", without { $0.duo = false }, [.hingeDown, .laptopFlat]),
+    ("neither a Duo nor an iPad", without { $0.laptopKeyboard = false }, [.laptopKeyboard, .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
     ("Laptop Keyboard off", without { $0.laptopKeyboardRowsUnder = false }, [.laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions]),
     ("no kind of Live Activity here", without { $0.liveActivities = false }, [.liveActivities]),
     ("the iPad app on a Mac: no first-time setup", without { $0.setup = false }, [.setUpAgain]),

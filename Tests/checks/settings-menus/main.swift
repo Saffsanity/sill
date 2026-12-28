@@ -140,7 +140,7 @@ all.macSettings = true; all.virtualDesktop = true; all.hdr = true; all.directWir
 all.microphone = true; all.iPad = true; all.pencilRowsUnder = true; all.pictureInPicture = true; all.largerPicture = true
 all.hideThumbnails = true; all.arrowKeys = true; all.macKeyCommands = true; all.touchMode = true; all.clipboard = true
 all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = true; all.unlock = true; all.liveActivities = true; all.fullScreen = true
-all.appIcon = true; all.duo = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
+all.appIcon = true; all.duo = true; all.laptopKeyboard = true; all.aroundCamera = true; all.fastScreen = true; all.language = true
 check("everything: every row shows but the line while loading", Row.allCases.allSatisfy { M.shows($0, all) == ($0 != .macStatus) })
 
 // An iPhone on a new Mac: no Pencil, no Look but the icon, no Mac key commands.
@@ -150,9 +150,9 @@ phone.microphone = true; phone.pictureInPicture = true; phone.largerPicture = tr
 phone.arrowKeys = true; phone.clipboard = true; phone.sendFiles = true; phone.getFiles = true; phone.camera = true
 phone.unlock = true; phone.liveActivities = true; phone.appIcon = true
 check("an iPhone: every menu but Apple Pencil", M.menus(phone) == Page.allCases.filter { $0 != .pencil })
-var pad = phone; pad.iPad = true; pad.largerPicture = false; pad.hideThumbnails = false; pad.arrowKeys = false
+var pad = phone; pad.iPad = true; pad.largerPicture = false; pad.hideThumbnails = false; pad.arrowKeys = false; pad.laptopKeyboard = true
 check("an iPad: all twelve", M.menus(pad) == Page.allCases)
-var duo = phone; duo.duo = true; duo.aroundCamera = true; duo.appIcon = false
+var duo = phone; duo.duo = true; duo.laptopKeyboard = true; duo.aroundCamera = true; duo.appIcon = false
 check("a Duo where iOS cannot change the icon: Look for Around the Camera", M.menus(duo).contains(.look))
 var bare = phone; bare.appIcon = false; bare.duo = false
 check("neither the icon nor the Duo: no Look; Aa is with the bar", !M.menus(bare).contains(.look) && M.content(.bar, bare).device.contains(.hideAa))
@@ -270,17 +270,17 @@ check("Touch and Trackpad on a Mac (no Touch Mode)", M.summary(.touch, { var h =
       == "Trackpad Speed, Hold, Then Drag, scrolling, gestures, pinch")
 check("Keyboard and Dictation", M.summary(.keyboard, all, device: "iPad") 
       == "Text fields, autocorrect, the clipboard, Laptop Keyboard, the Apps list, dictated line breaks, ⌘ shortcuts")
-check("Keyboard and Dictation: Laptop Keyboard on an iPhone Duo alone", M.summary(.keyboard, duo, device: "iPhone").contains("Laptop Keyboard")
-      && !M.summary(.keyboard, phone, device: "iPhone").contains("Laptop Keyboard") && !M.summary(.keyboard, pad, device: "iPad").contains("Laptop Keyboard"))
-check("Laptop Keyboard's section stays with the keyboard, on a Duo alone", M.page(of: .laptopKeys) == .keyboard && M.shows(.laptopKeys, duo) && !M.shows(.laptopKeys, phone)
-      && !M.shows(.laptopKeys, pad) && !Row.laptopKeys.macs)
+check("Keyboard and Dictation: Laptop Keyboard on an iPhone Duo and an iPad", M.summary(.keyboard, duo, device: "iPhone").contains("Laptop Keyboard")
+      && !M.summary(.keyboard, phone, device: "iPhone").contains("Laptop Keyboard") && M.summary(.keyboard, pad, device: "iPad").contains("Laptop Keyboard"))
+check("Laptop Keyboard's section stays with the keyboard, on a Duo and an iPad", M.page(of: .laptopKeys) == .keyboard && M.shows(.laptopKeys, duo) && !M.shows(.laptopKeys, phone)
+      && M.shows(.laptopKeys, pad) && !Row.laptopKeys.macs)
 // Start in Full Screen and Shake to Show Controls are Picture and Display's again (Noah, 2026-12-27): nothing of full screen here.
 check("Bar and Keys", M.summary(.bar, all, device: "iPhone") == "Your keys, arrow keys, function keys, the Sound key, modifier keys, the Aa button, thumbnails"
       && M.summary(.bar, pad, device: "iPad") == "Your keys, function keys, the Sound key, modifier keys, the Aa button, thumbnails"
       && M.page(of: .startInFullScreen) == .picture && M.page(of: .shake) == .picture)
-check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("Text fields, autocorrect, the clipboard, the Apps list")
+check("Keyboard and Dictation on an iPad without the clipboard", M.summary(.keyboard, pad, device: "iPad").hasPrefix("Text fields, autocorrect, the clipboard, Laptop Keyboard, the Apps list")
       && M.summary(.keyboard, { var h = pad; h.clipboard = false; return h }(), device: "iPad")
-      == "Text fields, autocorrect, the Apps list, dictated line breaks")
+      == "Text fields, autocorrect, Laptop Keyboard, the Apps list, dictated line breaks")
 check("Keyboard for Text Fields on every device and Mac, an older one too", [all, phone, pad, duo, older].allSatisfy { h in
     [Row.textFields, .suggestions].allSatisfy { M.shows($0, h) && !$0.macs && $0.kind == .setting } })
 check("Game Controllers", M.summary(.controllers, all, device: "iPad") == "A connected controller, the touch controller")

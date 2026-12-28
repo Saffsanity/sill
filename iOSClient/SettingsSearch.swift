@@ -217,7 +217,7 @@ struct SettingsSearch {
         .rotate: "turn gesture two fingers",
         .textFields: "typing type automatic", .suggestions: "predictive autocomplete spelling typo typing words", .hideThumbnails: "keyboard windows", .clipboard: "copy paste pasteboard",
         .pasteRightAway: "copy clipboard", .paste: "copy clipboard", .clipboardImages: "copy paste clipboard photos pictures",
-        .laptopKeyboard: "duo fold hinge typing trackpad mac keys fn", .laptopFlat: "duo laptop keyboard layout unfolded upright",
+        .laptopKeyboard: "duo ipad fold hinge typing trackpad mac keys fn", .laptopFlat: "duo laptop keyboard layout unfolded upright",
         .creaseStrip: "duo fold hinge strip icons buttons apps windows",
         .swipeToType: "duo fold glide words gesture experimental", .wordSuggestions: "duo fold predictive autocomplete typing autocorrect",
         .soundKey: "mute volume speaker quiet button row",

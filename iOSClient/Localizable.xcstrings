@@ -26468,6 +26468,58 @@
         }
       }
     },
+    "Controls Above the Keys" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bedienelemente über den Tasten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Controles sobre las teclas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Commandes au-dessus des touches"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "キーの上のコントロール"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "키 위의 제어기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Controles Acima das Teclas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "按键上方的控制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "按鍵上方的控制項"
+          }
+        }
+      }
+    },
     "Controls hidden" : {
       "localizations" : {
         "de" : {
@@ -58614,6 +58666,58 @@
         }
       }
     },
+    "Puts your apps, open windows, menus, mic, camera, and settings right above the keys, so you don’t have to put the keyboard away to get to them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Bringt deine Apps, offenen Fenster, Menüs, Mikrofon, Kamera und Einstellungen direkt über die Tasten, damit du die Tastatur dafür nicht wegräumen musst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Pone tus apps, ventanas abiertas, menús, micro, cámara y ajustes justo encima de las teclas, para que no tengas que quitar el teclado para llegar a ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Place vos apps, fenêtres ouvertes, menus, micro, caméra et réglages juste au-dessus des touches, pour que vous n’ayez pas à ranger le clavier pour y accéder."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "App、開いているウインドウ、メニュー、マイク、カメラ、設定をキーのすぐ上に並べます。キーボードをしまわなくても使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "앱, 열려 있는 윈도우, 메뉴, 마이크, 카메라, 설정을 키 바로 위에 놓아, 키보드를 치우지 않고도 사용할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Coloca seus apps, janelas abertas, menus, microfone, câmera e ajustes logo acima das teclas, para você não precisar guardar o teclado para chegar a eles."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "将你的 App、打开的窗口、菜单、麦克风、相机和设置直接放在按键上方，无需收起键盘即可使用。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "將你的 App、打開的視窗、選單、麥克風、相機和設定直接放在按鍵上方，不必收起鍵盤即可使用。"
+          }
+        }
+      }
+    },
     "Puts your apps, open windows, menus, mic, camera, and settings right in the crease, so you don’t have to put the keyboard away to get to them." : {
       "localizations" : {
         "de" : {
@@ -66923,6 +67027,58 @@
         }
       }
     },
+    "Show the iPad’s keyboard" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Tastatur des iPad einblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar el teclado del iPad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Afficher le clavier de l’iPad"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPadのキーボードを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPad의 키보드 보기"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Mostrar o teclado do iPad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "显示 iPad 的键盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "顯示 iPad 的鍵盤"
+          }
+        }
+      }
+    },
     "Show the iPhone’s keyboard" : {
       "localizations" : {
         "de" : {
@@ -73899,6 +74055,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "在按鍵上滑動即可輸入整個單字，就像在 iOS 鍵盤上一樣。目前僅支援英文，可在文字欄位中使用，但絕不會用於密碼。不是你想要的單字？點一下按鍵上方的其他單字，或按一下刪除鍵將其收回。"
+          }
+        }
+      }
+    },
+    "Swipe across the keys to type a whole word. It’s English only for now, and it works in text fields but never in passwords. Not the word you wanted? Tap another one above the keys, or press delete once to take it back." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Streiche über die Tasten, um ein ganzes Wort zu schreiben. Vorerst gibt es das nur auf Englisch, und es funktioniert in Textfeldern, aber nie in Passwörtern. Nicht das gewünschte Wort? Tippe über den Tasten auf ein anderes, oder drücke einmal die Löschtaste, um es zurückzunehmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desliza el dedo por las teclas para escribir una palabra entera. De momento solo está en inglés, y funciona en los campos de texto, pero nunca en las contraseñas. ¿No es la palabra que querías? Toca otra encima de las teclas o pulsa borrar una vez para quitarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Glissez sur les touches pour saisir un mot entier. C’est en anglais seulement pour l’instant, et cela marche dans les champs de texte, mais jamais dans les mots de passe. Ce n’est pas le mot voulu ? Touchez-en un autre au-dessus des touches, ou appuyez une fois sur la touche Supprimer pour l’annuler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "キーの上をスワイプして単語をまるごと入力できます。今のところ英語だけで、テキストフィールドで使えますが、パスワードでは使えません。違う単語になったときは、キーの上に出る別の候補をタップするか、削除キーを1回押すと取り消せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "키 위를 쓸어넘겨 단어 전체를 입력합니다. 지금은 영어만 지원하며, 텍스트 필드에서는 작동하지만 암호에서는 작동하지 않습니다. 원하는 단어가 아니면 키 위에 있는 다른 단어를 탭하거나 삭제 키를 한 번 눌러 취소하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Deslize pelas teclas para digitar uma palavra inteira. Por enquanto, só em inglês, e funciona em campos de texto, mas nunca em senhas. Não é a palavra que você queria? Toque em outra acima das teclas ou pressione a tecla de apagar uma vez para desfazer."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在按键上滑动即可输入整个单词。目前仅支持英文，可在文本栏中使用，但绝不会用于密码。不是你想要的单词？轻点按键上方的其他单词，或按一次删除键将其撤回。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在按鍵上滑動即可輸入整個單字。目前僅支援英文，可在文字欄位中使用，但絕不會用於密碼。不是你想要的單字？點一下按鍵上方的其他單字，或按一下刪除鍵將其收回。"
           }
         }
       }
@@ -83374,6 +83582,110 @@
         }
       }
     },
+    "This iPad has no English dictionary yet, so there are no words to suggest." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses iPad hat noch kein englisches Wörterbuch, also gibt es keine Wörter, die es vorschlagen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPad aún no tiene un diccionario de inglés, así que no hay palabras que sugerir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet iPad n’a pas encore de dictionnaire anglais, il n’y a donc aucun mot à suggérer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このiPadにはまだ英語の辞書がないため、候補に出す単語がありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 iPad에는 아직 영어 사전이 없어서 제안할 단어가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPad ainda não tem um dicionário de inglês, então não há palavras para sugerir."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 iPad 还没有英文词典，因此没有可建议的单词。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 iPad 還沒有英文字典，因此沒有可建議的單字。"
+          }
+        }
+      }
+    },
+    "This iPad has no English dictionary yet, so there are no words to swipe." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Dieses iPad hat noch kein englisches Wörterbuch, daher gibt es keine Wörter zum Streichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPad aún no tiene un diccionario de inglés, así que no hay palabras que escribir deslizando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cet iPad n’a pas encore de dictionnaire anglais, il n’y a donc aucun mot à saisir par glissement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "このiPadにはまだ英語の辞書がないため、なぞり入力できる単語がありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 iPad에는 아직 영어 사전이 없어 쓸어넘겨 입력할 단어가 없습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Este iPad ainda não tem um dicionário de inglês, então não há palavras para digitar deslizando."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "这台 iPad 还没有英文词典，所以没有可滑行键入的单词。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "這台 iPad 還沒有英文字典，所以沒有可滑動輸入的單字。"
+          }
+        }
+      }
+    },
     "This iPhone has no English dictionary yet, so there are no words to suggest." : {
       "localizations" : {
         "de" : {
@@ -90620,6 +90932,58 @@
         }
       }
     },
+    "When your iPad is held upright, Laptop Keyboard takes its place." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hältst du dein iPad hochkant, tritt die Laptop-Tastatur an ihre Stelle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Con el iPad en vertical, el Teclado de portátil ocupa su lugar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quand vous tenez votre iPad à la verticale, Clavier d’ordinateur prend sa place."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPadを縦向きに持っているときは、代わりに「ノート型キーボード」が使われます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPad를 세로로 들고 있으면 노트북 키보드가 그 자리를 대신합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Com o iPad na vertical, o Teclado de Notebook fica no lugar dele."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "竖着拿 iPad 时，由“笔记本键盘”代替它。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "直拿 iPad 時，由「筆電鍵盤」代替它。"
+          }
+        }
+      }
+    },
     "When your iPhone is folded like a laptop, Laptop Keyboard takes its place." : {
       "localizations" : {
         "de" : {
@@ -91834,6 +92198,58 @@
         }
       }
     },
+    "With Laptop Keyboard on and your iPad held upright, it always waits for that tap." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Ist die Laptop-Tastatur eingeschaltet und hältst du dein iPad hochkant, wartet sie immer auf dieses Tippen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Con el Teclado de portátil activado y el iPad en vertical, siempre espera a ese toque."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Si Clavier d’ordinateur est activé et que vous tenez votre iPad à la verticale, il attend toujours ce toucher."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "「ノート型キーボード」がオンで、iPadを縦向きに持っているときは、常にそのタップを待ちます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "노트북 키보드가 켜져 있고 iPad를 세로로 들고 있으면 항상 그 탭을 기다립니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Com o Teclado de Notebook ativado e o iPad na vertical, ele sempre espera por esse toque."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "打开“笔记本键盘”并竖着拿 iPad 时，它始终等待那次轻点。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "開啟「筆電鍵盤」並直拿 iPad 時，它一律等待那次點一下。"
+          }
+        }
+      }
+    },
     "With Laptop Keyboard on and your iPhone folded like a laptop, it always waits for that tap." : {
       "localizations" : {
         "de" : {
@@ -92196,6 +92612,58 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "有多個 Sill 視窗時，你看不到的那個視窗在你使用另一個時仍保持連線。"
+          }
+        }
+      }
+    },
+    "With your iPad held upright, the lower half is a Mac keyboard and a trackpad together. Touch and hold its keyboard key for the iPad’s own: emoji, dictation and other languages." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Hältst du dein iPad hochkant, zeigt die untere Hälfte eine Mac-Tastatur und ein Trackpad zugleich. Halte darauf die Tastatur-Taste gedrückt, um die des iPad zu öffnen: Emojis, Diktat und andere Sprachen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Con el iPad en vertical, la mitad inferior es a la vez un teclado de Mac y un trackpad. Mantén pulsada su tecla de teclado para abrir el del iPad: emojis, dictado y otros idiomas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Quand vous tenez votre iPad à la verticale, la moitié inférieure réunit un clavier de Mac et un trackpad. Touchez longuement sa touche clavier pour celui de l’iPad : emoji, dictée et autres langues."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPadを縦向きに持つと、下半分がMacのキーボードとトラックパッドになります。そのキーボードのキーを長押しすると、絵文字、音声入力、ほかの言語が使えるiPad自体のキーボードが表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "iPad를 세로로 들면 아래쪽 절반이 Mac 키보드와 트랙패드가 됩니다. 그 안의 키보드 키를 길게 터치하면 이모티콘, 받아쓰기, 다른 언어를 쓸 수 있는 iPad 자체 키보드가 나타납니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Com o iPad na vertical, a metade de baixo é um teclado de Mac e um trackpad juntos. Mantenha pressionada a tecla de teclado dele para abrir o do iPad: emoji, ditado e outros idiomas."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "竖着拿 iPad 时，下半部分就是 Mac 键盘加触控板。按住其中的键盘键可打开 iPad 自己的键盘：表情符号、听写和其他语言。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "直拿 iPad 時，下半部就是 Mac 鍵盤加觸控式軌跡板。按住其中的鍵盤鍵可打開 iPad 自己的鍵盤：表情符號、聽寫和其他語言。"
           }
         }
       }

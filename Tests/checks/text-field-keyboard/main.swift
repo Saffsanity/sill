@@ -377,14 +377,14 @@ let laptop = text("LaptopKeyboardView.swift")
 check(link.contains("ownKeyboard: ownKeyboard)"), "the situation says whether Laptop Keyboard is the keyboard here")
 check(laptop.contains(".onChange(of: now.takesPlace, initial: true) { _, takes in overlay.textFields.ownKeyboard = takes }\n            .onChange(of: now.clears, initial: true) { _, clears in if clears { overlay.makeWay() } }"),
       "which its place says, before a keyboard that is up goes")
-check(screen.contains(".modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && posed.info(in: geo.size).horizontalBand != nil,"),
-      "for the whole stream screen, by the pose as it is without Full Screen (LaptopFlat: open flat as the laptop pose too)")
+check(screen.contains(".modifier(LaptopKeyboardPlace(overlay: overlay, folded: layout == .portrait && LaptopScreen.place(geo.size, fold: posed.info(in: geo.size)) != nil,"),
+      "for the whole stream screen, by the pose as it is without Full Screen (LaptopFlat: open flat as the laptop pose too; LaptopScreen: an iPad upright)")
 check(proxy.contains("if shown, textFields.ownKeyboard { return }") && proxy.contains("func makeWay() { change(\"Laptop Keyboard's place\", by: .rule) { $0.madeWay() } }"),
       "nothing put aside comes back over it, and what is up makes way")
 check(screen.contains("ownKeyboard: overlay.textFields.ownKeyboard)"), "the Apps list takes no keyboard by itself there")
-check(panel.contains("TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields)")
-      && panel.contains("AppsKeyboard.Copy.footnote + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps)")
-      && panel.contains("laptopKeyboard && duoEnvironment.hinge != .unknown ? sentenceGap + line : \"\""), "both switches say so, on a Duo with Laptop Keyboard on alone")
+check(panel.contains("TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields : LaptopKeyboard.Copy.textFieldsIPad)")
+      && panel.contains("AppsKeyboard.Copy.footnote + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps : LaptopKeyboard.Copy.appsIPad)")
+      && panel.contains("laptopKeyboard && offersLaptopKeyboard ? sentenceGap + line : \"\""), "both switches say so, on a Duo and an iPad with Laptop Keyboard on alone, each in its own words")
 check(proxy.contains("textFields.keyboard(up: policy.isOwn, by: mover)"), "the proxy tells every change of the person's keyboard")
 check(proxy.contains("if shown, !textFields.rule.comesBack { return }"), "a text field's keyboard whose field is gone is not brought back")
 check(proxy.contains("\"taken down\", by: .aside)") && proxy.contains("\"put aside with the controls\", by: .aside)") && proxy.contains("by: .rule)"),

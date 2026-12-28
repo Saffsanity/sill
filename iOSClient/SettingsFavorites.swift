@@ -132,8 +132,8 @@ extension SettingsMenus {
         case .rotate: return h.rotate
         case .pasteRightAway, .paste: return h.clipboardRowsUnder
         case .clipboardImages: return h.clipboardRowsUnder && h.clipboardImages
-        case .laptopKeyboard: return h.duo
-        case .laptopFlat, .creaseStrip, .swipeToType, .wordSuggestions: return h.duo && h.laptopKeyboardRowsUnder
+        case .laptopFlat: return h.duo && h.laptopKeyboardRowsUnder
+        case .creaseStrip, .swipeToType, .wordSuggestions: return h.laptopKeyboardRowsUnder
         case .arrowKeys: return h.arrowKeys
         case .standardFunctionKeys: return h.standardFunctionKeys
         case .macKeyCommands: return h.macKeyCommands

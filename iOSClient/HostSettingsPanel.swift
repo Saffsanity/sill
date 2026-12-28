@@ -1528,7 +1528,8 @@ struct HostSettingsPanel: View {
         h.fullScreen = fullScreen != nil
         h.liveActivities = !StreamClient.liveActivityKinds.isEmpty
         h.appIcon = AppIconPicker.offered
-        h.duo = duoEnvironment.hinge != .unknown
+        h.duo = folds
+        h.laptopKeyboard = offersLaptopKeyboard
         h.language = AppLanguage.ofThisApp != nil && !Self.onAMac
         h.fillPicture = shown?.fillPicture != nil
         h.virtualDesktopApps = shown?.virtualDesktopApps != nil && !DesktopPick.offered(host: client.hostDesktopPick)
@@ -2349,7 +2350,7 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var creaseStripControl: some View {
         Toggle(isOn: $creaseStrip) {
-            RowName(CreaseStrip.Copy.title).foregroundStyle(Palette.text)
+            RowName(folds ? CreaseStrip.Copy.title : CreaseStrip.Copy.titleIPad).foregroundStyle(Palette.text)
         }
         .rowFrame()
     }
@@ -2728,7 +2729,7 @@ struct HostSettingsPanel: View {
         case .keyRow: return KeyRowCopy.title
         case .laptopKeyboard: return LaptopKeyboard.Copy.title
         case .laptopFlat: return LaptopFlat.Copy.title
-        case .creaseStrip: return CreaseStrip.Copy.title
+        case .creaseStrip: return folds ? CreaseStrip.Copy.title : CreaseStrip.Copy.titleIPad
         case .swipeToType: return SwipeToType.Copy.title
         case .wordSuggestions: return TapSuggestions.Copy.title
         case .soundKey: return SoundKey.Copy.title
@@ -2936,10 +2937,10 @@ struct HostSettingsPanel: View {
             let titles = [SettingsMenus.Setting.clipboard, .pasteRightAway, .clipboardImages, .paste].map { title($0, mac: mac) }
             return SettingsSearch.about(title(setting, mac: mac), in: clipboardFootnote, titles: titles)
         case .keyRow: return [KeyRowCopy.rowNote]
-        case .laptopKeyboard: return [LaptopKeyboard.Copy.footnote]
+        case .laptopKeyboard: return [folds ? LaptopKeyboard.Copy.footnote : LaptopKeyboard.Copy.footnoteIPad]
         case .laptopFlat: return [LaptopFlat.Copy.footnote]
-        case .creaseStrip: return [CreaseStrip.Copy.footnote]
-        case .swipeToType: return [SwipeToType.Copy.footnote]
+        case .creaseStrip: return [folds ? CreaseStrip.Copy.footnote : CreaseStrip.Copy.footnoteIPad]
+        case .swipeToType: return [SwipeToType.Copy.footnote(iPad: !DuoLayout.phoneArrangement)]
         case .wordSuggestions: return [TapSuggestions.Copy.footnote]
         case .soundKey: return [SoundKey.Copy.footnote(device: device)]
         case .arrowKeys: return [PhoneKeyRow.Copy.footnote]
@@ -3647,13 +3648,17 @@ struct HostSettingsPanel: View {
             one(.textFields)
         }
         if !offered { Footnote(text: TextFieldKeyboard.Copy.olderMac(mac: mac), warning: true) }
-        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields), top: offered ? 6 : 0)
+        Footnote(text: TextFieldKeyboard.Copy.footnote(mac: mac) + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.textFields : LaptopKeyboard.Copy.textFields : LaptopKeyboard.Copy.textFieldsIPad), top: offered ? 6 : 0)
     }
 
-    /// What a switch that brings iOS's keyboard up says more on an iPhone Duo while Laptop Keyboard is on, which is the
-    /// keyboard of the laptop pose (LaptopKeyboard.Situation.takesPlace). The switch itself stays as it is set.
+    /// This device folds (an iPhone Duo); and whether it has Laptop Keyboard, which every iPad has too (LaptopScreen).
+    private var folds: Bool { duoEnvironment.hinge != .unknown }
+    private var offersLaptopKeyboard: Bool { LaptopScreen.offered(foldable: folds, iPad: !DuoLayout.phoneArrangement, onAMac: Self.onAMac) }
+
+    /// What a switch that brings iOS's keyboard up says more on an iPhone Duo and an iPad while Laptop Keyboard is on, which is
+    /// the keyboard of the laptop layout (LaptopKeyboard.Situation.takesPlace). The switch itself stays as it is set.
     private func laptopKeyboardLine(_ line: String) -> String {
-        laptopKeyboard && duoEnvironment.hinge != .unknown ? sentenceGap + line : ""
+        laptopKeyboard && offersLaptopKeyboard ? sentenceGap + line : ""
     }
 
     /// Autocorrect and Suggestions (SystemSuggestions). A Mac that does not say the kind of place has it all the same, with a
@@ -3903,23 +3908,25 @@ struct HostSettingsPanel: View {
     /// Laptop Keyboard's own section on Keyboard and Dictation: it is the keyboard's, not the bar's (the brief of 2026-12-27), and
     /// Controls in the Crease, Swipe to Type and Word Suggestions hang on it.
     @ViewBuilder private var laptopKeys: some View {
-        // Laptop Keyboard (issue #403, LaptopKeyboard): an iPhone Duo's alone, the only one that folds.
-        if duoEnvironment.hinge != .unknown {
+        // Laptop Keyboard (issue #403, LaptopKeyboard): an iPhone Duo's, folded or flat, and an iPad's, held upright (LaptopScreen).
+        if offersLaptopKeyboard {
             keysHeading
             Rows {
                 one(.laptopKeyboard)
-                // Use When Open Flat (LaptopFlat) and the strip of controls over it (CreaseStrip): there only with it.
+                // Use When Open Flat (LaptopFlat), the Duo's alone, and the strip of controls over it (CreaseStrip): there only with it.
                 if laptopKeyboard {
-                    RowDivider()
-                    one(.laptopFlat)
+                    if folds {
+                        RowDivider()
+                        one(.laptopFlat)
+                    }
                     RowDivider()
                     one(.creaseStrip)
                 }
             }
-            Footnote(text: LaptopKeyboard.Copy.footnote)
+            Footnote(text: folds ? LaptopKeyboard.Copy.footnote : LaptopKeyboard.Copy.footnoteIPad)
             if laptopKeyboard {
-                Footnote(text: LaptopFlat.Copy.footnote)
-                Footnote(text: CreaseStrip.Copy.footnote)
+                if folds { Footnote(text: LaptopFlat.Copy.footnote) }
+                Footnote(text: folds ? CreaseStrip.Copy.footnote : CreaseStrip.Copy.footnoteIPad)
                 // Swipe to Type (SwipeToType), a trial: there only with it too.
                 Rows { one(.swipeToType) }.padding(.top, 10)
                 SwipeToTypeNotes(offered: TextFocus.hostSays(client.hostTextFocus), mac: mac)
@@ -3938,7 +3945,7 @@ struct HostSettingsPanel: View {
         Rows {
             one(.appsKeyboard)
         }
-        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps))
+        Footnote(text: AppsKeyboard.Copy.footnote + laptopKeyboardLine(folds ? laptopFlat ? LaptopFlat.Copy.apps : LaptopKeyboard.Copy.apps : LaptopKeyboard.Copy.appsIPad))
         Rows {
             one(.dictatedLineBreaks)
         }
@@ -4526,11 +4533,11 @@ private struct SwipeToTypeNotes: View {
 
     var body: some View {
         if !offered { Footnote(text: SwipeToType.Copy.olderMac(mac: mac), warning: true) }
-        Footnote(text: SwipeToType.Copy.footnote)
+        Footnote(text: SwipeToType.Copy.footnote(iPad: !DuoLayout.phoneArrangement))
         if on, book.state == .gettingReady { Footnote(text: SwipeToType.Copy.gettingReady) }
         if on, case .usable(let percent) = book.state { Footnote(text: SwipeToType.Copy.usable(percent: percent)) }
         if on, book.state == .ready { Footnote(text: SwipeToType.Copy.ready) }
-        if on, book.state == .noEnglish { Footnote(text: SwipeToType.Copy.noEnglish, warning: true) }
+        if on, book.state == .noEnglish { Footnote(text: SwipeToType.Copy.noEnglish(iPad: !DuoLayout.phoneArrangement), warning: true) }
         #if DEBUG
         if on { Footnote(text: SwipeToType.Copy.recorded) }
         #endif
@@ -4574,7 +4581,7 @@ private struct TapSuggestionsNotes: View {
             if book.state == .gettingReady { Footnote(text: SwipeToType.Copy.gettingReady) }
             if case .usable(let percent) = book.state { Footnote(text: TapSuggestions.Copy.usable(percent: percent)) }
             if book.state == .ready { Footnote(text: SwipeToType.Copy.ready) }
-            if book.state == .noEnglish { Footnote(text: TapSuggestions.Copy.noEnglish, warning: true) }
+            if book.state == .noEnglish { Footnote(text: TapSuggestions.Copy.noEnglish(iPad: !DuoLayout.phoneArrangement), warning: true) }
         }
     }
 }
