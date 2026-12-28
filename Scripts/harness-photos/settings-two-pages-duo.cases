@@ -1,0 +1,68 @@
+# Settings on two pages side by side (Noah, 2026-12-25; docs/settings-pane-plan.md, "Two pages") on the agents' Duo (iOS 27.1): the start, a
+# menu open beside the list it is marked in, another opened from that list, Connection Test and All Figures, the slide a step at a
+# time (`-SillSlowMotion 20`: nothing may stand over the middle, and the two pages move alike), back, a finger holding the pages
+# drawn back and letting go, each page's own scroll area, the largest type, right to left.
+#   Scripts/harness-photos.sh Scripts/harness-photos/settings-two-pages-duo.cases
+# Half open like a book: the pages either side of the fold's band.
+book-start                 -SillLayout 951x669 -SillHinge half -SillSettings 1 --pose=book
+book-start-long            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsCase linkbehind --pose=book
+book-menu                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch --pose=book
+book-menu-mac              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage picture --pose=book
+book-another               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 open look' --pose=book --wait=5
+book-scrolled              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsGo '1 scroll about; 2 open about' --pose=book --wait=5
+book-test                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good --pose=book
+book-figures               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good --pose=book
+book-open-1                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=book --wait=2.4
+book-open-2                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=book --wait=3.2
+book-open-3                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=book --wait=4.2
+book-open-4                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=book --wait=6
+book-back-1                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=book --wait=2.8
+book-back-2                -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=book --wait=4
+book-back-end              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 back' --pose=book --wait=5
+book-first-1               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=book --wait=3.2
+book-first-2               -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=book --wait=4.2
+book-swipe                 -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 swipe 0.2' --pose=book --wait=5
+book-swipe-lift            -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.2; 2 lift' --pose=book --wait=3.4
+book-area                  -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -SillSettingsScrollArea 1 --pose=book
+book-ax3-start             -SillLayout 951x669 -SillHinge half -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=book
+book-ax3-menu              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=book
+book-ax3-figures           -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=book
+book-rtl-start             -SillLayout 951x669 -SillHinge half -SillSettings 1 -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=book
+book-rtl-menu              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage touch -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=book
+book-rtl-test              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=book
+book-rtl-open              -SillLayout 951x669 -SillHinge half -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=book --wait=3.2
+# Open flat on its side: two halves, nothing between.
+side-start                 -SillLayout 951x669 -SillHinge flat -SillSettings 1 --pose=flat-landscape
+side-start-long            -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsCase linkbehind --pose=flat-landscape
+side-menu                  -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch --pose=flat-landscape
+side-menu-mac              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage picture --pose=flat-landscape
+side-another               -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 open look' --pose=flat-landscape --wait=5
+side-scrolled              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsGo '1 scroll about; 2 open about' --pose=flat-landscape --wait=5
+side-test                  -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good --pose=flat-landscape
+side-figures               -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good --pose=flat-landscape
+side-open-1                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=flat-landscape --wait=2.4
+side-open-2                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=flat-landscape --wait=3.2
+side-open-3                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=flat-landscape --wait=4.2
+side-open-4                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' --pose=flat-landscape --wait=6
+side-back-1                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=flat-landscape --wait=2.8
+side-back-2                -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=flat-landscape --wait=4
+side-back-end              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 back' --pose=flat-landscape --wait=5
+side-first-1               -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=flat-landscape --wait=3.2
+side-first-2               -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 back' --pose=flat-landscape --wait=4.2
+side-swipe                 -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 swipe 0.2' --pose=flat-landscape --wait=5
+side-swipe-lift            -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSlowMotion 20 -SillSettingsGo '1 swipe 0.2; 2 lift' --pose=flat-landscape --wait=3.4
+side-area                  -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsScrollArea 1 --pose=flat-landscape
+side-ax3-start             -SillLayout 951x669 -SillHinge flat -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=flat-landscape
+side-ax3-menu              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=flat-landscape
+side-ax3-figures           -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL --pose=flat-landscape
+side-rtl-start             -SillLayout 951x669 -SillHinge flat -SillSettings 1 -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=flat-landscape
+side-rtl-menu              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=flat-landscape
+side-rtl-test              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=flat-landscape
+side-rtl-open              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSlowMotion 20 -SillSettingsGo '1 open touch' -AppleTextDirection YES -NSForceRightToLeftWritingDirection YES --pose=flat-landscape --wait=3.2
+# A turn while a menu is open: one list, the same menu, the same place in it, and two pages again.
+turn-one-list              -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 scroll pinch; 3 turn 669x669' --pose=flat-landscape --wait=6
+turn-back                  -SillLayout 951x669 -SillHinge flat -SillSettings 1 -SillSettingsPage touch -SillSettingsGo '1 scroll pinch; 3 turn 669x669; 5 turn 951x669' --pose=flat-landscape --wait=8
+# One list as before: upright, and the cover either way.
+flat-upright-menu          -SillLayout 669x951 -SillHinge flat -SillSettings 1 -SillSettingsPage touch
+cover-menu                 -SillLayout 466x678 -SillHinge closed -SillSettings 1 -SillSettingsPage touch --pose=closed-upright
+cover-side-menu            -SillLayout 678x466 -SillHinge closed -SillSettings 1 -SillSettingsPage touch --pose=closed-side

@@ -17,6 +17,8 @@ only said (SILL_TEST_VIRTUAL_DESKTOP, its grace SILL_TEST_VD_GRACE=3 s); macOS's
 - It comes up beside the LG, and is the main display only once the iPhone's Full Screen has it follow in place to the
   size macOS had saved (`main-follow`): the main place given back 2 s later, the display and the picture staying.
 
+Its hosts have --virtual-desktop-only-while-shown (it goes as the device steps away: stays.py has the other rule).
+
     Scripts/desktop-check/main_display.py OUT
 
 Needs .build/release/SillHost. Exits 1 when a verdict fails."""
@@ -50,7 +52,7 @@ def only(lines, what):
 def main(out):
     os.makedirs(out, exist_ok=True)
     # #576: onto the Virtual Desktop at 3 on the host's clock, away at 15, onto it again at 21, gone at 26.
-    h = Host(out, "main576", {**ENV, "SILL_TEST_DISPLAYS": LG, "SILL_TEST_VD_STEPS": "main"}, args=["--virtual-desktop"])
+    h = Host(out, "main576", {**ENV, "SILL_TEST_DISPLAYS": LG, "SILL_TEST_VD_STEPS": "main"}, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         a, _ = client(h, out, "main576-a", 25, IPHONE + ["--next-display@2", "--next-display@14", "--next-display@20"], 1)
         a.join()
@@ -75,7 +77,7 @@ def main(out):
             f"#576: onto it again: beside the LG at once, no second hand-back: {said(h, 20.5, 26)}")
 
     # #535, and a macOS that takes no hand-back: onto it at 3, away at 15, gone at 18.
-    h2 = Host(out, "main535", {**ENV, "SILL_TEST_DISPLAYS": BENQ, "SILL_TEST_VD_STEPS": "main-kept"}, args=["--virtual-desktop"])
+    h2 = Host(out, "main535", {**ENV, "SILL_TEST_DISPLAYS": BENQ, "SILL_TEST_VD_STEPS": "main-kept"}, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         b, _ = client(h2, out, "main535-b", 18, IPAD + ["--next-display@2", "--next-display@14"], 1)
         b.join()
@@ -96,7 +98,7 @@ def main(out):
     # The LG goes at 7 and is back at 12, the iPhone on the Virtual Desktop from 3 to 21.
     path = os.path.join(out, "displays.txt")
     open(path, "w").write("real\n")
-    h3 = Host(out, "mainback", {**ENV, "SILL_TEST_DISPLAYS": LG, "SILL_TEST_VD_STEPS": "main", "SILL_TEST_HEADLESS": path}, args=["--virtual-desktop"])
+    h3 = Host(out, "mainback", {**ENV, "SILL_TEST_DISPLAYS": LG, "SILL_TEST_VD_STEPS": "main", "SILL_TEST_HEADLESS": path}, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         c, _ = client(h3, out, "mainback-c", 20, IPHONE + ["--next-display@2"], 1)
         h3.at(7); open(path, "w").write("# no screen\n")
@@ -115,7 +117,7 @@ def main(out):
             and not h3.all(r"^Headless display: .*removed", 2, 20.5), f"the same display all along: {whole or said(h3, 2, 20.5)}")
 
     # Full Screen on at 8, the iPhone on the Virtual Desktop from 3 to 16.
-    h4 = Host(out, "mainfollow", {**ENV, "SILL_TEST_DISPLAYS": LG, "SILL_TEST_VD_STEPS": "main-follow"}, args=["--virtual-desktop"])
+    h4 = Host(out, "mainfollow", {**ENV, "SILL_TEST_DISPLAYS": LG, "SILL_TEST_VD_STEPS": "main-follow"}, args=["--virtual-desktop", "--virtual-desktop-only-while-shown"])
     try:
         d, _ = client(h4, out, "mainfollow-d", 15, IPHONE + ["--room=414x808", "--next-display@2", "--view-after=414x808,414x808@7"], 1)
         d.join()
