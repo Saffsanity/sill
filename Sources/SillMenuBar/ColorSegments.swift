@@ -31,6 +31,8 @@ struct ColorSegments: View {
         Segments(parent: self)
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             .fixedSize()
+            // A Form's LabeledContent makes its value's words selectable on the Mac, and that takes the click from the segment.
+            .textSelection(.disabled)
             .accessibilityRepresentation {
                 Picker(HDRWords.row, selection: $choice) {
                     ForEach(choices, id: \.self) { Text(HDRWords.name($0)).tag($0) }

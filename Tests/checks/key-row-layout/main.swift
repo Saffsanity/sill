@@ -168,7 +168,7 @@ eq(L(list: [Entry(id: 1, key: "esc", width: .extraWide)]).fit(width: 40).pages.c
 eq(mockup.keys.map { $0[0] }.sorted(), KeyRowKeys.all.map(\.id).sorted(), "R4 every key of the mockup, and no other")
 for one in mockup.keys {
     guard let key = KeyRowKeys.byID[one[0]] else { continue }
-    eq([key.group.rawValue, key.name, key.does], [one[1], one[2], one[3]], "R4 \(key.id)")
+    eq([key.group.title, key.name, key.does], [one[1], one[2], one[3]], "R4 \(key.id)")
 }
 // Sill's Own said "What you have today." in the mockup: of a row somebody has changed that is not so.
 eq(mockup.why.dropFirst().map { $0 }, KeyRowPreset.all.dropFirst().map { [$0.id, $0.name, $0.why] }, "R4 the presets' words")

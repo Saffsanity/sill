@@ -36,15 +36,15 @@ enum KeyRowMac {
 
     /// What an answer to a press has to say; nil where the key itself shows it. `answer` nil: none came.
     static func notice(_ key: MacKey, _ answer: MacKeyAnswer?) -> Notice? {
-        guard let answer else { return Notice(symbol: warning, text: "Your Mac didn’t answer. Try that again.", bad: true) }
+        guard let answer else { return Notice(symbol: warning, text: String(localized: "Your Mac didn’t answer. Try that again."), bad: true) }
         guard answer.done == true else {
             if answer.why == MacKeyAnswer.Why.cancelled.rawValue { return nil }
-            return Notice(symbol: warning, text: answer.say ?? "Your Mac couldn’t do that.", bad: true)
+            return Notice(symbol: warning, text: answer.say ?? String(localized: "Your Mac couldn’t do that."), bad: true)
         }
         switch key {
-        case .soundOutput: return answer.say.map { Notice(symbol: "hifispeaker", text: "Your Mac’s sound comes out of \($0) now.") }
-        case .pickColor: return answer.say.map { Notice(symbol: "eyedropper", text: "\($0) is copied on your Mac.") }
-        case .sleep: return Notice(symbol: "powersleep", text: "Your Mac is going to sleep.")
+        case .soundOutput: return answer.say.map { Notice(symbol: "hifispeaker", text: String(localized: "Your Mac’s sound comes out of \($0) now.")) }
+        case .pickColor: return answer.say.map { Notice(symbol: "eyedropper", text: String(localized: "\($0) is copied on your Mac.")) }
+        case .sleep: return Notice(symbol: "powersleep", text: String(localized: "Your Mac is going to sleep."))
         case .ejectDisks: return answer.say.map { Notice(symbol: "eject", text: $0) }
         default: return answer.say.map { Notice(symbol: warning, text: $0) }
         }
@@ -52,7 +52,7 @@ enum KeyRowMac {
     private static let warning = "exclamationmark.circle"
 
     /// Sleep was tapped and not held.
-    static let holdSleep = Notice(symbol: "powersleep", text: "Hold Sleep for a second and your Mac goes to sleep.")
+    static let holdSleep = Notice(symbol: "powersleep", text: String(localized: "Hold Sleep for a second and your Mac goes to sleep."))
     static let holdSeconds = 1.0
 
     // MARK: Open
@@ -64,7 +64,7 @@ enum KeyRowMac {
         switch place {
         case .folder(let path):
             let last = path.split(separator: "/").last.map(String.init) ?? "/"
-            return (typed, String((last == "~" ? "Home" : last).prefix(KeyRowKeys.mostName)))
+            return (typed, String((last == "~" ? String(localized: "Home") : last).prefix(KeyRowKeys.mostName)))
         case .web(let url):
             var host = url.host ?? typed
             if host.hasPrefix("www.") { host.removeFirst(4) }

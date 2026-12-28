@@ -13,8 +13,22 @@ import StreamProtocol
 /// Pure: Foundation, StreamProtocol, KeyChords, RowTyping, FunctionKeys and PhoneKeyRow (Tests/checks/key-row-layout).
 struct KeyRowKey: Equatable, Identifiable {
     enum Group: String, CaseIterable {
-        case yours = "Yours", windows = "Windows", editing = "Editing", mac = "Mac", web = "Web", slides = "Slides", symbols = "Symbols"
-        case keys = "Keys", functions = "F1 to F12"
+        case yours, windows, editing, mac, web, slides, symbols, keys, functions
+
+        /// Its name over More Keys.
+        var title: String {
+            switch self {
+            case .yours: return String(localized: "Yours", comment: "A group of keys: those a person sets up")
+            case .windows: return String(localized: "Windows", comment: "A group of keys: the Mac's windows")
+            case .editing: return String(localized: "Editing")
+            case .mac: return String(localized: "Mac")
+            case .web: return String(localized: "Web")
+            case .slides: return String(localized: "Slides")
+            case .symbols: return String(localized: "Symbols")
+            case .keys: return String(localized: "Keys")
+            case .functions: return String(localized: "F1 to F12")
+            }
+        }
     }
 
     /// Letters, or an SF Symbol at a size, with a word under it where it needs one.
@@ -134,107 +148,107 @@ enum KeyRowKeys {
     static let home: UInt16 = 0x4A, pageUp: UInt16 = 0x4B, forwardDelete: UInt16 = 0x4C, end: UInt16 = 0x4D, pageDown: UInt16 = 0x4E
 
     private static let yours = [
-        key("scut", .yours, "Shortcut", .symbol("square.stack.3d.up", word: "Shortcut"), .mac, "Runs one of your own shortcuts from the Shortcuts app on your Mac.", need: .mac("shortcut")),
-        key("combo", .yours, "Key Combo", .symbol("command", word: "Combo"), .combo, "Presses any keys you pick, together."),
-        key("open", .yours, "Open", .symbol("arrow.up.forward.app", word: "Open"), .mac, "Opens an app, a folder or a website.", need: .mac("open")),
-        key("snip", .yours, "Snippet", .symbol("text.quote", word: "Snippet"), .snippet, "Types something you type a lot."),
-        key("date", .yours, "Today’s Date", .symbol("calendar", word: "Date"), .date, "Types today’s date."),
+        key("scut", .yours, String(localized: "Shortcut"), .symbol("square.stack.3d.up", word: String(localized: "Shortcut")), .mac, String(localized: "Runs one of your own shortcuts from the Shortcuts app on your Mac."), need: .mac("shortcut")),
+        key("combo", .yours, String(localized: "Key Combo"), .symbol("command", word: String(localized: "Combo")), .combo, String(localized: "Presses any keys you pick, together.")),
+        key("open", .yours, String(localized: "Open"), .symbol("arrow.up.forward.app", word: String(localized: "Open")), .mac, String(localized: "Opens an app, a folder or a website."), need: .mac("open")),
+        key("snip", .yours, String(localized: "Snippet"), .symbol("text.quote", word: String(localized: "Snippet")), .snippet, String(localized: "Types something you type a lot.")),
+        key("date", .yours, String(localized: "Today’s Date"), .symbol("calendar", word: String(localized: "Date")), .date, String(localized: "Types today’s date.")),
     ]
     private static let windows = [
-        key("swap", .windows, "Switch App", .symbol("rectangle.on.rectangle.angled", word: "Switch"), .switchApp, "Tap for the last app you used. Hold it to pick one."),
-        key("win", .windows, "Next Window", .symbol("macwindow.on.rectangle", word: "Window"), chord("`", .command), "The next window of the same app."),
-        key("expo", .windows, "App Exposé", .symbol("square.on.square", word: "Exposé"), .chord(HIDKey.downArrow, .control), "All windows of this app."),
-        key("desk", .windows, "Show Desktop", .symbol("menubar.dock.rectangle", word: "Desktop"), .chord(FunctionKey.f11.usage, []), "Moves everything out of the way."),
-        key("left", .windows, "Left Half", .symbol("rectangle.lefthalf.filled", word: "Left"), .mac, "Puts the window on the left half.", need: .mac("leftHalf")),
-        key("right", .windows, "Right Half", .symbol("rectangle.righthalf.filled", word: "Right"), .mac, "Puts the window on the right half.", need: .mac("rightHalf")),
-        key("fill", .windows, "Fill Screen", .symbol("rectangle.fill", word: "Fill"), .mac, "Makes the window as big as the screen.", need: .mac("fill")),
-        key("disp", .windows, "Next Display", .symbol("display.2", word: "Move"), .mac, "Sends the window to your next display. Macs don’t have keys for this.", need: .mac("nextDisplay")),
-        key("stage", .windows, "Stage Manager", .symbol("squares.leading.rectangle", word: "Stage"), .mac, "Stage Manager, on or off.", need: .mac("stageManager")),
-        key("hide", .windows, "Hide Others", .symbol("eye.slash", word: "Hide"), chord("h", [.option, .command]), "Hides every app but this one."),
-        key("full", .windows, "Full Screen", .symbol("arrow.up.left.and.arrow.down.right", word: "Full"), chord("f", [.control, .command]), "Full screen, in and out."),
-        key("close", .windows, "Close", .symbol("xmark.square", word: "Close"), chord("w", .command), "Closes the window or the tab."),
+        key("swap", .windows, String(localized: "Switch App"), .symbol("rectangle.on.rectangle.angled", word: String(localized: "Switch")), .switchApp, String(localized: "Tap for the last app you used. Hold it to pick one.")),
+        key("win", .windows, String(localized: "Next Window"), .symbol("macwindow.on.rectangle", word: String(localized: "Window")), chord("`", .command), String(localized: "The next window of the same app.")),
+        key("expo", .windows, String(localized: "App Exposé"), .symbol("square.on.square", word: String(localized: "Exposé")), .chord(HIDKey.downArrow, .control), String(localized: "All windows of this app.")),
+        key("desk", .windows, String(localized: "Show Desktop"), .symbol("menubar.dock.rectangle", word: String(localized: "Desktop")), .chord(FunctionKey.f11.usage, []), String(localized: "Moves everything out of the way.")),
+        key("left", .windows, String(localized: "Left Half"), .symbol("rectangle.lefthalf.filled", word: String(localized: "Left")), .mac, String(localized: "Puts the window on the left half."), need: .mac("leftHalf")),
+        key("right", .windows, String(localized: "Right Half"), .symbol("rectangle.righthalf.filled", word: String(localized: "Right")), .mac, String(localized: "Puts the window on the right half."), need: .mac("rightHalf")),
+        key("fill", .windows, String(localized: "Fill Screen"), .symbol("rectangle.fill", word: String(localized: "Fill")), .mac, String(localized: "Makes the window as big as the screen."), need: .mac("fill")),
+        key("disp", .windows, String(localized: "Next Display"), .symbol("display.2", word: String(localized: "Move")), .mac, String(localized: "Sends the window to your next display. Macs don’t have keys for this."), need: .mac("nextDisplay")),
+        key("stage", .windows, String(localized: "Stage Manager"), .symbol("squares.leading.rectangle", word: String(localized: "Stage")), .mac, String(localized: "Stage Manager, on or off."), need: .mac("stageManager")),
+        key("hide", .windows, String(localized: "Hide Others"), .symbol("eye.slash", word: String(localized: "Hide")), chord("h", [.option, .command]), String(localized: "Hides every app but this one.")),
+        key("full", .windows, String(localized: "Full Screen"), .symbol("arrow.up.left.and.arrow.down.right", word: String(localized: "Full")), chord("f", [.control, .command]), String(localized: "Full screen, in and out.")),
+        key("close", .windows, String(localized: "Close"), .symbol("xmark.square", word: String(localized: "Close")), chord("w", .command), String(localized: "Closes the window or the tab.")),
     ]
     private static let editing = [
-        key("undo", .editing, "Undo", .symbol("arrow.uturn.backward", word: "Undo"), chord("z", .command), "Takes back the last thing you did."),
-        key("redo", .editing, "Redo", .symbol("arrow.uturn.forward", word: "Redo"), chord("z", [.shift, .command]), "Does it again."),
-        key("copy", .editing, "Copy", .symbol("doc.on.doc", word: "Copy"), chord("c", .command), "Copies what’s selected."),
-        key("paste", .editing, "Paste", .symbol("doc.on.clipboard", word: "Paste"), chord("v", .command), "Pastes."),
-        key("plain", .editing, "Paste Plain", .symbol("textformat", word: "Plain"), chord("v", [.option, .shift, .command]), "Pastes without the fonts and colors."),
-        key("hist", .editing, "Clipboard History", .symbol("list.clipboard", word: "History"), .chords(usage(" "), .command, then: usage("4"), .command), "Everything you copied lately."),
-        key("fdel", .editing, "Forward Delete", .symbol("delete.right", size: 18), .key(forwardDelete), "Deletes to the right."),
-        key("home", .editing, "Home", .symbol("arrow.up.to.line", word: "Home"), .key(home), "Goes to the top."),
-        key("end", .editing, "End", .symbol("arrow.down.to.line", word: "End"), .key(end), "Goes to the bottom."),
-        key("pgup", .editing, "Page Up", .symbol("chevron.up", size: 13, word: "Pg Up"), .key(pageUp), "One screen up."),
-        key("pgdn", .editing, "Page Down", .symbol("chevron.down", size: 13, word: "Pg Dn"), .key(pageDown), "One screen down."),
-        key("zin", .editing, "Zoom In", .symbol("plus.magnifyingglass", word: "In"), chord("=", [.shift, .command]), "Makes the page bigger."),
-        key("zout", .editing, "Zoom Out", .symbol("minus.magnifyingglass", word: "Out"), chord("-", .command), "Makes the page smaller."),
-        key("emoji", .editing, "Emoji", .symbol("face.smiling", size: 19), chord(" ", [.control, .command]), "Opens the emoji picker."),
-        key("look", .editing, "Look Up", .symbol("character.book.closed", word: "Look Up"), chord("d", [.control, .command]), "Looks up the selected word."),
+        key("undo", .editing, String(localized: "Undo"), .symbol("arrow.uturn.backward", word: String(localized: "Undo")), chord("z", .command), String(localized: "Takes back the last thing you did.")),
+        key("redo", .editing, String(localized: "Redo"), .symbol("arrow.uturn.forward", word: String(localized: "Redo")), chord("z", [.shift, .command]), String(localized: "Does it again.")),
+        key("copy", .editing, String(localized: "Copy"), .symbol("doc.on.doc", word: String(localized: "Copy")), chord("c", .command), String(localized: "Copies what’s selected.")),
+        key("paste", .editing, String(localized: "Paste"), .symbol("doc.on.clipboard", word: String(localized: "Paste")), chord("v", .command), String(localized: "Pastes.")),
+        key("plain", .editing, String(localized: "Paste Plain"), .symbol("textformat", word: String(localized: "Plain")), chord("v", [.option, .shift, .command]), String(localized: "Pastes without the fonts and colors.")),
+        key("hist", .editing, String(localized: "Clipboard History"), .symbol("list.clipboard", word: String(localized: "History")), .chords(usage(" "), .command, then: usage("4"), .command), String(localized: "Everything you copied lately.")),
+        key("fdel", .editing, String(localized: "Forward Delete"), .symbol("delete.right", size: 18), .key(forwardDelete), String(localized: "Deletes to the right.")),
+        key("home", .editing, String(localized: "Home"), .symbol("arrow.up.to.line", word: String(localized: "Home")), .key(home), String(localized: "Goes to the top.")),
+        key("end", .editing, String(localized: "End"), .symbol("arrow.down.to.line", word: String(localized: "End")), .key(end), String(localized: "Goes to the bottom.")),
+        key("pgup", .editing, String(localized: "Page Up"), .symbol("chevron.up", size: 13, word: String(localized: "Pg Up")), .key(pageUp), String(localized: "One screen up.")),
+        key("pgdn", .editing, String(localized: "Page Down"), .symbol("chevron.down", size: 13, word: String(localized: "Pg Dn")), .key(pageDown), String(localized: "One screen down.")),
+        key("zin", .editing, String(localized: "Zoom In"), .symbol("plus.magnifyingglass", word: String(localized: "In")), chord("=", [.shift, .command]), String(localized: "Makes the page bigger.")),
+        key("zout", .editing, String(localized: "Zoom Out"), .symbol("minus.magnifyingglass", word: String(localized: "Out")), chord("-", .command), String(localized: "Makes the page smaller.")),
+        key("emoji", .editing, String(localized: "Emoji"), .symbol("face.smiling", size: 19), chord(" ", [.control, .command]), String(localized: "Opens the emoji picker.")),
+        key("look", .editing, String(localized: "Look Up"), .symbol("character.book.closed", word: String(localized: "Look Up")), chord("d", [.control, .command]), String(localized: "Looks up the selected word.")),
     ]
     private static let mac = [
-        key("outp", .mac, "Sound Output", .symbol("hifispeaker", word: "Output"), .mac, "Switches between your speakers, headphones and displays. Macs don’t have a key for this.", need: .mac("soundOutput")),
-        key("mmic", .mac, "Mute Mac Mic", .symbol("mic.badge.xmark", word: "Mac Mic"), .mac, "Mutes your Mac’s microphone in every app at once.", need: .mac("muteMic")),
-        key("ocr", .mac, "Copy Text", .symbol("text.viewfinder", word: "Text"), .copyText, "Draw a box, and the words in it are copied. Even from a photo or a video."),
-        key("snap", .mac, "Save to Photos", .symbol("photo.badge.arrow.down", word: "Save"), .savePicture, "Saves the picture you’re looking at to Photos on this device."),
-        key("shot", .mac, "Screenshot", .symbol("camera.viewfinder", word: "Shot"), chord("4", [.shift, .command]), "A picture of the part you pick, saved on your Mac."),
-        key("recs", .mac, "Screenshot Tools", .symbol("record.circle", word: "Tools"), chord("5", [.shift, .command]), "Screenshots and screen recording."),
-        key("awake", .mac, "Stay Awake", .symbol("cup.and.saucer", word: "Awake"), .mac, "Keeps your Mac awake until you turn it off, even after you leave Sill.", need: .mac("stayAwake")),
-        key("lock", .mac, "Lock Screen", .symbol("lock", word: "Lock"), chord("q", [.control, .command]), "Locks your Mac."),
-        key("sleep", .mac, "Sleep", .symbol("powersleep", word: "Sleep"), .mac, "Hold it for a second. Your Mac sleeps and Sill disconnects.", need: .mac("sleep")),
-        key("dark", .mac, "Dark Mode", .symbol("circle.lefthalf.filled", word: "Dark"), .mac, "Light or dark, for the whole Mac.", need: .mac("darkMode")),
-        key("note", .mac, "Quick Note", .symbol("note.text", word: "Note"), .mac, "Starts a Quick Note.", need: .mac("quickNote")),
-        key("noti", .mac, "Notification Center", .symbol("bell.badge", word: "Alerts"), .mac, "Opens Notification Center.", need: .mac("notificationCenter")),
-        key("cc", .mac, "Control Center", .symbol("switch.2", word: "Controls"), .mac, "Opens Control Center.", need: .mac("controlCenter")),
-        key("force", .mac, "Force Quit", .symbol("exclamationmark.octagon", word: "Force"), .chord(HIDKey.escape, [.option, .command]), "Opens the Force Quit window."),
-        key("pick", .mac, "Pick Color", .symbol("eyedropper", word: "Color"), .mac, "Click anywhere and the color’s code is copied.", need: .mac("pickColor")),
-        key("hidden", .mac, "Hidden Files", .symbol("eye", word: "Hidden"), .finder(usage("."), [.shift, .command]), "Shows hidden files in Finder."),
-        key("drop", .mac, "AirDrop", .symbol("dot.radiowaves.left.and.right", word: "AirDrop"), .finder(usage("r"), [.shift, .command]), "Opens AirDrop in Finder."),
-        key("eject", .mac, "Eject Disks", .symbol("eject", word: "Eject"), .mac, "Ejects every external drive, so you can unplug.", need: .mac("ejectDisks")),
-        key("siri", .mac, "Ask Siri", .symbol("sparkles", word: "Siri"), chord("6", [.shift, .command]), "Asks about the part of the screen you pick."),
-        key("game", .mac, "Game Overlay", .symbol("gamecontroller", word: "Game"), .chord(HIDKey.escape, .command), "Opens the Mac’s Game Overlay."),
+        key("outp", .mac, String(localized: "Sound Output"), .symbol("hifispeaker", word: String(localized: "Output")), .mac, String(localized: "Switches between your speakers, headphones and displays. Macs don’t have a key for this."), need: .mac("soundOutput")),
+        key("mmic", .mac, String(localized: "Mute Mac Mic"), .symbol("mic.badge.xmark", word: String(localized: "Mac Mic")), .mac, String(localized: "Mutes your Mac’s microphone in every app at once."), need: .mac("muteMic")),
+        key("ocr", .mac, String(localized: "Copy Text"), .symbol("text.viewfinder", word: String(localized: "Text")), .copyText, String(localized: "Draw a box, and the words in it are copied. Even from a photo or a video.")),
+        key("snap", .mac, String(localized: "Save to Photos"), .symbol("photo.badge.arrow.down", word: String(localized: "Save")), .savePicture, String(localized: "Saves the picture you’re looking at to Photos on this device.")),
+        key("shot", .mac, String(localized: "Screenshot"), .symbol("camera.viewfinder", word: String(localized: "Shot")), chord("4", [.shift, .command]), String(localized: "A picture of the part you pick, saved on your Mac.")),
+        key("recs", .mac, String(localized: "Screenshot Tools"), .symbol("record.circle", word: String(localized: "Tools")), chord("5", [.shift, .command]), String(localized: "Screenshots and screen recording.")),
+        key("awake", .mac, String(localized: "Stay Awake"), .symbol("cup.and.saucer", word: String(localized: "Awake")), .mac, String(localized: "Keeps your Mac awake until you turn it off, even after you leave Sill."), need: .mac("stayAwake")),
+        key("lock", .mac, String(localized: "Lock Screen"), .symbol("lock", word: String(localized: "Lock")), chord("q", [.control, .command]), String(localized: "Locks your Mac.")),
+        key("sleep", .mac, String(localized: "Sleep"), .symbol("powersleep", word: String(localized: "Sleep")), .mac, String(localized: "Hold it for a second. Your Mac sleeps and Sill disconnects."), need: .mac("sleep")),
+        key("dark", .mac, String(localized: "Dark Mode"), .symbol("circle.lefthalf.filled", word: String(localized: "Dark")), .mac, String(localized: "Light or dark, for the whole Mac."), need: .mac("darkMode")),
+        key("note", .mac, String(localized: "Quick Note"), .symbol("note.text", word: String(localized: "Note")), .mac, String(localized: "Starts a Quick Note."), need: .mac("quickNote")),
+        key("noti", .mac, String(localized: "Notification Center"), .symbol("bell.badge", word: String(localized: "Alerts")), .mac, String(localized: "Opens Notification Center."), need: .mac("notificationCenter")),
+        key("cc", .mac, String(localized: "Control Center"), .symbol("switch.2", word: String(localized: "Controls")), .mac, String(localized: "Opens Control Center."), need: .mac("controlCenter")),
+        key("force", .mac, String(localized: "Force Quit"), .symbol("exclamationmark.octagon", word: String(localized: "Force")), .chord(HIDKey.escape, [.option, .command]), String(localized: "Opens the Force Quit window.")),
+        key("pick", .mac, String(localized: "Pick Color"), .symbol("eyedropper", word: String(localized: "Color")), .mac, String(localized: "Click anywhere and the color’s code is copied."), need: .mac("pickColor")),
+        key("hidden", .mac, String(localized: "Hidden Files"), .symbol("eye", word: String(localized: "Hidden")), .finder(usage("."), [.shift, .command]), String(localized: "Shows hidden files in Finder.")),
+        key("drop", .mac, String(localized: "AirDrop"), .symbol("dot.radiowaves.left.and.right", word: String(localized: "AirDrop")), .finder(usage("r"), [.shift, .command]), String(localized: "Opens AirDrop in Finder.")),
+        key("eject", .mac, String(localized: "Eject Disks"), .symbol("eject", word: String(localized: "Eject")), .mac, String(localized: "Ejects every external drive, so you can unplug."), need: .mac("ejectDisks")),
+        key("siri", .mac, String(localized: "Ask Siri"), .symbol("sparkles", word: String(localized: "Siri")), chord("6", [.shift, .command]), String(localized: "Asks about the part of the screen you pick.")),
+        key("game", .mac, String(localized: "Game Overlay"), .symbol("gamecontroller", word: String(localized: "Game")), .chord(HIDKey.escape, .command), String(localized: "Opens the Mac’s Game Overlay.")),
     ]
     private static let web = [
-        key("back", .web, "Back", .symbol("arrow.left", word: "Back"), chord("[", .command), "Back one page."),
-        key("fwd", .web, "Forward", .symbol("arrow.right", word: "Fwd"), chord("]", .command), "Forward one page."),
-        key("rel", .web, "Reload", .symbol("arrow.clockwise", word: "Reload"), chord("r", .command), "Reloads the page."),
-        key("addr", .web, "Address", .symbol("link", word: "Address"), chord("l", .command), "Puts you in the address bar."),
-        key("newt", .web, "New Tab", .symbol("plus.square", word: "New"), chord("t", .command), "Opens a tab."),
-        key("reop", .web, "Reopen Tab", .symbol("arrow.counterclockwise", word: "Reopen"), chord("t", [.shift, .command]), "Brings back the tab you just closed."),
-        key("tabl", .web, "Tab to the Left", .symbol("chevron.left.2", word: "Tab"), .chord(HIDKey.tab, [.control, .shift]), "One tab to the left."),
-        key("tabr", .web, "Tab to the Right", .symbol("chevron.right.2", word: "Tab"), .chord(HIDKey.tab, .control), "One tab to the right."),
-        key("find", .web, "Find", .symbol("magnifyingglass", word: "Find"), chord("f", .command), "Finds a word on the page."),
+        key("back", .web, String(localized: "Back"), .symbol("arrow.left", word: String(localized: "Back")), chord("[", .command), String(localized: "Back one page.")),
+        key("fwd", .web, String(localized: "Forward"), .symbol("arrow.right", word: String(localized: "Fwd")), chord("]", .command), String(localized: "Forward one page.")),
+        key("rel", .web, String(localized: "Reload"), .symbol("arrow.clockwise", word: String(localized: "Reload")), chord("r", .command), String(localized: "Reloads the page.")),
+        key("addr", .web, String(localized: "Address"), .symbol("link", word: String(localized: "Address")), chord("l", .command), String(localized: "Puts you in the address bar.")),
+        key("newt", .web, String(localized: "New Tab"), .symbol("plus.square", word: String(localized: "New")), chord("t", .command), String(localized: "Opens a tab.")),
+        key("reop", .web, String(localized: "Reopen Tab"), .symbol("arrow.counterclockwise", word: String(localized: "Reopen")), chord("t", [.shift, .command]), String(localized: "Brings back the tab you just closed.")),
+        key("tabl", .web, String(localized: "Tab to the Left"), .symbol("chevron.left.2", word: String(localized: "Tab")), .chord(HIDKey.tab, [.control, .shift]), String(localized: "One tab to the left.")),
+        key("tabr", .web, String(localized: "Tab to the Right"), .symbol("chevron.right.2", word: String(localized: "Tab")), .chord(HIDKey.tab, .control), String(localized: "One tab to the right.")),
+        key("find", .web, String(localized: "Find"), .symbol("magnifyingglass", word: String(localized: "Find")), chord("f", .command), String(localized: "Finds a word on the page.")),
     ]
     private static let slides = [
-        key("prev", .slides, "Last Slide", .symbol("chevron.left", size: 13, word: "Back"), .key(HIDKey.leftArrow), "One slide back."),
-        key("next", .slides, "Next Slide", .symbol("chevron.right", size: 13, word: "Next"), .key(HIDKey.rightArrow), "One slide on."),
-        key("black", .slides, "Black Screen", .symbol("rectangle.inset.filled", word: "Black"), .text("b"), "Blanks the slides until you press it again."),
+        key("prev", .slides, String(localized: "Last Slide"), .symbol("chevron.left", size: 13, word: String(localized: "Back")), .key(HIDKey.leftArrow), String(localized: "One slide back.")),
+        key("next", .slides, String(localized: "Next Slide"), .symbol("chevron.right", size: 13, word: String(localized: "Next")), .key(HIDKey.rightArrow), String(localized: "One slide on.")),
+        key("black", .slides, String(localized: "Black Screen"), .symbol("rectangle.inset.filled", word: String(localized: "Black")), .text("b"), String(localized: "Blanks the slides until you press it again.")),
     ]
     private static let typed: [(String, String)] = [
-        ("J", "Plays backward in most editors."), ("K", "Stops."), ("L", "Plays forward in most editors."),
-        ("I", "Marks where a clip starts."), ("O", "Marks where a clip ends."), ("S", "Types s."),
+        ("J", String(localized: "Plays backward in most editors.")), ("K", String(localized: "Stops.")), ("L", String(localized: "Plays forward in most editors.")),
+        ("I", String(localized: "Marks where a clip starts.")), ("O", String(localized: "Marks where a clip ends.")), ("S", String(localized: "Types s.")),
     ]
     private static let symbols = typed.map { key("c" + $0.0, .symbols, $0.0, .text($0.0, size: 18), .text($0.0.lowercased()), $0.1) }
-        + ["|", "~", "`", "{", "}", "[", "]", "\\", "/", "-", "="].map { key("c" + $0, .symbols, $0, .text($0, size: 18), .text($0), "Types \($0)") }
+        + ["|", "~", "`", "{", "}", "[", "]", "\\", "/", "-", "="].map { key("c" + $0, .symbols, $0, .text($0, size: 18), .text($0), String(localized: "Types \($0)")) }
     private static let keys = [
-        key("esc", .keys, "esc", .text("esc"), .today(.named(0)), "The esc key."),
-        key("tab", .keys, "tab", .text("tab"), .today(.named(1)), "The tab key."),
-        key("ctrl", .keys, "ctrl", .text("ctrl"), .today(.named(2)), "Held for the next key."),
-        key("opt", .keys, "opt", .text("opt"), .today(.named(3)), "Held for the next key."),
-        key("cmd", .keys, "cmd", .text("cmd"), .today(.named(4)), "Held for the next key."),
-        key("shift", .keys, "shift", .text("shift"), .today(.named(5)), "Held for the next key."),
-        key(KeyRowLayout.Entry.arrows, .keys, "Arrows", .symbol("arrow.left.and.right"), .arrows, "All four arrows. They stay together."),
-        key("snd", .keys, "Sound", .symbol("speaker.wave.2.fill", word: "Sound"), .today(.toggle(.sound)), "Your Mac’s sound on this device, on or off.", need: .toggle(.sound)),
-        key("mic", .keys, "Mic", .symbol("mic.fill", word: "Mic"), .today(.toggle(.microphone)), "Your Mac uses this device’s microphone.", need: .toggle(.microphone)),
-        key("cam", .keys, "Camera", .symbol("video.fill", word: "Camera"), .today(.toggle(.camera)), "Your Mac uses this device’s camera.", need: .toggle(.camera)),
-        key("flip", .keys, "Flip", .symbol("arrow.triangle.2.circlepath.camera", word: "Flip"), .today(.toggle(.flip)), "Front or back camera.", need: .toggle(.flip)),
-        key("spot", .keys, "Spotlight", .symbol("sparkle.magnifyingglass", size: 19), .today(.spotlight), "Opens Spotlight."),
-        key(KeyRowLayout.Entry.keyboard, .keys, "Keyboard", .symbol("keyboard", size: 20), .today(.keyboard), "Brings up the keyboard.", need: .halves),
-        key("space", .keys, "space", .text("space"), .key(0x2C), "The space bar."),
-        key("ret", .keys, "return", .symbol("return", size: 17), .key(0x28), "The return key."),
-        key("del", .keys, "delete", .symbol("delete.left", size: 18), .key(HIDKey.deleteBackward), "Deletes to the left."),
+        key("esc", .keys, "esc", .text("esc"), .today(.named(0)), String(localized: "The esc key.")),
+        key("tab", .keys, "tab", .text("tab"), .today(.named(1)), String(localized: "The tab key.")),
+        key("ctrl", .keys, "ctrl", .text("ctrl"), .today(.named(2)), String(localized: "Held for the next key.")),
+        key("opt", .keys, "opt", .text("opt"), .today(.named(3)), String(localized: "Held for the next key.")),
+        key("cmd", .keys, "cmd", .text("cmd"), .today(.named(4)), String(localized: "Held for the next key.")),
+        key("shift", .keys, "shift", .text("shift"), .today(.named(5)), String(localized: "Held for the next key.")),
+        key(KeyRowLayout.Entry.arrows, .keys, String(localized: "Arrows"), .symbol("arrow.left.and.right"), .arrows, String(localized: "All four arrows. They stay together.")),
+        key("snd", .keys, String(localized: "Sound"), .symbol("speaker.wave.2.fill", word: String(localized: "Sound")), .today(.toggle(.sound)), String(localized: "Your Mac’s sound on this device, on or off."), need: .toggle(.sound)),
+        key("mic", .keys, String(localized: "Mic"), .symbol("mic.fill", word: String(localized: "Mic")), .today(.toggle(.microphone)), String(localized: "Your Mac uses this device’s microphone."), need: .toggle(.microphone)),
+        key("cam", .keys, String(localized: "Camera"), .symbol("video.fill", word: String(localized: "Camera")), .today(.toggle(.camera)), String(localized: "Your Mac uses this device’s camera."), need: .toggle(.camera)),
+        key("flip", .keys, String(localized: "Flip"), .symbol("arrow.triangle.2.circlepath.camera", word: String(localized: "Flip")), .today(.toggle(.flip)), String(localized: "Front or back camera."), need: .toggle(.flip)),
+        key("spot", .keys, String(localized: "Spotlight"), .symbol("sparkle.magnifyingglass", size: 19), .today(.spotlight), String(localized: "Opens Spotlight.")),
+        key(KeyRowLayout.Entry.keyboard, .keys, String(localized: "Keyboard"), .symbol("keyboard", size: 20), .today(.keyboard), String(localized: "Brings up the keyboard."), need: .halves),
+        key("space", .keys, "space", .text("space"), .key(0x2C), String(localized: "The space bar.")),
+        key("ret", .keys, "return", .symbol("return", size: 17), .key(0x28), String(localized: "The return key.")),
+        key("del", .keys, "delete", .symbol("delete.left", size: 18), .key(HIDKey.deleteBackward), String(localized: "Deletes to the left.")),
     ]
-    private static let functionWords = ["Dimmer", "Brighter", "Mission Control", "Spotlight", "Dictation", "Do Not Disturb",
-                                        "Back one song", "Play and pause", "Next song", "Mute", "Volume down", "Volume up"]
+    private static let functionWords = [String(localized: "Dimmer"), String(localized: "Brighter"), String(localized: "Mission Control"), String(localized: "Spotlight"), String(localized: "Dictation"), String(localized: "Do Not Disturb"),
+                                        String(localized: "Back one song"), String(localized: "Play and pause"), String(localized: "Next song"), String(localized: "Mute"), String(localized: "Volume down"), String(localized: "Volume up")]
     private static let functions = FunctionKey.allCases.map { f in
         key("f\(f.rawValue)", .functions, functionWords[f.rawValue - 1], .symbol(f.symbol, word: f.name), .today(.function(f.rawValue - 1)),
             functionWords[f.rawValue - 1] + ".")
@@ -242,9 +256,9 @@ enum KeyRowKeys {
 
     /// What VoiceOver says for a key whose name does not say it: Sill's own words for the keys it has had, and the marks.
     static let spoken: [String: String] = [
-        "esc": "Escape", "tab": "Tab", "ctrl": "Control", "opt": "Option", "cmd": "Command", "shift": "Shift", "space": "Space", "ret": "Return", "del": "Delete",
-        "c|": "Vertical bar", "c~": "Tilde", "c`": "Back quote", "c{": "Left brace", "c}": "Right brace", "c[": "Left bracket", "c]": "Right bracket",
-        "c\\": "Backslash", "c/": "Slash", "c-": "Hyphen", "c=": "Equals",
+        "esc": String(localized: "Escape"), "tab": String(localized: "Tab"), "ctrl": String(localized: "Control"), "opt": String(localized: "Option"), "cmd": String(localized: "Command"), "shift": String(localized: "Shift"), "space": String(localized: "Space"), "ret": String(localized: "Return"), "del": String(localized: "Delete"),
+        "c|": String(localized: "Vertical bar"), "c~": String(localized: "Tilde"), "c`": String(localized: "Back quote"), "c{": String(localized: "Left brace"), "c}": String(localized: "Right brace"), "c[": String(localized: "Left bracket"), "c]": String(localized: "Right bracket"),
+        "c\\": String(localized: "Backslash"), "c/": String(localized: "Slash"), "c-": String(localized: "Hyphen"), "c=": String(localized: "Equals"),
     ]
 
     /// What each of Settings' switches adds.
@@ -290,9 +304,9 @@ enum KeyRowKeys {
 
     /// The keys that have no character to type them by, in the menu beside the field.
     static let named: [(name: String, usage: UInt16)] = [
-        ("esc", HIDKey.escape), ("tab", HIDKey.tab), ("space", 0x2C), ("return", 0x28), ("delete", HIDKey.deleteBackward), ("forward delete", forwardDelete),
+        ("esc", HIDKey.escape), ("tab", HIDKey.tab), ("space", 0x2C), ("return", 0x28), ("delete", HIDKey.deleteBackward), (String(localized: "forward delete"), forwardDelete),
         ("←", HIDKey.leftArrow), ("↓", HIDKey.downArrow), ("↑", HIDKey.upArrow), ("→", HIDKey.rightArrow),
-        ("Home", home), ("End", end), ("Page Up", pageUp), ("Page Down", pageDown),
+        (String(localized: "Home"), home), (String(localized: "End"), end), (String(localized: "Page Up"), pageUp), (String(localized: "Page Down"), pageDown),
     ] + FunctionKey.allCases.map { ($0.name, $0.usage) }
 
     /// The key a character names, with Shift where the character takes it: "K", "?" (a slash with Shift).
@@ -364,25 +378,25 @@ struct KeyRowPreset: Equatable, Identifiable {
     private static let six = ["esc", "tab", "ctrl", "opt", "cmd", "shift"]
 
     static let all: [KeyRowPreset] = [
-        .init(id: own, name: "Sill’s Own", why: "The row Sill comes with.", list: six + ["mic", "snd", "cam", "flip", "A", "spot"]),
-        .init(id: "arrows", name: "Arrows First", why: "esc and the arrows up front, for moving around in text.", list: ["esc", "ctrl", "A", "tab", "cmd", "opt", "shift", "snd", "spot"]),
-        .init(id: "calls", name: "Calls", why: "Mic, Sound, Camera and Flip first, so you’re never hunting for mute.",
+        .init(id: own, name: String(localized: "Sill’s Own"), why: String(localized: "The row Sill comes with."), list: six + ["mic", "snd", "cam", "flip", "A", "spot"]),
+        .init(id: "arrows", name: String(localized: "Arrows First"), why: String(localized: "esc and the arrows up front, for moving around in text."), list: ["esc", "ctrl", "A", "tab", "cmd", "opt", "shift", "snd", "spot"]),
+        .init(id: "calls", name: String(localized: "Calls"), why: String(localized: "Mic, Sound, Camera and Flip first, so you’re never hunting for mute."),
               list: ["mic", "snd", "cam", "flip", "esc", "cmd", "tab", "ctrl", "opt", "shift", "mmic", "outp", "A", "spot"]),
-        .init(id: "av", name: "Video and Audio", why: "J K L to play, I and O to mark where a clip starts and ends. Undo stays pinned.", pins: ["undo"],
+        .init(id: "av", name: String(localized: "Video and Audio"), why: String(localized: "J K L to play, I and O to mark where a clip starts and ends. Undo stays pinned."), pins: ["undo"],
               list: ["cJ", "cK", "cL", "cI", "cO", "space", "cmd", "shift", "opt", "cS", "zout", "zin", "redo", "ctrl", "A", "del", "outp", "esc", "tab"]),
-        .init(id: "write", name: "Writing", why: "Dictation, emoji and jumping around in your text. Undo stays pinned.", pins: ["undo"],
+        .init(id: "write", name: String(localized: "Writing"), why: String(localized: "Dictation, emoji and jumping around in your text. Undo stays pinned."), pins: ["undo"],
               list: ["f5", "cmd", "opt", "shift", "emoji", "fdel", "A", "home", "end", "copy", "paste", "plain", "look", "snip", "date", "redo", "esc", "tab", "ctrl"]),
-        .init(id: "code", name: "Code", why: "esc stays pinned, and the symbols that take three taps on a keyboard are right here.", pins: ["esc"],
+        .init(id: "code", name: String(localized: "Code"), why: String(localized: "esc stays pinned, and the symbols that take three taps on a keyboard are right here."), pins: ["esc"],
               list: ["ctrl", "tab", "c|", "c~", "c/", "c-", "A", "cmd", "opt", "shift", "c`", "c{", "c}", "c[", "c]", "c\\", "c=", "pgup", "pgdn", "swap"]),
-        .init(id: "sheet", name: "Spreadsheets", why: "tab, return and the arrows together, so you can fill in cells.", pins: ["undo"],
+        .init(id: "sheet", name: String(localized: "Spreadsheets"), why: String(localized: "tab, return and the arrows together, so you can fill in cells."), pins: ["undo"],
               list: ["tab", "ret", "A", "cmd", "shift", "opt", "fdel", "copy", "paste", "plain", "home", "end", "pgup", "pgdn", "find", "esc", "ctrl"]),
-        .init(id: "web", name: "Browsing", why: "Back, reload, tabs and the address bar.",
+        .init(id: "web", name: String(localized: "Browsing"), why: String(localized: "Back, reload, tabs and the address bar."),
               list: ["back", "fwd", "rel", "addr", "newt", "tabl", "tabr", "reop", "close", "find", "zout", "zin", "pgup", "pgdn", "space", "cmd", "shift", "esc", "A"]),
-        .init(id: "slides", name: "Presenting", why: "One big Next that you can hit without looking.", pins: ["next"], pinWidth: .extraWide,
+        .init(id: "slides", name: String(localized: "Presenting"), why: String(localized: "One big Next that you can hit without looking."), pins: ["next"], pinWidth: .extraWide,
               list: ["prev", "black", "esc", "snd", "f11", "f12", "f6", "awake", "full", "disp", "mmic", "A", "cmd", "shift"]),
-        .init(id: "watch", name: "Watching", why: "Play, skip and volume, and which speakers it comes out of.", pins: ["f8"],
+        .init(id: "watch", name: String(localized: "Watching"), why: String(localized: "Play, skip and volume, and which speakers it comes out of."), pins: ["f8"],
               list: ["f7", "f9", "f10", "f11", "f12", "outp", "space", "full", "snd", "f1", "f2", "A", "esc", "f6"]),
-        .init(id: "power", name: "Power User", why: "Your own shortcuts and key combos first, then your windows.", pins: ["scut"],
+        .init(id: "power", name: String(localized: "Power User"), why: String(localized: "Your own shortcuts and key combos first, then your windows."), pins: ["scut"],
               list: ["cmd", "opt", "ctrl", "shift", "combo", "swap", "f3", "left", "right", "fill", "disp", "desk", "ocr", "hist", "open", "snip", "esc", "tab", "A", "awake", "outp"]),
     ]
     static func named(_ id: String?) -> KeyRowPreset { all.first { $0.id == id } ?? all[0] }

@@ -186,11 +186,14 @@ struct KeyRowEditor: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
+    /// Between the fold and what is over and under it.
+    private static let foldGap: CGFloat = 12
+
     /// One scroll view, or one each side of the Duo's fold.
     @ViewBuilder private func parts(_ size: CGSize, headerHeight: CGFloat) -> some View {
         if let band = fold.horizontalBand {
-            VStack(spacing: band.height + 2 * SettingsPane.foldGap) {
-                scroll(size.width) { rowPart(size.width) }.frame(height: max(0, band.minY - headerHeight - SettingsPane.foldGap))
+            VStack(spacing: band.height + 2 * Self.foldGap) {
+                scroll(size.width) { rowPart(size.width) }.frame(height: max(0, band.minY - headerHeight - Self.foldGap))
                 scroll(size.width) { morePart }
             }
         } else if let band = fold.verticalBand {
@@ -632,7 +635,7 @@ struct KeyRowEditor: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 chip(KeyRowCopy.allGroups, on: group == nil) { group = nil }
-                ForEach(KeyRowKey.Group.allCases, id: \.self) { one in chip(one.rawValue, on: group == one) { group = one } }
+                ForEach(KeyRowKey.Group.allCases, id: \.self) { one in chip(one.title, on: group == one) { group = one } }
             }
             .padding(.horizontal, SettingsPane.margin)
             .padding(.leading, lead)

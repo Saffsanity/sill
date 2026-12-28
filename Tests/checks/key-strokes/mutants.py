@@ -159,8 +159,8 @@ MUTANTS = [
      "            let before = held\n            held.insert(key.flag)\n            return .key(hidUsage: key.usage, down: true, modifiers: before.rawValue)"),
     ("the modifiers' keys come up in the order they went down", CHORDS, "return modifiers.keys.reversed().map { key in", "return modifiers.keys.map { key in"),
     ("a modifier's key comes up with its own flag", CHORDS,
-     "            held.remove(key.flag)\n            return .key(hidUsage: key.usage, down: false, modifiers: held.rawValue)",
-     "            let before = held\n            held.remove(key.flag)\n            return .key(hidUsage: key.usage, down: false, modifiers: before.rawValue)"),
+     "            if !others.contains(key.flag) { held.remove(key.flag) }\n            return .key(hidUsage: key.usage, down: false, modifiers: held.rawValue)",
+     "            let before = held\n            if !others.contains(key.flag) { held.remove(key.flag) }\n            return .key(hidUsage: key.usage, down: false, modifiers: before.rawValue)"),
     ("the right command key is no modifier", CHORDS, "case 0xE3, 0xE7: return .command", "case 0xE3: return .command"),
     ("the shift keys are control", CHORDS, "case 0xE1, 0xE5: return .shift", "case 0xE1, 0xE5: return .control"),
     # The device: its hardware keyboard
@@ -324,13 +324,12 @@ MUTANTS = [
     ("everything latched carried with no key row on screen (the hidden lock)", CHORDS, "keyRowOnScreen ? modifiers : []", "modifiers"),
     ("nothing latched ever carried", CHORDS, "keyRowOnScreen ? modifiers : []", "[]"),
     # The words
-    ("the group's heading", CHORDS, 'static let group = "Keys"', 'static let group = "Key Row"'),
-    ("the switch's title", CHORDS, 'static let title = "Hold to Lock Modifiers"', 'static let title = "Lock Modifiers"'),
+    ("the group's heading", CHORDS, 'static let group = String(localized: "Keys")', 'static let group = String(localized: "Key Row")'),
+    ("the switch's title", CHORDS, 'static let title = String(localized: "Hold to Lock Modifiers")', 'static let title = String(localized: "Lock Modifiers")'),
     ("the footnote's hold of two seconds", CHORDS, "shift for a second to keep it on", "shift for two seconds to keep it on"),
-    ("the lock action's words", CHORDS, 'static let lockAction = "Lock until released"', 'static let lockAction = "Lock"'),
-    ("a tapped cap reads as held (the hold's word)", CHORDS, 'if latched { return "\\(name), on for the next key." }',
-     'if latched { return "\\(name), held. Tap to release." }'),
-    ("a locked cap reads as tapped", CHORDS, '            if locked { return "\\(name), locked. Tap to release." }\n', ""),
+    ("the lock action's words", CHORDS, 'static let lockAction = String(localized: "Lock until released")', 'static let lockAction = String(localized: "Lock")'),
+    ("a tapped cap reads as held (the hold's word)", CHORDS, 'if latched { return String(localized: "\\(name), on for the next key.") }', 'if latched { return String(localized: "\\(name), held. Tap to release.") }'),
+    ("a locked cap reads as tapped", CHORDS, '            if locked { return String(localized: "\\(name), locked. Tap to release.") }\n', ''),
     # A finger held on a modifier's cap (ModifierHold)
     ("one touch for every cap (a touch on ⇧ ends ⌘'s hold)", CHORDS,
      "touches[flag.rawValue] = Touch(id: lastID, endedAt: nil, locked: false)", "touches = [flag.rawValue: Touch(id: lastID, endedAt: nil, locked: false)]"),
@@ -352,6 +351,10 @@ MUTANTS = [
      "guard let touch = touches.removeValue(forKey: flag.rawValue) else { return false }"),
     ("an action leaves its touch", CHORDS, "guard let touch = touches.removeValue(forKey: flag.rawValue) else { return true }",
      "guard let touch = touches[flag.rawValue] else { return true }"),
+    # A click's modifiers while fingers hold others on Sill's own keyboard (#403)
+    ("a click's modifiers say nothing of what fingers hold", CHORDS, "        var held = others\n", "        var held: KeyModifiers = []\n"),
+    ("a click's modifiers let go say nothing of what fingers hold", CHORDS, "var held = modifiers.union(others)", "var held = modifiers"),
+    ("a click's modifier let go though a finger holds it", CHORDS, "if !others.contains(key.flag) { held.remove(key.flag) }", "held.remove(key.flag)"),
     # The clipboard's ⌘V after a Paste's receipt (paste right away)
     ("Paste right away's ⌘V as one key down and up (the stuck command after Spotlight)", CHORDS,
      "static let paste: [InputEvent] = combination(ClipboardPolicy.pasteKey, with: .command)",
