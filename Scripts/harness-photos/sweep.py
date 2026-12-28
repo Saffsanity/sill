@@ -10,6 +10,7 @@ sweep.devices (the devices and their poses) and sweep.matrix (the app's screens,
         --list                       say which photos, and stop: nothing is built or booted
         --again                      take every photo again (else a run that was stopped goes on where it was)
         --report                     only write the report again, from the pictures there
+        SILL_SWEEP_LABEL=KEY         what the heavy lock's queue calls it
         --anyway                     also while a device streams from this Mac or it is on battery
     Scripts/harness-photos.sh --sweep [NAME] --accept [PATTERNS]  these pictures are right: they become the baseline
 
@@ -158,7 +159,7 @@ class Reader(threading.Thread):
 
     def result(self, photo, r):
         with open(os.path.join(self.out, "results.jsonl"), "a", encoding="utf-8") as f:
-            f.write(json.dumps(dict(r, name=photo["name"]), ensure_ascii=False) + "\n")
+            f.write(json.dumps(dict(r, name=photo["name"], args=photo["args"]), ensure_ascii=False) + "\n")
         said = "BLANK or failed: " + r["error"] if r.get("error") else ", ".join(
             ([f"changed ({r['changedPixels']} px)"] if r.get("changedPixels") else []) + [f"{f['rule']}: {f['about'][:60]}" for f in r["findings"] if not f.get("known")][:3])
         p.say(f"  {photo['name']}" + (f": {said}" if said else ""))
@@ -214,10 +215,10 @@ def report_of(path, word, longest):
 
 def part(out, key):
     """One simulator's photos, inside the heavy lock: run by sweep() as a process of its own."""
-    p.in_heavy_lock([os.path.abspath(__file__), "--part", out, key], f"{os.environ.get('SILL_SWEEP_LABEL', 'screens-sweep')} photos {key}")
+    p.in_heavy_lock([os.path.abspath(__file__), "--part", out, key], f"{os.environ.get('SILL_SWEEP_LABEL', 'harness-photos')} sweep {key}")
     run = json.load(open(os.path.join(out, "run.json"), encoding="utf-8"))
     done = results_of(out)
-    todo = [x for x in run["photos"] if x["on"] == key and x["name"] not in done]
+    todo = [x for x in run["photos"] if x["on"] == key and done.get(x["name"], {}).get("args") != x["args"]]
     if not todo:
         return 0
     held = None if run["anyway"] else in_use()
@@ -367,9 +368,12 @@ def sweep(argv):
         print("\n".join(x["name"] for x in photos))
         return 0
     floor()
-    if "--again" in flags:
-        shutil.rmtree(out, ignore_errors=True)
-    for folder in ("pictures", "differences", "before", "reports", "raw", "sheets"):
+    folders = ("pictures", "differences", "before", "reports", "raw", "sheets")
+    if "--again" in flags and os.path.exists(os.path.join(out, "run.json")):       # a sweep's folder: only what a sweep puts there
+        for folder in folders:
+            shutil.rmtree(os.path.join(out, folder), ignore_errors=True)
+        open(os.path.join(out, "results.jsonl"), "w").close()
+    for folder in folders:
         os.makedirs(os.path.join(out, folder), exist_ok=True)
     if "--report" not in flags:
         run = {"sweep": name, "commit": sha, "subject": p.run(["git", "-C", repo, "log", "-1", "--format=%s", sha]).stdout.strip(), "repo": repo,

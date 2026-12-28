@@ -230,6 +230,7 @@ python3 Scripts/migrate-notes.py        # once, in a branch opened before 2026-1
 Scripts/agent-simulators.sh create      # once: the agents' simulators "Sill agents Duo" (iOS 27.1), "Sill agents iPad mini", "Sill agents iPad Pro" (11-inch) and "Sill agents iPhone" (iPhone 17; those three iOS 27.3), shut down
 Scripts/harness-photos.sh Scripts/harness-photos/example.cases --baseline origin/main   # harness photos of HEAD (committed) on the agents' Duo, pixel for pixel against main's, in the heavy lock
 Scripts/harness-photos.sh Scripts/harness-photos/main-iphone.cases --device iphone --sheet   # the screens a person sees most on an ordinary iPhone, with contact sheets (contact-N.png); main-ipad-mini.cases with --device ipad-mini, main-ipad-pro.cases with --device ipad-pro. `--device ipad` is the iPad Pro
+Scripts/harness-photos.sh --sweep       # HEAD's screens on every kind of device: what changed since the baseline, what looks wrong, one page (## The sweep); --sweep full, --sweep languages; --only 'settings*'; --list; --accept
 Scripts/harness-photos.sh Scripts/harness-photos/duo-layout-state.cases   # the Duo folded, bent and turned while the mock runs in its own window (`-SillLayout device`, `--then=S:POSE|hinge=DEG|do=keyboard|photo`), each case's console beside its photo (`--log`)
 Scripts/harness-photos.sh Scripts/harness-photos/stats-duo.cases --baseline origin/main   # Stats for Nerds in every pose, both sizes, and the overlay's CPU against the switch off (a case's --cpu=S: the app's CPU over S s after its photo, a share of one core)
 SILL_DISK_FLOOR_GB=15 Scripts/harness-photos.sh Scripts/harness-photos/set-070-a-duo.cases --baseline origin/main   # the same with the day's disk floor (DISK-FLOOR.txt's first field, in GB) for the tool's own 25
@@ -1166,6 +1167,9 @@ Sill as iOS would, `-SillCameraCorner` and `-SillMockBattery` as above; `-SillIs
 simulator's too (`-SillLayout device`, iOS 27.1 or later), it is what iOS reports, and the console prints `island: top
 (138.3,14.0 125.3×36.7), depth 62.0` (or `leading`, `trailing`, `…, something on it`, `none`) each time that changes:
 `Scripts/harness-photos/camera-island-iphone.cases`.
+`-SillScreenReport <word>` writes what is on the mock's screen, once it is at rest, to Documents/screen-report.json
+(ScreenReport: every accessibility element's words, kind and frame, the scroll views, the safe area; the elements only
+after the `defaults write` below), `-SillScreenReportAfter S` not before S seconds: the sweep's, which times its photos by it.
 `-SillAXDump <s>` lists the stream screen's accessibility elements in the
 tree's order (VoiceOver's), on a private simulator once `xcrun simctl spawn
 UDID defaults write com.apple.Accessibility ApplicationAccessibilityEnabled
@@ -1235,6 +1239,49 @@ moved there first), and the stats count `in.pinchPhase` and `in.pinchTimeout`; `
 `"degrees"`) sends one, to a `--synthetic` host on this Mac only. From the device, `-SillInputScript '<t> pinch 1.5'`
 (the picture's pinch through the stroke rule's own path) sends the Mac's pinch under `-Sill.pinchZoomsMac 1`, with
 `-SillLive 1` against such a host only (not yet run: it needs a live simulator). Photos: `Scripts/harness-photos/pinch-duo.cases` and `pinch-ipad.cases`.
+
+## The sweep
+
+`Scripts/harness-photos.sh --sweep [quick|full|languages]` photographs the committed app on every device and pose, compares
+it with what was accepted before, and writes one page (Scripts/harness-photos/sweep.py, `--sweep --help`). It is
+harness-photos with its list kept in the repository, so a piece of work writes no cases of its own to see whether it broke
+a device: `sweep.matrix` has Sill's screens (a new screen gets one line there) and what each sweep takes, `sweep.devices` the
+devices, their poses, safe areas, cameras and folds. A cases file stays the way for a sequence, a wait of its own, or a
+comparison with another commit pixel for pixel (`--baseline`).
+
+- `--sweep` alone is `quick`. `--only 'settings*,*.duo.*'` the photos so named (SCREEN.DEVICE.POSE, then what was changed);
+  `--list` names them and says how long it takes, building and booting nothing; `--commit REV`, `--repo DIR`, `--out DIR`.
+- `<out>/index.html` opens with what changed (before, now, the difference in red), then what looks wrong and is new, then
+  every screen across the devices; `<out>/sheets/SCREEN.png` is one screen on all of them.
+- `--sweep NAME --accept ['PATTERNS']`: these pictures are right. They go to `~/Library/Application Support/Sill
+  agents/sweep-baseline` (`SILL_SWEEP_BASELINE`), with what was found in them, which is then no longer called new.
+- Each simulator is a hold of the heavy lock of its own. Nothing starts, and a run stops at the next photo, while a device
+  streams from this Mac or it is on battery (`--anyway`); the same command goes on from there. The disk floor is the day's.
+- A device of the list with no simulator (the small and the largest iPhone, the 13-inch iPad) is drawn at its own size and
+  safe area on the nearest one, and taken on its own from the day that exists: `Scripts/agent-simulators.sh create-sweep`,
+  on Noah's word only.
+- Sill is dark whatever the device's appearance; only the few screens with a light look (`{look}` in the matrix) are taken in both.
+
+**What counts as a change.** The pictures are kept at 1.5 pixels a point. A pixel changed when nothing within one pixel of it
+in the other picture is within 24 of 255 on every channel, and only where eight such lie in one square of 16: an edge
+drawn half a pixel over, other smoothing or a few stray pixels are none. iOS's clock (and an iPad's date) is left out.
+
+**The sweep's rules** (`sweep_plan.findings`; from the app's own report, `-SillScreenReport`, and the words read in the
+picture on this Mac). What each takes for a fault that is none; a `known` line in `sweep.matrix`, with its why, keeps one quiet:
+
+| rule | says | false alarms, and what it misses |
+| --- | --- | --- |
+| not there | the app was gone when its photo was taken | none known |
+| empty | one colour, or nearly and no words | a screen meant to be black |
+| cut | a line ends in … where the app's own words go on | words shortened on purpose; misses what the picture's reader misread |
+| off the edge | something reaches past the left or right side and cannot be scrolled there | a decoration with words of its own |
+| under the camera, in the fold, under the home bar | a control that does not scroll lies there | a control put there on purpose; misses one drawn over a list, which counts as the list's |
+| overlap | two controls over each other by more than 6 points, neither inside the other | rows whose touch areas reach into the next; what is open over them and does not hide them from VoiceOver |
+| small | a control under 44 points | its touch area can be larger than what VoiceOver outlines; a keyboard's keys |
+| English | the exact English sentence where the language's table has another | a word used as a name; misses a sentence in no table |
+
+Left out, since it could not be made sure: words cut without an …, colours too close to read, uneven margins, and English
+that is in no table.
 
 ## Where input goes nowhere
 Every way a device's input can be dropped on the Mac has a counter in the log's one line a second (`[1s] …`), and most say it
