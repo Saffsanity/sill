@@ -68,6 +68,8 @@ struct HostSettingsPanel: View {
     var takeTour: () -> Void = {}
     /// What's New: the same, with What's New's one card (TourPolicy.whatsNewRun).
     var whatsNew: () -> Void = {}
+    /// Set Up Sill Again (SetupPolicy): the same, with the first-time setup's questions, each on what is so now.
+    var setUpAgain: () -> Void = {}
     /// Full Screen in This iPad (docs/full-screen-plan.md): the stream screen puts the panel away and hides
     /// its controls; nil where the panel shows no such row.
     var fullScreen: FullScreenRow? = nil
@@ -1452,6 +1454,7 @@ struct HostSettingsPanel: View {
         h.arrowKeys = PhoneKeyRow.offered(phoneArrangement: DuoLayout.phoneArrangement)
         h.macKeyCommands = MacKeyCommands.offered(isiOSAppOnMac: Self.onAMac)
         h.touchMode = TouchMode.offered(isiOSAppOnMac: Self.onAMac)
+        h.setup = !Self.onAMac
         h.clipboard = ClipboardPolicy.hostTakes(client.hostClipboard)
         h.sendFiles = DeviceFilesCopy.rows(client.filesOffering).shown
         h.getFiles = client.filesGetting != .hidden
@@ -1655,6 +1658,7 @@ struct HostSettingsPanel: View {
         case .hideAa: return AnyView(hideAaControl)
         case .tour: return AnyView(tourControl)
         case .whatsNew: return AnyView(whatsNewControl)
+        case .setUpAgain: return AnyView(setUpAgainControl)
         case .thanks: return AnyView(thanksControl)
         }
     }
@@ -1872,6 +1876,10 @@ struct HostSettingsPanel: View {
 
     @ViewBuilder private var whatsNewControl: some View {
         tourButton(TourPolicy.whatsNewTitle, hint: TourPolicy.whatsNewHint, action: whatsNew)
+    }
+
+    @ViewBuilder private var setUpAgainControl: some View {
+        tourButton(SetupCopy.settingsTitle, hint: SetupCopy.settingsHint(device: device), action: setUpAgain)
     }
 
     @ViewBuilder private var thanksControl: some View {
@@ -2605,6 +2613,7 @@ struct HostSettingsPanel: View {
         case .hideAa: return AaButton.Copy.title
         case .tour: return TourPolicy.takeTourTitle
         case .whatsNew: return TourPolicy.whatsNewTitle
+        case .setUpAgain: return SetupCopy.settingsTitle
         case .thanks: return Thanks.Copy.rowTitle
         }
     }
@@ -2706,7 +2715,7 @@ struct HostSettingsPanel: View {
         case .cameraCorner: return CameraCorner.shown(CameraCorner.stored(cameraCornerRaw), battery: client.macBattery).name
         case .hingeDown: return on(hingeDownOnly)
         case .hideAa: return on(hidesAa)
-        case .fullScreen, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .whatsNew, .thanks: return ""
+        case .fullScreen, .paste, .sendFiles, .sendPhotos, .getFiles, .recording, .pairDevice, .tour, .whatsNew, .setUpAgain, .thanks: return ""
         }
     }
 
@@ -2796,7 +2805,7 @@ struct HostSettingsPanel: View {
         case .tour: return [TourPolicy.takeTourFootnote(device: device)]
         case .thanks: return [Thanks.Copy.rowFootnote]
         case .resolution, .frameRate, .fillDesktop, .cameraPosition, .standardFunctionKeys, .sendPhotos, .askBeforeReceiving, .savePhotos,
-             .syncOwnNotices, .recordSound, .whatsNew: return []
+             .syncOwnNotices, .recordSound, .whatsNew, .setUpAgain: return []
         }
     }
 
@@ -2941,15 +2950,19 @@ struct HostSettingsPanel: View {
     /// The last group: this device's, not the Mac's, so after everything about the Mac, and there
     /// whatever the Mac is (while settings load, and for a Mac without them). It sends nothing. It
     /// comes after This iPad's gestures and Pencil, under their footnote, so it needs no space of its own above
-    /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), one
-    /// footnote for both.
+    /// it even while the Mac's settings load. Take the Tour, then What's New (tour version 3), then
+    /// Set Up Sill Again (Noah, 2026-12-26: "next to the tour button and the what's new button"), one footnote for all.
     @ViewBuilder private var tour: some View {
         Rows {
             one(.tour)
             RowDivider()
             one(.whatsNew)
+            if !Self.onAMac {
+                RowDivider()
+                one(.setUpAgain)
+            }
         }
-        Footnote(text: TourPolicy.takeTourFootnote(device: device))
+        Footnote(text: !Self.onAMac ? SetupCopy.settingsFootnote(device: device) : TourPolicy.takeTourFootnote(device: device))
     }
 
     #if DEBUG

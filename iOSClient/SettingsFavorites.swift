@@ -40,7 +40,7 @@ extension SettingsMenus {
         case connectionTest, directWireless, pairDevice, highFrameRateAway, name, keepInBackground, unlock
         // Look, About and Help.
         case appIcon, cameraCorner, hingeDown, hideAa
-        case tour, whatsNew, thanks
+        case tour, whatsNew, setUpAgain, thanks
 
         /// The group its row is in.
         var row: Row {
@@ -93,7 +93,7 @@ extension SettingsMenus {
             case .cameraCorner: return .cameraCorner
             case .hingeDown: return .hingeDown
             case .hideAa: return .hideAa
-            case .tour, .whatsNew: return .tour
+            case .tour, .whatsNew, .setUpAgain: return .tour
             case .thanks: return .thanks
             }
         }
@@ -133,6 +133,7 @@ extension SettingsMenus {
         case .syncNotices: return h.syncNotices
         case .syncOwnNotices: return h.syncNotices && h.syncOwnNotices
         case .pairDevice: return h.pairsHere
+        case .setUpAgain: return h.setup
         default: return true
         }
     }

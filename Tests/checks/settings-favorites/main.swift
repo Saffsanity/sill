@@ -31,7 +31,7 @@ let names: Set<String> = [
     "gameController", "touchController", "controllerTrackpad", "combineControllers", "pencil", "pencilIgnoresFingers", "pencilSmoothing", "pencilOutline",
     "sendFiles", "sendPhotos", "getFiles", "askBeforeReceiving", "savePhotos", "syncFolder", "syncNotices", "syncOwnNotices",
     "recording", "recordSound", "connectionTest", "directWireless", "pairDevice", "highFrameRateAway", "name", "keepInBackground",
-    "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "tour", "whatsNew", "thanks",
+    "unlock", "appIcon", "cameraCorner", "hingeDown", "hideAa", "tour", "whatsNew", "setUpAgain", "thanks",
 ]
 let gone: Set<String> = []
 let now = Setting.allCases.map(\.rawValue)
@@ -65,7 +65,7 @@ all.sendFiles = true; all.getFiles = true; all.syncFolder = true; all.camera = t
 all.appIcon = true; all.duo = true; all.aroundCamera = true; all.fastScreen = true
 all.fillPicture = true; all.virtualDesktopApps = true; all.fillDesktop = true; all.cameraRowsUnder = true; all.rotate = true
 all.clipboardRowsUnder = true; all.clipboardImages = true; all.standardFunctionKeys = true; all.optionAsCommand = true; all.capsLock = true
-all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true
+all.syncNotices = true; all.syncOwnNotices = true; all.pairsHere = true; all.controllerTrackpad = true; all.setup = true
 check("everything: every setting", M.settings(all) == Setting.allCases)
 /// What goes with one thing of the Mac's or the device's.
 func without(_ change: (inout M.Here) -> Void) -> Set<Setting> { var h = all; change(&h); return Set(Setting.allCases).subtracting(M.settings(h)) }
@@ -93,6 +93,7 @@ let goes: [(String, Set<Setting>, Set<Setting>)] = [
     ("paired", without { $0.pairsHere = false }, [.pairDevice]),
     ("another device than the Duo, no Dynamic Island", without { $0.duo = false; $0.aroundCamera = false }, [.cameraCorner, .hingeDown]),
     ("an iPhone with a Dynamic Island", without { $0.duo = false }, [.hingeDown]),
+    ("the iPad app on a Mac: no first-time setup", without { $0.setup = false }, [.setUpAgain]),
 ]
 for (what, went, expected) in goes { check("\(what): \(expected.map(\.rawValue).sorted().joined(separator: ", ")) alone go", went == expected) }
 var older = M.Here(); older.macSettings = false
