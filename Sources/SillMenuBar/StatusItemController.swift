@@ -31,6 +31,8 @@ struct MenuEntry: Equatable {
         /// "‹device› Wants to Pair": the window that shows its code brought forward, else one
         /// opened on the Mac, asked by that device.
         case showPairingRequest(name: String, showing: Bool)
+        /// The question about a device on the USB cable, forward (CableAsk).
+        case showCableQuestion
         /// Sill 0.4 Is Available…: the release's page on GitHub, in the browser (UpdateChecker).
         case openUpdate(URL)
         /// The answer to the hint that Direct Wireless Connection isn’t used (DirectUse): off, or kept on.
@@ -101,6 +103,7 @@ enum MenuBuilder {
             case .openSystemSettings(let page): .openUpdate(page)      // opened as any page is
             case .showStreaming: .showSettingsTab(.streaming)
             case .pairingRequest(let name, let showing): .showPairingRequest(name: name, showing: showing)
+            case .cableQuestion: .showCableQuestion
             case .none: .none
             }
             menu.append(MenuEntry(kind: .item, title: a.title, subtitle: a.subtitle, enabled: action != .none,
@@ -466,6 +469,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         case .showSettingsTab(let tab): model.showSettings?(tab)
         case .showPairing: model.pairDevice()
         case .showPairingRequest(let name, let showing): model.showPairingRequest(name: name, showing: showing)
+        case .showCableQuestion: model.bringCableQuestionForward?()
         case .openUpdate(let url): NSWorkspace.shared.open(url)   // the browser; no modal loop
         case .answerDirectHint(let turnOff): model.settings.answerDirectHint(turnOff: turnOff)
         case .sendFiles(let target): model.sendFiles(to: target)   // the Open panel's `begin`

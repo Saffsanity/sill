@@ -22,6 +22,7 @@ arguments: it advertises itself on the local network and reads the Mac's windows
   --remote[=PORT]                 also take paired devices away from home, on PORT or any free one; the code prints here
   --internet                      with --remote: also from outside this Mac's networks and VPNs
   --pairing                       devices at home pair first; the code prints here
+  --pair-cable                    with --pairing: a device on the USB cable pairs by itself; without it, it gets the code
   --name=NAME                     this Mac's name for Sill
   --direct-wireless               also reach devices with no network in common, over peer-to-peer Wi-Fi
   --audio                         send the Mac's sound to devices that play it (a beta)
@@ -111,7 +112,7 @@ Scripts/audio/run.sh                        # the encoder-free sound harness and
 swift run -c release SillHost --remote      # the remote door for this run on any free port (--remote=PORT), a throwaway identity; the code and link print here
 swift run -c release SillHost --remote --internet   # also admit paired devices from outside this Mac's networks and VPNs
 swift run -c release SillHost --print-reachability  # the addresses a device would get away from home, then exit
-swift run -c release SillHost --pairing     # the home door speaks TLS, pairing required, a throwaway identity; the code and link print here (with --remote, one pairing for both doors)
+swift run -c release SillHost --pairing     # the home door speaks TLS, pairing required, a throwaway identity; the code and link print here (with --remote, one pairing for both doors); --pair-cable: a device on the USB cable pairs by itself (Sill.app's Pair over the USB cable without asking), else it gets the code
 swift run -c release SillHost --print-cable # what the cable rule reads on each interface, and whether the console is unlocked; read-only, then exit
 swift run -c release SillHost --print-windows # this Mac's windows and Spaces, and what the devices' list makes of each: listed, in full screen, or left out and why (#456, #457, #422); no title printed, nothing captured or moved, then exit
 swift run -c release SillHost --menu-selftest=TextEdit   # the menus a device would be sent for that app (a pid, or the start of its name), read once; read-only
@@ -533,8 +534,14 @@ one on the cable to an "iPad" (serial TEST) and lets this Mac's own address
 there through, so a client at this Mac's link-local address on it
 (`sillclient.py --host=fe80::…%<if> --pair-ask=cable`) stands in for a device
 on the cable, and the simulator's `-SillCableTest 1` for the device's side
-(lo0's `fe80::1%lo0` keeps such a test on this Mac; it needs a listener there,
-which SILL_TEST_LOOPBACK's 127.0.0.1 alone is not); `SILL_TEST_LOCKED=1` makes
+(lo0's `fe80::1%lo0` keeps such a test on this Mac: with
+`SILL_TEST_CABLE_INTERFACE=lo0`, SILL_TEST_LOOPBACK's listeners are there
+instead of at 127.0.0.1); `SILL_TEST_CABLE_ANSWER=allow:<s>|deny:<s>|none` lets
+a `--synthetic` SillHost ask about a device on the cable as Sill.app does: the
+question is printed and answered so `s` seconds later, or never;
+`/usr/local/bin/python3 Scripts/cable-ask-check/live.py OUT` runs both states of
+the switch against such hosts (`sillclient.py`'s `--pair-waits=S` and
+`--pair-plugged` play the device); `SILL_TEST_LOCKED=1` makes
 this session's screen locked for the run, and `SILL_TEST_LOCKED_FILE=<path>`
 read at each look (once a second while a device is connected, and at an AI agent's steps): `1` the screen
 locked, `2` off console (another user), `3` macOS not answering whether it is locked
@@ -561,16 +568,17 @@ window is open, and lighting no menu item), so a test client on this Mac opens
 windows; `SILL_TEST_REQUIRE_PAIRING=0` (the CLI's) turns Require pairing off
 at `--pairing`'s door for the run, so an unpaired device's session can be
 tried (`sillclient.py --tls --identity=DIR --pin=none`). The bare app takes
-`-requirePairing NO`, `-SillSetAfter '<s> requirePairing=0|1'`,
+`-requirePairing NO`, `-pairOverCable YES` (Pair over the USB cable without
+asking), `-SillSetAfter '<s> requirePairing=0|1,pairOverCable=0|1'`,
 `-SillCancelPairingAfter '<s>[; <s> …]'` (the window closed as its Cancel
 does), `-SillCableNoticeAfter <s>` (the cable notice for a sample device) and
 `-SillMenuAfter '<s>[; <s> …]'` (the status menu in the
 log, line by line). Sill.app itself ignores every `-Sill…After` hook,
-`-requirePairing` and `SILL_TEST_REMOTE_DIR` with one line each (any process
+`-requirePairing`, `-pairOverCable` and `SILL_TEST_REMOTE_DIR` with one line each (any process
 can start it with arguments and its grants); `-SillRenderPreviews`,
 `-SillLogFile` and the encoder's variables still work there. Require pairing
 and the trust list live in the login keychain (service
-`me.saffer.sill.remote`, accounts `paired-devices`, `require-pairing` and, once a device that takes it has connected, `quantum-key` and `quantum-note`,
+`me.saffer.sill.remote`, accounts `paired-devices`, `require-pairing`, `cable-pairing` and, once a device that takes it has connected, `quantum-key` and `quantum-note`,
 beside the key "Sill Remote Access"), never in UserDefaults; Settings ›
 Devices' Remove forgets one device, and deleting those items makes this Mac
 new to every device. Two hosts under one Bonjour name (a Mac that took
@@ -919,7 +927,7 @@ iPad…'s overlay; `-SillOverlayLine asking|shown|openonmac|locked|noanswer` the
 line its ask's answer sets; under `-SillLive 1` it opens over the live session
 and asks), pairing at home's connect cases `homerows|homeasking|homecard|homecode|
 homecodeerror|homelocked|homeopenonmac|homerevoked|homecabledone|homeolder|
-pairingrequired` and settings cases `paired|pairedoff|openpair`, the connect
+pairingrequired|cableallow|cableunlock|cabledeclined|cablepaired|cablecode` and settings cases `paired|pairedoff|openpair`, the connect
 case `asleep` (issue #69: a saved Mac's row listed, the reconnect's line after
 three dials of it that did not connect), `-SillBrowserFail N` (the normal app
 and `-SillLive 1`: each of the first N network browsers is reported failed with
@@ -1000,7 +1008,8 @@ Info-Debug.plist declares it), `-SillHomeDoor paired|open|plain` (what a
 `-SillConnect` address counts as, since an address has no TXT record:
 `plain`, the default, dials it plainly as before; `paired` pins the one saved
 Mac, else asks; `open` an open door), `-SillCableTest 1` (this device's path
-counts as the cable), `-SillForgetHomeTLS 1` (forget which Macs were seen over
+counts as the cable), `-SillCableAsks 1` (a `-SillConnect` address's Mac asks
+its person before it pairs over the cable), `-SillForgetHomeTLS 1` (forget which Macs were seen over
 TLS, to dial another branch's older Sill.app plainly), `-SillTapRow <name
 prefix>` (tap that row once it is listed), `-SillHomeCode <digits>` and
 `-SillHomeLink <sill://pair…>` (the home card's code or scan once the Mac

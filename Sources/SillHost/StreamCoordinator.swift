@@ -1214,7 +1214,8 @@ package final class StreamCoordinator {
         }
         // The identity's TXT record (its tag, and `p` on a TLS home door) must be in the first
         // registration: set before `server.start()`.
-        remote?.attach(server: server, status: status, macName: macName, requirePairing: config.requirePairing)
+        remote?.attach(server: server, status: status, macName: macName, requirePairing: config.requirePairing,
+                       cablePairsByItself: config.cablePairsByItself)
         // A device's name heard, a rename here, Use “‹own›”: every paired session's card follows (DeviceNames).
         remote?.onNamesChanged = { [weak self] in self?.renameCards() }
         stage.onLost = { [weak self] in Task { @MainActor in await self?.stageLost() } }
@@ -2339,7 +2340,7 @@ package final class StreamCoordinator {
         // The doors', not the pipeline's: RemoteAccess starts, stops or moves the remote door, and
         // Require pairing changes who the home door admits (and its TXT record).
         if old.remoteAccess != next.remoteAccess || old.remotePort != next.remotePort || old.internetAccess != next.internetAccess
-            || old.requirePairing != next.requirePairing {
+            || old.requirePairing != next.requirePairing || old.cablePairsByItself != next.cablePairsByItself {
             remote?.apply(next)
         }
         if old.virtualDisplay && !next.virtualDisplay {
@@ -3463,6 +3464,8 @@ package final class StreamCoordinator {
         darken.readingChanged()
         let now = lockReading
         guard lockGate.established else { return }
+        // A question about a device on the cable waits for the unlock (CableAsk).
+        remote?.lockChanged()
         // A device's microphone is refused at any lock (LockPolicy); the receiver hears every reading.
         microphone?.setUnlocked(now == .unlocked)
         // A device's camera is refused at any lock (LockPolicy); the receiver hears every reading.

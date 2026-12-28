@@ -17,6 +17,7 @@ struct LiveDevicesPane: View {
     var body: some View {
         DevicesPane(status: model.coordinator?.status.snapshot.remote ?? RemoteStatus(),
                     requirePairing: Binding(get: { settings.config.requirePairing }, set: { model.setRequirePairing($0) }),
+                    cablePairsByItself: Binding(get: { settings.config.cablePairsByItself }, set: { model.setCablePairing($0) }),
                     showPairingWindowToScreenSharing: $settings.showPairingWindowToScreenSharing,
                     terminalPairing: $settings.terminalPairing,
                     offConsoleView: $settings.config.offConsoleView,
@@ -42,6 +43,7 @@ struct LiveDevicesPane: View {
                                                     }),
                     systemAudio: model.permissions.systemAudio,
                     requirePairingProblem: model.requirePairingProblem,
+                    cablePairingProblem: model.cablePairingProblem,
                     privacyLock: model.coordinator?.status.snapshot.privacyLock ?? PrivacyLockStatus(),
                     accessibility: model.permissions.accessibility,
                     connectionTest: model.coordinator?.status.snapshot.connectionTest,
@@ -55,7 +57,7 @@ struct LiveDevicesPane: View {
     }
 }
 
-/// The Devices pane (docs/home-pairing-plan.md §6.1): Require pairing; Show the pairing window to
+/// The Devices pane (docs/home-pairing-plan.md §6.1): Require pairing; Pair over the USB cable without asking; Show the pairing window to
 /// screen sharing (issue #108, PairingWindowSharing); Show this account while another user is on the
 /// screen (docs/off-console-plan.md); Darken this Mac's screen (docs/privacy-mode-plan.md, part 2);
 /// Lock this Mac when the last device leaves (part 1); and the devices paired with this Mac at home and
@@ -76,6 +78,8 @@ struct DevicesPane: View {
 
     let status: RemoteStatus
     @Binding var requirePairing: Bool
+    /// Pair over the USB cable without asking (CableAsk; off by default: this Mac asks on its screen).
+    @Binding var cablePairsByItself: Bool
     /// Screen Sharing and other remote desktop apps show the pairing window (off by default).
     @Binding var showPairingWindowToScreenSharing: Bool
     /// `Sill --pair-code` in Terminal or over SSH shows a code after this Mac's password (TerminalPairing; on by default).
@@ -116,6 +120,8 @@ struct DevicesPane: View {
     var systemAudio: DarkenPolicy.Speakers.Access = .unavailable
     /// The last Require pairing change the identity store did not keep.
     var requirePairingProblem: AppModel.RequirePairingProblem?
+    /// The same for Pair over the USB cable without asking.
+    var cablePairingProblem: AppModel.RequirePairingProblem?
     /// The lock's state as the host runs it: its warning (no display to type the password at, or the last lock
     /// that failed).
     var privacyLock = PrivacyLockStatus()
@@ -159,7 +165,7 @@ struct DevicesPane: View {
                 }
             } footer: {
                 if requirePairing {
-                    Footnote(String(localized: "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted."))
+                    Footnote(CableAsk.Words.requirePairing(byItself: cablePairsByItself))
                 } else {
                     Label("Any device on your network (or nearby, with Direct Wireless Connection on) and any app on this Mac can see and control it without pairing. Connections are still encrypted.",
                           systemImage: "exclamationmark.triangle.fill")
@@ -168,6 +174,17 @@ struct DevicesPane: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            }
+            // Pairing over the cable, asked on this Mac or by itself (CableAsk): kept with Require pairing, and nothing to
+            // choose while that is off.
+            Section {
+                Toggle(CableAsk.Words.toggle, isOn: $cablePairsByItself)
+                    .disabled(unavailable != nil || !requirePairing)
+                if let p = cablePairingProblem {
+                    Warning(CableAsk.Words.switchNotSaved(wanted: p.wanted, reason: withoutFullStop(p.reason)))
+                }
+            } footer: {
+                Footnote(CableAsk.Words.footnote(byItself: cablePairsByItself))
             }
             Section {
                 Toggle("Show the pairing window to screen sharing", isOn: $showPairingWindowToScreenSharing)

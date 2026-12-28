@@ -4406,6 +4406,124 @@
         }
       }
     },
+    "%@ didn’t allow this %@. It can ask again in a few minutes." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ hat dieses %2$@ nicht erlaubt. In einigen Minuten kann es erneut fragen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ didn’t allow this %2$@. It can ask again in a few minutes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ no ha permitido este %2$@. Podrá volver a preguntar dentro de unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ n’a pas autorisé cet %2$@. Il pourra redemander dans quelques minutes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@はこの%2$@を許可しませんでした。数分後にもう一度確認できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@에서 이 %2$@을(를) 허용하지 않았습니다. 몇 분 후에 다시 요청할 수 있습니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ não permitiu este %2$@. Ele poderá pedir de novo em alguns minutos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 未允许这台 %2$@。几分钟后可以再次请求。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 未允許這台 %2$@。幾分鐘後可以再次詢問。"
+          }
+        }
+      }
+    },
+    "%@ didn’t allow this %@. To ask again, unplug it and plug it back in." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ hat dieses %2$@ nicht erlaubt. Um erneut zu fragen, trenne es vom Kabel und schließe es wieder an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ didn’t allow this %2$@. To ask again, unplug it and plug it back in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ no ha permitido este %2$@. Para volver a preguntar, desconéctalo y conéctalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ n’a pas autorisé cet %2$@. Pour redemander, débranchez-le puis rebranchez-le."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@はこの%2$@を許可しませんでした。もう一度確認するには、ケーブルを抜いて差し直してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@에서 이 %2$@을(를) 허용하지 않았습니다. 다시 요청하려면 케이블을 뺐다가 다시 연결하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ não permitiu este %2$@. Para pedir de novo, desconecte-o e conecte-o outra vez."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 未允许这台 %2$@。要再次请求，请拔下线缆后重新插上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@ 未允許這台 %2$@。若要再次詢問，請拔下連接線再重新接上。"
+          }
+        }
+      }
+    },
     "%@ didn’t answer at %@. If your home’s internet address changed, connect at home once to update it, or add an address name on the Mac." : {
       "localizations" : {
         "de" : {
@@ -22691,6 +22809,65 @@
         }
       }
     },
+    "Can’t see %@’s screen? Connect this %@ to it with a cable, then click Allow on the Mac through Screen Sharing." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Du siehst den Bildschirm von %1$@ nicht? Verbinde dieses %2$@ per Kabel damit und klicke dann über die Bildschirmfreigabe auf dem Mac auf „Erlauben“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Can’t see %1$@’s screen? Connect this %2$@ to it with a cable, then click Allow on the Mac through Screen Sharing."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "¿No ves la pantalla de %1$@? Conecta este %2$@ a él con un cable y haz clic en “Permitir” en el Mac a través de Compartir Pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Vous ne voyez pas l’écran de %1$@ ? Connectez-y cet %2$@ avec un câble, puis cliquez sur « Autoriser » sur le Mac via Partage d’écran."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@の画面が見えない場合は、この%2$@をケーブルでつなぎ、画面共有を使ってMacで「許可」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%1$@의 화면이 보이지 않습니까? 이 %2$@을(를) 케이블로 연결한 다음, 화면 공유를 통해 Mac에서 ‘허용’을 클릭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Não consegue ver a tela de %1$@? Conecte este %2$@ a ele com um cabo e clique em “Permitir” no Mac pelo Compartilhamento de Tela."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "看不到 %1$@ 的屏幕？用线缆把这台 %2$@ 连到它，然后通过屏幕共享在 Mac 上点按“允许”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "看不到 %1$@ 的螢幕？用連接線把這台 %2$@ 連到它，然後透過螢幕共享在 Mac 上按一下「允許」。"
+          }
+        }
+      }
+    },
     "Caps Lock" : {
       "localizations" : {
         "de" : {
@@ -23870,6 +24047,65 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "按一下「在系統設定中允許」：macOS 會先詢問一次，接著打開「隱私權與安全性」，請在「從其他App貼上」中將 Sill 設為「允許」。從裝置按「貼上」傳來的內容仍會送達。"
+          }
+        }
+      }
+    },
+    "Click Allow on %@ to pair this %@." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Klicke auf %1$@ auf „Erlauben“, um dieses %2$@ zu koppeln."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Click Allow on %1$@ to pair this %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Haz clic en “Permitir” en %1$@ para enlazar este %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Cliquez sur « Autoriser » sur %1$@ pour jumeler cet %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%2$@をペアリングするには、%1$@で「許可」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %2$@을(를) 페어링하려면 %1$@에서 ‘허용’을 클릭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Clique em “Permitir” em %1$@ para emparelhar este %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请在 %1$@ 上点按“允许”以配对这台 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "請在 %1$@ 上按一下「允許」以配對這台 %2$@。"
           }
         }
       }
@@ -53368,6 +53604,58 @@
         }
       }
     },
+    "Paired with %@ over the cable. Tap it to connect." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Über das Kabel mit %@ gekoppelt. Tippe darauf, um zu verbinden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Enlazado con %@ por el cable. Tócalo para conectar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Jumelé avec %@ par le câble. Touchez-le pour vous connecter."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "ケーブルで%@とペアリングしました。タップして接続してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "케이블로 %@와(과) 페어링되었습니다. 연결하려면 탭하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Emparelhado com %@ pelo cabo. Toque nele para conectar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已通过线缆与 %@ 配对。轻点它以连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "已透過連接線與 %@ 配對。點一下它以連線。"
+          }
+        }
+      }
+    },
     "Paired with %@." : {
       "localizations" : {
         "de" : {
@@ -53832,6 +54120,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "將這台 %@ 與 Mac 配對，以便在外時連上 Mac。"
+          }
+        }
+      }
+    },
+    "Pairs when you click Allow on %@, then connects." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Koppelt, wenn du auf %@ auf „Erlauben“ klickst, und verbindet dann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se enlaza cuando haces clic en “Permitir” en %@ y luego se conecta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Se jumelle quand vous cliquez sur « Autoriser » sur %@, puis se connecte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@で「許可」をクリックするとペアリングし、そのあと接続します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "%@에서 ‘허용’을 클릭하면 페어링한 다음 연결합니다."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Emparelha quando você clica em “Permitir” em %@ e depois conecta."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 %@ 上点按“允许”后配对，然后连接。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "在 %@ 上按一下「允許」後配對，然後連線。"
           }
         }
       }
@@ -86503,6 +86843,65 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "解鎖 %@"
+          }
+        }
+      }
+    },
+    "Unlock %@ to pair this %@." : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Entsperre %1$@, um dieses %2$@ zu koppeln."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unlock %1$@ to pair this %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desbloquea %1$@ para enlazar este %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Déverrouillez %1$@ pour jumeler cet %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "この%2$@をペアリングするには、%1$@のロックを解除してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "이 %2$@을(를) 페어링하려면 %1$@을(를) 잠금 해제하십시오."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "Desbloqueie %1$@ para emparelhar este %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "请解锁 %1$@ 以配对这台 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "needs_review",
+            "value" : "解鎖 %1$@ 以配對這台 %2$@。"
           }
         }
       }

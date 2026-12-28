@@ -2,6 +2,9 @@
 ## reason: FILE, a tab, the text as JSON, a small circle for each name or number put in. A line goes out when its text does.
 
 # Goes over the wire, to a device of any language and version: English
+Sources/SillHost/CableAsk.swift	"Click Allow on ◦, then tap ◦ again."
+Sources/SillHost/CableAsk.swift	"◦ didn’t allow this ◦. It can ask again in a few minutes."
+Sources/SillHost/CableAsk.swift	"◦ didn’t allow this ◦. To ask again, unplug it and plug it back in."
 Sources/SillHost/StreamCoordinator.swift	"Locked"
 Sources/StreamProtocol/FilePolicy.swift	"◦’s screen is dark, so nobody can choose files there now. Send them with Sill’s menu on ◦ when you’re at it."
 Sources/StreamProtocol/FilePolicy.swift	"Nobody chose files on ◦ for ◦ minutes, so it stopped asking."

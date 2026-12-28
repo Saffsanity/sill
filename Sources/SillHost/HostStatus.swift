@@ -380,6 +380,18 @@ package struct RemoteStatus: Equatable {
         package static let shownFor: TimeInterval = 300
     }
 
+    /// An iPhone or iPad on the USB cable waits for Allow or Don't Allow on this Mac (CableAsk): the window's question and
+    /// the menu's "‹device› Wants to Pair", for as long as it is up.
+    package struct CableQuestion: Equatable {
+        /// Which question the answer is for.
+        package var id: Int
+        /// The name the device gives itself, in quotes; nil when it gives none.
+        package var asker: String?
+        /// "iPhone" or "iPad", as the cable says it.
+        package var kind: String
+        package init(id: Int, asker: String?, kind: String) { self.id = id; self.asker = asker; self.kind = kind }
+    }
+
     package enum Listener: Equatable {
         case off
         case listening(Int)
@@ -426,6 +438,7 @@ package struct RemoteStatus: Equatable {
     package var identityProblem: String?
     package var homeDoor: HomeDoor
     package var pairingRequest: PairingRequest?
+    package var cableQuestion: CableQuestion?
     /// When the home door last refused a source's third plain try within a minute (an older Sill,
     /// DoorPolicy.olderSillTry: a TLS 1.2 client fails the same way, but once), for the menu's
     /// "An iPhone or iPad Needs Sill Updated" (10 minutes from it).

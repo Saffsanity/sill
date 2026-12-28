@@ -68,8 +68,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   sends; pure, `Tests/checks/quick-widget`), `MacKind.swift` (what kind of Mac a Mac is, as it says in kind 18: the words, how a Mac knows its own, what a device
   keeps; pure, `Tests/checks/mac-kind`), `Remote.swift` (kinds 18–22's payloads: `MacAddress`, `MacInfo`,
   `SignedMacInfo`, `PairRequest` (with pairing at home's methods `ask` and
-  `cancel`, `cable` and `v`), `PairResult` (its `method`, the ask's reasons
-  `shown`, `openOnMac` and `locked`, and `message`), `Goodbye` (with
+  `cancel`, `cable`, `waits`, `plugged` and `v`), `PairResult` (its `method`, the ask's reasons
+  `shown`, `openOnMac` and `locked`, the cable's `asking` and `declined`, `message` and `waiting`), `Goodbye` (with
   `pairingRequired`)), `RemoteTLS.swift` (the one TLS 1.3 builder for both
   doors' ends and the tests; `serverALPNs`, the two a host offers for good),
   `RemoteIdentity.swift` (SPKI fingerprints, the Mac ID, the hand-built
@@ -89,7 +89,7 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `QuantumKeys.swift` (the ML-DSA-65 key, in the Secure Enclave or software, used only once the store gives it back; `QuantumKeyPolicy`: a
   connection makes one only where there never was one, and one that cannot be used is replaced only as a person pairs), both checked by `quantum-identity`, `Pairing.swift` (`PairingCode`, `PairingProof`,
   `RecognitionTag`, `PairLink`, and `HomeDoorTXT`, the home door's TXT key
-  `p`), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
+  `p`, and `CableTXT`, `c`: this Mac asks before it pairs over the cable), `VersionTXT.swift` (the Mac's version of Sill in its TXT record, `v`,
   #496: what a Mac says, what a device shows beside its row's word, "Wi‑Fi ·
   0.7.1"; pure, `Tests/checks/version-txt`), `EthernetTXT.swift` (where the Mac's Ethernet answers, in its TXT
   record, `e`, sealed for the devices paired with it; pure, `Tests/checks/mac-ethernet`), `AddressParser.swift`, `SafeText.swift` (one clean line of
@@ -883,7 +883,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   Sill.app's own executable; pure, `Tests/checks/door-policy`), `CableLink`
   (whether a connection came over the USB cable to an iPhone or iPad, from
   InterfaceSnapshot's IOKit reading, the device's ID and the cable's speed; pure,
-  `Tests/checks/cable-link`), `CableReport` (`--print-cable`), `SessionLock`
+  `Tests/checks/cable-link`), `CableAsk` (pairing over the cable asked on this Mac: the rule in front of the ask
+  rule, `CableQuestions`, the questions waiting and what was refused, the words, and the switch's stored record;
+  pure, `Tests/checks/cable-ask`, with the device's `CableAskPolicy`), `CableReport` (`--print-cable`), `SessionLock`
   (this Mac's console, docs/locked-mac-plan.md: the witnesses on its own queue
   `sill.lock`, never the main actor: the console's user in the dynamic store and
   notify(3)'s screen state, both watched (a lock and an unlock each by the name
@@ -1310,13 +1312,14 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `LogWindow`, `MainMenu` (key
   equivalents), `DeviceKeyGuard` (NSEvent's local monitor that turns a device's keys away before Sill's own
   windows and menus get them, but for the Open panel of a device's Get Files, DeviceKeys; `Tests/checks/device-keys`), `DebugHooks`, `AppLog` (its print shadow), `DevicesPane` (a device connected now says whether its connection is quantum-safe, a click opens the card in a popover), `ConnectionCard` (that line, `ConnectionLine`; the card, `ConnectionCard`; the seven points of a lattice or a lock, `LatticeMark`: one file for both apps, drawn once and still)
-  (Settings › Devices: Require pairing, Show the pairing window to screen
+  (Settings › Devices: Require pairing, Pair over the USB cable without asking, Show the pairing window to screen
   sharing, Pair from the terminal, Darken this Mac's screen with its two switches, Accessibility's
   warning, Hide the pointer too and Stay dark after the last device leaves, Lock
   this Mac when the last device leaves with its two switches, the
   paired devices, their Rename…, Use “‹own›” and Remove, and the detail line's "Calls itself"), `RemoteAccessPane`
   (Settings › Remote Access), `PairDeviceWindow` (the QR code and the typed
-  code; the window a device's ask opens, and the cable notice),
+  code; the window a device's ask opens, and the cable notice), `CableAskWindow` (the question about a device on the
+  USB cable, Allow or Don't Allow; CableAsk),
   `Thanks` (issue #154: the people both apps thank, sponsors by the name they show on GitHub and their account,
   the private sponsors' count, the month, contributors with what each brought and its pull request, as
   `site/contribute.html` shows them, and the rules and words both pages use; Foundation only, compiled into the iOS
@@ -1699,7 +1702,9 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   read and removed). `Scripts/security-check/` (TEST ONLY; docs/steps/2026-12-21-security-fixes-071.md):
   `live.py OUT [unlock|size|listings|names|all]`, a hostile device of its own over TLS against synthetic test
   hosts on loopback: megabytes for a password, a camera format that lies, listings and names without end; its other
-  half, a hostile Mac, is `Tests/checks/mac-trust`. `Scripts/lock-check/` (TEST ONLY;
+  half, a hostile Mac, is `Tests/checks/mac-trust`. `Scripts/cable-ask-check/` (TEST ONLY; docs/home-pairing-plan.md §15):
+  `live.py OUT`, pairing over the cable against synthetic hosts on lo0, the switch on and off, each answer and none.
+  `Scripts/lock-check/` (TEST ONLY;
   docs/locked-mac-plan.md): `live.py OUT [poll|start|notify|paired|all]` runs
   synthetic test hosts on loopback (each under 60 s) through locks, a switch to
   another user, the unlock's settle, the flap and a start while locked, with the
@@ -2022,6 +2027,8 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   `removalRevokes`; the TXT record each row is read with, its result's own or else the last one that
   result carried while the same browser lists it, forgotten once it leaves and when a browser is made
   again (`rowRecords`, `RowRecordKey`: the cable pulled, 2026-10-27); pure, checked with swiftc),
+  `CableAskPolicy` (a Mac that asks its person before it pairs over the cable: when this device asks by itself, once
+  each time it is plugged in, what it makes of each answer, and the words; pure, `Tests/checks/cable-ask`),
   `StreamScreen`
   (landscape: top bar, thumbnails, drawer, Aa, Keyboard, Desktop; the drawer's Apps list, which on the Mac's Virtual
   Desktop sends every app as a launch and closes at once, `AppDrawer.opensThere`; its sections, its sort
