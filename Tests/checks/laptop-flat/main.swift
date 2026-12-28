@@ -86,6 +86,12 @@ for (hinge, size, fold, shown, full, both) in table {
         check(s.keyboard.shows == (s.laptopKeyboard && want == .laptop), "\(name): Laptop Keyboard shows \(s.keyboard.shows)")
         // The place says so in Full Screen too, as for the real pose, so nothing of iOS's comes back as it ends.
         check(s.place.takesPlace == (s.laptopKeyboard && both == .laptop && (hinge == .partiallyOpen || on)), "\(name): the keyboard of the place \(s.place.takesPlace)")
+        // Full Screen on the inner display is the Duo open flat, whole: no mark of the laptop layout is left on it, and the console
+        // says "flat" there, not a fold "taken as in the way", which nothing in Full Screen does.
+        if s.hidden && fold != nil {
+            check(s.posture == DuoPosture(hinge: .fullyOpen, fold: fold), "\(name): open flat, unmarked (\(s.posture))")
+            check(s.posture.describe(size).contains(" flat, ") && !s.posture.describe(size).contains("taken"), "\(name): the console \(s.posture.describe(size))")
+        }
         // The display by itself: no fold in the way open flat, whatever the layout.
         let inTheWay: FoldInfo = hinge == .unknown ? .inferred : .known(hinge == .partiallyOpen && !s.hidden ? fold : nil)
         check(s.posture.bentInfo(in: size) == inTheWay, "\(name): the fold by the display \(s.posture.bentInfo(in: size)), want \(inTheWay)")
@@ -133,6 +139,37 @@ do {
     check(off == [false, true, false], "without the switch one does")
 }
 
+// MARK: The size the Mac is told, through a turn (the photos of 2026-12-27: 653 × 420 told, for a picture of 935 × 567)
+
+do {
+    enum Side { case upright, sideways }
+    let half = CGSize(width: 653, height: 439), leaving = CGSize(width: 653, height: 420), wide = CGSize(width: 935, height: 567)
+    var p = PanelSizes<Side>()
+    check(p.now == .zero, "nothing on screen: nothing to tell")
+    p.showing = .upright
+    check(p.now == .zero, "nothing reported yet: nothing to tell")
+    p.report(half, by: .upright)
+    check(p.now == half, "upright: the half")
+    // Turned: the new layout's report, the turn itself and the one on its way out, in every order they can come in.
+    for order in [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]] {
+        var turned = p
+        for step in order {
+            switch step {
+            case 0: turned.showing = .sideways
+            case 1: turned.report(wide, by: .sideways)
+            default: turned.report(leaving, by: .upright)
+            }
+            check(turned.showing == .sideways || turned.now == half || turned.now == leaving, "\(order): upright until it is turned")
+        }
+        check(turned.now == wide, "\(order): sideways the Mac is told \(turned.now)")
+        turned.showing = .upright
+        turned.report(half, by: .upright)
+        check(turned.now == half, "\(order): and upright again the half (\(turned.now))")
+        turned.report(CGSize(width: 935, height: 600), by: .sideways)
+        check(turned.now == half, "\(order): whatever the sideways one says as it leaves")
+    }
+}
+
 // MARK: iOS's own keyboard, open flat (the hold on the Keyboard key)
 
 do {
@@ -177,6 +214,9 @@ check(screen.contains("touchPadPlace(geo, posture: posed,") && screen.contains("
       "the touch controller, the swipe in, the room Full Screen has and Laptop Keyboard's place go by it too")
 check(screen.contains(".environment(\\.duoFold, posture.bentInfo(in: geo.size))"), "Settings by the display")
 check(screen.contains(".environment(\\.duoBentFold, posture.bentInfo(in: size))"), "and the swipe in's keyboard")
+check(screen.contains(".onChange(of: duo, initial: true) { _, now in panels.showing = now }")
+      && screen.contains("onPanelSize: { if !preview { panels.report($0, by: duo) } },") && screen.contains("action: { panels.report($0, by: DuoLayout.of(screen)) })")
+      && screen.contains(".onChange(of: panels.now) {") && screen.contains("? coverSpace : panels.now\n"), "the Mac is told the size of the layout on screen")
 check(reader.contains("bent: posture.bentInfo(in: size)") && reader.contains(".environment(\\.duoBentFold, bent)"), "both folds are handed on")
 // In the halves, everything that is asked about iOS's keyboard reads the display's fold; the layout reads the posture's.
 for line in halves.components(separatedBy: "\n") where line.contains("duoFoldBand") && line.contains("fold:") {

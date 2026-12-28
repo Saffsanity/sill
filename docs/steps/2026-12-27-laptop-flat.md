@@ -31,6 +31,17 @@ iOS gives the fold's frame open flat as well, only marked inactive, and it is th
 
 The connect screen, before anything streams, is as it was. Battery: nothing new runs or redraws; it is one comparison where the posture is read.
 
+**What the photos found (2026-12-27, 22:30).** Every pair flat and half folded came out the same picture, to the pixel, and everything without the switch as #597's. The
+console beside them did not agree with one picture: turned sideways, the Mac was told 653 × 420 for a picture of 935 × 567. A turn swaps the upright layout for the
+sideways one, and the upright one, while it goes, still gets the screen's fold: with this switch it had one and lost it, laid itself out once more and reported its size
+last. A window or a Virtual Desktop would have been fitted to the wrong shape until the next change. Half folded and turned (#597), and flat without the switch, it did
+not happen: nothing there changes the layout that leaves in time. Mended at its cause: each layout's size is kept under its own name and only the one on screen counts
+(`PanelSizes`, LaptopFlat.swift; `panels` in StreamScreen). So a layout that leaves can say what it likes, whichever draft changes it next.
+
+Learned: a photo of a turn proves the picture, not what the Mac is told. A case that turns or folds wants `--log`, and its `viewport:` lines read.
+The first run's two Full Screen photos were one black each (the mock draws no picture unless asked), so they proved nothing and the run ended with exit 1; they have
+`-SillPictureFill desktop` now.
+
 **The words** are all in English for now, as the app is: there are no language tables in main yet (#740 brings them). New: "Use When Open Flat"; "Open your
 iPhone flat, hold it upright, and you get the same layout as when it’s folded like a laptop."; and in place of Laptop Keyboard's own two lines while this is on, "When
 your iPhone is open and upright, Laptop Keyboard takes its place." and "With Laptop Keyboard on and your iPhone open and upright, it always waits for that tap."

@@ -43,3 +43,18 @@ extension DuoPosture {
     /// `info(in:)` by the display itself: open flat no fold is in the way, however it is laid out.
     func bentInfo(in size: CGSize) -> FoldInfo { openFlat ? .known(nil) : info(in: size) }
 }
+
+/// The size of the picture's place, which the Mac fits a window or a Virtual Desktop to, by the layout that has it. A turn or a fold
+/// swaps one layout of the stream screen for another, and the one on its way out may lay itself out once more and report after the
+/// new one has: the laptop layout open flat, turned sideways, loses its fold as it leaves (2026-12-27: the Mac was told 653 × 420,
+/// for a picture of 935 × 567). So each report is kept under its own layout, and only the one on screen counts.
+struct PanelSizes<Layout: Hashable>: Equatable {
+    /// The layout on screen; nil before the first.
+    var showing: Layout? = nil
+    private var sizes: [Layout: CGSize] = [:]
+
+    mutating func report(_ size: CGSize, by layout: Layout) { sizes[layout] = size }
+
+    /// Zero until the layout on screen has reported.
+    var now: CGSize { showing.flatMap { sizes[$0] } ?? .zero }
+}
