@@ -434,6 +434,8 @@ struct HostSettingsPanel: View {
                     seeking = false
                     DispatchQueue.main.async { seeking = true }
                 }
+                // What a tapped badge says, over everything here.
+                .overlayPreferenceValue(BadgeWhy.Key.self, alignment: .topLeading) { AnyView(BadgeCardPlace(why: $0, layout: layout)) }
             #if DEBUG
             // The console's line for the photo gates: how the pane sits on this screen, at each change.
             .onChange(of: layout.description, initial: true) { _, line in print("settings: " + line) }
@@ -2034,8 +2036,9 @@ struct HostSettingsPanel: View {
         ClipboardPasteRow(client: client, title: ClipboardPolicy.Copy.rowTitle(mac: mac))
     }
 
-    @ViewBuilder private var touchModeControl: some View {
-        AdaptiveRow(title: "Touch Mode", since: nil) {
+    private var touchModeControl: some View { VStack(alignment: .leading, spacing: 0) {
+        AdaptiveRow(title: "Touch Mode", since: nil,
+                    badge: TouchModeBadge(mode: touchMode, choices: TouchMode.choices(mac: client.hostNativeTouch), mac: mac)) {
             Picker("Touch Mode", selection: Binding(get: { touchMode },
                                                     set: { touchModeRaw = $0.rawValue })) {
                 ForEach(TouchMode.choices(mac: client.hostNativeTouch), id: \.self) { mode in
@@ -2045,7 +2048,7 @@ struct HostSettingsPanel: View {
             .pickerStyle(.segmented)
             .fixedSize()
         }
-    }
+    } }
 
     @ViewBuilder private var trackpadSpeedControl: some View {
         TrackpadSpeedRow { client.noteAction() }
@@ -2550,7 +2553,7 @@ struct HostSettingsPanel: View {
         case .hdr: return HDRChoice.offered(by: client.settings.host?.hdr?.choices).map(HDRWords.name)
         case .smoothing: return PictureSmoothing.allCases.map(\.title)
         case .cameraPosition: return [CameraPolicy.Copy.front, CameraPolicy.Copy.back]
-        case .touchMode: return TouchMode.choices(mac: client.hostNativeTouch).map(\.title)
+        case .touchMode: return TouchMode.choices(mac: client.hostNativeTouch).flatMap { [$0.title, $0.badge].compactMap { $0 } }
         case .pinch: return [PinchRouting.zoomPictureTitle, PinchRouting.zoomOnMacTitle(mac: mac)]
         case .optionAsCommand: return OptionAsCommand.allCases.map(OptionAsCommand.Copy.choice)
         case .capsLock: return CapsLockUse.allCases.map { CapsLockUse.Copy.choice($0, device: device) }
@@ -2672,6 +2675,7 @@ struct HostSettingsPanel: View {
         case .cameraMirror: return [CameraPolicy.Copy.mirrorFootnote(mac: mac)]
         case .microphone: if case .shown(_, let footnote) = client.microphoneRow { return [footnote] } else { return [] }
         case .touchMode: return [TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch))]
+            + (TouchMode.offersNative(client.hostNativeTouch) ? [TouchMode.whenTouchesStop] : [])
         case .trackpadSpeed: return [TrackpadSpeed.footnote(device: device, isiOSAppOnMac: Self.onAMac)]
         case .holdThenDrag: return [TouchHold.footnote]
         case .reverseScrolling: return [Self.reverseScrollFooter(device: device)]
@@ -3388,6 +3392,7 @@ struct HostSettingsPanel: View {
                 one(.touchMode)
             }
             Footnote(text: TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch)))
+            if TouchMode.offersNative(client.hostNativeTouch) { Footnote(text: TouchMode.whenTouchesStop, top: 0) }
         }
     }
 
@@ -4060,6 +4065,168 @@ struct BetaTag: View {
     }
 }
 
+/// After "Touch Mode", the badge of the choice made: Recommended in green, Experimental in amber, none in Trackpad. It keeps the room
+/// of the widest of its choices' badges, so the choices never move under the finger that picks one. A tap on it says why (BadgeCard),
+/// wherever the row is.
+private struct TouchModeBadge: View {
+    let mode: TouchMode
+    let choices: [TouchMode]
+    let mac: String
+    @State private var open = Self.openAtStart
+    @AccessibilityFocusState private var heard: Bool
+    var body: some View {
+        Button { open = true } label: {
+            ZStack(alignment: .leading) {
+                ForEach(choices.filter { $0.badge != nil }, id: \.self) { choice in
+                    Group {
+                        if choice == .direct { RecommendedBadge(text: choice.badge ?? "") } else { ExperimentalBadge(text: choice.badge ?? "") }
+                    }
+                    .opacity(choice == mode ? 1 : 0)
+                }
+            }
+            // A finger's room around it, which the row does not feel; the choices under it keep theirs.
+            .padding(.vertical, 12)
+            .padding(.horizontal, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -12)
+        .padding(.horizontal, -4)
+        .anchorPreference(key: BadgeWhy.Key.self, value: .bounds) { place in
+            guard open, let why = mode.why(mac: mac) else { return nil }
+            return BadgeWhy(title: why.title, lines: why.lines, badge: place) { open = false; heard = true }
+        }
+        .onChange(of: mode) { open = false }
+        .allowsHitTesting(mode.badge != nil)
+        // The control carries the row's title for VoiceOver, so the title beside this one is not heard.
+        .accessibilityLabel(["Touch Mode", mode.badge].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityHint(TouchMode.whyHint)
+        .accessibilityFocused($heard)
+        .accessibilityHidden(mode.badge == nil)
+    }
+
+    /// DEBUG `-SillBadgeWhy 1`: the card is open as the row comes, for a photo.
+    private static var openAtStart: Bool {
+        #if DEBUG
+        return UserDefaults.standard.bool(forKey: "SillBadgeWhy")
+        #else
+        return false
+        #endif
+    }
+}
+
+/// What a tapped badge says and where the badge is, handed up from its row to the pane, which draws the card over all its rows.
+private struct BadgeWhy {
+    let title: String
+    let lines: [String]
+    let badge: Anchor<CGRect>
+    let close: () -> Void
+
+    struct Key: PreferenceKey {
+        static var defaultValue: BadgeWhy? { nil }
+        static func reduce(value: inout BadgeWhy?, nextValue: () -> BadgeWhy?) { value = nextValue() ?? value }
+    }
+}
+
+/// The card by its badge (SettingsPane.Layout.note), the rest of Settings dimmed behind it. It goes with its X, a tap anywhere else, Esc
+/// and VoiceOver's escape. In the pane, not a system popover (HostSettingsPanel says why there is none).
+private struct BadgeCardPlace: View {
+    let why: BadgeWhy?
+    let layout: SettingsPane.Layout
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            if let why {
+                GeometryReader { space in
+                    Color.black.opacity(0.45)
+                        .ignoresSafeArea()
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: why.close)
+                        .accessibilityHidden(true)
+                    // An anchor counts from the left, also right to left.
+                    ByBadge(layout: layout, badge: layout.onScreen(space[why.badge])) { BadgeCard(why: why) }
+                }
+                .background(EscapeKey(action: why.close))
+                .transition(.opacity.lettingGo)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: why != nil)
+    }
+}
+
+/// Its one view where `SettingsPane.Layout.note` puts it. A layout counts from the leading edge, as the pane's does.
+private struct ByBadge: Layout {
+    let layout: SettingsPane.Layout
+    let badge: CGRect
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let card = subviews.first else { return }
+        let at = layout.note(by: badge) { card.sizeThatFits(ProposedViewSize($0)).height }
+        card.place(at: CGPoint(x: bounds.minX + at.minX, y: bounds.minY + at.minY), proposal: ProposedViewSize(at.size))
+    }
+}
+
+/// Why a badge says what it says, in the HDR notice's shape (`noticeCard`).
+private struct BadgeCard: View {
+    let why: BadgeWhy
+    @AccessibilityFocusState private var heard: Bool
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            words
+            ScrollView { words }.scrollBounceBehavior(.basedOnSize)
+        }
+        .noticeCard(largest: .accessibility3, ground: 1, close: why.close, label: TouchMode.whyClose)
+        .accessibilityAddTraits(.isModal)
+        .accessibilityAction(.escape, why.close)
+        .onAppear { heard = true }
+    }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(why.title).fontWeight(.semibold).foregroundStyle(Palette.text)
+                .padding(.trailing, 36)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($heard)
+            ForEach(why.lines, id: \.self) { Text($0).foregroundStyle(Palette.barLabel) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 2)
+        .padding(.top, 3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// "Experimental" as the first-time setup draws it, in amber.
+struct ExperimentalBadge: View {
+    let text: String
+    var body: some View { CapsuleBadge(text: text, ink: Color(hex: 0xFFC46B), fill: Color(hex: 0xFFB450, opacity: 0.15)) }
+}
+
+/// "Recommended", the same in green.
+struct RecommendedBadge: View {
+    let text: String
+    var body: some View { CapsuleBadge(text: text, ink: Color(hex: 0x84DDA3), fill: Color(hex: 0x50DC82, opacity: 0.15)) }
+}
+
+/// A word in a thin capsule of its color, growing with the text to twice its size.
+private struct CapsuleBadge: View {
+    let text: String
+    let ink: Color
+    let fill: Color
+    @ScaledMetric(relativeTo: .body) private var textScale: CGFloat = 1
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11.5 * min(textScale, 2), weight: .semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(ink)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 20)
+            .background {
+                Capsule().fill(fill)
+                Capsule().strokeBorder(ink.opacity(0.62), lineWidth: 1)
+            }
+    }
+}
+
 /// A row's title with the pending spinner beside it.
 private struct RowTitle: View {
     let title: String
@@ -4072,27 +4239,54 @@ private struct RowTitle: View {
     }
 }
 
-/// A title with its control beside it, or under it when larger text leaves no room beside.
+/// An `AdaptiveRow`'s title with its badge (Touch Mode's) after it, or under it where larger text leaves no room (`stacks`).
+/// The control carries the same title for VoiceOver, so this one is not heard; its badge is, a button: "Touch Mode, Recommended".
+private struct BadgedTitle: View {
+    let title: String
+    let since: Double?
+    let badge: TouchModeBadge?
+    var stacks = false
+    var body: some View {
+        Group {
+            if let badge {
+                if stacks {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { name; badge }.fixedSize()
+                        VStack(alignment: .leading, spacing: 4) { name; badge }
+                    }
+                } else {
+                    HStack(spacing: 8) { name; badge }
+                }
+            } else {
+                name
+            }
+        }
+    }
+    private var name: some View { RowTitle(title: title, since: since).accessibilityHidden(true) }
+}
+
+/// A title with its control beside it, or under it when larger text or a badge leaves no room beside.
 private struct AdaptiveRow<Control: View>: View {
     let title: String
     let since: Double?
+    let badge: TouchModeBadge?
     let control: Control
     /// A text size change while the panel is open left the menu picker measured at the old size
     /// (seen going from accessibility sizes back to Large: the row stayed stacked), so the row is
     /// rebuilt, and measured afresh, whenever it changes.
     @Environment(\.dynamicTypeSize) private var typeSize
-    init(title: String, since: Double?, @ViewBuilder control: () -> Control) {
-        self.title = title; self.since = since; self.control = control()
+    init(title: String, since: Double?, badge: TouchModeBadge? = nil, @ViewBuilder control: () -> Control) {
+        self.title = title; self.since = since; self.badge = badge; self.control = control()
     }
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
-                label
+                BadgedTitle(title: title, since: since, badge: badge)
                 Spacer(minLength: 8)
                 control
             }
             VStack(alignment: .leading, spacing: 8) {
-                label
+                BadgedTitle(title: title, since: since, badge: badge, stacks: true)
                 control.environment(\.underItsTitle, true)
             }
             .padding(.vertical, 8)
@@ -4100,8 +4294,6 @@ private struct AdaptiveRow<Control: View>: View {
         .id(typeSize)
         .rowFrame()
     }
-    /// The control carries the same title for VoiceOver, so this one is not read twice.
-    private var label: some View { RowTitle(title: title, since: since).accessibilityHidden(true) }
 }
 
 private struct UnderItsTitleKey: EnvironmentKey { static let defaultValue = false }

@@ -1293,6 +1293,30 @@ struct ControllersRow: View {
     }
 }
 
+/// Native Touch's name with its badge, on both of its rows: the first-time setup's badge on the device, amber in a thin capsule, in
+/// this window's smaller type and in light and dark.
+struct NativeTouchName: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        let amber = scheme == .dark ? Color(.sRGB, red: 1, green: 196 / 255, blue: 107 / 255) : Color(.sRGB, red: 138 / 255, green: 75 / 255, blue: 0)
+        HStack(spacing: 6) {
+            Text(NativeTouchPermission.title)
+            Text(NativeTouchPermission.badge)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(amber)
+                .padding(.horizontal, 7)
+                .frame(minHeight: 16)
+                .background {
+                    Capsule().fill(Color(.sRGB, red: 1, green: 180 / 255, blue: 80 / 255, opacity: 0.15))
+                    Capsule().strokeBorder(amber.opacity(0.62), lineWidth: 1)
+                }
+                .fixedSize()
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(NativeTouchPermission.spoken)
+    }
+}
+
 /// Native Touch's row (Settings › Permissions; AGENT-RULES rule 16) in the form of Game Controllers' (NativeTouchPermission).
 struct NativeTouchRow: View {
     let canMake: Bool
@@ -1313,7 +1337,7 @@ struct NativeTouchRow: View {
                 Button(NativeTouchPermission.openSettings, action: open)
             }
         } label: {
-            Text(NativeTouchPermission.title)
+            NativeTouchName()
             Text(NativeTouchPermission.explanation(accessibility: accessibility))
         }
     }
@@ -1329,13 +1353,16 @@ struct NativeTouchSection: View {
 
     var body: some View {
         Section {
-            Toggle(NativeTouchPermission.toggle, isOn: Binding(get: { NativeTouchPermission.switchOn(on, macOSTakesIt: macOSTakesIt) }, set: { on = $0 }))
+            Toggle(isOn: Binding(get: { NativeTouchPermission.switchOn(on, macOSTakesIt: macOSTakesIt) }, set: { on = $0 })) { NativeTouchName() }
                 .disabled(!macOSTakesIt)
             if let line = NativeTouchPermission.line(on: on, macOSTakesIt: macOSTakesIt, canMake: canMake, accessibility: accessibility) {
                 if line.warns { Warning(line.words) } else { Text(line.words).foregroundStyle(.secondary) }
             }
         } footer: {
-            Footnote(NativeTouchPermission.footnote)
+            VStack(alignment: .leading, spacing: 6) {
+                Footnote(NativeTouchPermission.footnote)
+                if macOSTakesIt { Footnote(NativeTouchPermission.whenTouchesStop) }
+            }
         }
     }
 }
