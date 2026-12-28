@@ -13,6 +13,9 @@ import StreamProtocol
 /// thing (SillApp.init). While it holds the search, no client looks for a Mac (StreamClient.startBrowsing), so iOS asks for
 /// the local network only after the page that says why; for everybody else nothing about the launch changes. Main thread.
 ///
+/// A setup that gave way to a pairing code (or a file) is put off: it shows at the next launch, or as Sill comes back after a while
+/// with nothing going on in any window (SetupPolicy.opens). The first session is what it always was.
+///
 /// DEBUG: a launch with an argument of Sill's own (`-Sill…`) never shows the setup nor writes a word of it, so no harness
 /// photo and no gate meets it, but with `-SillSetup` (SetupHarness), which shows it whatever is stored, and writes nothing here.
 final class SetupMemory: ObservableObject {
@@ -21,6 +24,13 @@ final class SetupMemory: ObservableObject {
     @Published private(set) var shows: Bool
     @Published private(set) var holdsSearch: Bool
     private let writes: Bool
+    /// What is kept under SetupPolicy.key, as this run has it.
+    private var stored: Int?
+    /// Every question was asked: the last page came (SetupPolicy.asked).
+    private var asked = false
+    /// Every window's client, for whether anything is going on; and when Sill last went out of sight.
+    private let clients = NSHashTable<StreamClient>.weakObjects()
+    private var leftAt: ContinuousClock.Instant?
 
     private init() {
         let defaults = UserDefaults.standard
@@ -40,20 +50,55 @@ final class SetupMemory: ObservableObject {
                                         savedMac: !SavedMacs.decode(own[SavedMacs.defaultsKey] as? String).isEmpty,
                                         onMac: ProcessInfo.processInfo.isiOSAppOnMac)
         if let write = launch.write { defaults.set(write, forKey: SetupPolicy.key) }
+        let kept = launch.write ?? own[SetupPolicy.key] as? Int
+        stored = kept
         shows = launch.shows
-        holdsSearch = launch.shows
+        holdsSearch = launch.shows && SetupPolicy.holdsSearch(stored: kept)
         #if DEBUG
-        print("setup: \(launch.shows ? "a new person: shown" : "not shown")\(launch.write.map { ", \(SetupPolicy.key) \($0)" } ?? "")")
+        print("setup: \(!launch.shows ? "not shown" : kept == SetupPolicy.later ? "put off before: shown" : "a new person: shown")\(launch.write.map { ", \(SetupPolicy.key) \($0)" } ?? "")")
         #endif
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in self?.leftAt = .now }
+        // Active, not merely in front: a link that brought Sill back has come by then.
+        center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.async { self?.cameBack() }
+        }
     }
+
+    /// A window's client.
+    func watch(_ client: StreamClient) { clients.add(client) }
+
+    /// Sill is in front again: a setup that was put off shows, if this is an opening of Sill's own (SetupPolicy.opens).
+    private func cameBack() {
+        guard let left = leftAt else { return }
+        leftAt = nil
+        let away = left.duration(to: .now)
+        guard !shows, SetupPolicy.opens(stored: stored, away: Double(away.components.seconds), busy: clients.allObjects.contains { $0.busyForSetup }) else { return }
+        #if DEBUG
+        print("setup: put off before: shown, after \(away.components.seconds) s away")
+        #endif
+        withAnimation(.easeOut(duration: 0.25)) { shows = true }
+    }
+
+    /// The last page came: nothing is left to ask.
+    func askedAll() { asked = true }
 
     /// Find your Mac's Continue: the clients look, so iOS asks now, over that page.
     func startSearch() { if holdsSearch { holdsSearch = false } }
 
-    /// The setup is over on this device: done, left on Welcome, or a link or a file came from outside, which is Not Now.
-    func end() {
+    /// The setup is over on this device: done, or left on Welcome.
+    func end() { close(SetupPolicy.version) }
+
+    /// A link or a file came from outside: it goes first, and the setup waits for the next opening.
+    func giveWay() { close(SetupPolicy.gaveWay(asked: asked)) }
+
+    private func close(_ kept: Int) {
         guard shows else { return }
-        if writes { UserDefaults.standard.set(SetupPolicy.version, forKey: SetupPolicy.key) }
+        stored = kept
+        if writes { UserDefaults.standard.set(kept, forKey: SetupPolicy.key) }
+        #if DEBUG
+        print("setup: \(kept == SetupPolicy.later ? "put off to the next opening" : "over on this device")")
+        #endif
         startSearch()
         shows = false
     }
@@ -107,6 +152,9 @@ struct SetupScreen: View {
     let over: (_ done: Bool) -> Void
 
     @State private var run: SetupRun
+    /// What Find your Mac says, and in a run from Settings whether this Mac's desktops are asked about: as the setup came.
+    @State private var finds: SetupFinds
+    @State private var macTakesDesktop: Bool
     /// The picture is played again, the lights drift again.
     @State private var turn = 0
     /// A page on its way out or in: how far beside its place, and whether it shows.
@@ -145,17 +193,19 @@ struct SetupScreen: View {
         let defaults = UserDefaults.standard
         var picks = SetupPicks(touch: defaults.string(forKey: TouchMode.defaultsKey), mac: again ? client.hostNativeTouch : nil,
                                keyboard: defaults.object(forKey: TextFieldKeyboard.key), muted: client.soundMuted,
-                               desktop: defaults.object(forKey: SetupPolicy.desktopKey) as? Bool, iconName: AppIconNow.alternateName(), camera: defaults.string(forKey: CameraCorner.key), again: again)
+                               desktop: again ? client.settings.displayed?.virtualDesktop : defaults.object(forKey: SetupPolicy.desktopKey) as? Bool, iconName: AppIconNow.alternateName(), camera: defaults.string(forKey: CameraCorner.key), again: again)
         var page: SetupPage = again ? .touch : .welcome
         if let asked = SetupHarness.asked { asked.apply(&page, &picks) }
         _run = State(initialValue: SetupRun(page: page, again: again, picks: picks))
+        _finds = State(initialValue: SetupFinds.of(macs: SetupHarness.macs ?? client.macsForSetup, holdsSearch: SetupMemory.shared.holdsSearch || SetupHarness.mock))
+        _macTakesDesktop = State(initialValue: client.takesDesktopNow)
         _iconFailed = State(initialValue: SetupHarness.iconFailed)
     }
 
     private var pages: [SetupPage] {
         SetupPolicy.pages(icon: AppIconPicker.offered,
                           camera: duoEnvironment.offersAroundCamera || cameraOffered || SetupHarness.camera || SetupHarness.asked?.page == .camera,
-                          desktop: SetupPolicy.desktopOffered || SetupHarness.asked?.page == .desktop, again: again)
+                          desktop: (again ? macTakesDesktop && client.takesDesktopNow : SetupPolicy.desktopOffered) || SetupHarness.asked?.page == .desktop, again: again)
     }
     private var device: String { StreamClient.deviceWord }
     private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -230,6 +280,7 @@ struct SetupScreen: View {
         .foregroundStyle(look.text)
         .onChange(of: duoEnvironment.offersAroundCamera, initial: true) { _, offered in if offered { cameraOffered = true } }
         .onChange(of: pages, initial: true) { _, pages in run.go(to: SetupPolicy.settled(run.page, in: pages)) }
+        .onChange(of: run.page, initial: true) { _, page in if !again, SetupPolicy.asked(at: page) { SetupMemory.shared.askedAll() } }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
@@ -378,7 +429,7 @@ struct SetupScreen: View {
     }
 
     private func words(_ l: SetupLayout, _ fit: SetupLayout.Fit) -> some View {
-        let page = run.page, titleSize = l.titleSize * fit.title, title = SetupCopy.title(page, device: device)
+        let page = run.page, titleSize = l.titleSize * fit.title, title = SetupCopy.title(page, device: device, finds: finds)
         return VStack(alignment: .leading, spacing: 0) {
             Balanced(least: Balanced.widest(title, size: titleSize * min(titleScale, 1.8))) {
                 Text(title)
@@ -390,7 +441,7 @@ struct SetupScreen: View {
                 .accessibilitySortPriority(1)
                 .padding(.top, l.kind != .phone && l.kind != .cover ? 0 : fit.tight ? 4 : l.short ? 10 : 14)
                 .modifier(PageMotion(beside: beside, hidden: hidden, order: 1, still: reduceMotion))
-            if let body = SetupCopy.body(page, device: device) {
+            if let body = SetupCopy.body(page, device: device, finds: finds) {
                 Text(body)
                     .font(.system(size: (fit.tight ? 15 : 17) * textScale))
                     .foregroundStyle(look.second)
@@ -432,12 +483,12 @@ struct SetupScreen: View {
         case .desktop:
             VStack(alignment: .leading, spacing: fit.tight || l.kind == .side ? 7 : l.short ? 9 : 12) {
                 cards(l, fit, [true, false].map { own in
-                    Card(id: "\(own)", symbol: own ? .ownDesktop : .mac, words: SetupCopy.desktop(own: own, device: device),
+                    Card(id: "\(own)", symbol: own ? .ownDesktop : .mac, words: desktopWords(own),
                          on: run.picks.ownDesktop == own) { pick { $0.ownDesktop = own } }
                 })
                 HStack(spacing: 10) {
                     SetupGlyph(kind: .mac).frame(width: 25, height: 22).foregroundStyle(tint)
-                    Text(SetupCopy.desktopWaits)
+                    Text(SetupCopy.desktopWaits(again: again, knows: finds.knows))
                         .font(.system(size: (fit.tight || l.kind == .side ? 13.5 : 15) * textScale))
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -447,6 +498,11 @@ struct SetupScreen: View {
         case .camera: styles
         case .find: macRow(l)
         }
+    }
+
+    /// A Virtual Desktop shows first once Continue took it; from Settings, where it was on already, as this device starts now.
+    private func desktopWords(_ own: Bool) -> SetupCopy.Choice {
+        SetupCopy.desktop(own: own, device: device, first: !again || !run.kept.ownDesktop || StreamClient.startsOnVirtualDesktop)
     }
 
     // MARK: The cards
@@ -621,37 +677,45 @@ struct SetupScreen: View {
     /// the button under the words, which need the width.
     private func macRow(_ l: SetupLayout) -> some View {
         let under = typeSize.isAccessibilitySize
+        // A Mac this device is paired with: itself, found, in Sill for Mac's place.
+        var known: (name: String, sentence: String)?
+        if case .known(let macs) = finds { known = SetupCopy.Mac.known(macs, device: device) }
         let row = under ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
         return row {
             if l.column.width >= 300, !under { SetupGlyph(kind: .mac).frame(width: 34, height: 30) }
             VStack(alignment: .leading, spacing: 1) {
-                Text(SetupCopy.Mac.name).font(.system(size: 16 * textScale, weight: .semibold))
-                Text(SetupCopy.Mac.sentence)
+                Text(known?.name ?? SetupCopy.Mac.name).font(.system(size: 16 * textScale, weight: .semibold))
+                    .lineLimit(known == nil ? nil : 2)
+                Text(known?.sentence ?? SetupCopy.Mac.sentence)
                     .font(.system(size: 13.5 * textScale))
                     .foregroundStyle(look.second)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            ShareLink(item: SillLinks.download) {
-                Text(SetupCopy.Mac.send)
-                    .font(.system(size: 14 * min(textScale, 1.5), weight: .semibold))
-                    .lineLimit(1)
-                    .fixedSize()
-                    .foregroundStyle(look.text)
-                    .padding(.horizontal, 13)
-                    .frame(minHeight: 34)
-                    .background(Capsule().fill(look.cardOn))
-                    .overlay(Capsule().strokeBorder(look.line, lineWidth: 1))
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+            if known != nil {
+                mark(on: true).accessibilityHidden(true)
+            } else {
+                ShareLink(item: SillLinks.download) {
+                    Text(SetupCopy.Mac.send)
+                        .font(.system(size: 14 * min(textScale, 1.5), weight: .semibold))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .foregroundStyle(look.text)
+                        .padding(.horizontal, 13)
+                        .frame(minHeight: 34)
+                        .background(Capsule().fill(look.cardOn))
+                        .overlay(Capsule().strokeBorder(look.line, lineWidth: 1))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
         }
         .padding(.leading, 14)
         .padding(.trailing, 12)
-        .padding(.vertical, 6)
-        .background { ring(on: false, radius: 20) }
+        .padding(.vertical, known == nil ? 6 : 12)
+        .background { ring(on: known != nil, radius: 20) }
     }
 
     // MARK: The line under the choices
@@ -666,7 +730,7 @@ struct SetupScreen: View {
             case .touch: note(run.picks.touch, of: SetupCopy.touchOrder, size) { Text(SetupCopy.touch($0).line(whole: whole)) }
             case .keyboard: note(run.picks.keyboardByItself, of: [true, false], size) { Text(SetupCopy.keyboard(byItself: $0).line(whole: whole)) }
             case .sound: note(run.picks.muted, of: [false, true], size) { Text(SetupCopy.sound(muted: $0, device: device).line(whole: whole)) }
-            case .desktop: note(run.picks.ownDesktop, of: [true, false], size) { Text(SetupCopy.desktop(own: $0, device: device).line(whole: whole)) }
+            case .desktop: note(run.picks.ownDesktop, of: [true, false], size) { Text(desktopWords($0).line(whole: whole)) }
             case .icon:
                 if iconFailed {
                     Label(AppIconChoice.Copy.failed, systemImage: "exclamationmark.triangle.fill")
@@ -679,7 +743,9 @@ struct SetupScreen: View {
                     }
                 }
             case .camera: note(run.picks.camera, of: CameraCorner.order, size) { Text(SetupCopy.cameraNote($0)) }
-            case .find: Text(SetupCopy.Mac.tour).font(.system(size: size)).foregroundStyle(look.third)
+            case .find:
+                // A Mac that was used from here has had its tour's turn.
+                if !finds.knows { Text(SetupCopy.Mac.tour).font(.system(size: size)).foregroundStyle(look.third) }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -790,7 +856,8 @@ struct SetupScreen: View {
         case .over(let done): finish(done: done)
         case .search:
             // iOS asks now, over this page, whose words said why; whatever is answered, that is the setup's end. Where iOS has its
-            // answer already nothing comes up, and the setup ends a moment later.
+            // answer already nothing comes up, and the setup ends a moment later; at once where the search was never held (put off).
+            guard finds == .asks else { finish(done: true); return }
             asking = true
             SetupMemory.shared.startSearch()
             Task { @MainActor in
@@ -863,6 +930,12 @@ struct SetupScreen: View {
             defaults.set(on, forKey: TextFieldKeyboard.key)
             client.updateTextFocusAsk()     // run again over a stream: a Mac told to stop looking at its text fields looks again now
         case .mute(let on): client.setSoundMuted(on)
+        case .desktop(let own) where again:
+            // Settings' own switch on this Mac, now, as another desktop was picked than it has (SetupRun.write). It shows first, and
+            // the answer that waits for the next Mac, where the first run left one, is this one.
+            client.changeSettings(HostSettingsChange(virtualDesktop: own))
+            if own { client.setStartsOnVirtualDesktop(true) }
+            if StreamClient.setupDesktop != nil { defaults.set(own, forKey: SetupPolicy.desktopKey) }
         case .desktop(let own):
             // It shows first: this device's own Start on the Virtual Desktop, off again if the other card is taken after all.
             if own || defaults.bool(forKey: SetupPolicy.desktopKey) { client.setStartsOnVirtualDesktop(own) }
@@ -1130,6 +1203,7 @@ struct SetupKeptCard: View {
 ///   stopped where the mockup's stills have it (`SetupScene.photo`), the lights standing.
 /// - `-SillSetupLook light|dark`; `-SillSetupCamera 1`: Around the Camera's page on a device without it.
 /// - `-SillSetupPress '<s> go|skip|back; …'`: a stand-in for a finger, each so many seconds after the setup came.
+/// - `-SillSetupMac '<name>[|<name>…]'`: Find your Mac as it is with those Macs paired already (a setup that was put off).
 /// - `-SillSetupKept 1`, on the mock's stream: the notice that the Mac kept its own desktops.
 /// On the harness's screen nothing is stored and iOS is asked for nothing; the console says what would be.
 enum SetupHarness {
@@ -1163,6 +1237,7 @@ enum SetupHarness {
     static let camera = UserDefaults.standard.bool(forKey: "SillSetupCamera")
     static let light: Bool? = word("SillSetupLook").map { $0 == "light" }
     static let iconFailed = asked != nil && UserDefaults.standard.bool(forKey: "SillAppIconFailed")
+    static let macs = word("SillSetupMac").map { $0.split(separator: "|").map(String.init) }
     /// The harness's screen: a mock.
     static let mock = word("SillLayout") != nil
     /// The pictures and the lights stand still for a photo.
@@ -1192,6 +1267,7 @@ enum SetupHarness {
     static let asked: Asked? = nil
     static let camera = false, still = false, iconFailed = false, mock = false
     static let light: Bool? = nil
+    static let macs: [String]? = nil
     static func moment(_ scene: SetupScene) -> Double? { nil }
     #endif
 

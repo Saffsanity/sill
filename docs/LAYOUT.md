@@ -2695,21 +2695,23 @@ Below, "this file" means CLAUDE.md, and "Build and run below" means docs/BUILD-A
   the trackpad's press-and-hold drag, whose button must come up).
   `SessionLink` counts kind 45 as input, as the Mac does. The
   first-time setup (docs/first-run-setup-plan.md), an app's own questions to a new person before any Mac:
-  `SetupPolicy` (who sees it, by what Sill has stored, `Sill.setup`; the pages; `SetupPicks`, where each starts;
+  `SetupPolicy` (who sees it, by what Sill has stored, `Sill.setup`; put off by a pairing code and at which opening it comes then; the
+  pages; `SetupFinds`, what Find your Mac says; `SetupPicks`, where each starts;
   `SetupRun`, what Continue stores, what Not Now takes back, where each button goes), `SetupCopy` (every sentence),
   `SetupLayout` (where the page goes on every screen, the Duo's fold and the camera's column clear, how much it says to fit without scrolling, the buttons whole at the
   bottom), `SetupDevice` (which device the pictures draw, the one in the hand; what it looks like with Sill on it, where it
   stands; `SetupCamera`, the camera page's two devices and its closer view) and `DeviceBody` (each device's own body, the iPhone Duo's among them, which
   every picture of a Duo draws: square and with the hinge's spine on one side when closed, round on the other; open, half open,
   either way round), all pure, `Tests/checks/setup`; `SetupScreen`
-  (`SetupMemory`, decided once at launch and holding the search for a Mac until the setup lets go; the page, its cards,
+  (`SetupMemory`, decided at launch, or as Sill comes back where it was put off, and holding the search for a Mac until the setup lets go; the page, its cards,
   buttons and motion; `SetupGlyph`; DEBUG `SetupHarness`), `SetupPicture` (`SetupArt`, the live pictures as Core Animation
   layers that play twice and end; `SetupHue`, each page's colours; `SetupGround`, the colour behind it) and
   `SetupCameraPicture` (the camera page's picture: the app's own styles, `CameraCornerPicture`, on Sill's screen drawn small,
   `SetupSillScreen`).
   ContentView shows it where the connect screen goes, StreamScreen over the stream for Settings' Set Up Sill Again.
   `StreamClient+Setup` takes the Desktop page's answer to each Mac once (SetupCarry), holds the first ask for the Desktop until it
-  has gone out, and has the notice where a Mac kept its own (`SetupKeptCard`, in SetupScreen.swift). The
+  has gone out, and has the notice where a Mac kept its own (`SetupKeptCard`, in SetupScreen.swift), and says whether anything is going on that a setup put off may not
+  cover, and which Macs are found. The
   first-run tour: `TourPolicy` (the basics' steps and targets per layout, the
   halves, a phone's rows and sideways, and What's New, one card owed apart from
   them, `whatsNewRun`, `whatsNewRows`, `whatsNewRelease`; when it shows by
