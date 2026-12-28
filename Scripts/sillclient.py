@@ -972,8 +972,9 @@ try:
                 app = json.loads(e[3]).get("app")
             except (ValueError, AttributeError):
                 app = None
-            if app is not None and (not isinstance(app, str) or not app.startswith("me.saffer.sill.test.")):
-                raise ValueError("--raw54's app must start with me.saffer.sill.test. (no app has one).")
+            # Sill itself is refused by the host at its door (OwnApp), and with SILL_TEST_VD_APPS no kind 54 opens anything.
+            if app is not None and app != "me.saffer.sill.mac" and (not isinstance(app, str) or not app.startswith("me.saffer.sill.test.")):
+                raise ValueError("--raw54's app must start with me.saffer.sill.test. (no app has one), or be Sill itself.")
     if any(e[2] == "raw15" for e in events):
         if host not in ("127.0.0.1", "::1", "localhost") or not synthetic_listener(port):
             raise ValueError(f"--raw15 only goes to a --synthetic host on this Mac; nothing on port {port} is one.")
@@ -1893,7 +1894,7 @@ while time.time() - t0 < dur:
             if kind == 2:
                 try:
                     d = json.loads(payload)
-                    extra = f"\twindows={len(d.get('windows', []))} locked={1 if d.get('locked') else 0} offConsole={1 if d.get('offConsole') else 0} offConsoleView={1 if d.get('offConsoleView') else 0} active={json.dumps(d.get('active'))}"
+                    extra = f"\twindows={len(d.get('windows', []))} locked={1 if d.get('locked') else 0} offConsole={1 if d.get('offConsole') else 0} offConsoleView={1 if d.get('offConsoleView') else 0} unlockTyping={d.get('unlockTyping', 'none')} active={json.dumps(d.get('active'))}"
                 except ValueError:
                     extra = "\tundecodable"
             elif kind == 0:

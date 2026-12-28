@@ -108,7 +108,7 @@ func life(changes: Int, every change: Double, seconds: Double = 60.1, limited: B
     for _ in 0..<changes {
         t += change
         guard t <= seconds else { break }
-        if limited, !r.again(at: t) { return (again, true) }
+        if limited, r.again(at: t) == nil { return (again, true) }
         again += 1
     }
     return (again, false)
@@ -122,12 +122,63 @@ let nowAndThen = life(changes: 1_000, every: 3)
 check(nowAndThen.again == 20 && !nowAndThen.gaveUp, "a change every 3 s (a person trying headsets): never given up")
 do {
     var r = D.Restarts()
-    for k in 0..<D.Restarts.most { check(r.again(at: Double(k)), "restart \(k + 1)") }
-    check(!r.again(at: 5), "one more within the window: no")
-    check(r.times.count == D.Restarts.most, "a refused one is not counted")
-    check(!r.again(at: D.Restarts.window - 0.001) && r.again(at: D.Restarts.window), "the first one out of the window: one more")
+    for k in 0..<D.Restarts.most { check(r.again(at: Double(k)) != nil, "restart \(k + 1)") }
+    check(r.again(at: 5) == nil, "one more within the window: no")
+    check(r.times.count == D.Restarts.most && r.number == 6, "a refused one is not counted")
+    check(r.again(at: D.Restarts.window - 0.001) == nil && r.again(at: D.Restarts.window) != nil, "the first one out of the window: one more")
 }
 check(D.Restarts.most == 5 && D.Restarts.window == 10, "five in ten seconds")
+do {
+    // The waits: soon at first (a headset), then longer; alone in its window a change is answered soon again.
+    var r = D.Restarts()
+    let waits = (0..<5).compactMap { r.again(at: Double($0) * 0.1) }
+    check(waits.count == 5 && zip(waits, [0.1, 0.2, 0.4, 0.8, 1.6]).allSatisfy { abs($0 - $1) < 1e-9 }, "each wait twice the one before: \(waits)")
+    check(r.again(at: 60) == 0.1, "a change a minute later: soon again")
+}
+/// 2026-12-25, an iPad mini: the first start runs, the route changes `change` seconds on, and every start before the route has
+/// settled, `settles` seconds after that, fails. When the microphone runs again after the change; nil: given up.
+func settling(_ settles: Double, change: Double = 0.2, start: Double = 0.1, before: Bool = false) -> Double? {
+    var r = D.Restarts(), t = change
+    while true {
+        guard let wait = r.again(at: t) else { return nil }
+        let at = t + (before ? 0 : wait)
+        if at >= change + settles { return at - change }
+        if before { return nil }            // the rule before: the first failure was the last
+        t = at + start
+    }
+}
+check(settling(0.05, before: true) == nil && settling(0, before: true) == 0, "the rule before gave up unless the route had settled at once")
+for s in [0, 0.05, 0.2, 0.5, 1, 2, 3] {
+    let back = settling(s)
+    check(back.map { $0 >= s && $0 <= 2 * s + 0.4 } == true, "a route that settles in \(s) s: back after \(back.map { "\($0)" } ?? "never")")
+}
+check(settling(30) == nil, "one that never settles: given up")
+do {
+    // Starts that run and give nothing: two more, then no; sound between them begins the count anew.
+    var r = D.Restarts()
+    check(r.againAfterSilence(at: 2) != nil && r.againAfterSilence(at: 4.1) != nil && r.againAfterSilence(at: 6.3) == nil, "silent three times in a row: given up")
+    check(r.number == 3, "and the third start was the last (\(r.number))")
+    r.heard()
+    check(r.silent == 0 && r.againAfterSilence(at: 60) != nil, "sound came: counted anew")
+    check(D.Restarts.silentAfter == 2 && D.Restarts.mostSilent == 2, "two seconds, twice")
+}
+
+// MARK: The Mac's log (DeviceNote cuts a line at 200 characters)
+
+do {
+    let r = D.Report(input: "the built-in microphone", channels: 1, rate: 48_000, asked: 48_000, engineChannels: 1, engineRate: 24_000)
+    check(r.started(1) == "microphone start 1 runs: the built-in microphone, 1 ch at 48000 Hz (48000 asked), engine 1 ch at 24000 Hz", r.started(1))
+    check(r.ended(2, why: "the engine, error -10875", again: true)
+          == "microphone start 2 ended, trying again: the engine, error -10875; the built-in microphone, 1 ch at 48000 Hz (48000 asked), engine 1 ch at 24000 Hz", r.ended(2, why: "the engine, error -10875", again: true))
+    let none = D.Report()
+    check(none.ended(6, why: "no microphone input", again: false)
+          == "microphone start 6 ended, given up: no microphone input; no input, 0 ch at 0 Hz (0 asked), engine 0 ch at 0 Hz", "a route without an input")
+    let odd = D.Report(input: "the built-in microphone", channels: 99, rate: .infinity, asked: .nan, engineChannels: 99, engineRate: 1e300)
+    check(odd.words.contains("99 ch at 0 Hz (0 asked)"), "numbers no hardware has end nothing")
+    let longest = D.Report(input: "the built-in microphone", channels: 99, rate: 192_000, asked: 192_000, engineChannels: 99, engineRate: 192_000)
+        .ended(999, why: "the sound's configuration changed", again: true)
+    check(longest.count <= 200, "the longest line fits (\(longest.count))")
+}
 
 // MARK: A Mac that keeps stopping it (2026-12-22)
 
