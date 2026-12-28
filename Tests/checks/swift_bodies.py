@@ -128,7 +128,7 @@ class Reader:
         self.regions.append(Region(kind, start, end, value))
 
     def read(self):
-        stack, i = [], 0            # the kinds of the braces around: type, protocol, code
+        stack, i = [], 0            # the kinds of the braces around: type, accessors, code
         while i < len(self.ts):
             t, before = self.ts[i], self.at(i - 1)
             if t.text == "{": stack.append(self.kinds.get(i, "code"))
@@ -138,8 +138,8 @@ class Reader:
                 if t.text in TYPES and not (t.text == "class" and (self.at(i + 1) in DECLS or before == ":" or self.at(i + 1) in "{,")) \
                         and self.ts[i + 1].kind == "word":
                     j = self.brace(i + 1)
-                    if j: self.kinds[j] = "protocol" if t.text == "protocol" else "type"
-                elif place != "protocol" and (t.text in ("func", "subscript") or t.text == "init" and place == "type"):
+                    if j: self.kinds[j] = "type"
+                elif t.text in ("func", "subscript") or t.text == "init" and place == "type":
                     self.function(i, t.text)
                 elif t.text == "deinit" and place == "type" and self.at(i + 1) == "{":
                     self.add("body", i + 1, self.pair[i + 1])

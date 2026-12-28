@@ -35,7 +35,6 @@ MUTANTS = [
     ("a string's brackets inside another's", B, "i = string_end(src, i); continue", "i += 1; continue"),
     ("raw strings read as plain", B, 'close, escape = quote + "#" * hashes', "close, escape = quote"),
     ("brackets not paired", B, 'not in ("()", "[]", "{}")', 'in ("",)'),
-    ("a protocol's requirement a body", B, 'place != "protocol" and (', "("),
     ("a local value a place", B, '(place == "type" or place == "file" and', '(place != "protocol" or place == "file" and'),
     ("the second of two values lost", B, 'if self.at(i) != ",": return\n            i += 1', "return"),
     ("a value goes on into the next line's", B, "or i > first and t.newline and not goes_on(self.src, self.ts[i - 1], t): break\n                if", "or i > first and t.newline and t.text in DECLS: break\n                if"),

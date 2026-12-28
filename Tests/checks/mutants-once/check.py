@@ -30,14 +30,14 @@ def place(kind, begins):
 # 1. The places of the sample: these and no others.
 WANT = [
     ("first", ["5", '"a } brace', "0.6", "0.65", "[", '#"raw', "1\n        + 2\n        + 3", "3", "0", "{ let k = 4; return k }"]),
-    ("default", ["7", "1", "{ $0 + 1 }"]),
+    ("default", ["7", "1", "[1, 2]", "{ $0 + 1 }"]),
     ("body", ["count += 1", '"sample"', "x + 1", "x = newValue - 1", "switch x", "String(rawValue", "self.x = x", "x * i", "a.x < b.x", "count",
               "x = f(v)", "func inner", "m * 2", "a < b ?", 'print("""']),
 ]
 for kind, begins in WANT:
     have = sorted(SAMPLE[r.start:r.end].strip() for r in PLACES if r.kind == kind)
     check(len(have) == len(begins) and all(any(h.startswith(b) for h in have) for b in begins), f"the sample's places of kind {kind}: {[h[:20] for h in have]}")
-check([SAMPLE[r.start:r.end] for r in PLACES if r.kind == "first"][:4] == ["5", '"a } brace \\(["k": 1].map { "\\($0.key){" }.count) in a string"', "0.6", "0.65"],
+check([SAMPLE[r.start:r.end] for r in PLACES if r.kind == "first"][:4] == ["5", '"a } brace \\(["k": 1].map { "\\($0.key)){" }.count) in a string"', "0.6", "0.65"],
       "each value of `let a = 1, b = 2` by itself, a string whole")
 for begins, value in [('"sample"', True), ("x + 1", True), ("x = newValue", False), ("count += 1", False), ("self.x = x", False), ("x * i", True), ('print("""', False)]:
     r = place("body", begins)
@@ -45,7 +45,7 @@ for begins, value in [('"sample"', True), ("x + 1", True), ("x = newValue", Fals
 for text, one in [(" a + b ", True), (" a\n    .b()\n    + c ", True), ("a ? b : c // d\n", True), ("a; b", False), ("a\nb", False), ("x = 3", False), ("let a = 1", False),
                   ("return a", False), ("switch a { default: 1 }", False), ("f { $0 = 1 }", True), ("a == b", True), ("try a()", True), ("a!\nb()", False), ("x += 1", False), ("", False)]:
     check(bodies.single_expression(text) == one, f"one expression or not: {text!r}")
-for broken in ['let a = "open', "func f() { (", "/* open", "let r = #/a/#"]:
+for broken in ['let a = "open', "func f() { (", "func f() { ( } )", "/* open", "let r = #/a/#"]:
     try: bodies.regions(broken); check(False, f"read, though it cannot be: {broken!r}")
     except bodies.Unreadable: check(True, "")
 
@@ -92,7 +92,7 @@ def plain(text): return [t.text for t in bodies.tokens(text) if t.text not in ("
 
 MUTANTS = [     # (old, new, how many places; 0: not a switch)
     ("wait = 0.6", "wait = 0.7", 1), ("glint = 0.65", "glint = 0.6", 1), ("(rawValue.prefix(1))", "(rawValue.prefix(2))", 1), ("x + 1 }", "x + 2 }", 1),
-    ("newValue - 1", "newValue", 1), ("count += 1", "count -= 1", 1), ("        + 2\n", "", 1), ("_ v: Int = 7", "_ v: Int = 8", 1), ("{ $0 + 1 }", "{ $0 }", 1),
+    ("newValue - 1", "newValue", 1), ("count += 1", "count -= 1", 1), ("        + 2\n", "", 1), ("_ v: Int = 7", "_ v: Int = 8", 1), ("{ $0 + 1 }", "{ $0 }", 1), ("[Int] = [1, 2]", "[Int] = [1, 3]", 1),
     ("if i > 5 { break }", "", 1), ("m * 2", "m * 3", 1), ("sum += inner(i)", "sum += i", 1), ("x = f(v)", "guard v > 0 else { return }\n        x = f(v)", 1),
     ("a < b ? [a, b] : [b, a]", "let c = [a, b]; return c", 1), ("case 0: .none", "case 1: .none", 1), ("self.x = x", "self.x = x + 1", 1),
     ('{ "three" ', '{ "four" ', 1), ('"one": [1, 2]', '"one": [1]', 1), ("5, other", "6, other", 1), ("count) in a", "count) in the", 1), ("x: Int = 3 {", "x: Int = 4 {", 1),
@@ -109,7 +109,8 @@ for old, new, places in MUTANTS:
     n += 1; texts[n] = mutated
     for r, text in found: wanted.setdefault(r, []).append((n, text))
 # One mutant in two places, and one in a function and in the function inside it: the outer place holds both.
-for pair, places in [((("wait = 0.6", "wait = 0.8"), ("m * 2", "m * 4")), 2), ((("m * 2", "m * 5"), ("i > 5", "i > 6")), 1)]:
+for pair, places in [((("wait = 0.6", "wait = 0.8"), ("m * 2", "m * 4")), 2), ((("m * 2", "m * 5"), ("i > 5", "i > 6")), 1),
+                     ((("glint = 0.65", "glint = 0.75"), ("m * 2", "m * 6"), ("i > 5", "i > 7")), 2)]:
     mutated = SAMPLE
     for old, new in pair: mutated = mutated.replace(old, new)
     found = once.placed(SAMPLE, PLACES, mutated)
@@ -129,8 +130,10 @@ check("if __sillOn" in switched and "switch __sill" not in switched, "ifs, never
 # 3. An error of the compiler's takes out the mutants it stands in, and no others.
 lines = switched.split("\n")
 at = next(i for i, l in enumerate(lines, 1) if "sum += i" in l and "inner" not in l)
-who = once.refused(f"/x/sample.swift:{at}:9: error: no\n/x/sample.swift:1:1: warning: no\n/x/other.swift:{at}:1: error: no\n", {"sample.swift": spans})
+beside = next(i for i, l in enumerate(lines, 1) if "m * 3" in l)
+who = once.refused(f"/x/sample.swift:{at}:9: error: no\n/x/sample.swift:{beside}:1: warning: no\n/x/other.swift:{beside}:1: error: no\n", {"sample.swift": spans})
 check(len(who) == 1 and "sum += i\n" in texts[next(iter(who), 1)], f"the error in one mutant's text: {who}")
+check(all(f"__sillOn({s[2][0]})" in lines[s[0] - 1] for s in spans if len(s[2]) == 1), "each mutant's lines begin where it does")
 check(once.refused("/x/sample.swift:1:1: error: no\n", {"sample.swift": spans}) == set(), "an error outside every switch names none")
 whole = max(spans, key=lambda s: len(s[2]))
 check(once.refused(f"/x/sample.swift:{whole[1]}:1: error: no\n", {"sample.swift": spans}) <= set(whole[2]), "an error in the place itself names its own mutants")
@@ -141,7 +144,7 @@ check(len({once.key(["-O"], {"a": "1"}), once.key([], {"a": "1"}), once.key(["-O
 with tempfile.TemporaryDirectory() as t:
     a = os.path.join(t, "a.swift"); open(a, "w").close()
     check(once.parsed(["-O", a, "-o", "x", "-package-name", "sill"]) == ([a], ["-O", "-package-name", "sill"], "x"), "a build read")
-    check(once.parsed(["-typecheck", a]) is None and once.parsed([a]) is None and once.parsed(["-emit-library", a, "-o", "x"]) is None, "what is no program is left to swiftc")
+    check(once.parsed(["-typecheck", a, "-o", "x"]) is None and once.parsed([a]) is None and once.parsed(["-emit-library", a, "-o", "x"]) is None, "what is no program is left to swiftc")
 
     # 5. The script that stands for a mutant's binary: the mutant's number, its arguments and exit, the same process, the memory.
     def started(program, number=7, seconds=30):
@@ -155,6 +158,8 @@ with tempfile.TemporaryDirectory() as t:
     check(status == 3 and out == f"7 one two {pid}", f"started as itself: {status} {out!r}")
     status, _, _, took = started("import time\ntime.sleep(20)", seconds=2)
     check(status == -9 and took < 6, f"a time limit ends it, and nothing keeps its output open: {status} after {took:.0f} s")
+    quickest = min(started("print()")[3] for _ in range(5))
+    check(quickest < 0.9, f"over when its program is, not a second later with its watcher: {quickest:.1f} s")
     kept, once.MEMORY = once.MEMORY, 150 * 1024
     status, _, _, took = started("import time\nx = b'1' * (300 << 20)\ntime.sleep(20)")
     check(status == -9 and took < 15, f"stopped at its memory: {status} after {took:.0f} s")
