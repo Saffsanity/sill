@@ -41,7 +41,7 @@ MUTANTS = [
     ("W3 a rest refuses a held direct device", SERVER, "swap == .idle, !direct.on, runsPeerToPeer(c)", "swap == .idle, !peerToPeer, runsPeerToPeer(c)"),
     ("W4 the setting ignores the rest", SERVER, "            direct.set(on: on, devices: directDevices)\n            wantedPeerToPeer = direct.offered", "            direct.set(on: on, devices: directDevices)\n            wantedPeerToPeer = on"),
     ("W5 a device's coming unseen", SERVER, "        directDevicesChanged()\n        updateTicking()\n        updateSweep()\n        return true", "        updateTicking()\n        updateSweep()\n        return true"),
-    ("W6 its leaving unseen", SERVER, "        directDevicesChanged()\n        updateTicking()\n        updateSweep()\n        if client.audioCodec", "        updateTicking()\n        updateSweep()\n        if client.audioCodec"),
+    ("W6 its leaving unseen", SERVER, "        directDevicesChanged()\n        updateTicking()\n        updateSweep()\n        updatePictureRests()\n        if client.audioCodec", "        updateTicking()\n        updateSweep()\n        updatePictureRests()\n        if client.audioCodec"),
     ("W7 the listener not replaced", SERVER, "                onDirectResting?(direct.resting)\n                beginSwap()\n", "                onDirectResting?(direct.resting)\n"),
     ("W8 a wait started over and over", SERVER, "            guard directItem == nil else { return }\n", ""),
     ("W9 a remote device taken for direct", SERVER, "{ !$0.route.isRemote && runsPeerToPeer($0.connection) }.count", "{ runsPeerToPeer($0.connection) }.count"),

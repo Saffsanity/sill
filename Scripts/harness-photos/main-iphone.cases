@@ -1,0 +1,83 @@
+# The screens a person sees most, and those the tree of 2026-12-24 changed, on the agents' iPhone (iPhone 17), iOS 27.3;
+# docs/steps/2026-12-24-sim-273.md says what would be a fault in each. up-: the screen upright with a Dynamic Island, rounded
+# corners and the home bar drawn in (no simulator's photo shows the Island). side-: 874x402 with the same, drawn a quarter
+# turn round, its photo turned back, the safe area given here. real-: the simulator's own screen, iOS's status bar and safe
+# area.
+#   Scripts/harness-photos.sh Scripts/harness-photos/main-iphone.cases --device iphone --sheet
+# The connect screen: Macs by every method, Add a Mac, the Mac that says to update.
+real-connect                -SillLayout device -SillConnectCase methods
+up-connect                  -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillConnectCase methods
+side-connect                -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillConnectCase methods
+side-connect-add            -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillConnectCase addmac
+up-connect-update           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillConnectCase update -SillAppStoreURL https://apps.apple.com/app/id000000000
+# The stream: a window, then the Virtual Desktop shaped to the picture's room.
+real-stream                 -SillLayout device -SillPictureFill 1
+up-stream                   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillPictureFill 1
+side-stream                 -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillPictureFill 1
+up-desktop                  -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillMockVirtualDesktop 1 -SillPictureFill desktop
+side-desktop                -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillMockVirtualDesktop 1 -SillPictureFill desktop
+up-larger                   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.largerPicture 1 -SillPictureFill 1
+up-lights                   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillWindowMenu 2
+side-menus                  -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillMenusOpen 1 --wait=7
+# The key row: Arrow Keys, Mic and Camera, F1 to F12, all of them at each rest (its dots), with a software keyboard.
+up-keys-arrows              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -Sill.arrowKeys 1
+up-keys-mic-camera          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1
+up-keys-mic-camera-toggles  -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -SillKeyScroll toggles
+up-keys-all                 -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1
+up-keys-all-arrows          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll arrows
+up-keys-all-functions       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll functions
+up-keys-all-end             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1 -Sill.arrowKeys 1 -Sill.functionKeys 1 -SillKeyScroll end
+real-keyboard               -SillLayout device -SillHardwareKeyboard 0 -SillKeyboardToggle 2 -SillMicCase waiting -SillCameraCase idle -Sill.arrowKeys 1 --wait=7
+# Settings' first screen, and every menu's page (Apple Pencil is an iPad's); on its side those the tree changed.
+real-settings               -SillLayout device -SillSettings 1
+up-settings                 -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1
+up-settings-end             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsEnd 1
+side-settings               -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillSettings 1
+side-settings-end           -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillSettings 1 -SillSettingsEnd 1
+up-settings-picture         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage picture -SillSettingsCase vdeskon
+up-settings-sound           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage sound -SillMicCase inuse -SillCameraCase inuse -Sill.shareCamera 1
+up-settings-touch           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage touch
+up-settings-keyboard        -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage keyboard
+up-settings-controllers     -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1
+up-settings-files           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage files -SillFilesHost gives -SillSyncHost on -Sill.syncFolder 1
+up-settings-recording       -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage recording
+up-settings-connection      -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage connection
+up-settings-look            -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage look
+up-settings-about           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage about
+up-settings-stats           -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsScroll stats
+side-settings-picture       -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage picture -SillSettingsCase vdeskon
+side-settings-controllers   -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage controllers -Sill.gameController 1 -Sill.touchController 1
+side-settings-files         -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage files -SillFilesHost gives -SillSyncHost on -Sill.syncFolder 1
+up-settings-largest         -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+up-settings-touch-largest   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage touch -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXL
+# The Connection Test's result, and all its figures.
+up-test-good                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest good
+up-test-weak                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak
+side-test-weak              -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep test -SillConnectionTest weak
+up-test-figures             -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsPage connection -SillSettingsDeep figures -SillConnectionTest good
+# Apps with three favorites; the sort's menu.
+up-apps                     -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}'
+side-apps                   -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}'
+up-apps-menu                -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillDrawer 1 -SillAppsMore 1 -Sill.favoriteApps '{"name:Mac mini"=("com.apple.mail","com.apple.iCal","com.apple.Music");}' -SillAppsMenu 1 --wait=6
+# The Touch Controller; Full Screen, with it and without.
+up-touchpad                 -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTouchPad 1 -SillPictureFill 1
+side-touchpad               -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillTouchPad 1 -SillPictureFill 1
+side-touchpad-full          -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillFullScreen 1 -SillTouchPad 1 -SillPictureFill 1
+up-full                     -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillFullScreen 1 -SillPictureFill 1
+side-full                   -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillFullScreen 1 -SillMockVirtualDesktop 1 -SillPictureFill desktop
+# Stats for Nerds, small and full.
+up-stats                    -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillStats compact -SillPictureFill 1
+up-stats-full               -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillStats full -SillPictureFill 1
+side-stats                  -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillStats compact -SillPictureFill 1
+side-stats-full             -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillStats full -SillPictureFill 1
+# The notices: the link that can't keep up (the stream's line, Settings' callout), a file kept twice, a locked Mac.
+up-behind                   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillLinkLine behind -SillPictureFill 1
+side-behind                 -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillLinkLine behind -SillPictureFill 1
+up-settings-behind          -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSettings 1 -SillSettingsCase linkbehind
+up-sync-notice              -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillSyncNotice both -SillPictureFill 1
+side-sync-notice            -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillSyncNotice both -SillPictureFill 1
+up-locked                   -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillMacLocked 1
+side-locked                 -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillMacLocked 1
+# The tour's card for the bar.
+up-tour-bar                 -SillLayout 402x874 -SillSafeArea 62,0,34,0 -SillMockHardware 1 -SillTourState fresh -SillTour bar --wait=7
+side-tour-bar               -SillLayout 874x402 -SillSafeArea 0,62,21,62 -SillMockHardware 1 -SillTourState fresh -SillTour bar --wait=7

@@ -1,0 +1,5 @@
+**Capture startup reports a stop even when the start callback answered first (2026-12-24, branch `capture-start-immediate-stop` from main at 0c776bc5).**
+
+In #645, the start completion could settle the wait successfully just before the delegate reported a stop. The delegate tried to fail the settled wait, and the coordinator still saw a successful start. Startup now checks the stream and its recorded stop error under the same lock as the delegate. A stop during startup returns the original error. A stop after startup still reaches the coordinator as a delegate notification.
+
+A stubbed ScreenCaptureKit harness reproduced false success on v0.7.0 and main. With the fix, a stop before or immediately after the start completion fails startup. An ordinary start succeeds, and a later stop still reaches the delegate handler. The capture sources type-checked against the installed macOS SDK, and the capture restart suite passed 265 checks. The callback ordering has yet to be observed during live capture.

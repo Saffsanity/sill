@@ -88,24 +88,31 @@ for pattern, what in [(r"SwiftUI(?:Core)?\.withAnimation|SwiftUI(?:Core)?\.Anima
 # 2. Each SwiftUI graph has its clock kept fast: the window's, and any other's that animates.
 rule(re.search(r"ContentView\(\)(?:\s*\.\w+\(\))*\s*\.runsAtFullRate\(\)", files.get("SillApp.swift", "")), "the window's whole content runs at the full rate",
      "SillApp.swift: ContentView() … .runsAtFullRate()")
-only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"HostSettingsPanel.swift": 2},
-     "the sheets and hosting controllers are the ones known, with nothing of Sill's animated in them",
+only(r"\.(?:sheet|popover|fullScreenCover)\(|\bUIHosting(?:Controller|Configuration)\b", {"HostSettingsPanel.swift": 2, "TouchPadPane.swift": 1},
+     "the sheets and hosting controllers are the ones known, nothing of Sill's animated in them but the trackpad's glass",
      "round what it shows with .runsAtFullRate() if anything in it is animated, then count it here")
 rule(not re.search(r"withAnimation|\.animation\(|phaseAnimator", files.get("ThanksPage.swift", "")), "the Thanks sheet animates nothing",
      "ThanksPage.swift: .runsAtFullRate() round its content")
+
+# The touch controller's trackpad: a graph of its own, for a pane that comes and goes. Its clock fast for just that long.
+pane = files.get("TouchPadPane.swift", "")
+rule("FastClock(runs: model.moves > 0)" in pane and "            glass.moves += 1\n            withAnimation(" in pane and "completion: { glass.moves = max(0, glass.moves - 1) }" in pane
+     and "if let glass, glass.moves > 0 { glass.moves = 0 }" in pane, "the trackpad's glass comes and goes at the full rate, and its clock rests with it", "TouchPadPane.swift, moves")
 
 # 3. UIKit's own, Core Animation's and display links: each known, and at the full rate by its own hand.
 places = found(r"\bUIView\.(?:animate|transition|perform)\b|\bUIViewPropertyAnimator\b|\bUIDynamicAnimator\b|animated:\s*true")
 rule(not places, "nothing is animated by UIKit's hand", f"{said(places)}: animate it with SwiftUI, or tell Moves.moved() as it moves")
 only(r"\bCA(?:Basic|Keyframe|Spring)Animation\(|\bCATransition\(|\bCAAnimationGroup\(|\bCAEmitterLayer\(|\bCAReplicatorLayer\(",
-     {"CameraCornerView.swift": 11, "MicrophoneMeterView.swift": 2},
-     "Core Animation's animations are the camera's styles' and the microphone's level's", "give it preferredFrameRateRange = ScreenPace.range(), then count it here")
+     {"CameraCornerView.swift": 11, "MicrophoneMeterView.swift": 2, "TouchPadPane.swift": 1},
+     "Core Animation's animations are the camera's styles', the microphone's level's and the trackpad's light", "give it preferredFrameRateRange = ScreenPace.range(), then count it here")
 corner, meter = files.get("CameraCornerView.swift", ""), files.get("MicrophoneMeterView.swift", "")
 rule(len(re.findall(r"\.add\(", corner)) == 2 and "animation.preferredFrameRateRange = Self.range(pace)\n        layer.add(animation, forKey: key)" in corner
      and "next.preferredFrameRateRange = Self.range(now)" in corner, "each of the styles' animations runs at the pace, and changes with it",
      "CameraCornerView.swift: add an animation with run(_:duration:offset:on:_:) alone")
 rule("animation.beginTime = epoch" in corner and "ScreenPace.changed" in corner, "a style stays where it is as its pace changes", "CameraCornerView.swift: beginTime = epoch")
 rule(meter.count("preferredFrameRateRange = ScreenPace.range()") == 2, "the microphone's level goes along with the screen", "MicrophoneMeterView.swift")
+rule("        move.preferredFrameRateRange = ScreenPace.full\n        part.add(move, forKey: key)\n" in pane and len(re.findall(r"\.add\(", pane)) == 1,
+     "the trackpad's light at the screen's full rate", "TouchPadPane.swift: animate with run(_:on:from:to:_:_:) alone")
 implicit = {}
 for name, text in files.items():
     begun, still = len(re.findall(r"CATransaction\.begin\(\)", text)), len(re.findall(r"CATransaction\.setDisableActions\((?:true|seconds <= 0)\)", text))

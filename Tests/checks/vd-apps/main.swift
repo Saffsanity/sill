@@ -132,6 +132,13 @@ struct Mac: DesktopWindowLedger.Access {
         wins[w] = x
         return true
     }
+    mutating func goFullScreen(_ w: Int) -> Bool {
+        log.append("full \(w)")
+        guard var x = wins[w], x.own != nil else { return false }
+        x.fullScreen = true
+        wins[w] = x
+        return true
+    }
 }
 
 var mac = Mac()
@@ -179,6 +186,20 @@ check(book.count == 5 && book.items[1]?.entry == DesktopWindowLedger.Entry(was: 
       "out: each kept in the book, what it was there and where it went")
 check(book.items[10]?.entry.put == r(305, 300, 400, 300) && mac.wins[10]?.own == r(305, 300, 400, 300),
       "out: where its app took it on the way home, read back for the book")
+check(book.items[9]?.entry.fullScreen == true && book.items[1]?.entry.fullScreen == false, "out: that it was in full screen there kept, of it alone")
+// One a device brought, in full screen there and left alone on the Mac: back in full screen as the Virtual Desktop returns,
+// taken out of it before the moves (`full`) or by them.
+for before in [false, true] {
+    var m = Mac(), hs = VA.Homes(), b = DesktopWindowLedger.Book<Int>()
+    m.wins[1] = Mac.Win(own: r(1700, 200, 600, 400), fullScreen: !before)
+    m.wins[2] = Mac.Win(own: r(1600, 100, 500, 400), fullScreen: !before)
+    hs.brought(1, from: r(500, 400, 600, 400))
+    let went = VA.moveAllOut([1, 2].map { (id: CGWindowID($0), w: $0) }, homes: &hs, area: vdArea, mainArea: mainArea, on: &m, into: &b,
+                             full: before ? [1, 2] : [])
+    let n = DesktopWindowLedger.bringBack(&b, area: vdArea, on: &m)
+    check(went.home == 1 && went.moved == 1 && n.back == 2 && n.again == 2 && m.wins[1]?.fullScreen == true && m.wins[2]?.fullScreen == true
+          && m.wins[1]?.own == r(1700, 200, 600, 400), "back: one a device brought and one left there, both in full screen again (\(n))")
+}
 check(VA.homeLine(out.home) == "Virtual Desktop: 4 windows opened on it from a device went back where they were.", "out: the line")
 // The Virtual Desktop returns: each back to its place there, as every window left on it.
 mac.wins[9]?.own = r(800, 400, 600, 400)        // the person moved window 9 on the Mac meanwhile
@@ -252,6 +273,8 @@ check(VA.pickedLine(app: "Numbers", why: .fullScreen) == "Virtual Desktop: Numbe
 check(VA.expiredLine(app: "Pages", seconds: 30) == "Virtual Desktop: Pages showed no window within 30 s; one it opens later stays where macOS puts it.",
       "the wait's line")
 check(VA.goneBeforeLine(app: "Pages") == "Virtual Desktop: it went before Pages's window came; that window stays where macOS puts it.", "gone before its window")
+check(VA.lookedAwayLine(app: "Pages") == "Virtual Desktop: no device looks at it any more; Pages's window stays where macOS put it.",
+      "the devices look elsewhere as its window comes, at none of the Desktop's stops")
 
 // MARK: TEST ONLY: a test host's said apps (SILL_TEST_VD_APPS)
 

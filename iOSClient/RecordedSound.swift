@@ -2,7 +2,7 @@ import Foundation
 
 /// The movie's sound track (#284, docs/recording-plan.md, rule 7): which of the Mac's sound packets are decoded,
 /// which of their frames are written where, and the silence between, so the track has no gap and no overlap and
-/// keeps the picture's sync. Its own decoder (one per epoch) on the recorder's queue: this device's playout, its
+/// keeps the picture's sync. Its own decoder (the newest epoch's, SoundDecoder) on the recorder's queue: this device's playout, its
 /// engine, Mute, Picture in Picture and a call change nothing (decision 5).
 ///
 /// - Ignored: packets of an epoch without a format, and an (epoch, seq) already seen.
@@ -178,5 +178,28 @@ struct RecordedSound {
         silenceFrames += target - end
         end = target
         return writes
+    }
+}
+
+/// The recording's one decoder: the newest epoch's. The Mac sends an epoch's format once, before its first packet, on
+/// one ordered connection, and never goes back to an epoch before it, so a new format ends the need for the decoder
+/// before; until #644 (notlikki) each stayed, with its converter and buffers, to the recording's end.
+///
+/// `Decoder` is AudioDecoder; the check has a class of its own.
+struct SoundDecoder<Decoder: AnyObject> {
+    private(set) var newest: (epoch: Int, framesPerPacket: Int, decoder: Decoder)?
+
+    /// A format of `epoch`: true when it needs a decoder that `make` made (false: a repeat, or `make` made none, and
+    /// the one before stays).
+    mutating func format(epoch: Int, framesPerPacket: Int, make: () -> Decoder?) -> Bool {
+        if let newest, newest.epoch == epoch, newest.framesPerPacket == framesPerPacket { return false }
+        guard let decoder = make() else { return false }
+        newest = (epoch, framesPerPacket, decoder)
+        return true
+    }
+
+    /// What decodes the packets of `epoch`: nil for any but the newest.
+    func decoder(of epoch: Int) -> Decoder? {
+        newest?.epoch == epoch ? newest?.decoder : nil
     }
 }

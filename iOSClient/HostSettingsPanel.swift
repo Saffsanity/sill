@@ -163,7 +163,7 @@ struct HostSettingsPanel: View {
     @AppStorage(StreamClient.clipboardKey) private var clipboardOn = true
     /// This device's Touch Mode on the picture (`TouchMode`, issue #178): Direct Touch unless Trackpad is chosen,
     /// read by the stream screens at once, never sent.
-    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw = TouchMode.direct.rawValue
+    @AppStorage(TouchMode.defaultsKey) private var touchModeRaw: String?
     /// This device's Stats for Nerds (docs/stats-plan.md): off unless turned on, never sent; the stream screen starts or
     /// stops the overlay and the Mac's figures with it.
     @AppStorage(StatsForNerds.key) private var statsForNerds = StatsForNerds.defaultOn
@@ -171,7 +171,9 @@ struct HostSettingsPanel: View {
     /// a change at once (FrameClock.setEven).
     @AppStorage(EvenMotion.key) private var evenMotion = EvenMotion.defaultOn
     /// Hold, Then Drag and Follow the Pointer act in Direct Touch alone: dimmed in Trackpad mode (TouchMode).
-    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(TouchMode.stored(touchModeRaw)) }
+    private var directTouchRowsAct: Bool { TouchMode.directTouchRowsAct(touchMode) }
+    /// The mode as this Mac makes it (Native Touch only with one that has it).
+    private var touchMode: TouchMode { TouchMode.stored(touchModeRaw, mac: client.hostNativeTouch) }
     /// This device's switches for the Apple Pencil (docs/pencil-pressure-plan.md §5.4, PencilSettings):
     /// Pencil Pressure and Tilt, off unless turned on (Noah, 2026-11-18: new behaviour is off unless
     /// turned on), and under it Ignore Fingers While Drawing (on), Smooth Pencil Lines and Brush Outline
@@ -186,6 +188,8 @@ struct HostSettingsPanel: View {
     /// Touch Controller (TouchPadLayout, GamepadPolicy): off unless turned on; read by StreamClient (`gamepadsChanged`)
     /// and the stream screens (TouchPadLayer), never sent.
     @AppStorage(GamepadPolicy.touchSwitchKey) private var touchControllerOn = false
+    /// The trackpad in its middle, on unless turned off: read by the stream screen (`touchPad`), never sent.
+    @AppStorage(GamepadPolicy.touchTrackpadKey) private var controllerTrackpad = GamepadPolicy.touchTrackpadDefaultOn
     /// This device's hold before a thumbnail's lights (issue #113, ThumbnailHold): 0.5 s unless changed,
     /// read by every bar's thumbnails at once, never sent. Read for its changes; the length through
     /// `ThumbnailHold.seconds(stored:)`, which takes `-Sill.thumbnailHold 0.3`'s string too.
@@ -922,6 +926,13 @@ struct HostSettingsPanel: View {
             } else if AwayCopy.showsRttCallout(away: state.away, remote: remoteRoute != nil, slowLink: client.slowLink) {
                 Callout(text: "The picture is arriving slowly from \(mac). Choose Low quality or Standard resolution.", test: openTest)
             }
+            // The encoder can't hold the rate in HDR: the notice's words and its levers, for when it was closed.
+            if let hdr = state.hdr, let about = hdr.keepsUpAt, let stream = state.stream {
+                Callout(text: HDRWords.noticeTitle(rate: stream.fps) + ". " + HDRWords.noticeBody(mac: mac, about: about),
+                        levers: HDRLeverButtons(rate: stream.fps, levers: HDRLever.offered(rate: stream.fps, captureScale: state.settings.captureScale,
+                                                                                                      paired: state.takesVirtualDesktop),
+                                                leading: true) { client.changeSettings($0.change) })
+            }
         }
     }
 
@@ -1075,6 +1086,27 @@ struct HostSettingsPanel: View {
         }
     }
 
+    /// Color (HDRWords has every sentence), right under the Virtual Desktop: SDR or HDR, for every device,
+    /// from a paired one alone (the ledger's rule 11), whether the Virtual Desktop is on or not, since the Mac's own HDR screens
+    /// follow it too. No row for a Mac that can't stream HDR, nor on a device whose screen can't show it (`Here.hdr`). While another
+    /// connected device's can't, a line says so and the choice is kept.
+    @ViewBuilder private var hdrRow: some View {
+        if let state = client.settings.host, let shown = client.settings.displayed, let word = shown.hdr {
+            let paired = state.takesVirtualDesktop
+            let choice = HDRChoice.read(word).onRow, choices = HDRChoice.offered(by: state.hdr?.choices)
+            Rows {
+                AdaptiveRow(title: HDRWords.row, since: client.settings.pendingSince(.hdr)) {
+                    ColorSegments(choice: binding(choice) { HostSettingsChange.hdr($0.rawValue) }, choices: choices)
+                }
+                .disabled(!paired)
+            }
+            if choice.isOn, let other = state.hdr?.without {
+                Footnote(text: HDRWords.without(SafeText.label(other)), warning: true)
+            }
+            Footnote(text: HDRWords.footnote(mac: mac))
+        }
+    }
+
     /// Send Audio (docs/audio-plan.md §7.7): after the closing footer, whose "the stream restarts"
     /// is not true of it (the sound has a stream of its own), like Direct Wireless after it. Set
     /// from here for every device, as Quality is (Noah, 2026-10-27: the plan's Q8 revised): the
@@ -1217,6 +1249,7 @@ struct HostSettingsPanel: View {
         let shown = client.settings.displayed
         h.macSettings = client.settings.host != nil && shown != nil
         h.virtualDesktop = shown?.virtualDesktop != nil
+        h.hdr = shown?.hdr != nil && HDRScreen.shows
         h.directWireless = shown?.directWireless != nil
         h.awayFromHome = client.macInfo != nil
         h.macHasSound = client.macHasSound
@@ -1276,6 +1309,7 @@ struct HostSettingsPanel: View {
         case .deviceHeading: return AnyView(deviceHeading)
         case .virtualDisplay: return AnyView(virtualDisplay)
         case .virtualDesktop: return AnyView(virtualDesktop)
+        case .hdr: return AnyView(hdrRow)
         case .prioritizeSpeed: return AnyView(prioritizeSpeed)
         case .appliesNote: return AnyView(appliesNote)
         case .startOnVirtual: return AnyView(startOnVirtualRow)
@@ -1682,7 +1716,14 @@ struct HostSettingsPanel: View {
                 }
                 switch reach {
                 case .connected:
-                    if let r = remoteRoute { Footnote(text: "Connected \(r.phrase).") }
+                    if let r = remoteRoute {
+                        // The way this connection went, address by address, for a bug report (DialReport, #525): a long
+                        // press, as the version line's Copy.
+                        Footnote(text: "Connected \(r.phrase).")
+                            .contentShape(Rectangle())
+                            .contextMenu { Button(DialReport.Copy.button, systemImage: "doc.on.doc") { copyDial(r) } }
+                            .accessibilityAction(named: DialReport.Copy.spoken) { copyDial(r) }
+                    }
                 case .reaches:
                     Footnote(text: "Away from home, Sill reaches \(mac) \(Self.reach(info)).")
                 case .turnOnRemoteAccess:
@@ -1705,6 +1746,11 @@ struct HostSettingsPanel: View {
                 Footnote(text: Self.turnOnRemoteAccess(mac))
             }
         }
+    }
+
+    private func copyDial(_ route: RemoteRoute) {
+        client.noteAction()
+        UIPasteboard.general.string = client.copiedDial(route) ?? DialReport.result(connected: route.phrase)
     }
 
     /// With Remote Access off on the Mac: how to reach it away from home.
@@ -1958,7 +2004,9 @@ struct HostSettingsPanel: View {
                 #endif
             }
         }
-        Footnote(text: BackgroundStay.footnote(mac: mac))
+        // Where Sill opens several windows (an iPad, the iPhone Duo), that it keeps one behind the others too (#359).
+        Footnote(text: BackgroundStay.footnote(mac: mac)
+                 + (UIApplication.shared.supportsMultipleScenes ? WindowSessionPolicy.Copy.staysConnected : ""))
     }
 
     /// High Frame Rate Away (#561, by mrkinglollipop): on Connection and Security, under Away from home, where this
@@ -2001,6 +2049,7 @@ struct HostSettingsPanel: View {
             }
         }
         Footnote(text: PictureSmoothing.footnote)
+        if PictureSmoothing.stored(smoothingRaw).usesOwnRenderer, client.hdrPicture.isOn { Footnote(text: HDRWords.smoothing, top: 0) }
     }
 
     /// Even Motion (docs/frame-pacing-plan.md; Noah, 2026-12-22): this device's switch, where its screen is faster than 60 Hz.
@@ -2117,7 +2166,7 @@ struct HostSettingsPanel: View {
                 Footnote(text: why)
             } else {
                 Footnote(text: UnlockPolicy.Copy.footnote(mac: mac, method: availability.method ?? .faceID, device: device))
-                if !UnlockPolicy.hostTypes(client.hostUnlockTyping) {
+                if UnlockPolicy.saysTurnOn(unlockTyping: client.hostUnlockTyping, screenLocked: client.lockWhy == .screenLocked) {
                     Footnote(text: UnlockPolicy.Copy.turnOnMac(mac: mac), top: 0)
                 }
             }
@@ -2133,9 +2182,9 @@ struct HostSettingsPanel: View {
         if TouchMode.offered(isiOSAppOnMac: Self.onAMac) {
             Rows {
                 AdaptiveRow(title: "Touch Mode", since: nil) {
-                    Picker("Touch Mode", selection: Binding(get: { TouchMode.stored(touchModeRaw) },
+                    Picker("Touch Mode", selection: Binding(get: { touchMode },
                                                             set: { touchModeRaw = $0.rawValue })) {
-                        ForEach(TouchMode.allCases, id: \.self) { mode in
+                        ForEach(TouchMode.choices(mac: client.hostNativeTouch), id: \.self) { mode in
                             Text(mode.title).tag(mode)
                         }
                     }
@@ -2143,7 +2192,7 @@ struct HostSettingsPanel: View {
                     .fixedSize()
                 }
             }
-            Footnote(text: TouchMode.footnote(mac: mac, device: device))
+            Footnote(text: TouchMode.footnote(mac: mac, device: device, native: TouchMode.offersNative(client.hostNativeTouch)))
         }
     }
 
@@ -2172,7 +2221,7 @@ struct HostSettingsPanel: View {
             .disabled(!directTouchRowsAct)
             .rowFrame()
         }
-        Footnote(text: TouchHold.footnote + (directTouchRowsAct ? "" : " " + TouchMode.holdThenDragInTrackpadMode))
+        Footnote(text: TouchHold.footnote + (TouchMode.holdThenDragNote(touchMode, mac: mac).map { " " + $0 } ?? ""))
     }
 
     @ViewBuilder private var reverseScrollingRow: some View {
@@ -2197,7 +2246,7 @@ struct HostSettingsPanel: View {
             .disabled(!directTouchRowsAct)
             .rowFrame()
         }
-        Footnote(text: StreamZoom.FollowPointer.footnote + (directTouchRowsAct ? "" : " " + TouchMode.followPointerInTrackpadMode))
+        Footnote(text: StreamZoom.FollowPointer.footnote + (TouchMode.followPointerNote(touchMode).map { " " + $0 } ?? ""))
     }
 
     @ViewBuilder private var thumbnailHoldRow: some View {
@@ -2269,7 +2318,7 @@ struct HostSettingsPanel: View {
         .onChange(of: gameControllerOn) { _, _ in client.gamepadsChanged() }
         GameControllerNote(client: client, readings: client.padReadings, pads: gameControllerOn, touch: touchControllerOn,
                            device: device, mac: mac)
-        // Touch Controller: sticks and buttons in place of the picture's and the trackpad's touches, its own switch (one
+        // Touch Controller: sticks and buttons in place of the trackpad, and over the picture on its side, its own switch (one
         // arrangement since Noah picked A, so no Layout row). Off gives the touches back at once.
         Rows {
             Toggle(isOn: $touchControllerOn) {
@@ -2279,7 +2328,17 @@ struct HostSettingsPanel: View {
         }
         .onChange(of: touchControllerOn) { _, _ in client.gamepadsChanged() }
         // Why no game has it yet, while it is on, then what it does.
-        TouchControllerNote(client: client, on: touchControllerOn, mac: mac)
+        TouchControllerNote(client: client, on: touchControllerOn, trackpad: controllerTrackpad, mac: mac)
+        // Its trackpad, while it is on: without it there is nothing for the switch to act on.
+        if touchControllerOn {
+            Rows {
+                Toggle(isOn: $controllerTrackpad) {
+                    Text(GamepadPolicy.touchTrackpadTitle).foregroundStyle(Palette.text)
+                }
+                .rowFrame()
+            }
+            Footnote(text: GamepadPolicy.touchTrackpadFootnote)
+        }
     }
 
     /// Keys, this device's key row: on an iPhone, Arrow Keys (#287, PhoneKeyRow), off unless turned on, with
@@ -3333,9 +3392,10 @@ private struct GameControllerNote: View {
 private struct TouchControllerNote: View {
     @ObservedObject var client: StreamClient
     let on: Bool
+    let trackpad: Bool
     let mac: String
     var body: some View {
-        Footnote(text: GamepadPolicy.touchFootnote(on: on, mac: mac, waiting: client.controllersWaiting))
+        Footnote(text: GamepadPolicy.touchFootnote(on: on, trackpad: trackpad, mac: mac, waiting: client.controllersWaiting))
     }
 }
 
@@ -3371,6 +3431,8 @@ private struct Callout: View {
     var button: Action? = nil
     /// A slow link's: opens Connection Test.
     var test: (() -> Void)? = nil
+    /// HDR's ways out when the encoder can't hold the rate (HDRLever).
+    var levers: HDRLeverButtons? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -3404,6 +3466,7 @@ private struct Callout: View {
                 .buttonStyle(.plain)
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.control))
             }
+            if let levers { levers }
         }
         .font(.footnote)
         .padding(12)

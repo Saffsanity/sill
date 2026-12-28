@@ -64,6 +64,7 @@ struct Mac: FW.Access {
     }
     func name(_ w: CGWindowID) -> String { "window \(w)" }
     mutating func leaveFullScreen(_ w: CGWindowID) -> Bool { full.remove(w); frames[w] = before[w]; return true }
+    mutating func goFullScreen(_ w: CGWindowID) -> Bool { false }
     func takesFullScreen(_ w: CGWindowID) -> Bool? { mute.contains(w) ? nil : !none.contains(w) }
     mutating func enterFullScreen(_ w: CGWindowID) -> FW.Answer {
         asks += 1
