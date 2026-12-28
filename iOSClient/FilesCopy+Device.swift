@@ -13,8 +13,8 @@ enum DeviceFilesCopy {
 
     // MARK: The rows
 
-    static func sendFiles(mac: String) -> String { "Send Files to \(mac)…" }
-    static func sendPhotos(mac: String) -> String { "Send Photos to \(mac)…" }
+    static func sendFiles(mac: String) -> String { String(localized: "Send Files to \(mac)…") }
+    static func sendPhotos(mac: String) -> String { String(localized: "Send Photos to \(mac)…") }
 
     /// How the Files rows show for what FilePolicy.deviceOffers says: hidden (nothing to show: the CLI,
     /// a locked Mac, whose header already says why), shown and enabled only at `yes`, shown disabled with
@@ -37,13 +37,13 @@ enum DeviceFilesCopy {
         switch offering {
         case .hidden: return nil
         case .yes, .busy:
-            return "Files and photos you send go to \(FilesCopy.defaultPlace) on \(mac), or to the folder chosen in Sill’s Settings there. They go as they are: photos and videos as originals."
+            return String(localized: "Files and photos you send go to \(FilesCopy.defaultPlace) on \(mac), or to the folder chosen in Sill’s Settings there. They go as they are: photos and videos as originals.")
         case .notPaired:
-            return "Files go only between paired devices. Pair this \(device) with \(mac) to send files."
+            return String(localized: "Files go only between paired devices. Pair this \(device) with \(mac) to send files.")
         case .off:
-            return "\(mac) doesn’t take files now. Turn on Share files with devices in Sill’s Settings on \(mac)."
+            return String(localized: "\(mac) doesn’t take files now. Turn on Share files with devices in Sill’s Settings on \(mac).")
         case .older:
-            return "To send files, update Sill on \(mac)."
+            return String(localized: "To send files, update Sill on \(mac).")
         }
     }
 
@@ -51,14 +51,14 @@ enum DeviceFilesCopy {
 
     /// "“IMG_1204.heic”", or "3 files".
     static func what(_ names: [String]) -> String {
-        names.count == 1 ? "“\(names[0])”" : "\(names.count) files"
+        names.count == 1 ? "“\(names[0])”" : String(localized: "\(names.count) files")
     }
 
     /// The chip's first line for a transfer in each phase.
     static func title(_ s: OutgoingFiles, mac: String, device: String) -> String {
         switch s.phase {
-        case .preparing: return "Getting \(what(s.names)) ready…"
-        case .offering, .sending, .finishing: return "Sending \(what(s.names)) to \(mac)"
+        case .preparing: return String(localized: "Getting \(what(s.names)) ready…")
+        case .offering, .sending, .finishing: return String(localized: "Sending \(what(s.names)) to \(mac)")
         case .done(let t): return saved(t, count: s.names.count, mac: mac)
         case .stopped(let reason, let message, let byPeer, let name):
             return stopped(reason, message: message, byPeer: byPeer, name: name, mac: mac, device: device)
@@ -68,8 +68,8 @@ enum DeviceFilesCopy {
     /// The chip's second line while it runs: what it waits for, or how far it is. Nil once it is over.
     static func detail(_ s: OutgoingFiles, mac: String) -> String? {
         switch s.phase {
-        case .preparing: return "Reading the files…"
-        case .offering: return "Waiting for \(mac)…"
+        case .preparing: return String(localized: "Reading the files…")
+        case .offering: return String(localized: "Waiting for \(mac)…")
         case .sending, .finishing: return percent(s.fraction)
         case .done, .stopped: return nil
         }
@@ -85,17 +85,17 @@ enum DeviceFilesCopy {
     static func saved(_ t: FileTransfer, count: Int, mac: String) -> String {
         let place = SafeText.label(t.place ?? "", limit: 120)
         let where_ = place.isEmpty ? FilesCopy.defaultPlace : place
-        return count == 1 ? "Saved in \(where_) on \(mac)." : "Saved \(count) files in \(where_) on \(mac)."
+        return count == 1 ? String(localized: "Saved in \(where_) on \(mac).") : String(localized: "Saved \(count) files in \(where_) on \(mac).")
     }
 
     /// A stopped transfer's line: the person's own Cancel, a folder, or the reason both ends share
     /// (FilesCopy.reasonLine; one this build does not know by the Mac's own words).
     static func stopped(_ reason: String, message: String?, byPeer: Bool, name: String?, mac: String, device: String) -> String {
         if reason == folderReason {
-            return "\(name.map { "“\($0)”" } ?? "That") is a folder. Sill sends files, not folders."
+            return name.map { String(localized: "“\($0)” is a folder. Sill sends files, not folders.") } ?? String(localized: "That is a folder. Sill sends files, not folders.")
         }
         if reason == FileReason.cancelled.rawValue {
-            return byPeer ? "\(mac) stopped the transfer." : "Sending stopped."
+            return byPeer ? String(localized: "\(mac) stopped the transfer.") : String(localized: "Sending stopped.")
         }
         return FilesCopy.reasonLine(reason, mac: mac, device: device, name: name, message: message)
     }
@@ -118,17 +118,17 @@ enum DeviceFilesCopy {
     /// What VoiceOver is told as a transfer starts, ends or stops: nil for the phases in between.
     static func announcement(_ s: OutgoingFiles, mac: String, device: String) -> String? {
         switch s.phase {
-        case .offering: return "Sending \(what(s.names)) to \(mac)."
+        case .offering: return String(localized: "Sending \(what(s.names)) to \(mac).")
         case .done, .stopped: return title(s, mac: mac, device: device)
         case .preparing, .sending, .finishing: return nil
         }
     }
 
-    static let cancel = "Cancel"
-    static let cancelSpoken = "Cancel sending"
-    static let send = "Send"
+    static let cancel = String(localized: "Cancel")
+    static let cancelSpoken = String(localized: "Cancel sending")
+    static let send = String(localized: "Send")
     /// The Files rows' row while a transfer runs.
-    static let stopSending = "Stop Sending"
+    static let stopSending = String(localized: "Stop Sending")
 
     /// The Settings panel's line under the Files rows while a transfer runs or just ended: the chip's words
     /// on one line ("Sending “a.pdf” to Mac mini · 42%").
@@ -139,37 +139,38 @@ enum DeviceFilesCopy {
     // MARK: A file shared into Sill
 
     /// The chip's question while a session takes files.
-    static func sendShared(_ names: [String], mac: String) -> String { "Send \(what(names)) to \(mac)?" }
+    static func sendShared(_ names: [String], mac: String) -> String { String(localized: "Send \(what(names)) to \(mac)?") }
     /// The connect screen's line while none does.
-    static func sharedWaits(_ names: [String]) -> String { "Connect to a Mac to send \(what(names))." }
+    static func sharedWaits(_ names: [String]) -> String { String(localized: "Connect to a Mac to send \(what(names)).") }
 
     /// How long a transfer's end stays on the chip.
     static let resultLifetime = 6.0
 
     // MARK: Files from the Mac (docs/files-plan.md §8.4, §9 and §10)
 
-    static func getFiles(mac: String) -> String { "Get Files from \(mac)…" }
-    static let askBeforeTitle = "Ask Before Receiving Files"
-    static let photosTitle = "Save Photos and Videos to Photos"
+    static func getFiles(mac: String) -> String { String(localized: "Get Files from \(mac)…") }
+    static let askBeforeTitle = String(localized: "Ask Before Receiving Files")
+    static let photosTitle = String(localized: "Save Photos and Videos to Photos")
 
     /// Under the receiving rows: where files from the Mac are, whether Sill asks first, and where photos go.
     static func receiveFootnote(askBefore: Bool, photos: Bool, mac: String, device: String) -> String {
-        var out = "Files from \(mac) are in the Files app, in On My \(device) › Sill."
-        out += askBefore ? " Sill asks before saving files \(mac) sends you; files you get with Get Files come at once."
-                         : " Files \(mac) sends you are saved without asking."
-        if photos { out += " Photos and videos from \(mac) go to your Photos library." }
+        var out = String(localized: "Files from \(mac) are in the Files app, in On My \(device) › Sill.")
+        out += askBefore ? String(localized: " Sill asks before saving files \(mac) sends you; files you get with Get Files come at once.")
+                         : String(localized: " Files \(mac) sends you are saved without asking.")
+        if photos { out += String(localized: " Photos and videos from \(mac) go to your Photos library.") }
         return out
     }
 
     /// The folder in Documents (On My ‹iPad› › Sill) where files from `mac` go: "From Mac mini", the Mac's name
     /// cleaned as a file's name is (FileNames: one component, never hidden).
+    static let fromPrefix = "From "
     static func folderName(mac: String) -> String {
         let name = FileNames.clean(mac)
-        return "From " + (name == FileNames.fallback && mac.isEmpty ? "Mac" : name)
+        return fromPrefix + (name == FileNames.fallback && mac.isEmpty ? String(localized: "Mac") : name)
     }
 
     /// Where they are, in this device's words, which `done` tells the Mac (`FileTransfer.place`).
-    static func place(mac: String) -> String { "Files › Sill › " + folderName(mac: mac) }
+    static func place(mac: String) -> String { String(localized: "Files › Sill › \(folderName(mac: mac))") }
 
     /// A photo or a video, by its cleaned name's extension (never the sender's `type`): what Save to Photos
     /// takes.
@@ -182,11 +183,11 @@ enum DeviceFilesCopy {
     /// The chip's first line for a transfer from the Mac.
     static func incomingTitle(_ i: IncomingFiles, mac: String, device: String) -> String {
         switch i.phase {
-        case .picking: return i.inPicture ? "Choose the files on \(mac)’s picture" : "Choose files on \(mac)"
-        case .asking: return "\(mac) wants to send you \(what(i.names)) (\(FilesCopy.size(i.total)))."
-        case .receiving: return "Receiving \(what(i.names)) from \(mac)"
+        case .picking: return i.inPicture ? String(localized: "Choose the files on \(mac)’s picture") : String(localized: "Choose files on \(mac)")
+        case .asking: return String(localized: "\(mac) wants to send you \(what(i.names)) (\(FilesCopy.size(i.total))).")
+        case .receiving: return String(localized: "Receiving \(what(i.names)) from \(mac)")
         case .done(let kept):
-            return kept.count == 1 ? "“\(kept[0])” from \(mac) is in Files › Sill." : "\(kept.count) files from \(mac) are in Files › Sill."
+            return kept.count == 1 ? String(localized: "“\(kept[0])” from \(mac) is in Files › Sill.") : String(localized: "\(kept.count) files from \(mac) are in Files › Sill.")
         case .stopped(let reason, let message, let byPeer, let name):
             return incomingStopped(reason, message: message, byPeer: byPeer, name: name, names: i.names, mac: mac, device: device)
         }
@@ -204,15 +205,15 @@ enum DeviceFilesCopy {
                                 mac: String, device: String) -> String {
         let file = name.map { "“\($0)”" } ?? what(names)
         switch FileReason(rawValue: reason) {
-        case .cancelled?: return byPeer ? "\(mac) stopped the transfer." : "Receiving stopped."
-        case .noRoom? where !byPeer: return "There isn’t enough room on this \(device) for \(file)."
-        case .cantSave? where !byPeer: return "Sill couldn’t save \(file) on this \(device)."
-        case .lost?: return "The connection to \(mac) ended before \(file) came."
-        case .stalled?: return "The transfer from \(mac) stopped moving."
-        case .damaged?: return "\(file) didn’t arrive whole."
-        case .background?: return "Receiving stopped when Sill left the screen."
-        case .locked?: return "\(mac) locked, so the transfer stopped."
-        case .off?: return "\(mac) doesn’t share files now."
+        case .cancelled?: return byPeer ? String(localized: "\(mac) stopped the transfer.") : String(localized: "Receiving stopped.")
+        case .noRoom? where !byPeer: return String(localized: "There isn’t enough room on this \(device) for \(file).")
+        case .cantSave? where !byPeer: return String(localized: "Sill couldn’t save \(file) on this \(device).")
+        case .lost?: return String(localized: "The connection to \(mac) ended before \(file) came.")
+        case .stalled?: return String(localized: "The transfer from \(mac) stopped moving.")
+        case .damaged?: return String(localized: "\(file) didn’t arrive whole.")
+        case .background?: return String(localized: "Receiving stopped when Sill left the screen.")
+        case .locked?: return String(localized: "\(mac) locked, so the transfer stopped.")
+        case .off?: return String(localized: "\(mac) doesn’t share files now.")
         default: return FilesCopy.reasonLine(reason, mac: mac, device: device, name: name, message: message)
         }
     }
@@ -235,24 +236,61 @@ enum DeviceFilesCopy {
     static func incomingAnnouncement(_ i: IncomingFiles, mac: String, device: String) -> String? {
         switch i.phase {
         case .picking: return incomingTitle(i, mac: mac, device: device) + "."
-        case .asking: return "\(mac) wants to send you \(what(i.names))."
-        case .receiving: return "Receiving \(what(i.names)) from \(mac)."
+        case .asking: return String(localized: "\(mac) wants to send you \(what(i.names)).")
+        case .receiving: return String(localized: "Receiving \(what(i.names)) from \(mac).")
         case .done, .stopped: return incomingEndShown(i) ? incomingTitle(i, mac: mac, device: device) : nil
         }
     }
 
-    /// How long the end of a transfer from the Mac stays on the chip: longer than one to it, for Show and Save to
-    /// Photos.
+    /// How long the end of a transfer from the Mac stays on the chip: longer than one to it, for Preview, Open
+    /// and Save to Photos.
     static let incomingResultLifetime = 12.0
 
-    static let accept = "Accept"
-    static let decline = "Decline"
-    static let show = "Show"
-    static let cancelReceivingSpoken = "Cancel receiving"
-    static let cancelPickSpoken = "Stop asking for files"
+    static let accept = String(localized: "Accept")
+    static let decline = String(localized: "Decline")
+    /// The first kept file, over the stream (Quick Look, which carries the system's Share).
+    static let preview = String(localized: "Preview")
+    /// The folder the files went to, in Files' own browser (FilesOverStream). A folder icon where the word has no room (ReceivedRow).
+    static let open = String(localized: "Open")
+    /// Open for VoiceOver, which reads it after Preview, for the word and for the icon.
+    static let openSpoken = String(localized: "Open the folder")
+    static let cancelReceivingSpoken = String(localized: "Cancel receiving")
+    static let cancelPickSpoken = String(localized: "Stop asking for files")
 
     /// Save to Photos, for the kept files that are photos or videos: "Save to Photos", "Save 3 to Photos".
-    static func saveToPhotos(count: Int) -> String { count == 1 ? "Save to Photos" : "Save \(count) to Photos" }
+    static func saveToPhotos(count: Int) -> String { count == 1 ? String(localized: "Save to Photos") : String(localized: "Save \(count) to Photos") }
+
+    /// The notice's buttons once files from the Mac are kept: Preview and Open while any of them is still where it was
+    /// saved (Save Photos and Videos to Photos takes them out again, and a person may from Open), else neither, since
+    /// Preview would show nothing and Open a folder without them; and Save to Photos until it was used.
+    struct ReceivedButtons: Equatable {
+        /// The file Preview opens first: the first one still there.
+        var preview: String?
+        var open = false
+        /// How many Save to Photos takes; 0: no such button.
+        var photos = 0
+    }
+
+    static func receivedButtons(_ i: IncomingFiles, photosAnswered: Bool) -> ReceivedButtons {
+        guard i.folder != nil, let first = i.here.first else { return ReceivedButtons() }
+        return ReceivedButtons(preview: first, open: true, photos: photosAnswered ? 0 : i.photos.count)
+    }
+
+    /// How the buttons stand. Preview and Open always share a row; no word is cut or made smaller.
+    struct ReceivedRow: Hashable {
+        /// Open is the folder icon, not its word.
+        var icon: Bool
+        /// Save to Photos has a row of its own, under them.
+        var photosBelow: Bool
+    }
+
+    /// The rows to try, in order: the first that fits shows (FileChip). Noah, 2026-12-27: "if the word open doesn't fit, you
+    /// can use a files icon". So the icon comes before Save to Photos leaves the row, and with that gone the word is tried again.
+    static func receivedRows(_ b: ReceivedButtons) -> [ReceivedRow] {
+        (b.photos > 0 ? [false, true] : [false]).flatMap { below in
+            [ReceivedRow(icon: false, photosBelow: below), ReceivedRow(icon: true, photosBelow: below)]
+        }
+    }
 
     /// What became of Save to Photos, on the chip.
     enum PhotosResult: Equatable {
@@ -265,9 +303,9 @@ enum DeviceFilesCopy {
 
     static func photosLine(_ r: PhotosResult) -> String {
         switch r {
-        case .saved(let n): return n == 1 ? "Saved to Photos." : "Saved \(n) to Photos."
-        case .denied: return "Sill can’t add to Photos. Allow it in Settings › Privacy & Security › Photos."
-        case .failed(let name): return "Photos couldn’t take “\(name)”."
+        case .saved(let n): return n == 1 ? String(localized: "Saved to Photos.") : String(localized: "Saved \(n) to Photos.")
+        case .denied: return String(localized: "Sill can’t add to Photos. Allow it in Settings › Privacy & Security › Photos.")
+        case .failed(let name): return String(localized: "Photos couldn’t take “\(name)”.")
         }
     }
 
@@ -324,11 +362,26 @@ struct IncomingFiles: Equatable {
     var since: Double
     /// The files answer this device's own Get Files.
     let asked: Bool
-    /// Where kept files go: Documents › From ‹Mac› (SillDocuments), for Show and Save to Photos.
+    /// Where kept files go: Documents › From ‹Mac› (SillDocuments), for Preview, Open and Save to Photos.
     var folder: URL?
     /// `picking`: the Mac said its Open panel is in the picture this device shows (`FileTransfer.inPicture`); else it is on
     /// the Mac's own screen, or an older Mac said nothing.
     var inPicture = false
+    /// Kept files that are no longer where they were saved, as `look` last found.
+    var gone: Set<String> = []
+
+    /// The kept files still where they were saved, in order.
+    var here: [String] {
+        if case .done(let kept) = phase { return kept.filter { !gone.contains($0) } }
+        return []
+    }
+
+    /// Looks which kept files are still in their folder. Asked once they are kept, after Save to Photos and after Preview or
+    /// Open closes, never as the chip draws.
+    mutating func look(exists: (URL) -> Bool) {
+        guard let folder, case .done(let kept) = phase else { return }
+        gone = Set(kept.filter { !exists(folder.appendingPathComponent($0)) })
+    }
 
     var isOver: Bool {
         switch phase {
@@ -343,11 +396,8 @@ struct IncomingFiles: Equatable {
         return total == 0 ? 0 : min(1, Double(written) / Double(total))
     }
 
-    /// The kept files that are photos or videos (Save to Photos).
-    var photos: [String] {
-        if case .done(let kept) = phase { return kept.filter(DeviceFilesCopy.isPhotoOrVideo) }
-        return []
-    }
+    /// The kept files that are photos or videos (Save to Photos), still where they were saved.
+    var photos: [String] { here.filter(DeviceFilesCopy.isPhotoOrVideo) }
 
     /// Whether the session's own moves wait for it: while it runs (asked about, or coming).
     static func holdsMoves(_ i: IncomingFiles?) -> Bool { i.map { !$0.isOver } ?? false }

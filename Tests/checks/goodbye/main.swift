@@ -29,6 +29,8 @@ check(!out(g("busy")).remoteAllowed, "busy, unsaved: rows only")
 // The five ignore a message and reconnect a newer host might add: their rules are this build's.
 check(out(g("quit", "x", reconnect: false), saved: true).text.hasPrefix("Mac mini quit Sill") && out(g("quit", reconnect: false)).reconnect, "quit keeps its rule")
 check(!out(g("removed", reconnect: true)).reconnect, "removed never reconnects")
+var refusedProof = Goodbye(reason: "removed"); refusedProof.message = "This device has a new key since it paired with Mac mini. Tap it to pair again."
+check(out(refusedProof, saved: true) == O(text: refusedProof.message!, reconnect: false, remoteAllowed: false, isNotice: false), "removed with the Mac's own words (a wrong post-quantum proof): shown, and nothing else changes")
 for r in ["quit", "removed", "remoteOff", "internetOff", "busy", "pairingRequired"] { check(!GoodbyePolicy.isNotice(g(r)), "\(r) is not a notice") }
 // "pairingRequired" (pairing at home, docs/home-pairing-plan.md §7.6): Require pairing was turned on
 // while this unpaired device was connected at home. Its own words and no reconnect, whatever the

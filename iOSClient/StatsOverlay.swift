@@ -168,6 +168,7 @@ final class StatsSampler: ObservableObject {
         f.shown = s?.pace?.shown
         f.screenRate = s?.pace?.screen
         f.screenAsked = s?.pace?.asked
+        f.screenRaised = s?.pace?.raised == true
         f.toShown = s?.pace?.toShown
         f.decode = s?.pace?.decode
         f.even = s?.pace?.even
@@ -175,17 +176,17 @@ final class StatsSampler: ObservableObject {
         // The Mac's own word on what holds the rate, while it is this second's.
         let heldBy = client.macStats.flatMap { ProcessInfo.processInfo.systemUptime - $0.at < 3 ? $0.figures.heldBy : nil }
         f.rateReason = FramePace.reason(stream: host?.stream?.fps, screen: StreamClient.screenMaximumFPS(client.displayView.window?.windowScene?.screen),
-                                        limit: host?.settings.maxFPS, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
+                                        limit: host.map { StreamFrameRate.shown(own: client.ownFrameRate, limit: $0.settings.maxFPS) }, lowPower: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                         away: client.awayCapsFrameRate, softwareEncoder: host?.softwareEncoder == true, heldBy: heldBy)
         if client.videoSize.width > 0, client.videoSize.height > 0 {
             f.pixelWidth = Int(client.videoSize.width)
             f.pixelHeight = Int(client.videoSize.height)
             f.codec = HDRWords.codec(client.hdrPicture)     // the only codec the display view decodes, and its light
             if client.hdrPicture.isOn, let room = HDRScreen.room(of: client.displayView.window?.windowScene?.screen) {
-                f.room = HDRWords.room(now: room.now, most: room.most)
+                f.room = HDRWords.room(now: room.now, most: room.most, device: deviceKind)
                 #if DEBUG
                 // -SillHDRLog: what the frames hold, beside what the screen gives, for one screenshot.
-                if HDRTest.logs { f.room = HDRWords.room(now: room.now, most: room.most) + " · picture " + (client.displayView.light.map(HDRPicture.words) ?? "not measured yet") }
+                if HDRTest.logs { f.room = HDRWords.room(now: room.now, most: room.most, device: deviceKind) + " · picture " + (client.displayView.light.map(HDRPicture.words) ?? "not measured yet") }
                 #endif
             }
         }
@@ -203,12 +204,14 @@ final class StatsSampler: ObservableObject {
         f.history = history
         // Network
         if let remote = client.remoteRoute {
-            f.route = "Remote"
+            f.route = String(localized: "Remote", comment: "How a device reaches the Mac: a remote connection")
             f.remoteHow = remote.phrase
         } else {
             f.route = client.route?.word
             f.macSide = StatsForNerds.MacSide(cameInOn: client.settings.host?.cameInOn)
         }
+        f.keyExchange = client.keyExchange?.statsLine
+        f.keyMark = client.keyExchange.map { !$0.quantumSafe ? .lock : client.quantumStanding == .proved ? .both : .safe }
         f.roundTrip = s?.rtt.map { StatsForNerds.Spread(typical: $0.median, worst: $0.max) }
         f.jitter = s?.jitterMs
         f.received = s?.received ?? 0
@@ -227,6 +230,7 @@ final class StatsSampler: ObservableObject {
                 f.macAgeMs = mac.figures.ageMs
                 f.macAgeMaxMs = mac.figures.ageMaxMs
                 f.captured = mac.figures.captured
+                f.macDisplay = mac.figures.displayHz.flatMap { $0 > 0 ? $0 : nil }
                 f.encoded = mac.figures.encoded
                 f.skipped = mac.figures.skipped
                 f.sent = mac.figures.sent
@@ -294,13 +298,16 @@ final class StatsSampler: ObservableObject {
         mocked = true
         var f = StatsForNerds.Figures()
         f.arriving = 116; f.shown = 115; f.pixelWidth = 1958; f.pixelHeight = 1188; f.codec = "HEVC"; f.scale = 1
-        f.macRate = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
+        f.macRate = 120; f.macDisplay = 120; f.targetMbps = 30; f.mbps = 18.4; f.frameAge = .init(typical: 4, worst: 11)
         f.screenRate = 120; f.screenAsked = 120; f.overtakenMinute = 14; f.repeatedMinute = 21
         f.even = .init(repeats: 3, macs: 1, unseen: 2, longest: 16.7, held: 64); f.lead = 16.7
         f.sent = 116; f.linkDropped = 1; f.link = MacStats.ethernet; f.linkMbps = 1000
         f.droppedMinute = 1; f.waitedMinute = 0; f.keyframesMinute = 3; f.keyframeAsks = 1
         f.history = (0..<60).map { 112 + ($0 * 7 % 9) - ($0 % 13 == 0 ? 30 : 0) }
         f.route = "Wi\u{2011}Fi"; f.roundTrip = .init(typical: 7, worst: 31); f.jitter = 2; f.received = 412_300_000
+        let exchange = MockCatalog.keyExchange() ?? .sample(offered: true, chosen: true)
+        f.keyExchange = exchange.statsLine
+        f.keyMark = !exchange.quantumSafe ? .lock : UserDefaults.standard.string(forKey: "SillMockQuantumIdentity") == "proved" ? .both : .safe
         f.macName = UserDefaults.standard.string(forKey: "SillMockMacName") ?? "Mac mini"
         f.macModel = "Mac16,10"; f.macOS = "27.2.1"; f.macSill = "0.7.1"
         f.streaming = .virtualDesktop(width: 979, height: 594, scale: 2, hz: 120)
@@ -311,6 +318,7 @@ final class StatsSampler: ObservableObject {
         if mac == "cable" {     // the longest rows: the USB cable, a rate and a target with their reasons, Picture Smoothing
             f.route = "Wired"; f.link = MacStats.cable; f.linkMbps = 480; f.targetMbps = 160; f.askedMbps = 300
             f.arriving = 58; f.shown = 58; f.macRate = 60; f.rateReason = .setting
+            f.screenRaised = true
             f.toShown = .init(typical: 7.9, worst: 14.1); f.decode = .init(typical: 2.1, worst: 4)
             f.captured = 76; f.encoded = 31; f.sent = 29; f.skipped = 45; f.linkDropped = 2
         }
@@ -318,7 +326,7 @@ final class StatsSampler: ObservableObject {
             f.olderMac = true
             f.macModel = nil; f.macOS = nil; f.encoder = nil; f.encodeMs = nil; f.encodeMaxMs = nil
             f.macAgeMs = nil; f.macAgeMaxMs = nil
-            f.captured = nil; f.encoded = nil; f.skipped = nil
+            f.captured = nil; f.encoded = nil; f.skipped = nil; f.macDisplay = nil
             f.sent = nil; f.linkDropped = nil; f.link = nil; f.linkMbps = nil
         }
         f.deviceKind = deviceKind; f.deviceModel = "\(UIDevice.current.model) (iPhone18,9)"; f.system = UIDevice.current.systemVersion
@@ -516,7 +524,7 @@ struct StatsOverlay: View {
                         .background(Capsule(style: .continuous).fill(Palette.control))
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(copied ? StatsForNerds.Copy.copied : "Copy the figures")
+                .accessibilityLabel(copied ? StatsForNerds.Copy.copied : String(localized: "Copy the figures"))
             }
             .frame(height: Self.headerHeight)
             .padding(.horizontal, Self.padding)
@@ -541,11 +549,19 @@ struct StatsOverlay: View {
                     .padding(.top, index == 0 ? 0 : 6)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(Array(section.rows.enumerated()), id: \.offset) { i, row in
-                    Text(row.text)
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(Palette.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(row.spoken)
+                    // "quantum-safe" is never cut at its hyphen where the row takes two lines.
+                    let words = Text(row.mark == nil ? row.text : row.text.replacingOccurrences(of: "-", with: "\u{2011}"))
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        if let mark = row.mark {
+                            LatticeMark(mark: Self.drawn(mark)).frame(width: 13, height: 13)
+                                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
+                        }
+                        words.fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Palette.text)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(row.spoken)
                     if section.graphAfter == i + 1 {
                         StatsGraph(history: f.history, ceiling: f.macRate)
                             .frame(height: 28)
@@ -560,6 +576,14 @@ struct StatsOverlay: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static func drawn(_ mark: StatsForNerds.KeyMark) -> ConnectionDetails.Mark {
+        switch mark {
+        case .lock: return .lock
+        case .safe: return .safe
+        case .both: return .both
+        }
     }
 
     private func copy(_ f: StatsForNerds.Figures) {

@@ -691,11 +691,11 @@ for w in stride(from: 292.0, through: 1_400, by: 0.5) { for g in [CGFloat(4), 8]
 settle("K13 every width: the line filled, Keyboard as wide as it was wherever the F keys keep 44 pt")
 eq(Line(rowWidth: 0, gap: 8, own: 0, count: 12).cap, 0, "K13 a row of no width: caps of no width")
 // Camera, 10.5 pt medium, is 38.3 pt wide (measured in the iPad Pro's half window, where it filled its 39.4 pt cap).
-eq([R.wordAir, R.wordShrink], [3, 0.8], "K13 3 pt of air beside a word, which shrinks to 0.8 at the most")
+eq([R.wordAir, R.wordShrink], [3, 0.75], "K13 3 pt of air beside a word, which shrinks to 0.75 at the most")
 for window: CGFloat in [600, 669, 744, 834] { for toggles in [three, four] {
     for spotlight in [false, true] {
         let cap = pinned(window - 28, toggles, spotlight: spotlight, true).capWidth
-        check("K13 Camera whole in a cap of \(cap) with its air", 38.3 * R.wordShrink <= cap - 2 * R.wordAir)
+        check("K13 Camera whole in a cap of \(cap) with its air", (R.wordShrink > 0.75 ? 32.5 : 30.6) <= cap - 2 * R.wordAir)
     }
 } }
 
