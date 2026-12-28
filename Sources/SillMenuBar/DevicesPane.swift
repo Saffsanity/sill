@@ -25,6 +25,7 @@ struct LiveDevicesPane: View {
                     lockOnlyAfterAway: $settings.config.lockOnlyAfterAway,
                     lockWait: $settings.config.lockWait,
                     unlockByDevices: $settings.config.unlockByDevices,
+                    shortcutsByDevices: $settings.config.shortcutsByDevices,
                     darkenScreen: $settings.darkenScreenOn,
                     darkenOnlyAway: $settings.darkenOnlyAway,
                     darkenKeysLock: $settings.config.darkenKeysLock,
@@ -92,6 +93,8 @@ struct DevicesPane: View {
     /// Let devices unlock this Mac (HostConfig.unlockByDevices; kind 51, UnlockTyping; docs/unlock-biometric-plan.md),
     /// beside the lock's switches, off by default.
     @Binding var unlockByDevices: Bool
+    /// Devices Can Run Your Shortcuts (HostConfig.shortcutsByDevices; kind 67, MacKeyHub), on by default.
+    @Binding var shortcutsByDevices: Bool
     /// Darken this Mac's screen (HostConfig.darkenScreen; docs/privacy-mode-plan.md, part 2), and the rows shown under it
     /// while it is on: Only while a device is away from home (HostSettings.darkenOnlyAway, which the scope is made from:
     /// DarkenPolicy.scope), A key or click on this Mac locks it (HostConfig.darkenKeysLock), Hide the pointer too
@@ -147,16 +150,16 @@ struct DevicesPane: View {
                 Toggle("Require pairing", isOn: $requirePairing)
                     .disabled(unavailable != nil)
                 if let problem = unavailable {
-                    Warning("Devices can’t connect: Sill couldn’t use its key in your keychain (\(withoutFullStop(problem))). Quit Sill and open it again, and choose Always Allow if the keychain asks.")
+                    Warning(String(localized: "Devices can’t connect: Sill couldn’t use its key in your keychain (\(withoutFullStop(problem))). Quit Sill and open it again, and choose Always Allow if the keychain asks."))
                 } else if let p = requirePairingProblem {
                     let reason = withoutFullStop(p.reason)
                     Warning(p.wanted
-                            ? "Pairing is required until Sill quits: Sill couldn’t update the keychain (\(reason)). Try again."
-                            : "Pairing is still required: Sill couldn’t update the keychain (\(reason)). Try again.")
+                            ? String(localized: "Pairing is required until Sill quits: Sill couldn’t update the keychain (\(reason)). Try again.")
+                            : String(localized: "Pairing is still required: Sill couldn’t update the keychain (\(reason)). Try again."))
                 }
             } footer: {
                 if requirePairing {
-                    Footnote("Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted.")
+                    Footnote(String(localized: "Each iPhone or iPad pairs once: over the USB cable by itself, or on Wi\u{2011}Fi with a code this Mac shows when the device asks. Everything devices send and receive is encrypted."))
                 } else {
                     Label("Any device on your network (or nearby, with Direct Wireless Connection on) and any app on this Mac can see and control it without pairing. Connections are still encrypted.",
                           systemImage: "exclamationmark.triangle.fill")
@@ -169,7 +172,7 @@ struct DevicesPane: View {
             Section {
                 Toggle("Show the pairing window to screen sharing", isOn: $showPairingWindowToScreenSharing)
             } footer: {
-                Footnote("Turn this on to pair while you use this Mac through Screen Sharing or another remote desktop app, as you would a Mac without a display. While it’s on, anyone who can see this Mac’s screen remotely can read the code. Devices streaming this Mac never show the window.")
+                Footnote(String(localized: "Turn this on to pair while you use this Mac through Screen Sharing or another remote desktop app, as you would a Mac without a display. While it’s on, anyone who can see this Mac’s screen remotely can read the code. Devices streaming this Mac never show the window."))
             }
             // Pairing from the terminal (issue #180, TerminalPairing): read at each request.
             Section {
@@ -181,7 +184,7 @@ struct DevicesPane: View {
             Section {
                 Toggle("Show this account while another user is on the screen", isOn: $offConsoleView)
             } footer: {
-                Footnote("For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen.")
+                Footnote(String(localized: "For a Mac you reach only through Sill. While another user, or the login window, is on this Mac’s screen, devices see this account’s own desktop and windows instead of nothing: not what the screen shows, and nothing they tap or type reaches this account until it’s back on the screen."))
             }
             // Darken this Mac's screen (docs/privacy-mode-plan.md, part 2; #133, #323): at once, no restart; the Mac's
             // alone. While it is on, its two switches (the plan's open decisions 2 and 3) and Accessibility's warning, the
@@ -251,6 +254,12 @@ struct DevicesPane: View {
             } footer: {
                 Footnote(unlockByDevices ? UnlockTyping.Words.footnoteOn : UnlockTyping.Words.footnoteOff)
             }
+            // Devices Can Run Your Shortcuts (kind 67, MacKeyHub): at once, no restart; the Mac's alone.
+            Section {
+                Toggle(MacKeyWords.shortcutsToggle, isOn: $shortcutsByDevices)
+            } footer: {
+                Footnote(shortcutsByDevices ? MacKeyWords.shortcutsOn : MacKeyWords.shortcutsOff)
+            }
             pairedDevices
             ConnectionTestSection(last: connectionTest, testThisMac: actions.testThisMac, now: now)
         }
@@ -262,7 +271,7 @@ struct DevicesPane: View {
                 Text("\(removedName) can no longer connect. To use it again, pair it again.")
             }
             if let removeProblem {
-                Warning("\(removeProblem.name) is still paired: Sill couldn’t update the keychain (\(withoutFullStop(removeProblem.reason))). Try again.")
+                Warning(String(localized: "\(removeProblem.name) is still paired: Sill couldn’t update the keychain (\(withoutFullStop(removeProblem.reason))). Try again."))
             }
             if unavailable != nil {
                 // The trust list lives with the key: unread, not empty.
@@ -292,7 +301,7 @@ struct DevicesPane: View {
         } header: {
             Text("Paired Devices")
         } footer: {
-            Footnote("A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac.")
+            Footnote(String(localized: "A paired device can see and control this Mac on your network, nearby, and from afar while Remote Access is on. If one is lost, remove it here. Devices show the name they call themselves. Double-click one to call it something else on this Mac."))
         }
     }
 }
@@ -377,7 +386,7 @@ struct PairedDeviceRow: View {
     /// "Paired Sep 25 over the USB cable · last connected 2 minutes ago over Wi‑Fi", "Paired Sep 24
     /// with the QR code · last connected yesterday through Tailscale".
     static func detail(_ device: PairedDeviceSummary, now: Date) -> String {
-        var out = "Paired \(day(device.pairedAt, now: now))"
+        var out = String(localized: "Paired \(day(device.pairedAt, now: now))")
         // The model where the title does not show it, and what a renamed device calls itself (docs/names-plan.md).
         if let model = device.model, !model.isEmpty, !device.name.contains(model) { out = "\(model) \u{00B7} " + out }
         if let calls = device.callsItself { out = "\(calls) \u{00B7} " + out }
@@ -386,9 +395,8 @@ struct PairedDeviceRow: View {
             let formatter = RelativeDateTimeFormatter()
             formatter.unitsStyle = .full
             formatter.dateTimeStyle = .named
-            let when = now.timeIntervalSince(seen) < 60 ? "just now" : formatter.localizedString(for: seen, relativeTo: now)
-            out += " · last connected \(when)"
-            if let route = device.lastRoute { out += " \(route)" }
+            let when = now.timeIntervalSince(seen) < 60 ? String(localized: "just now") : formatter.localizedString(for: seen, relativeTo: now)
+            out += " · " + (device.lastRoute.map { String(localized: "last connected \(when) \($0)") } ?? String(localized: "last connected \(when)"))
         }
         return out
     }

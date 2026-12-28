@@ -13,24 +13,54 @@ public extension ConnectionTest {
         public var device: String
         public var mac: String
         /// The same inside a sentence: "this iPhone", "this Mac".
-        public var deviceInside: String
-        public var macInside: String
+        public var deviceInside: Inside
+        public var macInside: Inside
         /// The device reads.
         public var onDevice: Bool
         /// "iOS" or "iPadOS".
         public var system: String
+        /// The Frame Rates the device's row has, so that no other is advised (SettingsChoices.even).
+        public var frameRates = SettingsChoices.maxFPSBefore080
+
+        /// A name as it stands inside a sentence, by what it does there: another language changes the words round it
+        /// ("dieser Mac", "diesen Mac", "auf diesem Mac"), and a name as such stays the same everywhere.
+        public struct Inside: Sendable, Equatable {
+            /// Who does it: "this Mac keeps up".
+            public var subject: String
+            /// To whom it is done: "move this Mac closer".
+            public var object: String
+            /// After "to", "on", "of", "from", and where it owns something: "on this Mac", "this Mac’s cable".
+            public var after: String
+            public init(subject: String, object: String, after: String) { self.subject = subject; self.object = object; self.after = after }
+            public init(name: String) { self.init(subject: name, object: name, after: name) }
+        }
 
         /// On the device: `kind` is "iPhone" or "iPad".
-        public static func device(_ kind: String, mac: String) -> Viewer {
-            Viewer(device: "This \(kind)", mac: mac, deviceInside: "this \(kind)", macInside: mac, onDevice: true, system: system(kind))
+        public static func device(_ kind: String, mac: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
+            Viewer(device: String(localized: "This \(kind)"), mac: mac,
+                   deviceInside: Inside(subject: String(localized: "this device (who does it)", defaultValue: "this \(kind)", comment: "“this iPad” as who does it: “60 fps: this iPad shows …”"),
+                                        object: String(localized: "this device (to whom it is done)", defaultValue: "this \(kind)", comment: "“this iPad” as whom it is done to: “Move this iPad closer to the router.”"),
+                                        after: String(localized: "this \(kind)")),
+                   macInside: Inside(name: mac), onDevice: true, system: system(kind), frameRates: frameRates)
         }
         /// In Sill for Mac, with the device's name there.
-        public static func mac(device: String, kind: String) -> Viewer {
-            Viewer(device: device, mac: "This Mac", deviceInside: device, macInside: "this Mac", onDevice: false, system: system(kind))
+        public static func mac(device: String, kind: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
+            Viewer(device: device, mac: String(localized: "This Mac"), deviceInside: Inside(name: device),
+                   macInside: Inside(subject: String(localized: "this Mac (who does it)", defaultValue: "this Mac", comment: "As who does it: “when this Mac is less busy”"),
+                                     object: String(localized: "this Mac (to whom it is done)", defaultValue: "this Mac", comment: "As whom it is done to: “Let this Mac cool down.”"),
+                                     after: String(localized: "this Mac", comment: "After “to”, “on”, “of”, “from”: “Turn off Low Power Mode on this Mac.”")),
+                   onDevice: false, system: system(kind), frameRates: frameRates)
         }
         /// The copied text's: no name of either.
-        public static func nobody(_ kind: String) -> Viewer {
-            Viewer(device: kind, mac: "Mac", deviceInside: "the \(kind)", macInside: "the Mac", onDevice: false, system: system(kind))
+        public static func nobody(_ kind: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> Viewer {
+            Viewer(device: kind, mac: String(localized: "Mac"),
+                   deviceInside: Inside(subject: String(localized: "the device (who does it)", defaultValue: "the \(kind)", comment: "“the iPad” as who does it: “60 fps: the iPad shows …”"),
+                                        object: String(localized: "the device (to whom it is done)", defaultValue: "the \(kind)", comment: "“the iPad” as whom it is done to: “Move the iPad closer to the router.”"),
+                                        after: String(localized: "the device (after to, on, of)", defaultValue: "the \(kind)", comment: "“the iPad” after “to”, “on”, “of”, “from”: “Speed to the iPad”")),
+                   macInside: Inside(subject: String(localized: "the Mac (who does it)", defaultValue: "the Mac", comment: "As who does it: “when the Mac is less busy”"),
+                                     object: String(localized: "the Mac (to whom it is done)", defaultValue: "the Mac", comment: "As whom it is done to: “Let the Mac cool down.”"),
+                                     after: String(localized: "the Mac (after to, on, of)", defaultValue: "the Mac", comment: "After “to”, “on”, “of”, “from”: “Speed to the Mac”")),
+                   onDevice: false, system: system(kind), frameRates: frameRates)
         }
         private static func system(_ kind: String) -> String { kind == "iPad" ? "iPadOS" : "iOS" }
         /// The device's kind by its model identifier: "iPad" for one of those, else "iPhone".
@@ -40,62 +70,72 @@ public extension ConnectionTest {
     enum Words {
         // MARK: Names of things
 
-        public static let title = "Connection Test"
-        public static let start = "Start Test"
-        public static let again = "Test Again"
-        public static let stop = "Stop"
-        public static let copy = "Copy Results"
-        public static let copied = "Copied"
-        public static let copyNote = "Copies every figure as text for a bug report, without names or addresses."
-        public static let allFigures = "All Figures"
-        public static let allFiguresNote = "Every number, for nerds"
-        public static let whatToDo = "What to Do"
-        public static let testing = "Testing…"
-        public static let skipped = "Skipped"
+        public static let title = String(localized: "Connection Test")
+        public static let start = String(localized: "Start Test")
+        public static let again = String(localized: "Test Again")
+        public static let stop = String(localized: "Stop")
+        public static let copy = String(localized: "Copy Results")
+        public static let copied = String(localized: "Copied")
+        public static let copyNote = String(localized: "Copies every figure as text for a bug report, without names or addresses.")
+        public static let allFigures = String(localized: "All Figures")
+        public static let allFiguresNote = String(localized: "Every number, for nerds")
+        public static let whatToDo = String(localized: "What to Do")
+        public static let testing = String(localized: "Testing…")
+        public static let skipped = String(localized: "Skipped")
         /// The slow link's warning on Settings' first screen.
-        public static let fromWarning = "Test Connection…"
+        public static let fromWarning = String(localized: "Test Connection…")
 
         /// The row on Connection and Security.
-        public static func rowNote(_ v: Viewer) -> String { "How well \(v.deviceInside) and \(v.macInside) connect" }
+        public static func rowNote(_ v: Viewer) -> String { String(localized: "How well \(v.deviceInside.subject) and \(v.macInside.subject) connect") }
 
         /// Under Start Test.
         public static func startNote(away: Bool, older: Bool, mac: String) -> String {
-            if older { return "Takes about 5 seconds. \(mac) has an older Sill, so only this side is tested." }
+            if older { return String(localized: "Takes about 5 seconds. \(mac) has an older Sill, so only this side is tested.") }
             let mb = Limits.most(away: away) / 1_000_000
-            return away ? "Takes about 20 seconds; the picture pauses meanwhile. Away from home it uses up to \(mb) MB of data."
-                        : "Takes about 20 seconds; the picture pauses meanwhile. It sends up to \(mb) MB over your own network, nothing over the internet."
+            return away ? String(localized: "Takes about 20 seconds; the picture pauses meanwhile. Away from home it uses up to \(mb) MB of data.")
+                        : String(localized: "Takes about 20 seconds; the picture pauses meanwhile. It sends up to \(mb) MB over your own network, nothing over the internet.")
         }
         public static func runningNote(mac: String) -> String {
-            "The picture is paused and comes back when the test ends. Nothing on \(mac)’s own screen changes."
+            String(localized: "The picture is paused and comes back when the test ends. Nothing on \(mac)’s own screen changes.")
         }
-        public static let cellularTitle = "Test over cellular data?"
-        public static let cellularNote = "The test uses up to \(Limits.most(away: true) / 1_000_000) MB."
-        public static let cellularGo = "Test"
+        public static let cellularTitle = String(localized: "Test over cellular data?")
+        public static let cellularNote = String(localized: "The test uses up to \(Limits.most(away: true) / 1_000_000) MB.")
+        public static let cellularGo = String(localized: "Test (button)", defaultValue: "Test", comment: "The button that starts the test over cellular data")
 
         public static func seconds(left: Double) -> String {
             let n = max(1, Int(left.rounded(.up)))
-            return n == 1 ? "1 second left" : "\(n) seconds left"
+            return n == 1 ? String(localized: "1 second left") : String(localized: "\(n) seconds left")
         }
 
         /// The steps as they run.
         public enum Running: String, CaseIterable, Sendable { case links, trips, down, up, picture }
         public static func running(_ s: Running, _ v: Viewer) -> String {
             switch s {
-            case .links: return "The two links"
-            case .trips: return "Round trips"
-            case .down: return "Speed to \(v.deviceInside)"
-            case .up: return "Speed to \(v.macInside)"
-            case .picture: return "A moving picture"
+            case .links: return String(localized: "The two links")
+            case .trips: return String(localized: "Round trips")
+            case .down: return String(localized: "Speed to \(v.deviceInside.after)")
+            case .up: return String(localized: "Speed to \(v.macInside.after)")
+            case .picture: return String(localized: "A moving picture")
             }
         }
 
-        /// "Good"; a part that was not judged: "Skipped".
-        public static func word(_ v: Verdict?) -> String {
-            switch v {
-            case .good: return "Good"
-            case .fair: return "Fair"
-            case .poor: return "Poor"
-            case nil: return skipped
+        /// "Good"; what was not judged: "Skipped". `of`: the part it is said of, nil for the whole connection: another
+        /// language has a word for each ("Bonne" connexion, "Bon" Mac).
+        public static func word(_ v: Verdict?, of part: Part? = nil) -> String {
+            switch (v, part) {
+            case (.good?, .device?), (.good?, .mac?): return String(localized: "Good (a device or Mac)", defaultValue: "Good", comment: "Said of the iPhone’s, iPad’s or Mac’s own link, under its name: “This iPad: Good”")
+            case (.good?, .picture?): return String(localized: "Good (the picture)", defaultValue: "Good", comment: "Said of the picture: “The Picture: Good”")
+            case (.good?, .internet?): return String(localized: "Good (the internet)", defaultValue: "Good", comment: "Said of the internet: “Internet: Good”")
+            case (.good?, _): return String(localized: "Good", comment: "Said of the connection, as a whole or between the two: “Connection Test: Good”")
+            case (.fair?, .device?), (.fair?, .mac?): return String(localized: "Fair (a device or Mac)", defaultValue: "Fair", comment: "Said of the iPhone’s, iPad’s or Mac’s own link, under its name: “This iPad: Fair”")
+            case (.fair?, .picture?): return String(localized: "Fair (the picture)", defaultValue: "Fair", comment: "Said of the picture: “The Picture: Fair”")
+            case (.fair?, .internet?): return String(localized: "Fair (the internet)", defaultValue: "Fair", comment: "Said of the internet: “Internet: Fair”")
+            case (.fair?, _): return String(localized: "Fair", comment: "Said of the connection, as a whole or between the two: “Connection Test: Fair”")
+            case (.poor?, .device?), (.poor?, .mac?): return String(localized: "Poor (a device or Mac)", defaultValue: "Poor", comment: "Said of the iPhone’s, iPad’s or Mac’s own link, under its name: “This iPad: Poor”")
+            case (.poor?, .picture?): return String(localized: "Poor (the picture)", defaultValue: "Poor", comment: "Said of the picture: “The Picture: Poor”")
+            case (.poor?, .internet?): return String(localized: "Poor (the internet)", defaultValue: "Poor", comment: "Said of the internet: “Internet: Poor”")
+            case (.poor?, _): return String(localized: "Poor", comment: "Said of the connection, as a whole or between the two: “Connection Test: Poor”")
+            case (nil, _): return skipped
             }
         }
 
@@ -103,9 +143,9 @@ public extension ConnectionTest {
             switch p {
             case .device: return v.device
             case .mac: return v.mac
-            case .between: return "Between Them"
-            case .picture: return "The Picture"
-            case .internet: return "Internet"
+            case .between: return String(localized: "Between Them")
+            case .picture: return String(localized: "The Picture")
+            case .internet: return String(localized: "Internet")
             }
         }
 
@@ -124,19 +164,19 @@ public extension ConnectionTest {
         /// "Pro at 120 fps", by the quality's bitrate and the stream's rate.
         static func quality(_ p: Picture) -> String? {
             guard let bitrate = p.bitrate, let fps = p.fps else { return nil }
-            return "\(QualityPreset.name(forBitrate: bitrate)) at \(fps) fps"
+            return String(localized: "\(QualityPreset.name(forBitrate: bitrate)) at \(fps) fps")
         }
 
         /// A machine's link: "Wi‑Fi 6", "5 GHz Wi‑Fi", "Ethernet, 1 Gb/s", "USB cable, 480 Mb/s", "5G", "Direct Wireless".
         static func link(_ s: Side) -> String? {
             switch s.link.flatMap(Link.init(rawValue:)) {
             case .wifi?:
-                if let g = s.wifi, s.band == nil { return "Wi\u{2011}Fi \(g)" }
-                return s.band.map { "\($0) GHz Wi\u{2011}Fi" } ?? "Wi\u{2011}Fi"
-            case .ethernet?: return "Ethernet" + (s.speed.map { ", \(speed($0))" } ?? "")
-            case .cable?: return "USB cable" + (s.speed.map { ", \(speed($0))" } ?? "")
-            case .cellular?: return s.cellular ?? "Cellular"
-            case .direct?: return "Direct Wireless"
+                if let g = s.wifi, s.band == nil { return String(localized: "Wi\u{2011}Fi \(g)") }
+                return s.band.map { String(localized: "\($0) GHz Wi\u{2011}Fi") } ?? String(localized: "Wi\u{2011}Fi")
+            case .ethernet?: return String(localized: "Ethernet") + (s.speed.map { ", \(speed($0))" } ?? "")
+            case .cable?: return String(localized: "USB cable") + (s.speed.map { ", \(speed($0))" } ?? "")
+            case .cellular?: return s.cellular ?? String(localized: "Cellular")
+            case .direct?: return String(localized: "Direct Wireless")
             case nil: return nil
             }
         }
@@ -150,22 +190,22 @@ public extension ConnectionTest {
         /// The link's quality in a word after it: "good link" (iOS's word), "weak signal" (the Mac's own reading).
         private static func strength(_ s: Side, _ p: Part, _ r: Report) -> String? {
             if s.link == Link.wifi.rawValue, let signal = s.signal {
-                return signal >= -67 ? "good signal" : signal >= -75 ? "fair signal" : "weak signal"
+                return signal >= -67 ? String(localized: "good signal") : signal >= -75 ? String(localized: "fair signal") : String(localized: "weak signal")
             }
             // A lesser word only where it costs something; All Figures has it always.
             if s.quality != "good", !linkCosts(p, r) { return nil }
             switch s.quality {
-            case "good": return "good link"
-            case "moderate": return "fair link"
-            case "minimal": return "weak link"
+            case "good": return String(localized: "good link")
+            case "moderate": return String(localized: "fair link")
+            case "minimal": return String(localized: "weak link")
             default: return nil
             }
         }
 
         private static func router(_ s: Side) -> String? {
-            guard let t = s.router else { return s.routerSilent == true ? "the router doesn’t answer pings" : nil }
+            guard let t = s.router else { return s.routerSilent == true ? String(localized: "the router doesn’t answer pings") : nil }
             let slow = judge(router: t) > .good
-            return "router in \(ms(t.middle))" + (slow ? ", worst \(Int(t.worst.rounded()))" : "")
+            return String(localized: "router in \(ms(t.middle))") + (slow ? ", worst \(Int(t.worst.rounded()))" : "")
                 + (t.lost > 0 && slow ? ", \(t.lost) of \(t.sent) lost" : "")
         }
 
@@ -174,27 +214,27 @@ public extension ConnectionTest {
         /// Under a part's name. `skip`'s words where it was not tested.
         public static func line(_ p: Part, _ r: Report, _ v: Viewer) -> String {
             switch p {
-            case .device: return machine(r.device, .device, r) ?? "Not known"
+            case .device: return machine(r.device, .device, r) ?? String(localized: "Not known")
             case .mac:
-                guard let mac = r.mac else { return "Update Sill on \(v.macInside) to test its side." }
-                return machine(mac, .mac, r) ?? "Not known"
+                guard let mac = r.mac else { return String(localized: "Update Sill on \(v.macInside.after) to test its side.") }
+                return machine(mac, .mac, r) ?? String(localized: "Not known")
             case .between:
                 var parts: [String] = []
                 if let t = tripsJudged(r) {
                     let slow = findings(.between, r).contains { $0.cause == .trips && $0.verdict > .good }
-                    parts.append("\(ms(t.middle)) round trip" + (slow ? ", worst \(Int(t.worst.rounded()))" : ""))
+                    parts.append(String(localized: "\(ms(t.middle)) round trip") + (slow ? ", worst \(Int(t.worst.rounded()))" : ""))
                 }
                 if let down = r.between.down {
                     let there = r.between.up.map { ", \(number($0)) back" } ?? ""
-                    parts.append(v.onDevice ? "\(number(down)) Mbps here\(there)" : "\(number(down)) Mbps to \(v.deviceInside)\(there)")
+                    parts.append(v.onDevice ? String(localized: "\(number(down)) Mbps here\(there)") : String(localized: "\(number(down)) Mbps to \(v.deviceInside.after)\(there)"))
                 }
-                if r.device.vpn == true || r.mac?.vpn == true { parts.append("by VPN") }
-                return parts.isEmpty ? "No answer came." : parts.joined(separator: " · ")
+                if r.device.vpn == true || r.mac?.vpn == true { parts.append(String(localized: "by VPN")) }
+                return parts.isEmpty ? String(localized: "No answer came.") : parts.joined(separator: " · ")
             case .picture:
                 guard let sent = r.picture.sent, let shown = r.picture.shown else {
                     return pictureSkipped(Skip.read(r.pictureSkip) ?? .other, v)
                 }
-                var out = "\(whole(shown)) of \(whole(sent)) fps \(r.picture.arrivedOnly == true ? "arrived" : "shown")"
+                var out = String(localized: "\(whole(shown)) of \(whole(sent)) fps \(r.picture.arrivedOnly == true ? "arrived" : "shown")")
                 if let t = r.picture.toScreen { out += v.onDevice ? " · \(ms(t)) to this screen" : " · \(ms(t)) to its screen" }
                 if let first = slowStart(r.picture) { out += " · \(whole(first)) fps in the first second" }
                 return out
@@ -218,13 +258,13 @@ public extension ConnectionTest {
             let device = r.macAlone == true ? nil : r.device.online, mac = r.mac?.online
             var out: String
             switch (device, mac) {
-            case (true?, true?): out = "Both are online, \(v.system) and macOS say."
-            case (false?, false?): out = "Neither is online, \(v.system) and macOS say."
-            case (false?, true?): out = "\(v.device) isn’t online, \(v.system) says."
-            case (true?, false?): out = "\(v.mac) isn’t online, macOS says."
-            case (let on?, nil): out = "\(v.device) \(on ? "is" : "isn’t") online, \(v.system) says."
-            case (nil, let on?): out = "\(v.mac) \(on ? "is" : "isn’t") online, macOS says."
-            case (nil, nil): return "Not known"
+            case (true?, true?): out = String(localized: "Both are online, \(v.system) and macOS say.")
+            case (false?, false?): out = String(localized: "Neither is online, \(v.system) and macOS say.")
+            case (false?, true?): out = String(localized: "\(v.device) isn’t online, \(v.system) says.")
+            case (true?, false?): out = String(localized: "\(v.mac) isn’t online, macOS says.")
+            case (let on?, nil): out = String(localized: "\(v.device) \(on ? "is" : "isn’t") online, \(v.system) says.")
+            case (nil, let on?): out = String(localized: "\(v.mac) \(on ? "is" : "isn’t") online, macOS says.")
+            case (nil, nil): return String(localized: "Not known")
             }
             if r.away { out += " The speeds above are the internet’s, both ways." }
             else if r.macAlone != true { out += " At home, Sill doesn’t use it." }
@@ -235,9 +275,9 @@ public extension ConnectionTest {
 
         private static func pictureSkipped(_ s: Skip, _ v: Viewer) -> String {
             switch s {
-            case .streaming: return "The test would interrupt the other device’s picture."
-            case .still: return "Nothing is streaming."
-            case .short: return "It ran too briefly to judge."
+            case .streaming: return String(localized: "The test would interrupt the other device’s picture.")
+            case .still: return String(localized: "Nothing is streaming.")
+            case .short: return String(localized: "It ran too briefly to judge.")
             default: return because(s, v)
             }
         }
@@ -245,15 +285,15 @@ public extension ConnectionTest {
         /// One sentence for a reason.
         static func because(_ s: Skip, _ v: Viewer) -> String {
             switch s {
-            case .streaming: return "Another device is streaming from \(v.macInside) too."
-            case .locked: return "\(v.mac) is locked."
-            case .recording: return "The stream is being recorded."
-            case .busy: return "A file, the camera or the microphone is using the connection."
-            case .still: return "Nothing is streaming, so there was no picture to test."
-            case .older: return "A newer Sill for Mac tests more here."
-            case .short: return "The picture ran too briefly to judge."
-            case .stopped: return "The test stopped before it was done."
-            case .other: return "\(v.mac) couldn’t test more now."
+            case .streaming: return String(localized: "Another device is streaming from \(v.macInside.after) too.")
+            case .locked: return String(localized: "\(v.mac) is locked.")
+            case .recording: return String(localized: "The stream is being recorded.")
+            case .busy: return String(localized: "A file, the camera or the microphone is using the connection.")
+            case .still: return String(localized: "Nothing is streaming, so there was no picture to test.")
+            case .older: return String(localized: "A newer Sill for Mac tests more here.")
+            case .short: return String(localized: "The picture ran too briefly to judge.")
+            case .stopped: return String(localized: "The test stopped before it was done.")
+            case .other: return String(localized: "\(v.mac) couldn’t test more now.")
             }
         }
 
@@ -261,8 +301,8 @@ public extension ConnectionTest {
         public static func missing(_ r: Report, _ v: Viewer) -> String? {
             guard r.macAlone != true, let why = Skip.read(r.speedSkip) ?? Skip.read(r.pictureSkip) ?? (r.mac == nil ? .older : nil) else { return nil }
             if why == .older || why == .still || why == .short || why == .stopped { return because(why, v) }
-            let what = r.speedSkip != nil && r.pictureSkip != nil ? "the speed and the picture weren’t tested"
-                     : r.speedSkip != nil ? "the speed wasn’t tested" : "the picture wasn’t tested"
+            let what = r.speedSkip != nil && r.pictureSkip != nil ? String(localized: "the speed and the picture weren’t tested")
+                     : r.speedSkip != nil ? String(localized: "the speed wasn’t tested") : String(localized: "the picture wasn’t tested")
             return because(why, v).dropLast() + ", so \(what)."
         }
 
@@ -270,22 +310,22 @@ public extension ConnectionTest {
 
         /// "Good", "Good, as Far as Tested", "Poor".
         public static func headline(_ r: Report) -> String {
-            guard let o = overall(r) else { return "Nothing Tested" }
+            guard let o = overall(r) else { return String(localized: "Nothing Tested") }
             return word(o.verdict) + (o.partly ? ", as Far as Tested" : "")
         }
 
         /// Under it: what the link carries, or the weak spot.
         public static func answer(_ r: Report, _ v: Viewer) -> String {
-            guard let o = overall(r) else { return missing(r, v) ?? "No answer came." }
+            guard let o = overall(r) else { return missing(r, v) ?? String(localized: "No answer came.") }
             guard let weak = o.weak else {
                 if let name = quality(r.picture), let share = need(r), let down = r.between.down, let mbps = r.picture.mbps {
-                    var out = share < 0.25 ? "Carries \(name) with plenty to spare." : share < 0.5 ? "Carries \(name)."
-                        : share <= 1 ? "Carries \(name), which uses \(mbps) of the \(number(down)) Mbps that get through."
-                        : "Every frame came, though \(name) can use \(mbps) Mbps, and \(number(down)) get through."
-                    if r.away, share <= 1 { out = "\(name) needs \(mbps) Mbps, and \(number(down)) get through." }
+                    var out = share < 0.25 ? String(localized: "Carries \(name) with plenty to spare.") : share < 0.5 ? String(localized: "Carries \(name).")
+                        : share <= 1 ? String(localized: "Carries \(name), which uses \(mbps) of the \(number(down)) Mbps that get through.")
+                        : String(localized: "Every frame came, though \(name) can use \(mbps) Mbps, and \(number(down)) get through.")
+                    if r.away, share <= 1 { out = String(localized: "\(name) needs \(mbps) Mbps, and \(number(down)) get through.") }
                     return missing(r, v).map { "\(out) \($0)" } ?? out
                 }
-                return missing(r, v) ?? (r.macAlone == true ? "Nothing to change on this Mac." : "Nothing to change.")
+                return missing(r, v) ?? (r.macAlone == true ? String(localized: "Nothing to change on this Mac.") : String(localized: "Nothing to change."))
             }
             let sentence = weakSpot(weak, r, v)
             return missing(r, v).map { "\(sentence) \($0)" } ?? sentence
@@ -294,8 +334,8 @@ public extension ConnectionTest {
         /// A link that carries too little for the Quality: never only that what it needs is less than what gets through.
         private static func tooLittle(_ r: Report) -> String? {
             guard let name = quality(r.picture), let mbps = r.picture.mbps, let down = r.between.down, let share = need(r) else { return nil }
-            if share > 1 { return "\(name) needs \(mbps) Mbps, and \(number(down)) get through." }
-            return "\(name) needs \(mbps) Mbps of the \(number(down)) that get through, " + (limit(r) == .way ? "and frames are lost on the way." : "which leaves little to spare.")
+            if share > 1 { return String(localized: "\(name) needs \(mbps) Mbps, and \(number(down)) get through.") }
+            return "\(name) needs \(mbps) Mbps of the \(number(down)) that get through, " + (limit(r) == .way ? String(localized: "and frames are lost on the way.") : String(localized: "which leaves little to spare."))
         }
 
         private static func weakSpot(_ p: Part, _ r: Report, _ v: Viewer) -> String {
@@ -304,31 +344,32 @@ public extension ConnectionTest {
             case .device, .mac:
                 let name = p == .mac ? v.mac : v.device, s = (p == .mac ? r.mac : r.device) ?? Side()
                 switch c {
-                case .heat?: return "\(name) is hot, which slows it down."
-                case .firewall?: return "\(name)’s firewall keeps devices out."
+                case .heat?: return String(localized: "\(name) is hot, which slows it down.")
+                case .firewall?: return String(localized: "\(name)’s firewall keeps devices out.")
                 default:
                     let what: String
                     switch s.link.flatMap(Link.init(rawValue:)) {
-                    case .wifi?: what = "Wi\u{2011}Fi"
-                    case .cellular?: what = "cellular connection"
-                    case .ethernet?: what = "way to the router"
-                    default: what = "link"
+                    case .wifi?: what = String(localized: "Wi\u{2011}Fi")
+                    case .cellular?: what = String(localized: "cellular connection")
+                    case .ethernet?: what = String(localized: "way to the router")
+                    default: what = String(localized: "link", comment: "How a device or a Mac is connected, of no known kind: “This iPad’s link is the weak spot.”")
                     }
-                    return "\(name)’s \(what) is the weak spot."
+                    return String(localized: "\(name)’s \(what) is the weak spot.")
                 }
             case .between:
                 if c == .speed, let why = tooLittle(r) { return why }
-                guard let t = tripsJudged(r) else { return "The way between the two is the weak spot." }
+                guard let t = tripsJudged(r) else { return String(localized: "The way between the two is the weak spot.") }
                 // Long only now and then.
-                if judge(lost: t) == .good, judge(t.middle, r.away ? 40 : 10, .infinity) == .good { return "Round trips jump between \(ms(t.middle)) and \(ms(t.worst)), so motion may stutter." }
+                if judge(lost: t) == .good, judge(t.middle, r.away ? 40 : 10, .infinity) == .good { return String(localized: "Round trips jump between \(ms(t.middle)) and \(ms(t.worst)), so motion may stutter.") }
                 return judge(lost: t) > .good && judge(t.middle, 40, 90) == .good
-                    ? "\(t.lost) of \(t.sent) round trips never came back."
-                    : "A round trip takes \(ms(t.middle)), so what you do shows late."
+                    ? String(localized: "\(t.lost) of \(t.sent) round trips never came back.")
+                    : String(localized: "A round trip takes \(ms(t.middle)), so what you do shows late.")
             case .picture:
-                guard let sent = r.picture.sent, let shown = r.picture.shown else { return "The picture is the weak spot." }
-                return "Only \(whole(shown)) of \(whole(sent)) frames a second \(r.picture.arrivedOnly == true ? "arrive" : "reach the screen")."
+                guard let sent = r.picture.sent, let shown = r.picture.shown else { return String(localized: "The picture is the weak spot.") }
+                let arrive = String(localized: "arrive", comment: "Of a picture’s frames, in “Only 80 of 120 frames a second arrive.”")
+                return String(localized: "Only \(whole(shown)) of \(whole(sent)) frames a second \(r.picture.arrivedOnly == true ? arrive : String(localized: "reach the screen")).")
             case .internet:
-                return r.device.online == false ? "\(v.device) isn’t online." : "\(v.mac) isn’t online."
+                return r.device.online == false ? String(localized: "\(v.device) isn’t online.") : String(localized: "\(v.mac) isn’t online.")
             }
         }
 
@@ -344,25 +385,25 @@ public extension ConnectionTest {
             let limit = limit(r), cable = r.device.link == Link.cable.rawValue
             if let s = r.mac, mac > .good {
                 switch cause(.mac, r) {
-                case .firewall?: add("Let Sill through the firewall in System Settings on \(v.macInside), under Network.")
-                case .heat?: add("Let \(v.macInside) cool down.")
+                case .firewall?: add(String(localized: "Let Sill through the firewall in System Settings on \(v.macInside.after), under Network."))
+                case .heat?: add(String(localized: "Let \(v.macInside.object) cool down."))
                 default:
-                    add(s.link == Link.wifi.rawValue ? "Plug \(v.macInside) into the router with a cable, or move it closer."
-                                                     : "Check \(v.macInside)’s network cable, and restart the router.")
+                    add(s.link == Link.wifi.rawValue ? String(localized: "Plug \(v.macInside.object) into the router with a cable, or move it closer.")
+                                                     : String(localized: "Check \(v.macInside.after)’s network cable, and restart the router."))
                 }
             }
             if directWirelessCosts(r) {
-                add("Turn off Direct Wireless Connection. It takes \(v.macInside) off its Wi\u{2011}Fi for moments.")
+                add(String(localized: "Turn off Direct Wireless Connection. It takes \(v.macInside.object) off its Wi\u{2011}Fi for moments."))
             }
             if device > .good {
                 switch cause(.device, r) {
-                case .heat?: add("Let \(v.deviceInside) cool down.")
+                case .heat?: add(String(localized: "Let \(v.deviceInside.object) cool down."))
                 case .firewall?: break
                 default:
                     switch r.device.link {
-                    case Link.cellular.rawValue: add("Move to where \(v.deviceInside) has a better signal.")
-                    case Link.ethernet.rawValue: add("Check \(v.deviceInside)’s network cable, and restart the router.")
-                    default: add("Move \(v.deviceInside) closer to the router.")
+                    case Link.cellular.rawValue: add(String(localized: "Move to where \(v.deviceInside.subject) has a better signal."))
+                    case Link.ethernet.rawValue: add(String(localized: "Check \(v.deviceInside.after)’s network cable, and restart the router."))
+                    default: add(String(localized: "Move \(v.deviceInside.object) closer to the router."))
                     }
                 }
             }
@@ -372,41 +413,44 @@ public extension ConnectionTest {
                 if let fits = fits(r) {
                     add((out.isEmpty ? "Choose \(fits.name): " : "Until then, choose \(fits.name): ") + why)
                 } else if (r.picture.fps ?? 0) > 60 {
-                    add("Choose 60 fps: " + why)
+                    add("Choose \(rateThatFits(r, of: v.frameRates)) fps: " + why)
                 } else {
                     add((cable ? "Try another USB cable: " : "Use the USB cable, or a faster network: ") + why)
                 }
             } else if let t = tripsJudged(r), judge(trips: t, away: r.away) > .good, mac == .good, device == .good {
-                add(r.away ? "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets."
-                    : cable ? "Unplug the USB cable and plug it in again."
-                    : r.device.link == Link.direct.rawValue ? "Move \(v.deviceInside) closer to \(v.macInside)."
-                    : "Restart the router. If that doesn’t help, use the USB cable.")
+                add(r.away ? String(localized: "Away from home the way is long. The Low and Efficient qualities keep it as short as it gets.")
+                    : cable ? String(localized: "Unplug the USB cable and plug it in again.")
+                    : r.device.link == Link.direct.rawValue ? String(localized: "Move \(v.deviceInside.object) closer to \(v.macInside.after).")
+                    : String(localized: "Restart the router. If that doesn’t help, use the USB cable."))
             }
             if picture > .good, let limit, let sent = r.picture.sent, let encoded = r.picture.encoded, let arrived = r.picture.arrived, let shown = r.picture.shown {
                 let fast = (r.picture.fps ?? 0) > 60
                 switch limit {
                 case .mac:
-                    let why = "\(v.macInside) keeps up with \(whole(encoded)) of \(whole(sent)) frames a second."
+                    let why = String(localized: "\(v.macInside.subject) keeps up with \(whole(encoded)) of \(whole(sent)) frames a second.")
                     if let e = r.picture.encodeMs, let fps = r.picture.fps, e > 1000 / Double(max(fps, 1)) {
-                        let ways = [r.picture.standard == true ? nil : "choose Standard resolution", r.picture.prioritized == true ? nil : "turn on Prioritize Encoding Speed"].compactMap { $0 }
-                        let how = !ways.isEmpty ? ways.joined(separator: ", or ") : fast ? "choose 60 fps" : nil
+                        // A rate this Mac was measured to hold first, and then no switch that costs something of the picture.
+                        let holds = rateTheEncoderHolds(r, of: v.frameRates)
+                        let ways = (holds.map { [String(localized: "choose \($0) fps"), r.picture.standard == true ? nil : String(localized: "Standard resolution")] }
+                            ?? [r.picture.standard == true ? nil : String(localized: "choose Standard resolution"), r.picture.prioritized == true ? nil : String(localized: "turn on Prioritize Encoding Speed")]).compactMap { $0 }
+                        let how = !ways.isEmpty ? ways.joined(separator: ", or ") : fast ? String(localized: "choose 60 fps") : nil
                         if let how { add(how.prefix(1).uppercased() + how.dropFirst() + ": " + why) }
                     } else {
                         // Its frames are quick, so no setting of the picture is to blame.
-                        add("Test again when \(v.macInside) is less busy: it" + why.dropFirst(v.macInside.count))
+                        add(String(localized: "Test again when \(v.macInside.subject) is less busy: it") + why.dropFirst(v.macInside.subject.count))
                     }
-                    if r.mac?.lowPower == true { add("Turn off Low Power Mode on \(v.macInside).") }
+                    if r.mac?.lowPower == true { add(String(localized: "Turn off Low Power Mode on \(v.macInside.after).")) }
                 case .way:
                     if share < 0.5, let bitrate = r.picture.bitrate, QualityPreset.allCases.contains(where: { $0.rawValue < bitrate }) {
-                        add("Choose a lower Quality: \(whole(arrived)) of \(whole(encoded)) frames a second arrive.")
+                        add(String(localized: "Choose a lower Quality: \(whole(arrived)) of \(whole(encoded)) frames a second arrive."))
                     }
                 case .device:
-                    if r.device.lowPower == true { add("Turn off Low Power Mode on \(v.deviceInside).") }
-                    else if fast { add("Choose 60 fps: \(v.deviceInside) shows \(whole(shown)) of the \(whole(arrived)) frames a second that arrive.") }
+                    if r.device.lowPower == true { add(String(localized: "Turn off Low Power Mode on \(v.deviceInside.after).")) }
+                    else if fast { add(String(localized: "Choose 60 fps: \(v.deviceInside.subject) shows \(whole(shown)) of the \(whole(arrived)) frames a second that arrive.")) }
                 }
             }
             if verdict(.internet, r) == .poor, r.away || r.macAlone == true {
-                add("Restart the router, and look at the internet connection of \(r.device.online == false ? v.deviceInside : v.macInside).")
+                add(String(localized: "Restart the router, and look at the internet connection of \(r.device.online == false ? v.deviceInside.after : v.macInside.after)."))
             }
             return Array(out.prefix(3))
         }
@@ -433,7 +477,7 @@ public extension ConnectionTest {
             let trip = r.between.trips.map { ms($0.middle) }
             let cable = r.device.link == Link.cable.rawValue || mac.link == Link.cable.rawValue
             if cable || r.device.link == Link.direct.rawValue || mac.link == Link.direct.rawValue {
-                return Way(middle: nil, legs: [.init(words: [cable ? "USB cable" : "Direct Wireless", trip].compactMap { $0 }.joined(separator: ", "),
+                return Way(middle: nil, legs: [.init(words: [cable ? String(localized: "USB cable") : String(localized: "Direct Wireless"), trip].compactMap { $0 }.joined(separator: ", "),
                                                      verdict: verdict(.between, r))])
             }
             func leg(_ s: Side, _ p: Part) -> Way.Leg {
@@ -494,8 +538,8 @@ public extension ConnectionTest {
             func add(_ name: String, _ value: String?) { if let value { rows.append(Row(name, value)) } }
             add("Round trip", r.between.trips.map { trips($0, jitter: true) })
             add("While streaming", r.between.busy.map { trips($0, jitter: true) })
-            add("To \(v.deviceInside)", r.between.down.map { "\(number($0)) Mbps" })
-            add("To \(v.macInside)", r.between.up.map { "\(number($0)) Mbps" })
+            add("To \(v.deviceInside.after)", r.between.down.map { "\(number($0)) Mbps" })
+            add("To \(v.macInside.after)", r.between.up.map { "\(number($0)) Mbps" })
             add("Sent again", r.between.resent.map { "\(tenth($0))%" })
             if let name = quality(r.picture) { add("\(name) needs", r.picture.mbps.map { "\($0) Mbps" }) }
             if r.speedSkip != nil { add("Speed", skipped) }
@@ -523,13 +567,13 @@ public extension ConnectionTest {
         // MARK: Copy Results
 
         /// Every figure as text, for a bug report: no name of a person, a machine or a network, and no address. `when` is the
-        /// test's time as the caller writes it.
-        public static func copyText(_ r: Report, when: String) -> String {
+        /// test's time as the caller writes it, `frameRates` the viewer's.
+        public static func copyText(_ r: Report, when: String, frameRates: [Int] = SettingsChoices.maxFPSBefore080) -> String {
             let clean = r.cleaned()
-            let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model))
+            let v = Viewer.nobody(Viewer.kind(ofModel: clean.device.model), frameRates: frameRates)
             var lines = ["Sill Connection Test", when, "Overall: \(headline(clean)). \(answer(clean, v))"]
             for s in figures(clean, v) {
-                lines += ["", "\(s.title): \(word(s.verdict))"] + s.rows.map { "\($0.name): \($0.value)" }
+                lines += ["", "\(s.title): \(word(s.verdict, of: s.part))"] + s.rows.map { "\($0.name): \($0.value)" }
             }
             let todo = advice(clean, v)
             if !todo.isEmpty { lines += ["", "What to do:"] + todo }

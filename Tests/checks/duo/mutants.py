@@ -20,6 +20,10 @@ MUTANTS = {
     "SP6 the book pose counting Spotlight beside no Menus": ("compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 6)"),
     "SP7 the book pose not counting Spotlight": ("compactButtonWidth: compactButtonWidth, buttons: menus && textSize ? 6 : 5)", "compactButtonWidth: compactButtonWidth, buttons: 5)"),
     # Without Aa in the bar (AaButton, 2026-12-23).
+    "BA1 the others grow as Aa goes": ("let beside = barRoom(width: width, buttons: buttons + 1,", "let beside = barRoom(width: width, buttons: buttons,"),
+    "BA2 its room left empty": ("strip: strip + beside.buttonWidth + beside.gap)", "strip: strip)"),
+    "BA3 its room without its gap": ("strip: strip + beside.buttonWidth + beside.gap)", "strip: strip + beside.buttonWidth)"),
+    "BA4 no thumbnails: a hole where Aa was": ("            return barRoom(width: width, buttons: buttons, buttonWidth: buttonWidth, gap: gap, thumbWidth: thumbWidth)\n        }\n        return BarRoom(buttonWidth: beside", "            return beside\n        }\n        return BarRoom(buttonWidth: beside"),
     "SP14 the bar without Aa counts it": ("let others = barButtons + (menus ? 1 : 0) - (textSize ? 0 : 1)", "let others = barButtons + (menus ? 1 : 0)"),
     "SP15 the book pose without Aa counts it": ("buttons: menus && textSize ? 6 : 5)", "buttons: menus ? 6 : 5)"),
     "SP8 Menus' item with no menus": ("        if menus, barHolds(width: row, buttons: others,", "        if barHolds(width: row, buttons: others,"),

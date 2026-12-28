@@ -19,8 +19,8 @@ import UIKit
 /// `bare` (no frame carries a time, as before 2026-12-22, so that iOS counts one that never showed as shown); `look` (at each
 /// refresh, the picture iOS's layer says is on the screen: how many were different); `ask` (the screen asked for the stream's rate by
 /// the rule, FramePace.ask, the default), `askN` (asked for N instead, 120 for its fastest) or `none` (as before 2026-12-22);
-/// `hand` (the person's hand at it for a moment every 1.8 s, as FrameClock.used hears it; `full`: the screen then asked for its
-/// fastest whatever the stream); `3` (three drawables for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
+/// `hand` (the person's hand at it for a moment every 1.8 s, as FrameClock.used hears it: the screen at its
+/// full rate then); `3` (three drawables for the renderer instead of two); `stamped` (each frame carries when it arrived, for iOS's own count of its delay).
 /// `touch` and `touch/none` wait for a finger dragged over the screen, and count how often UIKit hands its moves over.
 /// Cases are separated by commas; `duo` and `pad` are the sets for the two (`sets`), `touches` the finger's alone.
 /// `-SillFrameTestSeconds N` a case (4). DEBUG builds only.
@@ -28,8 +28,8 @@ enum FrameTest {
     struct Case: Equatable {
         var width: Int, height: Int, fps: Int
         var own = false, asks = true, stamped = false, even = false, wifi = false, bare = false, look = false
-        /// The hand at it now and then, and the fastest rate asked for then; the rate asked for, 0: by the rule.
-        var hand = false, full = false, ask = 0
+        /// The hand at it now and then; the rate asked for, 0: by the rule.
+        var hand = false, ask = 0
         /// Milliseconds, 0: as measured (FramePace.Lead).
         var lead = 0
         var drawables = 2
@@ -37,7 +37,7 @@ enum FrameTest {
 
         /// What tells it from the others of its set, for the screen.
         var short: String {
-            (["\(fps)", own ? "Sill's" : "iOS's"] + (ask > 0 ? ["asked \(ask)"] : []) + (hand ? [full ? "hand, full" : "hand"] : []) + (bare ? ["no times"] : []) + (even ? ["EVEN" + (lead > 0 ? " \(lead)" : "")] : ["not even"])
+            (["\(fps)", own ? "Sill's" : "iOS's"] + (ask > 0 ? ["asked \(ask)"] : []) + (hand ? ["hand"] : []) + (bare ? ["no times"] : []) + (even ? ["EVEN" + (lead > 0 ? " \(lead)" : "")] : ["not even"])
              + (look ? ["looked at"] : [])).joined(separator: ", ")
         }
 
@@ -45,7 +45,7 @@ enum FrameTest {
             if touch { return "A finger's moves" + (asks ? ", screen asked" : ", not asked") }
             return "\(width)×\(height) at \(fps), " + (own ? "Sill's renderer" + (drawables == 2 ? "" : ", \(drawables) drawables") : "iOS's layer")
                 + (stamped ? ", stamped" : "") + (bare ? ", no times" : "") + (wifi ? ", as over Wi-Fi" : "") + (even ? ", even" : "") + (lead > 0 ? ", lead \(lead)" : "")
-                + (look ? ", looked at" : "") + (hand ? ", a hand now and then" + (full ? ", at full rate" : "") : "")
+                + (look ? ", looked at" : "") + (hand ? ", a hand now and then" : "")
                 + (asks ? ", screen asked" + (ask > 0 ? " for \(ask)" : "") : ", not asked")
         }
     }
@@ -65,9 +65,9 @@ enum FrameTest {
                  "wifi/bare/look", "wifi/even/lead12/look"].map { "2804x1700@120/" + $0 }.joined(separator: ","),
         // The screen at the stream's rate (docs/frame-pacing-plan.md): 60 on a screen of 120 and of 60, and with the hand's 120
         // in between; 75 on 120 (the rule), asked for 80, and for 75, which no screen has by Apple's table; 30, and with the
-        // hand's 60 in between; 120.
-        "rates": ["60/wifi/even/ask120", "60/wifi", "60/wifi/even", "60/wifi/even/hand/full", "75/wifi/even", "75/wifi/even/ask80", "75/wifi/even/ask75",
-                  "30/wifi/even", "30/wifi/even/hand", "120/wifi/even"].map { "2804x1700@" + $0 }.joined(separator: ","),
+        // hand's full rate in between; 120; then 80 as the rule has it (an iPhone's own step), without Even Motion, and on 120, the hand's.
+        "rates": ["60/wifi/even/ask120", "60/wifi", "60/wifi/even", "60/wifi/even/hand", "75/wifi/even", "75/wifi/even/ask80", "75/wifi/even/ask75",
+                  "30/wifi/even", "30/wifi/even/hand", "120/wifi/even", "80/wifi/even", "80/wifi", "80/wifi/even/ask120"].map { "2804x1700@" + $0 }.joined(separator: ","),
         "touches": "touch/none,touch",
     ]
 
@@ -90,7 +90,6 @@ enum FrameTest {
                 case "none": c.asks = false
                 case "ask": c.asks = true
                 case "hand": c.hand = true
-                case "full": c.full = true
                 case _ where w.hasPrefix("ask") && (10...240).contains(Int(w.dropFirst(3)) ?? 0): c.ask = Int(w.dropFirst(3)) ?? 0
                 case "3": c.drawables = 3
                 case "stamped": c.stamped = true
@@ -245,7 +244,6 @@ final class FrameTestRun: ObservableObject {
         stage.addSubview(view)
         defer { view.clear(); view.removeFromSuperview() }
         if c.ask > 0 { view.clock.askRate = c.ask }
-        view.clock.handFull = c.full
         view.clock.follow(view.window?.windowScene, stream: c.fps, counting: true, asks: c.asks)
         // The hand's: 0.3 s of it, 1.5 s without.
         let hand = c.hand ? Task { [clock = view.clock] in

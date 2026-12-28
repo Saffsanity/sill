@@ -245,6 +245,9 @@ package struct HostStatusSnapshot: Equatable {
     /// Darken this Mac's screen (PrivacyScreen; docs/privacy-mode-plan.md, part 2): its black windows are up. Sill.app's
     /// App Nap hold reads it, so the wait's ticks and the watchdog's beats keep their time with no device left.
     package var privacyDark = false
+    /// The device that turned Stay Awake on with a key of its row (kind 67), while this Mac is kept awake by it; Sill's menu
+    /// has a line to turn it off. Nil otherwise.
+    package var stayAwake: String?
 
     /// Sill's own display for the Desktop, as the card and Settings show it: a Mac with no working screen's, or the Virtual
     /// Desktop (one display in two roles, docs/virtual-desktop-plan.md §1; `virtualDesktop`).
